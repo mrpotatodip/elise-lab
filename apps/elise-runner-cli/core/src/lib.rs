@@ -5,6 +5,7 @@ pub mod cli_manage;
 pub mod cli_repos;
 pub mod cli_results;
 pub mod cli_scans;
+pub mod cli_triage;
 pub mod engine;
 pub mod engine_client;
 pub mod find;

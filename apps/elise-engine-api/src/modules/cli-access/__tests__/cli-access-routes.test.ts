@@ -129,12 +129,22 @@ describe("CLI access on the routes a CLI may use", () => {
   });
 
   it.each([
+    ["PUT", "/findings/triage"],
+    ["POST", "/findings/signals/weak-reason"],
+  ])("reaches %s %s with a start token and refuses a read token", async (method, path) => {
+    const start = await call(path, { token: await tokenFor("start"), method, body: {} });
+    const read = await call(path, { token: await tokenFor("read"), method, body: {} });
+
+    expect(start.status).toBe(400);
+    expect(read.status).toBe(403);
+  });
+
+  it.each([
     ["GET", "/team"],
     ["GET", "/groups"],
     ["DELETE", `/runners/${MISSING_SCAN}`],
     ["GET", "/usage/plan"],
     ["GET", "/usage/anthropic-key"],
-    ["PUT", "/findings/triage"],
     ["POST", "/runners/login/approve"],
     ["DELETE", `/cli-access/${MISSING_SCAN}`],
     ["GET", "/cli-access"],

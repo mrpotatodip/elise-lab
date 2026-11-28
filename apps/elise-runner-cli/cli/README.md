@@ -547,6 +547,28 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null: each or null; from an old findings.json only scanId, repo, status, severity, title, file and line are set). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise triage`
+
+Record a decision on a finding: fixed, a false positive or an accepted risk.
+
+```
+elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--repo <repo>] [--json]
+```
+
+Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` (exit 2 without it, nothing sent) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--status` `<status>` | required | none | fixed, false-positive or accepted-risk. |
+| `--reason` `<text>` | none | none | Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status. |
+| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk, note, acceptedUntil: each or null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage
+
 #### `elise files`
 
 List the files a Scan saved, or save one with `files get`.

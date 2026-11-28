@@ -71,6 +71,10 @@ pub struct State {
     archive_removals: Vec<String>,
     archive_refusal: Option<(u16, String)>,
     notes: comments::Notes,
+    triage_puts: Vec<serde_json::Value>,
+    reason_checks: Vec<serde_json::Value>,
+    weak_reason: bool,
+    triage_refusal: Option<(u16, String)>,
 }
 
 #[derive(Clone, Debug)]
@@ -307,6 +311,22 @@ impl Engine {
 
     pub fn refuse_scan_start(&self, status: u16, message: &str) {
         self.state.lock().unwrap().scan_start_refusal = Some((status, message.to_string()));
+    }
+
+    pub fn triage_puts(&self) -> Vec<serde_json::Value> {
+        self.state.lock().unwrap().triage_puts.clone()
+    }
+
+    pub fn reason_checks(&self) -> Vec<serde_json::Value> {
+        self.state.lock().unwrap().reason_checks.clone()
+    }
+
+    pub fn flag_weak_reasons(&self) {
+        self.state.lock().unwrap().weak_reason = true;
+    }
+
+    pub fn refuse_triage(&self, status: u16, message: &str) {
+        self.state.lock().unwrap().triage_refusal = Some((status, message.to_string()));
     }
 
     pub fn add_finding(&self, finding: serde_json::Value) {
@@ -896,6 +916,41 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             let page: Vec<&serde_json::Value> = rows.iter().skip(offset).take(limit).copied().collect();
             let next = (rows.len() > offset + limit).then(|| (offset + limit).to_string());
             data(serde_json::json!({ "findings": page, "nextCursor": next }))
+        }
+        ("PUT", ["findings", "triage"]) => {
+            if let Some((status, message)) = state.triage_refusal.clone() {
+                return refusal(status, &message);
+            }
+            let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            state.triage_puts.push(body.clone());
+            let saved = serde_json::json!({
+                "status": body["status"],
+                "note": body["note"],
+                "acceptedUntil": null,
+                "duplicateOf": null,
+                "updatedAt": "2026-11-28T10:00:00.000Z",
+                "decidedBy": "user-1",
+            });
+            for finding in state.result_findings.iter_mut().filter(|finding| finding["fingerprint"] == body["fingerprint"]) {
+                finding["triage"] = saved.clone();
+            }
+            data(saved)
+        }
+        ("POST", ["findings", "signals", "weak-reason"]) => {
+            let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            state.reason_checks.push(body.clone());
+            let signal = state.weak_reason.then(|| {
+                serde_json::json!({
+                    "id": "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                    "kind": "weak_reason",
+                    "fingerprint": body["fingerprint"],
+                    "relatedFingerprint": null,
+                    "probability": 0.9,
+                    "modelVersion": "m-1",
+                    "createdAt": "2026-11-28T10:00:00.000Z",
+                })
+            });
+            data(serde_json::json!({ "signal": signal }))
         }
         ("GET", ["scans", id, "trace"]) => {
             if !state.scans.iter().any(|scan| scan["scanId"] == *id) {

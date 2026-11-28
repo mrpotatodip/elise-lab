@@ -24,6 +24,7 @@ pub enum Command {
     Results(crate::results_args::Request),
     Comments(crate::comments_args::Request),
     Manage(crate::manage_args::Request),
+    Triage(crate::triage::Request),
 }
 
 pub enum Parsed {
@@ -156,6 +157,9 @@ pub fn parse(args: &[String]) -> Parsed {
         return parsed;
     }
     if let Some(parsed) = crate::manage_args::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::triage::parse(command, spec, rest) {
         return parsed;
     }
     let (rest, parallel) = if table::accepts(spec, "--parallel") {

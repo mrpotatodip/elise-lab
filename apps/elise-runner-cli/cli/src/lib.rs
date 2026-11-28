@@ -20,6 +20,7 @@ pub mod skill;
 pub mod store;
 pub mod table;
 pub mod tools;
+pub mod triage;
 
 use args::{Command, Parsed};
 use std::io::IsTerminal;
@@ -115,6 +116,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Results(request) => results::run(&store, request).await,
             Command::Comments(request) => comments::run(&store, request, interactive).await,
             Command::Manage(request) => manage::run(&store, request, interactive).await,
+            Command::Triage(request) => triage::run(&store, request).await,
         }
     })
 }
