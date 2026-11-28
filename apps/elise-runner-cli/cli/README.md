@@ -328,6 +328,180 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archive (id, label), removed: true. Failure codes: app_not_found, archive_not_found, ambiguous_archive (with matches: [{id, label, uploadedAt}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise repos-add`
+
+Add a repo to this Account without scanning it.
+
+```
+elise repos add <url> [--json]
+```
+
+Name the repo by URL, `owner/name` (GitHub) or `gitlab:owner/name`. A repo that is already in the Account is left as it is and the output says `added: false`; a removed repo that is added again comes back with its Scans. The Account's repo limit is Elise's, and its message is shown when it applies. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, added (false when the repo was already in the Account), repo (id, name, provider, host, url, project, private, defaultBranch, branches: as in repos). Failure codes: bad_repo_name, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the repo limit, a repo Elise cannot read), unreadable, usage
+
+#### `elise repos-remove`
+
+Remove a repo from the list; its Scans stay.
+
+```
+elise repos remove <repo> [--yes] [--json]
+```
+
+The repo leaves the list, the overview's Repo count and open findings. Its Scans stay, and `elise repos restore` or adding it again brings them back. An upload app also has its zips deleted for good. A repo with a Scan that is running is refused. In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, removing nothing. Needs CLI access with scope admin, and a Role that may remove repos.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Removes the repo without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), removed: true. Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a Scan is running, the Role may not remove repos), unreadable, usage
+
+#### `elise repos-restore`
+
+Bring a removed repo back with its Scans.
+
+```
+elise repos restore <repo> [--json]
+```
+
+Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), restored: true. Failure codes: bad_repo_name, repo_not_found (no removed repo has that name), ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the repo limit, the Role may not restore), unreadable, usage
+
+#### `elise repos-move`
+
+Move a repo into a Project, or out of its Project.
+
+```
+elise repos move <repo> (<project> | --none) [--json]
+```
+
+Name the repo as in `elise help repos` and the Project by its name (case ignored) or its ID; `elise projects list` lists them. `--none` takes the repo out of its Project. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--none` | off | none | Take the repo out of its Project instead of naming a Project. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), project ({id, name} or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise branches-add`
+
+Track one more branch of a repo.
+
+```
+elise branches add <repo> <name> [--json]
+```
+
+Name the repo as in `elise help repos` and the branch by its exact name; case counts. A repo tracks a limited number of branches, and Elise's message says so when the limit is reached. The branch is scanned when a Scan names it. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), branch (the name added), branches (every tracked branch name). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the branch limit, a branch Elise cannot find), unreadable, usage
+
+#### `elise projects-list`
+
+List the Projects of this Account and how many repos each holds.
+
+```
+elise projects list [--json]
+```
+
+A Project groups repos. Uses CLI access (scope read is enough).
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, projects (id, name, repos: how many repos it holds). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+
+#### `elise projects-create`
+
+Create a Project.
+
+```
+elise projects create <name> [--json]
+```
+
+Elise checks the name and refuses one that is empty, too long or taken, with its own message. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), created: true. Failure codes: no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, refused (a bad or taken name, the Role may not), unreadable, usage
+
+#### `elise projects-rename`
+
+Rename a Project.
+
+```
+elise projects rename <project> <name> [--json]
+```
+
+Name the Project by its name (case ignored) or its ID. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name: the new name), previousName, renamed: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise projects-delete`
+
+Delete a Project; its repos stay, without a Project.
+
+```
+elise projects delete <project> [--yes] [--json]
+```
+
+Name the Project by its name (case ignored) or its ID. Its repos are not deleted: they move out of any Project, with every Scan they have had. In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, deleting nothing. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Deletes the Project without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), deleted: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
+
 ### Results
 
 #### `elise report`

@@ -6,6 +6,8 @@ pub mod commands;
 pub mod completions;
 pub mod help;
 pub mod json;
+pub mod manage;
+pub mod manage_args;
 pub mod repos;
 pub mod results;
 pub mod results_args;
@@ -109,6 +111,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,
             Command::SkillInstall { dir, json } => skill::install(dir.as_deref(), json),
             Command::Results(request) => results::run(&store, request).await,
+            Command::Manage(request) => manage::run(&store, request, interactive).await,
         }
     })
 }

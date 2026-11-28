@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod manage;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -13,7 +15,7 @@ pub const RUNNER_NAME: &str = "build-box";
 pub const ACCOUNT_NAME: &str = "Acme Security";
 
 #[derive(Default)]
-struct State {
+pub struct State {
     issued: usize,
     live: BTreeSet<String>,
     revoked: Vec<String>,
@@ -427,7 +429,7 @@ fn access_token_number(n: usize) -> String {
     format!("elc_test{n}0f9a7c")
 }
 
-struct Request {
+pub struct Request {
     method: String,
     path: String,
     bearer: Option<String>,
@@ -741,6 +743,9 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             Some(account) if account != ACCOUNT_ID => return refusal(403, OTHER_ACCOUNT_REFUSED),
             Some(_) => {}
         }
+    }
+    if let Some(answer) = manage::answer(request, state, &segments, query) {
+        return answer;
     }
     let repo_of = |state: &State, id: &str| state.repos.iter().find(|repo| repo["id"] == id).cloned();
     match (request.method.as_str(), segments.as_slice()) {

@@ -23,7 +23,7 @@ fn last_scan(repo: &RepoRow) -> Option<Value> {
     Some(json!({ "id": id, "status": status, "at": repo.last_scan_at }))
 }
 
-fn repo_json(repo: &RepoRow, projects: &[ProjectRow]) -> Value {
+pub fn repo_json(repo: &RepoRow, projects: &[ProjectRow]) -> Value {
     json!({
         "id": repo.id,
         "name": repo.name(),
