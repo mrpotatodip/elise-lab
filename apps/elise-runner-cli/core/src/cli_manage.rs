@@ -1,0 +1,97 @@
+use crate::cli_repos::{BranchRow, ProjectRow, RepoDetailRow, RepoRow};
+use crate::engine_client::{Denied, EngineClient};
+use crate::scan_start::NewRepo;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Deserialize)]
+struct Removed {
+    repos: Vec<RepoRow>,
+}
+
+#[derive(Deserialize)]
+struct Branches {
+    branches: Vec<BranchRow>,
+}
+
+pub async fn list_removed_repos(client: &EngineClient<'_>) -> Result<Vec<RepoRow>, Denied> {
+    Ok(client.get::<Removed>("/repos", &[("removed", "true".to_string())]).await?.repos)
+}
+
+pub async fn add_repo(client: &EngineClient<'_>, repo: &NewRepo) -> Result<RepoDetailRow, Denied> {
+    client.post("/repos", &json!({ "provider": repo.provider, "repo": repo.url })).await
+}
+
+pub async fn add_branch(client: &EngineClient<'_>, repo_id: &str, name: &str) -> Result<Vec<BranchRow>, Denied> {
+    Ok(client.post::<Branches>(&format!("/repos/{repo_id}/branches"), &json!({ "name": name })).await?.branches)
+}
+
+pub async fn remove_repo(client: &EngineClient<'_>, repo_id: &str) -> Result<(), Denied> {
+    client.delete::<Value>(&format!("/repos/{repo_id}")).await.map(|_| ())
+}
+
+pub async fn restore_repo(client: &EngineClient<'_>, repo_id: &str) -> Result<RepoDetailRow, Denied> {
+    client.post(&format!("/repos/{repo_id}/restore"), &json!({})).await
+}
+
+pub async fn create_project(client: &EngineClient<'_>, name: &str) -> Result<ProjectRow, Denied> {
+    client.post("/projects", &json!({ "name": name })).await
+}
+
+pub async fn rename_project(client: &EngineClient<'_>, project_id: &str, name: &str) -> Result<ProjectRow, Denied> {
+    client.patch(&format!("/projects/{project_id}"), &json!({ "name": name })).await
+}
+
+pub async fn delete_project(client: &EngineClient<'_>, project_id: &str) -> Result<(), Denied> {
+    client.delete::<Value>(&format!("/projects/{project_id}")).await.map(|_| ())
+}
+
+pub async fn move_repo(client: &EngineClient<'_>, repo_id: &str, project_id: Option<&str>) -> Result<(), Denied> {
+    client.put::<Value>(&format!("/repos/{repo_id}/project"), &json!({ "projectId": project_id })).await.map(|_| ())
+}
+
+#[derive(Debug, PartialEq)]
+pub enum FoundProject<'a> {
+    One(&'a ProjectRow),
+    None,
+    Many(Vec<&'a ProjectRow>),
+}
+
+pub fn find_project<'a>(projects: &'a [ProjectRow], text: &str) -> FoundProject<'a> {
+    let text = text.trim();
+    if let Some(project) = projects.iter().find(|project| project.id.eq_ignore_ascii_case(text)) {
+        return FoundProject::One(project);
+    }
+    let named: Vec<&ProjectRow> = projects.iter().filter(|project| project.name.to_lowercase() == text.to_lowercase()).collect();
+    match named.len() {
+        0 => FoundProject::None,
+        1 => FoundProject::One(named[0]),
+        _ => FoundProject::Many(named),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{find_project, FoundProject};
+    use crate::cli_repos::ProjectRow;
+
+    fn project(id: &str, name: &str) -> ProjectRow {
+        ProjectRow { id: id.to_string(), name: name.to_string() }
+    }
+
+    #[test]
+    fn a_project_is_named_by_id_or_by_name_with_case_ignored() {
+        let projects = [project("b1", "Core platform"), project("b2", "Mobile")];
+
+        assert_eq!(find_project(&projects, "b2"), FoundProject::One(&projects[1]));
+        assert_eq!(find_project(&projects, " core PLATFORM "), FoundProject::One(&projects[0]));
+        assert_eq!(find_project(&projects, "web"), FoundProject::None);
+    }
+
+    #[test]
+    fn two_projects_with_one_name_are_ambiguous() {
+        let projects = [project("b1", "Core"), project("b2", "core")];
+
+        assert!(matches!(find_project(&projects, "Core"), FoundProject::Many(found) if found.len() == 2));
+    }
+}

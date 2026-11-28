@@ -56,6 +56,7 @@ pub struct EngineClient<'a> {
     held: Held,
     tokens: &'a dyn TokenStore,
     read_only: bool,
+    opened_for: Scope,
     account: Mutex<Option<String>>,
 }
 
@@ -95,7 +96,7 @@ impl<'a> EngineClient<'a> {
             }
         }
         let account = Mutex::new(held.account.clone());
-        Ok(EngineClient { http: client(), held, tokens, read_only, account })
+        Ok(EngineClient { http: client(), held, tokens, read_only, opened_for: needed, account })
     }
 
     pub fn scope(&self) -> Option<&str> {
@@ -215,7 +216,11 @@ impl<'a> EngineClient<'a> {
         if let Some(body) = body {
             request = request.json(body);
         }
-        let needed = if *method == Method::GET { Scope::Read } else { Scope::Start };
+        let needed = match (*method == Method::GET, self.opened_for) {
+            (true, _) => Scope::Read,
+            (false, Scope::Admin) => Scope::Admin,
+            (false, _) => Scope::Start,
+        };
         self.finish(request, needed).await
     }
 
