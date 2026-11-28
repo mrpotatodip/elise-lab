@@ -108,7 +108,7 @@ fn key_text(key: &AnthropicKey) -> String {
 }
 
 async fn key_status(store: &Store, json: bool) -> Exit {
-    let client = match access::client(store, Scope::Read, json) {
+    let client = match access::client(store, Scope::Admin, json) {
         Ok(client) => client,
         Err(exit) => return exit,
     };

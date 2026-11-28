@@ -277,9 +277,9 @@ Say whether Scans use the Account's own Anthropic key, and its last four charact
 elise key status [--json]
 ```
 
-Shows whether Scans use the platform's key or a key this Account saved, with the key's last four characters and when it was saved. The key itself is never shown. Uses CLI access (scope read is enough).
+Shows whether Scans use the platform's key or a key this Account saved, with the key's last four characters and when it was saved. The key itself is never shown. Needs CLI access with scope admin.
 
-Needs: CLI access from `elise login`, or ELISE_TOKEN.
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
@@ -735,7 +735,7 @@ elise comments <finding> [--repo <repo>] [--json]
 
 The same thread the finding page in Elise shows: every comment and every triage decision, oldest first, each with its author and time. A deleted comment shows as [deleted]. Each comment line carries its ID, which `comment edit` and `comment delete` take. Name the finding by its fingerprint from `elise findings --json`: the 64 hex digits, or a prefix of 8 or more. A prefix that fits findings of several repos exits 2 and lists them; add --repo to narrow it.
 
-Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
@@ -816,7 +816,7 @@ elise signals [--repo <repo>] [--json]
 
 Signals are hints from an outside model. They never change a finding, a decision or the Verdict. The list is the ones nobody dismissed, oldest first; it is empty when Signals are switched off. The repo is `.` (this checkout) unless --repo names another. Each Signal has an ID, which `signals dismiss` takes.
 
-Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |

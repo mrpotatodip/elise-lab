@@ -51,7 +51,7 @@ fn error_code(output: &Output) -> Value {
 
 #[test]
 fn comments_lists_the_thread_oldest_first_with_decisions_and_ids() {
-    let (_engine, runner) = seeded("read");
+    let (_engine, runner) = seeded("start");
 
     let output = runner.run(&["comments", "abababab"], "");
 
@@ -66,7 +66,7 @@ fn comments_lists_the_thread_oldest_first_with_decisions_and_ids() {
 
 #[test]
 fn comments_json_carries_the_finding_and_every_event() {
-    let (_engine, runner) = seeded("read");
+    let (_engine, runner) = seeded("start");
 
     let output = runner.run(&["comments", &fingerprint(), "--json"], "");
 
@@ -92,7 +92,7 @@ fn a_deleted_comment_shows_no_body() {
 
 #[test]
 fn a_finding_that_is_not_there_or_not_clear_is_named() {
-    let (_engine, runner) = seeded("read");
+    let (_engine, runner) = seeded("start");
 
     let missing = runner.run(&["comments", "eeeeeeee", "--json"], "");
     let not_hex = runner.run(&["comments", "not-a-finding", "--json"], "");
@@ -103,7 +103,7 @@ fn a_finding_that_is_not_there_or_not_clear_is_named() {
 
 #[test]
 fn a_prefix_two_findings_share_lists_them_and_exits_2() {
-    let (engine, runner) = seeded("read");
+    let (engine, runner) = seeded("start");
     let mut third = finding_json(SCAN, "acme/widgets", Some("low"), "confirmed", "Open redirect");
     third["fingerprint"] = json!(format!("abababab{}", "0".repeat(56)));
     engine.add_finding(third);
@@ -149,6 +149,19 @@ fn comment_with_read_access_exits_2_and_names_the_scope() {
 
     assert_eq!((output.code, error_code(&output)), (2, json!("needs_scope")));
     assert!(json_of(&output)["error"]["message"].as_str().unwrap().contains("scope start"));
+    assert!(engine.note_writes().is_empty());
+}
+
+#[test]
+fn reading_comments_and_signals_needs_scope_start_like_the_engine_route() {
+    let (engine, runner) = seeded("read");
+
+    for args in [&["comments", "abababab", "--json"][..], &["signals", "--repo", "acme/widgets", "--json"]] {
+        let output = runner.run(args, "");
+
+        assert_eq!((output.code, error_code(&output)), (2, json!("needs_scope")), "{args:?}");
+        assert!(json_of(&output)["error"]["message"].as_str().unwrap().contains("scope start"), "{args:?}");
+    }
     assert!(engine.note_writes().is_empty());
 }
 
@@ -242,7 +255,7 @@ fn signals_lists_the_hints_of_a_repo_and_dismiss_clears_one() {
 
 #[test]
 fn signals_text_shows_the_kind_the_findings_and_the_id() {
-    let (engine, runner) = seeded("read");
+    let (engine, runner) = seeded("start");
     engine.add_signal("acme/widgets", signal(SIGNAL, "duplicate", &fingerprint(), Some(&other_fingerprint())));
 
     let output = runner.run(&["signals", "--repo", "acme/widgets"], "");
@@ -255,7 +268,7 @@ fn signals_text_shows_the_kind_the_findings_and_the_id() {
 
 #[test]
 fn signals_with_none_says_so_and_a_missing_repo_is_named() {
-    let (_engine, runner) = seeded("read");
+    let (_engine, runner) = seeded("start");
 
     let none = runner.run(&["signals", "--repo", "acme/widgets"], "");
     let missing = runner.run(&["signals", "--repo", "acme/nothing", "--json"], "");
@@ -316,7 +329,7 @@ fn signals_settings_takes_on_or_off_not_both() {
 
 #[test]
 fn signals_that_are_switched_off_list_nothing() {
-    let (engine, runner) = seeded("read");
+    let (engine, runner) = seeded("start");
     engine.add_signal("acme/widgets", signal(SIGNAL, "duplicate", &fingerprint(), None));
     engine.turn_signals_off();
 

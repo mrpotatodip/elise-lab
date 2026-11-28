@@ -143,7 +143,7 @@ fn print_event(event: &Event) {
 }
 
 async fn comments(store: &Store, text: &str, repo: Option<&str>, json: bool) -> Exit {
-    let client = match access::client(store, Scope::Read, json) {
+    let client = match access::client(store, Scope::Start, json) {
         Ok(client) => client,
         Err(exit) => return exit,
     };
@@ -245,7 +245,7 @@ async fn delete(store: &Store, text: &str, yes: bool, interactive: bool, json: b
 }
 
 async fn signals(store: &Store, repo: Option<&str>, json: bool) -> Exit {
-    let client = match access::client(store, Scope::Read, json) {
+    let client = match access::client(store, Scope::Start, json) {
         Ok(client) => client,
         Err(exit) => return exit,
     };
