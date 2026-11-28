@@ -143,6 +143,19 @@ export const isAccessPower = (value: string): value is AccessPower => ACCESS_POW
 export const hasAccessPower = (grants: readonly string[], power: AccessPower): boolean => grants.includes(power);
 
 // -----
+// The Powers a Role must hold, all of them, to approve a CLI login with
+// scope admin. The engine checks them at the approval and the dashboard
+// offers admin by them, so both read this one list.
+// -----
+export const CLI_ADMIN_POWERS = [
+  "company:dashboard:read",
+  "company:repos:delete",
+  "company:usage:budget:update",
+  "company:usage:anthropic_key:update",
+  "company:signals:update",
+] as const satisfies readonly AccessPower[];
+
+// -----
 // A Watcher holds the Summary Power and not the Dashboard Power. Both
 // are needed, so an engine that does not grant the Summary Power yet
 // (before its migration) restricts nobody.
