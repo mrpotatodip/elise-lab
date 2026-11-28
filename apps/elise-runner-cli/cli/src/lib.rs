@@ -3,6 +3,8 @@ pub mod archives;
 pub mod args;
 pub mod browser;
 pub mod commands;
+pub mod comments;
+pub mod comments_args;
 pub mod completions;
 pub mod help;
 pub mod json;
@@ -109,6 +111,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,
             Command::SkillInstall { dir, json } => skill::install(dir.as_deref(), json),
             Command::Results(request) => results::run(&store, request).await,
+            Command::Comments(request) => comments::run(&store, request, interactive).await,
         }
     })
 }
