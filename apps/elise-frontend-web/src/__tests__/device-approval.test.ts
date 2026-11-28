@@ -1,4 +1,4 @@
-import { ApproveRunnerLoginBodySchema, type MeAccount } from "@repo/contracts/elise";
+import { ApproveRunnerLoginBodySchema, CLI_ADMIN_POWERS, type MeAccount } from "@repo/contracts/elise";
 import { describe, expect, it } from "vitest";
 import { DEVICE_COPY } from "#/modules/device/constants";
 import { approvalBody, approvedMessage, clampChoices, deviceAccounts } from "#/modules/device/utils";
@@ -22,6 +22,12 @@ const NOTHING = account("33333333-3333-4333-8333-333333333333", "Gamma", ["compa
 describe("what each Account lets this login approve", () => {
   it("offers Runner and read and start where the Role holds the Powers", () => {
     expect(deviceAccounts([ADMIN])).toEqual([{ id: ADMIN.id, name: "Acme", runScans: true, maxCli: "start" }]);
+  });
+
+  it("offers admin only where the Role holds every admin Power", () => {
+    const manager = account("44444444-4444-4444-8444-444444444444", "Delta", [...CLI_ADMIN_POWERS]);
+    const almost = account("55555555-5555-4555-8555-555555555555", "Eps", CLI_ADMIN_POWERS.slice(0, -1));
+    expect(deviceAccounts([manager, almost]).map(({ maxCli }) => maxCli)).toEqual(["admin", "start"]);
   });
 
   it("gives a Watcher read only and no Runner", () => {
@@ -58,6 +64,26 @@ describe("what the page sends", () => {
       limits: { runScans: true, maxCli: "none" as const },
       asked: { runScans: true, cli: "read" as const },
       sent: { runScans: true, cli: "none" },
+    },
+    {
+      limits: { runScans: true, maxCli: "start" as const },
+      asked: { runScans: true, cli: "admin" as const },
+      sent: { runScans: true, cli: "start" },
+    },
+    {
+      limits: { runScans: true, maxCli: "read" as const },
+      asked: { runScans: true, cli: "admin" as const },
+      sent: { runScans: true, cli: "read" },
+    },
+    {
+      limits: { runScans: true, maxCli: "none" as const },
+      asked: { runScans: true, cli: "admin" as const },
+      sent: { runScans: true, cli: "none" },
+    },
+    {
+      limits: { runScans: true, maxCli: "admin" as const },
+      asked: { runScans: true, cli: "admin" as const },
+      sent: { runScans: true, cli: "admin" },
     },
   ])("clamps $asked to what the Account allows", ({ limits, asked, sent }) => {
     expect(clampChoices(limits, asked)).toEqual(sent);

@@ -63,3 +63,18 @@ irm https://raw.githubusercontent.com/mrpotatodip/elise-lab/main/apps/elise-runn
 Pushing a tag `elise-runner-v<version>` (the version in `cli/Cargo.toml`) runs `.github/workflows/release-elise-runner.yml`: it builds the five binaries on native runners and publishes them on a release. Linux binaries link `libdbus` (for the keychain), so a minimal image needs `libdbus-1-3`. The scripts are checked by hand on a clean macOS, Linux and Windows computer, not by a test.
 
 You need a Rust toolchain for `app:dev`, `app:build` and `check`. `pnpm check:apps` and the pre-commit check run `check` for this folder, so a commit that touches it runs the Rust tests.
+
+### Live check
+
+`scripts/live-check.sh` runs the CLI commands that read, triage, comment on and manage an Account against a live Elise, with `--json`, and checks each exit code and documented field: one `PASS`, `FAIL` or `SKIP` line per check, a summary, and a non-zero exit when one fails. It needs bash, `jq` and the `elise` binary, and a throwaway Account: never point it at a real one. Run `scripts/live-check.sh --help` for the groups and flags.
+
+```bash
+export ELISE_ADMIN_TOKEN=...   # CLI access with scope admin
+export ELISE_READ_TOKEN=...    # CLI access with scope read
+export ELISE_REPO=acme/widgets # a throwaway repo already added to that Account
+scripts/live-check.sh                       # read-only: read, scopes, triage, comments
+scripts/live-check.sh --write               # also manage and budget, and Signal dismissal; each change is undone
+scripts/live-check.sh --only manage --write # one group
+```
+
+`ELISE_START_TOKEN` (scope start) adds one check to `scopes`, `ELISE_BIN` picks another binary, and `ELISE_BRANCH` names the branch `manage` adds. `--with-key` runs the `key` group with `ELISE_ANTHROPIC_KEY`; it skips an Account that already has its own key unless `--force-key`. `--with-scan --yes` runs a real quick Scan, which spends money. The CLI cannot reopen a finding, so the triage save check skips an open finding unless `--leave-triaged`. The script never prints a token or the key; a token that shows up in the CLI's output fails a check and is redacted.

@@ -81,13 +81,15 @@ export const RUNNER_LOGIN_STATE_VALUES = ["pending", "approved", "denied", "coll
 
 // -----
 // What one CLI access may do. read: list and read. start: read plus
-// start, stop, resume, add repos and upload zips. admin: reserved
-// for settings, not given by any login yet. A Role limits every
-// scope. Twin of the CHECK on tenant_cli_access.scope.
-// A login can grant only the first two.
+// start, stop, resume, add repos and upload zips. admin: start plus
+// removing repos, Projects, the budget, the Anthropic key and the
+// Signals settings. A Role limits every scope. Twin of the CHECK on
+// tenant_cli_access.scope.
+// The engine can grant all three at a login. The dashboard approval
+// page offers admin to a Role that holds the CLI_ADMIN_POWERS.
 // -----
 export const CLI_ACCESS_SCOPE_VALUES = ["read", "start", "admin"] as const;
-export const CLI_ACCESS_GRANTABLE_SCOPE_VALUES = ["read", "start"] as const;
+export const CLI_ACCESS_GRANTABLE_SCOPE_VALUES = ["read", "start", "admin"] as const;
 
 export const RUNNER_JOB_STATE_VALUES = ["queued", "claimed", "succeeded", "failed", "cancelled"] as const;
 

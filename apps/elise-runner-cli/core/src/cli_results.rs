@@ -4,7 +4,7 @@ use serde_json::Value;
 
 const PAGE: usize = 100;
 const MAX_PAGES: usize = 50;
-const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
+pub const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct SeverityCounts {

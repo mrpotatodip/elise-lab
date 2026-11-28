@@ -1,8 +1,11 @@
-import { hasAccessPower, type MeAccount } from "@repo/contracts/elise";
+import { CLI_ADMIN_POWERS, hasAccessPower, type MeAccount } from "@repo/contracts/elise";
 import { DEVICE_DASHBOARD_POWER, DEVICE_RUNNER_POWER, DEVICE_SUMMARY_POWER } from "../constants";
 import type { DeviceAccount, DeviceChoices } from "../schemas";
 
+const CLI_RANK = { none: 0, read: 1, start: 2, admin: 3 } satisfies Record<DeviceAccount["maxCli"], number>;
+
 const maxCliOf = (powers: readonly string[]): DeviceAccount["maxCli"] => {
+  if (CLI_ADMIN_POWERS.every((power) => hasAccessPower(powers, power))) return "admin";
   if (hasAccessPower(powers, DEVICE_DASHBOARD_POWER)) return "start";
   return hasAccessPower(powers, DEVICE_SUMMARY_POWER) ? "read" : "none";
 };
@@ -27,7 +30,7 @@ export const clampChoices = (
   asked: DeviceChoices,
 ): DeviceChoices => ({
   runScans: asked.runScans && limits.runScans,
-  cli: asked.cli === "start" && limits.maxCli === "read" ? "read" : limits.maxCli === "none" ? "none" : asked.cli,
+  cli: CLI_RANK[asked.cli] > CLI_RANK[limits.maxCli] ? limits.maxCli : asked.cli,
 });
 
 export const approvalBody = (input: DeviceChoices & { userCode: string; name: string }) => ({
@@ -41,12 +44,12 @@ export const approvedMessage = (input: {
   name: string;
   accountName: string;
   runScans: boolean;
-  cliScope: "read" | "start" | null;
+  cliScope: "read" | "start" | "admin" | null;
 }): string => {
   const { name, accountName, runScans, cliScope } = input;
   if (!cliScope) return `${name} is now a Runner of ${accountName}.`;
   if (!runScans) return `${name} can now read Scans of ${accountName} from the Elise CLI.`;
-  const what = cliScope === "start" ? "start and read" : "read";
+  const what = cliScope === "admin" ? "manage" : cliScope === "start" ? "start and read" : "read";
   return `${name} is now a Runner of ${accountName}, and can ${what} Scans from the Elise CLI.`;
 };
 

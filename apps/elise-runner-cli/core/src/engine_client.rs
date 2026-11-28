@@ -18,6 +18,7 @@ const OTHER_ACCOUNT: &str = "This CLI access belongs to another account";
 pub enum Scope {
     Read,
     Start,
+    Admin,
 }
 
 impl Scope {
@@ -25,13 +26,15 @@ impl Scope {
         match self {
             Scope::Read => "read",
             Scope::Start => "start",
+            Scope::Admin => "admin",
         }
     }
 
     fn covered_by(self, held: &str) -> bool {
         match held {
             "read" => self == Scope::Read,
-            "start" | "admin" => true,
+            "start" => self != Scope::Admin,
+            "admin" => true,
             _ => false,
         }
     }
@@ -53,6 +56,7 @@ pub struct EngineClient<'a> {
     held: Held,
     tokens: &'a dyn TokenStore,
     read_only: bool,
+    opened_for: Scope,
     account: Mutex<Option<String>>,
 }
 
@@ -92,7 +96,7 @@ impl<'a> EngineClient<'a> {
             }
         }
         let account = Mutex::new(held.account.clone());
-        Ok(EngineClient { http: client(), held, tokens, read_only, account })
+        Ok(EngineClient { http: client(), held, tokens, read_only, opened_for: needed, account })
     }
 
     pub fn scope(&self) -> Option<&str> {
@@ -107,8 +111,16 @@ impl<'a> EngineClient<'a> {
         self.send(Method::POST, path, Some(body)).await
     }
 
+    pub async fn put<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, Denied> {
+        self.send(Method::PUT, path, Some(body)).await
+    }
+
     pub async fn delete<T: DeserializeOwned>(&self, path: &str) -> Result<T, Denied> {
         self.send(Method::DELETE, path, None).await
+    }
+
+    pub async fn patch<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, Denied> {
+        self.send(Method::PATCH, path, Some(body)).await
     }
 
     pub async fn post_file<T: DeserializeOwned>(
@@ -204,8 +216,7 @@ impl<'a> EngineClient<'a> {
         if let Some(body) = body {
             request = request.json(body);
         }
-        let needed = if *method == Method::GET { Scope::Read } else { Scope::Start };
-        self.finish(request, needed).await
+        self.finish(request, self.opened_for).await
     }
 
     async fn finish(&self, request: reqwest::RequestBuilder, needed: Scope) -> Result<reqwest::Response, Denied> {
@@ -253,6 +264,19 @@ mod tests {
         assert!(EngineClient::open(&read, true, Scope::Read).is_ok());
         assert!(EngineClient::open(&start, true, Scope::Start).is_ok());
         assert!(EngineClient::open(&unknown, true, Scope::Start).is_ok());
+    }
+
+    #[test]
+    fn only_admin_access_covers_an_admin_command() {
+        let start = GivenToken::new("start:elc_abc".to_string());
+        let admin = GivenToken::new("admin:elc_abc".to_string());
+
+        assert_eq!(
+            EngineClient::open(&start, true, Scope::Admin).err(),
+            Some(Denied::Scope { needed: Scope::Admin, held: Some("start".into()) })
+        );
+        assert!(EngineClient::open(&admin, true, Scope::Admin).is_ok());
+        assert!(EngineClient::open(&admin, true, Scope::Read).is_ok());
     }
 
     #[test]

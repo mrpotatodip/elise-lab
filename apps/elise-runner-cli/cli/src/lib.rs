@@ -3,9 +3,13 @@ pub mod archives;
 pub mod args;
 pub mod browser;
 pub mod commands;
+pub mod comments;
+pub mod comments_args;
 pub mod completions;
 pub mod help;
 pub mod json;
+pub mod manage;
+pub mod manage_args;
 pub mod repos;
 pub mod results;
 pub mod results_args;
@@ -16,6 +20,9 @@ pub mod skill;
 pub mod store;
 pub mod table;
 pub mod tools;
+pub mod triage;
+pub mod usage;
+pub mod usage_args;
 
 use args::{Command, Parsed};
 use std::io::IsTerminal;
@@ -32,6 +39,7 @@ pub enum Exit {
     StoppedFromElise = 7,
     TimedOut = 8,
     PartialScan = 9,
+    FindingsFound = 10,
 }
 
 pub fn main(args: &[String]) -> Exit {
@@ -109,6 +117,10 @@ pub fn main(args: &[String]) -> Exit {
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,
             Command::SkillInstall { dir, json } => skill::install(dir.as_deref(), json),
             Command::Results(request) => results::run(&store, request).await,
+            Command::Comments(request) => comments::run(&store, request, interactive).await,
+            Command::Manage(request) => manage::run(&store, request, interactive).await,
+            Command::Triage(request) => triage::run(&store, request).await,
+            Command::Usage(request) => usage::run(&store, request, interactive).await,
         }
     })
 }

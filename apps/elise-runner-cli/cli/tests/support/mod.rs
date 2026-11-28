@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod manage;
+
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -8,12 +10,14 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+pub mod comments;
+
 pub const CODE: &str = "PAIR-CODE-1";
 pub const RUNNER_NAME: &str = "build-box";
 pub const ACCOUNT_NAME: &str = "Acme Security";
 
 #[derive(Default)]
-struct State {
+pub struct State {
     issued: usize,
     live: BTreeSet<String>,
     revoked: Vec<String>,
@@ -66,7 +70,15 @@ struct State {
     archive_uploads: Vec<Upload>,
     archive_removals: Vec<String>,
     archive_refusal: Option<(u16, String)>,
+    notes: comments::Notes,
+    triage_puts: Vec<serde_json::Value>,
+    reason_checks: Vec<serde_json::Value>,
+    weak_reason: bool,
+    triage_refusal: Option<(u16, String)>,
+    usage: usage_stub::UsageState,
 }
+
+pub mod usage_stub;
 
 #[derive(Clone, Debug)]
 pub struct Upload {
@@ -304,6 +316,22 @@ impl Engine {
         self.state.lock().unwrap().scan_start_refusal = Some((status, message.to_string()));
     }
 
+    pub fn triage_puts(&self) -> Vec<serde_json::Value> {
+        self.state.lock().unwrap().triage_puts.clone()
+    }
+
+    pub fn reason_checks(&self) -> Vec<serde_json::Value> {
+        self.state.lock().unwrap().reason_checks.clone()
+    }
+
+    pub fn flag_weak_reasons(&self) {
+        self.state.lock().unwrap().weak_reason = true;
+    }
+
+    pub fn refuse_triage(&self, status: u16, message: &str) {
+        self.state.lock().unwrap().triage_refusal = Some((status, message.to_string()));
+    }
+
     pub fn add_finding(&self, finding: serde_json::Value) {
         self.state.lock().unwrap().result_findings.push(finding);
     }
@@ -427,7 +455,7 @@ fn access_token_number(n: usize) -> String {
     format!("elc_test{n}0f9a7c")
 }
 
-struct Request {
+pub struct Request {
     method: String,
     path: String,
     bearer: Option<String>,
@@ -720,6 +748,35 @@ fn query_value(query: &str, name: &str) -> Option<String> {
     query.split('&').find_map(|pair| pair.split_once('=').filter(|(key, _)| *key == name).map(|(_, value)| value.to_string()))
 }
 
+fn scope_rank(scope: &str) -> u8 {
+    match scope {
+        "admin" => 2,
+        "start" => 1,
+        _ => 0,
+    }
+}
+
+fn route_scope(method: &str, segments: &[&str], removed_only: bool) -> Option<&'static str> {
+    Some(match (method, segments) {
+        ("GET", ["repos"]) if removed_only => "admin",
+        ("GET", ["usage", "anthropic-key" | "signals"]) | ("PUT", ["usage", "anthropic-key" | "signals"]) => "admin",
+        ("GET", ["findings", "comments" | "signals"]) => "start",
+        ("GET", ["me" | "repos" | "projects" | "runners" | "scans" | "findings" | "files" | "usage"]) => "read",
+        ("GET", ["repos", _] | ["scans", _]) => "read",
+        ("GET", ["repos", _, "findings" | "verdict" | "archives"]) => "read",
+        ("GET", ["scans", _, "diff" | "trace"] | ["scans", _, "files", _]) => "read",
+        ("POST", ["scans"] | ["repos"] | ["findings", "comments"] | ["findings", "signals", "weak-reason"]) => "start",
+        ("POST", ["scans", _, "stop" | "resume"] | ["repos", _, "branches" | "archives"]) => "start",
+        ("POST", ["findings", "signals", _, "dismiss"]) => "start",
+        ("PUT", ["findings", "triage"]) | ("PATCH", ["findings", "comments", _]) => "start",
+        ("DELETE", ["repos", _, "archives", _] | ["findings", "comments", _]) => "start",
+        ("POST", ["repos", _, "restore"] | ["projects"]) => "admin",
+        ("PUT", ["repos", _, "project"]) | ("PATCH", ["projects", _] | ["usage", "budget"]) => "admin",
+        ("DELETE", ["repos", _] | ["projects", _] | ["usage", "anthropic-key"]) => "admin",
+        _ => return None,
+    })
+}
+
 fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
     let token = request.bearer.clone().unwrap_or_default();
     let (route, query) = request.path.split_once('?').unwrap_or((request.path.as_str(), ""));
@@ -730,17 +787,30 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
         return (REJECTED.0, REJECTED.1.to_string());
     }
     state.access_requests.push(format!("{} {}", request.method, request.path));
-    let scope = state.access_scopes.get(&token).map(String::as_str).unwrap_or("start");
-    if request.method != "GET" && scope == "read" {
-        return refusal(403, SCOPE_REFUSED);
-    }
+    let scope = state.access_scopes.get(&token).cloned().unwrap_or_else(|| "start".to_string());
+    let scope = scope.as_str();
     let segments: Vec<&str> = route.trim_matches('/').split('/').collect();
+    let removed_only = query_value(query, "removed").as_deref() == Some("true");
+    if let Some(needed) = route_scope(&request.method, &segments, removed_only) {
+        if scope_rank(scope) < scope_rank(needed) {
+            return refusal(403, SCOPE_REFUSED);
+        }
+    }
     if segments != ["me"] {
         match request.account.as_deref() {
             None => return refusal(400, "x-account-id: must be the ID of one of your accounts"),
             Some(account) if account != ACCOUNT_ID => return refusal(403, OTHER_ACCOUNT_REFUSED),
             Some(_) => {}
         }
+    }
+    if let Some(reply) = state.notes.answer(request, scope) {
+        return reply;
+    }
+    if let Some(answer) = manage::answer(request, state, &segments, query) {
+        return answer;
+    }
+    if let Some(answered) = usage_stub::answer(request, &segments, scope, &mut state.usage) {
+        return answered;
     }
     let repo_of = |state: &State, id: &str| state.repos.iter().find(|repo| repo["id"] == id).cloned();
     match (request.method.as_str(), segments.as_slice()) {
@@ -885,6 +955,41 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             let page: Vec<&serde_json::Value> = rows.iter().skip(offset).take(limit).copied().collect();
             let next = (rows.len() > offset + limit).then(|| (offset + limit).to_string());
             data(serde_json::json!({ "findings": page, "nextCursor": next }))
+        }
+        ("PUT", ["findings", "triage"]) => {
+            if let Some((status, message)) = state.triage_refusal.clone() {
+                return refusal(status, &message);
+            }
+            let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            state.triage_puts.push(body.clone());
+            let saved = serde_json::json!({
+                "status": body["status"],
+                "note": body["note"],
+                "acceptedUntil": null,
+                "duplicateOf": null,
+                "updatedAt": "2026-11-28T10:00:00.000Z",
+                "decidedBy": "user-1",
+            });
+            for finding in state.result_findings.iter_mut().filter(|finding| finding["fingerprint"] == body["fingerprint"]) {
+                finding["triage"] = saved.clone();
+            }
+            data(saved)
+        }
+        ("POST", ["findings", "signals", "weak-reason"]) => {
+            let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            state.reason_checks.push(body.clone());
+            let signal = state.weak_reason.then(|| {
+                serde_json::json!({
+                    "id": "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                    "kind": "weak_reason",
+                    "fingerprint": body["fingerprint"],
+                    "relatedFingerprint": null,
+                    "probability": 0.9,
+                    "modelVersion": "m-1",
+                    "createdAt": "2026-11-28T10:00:00.000Z",
+                })
+            });
+            data(serde_json::json!({ "signal": signal }))
         }
         ("GET", ["scans", id, "trace"]) => {
             if !state.scans.iter().any(|scan| scan["scanId"] == *id) {

@@ -89,10 +89,10 @@ Exit codes: 0, 1, 3, 5. JSON shape: schemaVersion, ok, exitCode, wasPaired (a Ru
 Start a Scan of a git repo or an uploaded zip, and follow it with --wait.
 
 ```
-elise scan [repo] [--branch B] [--zip FILE --app NAME] [--profile P] [--budget USD] [--runner R] [--run] [--wait [--timeout T]] [--yes]
+elise scan [repo] [--branch B] [--zip FILE --app NAME] [--profile P] [--budget USD] [--runner R] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]
 ```
 
-Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. The profile is `standard` unless you pick one (`quick`, `standard`, `deep`, also `focused`, `balanced`, `exhaustive`). In a terminal it shows the repo, branch, profile, cap and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--run` also runs the Scan on this computer, as `elise run --once` does, and follows it to the end.
+Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. The profile is `standard` unless you pick one (`quick`, `standard`, `deep`, also `focused`, `balanced`, `exhaustive`). In a terminal it shows the repo, branch, profile, cap and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer, as `elise run --once` does, and follows it to the end.
 
 Needs: CLI access with scope start, from `elise login` or ELISE_TOKEN, and a connected Runner. `--run` also needs this computer's Runner token, git and `claude` signed in.
 
@@ -108,10 +108,11 @@ Needs: CLI access with scope start, from `elise login` or ELISE_TOKEN, and a con
 | `--wait` | off | none | Follow the Scan and exit with its result. |
 | `--timeout` `<time>` | 1h | none | With --wait: stop waiting after this long (90, 30m or 2h). The Scan keeps running. |
 | `--yes`, `-y` | off | Starts the Scan without asking. | Do not ask. Needed when there is no terminal. |
+| `--fail-on` `<severity>` | off: findings do not change the exit code | none | With --wait or --run: exit 10 when a succeeded Scan holds a finding at this severity or above (critical, high, medium, low, informational). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5, 7, 8, 9. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile quick|standard|deep, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial), error {code, message, next} unless the Scan succeeded. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_timeout, timeout_needs_wait, needs_yes, zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5, 7, 8, 9, 10. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile quick|standard|deep, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it}), error {code, message, next} unless the Scan succeeded and no finding matched. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, needs_yes, zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
 #### `elise run`
 
@@ -230,6 +231,102 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without 
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise usage`
+
+Show this month's budget, spend, what running Scans hold and what remains.
+
+```
+elise usage [--json]
+```
+
+The same numbers as Elise's Usage page: the monthly budget, what Scans spent this month (UTC), what running Scans hold against it, and what remains. Uses CLI access (scope read is enough). `elise usage budget set` changes the budget.
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (month: YYYY-MM, budgetApplies: false when a spent budget blocks nothing (may be absent), budgetUsd, allowanceUsd: the most the budget may be (may be absent), spentUsd, reservedUsd: held by running Scans, remainingUsd, scans, tokens: {input, output, cacheRead, cacheWrite}). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+
+#### `elise usage-budget-set`
+
+Set the Account's monthly budget in dollars.
+
+```
+elise usage budget set <usd|default> [--json]
+```
+
+Takes a dollar amount with at most two decimals, or `default` for the platform default. The budget must be at least what this month has already spent or holds for running Scans, and at most what the Account may set: out of that range it exits 2 and names the range, changing nothing. Needs CLI access with scope admin, and a Role that may change the budget.
+
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (as in `usage`, after the change), previousBudgetUsd. Failure codes: budget_out_of_range (exit 2), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage
+
+#### `elise key-status`
+
+Say whether Scans use the Account's own Anthropic key, and its last four characters.
+
+```
+elise key status [--json]
+```
+
+Shows whether Scans use the platform's key or a key this Account saved, with the key's last four characters and when it was saved. The key itself is never shown. Needs CLI access with scope admin.
+
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source platform|account, lastFour or null, updatedAt or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+
+#### `elise key-set`
+
+Save the Account's own Anthropic key. The key is read from standard input or ELISE_ANTHROPIC_KEY.
+
+```
+elise key set [--json]
+```
+
+The key is never an argument, so it stays out of shell history and process lists: pipe it in, or set ELISE_ANTHROPIC_KEY (which wins when both are given). Elise tests the key against Anthropic before it saves it; a key that fails is refused and nothing is saved. Only the last four characters are ever printed back. Needs CLI access with scope admin, and a Role that may change the key.
+
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it. The key on standard input or in ELISE_ANTHROPIC_KEY.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt), saved: true. Never the key. Failure codes: needs_key (exit 2: no key on standard input or in ELISE_ANTHROPIC_KEY), bad_key (exit 2: the key has the wrong shape), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused (Anthropic or Elise refused the key), unreadable, usage
+
+#### `elise key-remove`
+
+Remove the Account's own Anthropic key; Scans go back to the platform's key.
+
+```
+elise key remove [--yes] [--json]
+```
+
+In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, removing nothing. Needs CLI access with scope admin, and a Role that may change the key.
+
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Removes the key without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt: the state after removal), removed: true. Failure codes: needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage
+
 ### Repos
 
 #### `elise repos`
@@ -328,6 +425,180 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archive (id, label), removed: true. Failure codes: app_not_found, archive_not_found, ambiguous_archive (with matches: [{id, label, uploadedAt}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise repos-add`
+
+Add a repo to this Account without scanning it.
+
+```
+elise repos add <url> [--json]
+```
+
+Name the repo by URL, `owner/name` (GitHub) or `gitlab:owner/name`. A repo that is already in the Account is left as it is and the output says `added: false`; a removed repo that is added again comes back with its Scans. The Account's repo limit is Elise's, and its message is shown when it applies. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, added (false when the repo was already in the Account), repo (id, name, provider, host, url, project, private, defaultBranch, branches: as in repos). Failure codes: bad_repo_name, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the repo limit, a repo Elise cannot read), unreadable, usage
+
+#### `elise repos-remove`
+
+Remove a repo from the list; its Scans stay.
+
+```
+elise repos remove <repo> [--yes] [--json]
+```
+
+The repo leaves the list, the overview's Repo count and open findings. Its Scans stay, and `elise repos restore` or adding it again brings them back. An upload app also has its zips deleted for good. A repo with a Scan that is running is refused. In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, removing nothing. Needs CLI access with scope admin, and a Role that may remove repos.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Removes the repo without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), removed: true. Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a Scan is running, the Role may not remove repos), unreadable, usage
+
+#### `elise repos-restore`
+
+Bring a removed repo back with its Scans.
+
+```
+elise repos restore <repo> [--json]
+```
+
+Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), restored: true. Failure codes: bad_repo_name, repo_not_found (no removed repo has that name), ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the repo limit, the Role may not restore), unreadable, usage
+
+#### `elise repos-move`
+
+Move a repo into a Project, or out of its Project.
+
+```
+elise repos move <repo> (<project> | --none) [--json]
+```
+
+Name the repo as in `elise help repos` and the Project by its name (case ignored) or its ID; `elise projects list` lists them. `--none` takes the repo out of its Project. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--none` | off | none | Take the repo out of its Project instead of naming a Project. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), project ({id, name} or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise branches-add`
+
+Track one more branch of a repo.
+
+```
+elise branches add <repo> <name> [--json]
+```
+
+Name the repo as in `elise help repos` and the branch by its exact name; case counts. A repo tracks a limited number of branches, and Elise's message says so when the limit is reached. The branch is scanned when a Scan names it. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), branch (the name added), branches (every tracked branch name). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the branch limit, a branch Elise cannot find), unreadable, usage
+
+#### `elise projects-list`
+
+List the Projects of this Account and how many repos each holds.
+
+```
+elise projects list [--json]
+```
+
+A Project groups repos. Uses CLI access (scope read is enough).
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, projects (id, name, repos: how many repos it holds). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+
+#### `elise projects-create`
+
+Create a Project.
+
+```
+elise projects create <name> [--json]
+```
+
+Elise checks the name and refuses one that is empty, too long or taken, with its own message. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), created: true. Failure codes: no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, refused (a bad or taken name, the Role may not), unreadable, usage
+
+#### `elise projects-rename`
+
+Rename a Project.
+
+```
+elise projects rename <project> <name> [--json]
+```
+
+Name the Project by its name (case ignored) or its ID. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name: the new name), previousName, renamed: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise projects-delete`
+
+Delete a Project; its repos stay, without a Project.
+
+```
+elise projects delete <project> [--yes] [--json]
+```
+
+Name the Project by its name (case ignored) or its ID. Its repos are not deleted: they move out of any Project, with every Scan they have had. In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, deleting nothing. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Deletes the Project without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), deleted: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
+
 ### Results
 
 #### `elise report`
@@ -372,6 +643,28 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null: each or null; from an old findings.json only scanId, repo, status, severity, title, file and line are set). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise triage`
+
+Record a decision on a finding: fixed, a false positive or an accepted risk.
+
+```
+elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--repo <repo>] [--json]
+```
+
+Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` (exit 2 without it, nothing sent) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--status` `<status>` | required | none | fixed, false-positive or accepted-risk. |
+| `--reason` `<text>` | none | none | Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status. |
+| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk, note, acceptedUntil: each or null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage
 
 #### `elise files`
 
@@ -431,6 +724,147 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise comments`
+
+Read the discussion on a finding: comments and decisions, oldest first.
+
+```
+elise comments <finding> [--repo <repo>] [--json]
+```
+
+The same thread the finding page in Elise shows: every comment and every triage decision, oldest first, each with its author and time. A deleted comment shows as [deleted]. Each comment line carries its ID, which `comment edit` and `comment delete` take. Name the finding by its fingerprint from `elise findings --json`: the 64 hex digits, or a prefix of 8 or more. A prefix that fits findings of several repos exits 2 and lists them; add --repo to narrow it.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), events (oldest first; kind comment: id, authorName or null, body or null once deleted, createdAt, editedAt or null, deletedAt or null; kind decision: id, actorName or null, status, note or null, acceptedUntil or null, createdAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise comment`
+
+Add a comment to a finding. `comment edit` and `comment delete` change your own.
+
+```
+elise comment <finding> --message <text> [--repo <repo>] [--json]
+```
+
+Posts the message as you, as the dashboard does. Name the finding as `elise comments` says. To change a comment of yours see `elise comment edit` and `elise comment delete`. Needs CLI access with scope start, and a Role that may comment.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--message`, `-m` `<text>` | none: required | none | The comment, 1 to 4000 characters. Visible to everyone in the Account. |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise comment-edit`
+
+Change the text of your own comment.
+
+```
+elise comment edit <comment-id> --message <text> [--json]
+```
+
+Takes the comment ID that `elise comments` prints. Only the author edits a comment, and a deleted comment cannot be edited: Elise refuses both and the command exits 1 with its reason. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--message`, `-m` `<text>` | none: required | none | The new text, 1 to 4000 characters. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_comment_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author, or already deleted), unreadable, usage
+
+#### `elise comment-delete`
+
+Delete your own comment.
+
+```
+elise comment delete <comment-id> [--yes] [--json]
+```
+
+Takes the comment ID that `elise comments` prints. The author deletes their own comment, and a Role with the delete Power deletes anyone's: Elise decides and the command exits 1 with its reason when it refuses. The thread keeps a [deleted] line. In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, deleting nothing. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Deletes the comment without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, deletedAt), deleted: true. Failure codes: bad_comment_id, needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author and no delete Power, or already deleted), unreadable, usage
+
+#### `elise signals`
+
+List the Signals of a repo: duplicate and weak-reason hints. `signals dismiss` clears one, `signals settings` is the switch.
+
+```
+elise signals [--repo <repo>] [--json]
+```
+
+Signals are hints from an outside model. They never change a finding, a decision or the Verdict. The list is the ones nobody dismissed, oldest first; it is empty when Signals are switched off. The repo is `.` (this checkout) unless --repo names another. Each Signal has an ID, which `signals dismiss` takes.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), signals (id, kind duplicate|weak_reason, fingerprint, relatedFingerprint or null, probability, modelVersion, createdAt). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise signals-dismiss`
+
+Clear one Signal.
+
+```
+elise signals dismiss <signal-id> [--json]
+```
+
+Takes the Signal ID that `elise signals` prints. A dismissed Signal is gone from the list for everyone in the Account. A Signal that is already dismissed, or not in this Account, exits 1. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, signalId, dismissed: true. Failure codes: bad_signal_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise signals-settings`
+
+Show or change the Account's Signals switch.
+
+```
+elise signals settings [--on | --off] [--json]
+```
+
+With no flag it shows whether Signals are on. --on and --off change the switch for the whole Account, and the person's Role must hold the Power to change it. Needs CLI access with scope admin for both showing and changing: with less it exits 2 and names the scope.
+
+Needs: CLI access with scope admin, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--on` | off: only show | Signals ask an outside model about findings and notes. | Switch Signals on for the Account. |
+| `--off` | off: only show | none | Switch Signals off for the Account. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, enabled (the switch after the command), changed (true when --on or --off was given). Failure codes: no_cli_access, needs_scope (exit 2: the CLI access holds less than scope admin), revoked, offline, not_found, refused (the Role cannot change it), unreadable, usage
 
 ### Check
 
@@ -564,6 +998,7 @@ Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, path, snippet. Fai
 | 7 | run --once: a Scan was stopped from Elise |
 | 8 | scan --wait: --timeout ran out; the Scan keeps running |
 | 9 | scan --wait: the Scan ended as a Partial Scan |
+| 10 | scan --wait --fail-on: a finding at or above the severity |
 <!-- command-reference:end -->
 
 ## How the commands behave

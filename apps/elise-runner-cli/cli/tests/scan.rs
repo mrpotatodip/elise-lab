@@ -2,7 +2,7 @@ mod support;
 
 use serde_json::{json, Value};
 use std::process::Command;
-use support::{job, repo_json, Engine, Output, Runner, CODE, NEW_SCAN_ID, RUNNER_ID};
+use support::{finding_json, job, repo_json, Engine, Output, Runner, CODE, NEW_SCAN_ID, RUNNER_ID};
 
 const WIDGETS: &str = "a1111111-1111-4111-8111-111111111111";
 const LAPTOP: &str = "c2222222-2222-4222-8222-222222222222";
@@ -324,4 +324,78 @@ fn a_refused_start_is_an_error_with_its_message() {
 
     assert_eq!(output.code, 1, "{}", output.stdout);
     assert_eq!(json_of(&output)["error"]["message"], "A Scan needs a plan");
+}
+
+const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
+
+fn add_two_findings(engine: &Engine, severity: &str) {
+    for title in ["First", "Second"] {
+        engine.add_finding(finding_json(NEW_SCAN_ID, "acme/widgets", Some(severity), "confirmed", title));
+    }
+}
+
+#[test]
+fn fail_on_ignores_rejected_findings() {
+    let (engine, runner) = seeded();
+    engine.script_new_scan(&["succeeded"]);
+    engine.add_finding(finding_json(NEW_SCAN_ID, "acme/widgets", Some("critical"), "rejected", "Not real"));
+    engine.add_finding(finding_json(NEW_SCAN_ID, "acme/widgets", Some("low"), "confirmed", "Weak token"));
+
+    let output = runner.run(&["scan", "acme/widgets", "--yes", "--wait", "--fail-on", "critical", "--json"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["scan"]["failOn"], json!({ "severity": "critical", "matching": 0 }));
+}
+
+#[test]
+fn fail_on_exits_10_when_a_finding_is_at_or_above_the_severity() {
+    for (found, found_name) in SEVERITIES.iter().enumerate() {
+        for (wanted, wanted_name) in SEVERITIES.iter().enumerate() {
+            let (engine, runner) = seeded();
+            engine.script_new_scan(&["running", "succeeded"]);
+            add_two_findings(&engine, found_name);
+            let args = ["scan", "acme/widgets", "--yes", "--wait", "--fail-on", wanted_name, "--json"];
+
+            let output = runner.run(&args, "");
+
+            let code = if found <= wanted { 10 } else { 0 };
+            let label = format!("found {found_name} with --fail-on {wanted_name}");
+            assert_eq!(output.code, code, "{label}: {}{}", output.stdout, output.stderr);
+            let shown = json_of(&output);
+            assert_eq!(shown["exitCode"], code, "{label}");
+            assert_eq!(shown["scan"]["failOn"], json!({ "severity": wanted_name, "matching": if code == 10 { 2 } else { 0 } }), "{label}");
+            if code == 10 {
+                assert_eq!(shown["error"]["code"], "findings_at_or_above", "{label}");
+            }
+        }
+    }
+}
+
+#[test]
+fn fail_on_passes_a_scan_with_no_findings_and_leaves_other_results_alone() {
+    let (engine, runner) = seeded();
+    engine.script_new_scan(&["succeeded"]);
+    let clean = runner.run(&["scan", "acme/widgets", "--yes", "--wait", "--fail-on", "low"], "");
+    let (engine, runner) = seeded();
+    engine.script_new_scan(&["failed"]);
+    let failed = runner.run(&["scan", "acme/widgets", "--yes", "--wait", "--fail-on", "low"], "");
+
+    assert_eq!((clean.code, failed.code), (0, 1), "{}{}", clean.stderr, failed.stderr);
+}
+
+#[test]
+fn fail_on_needs_wait_and_a_known_severity() {
+    let (engine, runner) = seeded();
+    for (args, word) in [
+        (vec!["--fail-on", "high"], "fail_on_needs_wait"),
+        (vec!["--wait", "--fail-on", "severe"], "bad_fail_on"),
+        (vec!["--wait", "--fail-on"], "usage"),
+    ] {
+        let mut command = vec!["scan", "acme/widgets", "--yes", "--json"];
+        command.extend(args.iter().copied());
+        let output = runner.run(&command, "");
+        assert_eq!(output.code, 2, "{args:?}: {}", output.stdout);
+        assert_eq!(json_of(&output)["error"]["code"], word, "{args:?}");
+    }
+    assert!(engine.scan_posts().is_empty());
 }

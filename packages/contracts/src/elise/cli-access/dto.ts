@@ -7,7 +7,8 @@ export const CliAccessIdSchema = z.uuid();
 export const CliAccessScopeSchema = z.enum(CLI_ACCESS_SCOPE_VALUES);
 
 // -----
-// The scopes a login approval may give. admin is reserved.
+// The scopes a login approval may give. admin needs the Powers of
+// every route it reaches, so only a Role that holds them can grant it.
 // -----
 export const CliAccessGrantableScopeSchema = z.enum(CLI_ACCESS_GRANTABLE_SCOPE_VALUES);
 

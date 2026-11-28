@@ -22,6 +22,10 @@ pub enum Command {
     ArchivesRemove { app: String, archive: String, yes: bool, json: bool },
     SkillInstall { dir: Option<String>, json: bool },
     Results(crate::results_args::Request),
+    Comments(crate::comments_args::Request),
+    Manage(crate::manage_args::Request),
+    Triage(crate::triage::Request),
+    Usage(crate::usage_args::Request),
 }
 
 pub enum Parsed {
@@ -111,6 +115,9 @@ fn help_for(wanted: &str) -> Parsed {
 }
 
 pub fn parse(args: &[String]) -> Parsed {
+    if let Some(parsed) = crate::usage_args::route(args) {
+        return parsed;
+    }
     if let [first, second, rest @ ..] = args {
         if first == "scan" && second == "show" {
             let renamed: Vec<String> = std::iter::once("scan-show".to_string()).chain(rest.iter().cloned()).collect();
@@ -120,6 +127,12 @@ pub fn parse(args: &[String]) -> Parsed {
             let renamed: Vec<String> = std::iter::once(format!("archives-{second}")).chain(rest.iter().cloned()).collect();
             return parse(&renamed);
         }
+    }
+    if let Some(renamed) = crate::comments_args::renamed(args) {
+        return parse(&renamed);
+    }
+    if let Some(parsed) = crate::manage_args::before_table(args) {
+        return parsed;
     }
     if args.first().is_some_and(|first| first == "archives") && !args.iter().any(|arg| arg == "--help" || arg == "-h") {
         return Parsed::Usage("`archives` needs a subcommand: `elise archives add`, `list` or `remove`".to_string());
@@ -142,6 +155,18 @@ pub fn parse(args: &[String]) -> Parsed {
         return Parsed::Usage(unknown_command(command));
     };
     if let Some(parsed) = crate::results_args::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::comments_args::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::manage_args::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::triage::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::usage_args::parse(command, spec, rest) {
         return parsed;
     }
     let (rest, parallel) = if table::accepts(spec, "--parallel") {

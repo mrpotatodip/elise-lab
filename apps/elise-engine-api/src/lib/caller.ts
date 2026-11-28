@@ -11,7 +11,7 @@ import { scopeCovers } from "#/modules/cli-access/utils";
 import { bearerTokenOf } from "#/modules/runners/utils";
 import type { AppEnv } from "#/types/variables";
 
-type CliRoute = { method: string; path: RegExp; scope: Exclude<CliAccessScope, "admin"> };
+type CliRoute = { method: string; path: RegExp; scope: CliAccessScope };
 
 const CLI_ROUTES: readonly CliRoute[] = [
   { method: "GET", path: /^\/me\/?$/, scope: "read" },
@@ -31,15 +31,34 @@ const CLI_ROUTES: readonly CliRoute[] = [
   { method: "POST", path: /^\/repos\/?$/, scope: "start" },
   { method: "POST", path: /^\/repos\/[^/]+\/(branches|archives)\/?$/, scope: "start" },
   { method: "DELETE", path: /^\/repos\/[^/]+\/archives\/[^/]+\/?$/, scope: "start" },
+  { method: "PUT", path: /^\/findings\/triage\/?$/, scope: "start" },
+  { method: "POST", path: /^\/findings\/signals\/weak-reason\/?$/, scope: "start" },
+  { method: "GET", path: /^\/findings\/(comments|signals)\/?$/, scope: "start" },
+  { method: "POST", path: /^\/findings\/comments\/?$/, scope: "start" },
+  { method: "PATCH", path: /^\/findings\/comments\/[^/]+\/?$/, scope: "start" },
+  { method: "DELETE", path: /^\/findings\/comments\/[^/]+\/?$/, scope: "start" },
+  { method: "POST", path: /^\/findings\/signals\/[^/]+\/dismiss\/?$/, scope: "start" },
+  { method: "DELETE", path: /^\/repos\/[^/]+\/?$/, scope: "admin" },
+  { method: "POST", path: /^\/repos\/[^/]+\/restore\/?$/, scope: "admin" },
+  { method: "PUT", path: /^\/repos\/[^/]+\/project\/?$/, scope: "admin" },
+  { method: "POST", path: /^\/projects\/?$/, scope: "admin" },
+  { method: "PATCH", path: /^\/projects\/[^/]+\/?$/, scope: "admin" },
+  { method: "DELETE", path: /^\/projects\/[^/]+\/?$/, scope: "admin" },
+  { method: "PATCH", path: /^\/usage\/budget\/?$/, scope: "admin" },
+  { method: "GET", path: /^\/usage\/(anthropic-key|signals)\/?$/, scope: "admin" },
+  { method: "PUT", path: /^\/usage\/(anthropic-key|signals)\/?$/, scope: "admin" },
+  { method: "DELETE", path: /^\/usage\/anthropic-key\/?$/, scope: "admin" },
 ];
 
-export const cliRouteScopeOf = (method: string, path: string): CliRoute["scope"] | null =>
-  CLI_ROUTES.find((route) => route.method === method && route.path.test(path))?.scope ?? null;
+export const cliRouteScopeOf = (method: string, path: string, removedOnly = false): CliRoute["scope"] | null => {
+  if (method === "GET" && removedOnly && /^\/repos\/?$/.test(path)) return "admin";
+  return CLI_ROUTES.find((route) => route.method === method && route.path.test(path))?.scope ?? null;
+};
 
 const cliAccessUserId = async (c: Context<AppEnv>): Promise<string | undefined> => {
   const token = bearerTokenOf(c.req.header("authorization"));
   if (!token?.startsWith(CLI_ACCESS_TOKEN_PREFIX)) return undefined;
-  const needed = cliRouteScopeOf(c.req.method, c.req.path);
+  const needed = cliRouteScopeOf(c.req.method, c.req.path, new URL(c.req.url).searchParams.get("removed") === "true");
   const access = await c.get("deps").cliAccess(c, token, needed);
   if (!access) return undefined;
   if (!needed) throw new ForbiddenError(CLI_ACCESS_ROUTE_REFUSED);

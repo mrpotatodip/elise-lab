@@ -115,6 +115,7 @@ fn finding_row(finding: &FindingRow, with_repo: bool) -> Vec<String> {
         row.push(finding.repo.clone());
     }
     row.push(finding.triage.as_ref().map(|triage| status_text(&triage.status)).unwrap_or_default());
+    row.push(finding.fingerprint.as_deref().and_then(|fingerprint| fingerprint.get(..8)).unwrap_or_default().to_string());
     row
 }
 
@@ -124,6 +125,7 @@ fn print_findings(findings: &[FindingRow], with_repo: bool) {
         header.push("REPO");
     }
     header.push("DECISION");
+    header.push("ID");
     let mut rows = vec![header.into_iter().map(String::from).collect::<Vec<String>>()];
     rows.extend(findings.iter().map(|finding| finding_row(finding, with_repo)));
     print_table(&rows);
