@@ -1,10 +1,14 @@
 import { Suspense } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { noop } from "@tanstack/react-query";
+import { z } from "zod";
 import { RepoDetail, RepoDetailSkeleton, repoFindingsQuery, repoName, repoQuery } from "#/modules/repo";
 import { verdictQuery } from "#/modules/scan";
 
+const SearchSchema = z.object({ replay: z.boolean().optional() }).catch({});
+
 export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")({
+  validateSearch: SearchSchema,
   loader: async ({ context, params }) => {
     const repo = await context.queryClient.query({ ...repoQuery(params.repoId), staleTime: "static" });
     const branch = repo.branches.find((item) => item.id === params.branchId);
@@ -37,9 +41,10 @@ export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")(
 
 function BranchPage() {
   const { repoId, branchId } = Route.useParams();
+  const { replay } = Route.useSearch();
   return (
     <Suspense fallback={<RepoDetailSkeleton />}>
-      <RepoDetail repoId={repoId} branchId={branchId} />
+      <RepoDetail repoId={repoId} branchId={branchId} replay={replay} />
     </Suspense>
   );
 }
