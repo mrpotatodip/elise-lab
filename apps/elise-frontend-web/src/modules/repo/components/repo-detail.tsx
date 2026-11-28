@@ -851,6 +851,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
                 repoUrl={repo.url}
                 branchOpen={open.total}
                 findingsHref="#branch-findings"
+                isDemo={repo.isDemo}
               />
             )
           }

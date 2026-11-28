@@ -10,6 +10,7 @@ import {
   ListChecks,
   PanelLeftClose,
   PanelLeftOpen,
+  Play,
   Radio,
   ScanSearch,
   ShieldCheck,
@@ -66,6 +67,7 @@ type ShellSidebarProps = {
   showDashboard: boolean;
   showGettingStarted: boolean;
   onReopenGettingStarted: () => void;
+  onOpenDemo: () => void;
   collapsed: boolean;
   canToggle: boolean;
   onToggle: () => void;
@@ -98,6 +100,7 @@ export function ShellSidebar({
   showDashboard,
   showGettingStarted,
   onReopenGettingStarted,
+  onOpenDemo,
   collapsed,
   canToggle,
   onToggle,
@@ -182,6 +185,20 @@ export function ShellSidebar({
               <ListChecks className={ICON} strokeWidth={1.5} />
               {!collapsed && "Getting started"}
             </Link>
+          </Hint>
+        )}
+
+        {showDashboard && (
+          <Hint label="Demo" collapsed={collapsed}>
+            <button
+              type="button"
+              aria-label="Demo"
+              className={cn(ROW, "w-full", collapsed && "justify-center px-0")}
+              onClick={onOpenDemo}
+            >
+              <Play className={ICON} strokeWidth={1.5} />
+              {!collapsed && "Demo"}
+            </button>
           </Hint>
         )}
 

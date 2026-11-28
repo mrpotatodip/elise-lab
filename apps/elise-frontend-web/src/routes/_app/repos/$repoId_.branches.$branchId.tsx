@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { noop } from "@tanstack/react-query";
 import { z } from "zod";
+import { GettingStartedAfterDemo } from "#/modules/getting-started";
 import { RepoDetail, RepoDetailSkeleton, repoFindingsQuery, repoName, repoQuery } from "#/modules/repo";
 import { verdictQuery } from "#/modules/scan";
 
@@ -44,7 +45,7 @@ function BranchPage() {
   const { replay } = Route.useSearch();
   return (
     <Suspense fallback={<RepoDetailSkeleton />}>
-      <RepoDetail repoId={repoId} branchId={branchId} replay={replay} />
+      <RepoDetail repoId={repoId} branchId={branchId} replay={replay} afterReplay={<GettingStartedAfterDemo />} />
     </Suspense>
   );
 }

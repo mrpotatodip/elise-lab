@@ -3,6 +3,7 @@ import type { Demo } from "@repo/contracts/elise";
 import type { AppDbType } from "#/lib/db-connection";
 import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import {
+  answerDemoPromptEffect,
   deleteStaleDemoEffect,
   findDemoEffect,
   insertDemoFilesEffect,
@@ -26,6 +27,7 @@ export const openDemoSvc = (
   Effect.gen(function* () {
     const fixture = demoFixture();
     const { app, scan } = fixture;
+    yield* answerDemoPromptEffect(db, accountId);
     const existing = yield* findDemoEffect(db, accountId);
     if (existing) return { ...existing, created: false, app };
 

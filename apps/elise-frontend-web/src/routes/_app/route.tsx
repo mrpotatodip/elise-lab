@@ -1,7 +1,8 @@
 import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useNow } from "#/lib/use-now";
-import { gettingStarted, useGettingStartedFlag } from "#/modules/getting-started";
+import { useDemoOpen } from "#/modules/demo";
+import { gettingStarted, GettingStartedDemoPrompt, useGettingStartedFlag } from "#/modules/getting-started";
 import { runnerShownState, runnersQuery } from "#/modules/runner";
 import { ScanNewDialog, scansQuery, scanSidebarItems } from "#/modules/scan";
 import { hasAccessPower, isWatcher } from "@repo/contracts/elise";
@@ -46,7 +47,15 @@ function AppLayout() {
     showRunners &&
     !!runners &&
     !!data &&
-    gettingStarted({ runners, scans: data.scans, gitSkipped, dismissed: false }).show;
+    gettingStarted({
+      runners,
+      scans: data.scans,
+      hasDemo: false,
+      demoSkipped: false,
+      gitSkipped,
+      dismissed: false,
+    }).show;
+  const openDemo = useDemoOpen();
   const pageHasOwnScanButton = useRouterState({
     select: (state) => state.location.pathname.startsWith("/repos/") || state.location.pathname.startsWith("/scans/"),
   });
@@ -71,9 +80,11 @@ function AppLayout() {
       showDashboard={showDashboard}
       showGettingStarted={showGettingStarted}
       onReopenGettingStarted={() => setDismissed(false)}
+      onOpenDemo={() => openDemo.mutate()}
       actions={showDashboard ? <ScanNewDialog variant={pageHasOwnScanButton ? "outline" : "default"} /> : undefined}
     >
       <Outlet />
+      {showDashboard && <GettingStartedDemoPrompt />}
     </ShellFrame>
   );
 }

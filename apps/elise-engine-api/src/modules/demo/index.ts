@@ -1,1 +1,1 @@
-export { openDemoAPI as default } from "./api";
+export { default } from "./api";

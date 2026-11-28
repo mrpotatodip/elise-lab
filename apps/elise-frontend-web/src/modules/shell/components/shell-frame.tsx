@@ -26,6 +26,7 @@ type ShellFrameProps = {
   showDashboard?: boolean;
   showGettingStarted?: boolean;
   onReopenGettingStarted?: () => void;
+  onOpenDemo?: () => void;
   actions?: ReactNode;
   children: ReactNode;
 };
@@ -49,6 +50,7 @@ export function ShellFrame({
   showDashboard = true,
   showGettingStarted = false,
   onReopenGettingStarted = () => undefined,
+  onOpenDemo = () => undefined,
   actions,
   children,
 }: ShellFrameProps) {
@@ -108,6 +110,7 @@ export function ShellFrame({
           showDashboard={showDashboard}
           showGettingStarted={showGettingStarted}
           onReopenGettingStarted={onReopenGettingStarted}
+          onOpenDemo={onOpenDemo}
           collapsed={collapsed}
           canToggle={!narrow}
           onToggle={toggle}

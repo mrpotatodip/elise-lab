@@ -1,6 +1,7 @@
 import { authUser } from "@repo/db-elise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  DemoPromptSchema,
   DemoSchema,
   FindingListSchema,
   FindingThreadSchema,
@@ -13,7 +14,7 @@ import {
 import { z } from "zod";
 import { fakeBindings, TEST_TOKEN, testExecutionContext } from "#/__tests__/fake-bindings";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
-import { tenantRouteApp } from "#/__tests__/tenant-route-harness";
+import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 
 let test: TestDb;
 let signedIn: string | undefined = "ada";
@@ -167,6 +168,36 @@ describe("POST /repos/demo", () => {
     const response = await call(account, "/repos/demo", { method: "POST" });
     signedIn = "ada";
     expect(response.status).toBe(401);
+  });
+});
+
+const promptOf = (accountId: string) => read(DemoPromptSchema, call(accountId, "/repos/demo/prompt"));
+
+describe("the demo prompt", () => {
+  it("is answered for the whole Account by a Skip, and for no other Account", async () => {
+    const [mine, theirs] = [await newAccount(), await newAccount()];
+    expect(await promptOf(mine)).toEqual({ answered: false });
+    expect((await call(mine, "/repos/demo/prompt", { method: "PUT" })).status).toBe(200);
+    expect(await promptOf(mine)).toEqual({ answered: true });
+    expect(await promptOf(theirs)).toEqual({ answered: false });
+  });
+
+  it("stays answered after the Demo Repo was opened and removed", async () => {
+    const account = await newAccount();
+    const { repoId } = await openDemo(account);
+    await call(account, `/repos/${repoId}`, { method: "DELETE" });
+    expect(await promptOf(account)).toEqual({ answered: true });
+  });
+
+  it("takes an Account-wide Skip only from a login that may set up Runners", async () => {
+    const account = await newAccount();
+    const member = tenantRouteApp(() => test, {
+      sessionUserId: async () => signedIn,
+      userHasPower: async (_c, _userId, _accountId, power) => power !== "company:runners:create",
+    });
+    const response = await callAs(member, account, "/repos/demo/prompt", { method: "PUT" });
+    expect(response.status).toBe(403);
+    expect(await promptOf(account)).toEqual({ answered: false });
   });
 });
 

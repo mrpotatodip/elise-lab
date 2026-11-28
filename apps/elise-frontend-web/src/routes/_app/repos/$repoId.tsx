@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
+import { GettingStartedAfterDemo } from "#/modules/getting-started";
 import { RepoDetail, RepoDetailSkeleton, repoName, repoQuery } from "#/modules/repo";
 
 const SearchSchema = z.object({ branch: z.string().min(1).optional(), replay: z.boolean().optional() }).catch({});
@@ -45,7 +46,7 @@ function RepoPage() {
   const { repoId } = Route.useParams();
   return (
     <Suspense fallback={<RepoDetailSkeleton />}>
-      <RepoDetail repoId={repoId} />
+      <RepoDetail repoId={repoId} afterReplay={<GettingStartedAfterDemo />} />
     </Suspense>
   );
 }

@@ -223,6 +223,7 @@ type ScanVerdictCellProps = {
   repoUrl: string;
   branchOpen: number;
   findingsHref: string;
+  isDemo?: boolean;
 };
 
 // -----
@@ -231,7 +232,8 @@ type ScanVerdictCellProps = {
 // in place of a number, as a status pill like a scan's (red, amber or green;
 // the cell itself is not tinted), then a way to the list and to the checks.
 // -----
-export function ScanVerdictCell({ repoId, commit, repoUrl, branchOpen, findingsHref }: ScanVerdictCellProps) {
+export function ScanVerdictCell(props: ScanVerdictCellProps) {
+  const { repoId, commit, repoUrl, branchOpen, findingsHref, isDemo = false } = props;
   const { data: verdict, isPending, error } = useQuery(verdictQuery(repoId, commit));
   const label = (
     <h2 className="text-sm font-medium text-muted-foreground">
@@ -298,7 +300,7 @@ export function ScanVerdictCell({ repoId, commit, repoUrl, branchOpen, findingsH
           extra={openProblemsWhy(verdict, branchOpen)}
         />
       </div>
-      <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} />
+      {!isDemo && <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} />}
     </div>
   );
 }

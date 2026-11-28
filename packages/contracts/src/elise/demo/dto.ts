@@ -23,5 +23,12 @@ export const DemoSchema = z.object({
   app: DemoAppSchema,
 });
 
+// -----
+// GET and PUT /repos/demo/prompt: whether the Account has
+// answered the demo prompt, by a Skip or by opening the demo.
+// -----
+export const DemoPromptSchema = z.object({ answered: z.boolean() });
+
 export type DemoApp = z.infer<typeof DemoAppSchema>;
 export type Demo = z.infer<typeof DemoSchema>;
+export type DemoPrompt = z.infer<typeof DemoPromptSchema>;

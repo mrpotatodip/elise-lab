@@ -73,9 +73,27 @@ export function RepoList() {
     );
   }
 
+  const own = realRepos(sorted).length;
+
   return (
     <>
-      <RepoSummary repos={sorted} />
+      {own > 0 ? (
+        <RepoSummary repos={sorted} />
+      ) : (
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
+          <div className="grid gap-2">
+            <h2 className="text-[15px] font-semibold">No repositories of your own yet</h2>
+            <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+              Add one to see what is open in it.
+              {sorted.length > 0 && " The demo below is a stored example and counts in no total."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <RepoAddDialog label="Add a repository" size="default" variant="default" />
+            <ScanNewDialog label="Start your first audit" size="default" variant="outline" />
+          </div>
+        </Card>
+      )}
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <div className="grid gap-1.5">
@@ -86,12 +104,9 @@ export function RepoList() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {canWrite && <NewProjectDialog />}
-            <ShellListCount
-              shown={realRepos(visible).length}
-              total={realRepos(sorted).length}
-              noun="repository"
-              plural="repositories"
-            />
+            {own > 0 && (
+              <ShellListCount shown={realRepos(visible).length} total={own} noun="repository" plural="repositories" />
+            )}
           </div>
         </CardHeader>
         <CardContent className="overflow-hidden p-0">

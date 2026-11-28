@@ -4,6 +4,7 @@ import { hasAccessPower } from "@repo/contracts/elise";
 import { runnersQuery } from "#/modules/runner";
 import { scansQuery } from "#/modules/scan";
 import { gettingStarted, type GettingStartedResult } from "../utils";
+import { useDemoStep } from "./use-demo-step";
 import { useGettingStartedFlag } from "./use-getting-started-flag";
 
 export function useGettingStarted(): GettingStartedResult | null {
@@ -14,7 +15,8 @@ export function useGettingStarted(): GettingStartedResult | null {
   const { data: list } = useQuery({ ...scansQuery(), refetchOnWindowFocus: "always" });
   const [gitSkipped] = useGettingStartedFlag(accountId, "git-skipped");
   const [dismissed] = useGettingStartedFlag(accountId, "dismissed");
+  const { hasDemo, demoSkipped } = useDemoStep();
 
   if (!canSeeRunners || !runners || !list) return null;
-  return gettingStarted({ runners, scans: list.scans, gitSkipped, dismissed });
+  return gettingStarted({ runners, scans: list.scans, hasDemo, demoSkipped, gitSkipped, dismissed });
 }

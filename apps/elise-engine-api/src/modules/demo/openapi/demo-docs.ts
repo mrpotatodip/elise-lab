@@ -1,5 +1,5 @@
 import { describeRoute } from "hono-openapi";
-import { DemoSchema } from "@repo/contracts/elise";
+import { DemoPromptSchema, DemoSchema } from "@repo/contracts/elise";
 import {
   EXAMPLE_ACCOUNT_ID,
   EXAMPLE_BASE_URL,
@@ -10,6 +10,57 @@ import {
   jsonResponse,
   routeText,
 } from "#/lib/openapi";
+
+export const getDemoPromptDoc = describeRoute({
+  tags: ["repos"],
+  summary: "Read the demo prompt",
+  security: SERVICE_SECURITY,
+  description: routeText({
+    context:
+      "Says whether the account has answered the demo prompt. The dashboard shows the prompt only while it has not.",
+    steps: [
+      "The Worker checks the session and that the login's Role in the account named by `x-account-id` holds the Power `company:dashboard:read`.",
+      "The answer is true once a Skip was saved for the account or the demo was opened.",
+    ],
+    example: [
+      "Read it:",
+      bash(
+        `curl ${EXAMPLE_BASE_URL}/repos/demo/prompt \\`,
+        '  -H "authorization: Bearer $SESSION_TOKEN" \\',
+        `  -H "x-account-id: ${EXAMPLE_ACCOUNT_ID}"`,
+      ),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("Whether the prompt is answered.", envelope(DemoPromptSchema)),
+    ...errorResponses(401, 403),
+  },
+});
+
+export const skipDemoPromptDoc = describeRoute({
+  tags: ["repos"],
+  summary: "Skip the demo for the account",
+  security: SERVICE_SECURITY,
+  description: routeText({
+    context: "Saves the Skip of the demo prompt for the whole account. It takes no body.",
+    steps: [
+      "The Worker checks the session and that the login's Role in the account named by `x-account-id` holds the Power `company:runners:create`. Anyone else is refused (403), and the dashboard keeps their Skip in the browser.",
+      "The first answer is kept, so a second call changes nothing.",
+    ],
+    example: [
+      "Skip it:",
+      bash(
+        `curl -X PUT ${EXAMPLE_BASE_URL}/repos/demo/prompt \\`,
+        '  -H "authorization: Bearer $SESSION_TOKEN" \\',
+        `  -H "x-account-id: ${EXAMPLE_ACCOUNT_ID}"`,
+      ),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("The prompt is answered.", envelope(DemoPromptSchema)),
+    ...errorResponses(401, 403),
+  },
+});
 
 export const openDemoDoc = describeRoute({
   tags: ["repos"],
