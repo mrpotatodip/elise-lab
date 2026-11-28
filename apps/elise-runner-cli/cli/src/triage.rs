@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 pub const COMMANDS: [&str; 1] = ["triage"];
 const STATUSES: [&str; 3] = ["fixed", "false-positive", "accepted-risk"];
 const MIN_PREFIX: usize = 8;
+const MAX_DAYS: u32 = 90;
 const WEAK: &str = "This reason may be too thin: a Signal suggests the note does not say why the risk is acceptable for this finding. It is only a hint, and the decision is saved with it recorded.";
 
 #[derive(Debug, PartialEq)]
@@ -22,6 +23,7 @@ pub struct Request {
     pub finding: String,
     pub status: String,
     pub reason: Option<String>,
+    pub days: Option<u32>,
     pub repo: Option<String>,
     pub json: bool,
 }
@@ -44,10 +46,18 @@ pub fn parse(command: &str, spec: &Spec, rest: &[String]) -> Option<Parsed> {
         if !prefix_ok {
             return Err("a finding is named by its fingerprint: 8 to 64 hex characters (`elise findings --json`)".to_string());
         }
+        let days = match taken.value("--days") {
+            None => None,
+            Some(text) => match text.parse::<u32>() {
+                Ok(days) if (1..=MAX_DAYS).contains(&days) => Some(days),
+                _ => return Err(format!("`--days` takes a whole number of days from 1 to {MAX_DAYS}")),
+            },
+        };
         Ok(Request {
             finding: finding.to_ascii_lowercase(),
             status,
             reason: taken.value("--reason"),
+            days,
             repo: taken.value("--repo"),
             json: taken.has("--json"),
         })
@@ -69,6 +79,14 @@ pub async fn run(store: &Store, request: Request) -> Exit {
     if accepting && reason.is_none() {
         let message = "An accepted risk needs a reason: add `--reason \"why the risk is acceptable\"`.";
         return fail(json, Exit::Usage, "needs_reason", message, "elise help triage");
+    }
+    if accepting && request.days.is_none() {
+        let message = format!("An accepted risk needs a number of days: add `--days <n>` (1 to {MAX_DAYS}; the dashboard offers 7, 14, 30, 60 and {MAX_DAYS}).");
+        return fail(json, Exit::Usage, "needs_days", &message, "elise help triage");
+    }
+    if !accepting && request.days.is_some() {
+        let message = "Only an accepted risk takes `--days`: it is how long the acceptance lasts.";
+        return fail(json, Exit::Usage, "days_not_allowed", message, "elise help triage");
     }
     let client = match access::client(store, Scope::Start, json) {
         Ok(client) => client,
@@ -127,6 +145,9 @@ pub async fn run(store: &Store, request: Request) -> Exit {
     if let Some(reason) = reason {
         body["note"] = json!(reason);
     }
+    if let Some(days) = request.days {
+        body["acceptDays"] = json!(days);
+    }
     let mut warning = None;
     if let Some(reason) = reason.filter(|_| accepting) {
         match cli_triage::check_reason(&client, &repo.url, &fingerprint, reason).await {
@@ -151,6 +172,7 @@ pub async fn run(store: &Store, request: Request) -> Exit {
         });
         return json::emit(Exit::Ok, fields, None);
     }
-    println!("{}: {} ({})", finding.title, saved.status.replace('_', " "), finding.repo);
+    let until = saved.accepted_until.as_deref().map(|at| format!(" until {}", at.get(..10).unwrap_or(at))).unwrap_or_default();
+    println!("{}: {}{until} ({})", finding.title, saved.status.replace('_', " "), finding.repo);
     Exit::Ok
 }
