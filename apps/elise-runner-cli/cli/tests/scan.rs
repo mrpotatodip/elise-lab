@@ -2,7 +2,7 @@ mod support;
 
 use serde_json::{json, Value};
 use std::process::Command;
-use support::{job, repo_json, Engine, Output, Runner, CODE, NEW_SCAN_ID, RUNNER_ID};
+use support::{finding_json, job, repo_json, Engine, Output, Runner, CODE, NEW_SCAN_ID, RUNNER_ID};
 
 const WIDGETS: &str = "a1111111-1111-4111-8111-111111111111";
 const LAPTOP: &str = "c2222222-2222-4222-8222-222222222222";
@@ -328,10 +328,23 @@ fn a_refused_start_is_an_error_with_its_message() {
 
 const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
 
-fn counts_with_only(severity: usize) -> [u64; 5] {
-    let mut counts = [0; 5];
-    counts[severity] = 2;
-    counts
+fn add_two_findings(engine: &Engine, severity: &str) {
+    for title in ["First", "Second"] {
+        engine.add_finding(finding_json(NEW_SCAN_ID, "acme/widgets", Some(severity), "confirmed", title));
+    }
+}
+
+#[test]
+fn fail_on_ignores_rejected_findings() {
+    let (engine, runner) = seeded();
+    engine.script_new_scan(&["succeeded"]);
+    engine.add_finding(finding_json(NEW_SCAN_ID, "acme/widgets", Some("critical"), "rejected", "Not real"));
+    engine.add_finding(finding_json(NEW_SCAN_ID, "acme/widgets", Some("low"), "confirmed", "Weak token"));
+
+    let output = runner.run(&["scan", "acme/widgets", "--yes", "--wait", "--fail-on", "critical", "--json"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["scan"]["failOn"], json!({ "severity": "critical", "matching": 0 }));
 }
 
 #[test]
@@ -340,8 +353,7 @@ fn fail_on_exits_10_when_a_finding_is_at_or_above_the_severity() {
         for (wanted, wanted_name) in SEVERITIES.iter().enumerate() {
             let (engine, runner) = seeded();
             engine.script_new_scan(&["running", "succeeded"]);
-            let [critical, high, medium, low, informational] = counts_with_only(found);
-            engine.set_new_scan_severity(critical, high, medium, low, informational);
+            add_two_findings(&engine, found_name);
             let args = ["scan", "acme/widgets", "--yes", "--wait", "--fail-on", wanted_name, "--json"];
 
             let output = runner.run(&args, "");
@@ -363,7 +375,6 @@ fn fail_on_exits_10_when_a_finding_is_at_or_above_the_severity() {
 fn fail_on_passes_a_scan_with_no_findings_and_leaves_other_results_alone() {
     let (engine, runner) = seeded();
     engine.script_new_scan(&["succeeded"]);
-    engine.set_new_scan_severity(0, 0, 0, 0, 0);
     let clean = runner.run(&["scan", "acme/widgets", "--yes", "--wait", "--fail-on", "low"], "");
     let (engine, runner) = seeded();
     engine.script_new_scan(&["failed"]);

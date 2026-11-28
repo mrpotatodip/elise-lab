@@ -247,14 +247,8 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     started(store, &client, args, &queued, shown, timeout).await
 }
 
-/// How many findings of the Scan sit at `wanted` severity or above: from the summary Elise sent,
-/// else from the findings the Scan recorded. Rejected findings do not count.
-async fn findings_at_or_above(client: &EngineClient<'_>, scan_id: &str, summary: Option<&Value>, wanted: &str) -> Result<u64, Denied> {
+async fn findings_at_or_above(client: &EngineClient<'_>, scan_id: &str, wanted: &str) -> Result<u64, Denied> {
     let limit = cli_results::severity_rank(Some(wanted));
-    if let Some(summary) = summary.and_then(|summary| serde_json::from_value::<cli_results::Summary>(summary.clone()).ok()) {
-        let counts = &summary.severity;
-        return Ok([counts.critical, counts.high, counts.medium, counts.low, counts.informational][..=limit].iter().sum());
-    }
     let detail = cli_results::scan_detail(client, scan_id).await?;
     let findings = cli_results::findings_of_scan(client, &detail).await?;
     Ok(findings
@@ -323,7 +317,7 @@ pub(crate) async fn started(
             let Some(wanted) = args.fail_on.as_deref().map(str::to_ascii_lowercase) else {
                 return end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), "");
             };
-            let matching = match findings_at_or_above(client, &queued.scan_id, done.summary.as_ref(), &wanted).await {
+            let matching = match findings_at_or_above(client, &queued.scan_id, &wanted).await {
                 Ok(matching) => matching,
                 Err(why) => return access::denied(json, why),
             };

@@ -159,8 +159,20 @@ fn a_login_that_holds_start_is_refused_before_any_request() {
 }
 
 #[test]
+fn key_status_needs_scope_admin_like_the_engine_route() {
+    for scope in ["read", "start"] {
+        let (_engine, runner) = seeded(scope);
+
+        let output = runner.run(&["key", "status", "--json"], "");
+
+        let shown = failure(&output, 2, "needs_scope");
+        assert!(shown["error"]["message"].as_str().unwrap().contains("admin"), "{scope}: {shown}");
+    }
+}
+
+#[test]
 fn key_status_shows_the_source_and_only_the_last_four() {
-    let (engine, runner) = seeded("read");
+    let (engine, runner) = seeded("admin");
     engine.set_key_state(json!({ "source": "account", "lastFour": "wxyz", "updatedAt": "2026-11-27T08:00:00.000Z" }));
 
     let text = runner.run(&["key", "status"], "");

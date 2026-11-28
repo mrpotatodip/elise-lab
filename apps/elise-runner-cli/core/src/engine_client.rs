@@ -216,12 +216,7 @@ impl<'a> EngineClient<'a> {
         if let Some(body) = body {
             request = request.json(body);
         }
-        let needed = match (*method == Method::GET, self.opened_for) {
-            (true, _) => Scope::Read,
-            (false, Scope::Admin) => Scope::Admin,
-            (false, _) => Scope::Start,
-        };
-        self.finish(request, needed).await
+        self.finish(request, self.opened_for).await
     }
 
     async fn finish(&self, request: reqwest::RequestBuilder, needed: Scope) -> Result<reqwest::Response, Denied> {
