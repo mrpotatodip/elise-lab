@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne, not, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import {
@@ -189,7 +189,8 @@ const withFiles = (db: AppDbType, found: ScanRow[], unsealer: Unsealer): Effect.
 // connection, or a withTenant transaction that holds them
 // to one Account. A scan id starts with an inverted
 // timestamp, so ascending ids are newest first and an id
-// is a cursor.
+// is a cursor. The list over all Repos leaves the Demo Repo's
+// Scan out; asked for by Repo it is listed like any other.
 // -----
 export const scanReads = (db: AppDbType, masterKey?: string): ScanReads => ({
   list: (accountId, limit, cursor, filter): Effect.Effect<ScanPage, DbError> =>
@@ -202,7 +203,7 @@ export const scanReads = (db: AppDbType, masterKey?: string): ScanReads => ({
             and(
               eq(scans.tenantId, accountId),
               cursor ? gt(scans.id, cursor) : undefined,
-              filter?.repoId ? eq(scans.repoId, filter.repoId) : undefined,
+              filter?.repoId ? eq(scans.repoId, filter.repoId) : not(scans.isDemo),
               filter?.status ? eq(scans.status, filter.status) : undefined,
             ),
           )

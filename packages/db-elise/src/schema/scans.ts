@@ -65,6 +65,7 @@ export const scanRepos = pgTable(
     host: text("host").default("github.com"),
     canonical: text("canonical").notNull(),
     url: text("url").notNull(),
+    isDemo: boolean("is_demo").notNull().default(false),
     defaultBranch: text("default_branch"),
     // Last answer GitHub gave at a Scan request. For display only: each Scan keeps its own.
     isPrivate: boolean("is_private"),
@@ -135,6 +136,7 @@ export const scans = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     repo: text("repo").notNull(),
     repoId: uuid("repo_id").notNull(),
+    isDemo: boolean("is_demo").notNull().default(false),
     commitSha: text("commit_sha"),
     ref: text("ref"),
     branch: text("branch"),

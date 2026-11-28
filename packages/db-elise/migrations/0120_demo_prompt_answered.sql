@@ -1,0 +1,1 @@
+ALTER TABLE "tenants" ADD COLUMN "demo_prompt_answered_at" timestamp with time zone;

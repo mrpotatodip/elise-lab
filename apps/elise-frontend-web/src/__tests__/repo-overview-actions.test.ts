@@ -67,6 +67,12 @@ describe("overviewActions", () => {
     ];
     expect(overviewActions(repos).map((a) => a.key)).toEqual(["failed", "unscanned"]);
   });
+
+  it("asks nothing about the Demo Repo and takes no scan time from it", () => {
+    const demo = repo("demo", { total: 1, regressed: 1 }, { isDemo: true });
+    expect(overviewActions([demo])).toEqual([]);
+    expect(overviewLatestScanAt([demo])).toBeNull();
+  });
 });
 
 describe("overviewVerdict", () => {

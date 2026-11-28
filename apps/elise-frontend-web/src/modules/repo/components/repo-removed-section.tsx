@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { ScanTime } from "#/modules/scan";
@@ -15,7 +16,10 @@ function RemovedRow({ repo }: { repo: Repo }) {
   return (
     <li className="flex items-center justify-between gap-3 px-6 py-3">
       <span className="grid gap-0.5">
-        <span className="font-medium">{repoName(repo.url)}</span>
+        <span className="flex items-center gap-2 font-medium">
+          {repoName(repo.url)}
+          {repo.isDemo && <Badge variant="info">Demo</Badge>}
+        </span>
         <span className="text-xs text-muted-foreground">
           {repo.scans} {repo.scans === 1 ? "scan" : "scans"}
           {repo.removedAt && (

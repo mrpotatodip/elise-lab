@@ -44,6 +44,7 @@ export const tenants = pgTable(
     // of this Account needs Two-factor (ADR 0014).
     // -----
     twoFactorRequired: boolean("two_factor_required").default(false).notNull(),
+    demoPromptAnsweredAt: timestamp("demo_prompt_answered_at", { withTimezone: true }),
     ...timestamps(),
   },
   (t) => ({

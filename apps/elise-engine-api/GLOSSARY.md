@@ -136,6 +136,14 @@ _Avoid_: Group (people only), folder, workspace
 A Repo a person took off the list. Its History stays, but it is not in the Repo list, the findings across Repos, the overview's Repo count and findings tiles, the Verdict or the Signals, and it does not take one of the 200 places. Its Scans still show on the Scans page and in the overview's Scan counts. Only an admin removes one, and not while a Scan of it is queued or running. Adding it again, or a Scan of it, brings it back with its History, if the Account has a free place.
 _Avoid_: Deleted Repo, soft delete, archived Repo
 
+**Demo Repo**:
+An Account's own copy of one stored Scan of a deliberately vulnerable app, with its Findings, Report files and Trace, so a person can see Elise before running a Scan. `POST /repos/demo` makes it from the fixture in `src/modules/demo/fixture`, once: an Account holds one. It is never scanned or resumed. Decisions and Comments on it work and stay in the Account. After an admin removes it, opening the demo again makes a fresh copy without them. The Repo and its Scan are marked `is_demo`. It counts in no real number: no Repo slot, no usage, no Signal, and the Scan list, Findings and Files show it only when asked for by Repo (a Repo ID or address). `GET /repos` lists it, so a reader that adds Repos up leaves it out (`realRepos` in the dashboard). The Account has one answer to the demo prompt (`tenants.demo_prompt_answered_at`, `GET` and `PUT /repos/demo/prompt`): set by an admin's Skip or by anyone opening the demo. Someone who cannot set up Runners skips for themselves only, in their browser.
+_Avoid_: sample project, template, free trial
+
+**Replay**:
+The Demo Repo's stored Scan played back on the dashboard, from its Trace and the times its Findings were found. It is not a Scan: nothing runs and no model is called.
+_Avoid_: demo Scan run, simulation
+
 **Provider**:
 Where the code of a Scan comes from: `github`, `gitlab`, `gitlab-sh` or `upload`. The user picks it first, and each Provider is its own flow with its own address or file rules, contract schemas and dashboard screens. Core knows only the `SourceProvider` port and one registry, and lint fails when core reads a Provider's folder or one Provider reads another. A request with no `provider` means `github`. On a Runner the clone happens on the user's computer with their own git login, so EliseLAB stores no token for any Provider. `gitlab-sh` takes only hosts the user listed in their own Runner settings: a host that only the job names is refused. ADR 0008 (git providers) holds the rules.
 _Avoid_: Source (too loose), host (that is the server inside an address)

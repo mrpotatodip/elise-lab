@@ -174,7 +174,7 @@ const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
 export const PRICING = {
-  note: "Three plans, one flat price each, billed monthly or yearly by card through Stripe. There is no free trial.",
+  note: "Three plans, one flat price each, billed monthly or yearly by card through Stripe. There is no free trial of a plan. Before you pick one, you can create an account and open the demo, a replay of a real earlier scan of a deliberately vulnerable app.",
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",

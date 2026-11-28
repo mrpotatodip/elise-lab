@@ -59,6 +59,7 @@ export const scanRowToStatus = (
     accountId: row.tenantId,
     repo: row.repo,
     repoId: row.repoId,
+    isDemo: row.isDemo || undefined,
     isPrivate: row.isPrivate,
     commitSha: row.commitSha,
     ref: row.ref,
