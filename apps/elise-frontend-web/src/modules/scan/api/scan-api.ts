@@ -24,6 +24,7 @@ import {
   VerdictSchema,
 } from "../schemas";
 import { EngineError, engineFetch, engineJson, jsonPost, type EngineAuth } from "#/lib/engine-client";
+import { realRepos } from "#/lib/real-repos";
 import { engineAuth } from "#/modules/auth/server/session";
 import { scanCreateBodyOf } from "../utils";
 
@@ -34,9 +35,10 @@ export const fetchScans = createServerFn({ method: "GET" })
     return engineJson(ScanListSchema, `/scans${query}`, {}, await engineAuth());
   });
 
-export const fetchScanRepos = createServerFn({ method: "GET" }).handler(async () =>
-  engineJson(RepoListSchema, "/repos", {}, await engineAuth()),
-);
+export const fetchScanRepos = createServerFn({ method: "GET" }).handler(async () => {
+  const list = await engineJson(RepoListSchema, "/repos", {}, await engineAuth());
+  return { ...list, repos: realRepos(list.repos) };
+});
 
 export const fetchScanRepoBranches = createServerFn({ method: "GET" })
   .validator(RepoParamSchema)
@@ -126,7 +128,8 @@ export const fetchOverview = createServerFn({ method: "GET" }).handler(async () 
 
   const severity = { critical: 0, high: 0, medium: 0, low: 0, informational: 0 } satisfies Record<Severity, number>;
   let needsValidation = 0;
-  for (const { open } of repoList.repos) {
+  const repos = realRepos(repoList.repos);
+  for (const { open } of repos) {
     needsValidation += open.needsValidation;
     for (const key of SEVERITIES) severity[key] += open.severity[key];
   }
@@ -137,7 +140,7 @@ export const fetchOverview = createServerFn({ method: "GET" }).handler(async () 
     byState,
     severity,
     needsValidation,
-    repos: repoList.repos.length,
+    repos: repos.length,
   });
 });
 

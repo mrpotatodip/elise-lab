@@ -58,7 +58,11 @@ const refusalOf = async (response: Response) => [
 
 const openDemo = (accountId: string) => read(DemoSchema, call(accountId, "/repos/demo", { method: "POST" }));
 const reposOf = async (accountId: string) => (await read(RepoListSchema, call(accountId, "/repos"))).repos;
-const findingsOf = async (accountId: string) => (await read(FindingListSchema, call(accountId, "/findings"))).findings;
+const findingsOf = async (accountId: string) => {
+  const [repo] = await reposOf(accountId);
+  const path = `/findings?${new URLSearchParams({ repo: repo.url }).toString()}`;
+  return (await read(FindingListSchema, call(accountId, path))).findings;
+};
 
 const threadOf = async (accountId: string, repo: string, fingerprint: string) =>
   (

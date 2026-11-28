@@ -1,3 +1,4 @@
+import { realRepos } from "#/lib/real-repos";
 import type { Repo } from "../schemas";
 import { repoName } from "./repo-name";
 
@@ -38,7 +39,8 @@ const sum = (shares: readonly OverviewRepoShare[]) => shares.reduce((total, shar
 const serious = (repo: Repo) => repo.open.severity.critical + repo.open.severity.high;
 const lowerRisk = (repo: Repo) => repo.open.severity.medium + repo.open.severity.low;
 
-export function overviewActions(repos: readonly Repo[], budget?: OverviewBudget): OverviewAction[] {
+export function overviewActions(listed: readonly Repo[], budget?: OverviewBudget): OverviewAction[] {
+  const repos = realRepos(listed);
   const actions: OverviewAction[] = [];
 
   const back = sharesOf(repos, (r) => r.open.regressed);
@@ -195,7 +197,7 @@ export function overviewVerdict(actions: readonly OverviewAction[]): OverviewVer
 }
 
 export const overviewLatestScanAt = (repos: readonly Repo[]) =>
-  repos.reduce<string | null>(
+  realRepos(repos).reduce<string | null>(
     (latest, repo) =>
       repo.lastScanStatus === "succeeded" && repo.lastScanAt !== null && (latest === null || repo.lastScanAt > latest)
         ? repo.lastScanAt

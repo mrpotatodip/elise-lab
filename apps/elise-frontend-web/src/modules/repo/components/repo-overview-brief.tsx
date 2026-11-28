@@ -6,6 +6,7 @@ import { Badge } from "#/components/ui/badge";
 import { Button, buttonVariants } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Collapsible, CollapsiblePanel } from "#/components/ui/collapsible";
+import { realRepos } from "#/lib/real-repos";
 import { cn } from "#/lib/utils";
 import { SEVERITIES, ScanTime, scanPlural } from "#/modules/scan";
 import type { Repo } from "../schemas";
@@ -191,7 +192,8 @@ function KpiTile({ kpi, onJump }: { kpi: Kpi; onJump: (key: string) => void }) {
 
 type RepoOverviewBriefProps = { repos: readonly Repo[]; hideWhenEmpty?: boolean };
 
-export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverviewBriefProps) {
+export function RepoOverviewBrief({ repos: listed, hideWhenEmpty = false }: RepoOverviewBriefProps) {
+  const repos = realRepos(listed);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 

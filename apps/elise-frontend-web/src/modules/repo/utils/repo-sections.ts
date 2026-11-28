@@ -1,4 +1,5 @@
 import type { Project } from "@repo/contracts/elise";
+import { realRepos } from "#/lib/real-repos";
 import type { Repo } from "../schemas";
 import { repoTotals } from "./repo-attention";
 
@@ -30,8 +31,8 @@ export function repoSections(
     project,
     name,
     repos: rows.filter(show),
-    totals: repoTotals(rows),
-    lastScanAt: latest(rows),
+    totals: repoTotals(realRepos(rows)),
+    lastScanAt: latest(realRepos(rows)),
   });
   const named = projects
     .toSorted((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id))

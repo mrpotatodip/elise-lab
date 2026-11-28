@@ -34,10 +34,11 @@ const severityRank = sql`case ${scanFindings.severity}
 // -----
 // Without a scanId, a repo's findings are those of
 // its newest successful scan of the default branch, so an old scan's
-// findings never mix with a newer one's. A Removed Repo has none.
+// findings never mix with a newer one's. A Removed Repo has none,
+// and the Demo Repo's show only when a Repo is named.
 // -----
-const latestScanIds = (tenantId: string) =>
-  sql`(select distinct on (repo_id) id from scans where tenant_id = ${tenantId} and status = 'succeeded' and ref is null and repo_id in (select id from scan_repos where tenant_id = ${tenantId} and removed_at is null) order by repo_id, created_at desc)`;
+const latestScanIds = (tenantId: string, withDemo: boolean) =>
+  sql`(select distinct on (repo_id) id from scans where tenant_id = ${tenantId} and status = 'succeeded' and ref is null and (${withDemo} or not is_demo) and repo_id in (select id from scan_repos where tenant_id = ${tenantId} and removed_at is null) order by repo_id, created_at desc)`;
 
 export type DecidedBy = { firstName: string; lastName: string } | null;
 
@@ -85,7 +86,7 @@ export const listFindingsEffect = (
             eq(scanFindings.tenantId, tenantId),
             query.scanId
               ? eq(scanFindings.scanId, query.scanId)
-              : inArray(scanFindings.scanId, latestScanIds(tenantId)),
+              : inArray(scanFindings.scanId, latestScanIds(tenantId, query.repo !== undefined)),
             query.repo
               ? inArray(
                   scans.repoId,

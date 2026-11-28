@@ -137,7 +137,7 @@ A Repo a person took off the list. Its History stays, but it is not in the Repo 
 _Avoid_: Deleted Repo, soft delete, archived Repo
 
 **Demo Repo**:
-An Account's own copy of one stored Scan of a deliberately vulnerable app, with its Findings, Report files and Trace, so a person can see Elise before running a Scan. `POST /repos/demo` makes it from the fixture in `src/modules/demo/fixture`, once: an Account holds one. It is never scanned or resumed. Decisions and Comments on it work and stay in the Account. After an admin removes it, opening the demo again makes a fresh copy without them. The Repo and its Scan are marked `is_demo`.
+An Account's own copy of one stored Scan of a deliberately vulnerable app, with its Findings, Report files and Trace, so a person can see Elise before running a Scan. `POST /repos/demo` makes it from the fixture in `src/modules/demo/fixture`, once: an Account holds one. It is never scanned or resumed. Decisions and Comments on it work and stay in the Account. After an admin removes it, opening the demo again makes a fresh copy without them. The Repo and its Scan are marked `is_demo`. It counts in no real number: no Repo slot, no usage, no Signal, and the Scan list, Findings and Files show it only when asked for by Repo (a Repo ID or address). `GET /repos` lists it, so a reader that adds Repos up leaves it out (`realRepos` in the dashboard).
 _Avoid_: sample project, template, free trial
 
 **Replay**:

@@ -4,6 +4,7 @@ import { FolderGit2, Search } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
+import { realRepos } from "#/lib/real-repos";
 import { projectsQuery, useCanManageProjects } from "#/modules/project";
 import { ScanNewDialog } from "#/modules/scan";
 import { ShellFilterBar, ShellListCount, ShellSearchField } from "#/modules/shell";
@@ -85,7 +86,12 @@ export function RepoList() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {canWrite && <NewProjectDialog />}
-            <ShellListCount shown={visible.length} total={sorted.length} noun="repository" plural="repositories" />
+            <ShellListCount
+              shown={realRepos(visible).length}
+              total={realRepos(sorted).length}
+              noun="repository"
+              plural="repositories"
+            />
           </div>
         </CardHeader>
         <CardContent className="overflow-hidden p-0">

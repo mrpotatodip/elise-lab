@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Badge } from "#/components/ui/badge";
 import { dataTableColumns } from "#/lib/data-table";
 import { GithubPrivateBadge } from "#/modules/github";
 import type { Project } from "#/modules/project";
@@ -26,6 +27,7 @@ const repository = column.display({
             {repoName(repo.url)}
           </Link>
           <GithubPrivateBadge isPrivate={repo.isPrivate} />
+          {repo.isDemo && <Badge variant="info">Demo</Badge>}
         </span>
         <span className="text-xs text-muted-foreground tabular-nums">
           {repo.scans} {repo.scans === 1 ? "scan" : "scans"}
