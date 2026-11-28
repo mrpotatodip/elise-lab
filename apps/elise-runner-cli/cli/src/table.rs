@@ -665,8 +665,8 @@ pub const COMMANDS: &[Spec] = &[
         name: "triage",
         group: "Results",
         summary: "Record a decision on a finding: fixed, a false positive or an accepted risk.",
-        usage: "elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--repo <repo>] [--json]",
-        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` (exit 2 without it, nothing sent) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start.",
+        usage: "elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--days <n>] [--repo <repo>] [--json]",
+        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start.",
         flags: &[
             Flag {
                 name: "--status",
@@ -685,6 +685,14 @@ pub const COMMANDS: &[Spec] = &[
                 about: "Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status.",
             },
             Flag {
+                name: "--days",
+                short: None,
+                value: Some("n"),
+                default: "none",
+                cost: "none",
+                about: "How long an accepted risk lasts, in whole days from 1 to 90 (the dashboard offers 7, 14, 30, 60 and 90). Required for accepted-risk, refused for any other status (exit 2).",
+            },
+            Flag {
                 name: "--repo",
                 short: None,
                 value: Some("repo"),
@@ -698,11 +706,11 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
             "elise triage 3fa9c1d2 --status fixed",
-            "elise triage 3fa9c1d2 --status accepted-risk --reason \"internal tool, no customer data\"",
+            "elise triage 3fa9c1d2 --status accepted-risk --reason \"internal tool, no customer data\" --days 30",
             "elise triage \"$FP\" --status false-positive --reason \"test fixture\" --json   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk, note, acceptedUntil: each or null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
+        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk, note, acceptedUntil: each or null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
     },
     Spec {
         name: "files",

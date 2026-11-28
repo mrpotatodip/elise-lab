@@ -19,6 +19,7 @@ ERR=""
 CODE=0
 ERRF=""
 FP=""
+ELISE_REPO_ID=""
 FTITLE=""
 FSTATE=""
 FNOTE=""
@@ -57,6 +58,8 @@ Environment:
   ELISE_BIN           the elise binary (default: elise)
   ELISE_BRANCH        a branch of ELISE_REPO for `branches add`
                       (default: the repo's default branch)
+  ELISE_FINDING       a fingerprint prefix: the finding the triage and
+                      comments groups use (default: the first one)
 
 Options:
   --only GROUP[,GROUP]  run only these groups
@@ -196,21 +199,22 @@ needs_scope() {
   expect_err "$name is refused with needs_scope" 2 needs_scope
 }
 
-repo_key() {
-  local k=${ELISE_REPO%.git}
-  k=${k%/}
-  k=${k#gitlab:}
-  case $k in
-    *://*)
-      k=${k#*://}
-      k=${k#*/}
-      ;;
+resolve_repo_id() {
+  local want=${ELISE_REPO%/}
+  want=${want%.git}
+  cli "$ELISE_READ_TOKEN" repos
+  [ "$CODE" = 0 ] || die "cannot list the repos of the Account (exit $CODE): $(redact "${ERR:0:200}")"
+  local ids
+  ids=$(jqr --arg r "$want" '.repos[] | select(.name == $r or ((.url // "" | sub("/$"; "") | sub("\\.git$"; "")) == $r)) | .id')
+  [ -n "$ids" ] || die "ELISE_REPO ($ELISE_REPO) matches no repo of the Account by its exact name or URL: see \`elise repos --json\`"
+  case $ids in
+    *$'\n'*) die "ELISE_REPO ($ELISE_REPO) matches more than one repo: give the URL" ;;
   esac
-  printf '%s' "$k"
+  ELISE_REPO_ID=$ids
 }
 
 repo_listed() {
-  jq -e --arg r "$(repo_key)" 'any(.repos[]; .name == $r or ((.url // "") | ascii_downcase | endswith($r | ascii_downcase)))' <<<"$OUT" >/dev/null 2>&1
+  jq -e --arg id "$ELISE_REPO_ID" 'any(.repos[]; .id == $id)' <<<"$OUT" >/dev/null 2>&1
 }
 
 pick_finding() {
@@ -218,7 +222,7 @@ pick_finding() {
   FIRST_RUN=1
   cli "$ELISE_READ_TOKEN" findings --repo "$ELISE_REPO"
   [ "$CODE" = 0 ] || return
-  FP=$(jqr '[.findings[] | select(.status != "rejected" and (.fingerprint | length) == 64)][0].fingerprint // empty')
+  FP=$(jqr --arg p "${ELISE_FINDING:-}" '[.findings[] | select(.status != "rejected" and (.fingerprint | length) == 64 and (.fingerprint | startswith($p)))][0].fingerprint // empty')
   [ -n "$FP" ] || return
   FOUND=1
   FTITLE=$(jqr --arg f "$FP" '.findings[] | select(.fingerprint == $f) | .title // ""')
@@ -312,7 +316,9 @@ restore_triage() {
   [ -n "$U_TRIAGE_STATUS" ] || return 0
   local status=$U_TRIAGE_STATUS note=$U_TRIAGE_NOTE
   U_TRIAGE_STATUS=""
-  if [ -n "$note" ]; then
+  if [ "$status" = accepted-risk ]; then
+    cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status "$status" --reason "$note" --days 7 --repo "$ELISE_REPO"
+  elif [ -n "$note" ]; then
     cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status "$status" --reason "$note" --repo "$ELISE_REPO"
   else
     cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status "$status" --repo "$ELISE_REPO"
@@ -335,8 +341,10 @@ group_triage() {
   cli "$ELISE_READ_TOKEN" findings --repo "$ELISE_REPO"
   expect_ok "a finding is listed with its fingerprint, title and status" 'any(.findings[]; .fingerprint == $f and (.title | type == "string") and (.status | IN("confirmed", "needs_validation")))' --arg f "$FP"
 
-  cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status accepted-risk --repo "$ELISE_REPO"
+  cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status accepted-risk --days 7 --repo "$ELISE_REPO"
   expect_err "an accepted risk with no reason exits 2 with needs_reason" 2 needs_reason
+  cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status accepted-risk --reason "live check" --repo "$ELISE_REPO"
+  expect_err "an accepted risk with no days exits 2 with needs_days" 2 needs_days
 
   if [ "$WRITE" != 1 ]; then
     skip "a thin reason shows the warning and still saves" "needs --write"
@@ -361,8 +369,8 @@ group_triage() {
       ;;
   esac
 
-  cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status accepted-risk --reason "ok" --repo "$ELISE_REPO"
-  expect_ok "a thin reason is saved as an accepted risk" '(.triage.status == "accepted_risk") and (.finding.fingerprint == $f)' --arg f "$FP"
+  cli "$ELISE_ADMIN_TOKEN" triage "$FP" --status accepted-risk --reason "ok" --days 7 --repo "$ELISE_REPO"
+  expect_ok "a thin reason is saved as an accepted risk until a date" '(.triage.status == "accepted_risk") and (.finding.fingerprint == $f) and (.triage.acceptedUntil | type == "string")' --arg f "$FP"
   if jqt '.warning.code == "weak_reason"'; then
     case $ERR in
       *"too thin"*) pass "the weak-reason warning is shown on standard error and in the JSON" ;;
@@ -731,6 +739,7 @@ SECRETS=("$ELISE_ADMIN_TOKEN" "$ELISE_READ_TOKEN" "${ELISE_START_TOKEN:-}" "${EL
 ERRF=$(mktemp) || die "cannot make a temporary file"
 trap cleanup EXIT
 trap 'exit 130' INT TERM
+resolve_repo_id
 
 for g in $GROUPS_ALL; do
   if wanted "$g"; then

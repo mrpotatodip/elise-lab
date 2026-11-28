@@ -1,4 +1,4 @@
-use super::{branch_json, data, query_value, refusal, repo_json, Request, State, SCOPE_REFUSED};
+use super::{branch_json, branch_problem, data, invalid, query_value, refusal, repo_json, text_problem, Request, State, SCOPE_REFUSED};
 use serde_json::{json, Value};
 
 pub const BRANCH_LIMIT: usize = 25;
@@ -63,6 +63,12 @@ pub fn answer(request: &Request, state: &mut State, segments: &[&str], query: &s
             repo["defaultBranch"] = Value::Null;
             state.repos.push(repo);
             Some(data(detail(state, &id)))
+        }
+        ("POST", ["repos", _, "branches"]) if branch_problem(&body_of(request)["name"]).is_some() => {
+            Some(invalid(&branch_problem(&body_of(request)["name"]).unwrap_or_default()))
+        }
+        ("POST", ["projects"]) | ("PATCH", ["projects", _]) if text_problem("name", &body_of(request)["name"], 60).is_some() => {
+            Some(invalid(&text_problem("name", &body_of(request)["name"], 60).unwrap_or_default()))
         }
         ("POST", ["repos", id, "branches"]) => {
             let name = body_of(request)["name"].as_str().unwrap_or_default().to_string();

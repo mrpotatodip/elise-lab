@@ -744,6 +744,99 @@ fn refusal(status: u16, message: &str) -> (u16, String) {
     (status, serde_json::json!({ "data": null, "error": { "code": "refused", "message": message } }).to_string())
 }
 
+pub fn invalid(message: &str) -> (u16, String) {
+    (400, serde_json::json!({ "data": null, "error": { "code": "VALIDATION_ERROR", "message": message } }).to_string())
+}
+
+pub fn text_problem(field: &str, value: &serde_json::Value, max: usize) -> Option<String> {
+    let text = value.as_str().map(str::trim);
+    match text {
+        None => Some(format!("{field}: Invalid input: expected string, received undefined")),
+        Some("") => Some(format!("{field}: Too small: expected string to have >=1 characters")),
+        Some(text) if text.chars().count() > max => Some(format!("{field}: Too big: expected string to have <={max} characters")),
+        Some(_) => None,
+    }
+}
+
+pub fn branch_problem(name: &serde_json::Value) -> Option<String> {
+    let text = name.as_str().unwrap_or_default();
+    let mut chars = text.chars();
+    let first_ok = chars.next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+    let rest_ok = chars.clone().count() <= 99 && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-'));
+    (!(first_ok && rest_ok)).then(|| "name: Invalid string: must match pattern /^[\\w][\\w./-]{0,99}$/".to_string())
+}
+
+fn is_fingerprint(value: &serde_json::Value) -> bool {
+    value.as_str().is_some_and(|text| text.len() == 64 && text.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')))
+}
+
+fn triage_problems(body: &serde_json::Value) -> Option<String> {
+    let mut problems: Vec<&str> = Vec::new();
+    if body["repo"].as_str().is_none_or(str::is_empty) {
+        problems.push("repo: Invalid input: expected string, received undefined");
+    }
+    if !is_fingerprint(&body["fingerprint"]) {
+        problems.push("fingerprint: Invalid string: must match pattern /^[0-9a-f]{64}$/");
+    }
+    let status = body["status"].as_str().unwrap_or_default();
+    if !["open", "fixed", "false_positive", "accepted_risk", "duplicate"].contains(&status) {
+        problems.push("status: Invalid option");
+    }
+    if body["note"].as_str().is_some_and(|note| note.chars().count() > 2000) {
+        problems.push("note: Too big: expected string to have <=2000 characters");
+    }
+    match &body["acceptDays"] {
+        serde_json::Value::Null => {}
+        days if !days.as_i64().is_some_and(|days| (1..=90).contains(&days)) => {
+            problems.push("acceptDays: Invalid input: expected an integer from 1 to 90")
+        }
+        _ => {}
+    }
+    if problems.is_empty() {
+        let accepting = status == "accepted_risk";
+        let has_days = !body["acceptDays"].is_null();
+        let duplicate = status == "duplicate";
+        if !body["signalId"].is_null() && !accepting {
+            problems.push("signalId: Only an accepted risk takes the Signal it was saved over");
+        }
+        if duplicate && body["duplicateOf"].is_null() {
+            problems.push("duplicateOf: A duplicate needs the Finding it duplicates");
+        } else if !duplicate && !body["duplicateOf"].is_null() {
+            problems.push("duplicateOf: Only a duplicate takes a Finding it duplicates");
+        }
+        if accepting {
+            if body["note"].as_str().is_none_or(|note| note.trim().is_empty()) {
+                problems.push("note: An accepted risk needs a reason");
+            }
+            if !has_days {
+                problems.push("acceptDays: An accepted risk needs a number of days");
+            }
+        } else if has_days {
+            problems.push("acceptDays: Only an accepted risk takes days");
+        }
+    }
+    (!problems.is_empty()).then(|| problems.join("; "))
+}
+
+fn accepted_until_of(days: i64) -> String {
+    let (year, month, day) = (2026_i64, 11_i64, 28_i64);
+    let shifted_year = if month <= 2 { year - 1 } else { year };
+    let era = shifted_year.div_euclid(400);
+    let year_of_era = shifted_year - era * 400;
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let z = era * 146_097 + day_of_era - 719_468 + days + 719_468;
+    let era = z.div_euclid(146_097);
+    let day_of_era = z - era * 146_097;
+    let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted_month = (5 * day_of_year + 2) / 153;
+    let out_day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
+    let out_month = if shifted_month < 10 { shifted_month + 3 } else { shifted_month - 9 };
+    let out_year = year_of_era + era * 400 + i64::from(out_month <= 2);
+    format!("{out_year:04}-{out_month:02}-{out_day:02}T10:00:00.000Z")
+}
+
 fn query_value(query: &str, name: &str) -> Option<String> {
     query.split('&').find_map(|pair| pair.split_once('=').filter(|(key, _)| *key == name).map(|(_, value)| value.to_string()))
 }
@@ -961,11 +1054,15 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
                 return refusal(status, &message);
             }
             let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            if let Some(message) = triage_problems(&body) {
+                return invalid(&message);
+            }
             state.triage_puts.push(body.clone());
+            let accepted_until = body["acceptDays"].as_i64().map(accepted_until_of);
             let saved = serde_json::json!({
                 "status": body["status"],
                 "note": body["note"],
-                "acceptedUntil": null,
+                "acceptedUntil": accepted_until,
                 "duplicateOf": null,
                 "updatedAt": "2026-11-28T10:00:00.000Z",
                 "decidedBy": "user-1",

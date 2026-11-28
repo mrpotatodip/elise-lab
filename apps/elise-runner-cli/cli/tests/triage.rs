@@ -45,23 +45,79 @@ fn each_status_is_recorded_and_findings_shows_it() {
 fn an_accepted_risk_with_a_reason_is_checked_then_saved() {
     let (engine, runner) = seeded("start");
 
-    let output = runner.run(&["triage", FINGERPRINT, "--status", "accepted-risk", "--reason", "internal tool, no secrets", "--json"], "");
+    let output = runner
+        .run(&["triage", FINGERPRINT, "--status", "accepted-risk", "--reason", "internal tool, no secrets", "--days", "30", "--json"], "");
 
     assert_eq!(output.code, 0, "{}", output.stderr);
     let shown = json_of(&output);
     assert_eq!(shown["triage"]["status"], "accepted_risk");
+    assert_eq!(shown["triage"]["acceptedUntil"], "2026-12-28T10:00:00.000Z");
     assert_eq!(shown["warning"], Value::Null);
     assert_eq!(engine.reason_checks()[0]["note"], "internal tool, no secrets");
     let sent = &engine.triage_puts()[0];
     assert_eq!((sent["status"].clone(), sent["note"].clone()), (json!("accepted_risk"), json!("internal tool, no secrets")));
+    assert_eq!(sent["acceptDays"], 30);
     assert!(sent.get("signalId").is_none());
+}
+
+#[test]
+fn the_human_output_shows_when_an_accepted_risk_expires() {
+    let (_engine, runner) = seeded("start");
+
+    let output = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "internal tool", "--days", "7"], "");
+
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    assert!(output.stdout.contains("until 2026-12-05"), "{}", output.stdout);
+}
+
+#[test]
+fn an_accepted_risk_without_days_exits_2_and_sends_nothing() {
+    let (engine, runner) = seeded("start");
+
+    let output = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "internal tool", "--json"], "");
+
+    assert_eq!(output.code, 2);
+    assert_eq!(json_of(&output)["error"]["code"], "needs_days");
+    assert!(engine.triage_puts().is_empty() && engine.reason_checks().is_empty());
+}
+
+#[test]
+fn days_on_any_other_status_exits_2_and_sends_nothing() {
+    let (engine, runner) = seeded("start");
+
+    let output = runner.run(&["triage", "abababab", "--status", "fixed", "--days", "7", "--json"], "");
+
+    assert_eq!(output.code, 2);
+    assert_eq!(json_of(&output)["error"]["code"], "days_not_allowed");
+    assert!(engine.triage_puts().is_empty());
+}
+
+#[test]
+fn days_outside_one_to_the_maximum_are_refused_before_anything_is_sent() {
+    let (engine, runner) = seeded("start");
+
+    for days in ["0", "91", "-3", "abc", "7.5"] {
+        let output = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "r", "--days", days, "--json"], "");
+        assert_eq!(output.code, 2, "{days}");
+    }
+    assert!(engine.triage_puts().is_empty());
+    let edge = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "r", "--days", "90", "--json"], "");
+    assert_eq!(edge.code, 0, "{}", edge.stderr);
+}
+
+#[test]
+fn the_days_limit_is_the_contracts() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/src/elise/constants.ts");
+    let contract = std::fs::read_to_string(path).unwrap();
+
+    assert!(contract.contains("ACCEPTED_RISK_MAX_DAYS = 90;"), "update MAX_DAYS in cli/src/triage.rs");
 }
 
 #[test]
 fn an_accepted_risk_without_a_reason_exits_2_and_sends_nothing() {
     let (engine, runner) = seeded("start");
 
-    let output = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--json"], "");
+    let output = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--days", "7", "--json"], "");
 
     assert_eq!(output.code, 2);
     assert_eq!(json_of(&output)["error"]["code"], "needs_reason");
@@ -73,13 +129,13 @@ fn a_weak_reason_shows_the_warning_and_is_saved_over_it() {
     let (engine, runner) = seeded("start");
     engine.flag_weak_reasons();
 
-    let text = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "ok"], "");
+    let text = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "ok", "--days", "7"], "");
 
     assert_eq!(text.code, 0, "{}", text.stderr);
     assert!(text.stderr.contains("may be too thin"), "{}", text.stderr);
     let sent = &engine.triage_puts()[0];
     assert_eq!(sent["signalId"], "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
-    let again = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "ok", "--json"], "");
+    let again = runner.run(&["triage", "abababab", "--status", "accepted-risk", "--reason", "ok", "--days", "7", "--json"], "");
     assert_eq!(json_of(&again)["warning"]["code"], "weak_reason");
 }
 

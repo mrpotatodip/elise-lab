@@ -74,6 +74,17 @@ fn branches_add_tracks_the_branch_and_the_branch_limit_is_the_engines() {
 }
 
 #[test]
+fn a_branch_or_project_name_the_engine_would_refuse_is_shown_with_its_message() {
+    let (_engine, runner) = seeded("admin");
+
+    let branch = failure(&runner, &["branches", "add", "acme/widgets", "has space", "--json"], 1, "refused");
+    let project = failure(&runner, &["projects", "create", &"x".repeat(61), "--json"], 1, "refused");
+
+    assert!(branch["error"]["message"].as_str().unwrap_or_default().starts_with("name: "), "{branch}");
+    assert!(project["error"]["message"].as_str().unwrap_or_default().starts_with("name: "), "{project}");
+}
+
+#[test]
 fn removing_a_repo_hides_it_and_restoring_brings_it_back() {
     let (engine, runner) = seeded("admin");
 
