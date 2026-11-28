@@ -13,6 +13,7 @@ export const DEVICE_COPY = {
   cliNone: "No CLI access",
   cliRead: "Read only",
   cliStart: "Read and start",
+  cliAdmin: "Manage: start Scans, and change repos, Projects, budget and the Anthropic key",
   noChoice: "Choose at least one: run Scans on this computer, or give the Elise CLI access.",
   roleLimit: "Your role in this account does not allow this.",
   hint: "Check that this code matches the one in your terminal.",

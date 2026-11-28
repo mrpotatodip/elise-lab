@@ -152,6 +152,7 @@ const CLI_OPTIONS = [
   { value: "none", label: DEVICE_COPY.cliNone },
   { value: "read", label: DEVICE_COPY.cliRead },
   { value: "start", label: DEVICE_COPY.cliStart },
+  { value: "admin", label: DEVICE_COPY.cliAdmin },
 ] as const;
 
 function DeviceChoicesField({
@@ -167,7 +168,13 @@ function DeviceChoicesField({
 }) {
   const canRun = limits?.runScans ?? true;
   const maxCli = limits?.maxCli ?? "start";
-  const allowed = (value: DeviceCli) => value === "none" || (value === "read" ? maxCli !== "none" : maxCli === "start");
+  const allowed = (value: DeviceCli) =>
+    value === "none" ||
+    (value === "read"
+      ? maxCli !== "none"
+      : value === "start"
+        ? maxCli === "start" || maxCli === "admin"
+        : maxCli === "admin");
   return (
     <div className="grid gap-5">
       <fieldset className="grid gap-3">
@@ -195,7 +202,9 @@ function DeviceChoicesField({
         <RadioGroup
           aria-labelledby="device-cli-legend"
           value={allowed(choices.cli) ? choices.cli : "none"}
-          onValueChange={(next) => onChange({ ...choices, cli: next === "read" || next === "start" ? next : "none" })}
+          onValueChange={(next) =>
+            onChange({ ...choices, cli: next === "read" || next === "start" || next === "admin" ? next : "none" })
+          }
         >
           {CLI_OPTIONS.map((option) => (
             <label key={option.value} className="flex items-center gap-3 text-sm">

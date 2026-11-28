@@ -86,7 +86,7 @@ export const RUNNER_LOGIN_STATE_VALUES = ["pending", "approved", "denied", "coll
 // Signals settings. A Role limits every scope. Twin of the CHECK on
 // tenant_cli_access.scope.
 // The engine can grant all three at a login. The dashboard approval
-// page does not offer admin yet.
+// page offers admin to a Role that holds the CLI_ADMIN_POWERS.
 // -----
 export const CLI_ACCESS_SCOPE_VALUES = ["read", "start", "admin"] as const;
 export const CLI_ACCESS_GRANTABLE_SCOPE_VALUES = ["read", "start", "admin"] as const;

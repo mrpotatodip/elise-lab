@@ -59,7 +59,6 @@ export const approveDeviceLogin = createServerFn({ method: "POST" })
     const me = await engineJson(MeSchema, "/me", {}, { token });
     const account = deviceAccounts(me.accounts).find((listed) => listed.id === data.accountId);
     if (!account) throw new Error("You can't approve a login for this account.");
-    if (data.cliScope === "admin") throw new Error(DEVICE_COPY.roleLimit);
     const sent = clampChoices(account, { runScans: data.runScans, cli: data.cliScope ?? "none" });
     if (sent.runScans !== data.runScans || sent.cli !== (data.cliScope ?? "none"))
       throw new Error(DEVICE_COPY.roleLimit);
