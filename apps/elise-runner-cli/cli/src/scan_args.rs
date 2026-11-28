@@ -6,6 +6,7 @@ pub struct ScanArgs {
     pub budget: Option<String>,
     pub runner: Option<String>,
     pub timeout: Option<String>,
+    pub fail_on: Option<String>,
     pub zip: Option<String>,
     pub app: Option<String>,
     pub run: bool,
@@ -14,7 +15,8 @@ pub struct ScanArgs {
     pub json: bool,
 }
 
-const WITH_VALUE: [(&str, &str); 7] = [
+const WITH_VALUE: [(&str, &str); 8] = [
+    ("--fail-on", "a severity: critical, high, medium, low or informational"),
     ("--branch", "a branch name"),
     ("--profile", "a profile"),
     ("--budget", "a number of dollars"),
@@ -46,6 +48,7 @@ pub fn take(rest: &[String], args: &mut ScanArgs) -> Result<Vec<String>, String>
             "--runner" => &mut args.runner,
             "--zip" => &mut args.zip,
             "--app" => &mut args.app,
+            "--fail-on" => &mut args.fail_on,
             _ => &mut args.timeout,
         };
         *slot = Some(value.to_string());

@@ -39,6 +39,7 @@ pub enum Exit {
     StoppedFromElise = 7,
     TimedOut = 8,
     PartialScan = 9,
+    FindingsFound = 10,
 }
 
 pub fn main(args: &[String]) -> Exit {
