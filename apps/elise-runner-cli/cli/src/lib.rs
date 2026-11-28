@@ -16,6 +16,7 @@ pub mod skill;
 pub mod store;
 pub mod table;
 pub mod tools;
+pub mod triage;
 
 use args::{Command, Parsed};
 use std::io::IsTerminal;
@@ -109,6 +110,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,
             Command::SkillInstall { dir, json } => skill::install(dir.as_deref(), json),
             Command::Results(request) => results::run(&store, request).await,
+            Command::Triage(request) => triage::run(&store, request).await,
         }
     })
 }

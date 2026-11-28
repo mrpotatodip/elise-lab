@@ -15,23 +15,23 @@ const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "information
 const STATUSES: [&str; 2] = ["confirmed", "needs_validation"];
 pub const COMMANDS: [&str; 5] = ["report", "findings", "files", "diff", "verdict"];
 
-struct Taken {
-    positional: Vec<String>,
+pub(crate) struct Taken {
+    pub(crate) positional: Vec<String>,
     switches: Vec<String>,
     values: Vec<(String, String)>,
 }
 
 impl Taken {
-    fn has(&self, name: &str) -> bool {
+    pub(crate) fn has(&self, name: &str) -> bool {
         self.switches.iter().any(|switch| switch == name)
     }
 
-    fn value(&self, name: &str) -> Option<String> {
+    pub(crate) fn value(&self, name: &str) -> Option<String> {
         self.values.iter().find(|(known, _)| known == name).map(|(_, value)| value.clone())
     }
 }
 
-fn take(spec: &Spec, rest: &[String]) -> Result<Taken, String> {
+pub(crate) fn take(spec: &Spec, rest: &[String]) -> Result<Taken, String> {
     let mut taken = Taken { positional: Vec::new(), switches: Vec::new(), values: Vec::new() };
     let mut items = rest.iter();
     while let Some(item) = items.next() {

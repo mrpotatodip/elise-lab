@@ -22,6 +22,7 @@ pub enum Command {
     ArchivesRemove { app: String, archive: String, yes: bool, json: bool },
     SkillInstall { dir: Option<String>, json: bool },
     Results(crate::results_args::Request),
+    Triage(crate::triage::Request),
 }
 
 pub enum Parsed {
@@ -142,6 +143,9 @@ pub fn parse(args: &[String]) -> Parsed {
         return Parsed::Usage(unknown_command(command));
     };
     if let Some(parsed) = crate::results_args::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::triage::parse(command, spec, rest) {
         return parsed;
     }
     let (rest, parallel) = if table::accepts(spec, "--parallel") {

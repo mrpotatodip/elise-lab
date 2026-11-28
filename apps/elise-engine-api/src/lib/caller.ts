@@ -31,6 +31,8 @@ const CLI_ROUTES: readonly CliRoute[] = [
   { method: "POST", path: /^\/repos\/?$/, scope: "start" },
   { method: "POST", path: /^\/repos\/[^/]+\/(branches|archives)\/?$/, scope: "start" },
   { method: "DELETE", path: /^\/repos\/[^/]+\/archives\/[^/]+\/?$/, scope: "start" },
+  { method: "PUT", path: /^\/findings\/triage\/?$/, scope: "start" },
+  { method: "POST", path: /^\/findings\/signals\/weak-reason\/?$/, scope: "start" },
 ];
 
 export const cliRouteScopeOf = (method: string, path: string): CliRoute["scope"] | null =>
