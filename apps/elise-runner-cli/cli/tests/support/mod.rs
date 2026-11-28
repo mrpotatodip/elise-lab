@@ -75,7 +75,10 @@ pub struct State {
     reason_checks: Vec<serde_json::Value>,
     weak_reason: bool,
     triage_refusal: Option<(u16, String)>,
+    usage: usage_stub::UsageState,
 }
+
+pub mod usage_stub;
 
 #[derive(Clone, Debug)]
 pub struct Upload {
@@ -755,7 +758,8 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
         return (REJECTED.0, REJECTED.1.to_string());
     }
     state.access_requests.push(format!("{} {}", request.method, request.path));
-    let scope = state.access_scopes.get(&token).map(String::as_str).unwrap_or("start");
+    let scope = state.access_scopes.get(&token).cloned().unwrap_or_else(|| "start".to_string());
+    let scope = scope.as_str();
     if request.method != "GET" && scope == "read" {
         return refusal(403, SCOPE_REFUSED);
     }
@@ -772,6 +776,9 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
     }
     if let Some(answer) = manage::answer(request, state, &segments, query) {
         return answer;
+    }
+    if let Some(answered) = usage_stub::answer(request, &segments, scope, &mut state.usage) {
+        return answered;
     }
     let repo_of = |state: &State, id: &str| state.repos.iter().find(|repo| repo["id"] == id).cloned();
     match (request.method.as_str(), segments.as_slice()) {

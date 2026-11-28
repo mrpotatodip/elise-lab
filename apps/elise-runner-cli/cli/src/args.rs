@@ -25,6 +25,7 @@ pub enum Command {
     Comments(crate::comments_args::Request),
     Manage(crate::manage_args::Request),
     Triage(crate::triage::Request),
+    Usage(crate::usage_args::Request),
 }
 
 pub enum Parsed {
@@ -114,6 +115,9 @@ fn help_for(wanted: &str) -> Parsed {
 }
 
 pub fn parse(args: &[String]) -> Parsed {
+    if let Some(parsed) = crate::usage_args::route(args) {
+        return parsed;
+    }
     if let [first, second, rest @ ..] = args {
         if first == "scan" && second == "show" {
             let renamed: Vec<String> = std::iter::once("scan-show".to_string()).chain(rest.iter().cloned()).collect();
@@ -160,6 +164,9 @@ pub fn parse(args: &[String]) -> Parsed {
         return parsed;
     }
     if let Some(parsed) = crate::triage::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::usage_args::parse(command, spec, rest) {
         return parsed;
     }
     let (rest, parallel) = if table::accepts(spec, "--parallel") {

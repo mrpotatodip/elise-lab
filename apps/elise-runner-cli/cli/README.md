@@ -230,6 +230,102 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without 
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise usage`
+
+Show this month's budget, spend, what running Scans hold and what remains.
+
+```
+elise usage [--json]
+```
+
+The same numbers as Elise's Usage page: the monthly budget, what Scans spent this month (UTC), what running Scans hold against it, and what remains. Uses CLI access (scope read is enough). `elise usage budget set` changes the budget.
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (month: YYYY-MM, budgetApplies: false when a spent budget blocks nothing (may be absent), budgetUsd, allowanceUsd: the most the budget may be (may be absent), spentUsd, reservedUsd: held by running Scans, remainingUsd, scans, tokens: {input, output, cacheRead, cacheWrite}). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+
+#### `elise usage-budget-set`
+
+Set the Account's monthly budget in dollars.
+
+```
+elise usage budget set <usd|default> [--json]
+```
+
+Takes a dollar amount with at most two decimals, or `default` for the platform default. The budget must be at least what this month has already spent or holds for running Scans, and at most what the Account may set: out of that range it exits 2 and names the range, changing nothing. Needs CLI access with scope admin, and a Role that may change the budget.
+
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (as in `usage`, after the change), previousBudgetUsd. Failure codes: budget_out_of_range (exit 2), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage
+
+#### `elise key-status`
+
+Say whether Scans use the Account's own Anthropic key, and its last four characters.
+
+```
+elise key status [--json]
+```
+
+Shows whether Scans use the platform's key or a key this Account saved, with the key's last four characters and when it was saved. The key itself is never shown. Uses CLI access (scope read is enough).
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source platform|account, lastFour or null, updatedAt or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+
+#### `elise key-set`
+
+Save the Account's own Anthropic key. The key is read from standard input or ELISE_ANTHROPIC_KEY.
+
+```
+elise key set [--json]
+```
+
+The key is never an argument, so it stays out of shell history and process lists: pipe it in, or set ELISE_ANTHROPIC_KEY (which wins when both are given). Elise tests the key against Anthropic before it saves it; a key that fails is refused and nothing is saved. Only the last four characters are ever printed back. Needs CLI access with scope admin, and a Role that may change the key.
+
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it. The key on standard input or in ELISE_ANTHROPIC_KEY.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt), saved: true. Never the key. Failure codes: needs_key (exit 2: no key on standard input or in ELISE_ANTHROPIC_KEY), bad_key (exit 2: the key has the wrong shape), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused (Anthropic or Elise refused the key), unreadable, usage
+
+#### `elise key-remove`
+
+Remove the Account's own Anthropic key; Scans go back to the platform's key.
+
+```
+elise key remove [--yes] [--json]
+```
+
+In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, removing nothing. Needs CLI access with scope admin, and a Role that may change the key.
+
+Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Removes the key without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt: the state after removal), removed: true. Failure codes: needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage
+
 ### Repos
 
 #### `elise repos`
