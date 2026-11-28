@@ -16,9 +16,20 @@ const SCOPE_RANK = { read: 0, start: 1, admin: 2 } satisfies Record<CliAccessSco
 export const scopeCovers = (held: CliAccessScope, needed: CliAccessScope): boolean =>
   SCOPE_RANK[held] >= SCOPE_RANK[needed];
 
-export const cliScopeNeeds = (scope: CliAccessScope): { powers: AccessPower[]; all: boolean } =>
-  scope === "read"
-    ? { powers: ["company:dashboard:read", "company:summary:read"], all: false }
-    : { powers: ["company:dashboard:read"], all: true };
+const ADMIN_POWERS = [
+  "company:dashboard:read",
+  "company:repos:delete",
+  "company:usage:budget:update",
+  "company:usage:anthropic_key:update",
+  "company:signals:update",
+] satisfies AccessPower[];
+
+const START_POWERS = ["company:dashboard:read"] satisfies AccessPower[];
+const READ_POWERS = ["company:dashboard:read", "company:summary:read"] satisfies AccessPower[];
+
+export const cliScopeNeeds = (scope: CliAccessScope) => ({
+  powers: scope === "read" ? READ_POWERS : scope === "admin" ? ADMIN_POWERS : START_POWERS,
+  all: scope !== "read",
+});
 
 export const hashCliAccessToken = (token: string): Promise<string> => sha256Hex(token);

@@ -41,12 +41,12 @@ export const approvedMessage = (input: {
   name: string;
   accountName: string;
   runScans: boolean;
-  cliScope: "read" | "start" | null;
+  cliScope: "read" | "start" | "admin" | null;
 }): string => {
   const { name, accountName, runScans, cliScope } = input;
   if (!cliScope) return `${name} is now a Runner of ${accountName}.`;
   if (!runScans) return `${name} can now read Scans of ${accountName} from the Elise CLI.`;
-  const what = cliScope === "start" ? "start and read" : "read";
+  const what = cliScope === "admin" ? "manage" : cliScope === "start" ? "start and read" : "read";
   return `${name} is now a Runner of ${accountName}, and can ${what} Scans from the Elise CLI.`;
 };
 

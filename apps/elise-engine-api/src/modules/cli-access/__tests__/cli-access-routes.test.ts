@@ -44,12 +44,13 @@ const call = async (path: string, init: Call = {}) => {
   const headers = new Headers({ "x-account-id": init.account ?? tenantId });
   if (init.token) headers.set("authorization", `Bearer ${init.token}`);
   if (init.session) headers.set("x-test-session", USER);
-  if (init.body !== undefined) headers.set("content-type", "application/json");
+  const sendsBody = init.body !== undefined && init.method !== "GET";
+  if (sendsBody) headers.set("content-type", "application/json");
   const res = await app.fetch(
     new Request(`http://localhost${path}`, {
       method: init.method,
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: sendsBody ? JSON.stringify(init.body) : undefined,
     }),
     fakeBindings().env,
     testExecutionContext,
@@ -140,11 +141,73 @@ describe("CLI access on the routes a CLI may use", () => {
   });
 
   it.each([
+    ["GET", "/findings/comments?repo=x&fingerprint=y"],
+    ["POST", "/findings/comments"],
+    ["PATCH", `/findings/comments/${MISSING_SCAN}`],
+    ["DELETE", `/findings/comments/${MISSING_SCAN}`],
+    ["GET", "/findings/signals?repo=x"],
+    ["POST", `/findings/signals/${MISSING_SCAN}/dismiss`],
+  ])("reaches %s %s with a start token and refuses a read token", async (method, path) => {
+    const start = await call(path, { token: await tokenFor("start"), method, body: {} });
+    const read = await call(path, { token: await tokenFor("read"), method, body: {} });
+
+    expect(start.status).not.toBe(403);
+    expect(start.status).not.toBe(401);
+    expect(read.status).toBe(403);
+  });
+
+  it.each([
+    ["DELETE", `/repos/${MISSING_SCAN}`],
+    ["POST", `/repos/${MISSING_SCAN}/restore`],
+    ["PUT", `/repos/${MISSING_SCAN}/project`],
+    ["GET", "/repos?removed=true"],
+    ["POST", "/projects"],
+    ["PATCH", `/projects/${MISSING_SCAN}`],
+    ["DELETE", `/projects/${MISSING_SCAN}`],
+    ["PATCH", "/usage/budget"],
+    ["GET", "/usage/anthropic-key"],
+    ["PUT", "/usage/anthropic-key"],
+    ["DELETE", "/usage/anthropic-key"],
+    ["GET", "/usage/signals"],
+    ["PUT", "/usage/signals"],
+  ])("reaches %s %s with an admin token and refuses a start token", async (method, path) => {
+    const admin = await call(path, { token: await tokenFor("admin"), method, body: {} });
+    const start = await call(path, { token: await tokenFor("start"), method, body: {} });
+
+    expect(admin.status).not.toBe(403);
+    expect(admin.status).not.toBe(401);
+    expect(start.status).toBe(403);
+    expect(JSON.stringify(start.body)).toContain("cannot do this");
+  });
+
+  it("keeps the repo list with removed repos behind admin while the live list stays read", async () => {
+    const read = await tokenFor("read");
+
+    expect((await call("/repos", { token: read })).status).toBe(200);
+    expect((await call("/repos?removed=true", { token: read })).status).toBe(403);
+  });
+
+  it("refuses an admin token on billing, team and Runner management", async () => {
+    const token = await tokenFor("admin");
+
+    expect((await call("/usage/plan", { token })).status).toBe(403);
+    expect((await call("/usage/plan/checkout", { token, method: "POST" })).status).toBe(403);
+    expect((await call("/team", { token })).status).toBe(403);
+    expect((await call("/usage/credit", { token })).status).toBe(403);
+    expect((await call(`/cli-access/${MISSING_SCAN}`, { token, method: "DELETE" })).status).toBe(403);
+  });
+
+  it("gives admin only to a Role that holds the admin Powers", async () => {
+    role = "watcher";
+
+    expect((await login({ runScans: false, cliScope: "admin" })).approval.status).toBe(403);
+  });
+
+  it.each([
     ["GET", "/team"],
     ["GET", "/groups"],
     ["DELETE", `/runners/${MISSING_SCAN}`],
     ["GET", "/usage/plan"],
-    ["GET", "/usage/anthropic-key"],
     ["POST", "/runners/login/approve"],
     ["DELETE", `/cli-access/${MISSING_SCAN}`],
     ["GET", "/cli-access"],
