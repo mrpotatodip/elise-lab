@@ -138,14 +138,13 @@ describe("demoHasPlan", () => {
 });
 
 describe("demoNextStep", () => {
-  const tasks = (input: Partial<GettingStartedInput>) => gettingStarted({ ...NONE, hasDemo: true, ...input }).tasks;
-
   it.each([
-    ["an Account with no Plan", false, tasks({}), "plans"],
-    ["an Account with a Plan and no Runner", true, tasks({}), "install"],
-    ["a Plan and a connected Runner", true, tasks({ runners: [CONNECTED] }), "first-scan"],
-    ["a login that cannot see Runners", true, null, "first-scan"],
-  ])("after the Replay, for %s", (_name, hasPlan, list, step) => {
-    expect(demoNextStep(hasPlan, list)).toBe(step);
+    ["an Account with no Plan", false, undefined, true, "plans"],
+    ["a Plan while the Runners load", true, undefined, true, null],
+    ["a Plan and no paired Runner", true, [WAITING], true, "set-up-runner"],
+    ["a Plan, no Runner and a login that cannot add one", true, [], false, "ask-admin"],
+    ["a Plan and a paired Runner", true, [CONNECTED], false, "first-scan"],
+  ])("after the Replay, for %s", (_name, hasPlan, runners, canSetUpRunners, step) => {
+    expect(demoNextStep({ hasPlan, runners, canSetUpRunners })).toBe(step);
   });
 });

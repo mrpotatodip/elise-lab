@@ -1,2 +1,2 @@
 export * from "./demo-prompt-queries";
-export * from "./use-demo-open";
+export * from "./use-demo-actions";

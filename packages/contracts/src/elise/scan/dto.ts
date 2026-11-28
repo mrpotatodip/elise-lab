@@ -135,7 +135,6 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   accountId: z.string(),
   repo: z.string(),
   repoId: z.uuid(),
-  // True for the stored Scan of a Demo Repo. Absent otherwise.
   isDemo: z.boolean().optional(),
   isPrivate: z.boolean().nullish(),
   commitSha: z.string().nullish(),
@@ -414,7 +413,6 @@ export const RepoSchema = z.object({
   host: z.string().nullable().optional(),
   url: z.string(),
   canonical: z.string(),
-  // True for a Demo Repo. Absent otherwise.
   isDemo: z.boolean().optional(),
   isPrivate: z.boolean().nullable().optional(),
   projectId: z.uuid().nullable().optional(),
@@ -456,7 +454,6 @@ export const RepoBranchListSchema = z.object({ branches: z.array(RepoBranchSchem
 export const RepoDetailSchema = RepoSchema.extend({
   history: z.array(ScanStatusSchema),
   branches: z.array(RepoBranchSchema),
-  // Only on a Demo Repo: the app its stored Scan read.
   demoApp: DemoAppSchema.optional(),
 });
 

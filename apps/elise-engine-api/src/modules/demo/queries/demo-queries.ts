@@ -1,21 +1,38 @@
-import { and, eq, inArray, isNotNull, isNull, not, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, not, notExists, or } from "drizzle-orm";
 import { Effect } from "effect";
-import { scanFiles, scanFindings, scanRepoBranches, scanRepos, scans } from "@repo/db-elise/schema";
+import {
+  scanFiles,
+  scanFindingComments,
+  scanFindings,
+  scanFindingTriage,
+  scanRepoBranches,
+  scanRepos,
+  scans,
+} from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import type { DemoCopy } from "#/modules/demo/types";
 import { repoIdentityOf, sameRepoIdentity, type NewScanFile } from "#/modules/scan-ledger";
 import type { NewFindingRow, NewScanRow } from "#/modules/scan-records/types";
 
-export type DemoCopy = { repoId: string; scanId: string };
-
-export const findDemoEffect = (db: AppDbType, tenantId: string): Effect.Effect<DemoCopy | null, DbError> =>
+export const findDemoEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repoUrl: string,
+): Effect.Effect<DemoCopy | null, DbError> =>
   Effect.tryPromise({
     try: () =>
       db
         .select({ repoId: scanRepos.id, scanId: scans.id })
         .from(scanRepos)
         .innerJoin(scans, and(eq(scans.repoId, scanRepos.id), eq(scans.isDemo, true)))
-        .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.isDemo, true), isNull(scanRepos.removedAt))),
+        .where(
+          and(
+            sameRepoIdentity(tenantId, repoIdentityOf(repoUrl)),
+            eq(scanRepos.isDemo, true),
+            isNull(scanRepos.removedAt),
+          ),
+        ),
     catch: toDbError,
   }).pipe(Effect.map(([found]) => found ?? null));
 
@@ -26,11 +43,26 @@ export const deleteStaleDemoEffect = (
 ): Effect.Effect<string[], DbError> =>
   Effect.tryPromise({
     try: async () => {
+      const empty = and(
+        notExists(db.select({ id: scans.id }).from(scans).where(eq(scans.repoId, scanRepos.id))),
+        notExists(
+          db
+            .select({ id: scanFindingTriage.id })
+            .from(scanFindingTriage)
+            .where(eq(scanFindingTriage.repoId, scanRepos.id)),
+        ),
+        notExists(
+          db
+            .select({ id: scanFindingComments.id })
+            .from(scanFindingComments)
+            .where(eq(scanFindingComments.repoId, scanRepos.id)),
+        ),
+      );
       const stale = and(
         eq(scanRepos.tenantId, tenantId),
         or(
-          and(eq(scanRepos.isDemo, true), isNotNull(scanRepos.removedAt)),
-          and(sameRepoIdentity(tenantId, repoIdentityOf(repoUrl)), not(scanRepos.isDemo)),
+          eq(scanRepos.isDemo, true),
+          and(sameRepoIdentity(tenantId, repoIdentityOf(repoUrl)), not(scanRepos.isDemo), empty),
         ),
       );
       const files = await db

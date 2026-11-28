@@ -34,6 +34,7 @@ export function RepoSectionsList({ sections, projects, canWrite }: RepoSectionsL
       {sections.map((section) => {
         const folded = collapsed.includes(section.key);
         const panelId = `repo-section-${section.key}`;
+        const total = realRepos(section.repos).length;
         return (
           <section key={section.key} aria-label={section.name}>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-muted/40 px-4 py-3">
@@ -51,8 +52,7 @@ export function RepoSectionsList({ sections, projects, canWrite }: RepoSectionsL
                 )}
                 {section.name}
                 <span className="text-xs font-normal tabular-nums text-muted-foreground">
-                  {realRepos(section.repos).length}{" "}
-                  {realRepos(section.repos).length === 1 ? "repository" : "repositories"}
+                  {total} {total === 1 ? "repository" : "repositories"}
                 </span>
               </button>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">

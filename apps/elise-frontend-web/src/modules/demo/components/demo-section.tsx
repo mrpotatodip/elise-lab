@@ -21,11 +21,11 @@ type DemoSectionProps = {
   children: ReactNode;
 };
 
-type PlaybackProps = Omit<DemoSectionProps, "autoPlay"> & { onAgain: () => void };
+type DemoPlaybackProps = Omit<DemoSectionProps, "autoPlay"> & { onAgain: () => void };
 
-type RunProps = PlaybackProps & { source: ScanReplaySource };
+type DemoRunProps = DemoPlaybackProps & { source: ScanReplaySource };
 
-function DemoRun({ scanId, app, afterReplay, children, onAgain, source }: RunProps) {
+function DemoRun({ scanId, app, afterReplay, children, onAgain, source }: DemoRunProps) {
   const [startedAt] = useState(() => Date.now());
   const [skipped, setSkipped] = useState(false);
   const now = useNow();
@@ -99,7 +99,7 @@ function DemoRun({ scanId, app, afterReplay, children, onAgain, source }: RunPro
   );
 }
 
-function DemoPlayback(props: PlaybackProps) {
+function DemoPlayback(props: DemoPlaybackProps) {
   const { data, error } = useQuery(scanReplayQuery(props.scanId));
 
   if (data) return <DemoRun {...props} source={data} />;

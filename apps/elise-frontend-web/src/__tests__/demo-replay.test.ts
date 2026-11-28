@@ -21,13 +21,14 @@ const trace = [
 const findings = [{ createdAt: at(14), title: "IDOR" }];
 
 describe("demoReplay", () => {
-  it("plays the Trace and the Live findings in the order they happened, and ends on the Report", () => {
+  it("plays the Trace and the Live findings in the order they happened", () => {
     const { events } = demoReplay(trace, findings);
-    expect(
-      events.map((event) =>
-        event.kind === "trace" ? event.entry.label : event.kind === "finding" ? event.finding.title : "report",
-      ),
-    ).toEqual(["reading_files", "reasoning", "IDOR", "writing", "report"]);
+    expect(events.map((event) => (event.kind === "trace" ? event.entry.label : event.finding.title))).toEqual([
+      "reading_files",
+      "reasoning",
+      "IDOR",
+      "writing",
+    ]);
   });
 
   it.each([

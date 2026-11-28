@@ -190,15 +190,20 @@ export function ShellSidebar({
 
         {showDashboard && (
           <Hint label="Demo" collapsed={collapsed}>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               aria-label="Demo"
-              className={cn(ROW, "w-full", collapsed && "justify-center px-0")}
+              className={cn(
+                ROW,
+                "w-full justify-start focus-visible:ring-offset-0 [&_svg]:size-[18px]",
+                collapsed && "justify-center px-0",
+              )}
               onClick={onOpenDemo}
             >
               <Play className={ICON} strokeWidth={1.5} />
               {!collapsed && "Demo"}
-            </button>
+            </Button>
           </Hint>
         )}
 

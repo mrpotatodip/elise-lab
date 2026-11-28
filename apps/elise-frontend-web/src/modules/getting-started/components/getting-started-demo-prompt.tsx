@@ -7,13 +7,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
-import { useDemoOpen } from "#/modules/demo";
+import { useDemoActions } from "#/modules/demo";
+import { repoKeys } from "#/modules/repo";
 import { useDemoStep } from "../hooks";
 import { demoPromptShown } from "../utils";
 
 export function GettingStartedDemoPrompt() {
   const step = useDemoStep();
-  const open = useDemoOpen();
+  const { openDemo: open } = useDemoActions(repoKeys.all);
 
   return (
     <Dialog open={step.known && demoPromptShown(step)} onOpenChange={(next) => !next && !open.isPending && step.skip()}>

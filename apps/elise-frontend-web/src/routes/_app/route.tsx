@@ -1,8 +1,9 @@
 import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useNow } from "#/lib/use-now";
-import { useDemoOpen } from "#/modules/demo";
-import { gettingStarted, GettingStartedDemoPrompt, useGettingStartedFlag } from "#/modules/getting-started";
+import { useDemoActions } from "#/modules/demo";
+import { GettingStartedDemoPrompt, hasOwnReport, useGettingStartedFlag } from "#/modules/getting-started";
+import { repoKeys } from "#/modules/repo";
 import { runnerShownState, runnersQuery } from "#/modules/runner";
 import { ScanNewDialog, scansQuery, scanSidebarItems } from "#/modules/scan";
 import { hasAccessPower, isWatcher } from "@repo/contracts/elise";
@@ -41,21 +42,9 @@ function AppLayout() {
   const now = useNow();
   const pairedRunners = (runners ?? []).filter((runner) => runner.state === "connected");
   const runnersRunning = pairedRunners.filter((runner) => runnerShownState(runner, now) === "connected").length;
-  const [gitSkipped] = useGettingStartedFlag(user?.accountId ?? "", "git-skipped");
   const [, setDismissed] = useGettingStartedFlag(user?.accountId ?? "", "dismissed");
-  const showGettingStarted =
-    showRunners &&
-    !!runners &&
-    !!data &&
-    gettingStarted({
-      runners,
-      scans: data.scans,
-      hasDemo: false,
-      demoSkipped: false,
-      gitSkipped,
-      dismissed: false,
-    }).show;
-  const openDemo = useDemoOpen();
+  const showGettingStarted = showRunners && !!runners && !!data && !hasOwnReport(data.scans);
+  const { openDemo } = useDemoActions(repoKeys.all);
   const pageHasOwnScanButton = useRouterState({
     select: (state) => state.location.pathname.startsWith("/repos/") || state.location.pathname.startsWith("/scans/"),
   });

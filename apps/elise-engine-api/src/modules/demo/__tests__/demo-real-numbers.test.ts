@@ -47,10 +47,6 @@ const repoUrlOf = async (repoId: string) => {
 const findingsAt = async (accountId: string, repoId: string) =>
   (await read(FindingListSchema, accountId, `/findings?repo=${encodeURIComponent(await repoUrlOf(repoId))}`)).findings;
 
-// -----
-// Every number the engine answers over all of an Account's
-// Repos.
-// -----
 const numbersOf = async (accountId: string) => {
   const usage = await read(UsageSchema, accountId, "/usage");
   const files = await read(FileListSchema, accountId, "/files");
@@ -79,10 +75,6 @@ describe("the Demo Repo and the real numbers", () => {
     const before = await numbersOf(account);
     const { scanId } = await openDemo(account);
     const demoScan = await read(ScanStatusSchema, account, `/scans/${scanId}`);
-    // -----
-    // Usage counts one month: read it in the month of the stored
-    // Scan.
-    // -----
     vi.setSystemTime(new Date(demoScan.createdAt));
     const after = await numbersOf(account);
     vi.useRealTimers();

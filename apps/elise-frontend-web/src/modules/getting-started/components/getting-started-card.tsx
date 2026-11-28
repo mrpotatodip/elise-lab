@@ -4,7 +4,8 @@ import { Check, Circle, Minus } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { cn } from "#/lib/utils";
-import { useDemoOpen } from "#/modules/demo";
+import { useDemoActions } from "#/modules/demo";
+import { repoKeys } from "#/modules/repo";
 import { RUNNER_LOGIN_COMMAND } from "#/modules/runner";
 import { ScanNewDialog } from "#/modules/scan";
 import { CopyCommand, INLINE_LINK_CLASS } from "#/modules/shared";
@@ -62,7 +63,7 @@ export function GettingStartedCard() {
   const [, setGitSkipped] = useGettingStartedFlag(accountId, "git-skipped");
   const [, setDismissed] = useGettingStartedFlag(accountId, "dismissed");
   const demo = useDemoStep();
-  const openDemo = useDemoOpen();
+  const { openDemo } = useDemoActions(repoKeys.all);
 
   if (!result?.show) return null;
   const task = (key: GettingStartedTaskKey) => result.tasks.find((item) => item.key === key);

@@ -44,10 +44,6 @@ export const tenants = pgTable(
     // of this Account needs Two-factor (ADR 0014).
     // -----
     twoFactorRequired: boolean("two_factor_required").default(false).notNull(),
-    // -----
-    // When the Account first answered the demo prompt, by a
-    // Skip or by opening the demo. Null until then.
-    // -----
     demoPromptAnsweredAt: timestamp("demo_prompt_answered_at", { withTimezone: true }),
     ...timestamps(),
   },

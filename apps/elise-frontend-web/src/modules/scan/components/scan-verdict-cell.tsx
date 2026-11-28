@@ -41,7 +41,7 @@ const HISTORY_CODES = new Set(["unchecked_priors", "too_many_priors"]);
 // The rule, one line per condition, each marked met or not. A commit ships
 // only when all three are met; the first one not met is what to do next.
 // -----
-function verdictChecks(verdict: Verdict): Check[] {
+function verdictChecks(verdict: Verdict, isDemo: boolean): Check[] {
   const { scans, limits, counts, reasons } = verdict;
   const missing = Math.max(0, scans.required - scans.counted);
   const historyReason = reasons.find((reason) => HISTORY_CODES.has(reason.code));
@@ -59,7 +59,9 @@ function verdictChecks(verdict: Verdict): Check[] {
       detail:
         missing === 0
           ? `The scans of this commit add up to ${scans.counted}.`
-          : `${scans.counted} of ${scans.required} so far. Run ${scanPlural(verdictScansToRun(missing), "more scan", "more scans")} of this exact commit. Each finished scan counts 1, but a scan that ran out of money or did none of the work it asked for counts 0.`,
+          : isDemo
+            ? `${scans.counted} of ${scans.required}. The demo holds one stored scan and cannot be scanned.`
+            : `${scans.counted} of ${scans.required} so far. Run ${scanPlural(verdictScansToRun(missing), "more scan", "more scans")} of this exact commit. Each finished scan counts 1, but a scan that ran out of money or did none of the work it asked for counts 0.`,
       state: missing === 0 ? "ok" : "wait",
       problem: `${scans.counted} of ${scans.required} scans so far`,
     },
@@ -83,13 +85,13 @@ function verdictChecks(verdict: Verdict): Check[] {
 // on. It follows the same three conditions as the checklist, so the two never
 // disagree.
 // -----
-export function verdictNextSteps(verdict: Verdict): string {
+export function verdictNextSteps(verdict: Verdict, isDemo = false): string {
   const { scans, limits, counts, reasons } = verdict;
   const missing = Math.max(0, scans.required - scans.counted);
   const steps: string[] = [];
-  if (missing > 0)
+  if (!isDemo && missing > 0)
     steps.push(`run ${scanPlural(verdictScansToRun(missing), "more scan", "more scans")} of this commit`);
-  if (reasons.some((reason) => HISTORY_CODES.has(reason.code)))
+  if (!isDemo && reasons.some((reason) => HISTORY_CODES.has(reason.code)))
     steps.push("scan again so earlier problems get re-checked");
   const overLimit =
     (counts.critical > limits.critical ? counts.critical : 0) +
@@ -98,7 +100,8 @@ export function verdictNextSteps(verdict: Verdict): string {
   if (overLimit > 0) steps.push(`fix or accept ${scanPlural(overLimit, "problem", "problems")} over the limits`);
   if (counts.needsValidation > 0)
     steps.push(`have a person check ${scanPlural(counts.needsValidation, "problem", "problems")} by hand`);
-  if (steps.length === 0) return "Nothing blocks this commit.";
+  if (steps.length === 0)
+    return isDemo ? "The demo cannot be scanned, so there is nothing more to run." : "Nothing blocks this commit.";
   return `To pass: ${steps.join(", ")}.`;
 }
 
@@ -108,8 +111,10 @@ const CHECK_ICON = {
   wait: { Icon: CircleDashed, className: "text-status-warning", label: "Waiting" },
 } as const;
 
-function VerdictChecklist({ verdict, next, extra }: { verdict: Verdict; next: string; extra: string }) {
-  const checks = verdictChecks(verdict);
+type VerdictChecklistProps = { verdict: Verdict; next: string; extra: string; isDemo: boolean };
+
+function VerdictChecklist({ verdict, next, extra, isDemo }: VerdictChecklistProps) {
+  const checks = verdictChecks(verdict, isDemo);
   const unmet = checks.filter((check) => check.state !== "ok");
   return (
     <Dialog>
@@ -129,7 +134,7 @@ function VerdictChecklist({ verdict, next, extra }: { verdict: Verdict; next: st
           <p className="text-sm font-medium leading-relaxed">{next}</p>
           <p className="text-sm leading-relaxed text-muted-foreground">
             A commit passes when all three are met. The answer uses every scan of this commit and the decisions your
-            team recorded. A new push starts again at zero.
+            team recorded. {isDemo ? "The demo cannot be scanned." : "A new push starts again at zero."}
           </p>
           {extra && <p className="text-sm leading-relaxed text-muted-foreground">{extra}</p>}
           <ul className="grid gap-2.5">
@@ -296,8 +301,9 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
         )}
         <VerdictChecklist
           verdict={verdict}
-          next={verdict.verdict === "pass" ? copy.note : verdictNextSteps(verdict)}
+          next={verdict.verdict === "pass" ? copy.note : verdictNextSteps(verdict, isDemo)}
           extra={openProblemsWhy(verdict, branchOpen)}
+          isDemo={isDemo}
         />
       </div>
       {!isDemo && <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} />}

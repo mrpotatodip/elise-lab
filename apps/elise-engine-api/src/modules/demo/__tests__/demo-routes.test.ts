@@ -1,4 +1,5 @@
-import { authUser } from "@repo/db-elise";
+import { authUser, scanFindingTriage, scanRepos } from "@repo/db-elise";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   DemoPromptSchema,
@@ -73,10 +74,6 @@ const threadOf = async (accountId: string, repo: string, fingerprint: string) =>
     )
   ).events;
 
-// -----
-// Accepts the risk of the first confirmed Finding and writes
-// a Comment on it.
-// -----
 const decide = async (accountId: string) => {
   const [finding] = await findingsOf(accountId);
   const target = { repo: finding.repo, fingerprint: finding.fingerprint };
@@ -97,6 +94,18 @@ const decisionsOf = async (accountId: string) => {
   const [first] = findings;
   const events = await threadOf(accountId, first.repo, first.fingerprint);
   return { decided: findings.filter((finding) => finding.triage !== null).length, events: events.length };
+};
+
+const seedOwnRepo = async (accountId: string, url: string) => {
+  const canonical = new URL(url).pathname.slice(1).toLowerCase();
+  const [repo] = await test.raw
+    .insert(scanRepos)
+    .values({ tenantId: accountId, canonical, url })
+    .returning({ id: scanRepos.id });
+  await test.raw
+    .insert(scanFindingTriage)
+    .values({ tenantId: accountId, repoId: repo.id, fingerprint: "mine", status: "false_positive" });
+  return repo.id;
 };
 
 describe("POST /repos/demo", () => {
@@ -125,8 +134,40 @@ describe("POST /repos/demo", () => {
     );
     expect(during).toHaveLength(found.length);
     const detail = await read(RepoDetailSchema, call(account, `/repos/${repoId}`));
-    expect(detail.demoApp?.license).toBeTruthy();
+    expect(detail.demoApp).toEqual((await openDemo(account)).app);
   });
+
+  it("replaces a copy of an earlier stored Scan's app, so one Demo Repo remains", async () => {
+    const account = await newAccount();
+    const first = await openDemo(account);
+    await test.raw
+      .update(scanRepos)
+      .set({ canonical: "elise.demo/earlier-app", url: "https://github.com/elise.demo/earlier-app" })
+      .where(eq(scanRepos.id, first.repoId));
+    const again = await openDemo(account);
+    expect(again.created).toBe(true);
+    expect((await reposOf(account)).map((repo) => repo.id)).toEqual([again.repoId]);
+  });
+
+  it("keeps a Repo of the Account's own at the demo's address that holds a decision", async () => {
+    const [donor, account] = [await newAccount(), await newAccount()];
+    await openDemo(donor);
+    const [{ url }] = await reposOf(donor);
+    const own = await seedOwnRepo(account, url);
+    const response = await call(account, "/repos/demo", { method: "POST" });
+    expect(response.status).toBe(409);
+    expect((await reposOf(account)).map((repo) => repo.id)).toEqual([own]);
+  });
+
+  it.each(["https://github.com/elise.demo/sample-shop", "https://github.com/Elise.Demo/other.git"])(
+    "keeps the demo's addresses from being added as a Repo: %s",
+    async (repo) => {
+      const account = await newAccount();
+      const response = await call(account, "/repos", { method: "POST", json: { repo } });
+      expect(await refusalOf(response)).toEqual([400, expect.stringContaining("demo")]);
+      expect(await reposOf(account)).toEqual([]);
+    },
+  );
 
   it("restores a fresh copy after the Demo Repo is removed, with none of the earlier decisions", async () => {
     const account = await newAccount();

@@ -6,8 +6,7 @@ type Found = { createdAt: string };
 
 export type DemoReplayEvent<F extends Found> =
   | { kind: "trace"; atMs: number; entry: TraceEntry }
-  | { kind: "finding"; atMs: number; finding: F }
-  | { kind: "report"; atMs: number };
+  | { kind: "finding"; atMs: number; finding: F };
 
 export type DemoReplayTimeline<F extends Found> = {
   events: DemoReplayEvent<F>[];
@@ -42,7 +41,7 @@ export function demoReplay<F extends Found>(
   }));
   const played = [...traced, ...found].toSorted((a, b) => a.atMs - b.atMs);
 
-  return { events: [...played, { kind: "report", atMs: REPLAY_MS }], durationMs: REPLAY_MS, startMs, spanMs };
+  return { events: played, durationMs: REPLAY_MS, startMs, spanMs };
 }
 
 export function demoReplayFrame<F extends Found>(timeline: DemoReplayTimeline<F>, elapsedMs: number) {

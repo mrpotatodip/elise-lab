@@ -4,7 +4,9 @@ import { SkeletonBar } from "#/components/ui/skeleton";
 import { ScanMarkdown, scanFileQuery } from "#/modules/scan";
 import { REPORT_FILE } from "#/modules/shared";
 
-export function DemoReplayReport({ scanId, shown }: { scanId: string; shown: boolean }) {
+type DemoReplayReportProps = { scanId: string; shown: boolean };
+
+export function DemoReplayReport({ scanId, shown }: DemoReplayReportProps) {
   const { data, error } = useQuery(scanFileQuery(scanId, REPORT_FILE));
   if (!shown) return null;
   return (

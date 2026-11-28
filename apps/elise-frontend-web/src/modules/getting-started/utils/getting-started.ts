@@ -25,11 +25,17 @@ const hasReport = (scan: GettingStartedInput["scans"][number]): boolean =>
   ((scan.files ?? []).includes(REPORT_FILE) ||
     (scan.artifacts ?? []).some((artifact) => artifact.name === REPORT_FILE));
 
+const ownScans = (scans: GettingStartedInput["scans"]) => scans.filter((scan) => scan.isDemo !== true);
+
+export const hasOwnReport = (scans: GettingStartedInput["scans"]): boolean => ownScans(scans).some(hasReport);
+
+const hasPairedRunner = (runners: GettingStartedInput["runners"]) => runners.some((runner) => runner.pairedAt !== null);
+
 export function gettingStarted(input: GettingStartedInput): GettingStartedResult {
   const { runners, hasDemo, demoSkipped, gitSkipped, dismissed } = input;
-  const own = input.scans.filter((scan) => scan.isDemo !== true);
-  const paired = runners.some((runner) => runner.pairedAt !== null);
-  const reported = own.some(hasReport);
+  const own = ownScans(input.scans);
+  const paired = hasPairedRunner(runners);
+  const reported = hasOwnReport(input.scans);
   const done = {
     demo: hasDemo || demoSkipped,
     install: paired,
@@ -52,12 +58,17 @@ export const demoPromptShown = ({ hasDemo, demoSkipped }: Pick<GettingStartedInp
 export const demoHasPlan = ({ plan, status }: Pick<PlanDetails, "plan" | "status">) =>
   plan !== null && (status === "active" || status === "past_due");
 
-const STEPS_AFTER_DEMO = ["install", "login", "first-scan"] as const;
+export type DemoNextStep = "plans" | "set-up-runner" | "ask-admin" | "first-scan";
 
-export type DemoNextStep = "plans" | (typeof STEPS_AFTER_DEMO)[number];
+type DemoNextStepInput = {
+  hasPlan: boolean;
+  runners: GettingStartedInput["runners"] | undefined;
+  canSetUpRunners: boolean;
+};
 
-export function demoNextStep(hasPlan: boolean, tasks: readonly GettingStartedTask[] | null): DemoNextStep {
+export function demoNextStep({ hasPlan, runners, canSetUpRunners }: DemoNextStepInput): DemoNextStep | null {
   if (!hasPlan) return "plans";
-  const open = STEPS_AFTER_DEMO.find((key) => tasks?.some((task) => task.key === key && !task.done));
-  return open ?? "first-scan";
+  if (!runners) return null;
+  if (hasPairedRunner(runners)) return "first-scan";
+  return canSetUpRunners ? "set-up-runner" : "ask-admin";
 }

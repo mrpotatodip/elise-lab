@@ -1,7 +1,9 @@
 import { Effect } from "effect";
 import type { Demo } from "@repo/contracts/elise";
 import type { AppDbType } from "#/lib/db-connection";
-import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import { Conflict, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import type { TenantEffect } from "#/lib/tenant-effect";
+import { DEMO_ADDRESS_TAKEN } from "#/modules/demo/constants";
 import {
   answerDemoPromptEffect,
   deleteStaleDemoEffect,
@@ -10,6 +12,7 @@ import {
   insertDemoRepoEffect,
   insertDemoScanEffect,
 } from "#/modules/demo/queries";
+import type { DemoRefill } from "#/modules/demo/types";
 import { demoFixture } from "#/modules/demo/utils";
 import { sealFindingRowsSvc } from "#/modules/scan-records/handlers";
 import { fullFindingRowOf } from "#/modules/scan-records/utils";
@@ -18,25 +21,25 @@ import { upsertTraceEntriesEffect } from "#/modules/scan-trace/queries";
 import { uuidV7 } from "#/modules/scan-trace/utils";
 import { sealerEffect } from "#/modules/sealed-data";
 
-export const openDemoSvc = (
+const openDemoCopy = (
   db: AppDbType,
   reports: R2Bucket,
   accountId: string,
   masterKey?: string,
-): Effect.Effect<Demo, DbError | ExternalError> =>
+): Effect.Effect<DemoRefill, Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
-    const fixture = demoFixture();
+    const fixture = yield* Effect.try(() => demoFixture()).pipe(Effect.orDie);
     const { app, scan } = fixture;
     yield* answerDemoPromptEffect(db, accountId);
-    const existing = yield* findDemoEffect(db, accountId);
-    if (existing) return { ...existing, created: false, app };
+    const existing = yield* findDemoEffect(db, accountId, fixture.repoUrl);
+    if (existing) return { demo: { ...existing, created: false, app }, staleKeys: [] };
 
     const staleKeys = yield* deleteStaleDemoEffect(db, accountId, fixture.repoUrl);
     const repo = yield* insertDemoRepoEffect(db, accountId, fixture.repoUrl, scan.branch);
     if (repo === null) {
-      const winner = yield* findDemoEffect(db, accountId);
-      if (winner === null) return yield* Effect.die(new Error("the demo's address is taken by no Demo Repo"));
-      return { ...winner, created: false, app };
+      const winner = yield* findDemoEffect(db, accountId, fixture.repoUrl);
+      if (winner === null) return yield* new Conflict({ message: DEMO_ADDRESS_TAKEN });
+      return { demo: { ...winner, created: false, app }, staleKeys };
     }
 
     const scanId = newScanId();
@@ -99,7 +102,18 @@ export const openDemoSvc = (
       "findings.json": fixture.findingsText,
     });
     yield* insertDemoFilesEffect(db, accountId, scanId, saved);
+    return { demo: { repoId: repo.repoId, scanId, created: true, app }, staleKeys };
+  });
+
+export const openDemoSvc = (
+  tenant: TenantEffect,
+  reports: R2Bucket,
+  accountId: string,
+  masterKey?: string,
+): Effect.Effect<Demo, Conflict | DbError | ExternalError> =>
+  Effect.gen(function* () {
+    const { demo, staleKeys } = yield* tenant((db) => openDemoCopy(db, reports, accountId, masterKey));
     if (staleKeys.length > 0)
       yield* Effect.tryPromise({ try: () => reports.delete(staleKeys), catch: toExternalError });
-    return { repoId: repo.repoId, scanId, created: true, app };
+    return demo;
   });

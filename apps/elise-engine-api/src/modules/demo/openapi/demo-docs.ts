@@ -71,8 +71,9 @@ export const openDemoDoc = describeRoute({
       "Gives the account its Demo Repo: a copy of one stored Scan with its Findings, Report files and Trace. No model is called and no plan is needed. A new or resumed Scan of the Demo Repo is refused.",
     steps: [
       "The Worker checks the session and that the login's Role in the account named by `x-account-id` holds the Power `company:dashboard:read`. The service token alone is refused (401).",
-      "If the account has a Demo Repo, the Worker changes nothing.",
-      "Otherwise it makes a copy. After an admin removed the Demo Repo, the copy is fresh, with none of the earlier decisions or comments.",
+      "If the account has a Demo Repo of the stored Scan, the Worker changes nothing.",
+      "Otherwise it makes a copy. After an admin removed the Demo Repo, or after the stored Scan was replaced by one of another app, the copy is fresh, with none of the earlier decisions or comments.",
+      "A Repo of the account's own that uses the demo's address and holds Scans, decisions or comments is never deleted: the call is refused (409).",
       "The answer says where the Demo Repo and its Scan are, whether this call made them, and which app to credit.",
     ],
     example: [
@@ -86,6 +87,6 @@ export const openDemoDoc = describeRoute({
   }),
   responses: {
     200: jsonResponse("Where the Demo Repo is.", envelope(DemoSchema)),
-    ...errorResponses(401, 403),
+    ...errorResponses(401, 403, 409),
   },
 });
