@@ -18,6 +18,7 @@ const OTHER_ACCOUNT: &str = "This CLI access belongs to another account";
 pub enum Scope {
     Read,
     Start,
+    Admin,
 }
 
 impl Scope {
@@ -25,13 +26,15 @@ impl Scope {
         match self {
             Scope::Read => "read",
             Scope::Start => "start",
+            Scope::Admin => "admin",
         }
     }
 
     fn covered_by(self, held: &str) -> bool {
         match held {
             "read" => self == Scope::Read,
-            "start" | "admin" => true,
+            "start" => self != Scope::Admin,
+            "admin" => true,
             _ => false,
         }
     }
@@ -53,6 +56,7 @@ pub struct EngineClient<'a> {
     held: Held,
     tokens: &'a dyn TokenStore,
     read_only: bool,
+    opened_for: Scope,
     account: Mutex<Option<String>>,
 }
 
@@ -92,7 +96,7 @@ impl<'a> EngineClient<'a> {
             }
         }
         let account = Mutex::new(held.account.clone());
-        Ok(EngineClient { http: client(), held, tokens, read_only, account })
+        Ok(EngineClient { http: client(), held, tokens, read_only, opened_for: needed, account })
     }
 
     pub fn scope(&self) -> Option<&str> {
@@ -109,6 +113,14 @@ impl<'a> EngineClient<'a> {
 
     pub async fn delete<T: DeserializeOwned>(&self, path: &str) -> Result<T, Denied> {
         self.send(Method::DELETE, path, None).await
+    }
+
+    pub async fn put<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, Denied> {
+        self.send(Method::PUT, path, Some(body)).await
+    }
+
+    pub async fn patch<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, Denied> {
+        self.send(Method::PATCH, path, Some(body)).await
     }
 
     pub async fn post_file<T: DeserializeOwned>(
@@ -204,7 +216,11 @@ impl<'a> EngineClient<'a> {
         if let Some(body) = body {
             request = request.json(body);
         }
-        let needed = if *method == Method::GET { Scope::Read } else { Scope::Start };
+        let needed = match (method, self.opened_for) {
+            (&Method::GET, _) => Scope::Read,
+            (_, Scope::Admin) => Scope::Admin,
+            _ => Scope::Start,
+        };
         self.finish(request, needed).await
     }
 

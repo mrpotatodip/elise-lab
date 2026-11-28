@@ -66,7 +66,10 @@ struct State {
     archive_uploads: Vec<Upload>,
     archive_removals: Vec<String>,
     archive_refusal: Option<(u16, String)>,
+    usage: usage_stub::UsageState,
 }
+
+pub mod usage_stub;
 
 #[derive(Clone, Debug)]
 pub struct Upload {
@@ -427,7 +430,7 @@ fn access_token_number(n: usize) -> String {
     format!("elc_test{n}0f9a7c")
 }
 
-struct Request {
+pub struct Request {
     method: String,
     path: String,
     bearer: Option<String>,
@@ -741,6 +744,9 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             Some(account) if account != ACCOUNT_ID => return refusal(403, OTHER_ACCOUNT_REFUSED),
             Some(_) => {}
         }
+    }
+    if let Some(answered) = usage_stub::answer(request, &segments, scope, &mut state.usage) {
+        return answered;
     }
     let repo_of = |state: &State, id: &str| state.repos.iter().find(|repo| repo["id"] == id).cloned();
     match (request.method.as_str(), segments.as_slice()) {

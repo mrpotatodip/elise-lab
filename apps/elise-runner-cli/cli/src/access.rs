@@ -28,10 +28,12 @@ pub fn denied(json: bool, why: Denied) -> Exit {
         ),
         Denied::Scope { needed, held } => {
             let held = held.map(|scope| format!("scope {scope}")).unwrap_or_else(|| "a narrower scope".to_string());
-            let message = format!(
-                "This needs CLI access with scope {}, and this computer holds {held}. Run `elise login` again and choose to start Scans.",
-                needed.name()
-            );
+            let ask = if needed == Scope::Admin {
+                "Ask an Account admin for CLI access with scope admin."
+            } else {
+                "Run `elise login` again and choose to start Scans."
+            };
+            let message = format!("This needs CLI access with scope {}, and this computer holds {held}. {ask}", needed.name());
             fail(json, Exit::Usage, "needs_scope", &message, "elise login")
         }
         Denied::Revoked => fail(

@@ -22,6 +22,7 @@ pub enum Command {
     ArchivesRemove { app: String, archive: String, yes: bool, json: bool },
     SkillInstall { dir: Option<String>, json: bool },
     Results(crate::results_args::Request),
+    Usage(crate::usage_args::Request),
 }
 
 pub enum Parsed {
@@ -111,6 +112,9 @@ fn help_for(wanted: &str) -> Parsed {
 }
 
 pub fn parse(args: &[String]) -> Parsed {
+    if let Some(parsed) = crate::usage_args::route(args) {
+        return parsed;
+    }
     if let [first, second, rest @ ..] = args {
         if first == "scan" && second == "show" {
             let renamed: Vec<String> = std::iter::once("scan-show".to_string()).chain(rest.iter().cloned()).collect();
@@ -142,6 +146,9 @@ pub fn parse(args: &[String]) -> Parsed {
         return Parsed::Usage(unknown_command(command));
     };
     if let Some(parsed) = crate::results_args::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::usage_args::parse(command, spec, rest) {
         return parsed;
     }
     let (rest, parallel) = if table::accepts(spec, "--parallel") {
