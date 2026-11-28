@@ -5,6 +5,7 @@ use crate::json;
 use crate::scan_args::ScanArgs;
 use crate::store::Store;
 use crate::Exit;
+use elise_runner_core::cli_results;
 use elise_runner_core::engine::dashboard_url;
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan_start::{self, Choice, Progress, RunnerRow};
@@ -163,6 +164,14 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     if args.timeout.is_some() && !args.wait {
         return usage(json, "timeout_needs_wait", "`--timeout` goes with `--wait`");
     }
+    if let Some(text) = args.fail_on.as_deref() {
+        if cli_results::SEVERITIES.iter().all(|known| !text.eq_ignore_ascii_case(known)) {
+            return usage(json, "bad_fail_on", &format!("`--fail-on` takes one of: {}", cli_results::SEVERITIES.join(", ")));
+        }
+        if !args.wait && !args.run {
+            return usage(json, "fail_on_needs_wait", "`--fail-on` goes with `--wait`");
+        }
+    }
     if let Some(exit) = archives::zip_flags_problem(args) {
         return exit;
     }
@@ -238,6 +247,22 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     started(store, &client, args, &queued, shown, timeout).await
 }
 
+/// How many findings of the Scan sit at `wanted` severity or above: from the summary Elise sent,
+/// else from the findings the Scan recorded. Rejected findings do not count.
+async fn findings_at_or_above(client: &EngineClient<'_>, scan_id: &str, summary: Option<&Value>, wanted: &str) -> Result<u64, Denied> {
+    let limit = cli_results::severity_rank(Some(wanted));
+    if let Some(summary) = summary.and_then(|summary| serde_json::from_value::<cli_results::Summary>(summary.clone()).ok()) {
+        let counts = &summary.severity;
+        return Ok([counts.critical, counts.high, counts.medium, counts.low, counts.informational][..=limit].iter().sum());
+    }
+    let detail = cli_results::scan_detail(client, scan_id).await?;
+    let findings = cli_results::findings_of_scan(client, &detail).await?;
+    Ok(findings
+        .iter()
+        .filter(|finding| finding.status != "rejected" && cli_results::severity_rank(finding.severity.as_deref()) <= limit)
+        .count() as u64)
+}
+
 pub(crate) async fn started(
     store: &Store,
     client: &EngineClient<'_>,
@@ -294,7 +319,22 @@ pub(crate) async fn started(
     shown["partial"] = json!(partial);
     let spent = done.usage.as_ref().map(|usage| format!(" Cost {}.", dollars(usage.cost_usd))).unwrap_or_default();
     match (done.status.as_str(), partial) {
-        ("succeeded", false) => end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), ""),
+        ("succeeded", false) => {
+            let Some(wanted) = args.fail_on.as_deref().map(str::to_ascii_lowercase) else {
+                return end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), "");
+            };
+            let matching = match findings_at_or_above(client, &queued.scan_id, done.summary.as_ref(), &wanted).await {
+                Ok(matching) => matching,
+                Err(why) => return access::denied(json, why),
+            };
+            shown["failOn"] = json!({ "severity": wanted, "matching": matching });
+            if matching == 0 {
+                return end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), "");
+            }
+            let noun = if matching == 1 { "finding" } else { "findings" };
+            let message = format!("The Scan found {matching} {noun} at {wanted} or above.{spent} {link}");
+            end(json, Exit::FindingsFound, shown, "findings_at_or_above", &message, &format!("elise findings {}", queued.scan_id))
+        }
         ("succeeded", true) => {
             let message = format!("The Scan ended as a Partial Scan: money or time ran out before it covered everything.{spent} {link}");
             end(json, Exit::PartialScan, shown, "partial_scan", &message, &next)

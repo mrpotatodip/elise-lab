@@ -38,6 +38,7 @@ pub const EXIT_CODES: &[(i32, &str, &str)] = &[
     (7, "stopped_from_elise", "run --once: a Scan was stopped from Elise"),
     (8, "timeout", "scan --wait: --timeout ran out; the Scan keeps running"),
     (9, "partial_scan", "scan --wait: the Scan ended as a Partial Scan"),
+    (10, "findings_at_or_above", "scan --wait --fail-on: a finding at or above the severity"),
 ];
 
 pub const GROUPS: &[&str] = &["Connect this computer", "Run Scans", "Repos", "Results", "Check", "Help"];
@@ -130,8 +131,8 @@ pub const COMMANDS: &[Spec] = &[
         name: "scan",
         group: "Run Scans",
         summary: "Start a Scan of a git repo or an uploaded zip, and follow it with --wait.",
-        usage: "elise scan [repo] [--branch B] [--zip FILE --app NAME] [--profile P] [--budget USD] [--runner R] [--run] [--wait [--timeout T]] [--yes]",
-        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. The profile is `standard` unless you pick one (`quick`, `standard`, `deep`, also `focused`, `balanced`, `exhaustive`). In a terminal it shows the repo, branch, profile, cap and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--run` also runs the Scan on this computer, as `elise run --once` does, and follows it to the end.",
+        usage: "elise scan [repo] [--branch B] [--zip FILE --app NAME] [--profile P] [--budget USD] [--runner R] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]",
+        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. The profile is `standard` unless you pick one (`quick`, `standard`, `deep`, also `focused`, `balanced`, `exhaustive`). In a terminal it shows the repo, branch, profile, cap and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer, as `elise run --once` does, and follows it to the end.",
         flags: &[
             Flag {
                 name: "--branch",
@@ -213,6 +214,14 @@ pub const COMMANDS: &[Spec] = &[
                 cost: "Starts the Scan without asking.",
                 about: "Do not ask. Needed when there is no terminal.",
             },
+            Flag {
+                name: "--fail-on",
+                short: None,
+                value: Some("severity"),
+                default: "off: findings do not change the exit code",
+                cost: "none",
+                about: "With --wait or --run: exit 10 when a succeeded Scan holds a finding at this severity or above (critical, high, medium, low, informational).",
+            },
             JSON_FLAG,
         ],
         needs: "CLI access with scope start, from `elise login` or ELISE_TOKEN, and a connected Runner. `--run` also needs this computer's Runner token, git and `claude` signed in.",
@@ -223,11 +232,11 @@ pub const COMMANDS: &[Spec] = &[
         examples: &[
             "elise scan",
             "elise scan --zip ./billing.zip --app billing --profile deep --yes",
-            "elise scan . --yes --wait --timeout 90m --json   # CI: exit 0, 1, 7, 8 or 9",
+            "elise scan . --yes --wait --timeout 90m --fail-on high --json   # CI: exit 0, 1, 7, 8, 9 or 10 (a high or critical finding)",
             "elise scan . --run --yes   # run it on this computer",
         ],
-        exits: &[0, 1, 2, 3, 4, 5, 7, 8, 9],
-        json: "schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile quick|standard|deep, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial), error {code, message, next} unless the Scan succeeded. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_timeout, timeout_needs_wait, needs_yes, zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        exits: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10],
+        json: "schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile quick|standard|deep, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it}), error {code, message, next} unless the Scan succeeded and no finding matched. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, needs_yes, zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "run",
@@ -1183,6 +1192,10 @@ The result goes to standard output. Prose goes to standard error.
 A Scan runs with a profile: quick, standard or deep. A deeper profile looks longer and costs more.
 You pick the profile in Elise, or with `elise scan --profile` (standard unless you say otherwise; focused, balanced and
 exhaustive are other names for quick, standard and deep). `elise run` runs what Elise sends.
+
+Severity order, worst first: critical, high, medium, low, informational. `elise scan --wait --fail-on <severity>`
+exits 10 when a succeeded Scan holds a finding at that severity or above: `--fail-on medium` trips on critical, high
+and medium, and not on low or informational.
 ",
     },
     Topic {

@@ -61,6 +61,7 @@ pub struct State {
     repo_posts: Vec<serde_json::Value>,
     status_script: VecDeque<String>,
     reports: BTreeMap<String, String>,
+    new_scan_severity: Option<serde_json::Value>,
     scan_start_refusal: Option<(u16, String)>,
     result_findings: Vec<serde_json::Value>,
     result_files: BTreeMap<(String, String), Vec<u8>>,
@@ -310,6 +311,13 @@ impl Engine {
 
     pub fn set_report(&self, scan_id: &str, report: &str) {
         self.state.lock().unwrap().reports.insert(scan_id.to_string(), report.to_string());
+    }
+
+    /// The severity counts the new Scan's summary holds once it has finished.
+    pub fn set_new_scan_severity(&self, critical: u64, high: u64, medium: u64, low: u64, informational: u64) {
+        self.state.lock().unwrap().new_scan_severity = Some(serde_json::json!({
+            "critical": critical, "high": high, "medium": medium, "low": low, "informational": informational,
+        }));
     }
 
     pub fn refuse_scan_start(&self, status: u16, message: &str) {
@@ -888,11 +896,18 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
         ("GET", ["scans", id]) if *id == NEW_SCAN_ID && !state.status_script.is_empty() => {
             let status =
                 if state.status_script.len() > 1 { state.status_script.pop_front().unwrap() } else { state.status_script[0].clone() };
+            let severity = state.new_scan_severity.clone();
             let scan = state.scans.iter_mut().find(|scan| scan["scanId"] == NEW_SCAN_ID).expect("a Scan was started");
             scan["status"] = status.as_str().into();
             if matches!(status.as_str(), "succeeded" | "failed" | "stopped") {
                 scan["finishedAt"] = "2026-11-20T10:30:00.000Z".into();
                 scan["usage"] = serde_json::json!({ "costUsd": 3.25 });
+                if let (Some(severity), "succeeded") = (severity, status.as_str()) {
+                    let total: u64 = severity.as_object().unwrap().values().filter_map(|count| count.as_u64()).sum();
+                    scan["summary"] = serde_json::json!({
+                        "total": total, "severity": severity, "needsValidation": 0, "new": total, "carried": 0,
+                    });
+                }
             }
             if status == "failed" {
                 scan["error"] = "The hunt phase failed".into();
