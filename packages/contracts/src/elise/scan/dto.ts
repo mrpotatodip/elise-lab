@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { DemoAppSchema } from "../demo";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
   FINDING_SEVERITY_VALUES,
@@ -134,6 +135,8 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   accountId: z.string(),
   repo: z.string(),
   repoId: z.uuid(),
+  // True for the stored Scan of a Demo Repo. Absent otherwise.
+  isDemo: z.boolean().optional(),
   isPrivate: z.boolean().nullish(),
   commitSha: z.string().nullish(),
   ref: z.string().nullish(),
@@ -411,6 +414,8 @@ export const RepoSchema = z.object({
   host: z.string().nullable().optional(),
   url: z.string(),
   canonical: z.string(),
+  // True for a Demo Repo. Absent otherwise.
+  isDemo: z.boolean().optional(),
   isPrivate: z.boolean().nullable().optional(),
   projectId: z.uuid().nullable().optional(),
   defaultBranch: z.string().nullable(),
@@ -451,6 +456,8 @@ export const RepoBranchListSchema = z.object({ branches: z.array(RepoBranchSchem
 export const RepoDetailSchema = RepoSchema.extend({
   history: z.array(ScanStatusSchema),
   branches: z.array(RepoBranchSchema),
+  // Only on a Demo Repo: the app its stored Scan read.
+  demoApp: DemoAppSchema.optional(),
 });
 
 export const RepoParamSchema = z.object({ repoId: z.uuid() });

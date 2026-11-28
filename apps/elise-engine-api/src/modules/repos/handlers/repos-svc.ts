@@ -9,6 +9,7 @@ import type {
   ScanDiff,
 } from "@repo/contracts/elise";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
+import { demoFixture } from "#/modules/demo/utils";
 import { scanReads } from "#/modules/scan-ledger";
 import { REPOS_HISTORY_LIMIT } from "#/modules/repos/constants";
 import { addBranchesEffect, isCommitId, listBranchesEffect, normalizeBranchName } from "#/modules/branches";
@@ -54,7 +55,8 @@ export const getRepoSvc = (
     const repo = yield* getRepoEffect(db, accountId, repoId);
     const page = yield* scanReads(db, masterKey).list(accountId, REPOS_HISTORY_LIMIT, undefined, { repoId });
     const branches = yield* listRepoBranchesEffect(db, accountId, repoId);
-    return { ...repo, history: page.scans, branches };
+    const demo = repo.isDemo ? demoFixture() : null;
+    return { ...repo, history: page.scans, branches, demoApp: demo?.repoUrl === repo.url ? demo.app : undefined };
   });
 
 // -----

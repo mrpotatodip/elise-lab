@@ -93,6 +93,7 @@ describe("GET /openapi.json", () => {
       "POST /groups",
       "POST /projects",
       "POST /repos",
+      "POST /repos/demo",
       "POST /repos/{repoId}/archives",
       "POST /repos/{repoId}/branches",
       "POST /repos/{repoId}/restore",

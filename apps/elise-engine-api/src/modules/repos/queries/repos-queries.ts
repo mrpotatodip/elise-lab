@@ -352,6 +352,7 @@ export const listReposEffect = (
         host: repo.host,
         url: repo.url,
         canonical: repo.canonical,
+        isDemo: repo.isDemo || undefined,
         isPrivate: repo.isPrivate,
         projectId: repo.projectId,
         defaultBranch,
