@@ -7,6 +7,7 @@ import {
   fetchScanDiff,
   fetchScanFile,
   fetchScanFindings,
+  fetchScanReplaySource,
   fetchScans,
   fetchVerdict,
 } from "../api";
@@ -67,6 +68,15 @@ export const scanFindingsQuery = (scanId: string, live = false) =>
     queryFn: () => fetchScanFindings({ data: { scanId } }),
     staleTime: Infinity,
     refetchInterval: live ? POLL_MS : false,
+  });
+
+export type ScanReplaySource = Awaited<ReturnType<typeof fetchScanReplaySource>>;
+
+export const scanReplayQuery = (scanId: string) =>
+  queryOptions({
+    queryKey: [...scanKeys.detail(scanId), "replay"] as const,
+    queryFn: () => fetchScanReplaySource({ data: { scanId } }),
+    staleTime: Infinity,
   });
 
 export const scanDiffQuery = (scanId: string) =>

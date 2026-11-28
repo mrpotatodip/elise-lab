@@ -110,22 +110,24 @@ function ScanBranchRow({ scan }: { scan: ScanStatus }) {
       ) : (
         <span className={CHIP}>{chip}</span>
       )}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <a
-              href={`${githubUrl(scan.repo)}/tree/${encodeURI(label)}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open this branch on ${repoSiteName(scan.repo)}`}
-              className={ICON_LINK}
-            />
-          }
-        >
-          <ExternalLink aria-hidden="true" className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent>Open this branch on {repoSiteName(scan.repo)}</TooltipContent>
-      </Tooltip>
+      {!scan.isDemo && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <a
+                href={`${githubUrl(scan.repo)}/tree/${encodeURI(label)}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open this branch on ${repoSiteName(scan.repo)}`}
+                className={ICON_LINK}
+              />
+            }
+          >
+            <ExternalLink aria-hidden="true" className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent>Open this branch on {repoSiteName(scan.repo)}</TooltipContent>
+        </Tooltip>
+      )}
     </div>
   );
 }
@@ -175,6 +177,10 @@ function ScanStatusLine({ scan }: { scan: ScanStatus }) {
       {scan.archive ? (
         <span title="The SHA-256 of the zip, which stands in for its commit">
           Zip hash <span className="font-mono text-foreground">{scan.archive.contentSha256.slice(0, 7)}</span>
+        </span>
+      ) : commit && scan.isDemo ? (
+        <span>
+          Commit <span className="font-mono text-foreground">{commit}</span>
         </span>
       ) : commit ? (
         <span>

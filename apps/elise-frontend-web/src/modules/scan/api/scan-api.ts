@@ -144,6 +144,25 @@ export const fetchOverview = createServerFn({ method: "GET" }).handler(async () 
   });
 });
 
+export const fetchScanReplaySource = createServerFn({ method: "GET" })
+  .validator(ScanIdInputSchema)
+  .handler(async ({ data }) => {
+    const auth = await engineAuth();
+    const [trace, recorded] = await Promise.all([
+      engineJson(TraceSchema, `/scans/${data.scanId}/trace`, {}, auth),
+      engineJson(
+        FindingListSchema,
+        `/findings?scanId=${encodeURIComponent(data.scanId)}&limit=${RECORDED_PAGE}`,
+        {},
+        auth,
+      ),
+    ]);
+    return {
+      trace: trace.entries,
+      findings: recorded.findings.map((finding) => ({ ...fromRecorded(finding), createdAt: finding.createdAt })),
+    };
+  });
+
 export const fetchScanDiff = createServerFn({ method: "GET" })
   .validator(ScanIdInputSchema)
   .handler(async ({ data }) => engineJson(ScanDiffSchema, `/scans/${data.scanId}/diff`, {}, await engineAuth()));

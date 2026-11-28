@@ -15,6 +15,7 @@ import { scanBytes, scanCost, scanFailure, scanPlural, scanProfileNote, scanRepo
 import { ScanBranchScans } from "./scan-branch-scans";
 import { ScanChangeAlerts } from "./scan-change-alerts";
 import { ScanDiffSkeleton, ScanFindingsTableSkeleton } from "./scan-detail-skeleton";
+import { ScanDemoAgain } from "./scan-demo-again";
 import { ScanDiffCard } from "./scan-diff-card";
 import { ScanFindingsTable } from "./scan-findings-table";
 import { ScanHeaderMeta } from "./scan-header-meta";
@@ -179,7 +180,9 @@ export function ScanDetail({ scanId }: { scanId: string }) {
       >
         <ScanResumeButton scan={scan} />
         {canStopScan(scan) && <ScanStopButton scanId={scan.scanId} onRunner={Boolean(scan.runner)} size="default" />}
-        {scan.archive ? (
+        {scan.isDemo ? (
+          <ScanDemoAgain label="Scan again" />
+        ) : scan.archive ? (
           <ScanNewDialog
             label="Scan a zip again"
             size="default"

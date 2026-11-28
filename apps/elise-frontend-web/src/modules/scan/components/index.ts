@@ -24,3 +24,5 @@ export * from "./scan-trace";
 export * from "./scan-time";
 export * from "./scan-verdict-cell";
 export * from "./scan-success-ring";
+export * from "./scan-markdown";
+export * from "./scan-demo-again";

@@ -25,6 +25,7 @@ import { repoSiteName } from "#/lib/repo-site-name";
 import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
 import { dismissSignal, signalKeys, signalsQuery } from "#/modules/signal";
+import { DemoSection } from "#/modules/demo";
 import { ShellPageHeader } from "#/modules/shell";
 import { FindingDiscussionButton, findingCommentKeys } from "#/modules/finding-comment";
 import {
@@ -36,6 +37,7 @@ import {
   findingStatusKey,
 } from "#/modules/finding";
 import {
+  ScanDemoAgain,
   ScanFindingLocation,
   ScanFindingSheet,
   ScanNewDialog,
@@ -654,7 +656,9 @@ function Fact({ label, children }: FactProps) {
   );
 }
 
-export function RepoDetail({ repoId, branchId }: { repoId: string; branchId?: string }) {
+type RepoDetailProps = { repoId: string; branchId?: string; replay?: boolean; afterReplay?: React.ReactNode };
+
+export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: RepoDetailProps) {
   const { data: repo } = useSuspenseQuery(repoQuery(repoId));
   const oldest = repo.history.at(-1);
   const current = repo.branches.find((branch) => branch.id === branchId);
@@ -700,133 +704,139 @@ export function RepoDetail({ repoId, branchId }: { repoId: string; branchId?: st
     data: recentRows,
     getRowId: (scan) => scan.scanId,
   });
+  const demoScanId = repo.history.find((scan) => scan.isDemo)?.scanId;
+  const hasCodeHost = !isApp && !repo.isDemo;
 
-  return (
-    <>
-      <ShellPageHeader
-        title={repoName(repo.url)}
-        badges={<GithubPrivateBadge isPrivate={repo.isPrivate} />}
-        below={
-          <div className="grid gap-3">
-            {current && !isApp && (
-              <div className="flex min-w-0 items-center gap-2">
-                <RepoBranchSwitch repoId={repoId} branches={repo.branches} current={current} />
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <a
-                        href={`${github}/tree/${encodeURI(current.name)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`Open this branch on ${site}`}
-                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      />
-                    }
-                  >
-                    <ExternalLink aria-hidden="true" className="size-4" />
-                  </TooltipTrigger>
-                  <TooltipContent>Open this branch on {site}</TooltipContent>
-                </Tooltip>
-              </div>
-            )}
-            {current ? (
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
-                {newestScan ? (
-                  <>
-                    <ScanStatusBadge
-                      status={(notFull.has(newestScan.scanId) ? (fullScan ?? newestScan) : newestScan).status}
+  const header = (
+    <ShellPageHeader
+      title={repoName(repo.url)}
+      badges={<GithubPrivateBadge isPrivate={repo.isPrivate} />}
+      below={
+        <div className="grid gap-3">
+          {current && hasCodeHost && (
+            <div className="flex min-w-0 items-center gap-2">
+              <RepoBranchSwitch repoId={repoId} branches={repo.branches} current={current} />
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <a
+                      href={`${github}/tree/${encodeURI(current.name)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Open this branch on ${site}`}
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
-                    {notFull.has(newestScan.scanId) ? (
-                      <>
-                        <span>
-                          {fullScan ? (
-                            <>
-                              Latest full scan <ScanTime value={fullScan.createdAt} />
-                            </>
-                          ) : (
-                            "No full scan yet"
-                          )}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          Newer scan <ScanTime value={newestScan.createdAt} /> (not full)
-                        </span>
-                      </>
-                    ) : (
+                  }
+                >
+                  <ExternalLink aria-hidden="true" className="size-4" />
+                </TooltipTrigger>
+                <TooltipContent>Open this branch on {site}</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+          {current ? (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
+              {newestScan ? (
+                <>
+                  <ScanStatusBadge
+                    status={(notFull.has(newestScan.scanId) ? (fullScan ?? newestScan) : newestScan).status}
+                  />
+                  {notFull.has(newestScan.scanId) ? (
+                    <>
                       <span>
-                        Last scan <ScanTime value={newestScan.createdAt} />
+                        {fullScan ? (
+                          <>
+                            Latest full scan <ScanTime value={fullScan.createdAt} />
+                          </>
+                        ) : (
+                          "No full scan yet"
+                        )}
                       </span>
-                    )}
-                  </>
-                ) : (
-                  <span>Never scanned</span>
-                )}
-                {latestZip !== null && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Zip {latestZip}</span>
-                  </>
-                )}
-                {current.latestCommit && !isApp && (
-                  <>
-                    <span aria-hidden="true">·</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Newer scan <ScanTime value={newestScan.createdAt} /> (not full)
+                      </span>
+                    </>
+                  ) : (
                     <span>
-                      Commit{" "}
-                      <a
-                        href={`${github}/commit/${current.latestCommit}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {current.latestCommit.slice(0, 7)}
-                        <span className="sr-only"> (opens on {site})</span>
-                      </a>
+                      Last scan <ScanTime value={newestScan.createdAt} />
                     </span>
-                  </>
-                )}
-                <span aria-hidden="true">·</span>
-                <span>{scanPlural(branchScans.length, "scan", "scans")}</span>
-              </p>
-            ) : (
-              <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3">
-                <Fact label="Scans">{repo.scans}</Fact>
-                <Fact label="Latest scan">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {repo.lastScanStatus && <ScanStatusBadge status={repo.lastScanStatus} />}
-                    <ScanTime value={repo.lastScanAt} />
+                  )}
+                </>
+              ) : (
+                <span>Never scanned</span>
+              )}
+              {latestZip !== null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>Zip {latestZip}</span>
+                </>
+              )}
+              {current.latestCommit && hasCodeHost && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Commit{" "}
+                    <a
+                      href={`${github}/commit/${current.latestCommit}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {current.latestCommit.slice(0, 7)}
+                      <span className="sr-only"> (opens on {site})</span>
+                    </a>
                   </span>
-                </Fact>
-                <Fact label="First scanned">
-                  <ScanTime value={oldest?.createdAt} />
-                </Fact>
-              </dl>
-            )}
-          </div>
-        }
-      >
-        {!current && !isApp && (
-          <a
-            href={github}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-6 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ExternalLink aria-hidden="true" className="size-3.5" />
-            Open on {site}
-          </a>
-        )}
-        {isApp ? (
-          <ScanNewDialog label="Scan a zip" size="default" repo={repo.url} provider={source.id} repoId={repoId} />
-        ) : (
-          <ScanNewDialog
-            label={current ? "Scan this branch" : "Scan"}
-            size="default"
-            repo={repo.url}
-            startBranch={current?.name}
-          />
-        )}
-      </ShellPageHeader>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <span>{scanPlural(branchScans.length, "scan", "scans")}</span>
+            </p>
+          ) : (
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3">
+              <Fact label="Scans">{repo.scans}</Fact>
+              <Fact label="Latest scan">
+                <span className="flex flex-wrap items-center gap-2">
+                  {repo.lastScanStatus && <ScanStatusBadge status={repo.lastScanStatus} />}
+                  <ScanTime value={repo.lastScanAt} />
+                </span>
+              </Fact>
+              <Fact label="First scanned">
+                <ScanTime value={oldest?.createdAt} />
+              </Fact>
+            </dl>
+          )}
+        </div>
+      }
+    >
+      {!current && hasCodeHost && (
+        <a
+          href={github}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-6 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ExternalLink aria-hidden="true" className="size-3.5" />
+          Open on {site}
+        </a>
+      )}
+      {repo.isDemo ? (
+        <ScanDemoAgain label="Scan again" />
+      ) : isApp ? (
+        <ScanNewDialog label="Scan a zip" size="default" repo={repo.url} provider={source.id} repoId={repoId} />
+      ) : (
+        <ScanNewDialog
+          label={current ? "Scan this branch" : "Scan"}
+          size="default"
+          repo={repo.url}
+          startBranch={current?.name}
+        />
+      )}
+    </ShellPageHeader>
+  );
 
+  const body = (
+    <>
       {source.RepoPanel !== null && <source.RepoPanel repoId={repoId} />}
 
       {current && (
@@ -913,6 +923,19 @@ export function RepoDetail({ repoId, branchId }: { repoId: string; branchId?: st
       </Card>
 
       <RepoRemoveButton repoId={repoId} name={repoName(repo.url)} isArchive={isApp} removedAt={repo.removedAt} />
+    </>
+  );
+
+  return (
+    <>
+      {header}
+      {repo.demoApp && demoScanId ? (
+        <DemoSection scanId={demoScanId} app={repo.demoApp} autoPlay={replay} afterReplay={afterReplay}>
+          {body}
+        </DemoSection>
+      ) : (
+        body
+      )}
     </>
   );
 }
