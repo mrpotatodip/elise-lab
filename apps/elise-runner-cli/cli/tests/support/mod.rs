@@ -8,6 +8,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+pub mod comments;
+
 pub const CODE: &str = "PAIR-CODE-1";
 pub const RUNNER_NAME: &str = "build-box";
 pub const ACCOUNT_NAME: &str = "Acme Security";
@@ -66,6 +68,7 @@ struct State {
     archive_uploads: Vec<Upload>,
     archive_removals: Vec<String>,
     archive_refusal: Option<(u16, String)>,
+    notes: comments::Notes,
 }
 
 #[derive(Clone, Debug)]
@@ -741,6 +744,9 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             Some(account) if account != ACCOUNT_ID => return refusal(403, OTHER_ACCOUNT_REFUSED),
             Some(_) => {}
         }
+    }
+    if let Some(reply) = state.notes.answer(request, scope) {
+        return reply;
     }
     let repo_of = |state: &State, id: &str| state.repos.iter().find(|repo| repo["id"] == id).cloned();
     match (request.method.as_str(), segments.as_slice()) {

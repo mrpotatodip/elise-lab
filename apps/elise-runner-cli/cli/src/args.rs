@@ -22,6 +22,7 @@ pub enum Command {
     ArchivesRemove { app: String, archive: String, yes: bool, json: bool },
     SkillInstall { dir: Option<String>, json: bool },
     Results(crate::results_args::Request),
+    Comments(crate::comments_args::Request),
 }
 
 pub enum Parsed {
@@ -121,6 +122,9 @@ pub fn parse(args: &[String]) -> Parsed {
             return parse(&renamed);
         }
     }
+    if let Some(renamed) = crate::comments_args::renamed(args) {
+        return parse(&renamed);
+    }
     if args.first().is_some_and(|first| first == "archives") && !args.iter().any(|arg| arg == "--help" || arg == "-h") {
         return Parsed::Usage("`archives` needs a subcommand: `elise archives add`, `list` or `remove`".to_string());
     }
@@ -142,6 +146,9 @@ pub fn parse(args: &[String]) -> Parsed {
         return Parsed::Usage(unknown_command(command));
     };
     if let Some(parsed) = crate::results_args::parse(command, spec, rest) {
+        return parsed;
+    }
+    if let Some(parsed) = crate::comments_args::parse(command, spec, rest) {
         return parsed;
     }
     let (rest, parallel) = if table::accepts(spec, "--parallel") {

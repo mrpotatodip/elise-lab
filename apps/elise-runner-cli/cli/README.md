@@ -432,6 +432,147 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise comments`
+
+Read the discussion on a finding: comments and decisions, oldest first.
+
+```
+elise comments <finding> [--repo <repo>] [--json]
+```
+
+The same thread the finding page in Elise shows: every comment and every triage decision, oldest first, each with its author and time. A deleted comment shows as [deleted]. Each comment line carries its ID, which `comment edit` and `comment delete` take. Name the finding by its fingerprint from `elise findings --json`: the 64 hex digits, or a prefix of 8 or more. A prefix that fits findings of several repos exits 2 and lists them; add --repo to narrow it.
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), events (oldest first; kind comment: id, authorName or null, body or null once deleted, createdAt, editedAt or null, deletedAt or null; kind decision: id, actorName or null, status, note or null, acceptedUntil or null, createdAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise comment`
+
+Add a comment to a finding. `comment edit` and `comment delete` change your own.
+
+```
+elise comment <finding> --message <text> [--repo <repo>] [--json]
+```
+
+Posts the message as you, as the dashboard does. Name the finding as `elise comments` says. To change a comment of yours see `elise comment edit` and `elise comment delete`. Needs CLI access with scope start, and a Role that may comment.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--message`, `-m` `<text>` | none: required | none | The comment, 1 to 4000 characters. Visible to everyone in the Account. |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise comment-edit`
+
+Change the text of your own comment.
+
+```
+elise comment edit <comment-id> --message <text> [--json]
+```
+
+Takes the comment ID that `elise comments` prints. Only the author edits a comment, and a deleted comment cannot be edited: Elise refuses both and the command exits 1 with its reason. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--message`, `-m` `<text>` | none: required | none | The new text, 1 to 4000 characters. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_comment_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author, or already deleted), unreadable, usage
+
+#### `elise comment-delete`
+
+Delete your own comment.
+
+```
+elise comment delete <comment-id> [--yes] [--json]
+```
+
+Takes the comment ID that `elise comments` prints. The author deletes their own comment, and a Role with the delete Power deletes anyone's: Elise decides and the command exits 1 with its reason when it refuses. The thread keeps a [deleted] line. In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, deleting nothing. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--yes`, `-y` | off | Deletes the comment without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, deletedAt), deleted: true. Failure codes: bad_comment_id, needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author and no delete Power, or already deleted), unreadable, usage
+
+#### `elise signals`
+
+List the Signals of a repo: duplicate and weak-reason hints. `signals dismiss` clears one, `signals settings` is the switch.
+
+```
+elise signals [--repo <repo>] [--json]
+```
+
+Signals are hints from an outside model. They never change a finding, a decision or the Verdict. The list is the ones nobody dismissed, oldest first; it is empty when Signals are switched off. The repo is `.` (this checkout) unless --repo names another. Each Signal has an ID, which `signals dismiss` takes.
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), signals (id, kind duplicate|weak_reason, fingerprint, relatedFingerprint or null, probability, modelVersion, createdAt). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise signals-dismiss`
+
+Clear one Signal.
+
+```
+elise signals dismiss <signal-id> [--json]
+```
+
+Takes the Signal ID that `elise signals` prints. A dismissed Signal is gone from the list for everyone in the Account. A Signal that is already dismissed, or not in this Account, exits 1. Needs CLI access with scope start.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, signalId, dismissed: true. Failure codes: bad_signal_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise signals-settings`
+
+Show or change the Account's Signals switch.
+
+```
+elise signals settings [--on | --off] [--json]
+```
+
+With no flag it shows whether Signals are on. --on and --off change the switch for the whole Account, and the person's Role must hold the Power to change it. Needs CLI access with scope admin for both showing and changing: with less it exits 2 and names the scope.
+
+Needs: CLI access with scope admin, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--on` | off: only show | Signals ask an outside model about findings and notes. | Switch Signals on for the Account. |
+| `--off` | off: only show | none | Switch Signals off for the Account. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, enabled (the switch after the command), changed (true when --on or --off was given). Failure codes: no_cli_access, needs_scope (exit 2: the CLI access holds less than scope admin), revoked, offline, not_found, refused (the Role cannot change it), unreadable, usage
+
 ### Check
 
 #### `elise status`
