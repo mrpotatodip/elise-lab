@@ -87,7 +87,7 @@ export const RUNNER_LOGIN_STATE_VALUES = ["pending", "approved", "denied", "coll
 // A login can grant only the first two.
 // -----
 export const CLI_ACCESS_SCOPE_VALUES = ["read", "start", "admin"] as const;
-export const CLI_ACCESS_GRANTABLE_SCOPE_VALUES = ["read", "start"] as const;
+export const CLI_ACCESS_GRANTABLE_SCOPE_VALUES = ["read", "start", "admin"] as const;
 
 export const RUNNER_JOB_STATE_VALUES = ["queued", "claimed", "succeeded", "failed", "cancelled"] as const;
 

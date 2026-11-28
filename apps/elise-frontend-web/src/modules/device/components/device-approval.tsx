@@ -39,7 +39,7 @@ import { DeviceUnusable } from "./device-unusable";
 const NAME_ID = "device-runner-name";
 const ACCOUNT_ID = "device-account";
 
-type Approved = { name: string; accountName: string; runScans: boolean; cliScope: "read" | "start" | null };
+type Approved = { name: string; accountName: string; runScans: boolean; cliScope: "read" | "start" | "admin" | null };
 
 function DeviceShell({ children }: { children: React.ReactNode }) {
   return (
