@@ -1,4 +1,4 @@
-use super::{data, refusal, Engine, Request, SCOPE_REFUSED};
+use super::{data, invalid, refusal, Engine, Request, SCOPE_REFUSED};
 use serde_json::{json, Value};
 
 pub const REJECTED_KEY_PREFIX: &str = "sk-ant-rejected";
@@ -64,6 +64,15 @@ pub fn answer(request: &Request, segments: &[&str], scope: &str, usage: &mut Usa
         ("GET", ["usage"]) => data(usage.usage.clone().unwrap_or_else(|| usage_json(50.0, 12.3, 4.0, 200.0))),
         ("PATCH", ["usage", "budget"]) => {
             let body: Value = serde_json::from_str(&request.body).unwrap_or_default();
+            let cents = body["monthlyBudgetUsd"].as_f64().map(|usd| usd * 100.0);
+            let shape_ok = match &body["monthlyBudgetUsd"] {
+                Value::Null => body.get("monthlyBudgetUsd").is_some(),
+                Value::Number(_) => cents.is_some_and(|cents| cents >= 0.0 && (cents - cents.round()).abs() < 1e-6),
+                _ => false,
+            };
+            if !shape_ok {
+                return Some(invalid("monthlyBudgetUsd: must be null or a number of at least 0 in whole cents"));
+            }
             usage.budget_patches.push(body.clone());
             let current = usage.usage.clone().unwrap_or_else(|| usage_json(50.0, 12.3, 4.0, 200.0));
             let Some(asked) = body["monthlyBudgetUsd"].as_f64() else {
@@ -81,8 +90,11 @@ pub fn answer(request: &Request, segments: &[&str], scope: &str, usage: &mut Usa
         ("GET", ["usage", "anthropic-key"]) => data(usage.key.clone().unwrap_or_else(platform_key)),
         ("PUT", ["usage", "anthropic-key"]) => {
             let body: Value = serde_json::from_str(&request.body).unwrap_or_default();
+            let key = body["apiKey"].as_str().unwrap_or_default().trim();
+            if !key.starts_with("sk-ant-") || !(20..=300).contains(&key.chars().count()) {
+                return Some(invalid("apiKey: must start with sk-ant- and be 20 to 300 characters"));
+            }
             usage.key_puts.push(body.clone());
-            let key = body["apiKey"].as_str().unwrap_or_default();
             if key.starts_with(REJECTED_KEY_PREFIX) {
                 return Some(refusal(400, &format!("Anthropic rejected the key {key}")));
             }

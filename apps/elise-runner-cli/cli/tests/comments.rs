@@ -328,6 +328,17 @@ fn signals_settings_takes_on_or_off_not_both() {
 }
 
 #[test]
+fn a_comment_over_the_engines_length_limit_is_shown_with_its_message() {
+    let (engine, runner) = seeded("start");
+
+    let output = runner.run(&["comment", "abababab", "--message", &"x".repeat(4001), "--json"], "");
+
+    assert_eq!((output.code, error_code(&output)), (1, json!("refused")));
+    assert!(json_of(&output)["error"]["message"].as_str().unwrap_or_default().starts_with("body: "));
+    assert!(engine.note_writes().is_empty());
+}
+
+#[test]
 fn signals_that_are_switched_off_list_nothing() {
     let (engine, runner) = seeded("start");
     engine.add_signal("acme/widgets", signal(SIGNAL, "duplicate", &fingerprint(), None));

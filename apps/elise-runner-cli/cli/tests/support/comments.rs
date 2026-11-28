@@ -1,4 +1,4 @@
-use super::{data, decoded, query_value, refusal, Engine, Request, SCOPE_REFUSED};
+use super::{data, decoded, invalid, query_value, refusal, text_problem, Engine, Request, SCOPE_REFUSED};
 use serde_json::{json, Value};
 
 pub const ME: &str = "c0000001-0000-4000-8000-000000000001";
@@ -23,6 +23,9 @@ impl Notes {
                 let fingerprint = query_value(query, "fingerprint").unwrap_or_default();
                 let events: Vec<&Value> = self.threads.iter().filter(|(print, _)| *print == fingerprint).map(|(_, event)| event).collect();
                 data(json!({ "events": events }))
+            }
+            ("POST" | "PATCH", ["findings", "comments", ..]) if text_problem("body", &body["body"], 4000).is_some() => {
+                invalid(&text_problem("body", &body["body"], 4000).unwrap_or_default())
             }
             ("POST", ["findings", "comments"]) => {
                 let fingerprint = body["fingerprint"].as_str().unwrap_or_default().to_string();
@@ -76,6 +79,7 @@ impl Notes {
             }
             ("GET" | "PUT", ["usage", "signals"]) if scope != "admin" => refusal(403, SCOPE_REFUSED),
             ("GET", ["usage", "signals"]) => data(json!({ "enabled": !self.signals_off })),
+            ("PUT", ["usage", "signals"]) if !body["enabled"].is_boolean() => invalid("enabled: Invalid input: expected boolean"),
             ("PUT", ["usage", "signals"]) => {
                 self.signals_off = body["enabled"] == false;
                 data(json!({ "enabled": !self.signals_off }))
