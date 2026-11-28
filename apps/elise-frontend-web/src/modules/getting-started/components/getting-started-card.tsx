@@ -41,7 +41,10 @@ function Task({ done, skipped = false, title, children }: TaskProps) {
         <h3 className={cn("text-sm font-semibold leading-snug", done && "text-muted-foreground")}>
           {title}
           {skipped ? (
-            <span className="ml-2 text-xs font-normal">Skipped</span>
+            <>
+              {" "}
+              <span className="ml-1 text-xs font-normal">Skipped</span>
+            </>
           ) : (
             <span className="sr-only">{done ? " (done)" : " (open)"}</span>
           )}
