@@ -318,7 +318,7 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise scan show latest", "elise scan show 0abc1234 --json", "elise scan show \"$SCAN_ID\" --json | jq -r '.scan.status'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, commit, status queued|running|succeeded|failed|stopped, step, profile, profileMet, model, effort, budgetUsd, createdAt, updatedAt, finishedAt, error, failureCode: each or null; runner: {id, name} or null; resumes: the Scan this one resumes or null; resumedBy: the Scan that resumed it or null; partial: true for a Partial Scan, null when REPORT.md is no longer stored; partialReason: money, time or null), cost ({costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, turns, durationMs, phases: [{phase, costUsd, durationMs}]} or null when no usage is recorded), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried} or null). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, commit, status queued|running|succeeded|failed|stopped, step, profile, profileMet, model, effort, budgetUsd, createdAt, updatedAt, finishedAt, error, failureCode: each or null; runner: {id, name} or null; resumes: the Scan this one resumes or null; resumedBy: the Scan that resumed it or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null), cost ({costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, turns, durationMs, phases: [{phase, costUsd, durationMs}]} or null when no usage is recorded), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried} or null). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "trace",
@@ -607,7 +607,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise report latest --json | jq -r '.verdict.verdict'   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, status queued|running|succeeded|failed|stopped, profile, commit, createdAt, finishedAt, costUsd, runner: its name, error: each or null; partial: true for a Partial Scan, null when REPORT.md is no longer stored; partialReason: money, time or null), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried: null when Elise sent no summary and the counts come from findings.json} or null when the Scan has no findings to show), verdict (Elise's Verdict of the Scan's commit, as `verdict` prints it, or null), topFindings (up to 5, worst first, rejected ones left out; each as in `findings`), reportMarkdown with --full. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_report, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, status queued|running|succeeded|failed|stopped, profile, commit, createdAt, finishedAt, costUsd, runner: its name, error: each or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried: null when Elise sent no summary and the counts come from findings.json} or null when the Scan has no findings to show), verdict (Elise's Verdict of the Scan's commit, as `verdict` prints it, or null), topFindings (up to 5, worst first, rejected ones left out; each as in `findings`), reportMarkdown with --full. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_report, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "findings",
@@ -745,7 +745,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Results",
         summary: "Show what changed since the Scan before it on the same branch.",
         usage: "elise diff <scan-id> [--json]",
-        about: "The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check found gone, and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0.",
+        about: "The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0.",
         flags: ONLY_JSON,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],

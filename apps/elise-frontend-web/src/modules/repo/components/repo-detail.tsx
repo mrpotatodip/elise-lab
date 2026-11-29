@@ -59,7 +59,7 @@ import { repoFindingsQuery, repoKeys, repoQuery } from "../hooks";
 import type { RepoFinding } from "../schemas";
 import { repoEmptyCopy, repoName, repoNotFullScanIds, repoUntrackedCopy, type FindingFilter } from "../utils";
 import { RepoBranchSwitch } from "./repo-branch-switch";
-import { RepoRemoveButton } from "./repo-remove-button";
+import { RepoRemovePanel } from "./repo-remove-panel";
 import { RepoFindingsSkeleton } from "./repo-detail-skeleton";
 import { RepoBranchSummary } from "./repo-branch-summary";
 
@@ -923,7 +923,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
         </CardContent>
       </Card>
 
-      <RepoRemoveButton repoId={repoId} name={repoName(repo.url)} isArchive={isApp} removedAt={repo.removedAt} />
+      <RepoRemovePanel repoId={repoId} name={repoName(repo.url)} isArchive={isApp} removedAt={repo.removedAt} />
     </>
   );
 

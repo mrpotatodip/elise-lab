@@ -162,6 +162,7 @@ pub struct Progress {
     pub error: Option<String>,
     pub usage: Option<Spent>,
     pub summary: Option<Value>,
+    pub partial: Option<bool>,
 }
 
 impl Progress {
@@ -177,7 +178,7 @@ pub async fn progress(client: &EngineClient<'_>, scan_id: &str) -> Result<Progre
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Partial {
     No,
-    Yes(&'static str),
+    Yes(Option<&'static str>),
     Unknown,
 }
 
@@ -192,39 +193,57 @@ impl Partial {
 
     pub fn reason(self) -> Option<&'static str> {
         match self {
-            Partial::Yes(reason) => Some(reason),
+            Partial::Yes(reason) => reason,
             _ => None,
         }
     }
 
     pub fn line(self) -> Option<String> {
+        let more = "`elise report <scan-id> --full` says what was left out.";
         match self {
             Partial::No => None,
-            Partial::Yes(reason) => Some(format!(
-                "Partial Scan: {reason} ran out before it covered everything. `elise report <scan-id> --full` says what was left out."
-            )),
+            Partial::Yes(Some(reason)) => Some(format!("Partial Scan: {reason} ran out before it covered everything. {more}")),
+            Partial::Yes(None) => Some(format!("Partial Scan: it did not cover everything. {more}")),
             Partial::Unknown => {
-                Some("Partial Scan: unknown. REPORT.md is no longer stored, so this Scan may not have covered everything.".to_string())
+                Some("Partial Scan: unknown. REPORT.md could not be read, so this Scan may not have covered everything.".to_string())
             }
         }
     }
 }
 
-pub async fn is_partial(client: &EngineClient<'_>, scan_id: &str) -> Result<bool, Denied> {
-    partial_of(client, scan_id, false).await.map(|partial| partial.flag() == Some(true))
+fn reason_in(report: &[u8]) -> Option<&'static str> {
+    let report = String::from_utf8_lossy(report);
+    let report = report.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace());
+    PARTIAL_LINES.iter().find(|(line, _)| report.starts_with(line)).map(|(_, reason)| *reason)
 }
 
-pub async fn partial_of(client: &EngineClient<'_>, scan_id: &str, report_listed: bool) -> Result<Partial, Denied> {
-    match client.get_bytes(&format!("/scans/{scan_id}/files/REPORT.md"), &[]).await {
-        Ok(bytes) => {
-            let report = String::from_utf8_lossy(&bytes);
-            let first = report.lines().next().unwrap_or_default();
-            let found = PARTIAL_LINES.iter().find(|(line, _)| first.starts_with(line));
-            Ok(found.map_or(Partial::No, |(_, reason)| Partial::Yes(reason)))
-        }
-        Err(Denied::NotFound(_)) if report_listed => Ok(Partial::Unknown),
-        Err(Denied::NotFound(_)) => Ok(Partial::No),
+async fn report_md(client: &EngineClient<'_>, scan_id: &str) -> Result<Vec<u8>, Denied> {
+    client.get_bytes(&format!("/scans/{scan_id}/files/REPORT.md"), &[]).await
+}
+
+pub async fn is_partial(client: &EngineClient<'_>, scan_id: &str, recorded: Option<bool>) -> Result<bool, Denied> {
+    if let Some(recorded) = recorded {
+        return Ok(recorded);
+    }
+    match report_md(client, scan_id).await {
+        Ok(bytes) => Ok(reason_in(&bytes).is_some()),
+        Err(Denied::NotFound(_)) => Ok(false),
         Err(why) => Err(why),
+    }
+}
+
+pub async fn partial_of(client: &EngineClient<'_>, scan_id: &str, recorded: Option<bool>, report_listed: bool) -> Partial {
+    if recorded == Some(false) {
+        return Partial::No;
+    }
+    let read = report_md(client, scan_id).await;
+    let reason = read.as_ref().ok().and_then(|bytes| reason_in(bytes));
+    match (recorded, read) {
+        _ if reason.is_some() => Partial::Yes(reason),
+        (Some(true), _) => Partial::Yes(None),
+        (_, Ok(_)) => Partial::No,
+        (_, Err(Denied::NotFound(_))) if !report_listed => Partial::No,
+        _ => Partial::Unknown,
     }
 }
 

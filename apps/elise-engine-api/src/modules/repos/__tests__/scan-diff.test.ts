@@ -135,19 +135,23 @@ describe("scanDiffEffect", () => {
       .returning({ id: scanRepoBranches.id });
     const fullScan = (id: string, createdAt: string, extra: Partial<typeof scans.$inferInsert> = {}) =>
       scan(id, createdAt, { skill: "full", partial: false, branch: "full-line", branchId: lineId, ...extra });
-    await test.raw
-      .insert(scans)
-      .values([
-        fullScan("f1", "2026-11-06T00:00:00Z"),
-        fullScan("f2", "2026-11-07T00:00:00Z"),
-        fullScan("f3", "2026-11-08T00:00:00Z", { openProblemChecks: [{ fingerprint: fp("b"), answer: "gone" }] }),
-      ]);
+    await test.raw.insert(scans).values([
+      fullScan("f1", "2026-11-06T00:00:00Z"),
+      fullScan("f2", "2026-11-07T00:00:00Z"),
+      fullScan("f3", "2026-11-08T00:00:00Z", {
+        openProblemChecks: [
+          { fingerprint: fp("b"), answer: "gone" },
+          { fingerprint: fp("e"), answer: "still_there" },
+        ],
+      }),
+    ]);
     await test.raw
       .insert(scanFindings)
       .values([
         found("f1", "a", "high"),
         found("f2", "b", "medium"),
         found("f2", "d", "low"),
+        found("f2", "e", "low"),
         found("f3", "a", "high"),
         found("f3", "c", "critical"),
       ]);
@@ -155,7 +159,7 @@ describe("scanDiffEffect", () => {
     const diff = await run(scanDiffEffect(test.http, tenantId, "f3"));
 
     expect(diff.previousScanId).toBe("f2");
-    expect(titles(diff.stillOpen)).toEqual(["problem a"]);
+    expect(titles(diff.stillOpen)).toEqual(["problem a", "problem e"]);
     expect(titles(diff.new)).toEqual(["problem c"]);
     expect(titles(diff.regressed)).toEqual([]);
     expect(titles(diff.fixed)).toEqual(["problem b"]);
