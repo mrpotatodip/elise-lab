@@ -390,6 +390,15 @@ h2 {
   }
 }
 
+/* The one-time offers under the plan cards. */
+.one-time {
+  margin-top: 3rem;
+}
+
+.one-time .hint {
+  margin-top: 0.75rem;
+}
+
 .plan {
   padding: 1.5rem;
   border: 1px solid var(--border);
