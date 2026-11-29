@@ -3,6 +3,7 @@
 // -----
 export const STRIPE_API_BASE_URL = "https://api.stripe.com/v1";
 export const STRIPE_API_VERSION = "2025-04-30.basil";
+export const STRIPE_REQUEST_TIMEOUT_MS = 10_000;
 
 // -----
 // The webhook
