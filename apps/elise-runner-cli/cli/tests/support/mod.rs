@@ -63,6 +63,7 @@ pub struct State {
     reports: BTreeMap<String, String>,
     scan_start_refusal: Option<(u16, String)>,
     result_findings: Vec<serde_json::Value>,
+    findings_scanned: Option<bool>,
     result_files: BTreeMap<(String, String), Vec<u8>>,
     result_diffs: BTreeMap<String, serde_json::Value>,
     traces: BTreeMap<String, serde_json::Value>,
@@ -330,6 +331,10 @@ impl Engine {
 
     pub fn refuse_triage(&self, status: u16, message: &str) {
         self.state.lock().unwrap().triage_refusal = Some((status, message.to_string()));
+    }
+
+    pub fn set_findings_scanned(&self, scanned: bool) {
+        self.state.lock().unwrap().findings_scanned = Some(scanned);
     }
 
     pub fn add_finding(&self, finding: serde_json::Value) {
@@ -1047,7 +1052,11 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
                 .collect();
             let page: Vec<&serde_json::Value> = rows.iter().skip(offset).take(limit).copied().collect();
             let next = (rows.len() > offset + limit).then(|| (offset + limit).to_string());
-            data(serde_json::json!({ "findings": page, "nextCursor": next }))
+            let mut body = serde_json::json!({ "findings": page, "nextCursor": next });
+            if let Some(scanned) = state.findings_scanned.filter(|_| scan_id.is_none()) {
+                body["scanned"] = scanned.into();
+            }
+            data(body)
         }
         ("PUT", ["findings", "triage"]) => {
             if let Some((status, message)) = state.triage_refusal.clone() {
