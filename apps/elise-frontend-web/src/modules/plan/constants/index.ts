@@ -1,3 +1,19 @@
+import { CREDIT_LIFETIME_PLACES } from "@repo/contracts/elise";
+
+export const PLAN_SUPPORT_LINE = "To change this plan, contact support.";
+
+// -----
+// What a buyer reads before paying for a Lifetime (ADR 0020).
+// -----
+export const PLAN_LIFETIME_CONDITIONS = [
+  "One payment, with no renewal.",
+  "No credit for time already paid. A monthly or yearly subscription stops renewing at the end of its paid period, and one with a failed payment is cancelled at once.",
+  "A full refund can be asked for within 14 days. The refund removes access.",
+  "AI usage is not included. Scans run on your own AI subscription.",
+  "It stays with this account. It cannot be transferred or resold.",
+  `Limited to ${CREDIT_LIFETIME_PLACES} accounts.`,
+] as const;
+
 // -----
 // After Stripe's checkout returns, the page re-reads the Plan until
 // the webhook has made it active, then stops

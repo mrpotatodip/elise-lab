@@ -25,8 +25,39 @@ export const planSourceLabel = (source: NonNullable<PlanDetails["source"]>) =>
 
 const PORTAL_STATUSES: ReadonlyArray<PlanDetails["status"]> = ["active", "past_due", "unpaid"];
 
-export const planBillingAction = (data: Pick<PlanDetails, "source" | "status">): "subscribe" | "manage" =>
-  data.source === "stripe" && PORTAL_STATUSES.includes(data.status) ? "manage" : "subscribe";
+export const planHoldsLifetime = (data: Pick<PlanDetails, "status" | "interval">) =>
+  data.interval === "lifetime" && data.status === "active";
+
+export const planBillingAction = (
+  data: Pick<PlanDetails, "source" | "status" | "interval">,
+): "subscribe" | "manage" | "support" => {
+  if (planHoldsLifetime(data)) return "support";
+  return data.source === "stripe" && PORTAL_STATUSES.includes(data.status) ? "manage" : "subscribe";
+};
+
+const peopleCounts = ({ members, pendingInvites }: PlanDetails["seats"]) =>
+  `${members} ${members === 1 ? "person" : "people"}${pendingInvites > 0 ? ` and ${pendingInvites} pending invite${pendingInvites === 1 ? "" : "s"}` : ""}`;
+
+export type PlanLifetimeView = { offer: PlanOffer; price: string; blocked: string | null };
+
+export const planLifetimeViews = (
+  data: Pick<PlanDetails, "status" | "interval" | "seats">,
+  offers: ReadonlyArray<PlanOffer>,
+): PlanLifetimeView[] => {
+  if (planHoldsLifetime(data)) return [];
+  const people = data.seats.members + data.seats.pendingInvites;
+
+  return offers.flatMap((offer) => {
+    const { lifetimePriceUsd } = offer;
+    if (lifetimePriceUsd === null || lifetimePriceUsd === undefined) return [];
+    const over = people - offer.maxMembers;
+    const blocked =
+      over > 0
+        ? `Your account has ${peopleCounts(data.seats)}. ${offer.label} holds ${offer.maxMembers}. Remove ${over} to buy.`
+        : null;
+    return [{ offer, price: usageUsd(lifetimePriceUsd), blocked }];
+  });
+};
 
 export const planSwitchOffers = (
   data: Pick<PlanDetails, "plan" | "source" | "status">,
@@ -82,7 +113,7 @@ export const planCardViews = (
   const active = data.source === "stripe" && data.status === "active" && data.plan !== null;
   const people = members + pendingInvites;
   const held = data.status === null || data.status === "active" || data.status === "past_due";
-  const counts = `${members} ${members === 1 ? "person" : "people"}${pendingInvites > 0 ? ` and ${pendingInvites} pending invite${pendingInvites === 1 ? "" : "s"}` : ""}`;
+  const counts = peopleCounts(data.seats);
   const switchKeys = new Set(planSwitchOffers(data, offers).map((offer) => offer.key));
   const subscribes = planBillingAction(data) === "subscribe";
 
@@ -114,8 +145,11 @@ export const planSwitchPending = (target: PlanSwitchTarget | null, data: Pick<Pl
 
 export const planConfirmingPayment = (
   checkout: "success" | "cancelled" | undefined,
-  data: Pick<PlanDetails, "source" | "status">,
-) => checkout === "success" && !(data.source === "stripe" && data.status === "active");
+  data: Pick<PlanDetails, "source" | "status" | "interval">,
+  boughtLifetime = false,
+) =>
+  checkout === "success" &&
+  !(data.source === "stripe" && data.status === "active" && (!boughtLifetime || data.interval === "lifetime"));
 
 export type PlanTrialView =
   | { state: "notStarted" }

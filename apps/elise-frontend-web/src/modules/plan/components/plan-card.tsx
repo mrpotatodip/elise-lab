@@ -12,8 +12,21 @@ import { runnerShownState, runnersQuery, runnerWhen } from "#/modules/runner";
 import { ShellPageHeader } from "#/modules/shell";
 import { teamQuery, teamRoleLabel } from "#/modules/team";
 import { usageUsd } from "#/modules/usage";
-import { PLAN_CONFIRM_POLL_MAX, PLAN_CONFIRM_POLL_MS, PLAN_REFUND_LINE, PLAN_YEARLY_BACK_LINE } from "../constants";
-import { planKeys, planOffersQuery, planQuery, useCanManagePlan, usePlanActions } from "../hooks";
+import {
+  PLAN_CONFIRM_POLL_MAX,
+  PLAN_CONFIRM_POLL_MS,
+  PLAN_REFUND_LINE,
+  PLAN_SUPPORT_LINE,
+  PLAN_YEARLY_BACK_LINE,
+} from "../constants";
+import {
+  planKeys,
+  planOffersQuery,
+  planQuery,
+  useCanManagePlan,
+  useCheckoutWasLifetime,
+  usePlanActions,
+} from "../hooks";
 import type { PlanDetails, PlanOffer } from "../schemas";
 import type { PlanCheckoutReturn } from "../types";
 import {
@@ -29,6 +42,7 @@ import {
   type PlanSwitchTarget,
 } from "../utils";
 import { ComparePlans } from "./compare-plans";
+import { LifetimeOffers } from "./lifetime-offers";
 import { PriceLine } from "./price-line";
 
 function RedirectButton({
@@ -143,6 +157,7 @@ function NoPlanView({
         switching={false}
         onSwitched={() => undefined}
       />
+      {!confirming && <LifetimeOffers data={data} offers={offers} canManage={canManage} />}
     </>
   );
 }
@@ -165,12 +180,14 @@ function Column({ label, aside, footer, children }: ColumnProps) {
 export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
   const queryClient = useQueryClient();
   const [switching, setSwitching] = useState<(PlanSwitchTarget & { baseline: number }) | null>(null);
+  const boughtLifetime = useCheckoutWasLifetime();
   const { data } = useSuspenseQuery({
     ...planQuery(),
     refetchInterval: (query) => {
       const { data: latest, dataUpdateCount } = query.state;
       if (latest === undefined) return false;
-      const checkoutPolling = planConfirmingPayment(checkout, latest) && dataUpdateCount < PLAN_CONFIRM_POLL_MAX;
+      const checkoutPolling =
+        planConfirmingPayment(checkout, latest, boughtLifetime) && dataUpdateCount < PLAN_CONFIRM_POLL_MAX;
       const switchPolling =
         switching !== null &&
         planSwitchPending(switching, latest) &&
@@ -184,7 +201,7 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
   const canManage = useCanManagePlan();
   const now = useNow();
   const { plan } = data;
-  const confirming = planConfirmingPayment(checkout, data);
+  const confirming = planConfirmingPayment(checkout, data, boughtLifetime);
   const updateCount = queryClient.getQueryState(planKeys.details())?.dataUpdateCount ?? 0;
   const gaveUp = updateCount >= PLAN_CONFIRM_POLL_MAX;
   const switchWaiting = switching !== null && planSwitchPending(switching, data);
@@ -198,6 +215,7 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
   const billing = planBillingAction(data);
   const granted = data.source === "grant";
   const yearly = !granted && data.interval === "year";
+  const lifetime = !granted && data.interval === "lifetime";
   const paired = runners.filter((runner) => runner.state === "connected");
   const running = paired.filter((runner) => runnerShownState(runner, now) === "connected").length;
   const people = data.seats.members + data.seats.pendingInvites;
@@ -237,15 +255,13 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
         <Column
           label={`${plan.label} plan`}
           footer={
-            billing === "manage" ? (
-              canManage ? (
-                <PortalButton />
-              ) : (
-                <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-                  Ask an account admin to change the plan.
-                </p>
-              )
-            ) : undefined
+            billing === "subscribe" ? undefined : billing === "manage" && canManage ? (
+              <PortalButton />
+            ) : (
+              <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+                {billing === "support" ? PLAN_SUPPORT_LINE : "Ask an account admin to change the plan."}
+              </p>
+            )
           }
         >
           {granted ? (
@@ -256,6 +272,16 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
               </p>
               <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
                 {planSourceLabel(data.source)}, with no end date. Elise charges nothing per scan.
+              </p>
+            </>
+          ) : lifetime ? (
+            <>
+              <p className="text-[40px] font-semibold leading-none tracking-tight">Lifetime</p>
+              <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+                {planSourceLabel(data.source)}.{" "}
+                {billing === "support"
+                  ? "One payment, with no renewal. Elise charges nothing per scan."
+                  : "The lifetime payment was refunded or is disputed."}
               </p>
             </>
           ) : (
@@ -367,16 +393,19 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
         </Column>
       </Card>
 
-      <ComparePlans
-        data={data}
-        offers={offers}
-        from={plan}
-        canManage={canManage}
-        switching={switchWaiting && !switchGaveUp}
-        onSwitched={(target) =>
-          setSwitching({ ...target, baseline: queryClient.getQueryState(planKeys.details())?.dataUpdateCount ?? 0 })
-        }
-      />
+      {billing !== "support" && (
+        <ComparePlans
+          data={data}
+          offers={offers}
+          from={plan}
+          canManage={canManage}
+          switching={switchWaiting && !switchGaveUp}
+          onSwitched={(target) =>
+            setSwitching({ ...target, baseline: queryClient.getQueryState(planKeys.details())?.dataUpdateCount ?? 0 })
+          }
+        />
+      )}
+      {!confirming && <LifetimeOffers data={data} offers={offers} canManage={canManage} />}
     </>
   );
 }

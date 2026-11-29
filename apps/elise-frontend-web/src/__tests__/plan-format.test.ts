@@ -4,7 +4,10 @@ import {
   PLAN_STATUS_VIEW,
   creditAmountLabel,
   planBilledYearlySentence,
+  planBillingAction,
+  planConfirmingPayment,
   planKeyLabel,
+  planLifetimeViews,
   planPeriodSentence,
   planCardViews,
   planPriceView,
@@ -137,6 +140,50 @@ describe("planCardViews", () => {
     ],
   ] as const)("%s", (_name, data, expected) => {
     expect(planCardViews(data, offers).map((view) => [view.action, view.blocked, view.current])).toEqual(expected);
+  });
+});
+
+describe("Lifetime", () => {
+  const offers = [
+    { key: "solo", label: "Solo", monthlyPriceUsd: 6, lifetimePriceUsd: 149, includedCreditUsd: 0, maxMembers: 1 },
+    { key: "runner", label: "Business", monthlyPriceUsd: 35, includedCreditUsd: 0, maxMembers: 20 },
+  ];
+  const account = (status: "active" | "past_due" | "canceled" | null, interval: "month" | "lifetime" | null) => ({
+    status,
+    interval,
+    seats: seats(1, 0),
+  });
+
+  it.each([
+    ["no plan: only a plan with a lifetime price", account(null, null), ["solo"]],
+    ["a past-due subscriber may buy", account("past_due", "month"), ["solo"]],
+    ["a refunded Lifetime may be bought again", account("canceled", "lifetime"), ["solo"]],
+    ["a holder is offered nothing", account("active", "lifetime"), []],
+  ] as const)("%s", (_name, data, expected) => {
+    expect(planLifetimeViews(data, offers).map((view) => view.offer.key)).toEqual(expected);
+  });
+
+  it("blocks a purchase the Plan's member cap cannot hold", () => {
+    const [view] = planLifetimeViews({ ...account(null, null), seats: seats(2, 0) }, offers);
+    expect(view?.blocked).toBe("Your account has 2 people. Solo holds 1. Remove 1 to buy.");
+  });
+
+  it.each([
+    ["a holder", "active", "lifetime", "support"],
+    ["a refunded holder", "canceled", "lifetime", "subscribe"],
+    ["a monthly subscriber", "active", "month", "manage"],
+  ] as const)("gives %s the right billing action", (_name, status, interval, expected) => {
+    expect(planBillingAction({ source: "stripe", status, interval })).toBe(expected);
+  });
+
+  it.each([
+    ["a subscriber still reads monthly: waiting", "month", true, true],
+    ["the interval reads lifetime: done", "lifetime", true, false],
+    ["a monthly checkout is done once active", "month", false, false],
+  ] as const)("confirms a payment, %s", (_name, interval, boughtLifetime, expected) => {
+    expect(planConfirmingPayment("success", { source: "stripe", status: "active", interval }, boughtLifetime)).toBe(
+      expected,
+    );
   });
 });
 

@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { hasAccessPower, type PlanChangeBody, type PlanCheckoutBody } from "@repo/contracts/elise";
 import { changePlan, openBillingPortal, startPlanCheckout } from "../api";
+import { rememberCheckoutInterval } from "./plan-checkout-interval";
 
 const redirect = {
   onSuccess: ({ url }: { url: string }) => window.location.assign(url),
@@ -12,7 +13,10 @@ const redirect = {
 export const usePlanActions = () => ({
   checkout: useMutation({
     mutationFn: (body: PlanCheckoutBody) => startPlanCheckout({ data: body }),
-    onSuccess: redirect.onSuccess,
+    onSuccess: (session, { interval }) => {
+      rememberCheckoutInterval(interval);
+      redirect.onSuccess(session);
+    },
   }),
   portal: useMutation({ mutationFn: () => openBillingPortal(), ...redirect }),
   change: useMutation({ mutationFn: (body: PlanChangeBody) => changePlan({ data: body }) }),
