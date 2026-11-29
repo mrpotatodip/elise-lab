@@ -219,10 +219,7 @@ pub async fn show(store: &Store, text: &str, json: bool) -> Exit {
     };
     let report_listed = scan.files.as_ref().is_some_and(|files| files.iter().any(|name| name == "REPORT.md"));
     let partial = match scan.status.as_str() {
-        "succeeded" => match scan_start::partial_of(&client, &scan.scan_id, report_listed).await {
-            Ok(partial) => partial,
-            Err(why) => return access::denied(json, why),
-        },
+        "succeeded" => scan_start::partial_of(&client, &scan.scan_id, scan.partial, report_listed).await,
         _ => Partial::No,
     };
     if json {

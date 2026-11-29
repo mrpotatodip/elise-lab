@@ -185,6 +185,19 @@ fn report_and_scan_show_say_a_scan_is_partial() {
 }
 
 #[test]
+fn report_trusts_elises_partial_flag_over_the_report_text() {
+    let (engine, runner) = seeded();
+    let mut flagged = scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded");
+    flagged["scanId"] = json!("000000008-flagged");
+    flagged["partial"] = json!(true);
+    engine.add_scan(flagged);
+
+    let shown = json_of(&runner.run(&["report", "000000008", "--json"], ""));
+
+    assert_eq!((&shown["scan"]["partial"], &shown["scan"]["partialReason"]), (&json!(true), &Value::Null));
+}
+
+#[test]
 fn report_says_unknown_when_a_listed_report_md_is_gone() {
     let (engine, runner) = seeded();
     let mut gone = scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded");
@@ -429,9 +442,13 @@ fn diff_shows_what_changed_and_json_is_the_engine_answer() {
     assert_eq!(titles(&shown, "new"), ["SQL built from input"]);
     assert_eq!(titles(&shown, "fixed"), ["Old header"]);
     assert_eq!(shown["ok"], true);
-    for wanted in
-        ["compared with 000000000-zzzz", "New (1):", "  high  SQL built from input  src/db.ts:12", "Fixed (1):", "  low  Old header  -"]
-    {
+    for wanted in [
+        "compared with 000000000-zzzz",
+        "New (1):",
+        "  high  SQL built from input  src/db.ts:12",
+        "Checked, not found (1):",
+        "  low  Old header  -",
+    ] {
         assert!(text.stdout.contains(wanted), "{wanted}\n{}", text.stdout);
     }
     assert!(!text.stdout.contains("Still open"), "{}", text.stdout);

@@ -202,11 +202,13 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         Ok(detail) => detail,
         Err(exit) => return exit,
     };
+    let report_listed = detail.files.as_ref().is_some_and(|files| files.iter().any(|name| name == "REPORT.md"));
     let markdown = if full {
         match cli_results::scan_file(&client, &detail.scan_id, "REPORT.md").await {
             Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
             Err(Denied::NotFound(_)) => {
-                let message = format!("Scan {} has no REPORT.md: it kept no report.", detail.scan_id);
+                let why = if report_listed { "REPORT.md is no longer stored" } else { "it kept no report" };
+                let message = format!("Scan {} has no REPORT.md: {why}.", detail.scan_id);
                 return fail(json, Exit::Error, "no_report", &message, "elise files");
             }
             Err(why) => return access::denied(json, why),
@@ -223,12 +225,8 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         Vec::new()
     };
     cli_results::sort_worst_first(&mut findings);
-    let report_listed = detail.files.as_ref().is_some_and(|files| files.iter().any(|name| name == "REPORT.md"));
     let partial = match detail.status.as_str() {
-        "succeeded" => match scan_start::partial_of(&client, &detail.scan_id, report_listed).await {
-            Ok(partial) => partial,
-            Err(why) => return access::denied(json, why),
-        },
+        "succeeded" => scan_start::partial_of(&client, &detail.scan_id, detail.partial, report_listed).await,
         _ => Partial::No,
     };
     let verdict = match (&detail.commit_sha, detail.status.as_str()) {
@@ -498,9 +496,13 @@ async fn diff(store: &Store, text: &str, json: bool) -> Exit {
         }
     }
     let mut shown = false;
-    for (key, heading) in
-        [("new", "New"), ("regressed", "Regressed"), ("stillOpen", "Still open"), ("fixed", "Fixed"), ("notRechecked", "Not rechecked")]
-    {
+    for (key, heading) in [
+        ("new", "New"),
+        ("regressed", "Regressed"),
+        ("stillOpen", "Still open"),
+        ("fixed", "Checked, not found"),
+        ("notRechecked", "Not rechecked"),
+    ] {
         let items = list_of(&diff, key);
         if items.is_empty() {
             continue;

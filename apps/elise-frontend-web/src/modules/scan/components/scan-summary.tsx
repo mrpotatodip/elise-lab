@@ -89,7 +89,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
                 <p className="text-[40px] font-semibold leading-none tracking-tight">None</p>
                 <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
                   {scan.branchId
-                    ? "This is the first scan of this branch, so there is nothing to compare with yet."
+                    ? "There is no earlier scan to compare with yet."
                     : "A one-off scan has no history to compare with."}
                 </p>
               </>

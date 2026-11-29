@@ -147,6 +147,7 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   resumedByScanId: z.string().nullish(),
   profileMet: z.enum(PROFILE_MET_VALUES).nullish(),
   signalPairsSkipped: z.number().int().min(0).nullish(),
+  partial: z.boolean().nullish(),
   status: ScanStateSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -492,9 +493,9 @@ export const RepoFindingListSchema = z.object({
 
 // -----
 // GET /scans/:scanId/diff. Compared with the previous succeeded
-// lite scan of the same repo. fixed are problems the agent
-// checked and found gone; notRechecked are ones that vanished
-// from the list without that evidence.
+// scan of the same Skill and branch. fixed are problems the agent
+// checked and found gone (a full scan closes none of them);
+// notRechecked are ones that vanished without that evidence.
 // -----
 export const DiffEntrySchema = z.object({
   fingerprint: z.string(),

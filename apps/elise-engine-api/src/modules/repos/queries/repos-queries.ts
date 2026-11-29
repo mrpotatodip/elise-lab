@@ -498,8 +498,9 @@ const entryOf = (row: {
 // What changed in a scan compared with the previous
 // succeeded scan of the same Skill and branch (the two
 // Skills' fingerprints are made another way).
-//   stillOpen    seen before and here again
-//   new          first seen in this scan
+//   stillOpen    seen before and here again, or (full)
+//                checked and answered still there
+//   new         first seen in this scan
 //   regressed    lite only: the History saw it gone, and back
 //   fixed        the agent checked and it was gone
 //   notRechecked in the previous list, missing from this
@@ -595,9 +596,7 @@ export const scanDiffEffect = (
             catch: toDbError,
           });
     const seenIds = new Set(seenEarlier.map((row) => row.fingerprint));
-    const gone = new Set(
-      (scan.openProblemChecks ?? []).filter((check) => check.answer === "gone").map((check) => check.fingerprint),
-    );
+    const answers = new Map((scan.openProblemChecks ?? []).map((check) => [check.fingerprint, check.answer]));
     const history =
       full || fingerprints.length === 0
         ? []
@@ -635,8 +634,10 @@ export const scanDiffEffect = (
       else diff.regressed.push(entryOf(row));
     }
     for (const row of before.filter((item) => !currentIds.has(item.fingerprint))) {
-      const fixed = full ? gone.has(row.fingerprint) : historyOf.get(row.fingerprint)?.fixedInScanId === scanId;
-      (fixed ? diff.fixed : diff.notRechecked).push(entryOf(row));
+      const answer = full ? answers.get(row.fingerprint) : undefined;
+      const fixed = full ? answer === "gone" : historyOf.get(row.fingerprint)?.fixedInScanId === scanId;
+      if (answer === "still_there") diff.stillOpen.push(entryOf(row));
+      else (fixed ? diff.fixed : diff.notRechecked).push(entryOf(row));
     }
     return diff;
   });
