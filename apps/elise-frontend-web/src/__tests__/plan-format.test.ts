@@ -12,7 +12,24 @@ import {
   planSourceLabel,
   planSwitchOffers,
   planSwitchPending,
+  planTrialView,
 } from "#/modules/plan/utils/plan-format";
+
+describe("planTrialView", () => {
+  const now = Date.parse("2026-12-01T00:00:00Z");
+  const endsAt = "2026-12-03T12:00:00Z";
+  const past = "2026-11-30T00:00:00Z";
+
+  it.each([
+    ["an older engine", undefined, null],
+    ["a Trial not started", null, { state: "notStarted" }],
+    ["a running Trial, part days rounded up", { status: "active", endsAt }, { state: "active", daysLeft: 3, endsAt }],
+    ["an ended Trial", { status: "used", endsAt: past }, { state: "ended", endsAt: past }],
+    ["a cached Trial past its end", { status: "active", endsAt: past }, { state: "ended", endsAt: past }],
+  ] as const)("reads %s", (_name, trial, expected) => {
+    expect(planTrialView({ plan: null, trial }, now)).toEqual(expected);
+  });
+});
 
 const onPlan = (key: string) => ({
   key,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  demoHasPlan,
+  demoCanScan,
   demoNextStep,
   demoPromptShown,
   gettingStarted,
@@ -115,7 +115,7 @@ describe("demoPromptShown", () => {
   });
 });
 
-describe("demoHasPlan", () => {
+describe("demoCanScan", () => {
   const plan = {
     key: "runner",
     label: "Runner",
@@ -128,12 +128,15 @@ describe("demoHasPlan", () => {
   };
 
   it.each([
-    ["no Plan", { plan: null, status: null }, false],
+    ["no Plan, from an engine with no trial field", { plan: null, status: null }, false],
+    ["no Plan and a Trial not started", { plan: null, status: null, trial: null }, true],
+    ["a running Trial", { plan: null, status: null, trial: { status: "active" as const, endsAt: "" } }, true],
+    ["an ended Trial", { plan: null, status: null, trial: { status: "used" as const, endsAt: "" } }, false],
     ["an active Plan", { plan, status: "active" as const }, true],
     ["a Plan whose payment just failed", { plan, status: "past_due" as const }, true],
     ["a canceled Plan", { plan, status: "canceled" as const }, false],
   ])("for %s", (_name, details, expected) => {
-    expect(demoHasPlan(details)).toBe(expected);
+    expect(demoCanScan(details)).toBe(expected);
   });
 });
 

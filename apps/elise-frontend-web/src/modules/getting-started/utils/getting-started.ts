@@ -55,8 +55,8 @@ export function gettingStarted(input: GettingStartedInput): GettingStartedResult
 export const demoPromptShown = ({ hasDemo, demoSkipped }: Pick<GettingStartedInput, "hasDemo" | "demoSkipped">) =>
   !hasDemo && !demoSkipped;
 
-export const demoHasPlan = ({ plan, status }: Pick<PlanDetails, "plan" | "status">) =>
-  plan !== null && (status === "active" || status === "past_due");
+export const demoCanScan = ({ plan, status, trial }: Pick<PlanDetails, "plan" | "status" | "trial">) =>
+  plan === null ? trial === null || trial?.status === "active" : status === "active" || status === "past_due";
 
 export type DemoNextStep = "plans" | "set-up-runner" | "ask-admin" | "first-scan";
 

@@ -157,8 +157,8 @@ export const RUNNER = {
 
 // The two plans the live plans table offers (Solo, $6 a month, 1 member; Business, key `runner`, $35 a month,
 // 20 members). Older plans stay in the table but are not offered, so they are not printed. Business is
-// printed ahead of migration 0121 (spec #545) and Solo ahead of its row being enabled (spec #453), so do
-// not deploy this until the live table holds both. Update this when the plans table changes.
+// printed ahead of migration 0121 (spec #545) and Solo ahead of its row being enabled (spec #453), and the
+// free trial ahead of migration 0122 and its engine deploy. Do not deploy until all three are live.
 // -----
 // The yearly prices below must match the engine's plan rows (platform_master_plans: monthly and
 // yearly price). The per-month figures and the "months free" badge are worked out from them.
@@ -173,7 +173,7 @@ const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
 export const PRICING = {
-  note: "Two plans, one flat price each, billed monthly or yearly by card through Stripe. There is no free trial of a plan. Before you pick one, you can create an account and open the demo, a replay of a real earlier scan of a deliberately vulnerable app.",
+  note: "Two plans, one flat price each, billed monthly or yearly by card through Stripe. You can try Elise free for 7 days with no card. The trial is for 1 member, once per account, and scans run on your own Runner and AI subscription. The 7 days start when you first ask for a scan, not when you sign up. After they end you can't start new scans, but your reports, findings and files stay readable. To see a result before running anything, open the demo, a replay of a real earlier scan of a deliberately vulnerable app.",
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",
@@ -230,7 +230,7 @@ export const FACTS = [
   },
   {
     title: "What it costs",
-    text: "Solo is $6 a month for 1 member and Business is $35 a month for up to 20. Both have the same features, and yearly billing is available. Scans run on your own AI subscription through a Runner, so you pay that provider directly. We add no per-scan charge. Coverage sets how deep a scan goes: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.",
+    text: "Solo is $6 a month for 1 member and Business is $35 a month for up to 20. Both have the same features, and yearly billing is available. A new account can try Elise free for 7 days, with no card and 1 member, counted from its first scan request. Scans run on your own AI subscription through a Runner, so you pay that provider directly. We add no per-scan charge. Coverage sets how deep a scan goes: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.",
     more: { href: "#pricing", label: "See the plans under Pricing." },
   },
 ] as const;

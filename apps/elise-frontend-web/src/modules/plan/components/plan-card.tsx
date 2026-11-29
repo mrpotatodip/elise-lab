@@ -24,6 +24,8 @@ import {
   planPeriodSentence,
   planSourceLabel,
   planSwitchPending,
+  planTrialSentence,
+  planTrialView,
   type PlanSwitchTarget,
 } from "../utils";
 import { ComparePlans } from "./compare-plans";
@@ -114,10 +116,24 @@ function NoPlanView({
   gaveUp: boolean;
 }) {
   const canManage = useCanManagePlan();
+  const now = useNow();
+  const trial = planTrialView(data, now);
 
   return (
     <>
-      <ShellPageHeader title="Plan and billing" description="No plan yet. Scans start once this account has a plan." />
+      <ShellPageHeader
+        title="Plan and billing"
+        description={
+          trial === null ? "No plan yet. Scans start once this account has a plan." : planTrialSentence(trial)
+        }
+        badges={
+          trial === null || trial.state === "notStarted" ? undefined : (
+            <Badge variant={trial.state === "active" ? "success" : "warning"}>
+              {trial.state === "active" ? "Free trial" : "Trial ended"}
+            </Badge>
+          )
+        }
+      />
       <CheckoutNote checkout={checkout} confirming={confirming} gaveUp={gaveUp} />
       <ComparePlans
         data={data}
