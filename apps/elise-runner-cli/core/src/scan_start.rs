@@ -174,24 +174,58 @@ pub async fn progress(client: &EngineClient<'_>, scan_id: &str) -> Result<Progre
     client.get(&format!("/scans/{scan_id}"), &[]).await
 }
 
-pub async fn is_partial(client: &EngineClient<'_>, scan_id: &str) -> Result<bool, Denied> {
-    partial_reason(client, scan_id).await.map(|reason| reason.is_some())
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Partial {
+    No,
+    Yes(&'static str),
+    Unknown,
 }
 
-pub async fn partial_reason(client: &EngineClient<'_>, scan_id: &str) -> Result<Option<&'static str>, Denied> {
+impl Partial {
+    pub fn flag(self) -> Option<bool> {
+        match self {
+            Partial::No => Some(false),
+            Partial::Yes(_) => Some(true),
+            Partial::Unknown => None,
+        }
+    }
+
+    pub fn reason(self) -> Option<&'static str> {
+        match self {
+            Partial::Yes(reason) => Some(reason),
+            _ => None,
+        }
+    }
+
+    pub fn line(self) -> Option<String> {
+        match self {
+            Partial::No => None,
+            Partial::Yes(reason) => Some(format!(
+                "Partial Scan: {reason} ran out before it covered everything. `elise report <scan-id> --full` says what was left out."
+            )),
+            Partial::Unknown => {
+                Some("Partial Scan: unknown. REPORT.md is no longer stored, so this Scan may not have covered everything.".to_string())
+            }
+        }
+    }
+}
+
+pub async fn is_partial(client: &EngineClient<'_>, scan_id: &str) -> Result<bool, Denied> {
+    partial_of(client, scan_id, false).await.map(|partial| partial.flag() == Some(true))
+}
+
+pub async fn partial_of(client: &EngineClient<'_>, scan_id: &str, report_listed: bool) -> Result<Partial, Denied> {
     match client.get_bytes(&format!("/scans/{scan_id}/files/REPORT.md"), &[]).await {
         Ok(bytes) => {
             let report = String::from_utf8_lossy(&bytes);
             let first = report.lines().next().unwrap_or_default();
-            Ok(PARTIAL_LINES.iter().find(|(line, _)| first.starts_with(line)).map(|(_, reason)| *reason))
+            let found = PARTIAL_LINES.iter().find(|(line, _)| first.starts_with(line));
+            Ok(found.map_or(Partial::No, |(_, reason)| Partial::Yes(reason)))
         }
-        Err(Denied::NotFound(_)) => Ok(None),
+        Err(Denied::NotFound(_)) if report_listed => Ok(Partial::Unknown),
+        Err(Denied::NotFound(_)) => Ok(Partial::No),
         Err(why) => Err(why),
     }
-}
-
-pub fn partial_line(reason: &str) -> String {
-    format!("Partial Scan: {reason} ran out before it covered everything. `elise report <scan-id> --full` says what was left out.")
 }
 
 #[cfg(test)]

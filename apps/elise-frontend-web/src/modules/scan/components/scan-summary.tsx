@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "#/components/ui/card";
 import { scanDiffQuery } from "../hooks";
 import { SEVERITIES, type ScanStatus } from "../schemas";
-import { scanCost, scanDuration, scanPlural, scanTokens } from "../utils";
+import { hasScanComparison, scanCost, scanDuration, scanPlural, scanTokens } from "../utils";
 import { ScanSeverityDots } from "./scan-severity-dots";
 
 type ColumnProps = { label: string; children: ReactNode };
@@ -32,9 +32,13 @@ function Line({ label, value }: { label: string; value: ReactNode }) {
 // -----
 export function ScanSummary({ scan }: { scan: ScanStatus }) {
   const { summary, usage } = scan;
-  const comparable = Boolean(scan.branchId) && scan.skill === "lite";
-  const { data: diff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable && Boolean(summary) });
+  const comparable = hasScanComparison(scan);
+  const { data: diff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable });
   if (!summary && !usage) return null;
+
+  const full = scan.skill === "full";
+  const added = full ? diff?.new.length : summary?.new;
+  const seenAgain = full ? diff?.stillOpen.length : summary?.carried;
 
   const hasSeverity = summary ? SEVERITIES.some((s) => summary.severity[s] > 0) : false;
   const duration = scanDuration(usage?.durationMs);
@@ -71,13 +75,13 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
             {comparable && (diff === undefined || diff.previousScanId !== null) ? (
               <>
                 <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
-                  {diff === undefined ? "-" : summary.new}
+                  {diff === undefined ? "-" : added}
                   <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">new</span>
                 </p>
                 <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
                   {diff === undefined
                     ? "Comparing with the last scan…"
-                    : `${summary.carried} carried over from earlier scans and seen again. The rest of this page shows what changed.`}
+                    : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows what changed.`}
                 </p>
               </>
             ) : (

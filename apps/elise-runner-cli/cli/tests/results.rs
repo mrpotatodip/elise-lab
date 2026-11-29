@@ -185,6 +185,21 @@ fn report_and_scan_show_say_a_scan_is_partial() {
 }
 
 #[test]
+fn report_says_unknown_when_a_listed_report_md_is_gone() {
+    let (engine, runner) = seeded();
+    let mut gone = scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded");
+    gone["scanId"] = json!("000000009-gone");
+    gone["files"] = json!(["REPORT.md"]);
+    engine.add_scan(gone);
+
+    let output = runner.run(&["report", "000000009"], "");
+    let shown = json_of(&runner.run(&["report", "000000009", "--json"], ""));
+
+    assert!(output.stdout.contains("Partial Scan: unknown"), "{}{}", output.stdout, output.stderr);
+    assert_eq!(shown["scan"]["partial"], Value::Null);
+}
+
+#[test]
 fn report_full_prints_the_whole_report_md_and_json_carries_it() {
     let (_engine, runner) = seeded();
 

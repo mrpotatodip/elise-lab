@@ -8,7 +8,7 @@ use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan;
 use elise_runner_core::scan_ref::{self, ScanRow};
-use elise_runner_core::scan_start;
+use elise_runner_core::scan_start::{self, Partial};
 use serde_json::{json, Value};
 
 const LIST_LIMIT: usize = 100;
@@ -217,17 +217,18 @@ pub async fn show(store: &Store, text: &str, json: bool) -> Exit {
         Ok(scan) => scan,
         Err(exit) => return exit,
     };
+    let report_listed = scan.files.as_ref().is_some_and(|files| files.iter().any(|name| name == "REPORT.md"));
     let partial = match scan.status.as_str() {
-        "succeeded" => match scan_start::partial_reason(&client, &scan.scan_id).await {
-            Ok(reason) => reason,
+        "succeeded" => match scan_start::partial_of(&client, &scan.scan_id, report_listed).await {
+            Ok(partial) => partial,
             Err(why) => return access::denied(json, why),
         },
-        _ => None,
+        _ => Partial::No,
     };
     if json {
         let mut shown = detail_json(&scan);
-        shown["partial"] = json!(partial.is_some());
-        shown["partialReason"] = json!(partial);
+        shown["partial"] = json!(partial.flag());
+        shown["partialReason"] = json!(partial.reason());
         let fields = json!({
             "scan": shown,
             "cost": scan.usage.as_ref().map(spend_json),
@@ -236,8 +237,8 @@ pub async fn show(store: &Store, text: &str, json: bool) -> Exit {
         return json::emit(Exit::Ok, fields, None);
     }
     print_detail(&scan);
-    if let Some(reason) = partial {
-        println!("{}", scan_start::partial_line(reason));
+    if let Some(line) = partial.line() {
+        println!("{line}");
     }
     Exit::Ok
 }

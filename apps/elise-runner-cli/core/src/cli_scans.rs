@@ -68,6 +68,7 @@ pub struct ScanDetail {
     pub finished_at: Option<String>,
     pub error: Option<String>,
     pub failure_code: Option<String>,
+    pub files: Option<Vec<String>>,
     pub resumes_scan_id: Option<String>,
     pub resumed_by_scan_id: Option<String>,
     pub usage: Option<Spend>,
