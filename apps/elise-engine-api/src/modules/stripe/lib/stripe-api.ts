@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { STRIPE_API_BASE_URL, STRIPE_API_VERSION } from "#/modules/stripe/constants";
+import { withTimeLimit } from "#/lib/with-time-limit";
+import { STRIPE_API_BASE_URL, STRIPE_API_VERSION, STRIPE_REQUEST_TIMEOUT_MS } from "#/modules/stripe/constants";
 import {
   StripeCustomerSearchResponseSchema,
   StripeIdResponseSchema,
@@ -28,9 +29,18 @@ const brandingFields = ({ iconFileId, logoFileId }: StripeBrandingFiles) => {
 
 export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFiles = {}): StripeGateway => {
   const headers = { authorization: `Bearer ${secretKey}`, "stripe-version": STRIPE_API_VERSION };
-  const get = async <S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>> =>
-    parse(await fetch(`${STRIPE_API_BASE_URL}${path}`, { headers }), schema, `GET ${path}`);
-  const post = async <S extends z.ZodType>(
+  const send = <S extends z.ZodType>(
+    method: "GET" | "POST",
+    path: string,
+    schema: S,
+    init: RequestInit,
+  ): Promise<z.infer<S>> =>
+    withTimeLimit(`Stripe ${method} ${path.split("?")[0]}`, STRIPE_REQUEST_TIMEOUT_MS, async (signal) =>
+      parse(await fetch(`${STRIPE_API_BASE_URL}${path}`, { ...init, method, signal }), schema, `${method} ${path}`),
+    );
+  const get = <S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>> =>
+    send("GET", path, schema, { headers });
+  const post = <S extends z.ZodType>(
     path: string,
     schema: S,
     form: URLSearchParams,
@@ -39,11 +49,7 @@ export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFi
     const postHeaders = new Headers(headers);
     postHeaders.set("content-type", "application/x-www-form-urlencoded");
     if (idempotencyKey) postHeaders.set("idempotency-key", idempotencyKey);
-    return parse(
-      await fetch(`${STRIPE_API_BASE_URL}${path}`, { method: "POST", headers: postHeaders, body: form.toString() }),
-      schema,
-      `POST ${path}`,
-    );
+    return send("POST", path, schema, { headers: postHeaders, body: form.toString() });
   };
 
   const lookup = (subscriptionId: string) =>
