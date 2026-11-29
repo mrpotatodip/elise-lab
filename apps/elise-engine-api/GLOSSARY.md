@@ -251,7 +251,7 @@ The most an admin may set as the Monthly budget: `tenants.monthly_scan_budget_al
 _Avoid_: Ceiling (the ceiling of a Budget cap is in its own entry), limit
 
 **Plan**:
-What an Account pays for. Three Plans are offered, all paid through Stripe and all on the Account's own key: Solo (`solo`, $6 a month or $60 a year, 1 member), Starter (`starter`, $15 a month or $150 a year, 2 members) and Runner (`runner`, $35 a month or $350 a year, 5 members); the yearly price needs its Stripe yearly price ID on the row before it is offered. Older rows stay because subscriptions still point to them: Pro (`pro`, $49 a month, $49 of Included credit) and Bring your own key (`byok`, $19 a month, no credit, 300 Scans a month). A Plan is a row of `platform_master_plans` with a monthly price, an Included credit, a credit markup (1.5), a carry cap, a Key source and a member cap. The Plan decides the key: Pro always uses the platform's key and takes credit, Bring your own key needs the Account's own key and takes none. An Account's Plan is its `tenant_subscriptions` row; no row means no Plan. A full Scan on the platform's key needs a Plan (`NO_ACTIVE_PLAN` otherwise, whatever `BILLING_ENFORCED` says); an Account with no Plan that has its own key, and any Runner Scan, runs without one. A `grant` row is a Plan the operator gave, never charged. Team is a disabled row kept because subscriptions still point to it. Solo stays disabled until its Stripe price IDs are on the row. This is the subscription, not the Instance type.
+What an Account pays for. Two Plans are offered, both paid through Stripe and both on the Account's own key: Solo (`solo`, $6 a month or $60 a year, 1 member) and Business (`runner`, $35 a month or $350 a year, 20 members); the yearly price needs its Stripe yearly price ID on the row before it is offered. Older rows stay because subscriptions still point to them: Starter (`starter`, $15 a month or $150 a year, 2 members, no longer sold; an Account that holds it keeps it), Pro (`pro`, $49 a month, $49 of Included credit) and Bring your own key (`byok`, $19 a month, no credit, 300 Scans a month). A Plan is a row of `platform_master_plans` with a monthly price, an Included credit, a credit markup (1.5), a carry cap, a Key source and a member cap. The Plan decides the key: Pro always uses the platform's key and takes credit, Bring your own key needs the Account's own key and takes none. An Account's Plan is its `tenant_subscriptions` row; no row means no Plan. A full Scan on the platform's key needs a Plan (`NO_ACTIVE_PLAN` otherwise, whatever `BILLING_ENFORCED` says); an Account with no Plan that has its own key, and any Runner Scan, runs without one. A `grant` row is a Plan the operator gave, never charged. Team is a disabled row kept because subscriptions still point to it. Solo stays disabled until its Stripe price IDs are on the row. This is the subscription, not the Instance type.
 _Avoid_: Tier, subscription (for the Plan itself)
 
 **Subscription**:
@@ -271,7 +271,7 @@ Agreed 2026-11-30: 7 days of Solo with no card, one per Account, starting at its
 _Avoid_: Demo (see Demo Repo), free plan, free tier
 
 **Business**:
-The label (agreed 2026-11-30) of the Runner Plan, which holds 20 members. Starter is no longer offered.
+The label (agreed 2026-11-30) of the Plan whose key is `runner`, which holds 20 members. The Runner program keeps its name. Starter is no longer offered.
 _Avoid_: Team (the Team is the people in an Account)
 
 **Billing portal**:

@@ -12,7 +12,7 @@ import {
   routeText,
 } from "#/lib/openapi";
 
-const EXAMPLE = `{ "data": [{ "key": "runner", "label": "Runner", "monthlyPriceUsd": 35, "includedCreditUsd": 0, "maxMembers": 5 }], "error": null }`;
+const EXAMPLE = `{ "data": [{ "key": "runner", "label": "Business", "monthlyPriceUsd": 35, "includedCreditUsd": 0, "maxMembers": 20 }], "error": null }`;
 
 export const getPlanOffersDoc = describeRoute({
   tags: ["usage"],

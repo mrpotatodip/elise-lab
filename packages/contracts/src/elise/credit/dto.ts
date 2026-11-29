@@ -116,7 +116,6 @@ export type PlanChangeResult = z.infer<typeof PlanChangeResultSchema>;
 // -----
 // GET /usage/plan/offers: the plans an Account may pick, cheapest
 // first. A plan the operator has marked not offered is not in it.
-// The Starter plan joins once its Stripe price is set.
 // -----
 export const PlanOfferSchema = z.object({
   key: z.string(),
