@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { writeProblem } from "#/lib/engine-timeout";
 import { deleteFindingComment, editFindingComment, postFindingComment } from "../api";
 import type { FindingThread } from "../schemas";
 import {
@@ -54,7 +55,7 @@ export function useFindingCommentActions({ repo, fingerprint, viewer }: CommentT
     },
     onError: (error, _body, context) => {
       if (context) changeEvents((events) => withoutEvent(events, context.pendingId));
-      toast.error(`We couldn't post that comment. ${error.message}`);
+      toast.error(writeProblem("We couldn't post that comment.", error));
     },
     onSettled: reload,
   });
@@ -63,7 +64,7 @@ export function useFindingCommentActions({ repo, fingerprint, viewer }: CommentT
     mutationFn: ({ commentId, body }: { commentId: string; body: string }) =>
       editFindingComment({ data: { commentId, body } }),
     onSuccess: reload,
-    onError: (error) => toast.error(`We couldn't save that edit. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't save that edit.", error)),
   });
 
   const remove = useMutation({
@@ -77,7 +78,7 @@ export function useFindingCommentActions({ repo, fingerprint, viewer }: CommentT
     onError: (error, _commentId, context) => {
       const previous = context?.previous;
       if (previous) changeEvents((events) => withCommentRestored(events, previous));
-      toast.error(`We couldn't delete that comment. ${error.message}`);
+      toast.error(writeProblem("We couldn't delete that comment.", error));
     },
     onSettled: reload,
   });

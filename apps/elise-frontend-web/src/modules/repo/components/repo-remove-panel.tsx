@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/components/ui/dialog";
+import { writeProblem } from "#/lib/engine-timeout";
 import { removeRepo } from "../api";
 import { useRestoreRepo } from "../hooks";
 import { canRemoveRepos, repoRemoveCopy } from "../utils";
@@ -33,7 +34,7 @@ export function RepoRemovePanel({ repoId, name, isArchive, removedAt }: RepoRemo
       await queryClient.invalidateQueries();
       await navigate({ to: "/repos" });
     },
-    onError: (error) => toast.error(`We couldn't remove ${name}. ${error.message}`),
+    onError: (error) => toast.error(writeProblem(`We couldn't remove ${name}.`, error)),
   });
   const restore = useRestoreRepo(repoId, name);
   const copy = repoRemoveCopy(name, isArchive, Boolean(removedAt));

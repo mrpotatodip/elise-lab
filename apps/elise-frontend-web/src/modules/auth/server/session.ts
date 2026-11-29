@@ -17,6 +17,8 @@ export function saveSessionToken(token: string) {
   });
 }
 
+export const readSessionToken = (): string | undefined => getCookie(SESSION_COOKIE) || undefined;
+
 export function clearSessionToken() {
   deleteCookie(SESSION_COOKIE, { path: "/" });
 }
@@ -28,7 +30,7 @@ export type ServerSession = { token: string; accountId: string; user: SessionUse
 // clears the cookie. The first account is the one scans run under.
 // -----
 export async function findSession(): Promise<ServerSession | null> {
-  const token = getCookie(SESSION_COOKIE);
+  const token = readSessionToken();
   if (!token) return null;
 
   try {

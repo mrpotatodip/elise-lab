@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { SkeletonBar } from "#/components/ui/skeleton";
+import { retryRead } from "#/lib/engine-timeout";
 import { useNow } from "#/lib/use-now";
 import { ScanFindingsRows, TraceShell, TraceView, scanReplayQuery, type ScanReplaySource } from "#/modules/scan";
 import { demoProgress, demoReplay, demoReplayFrame } from "../utils";
@@ -100,7 +101,7 @@ function DemoRun({ scanId, app, afterReplay, children, onAgain, source }: DemoRu
 }
 
 function DemoPlayback(props: DemoPlaybackProps) {
-  const { data, error } = useQuery(scanReplayQuery(props.scanId));
+  const { data, error } = useQuery({ ...scanReplayQuery(props.scanId), retry: retryRead });
 
   if (data) return <DemoRun {...props} source={data} />;
   if (error) {

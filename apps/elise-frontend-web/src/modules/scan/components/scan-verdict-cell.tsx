@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, CircleCheck, CircleDashed, CircleX } from "lucide-react";
+import { retryRead } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -192,7 +193,7 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
 function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId: string; repoUrl: string }) {
   const { scans } = verdict;
   const needsScan = scans.required - scans.counted > 0;
-  const { data: list } = useQuery(scansQuery());
+  const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
   const last = list?.scans.find((scan) => scan.scanId === scans.ids[0]);
   if (!needsScan) return null;
   // -----
@@ -239,7 +240,7 @@ type ScanVerdictCellProps = {
 // -----
 export function ScanVerdictCell(props: ScanVerdictCellProps) {
   const { repoId, commit, repoUrl, branchOpen, findingsHref, isDemo = false } = props;
-  const { data: verdict, isPending, error } = useQuery(verdictQuery(repoId, commit));
+  const { data: verdict, isPending, error } = useQuery({ ...verdictQuery(repoId, commit), retry: retryRead });
   const label = (
     <h2 className="text-sm font-medium text-muted-foreground">
       Ready to ship?{" "}

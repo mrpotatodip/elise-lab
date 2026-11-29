@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "#/components/ui/card";
+import { retryRead } from "#/lib/engine-timeout";
 import { scanDiffQuery } from "../hooks";
 import { SEVERITIES, type ScanStatus } from "../schemas";
 import { hasScanComparison, scanCost, scanDuration, scanPlural, scanTokens } from "../utils";
@@ -33,7 +34,7 @@ function Line({ label, value }: { label: string; value: ReactNode }) {
 export function ScanSummary({ scan }: { scan: ScanStatus }) {
   const { summary, usage } = scan;
   const comparable = hasScanComparison(scan);
-  const { data: diff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable });
+  const { data: diff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable, retry: retryRead });
   if (!summary && !usage) return null;
 
   const full = scan.skill === "full";

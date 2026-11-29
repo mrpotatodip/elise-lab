@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
+import { retryRead } from "#/lib/engine-timeout";
 import { SCAN_DEFAULT_BRANCH, SCAN_OTHER_BRANCH } from "../constants";
 import { scanRepoBranchesQuery } from "../hooks";
 import type { ScanRepoPick } from "../utils";
@@ -21,7 +22,11 @@ export type ScanBranches = {
 // -----
 export function useScanBranches(pick: ScanRepoPick | null): ScanBranches {
   const fromEngine = pick !== null && pick.repoId !== null;
-  const engine = useQuery({ ...scanRepoBranchesQuery(pick?.repoId ?? ""), enabled: fromEngine });
+  const engine = useQuery({
+    ...scanRepoBranchesQuery(pick?.repoId ?? ""),
+    enabled: fromEngine,
+    retry: retryRead,
+  });
 
   if (fromEngine) {
     const defaultBranch = engine.data?.defaultBranch ?? null;

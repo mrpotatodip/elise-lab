@@ -5,6 +5,7 @@ import { buttonVariants } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
 import { Skeleton } from "#/components/ui/skeleton";
+import { retryRead } from "#/lib/engine-timeout";
 import { planQuery, useCanManagePlan } from "#/modules/plan";
 import { groupsQuery, teamQuery, teamRolesQuery } from "../hooks";
 import { teamRoleLabel } from "../utils";
@@ -30,7 +31,7 @@ export function TeamSummary() {
   const { data: team } = useSuspenseQuery(teamQuery());
   const { data: groups } = useSuspenseQuery(groupsQuery());
   const { data: roles } = useSuspenseQuery(teamRolesQuery());
-  const { data: plan } = useQuery(planQuery());
+  const { data: plan } = useQuery({ ...planQuery(), retry: retryRead });
   const canManagePlan = useCanManagePlan();
 
   const waiting = team.invites.length;

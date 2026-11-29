@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ChevronUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/ui/collapsible";
+import { retryRead } from "#/lib/engine-timeout";
 import { SCAN_EFFORT_OPTIONS, SCAN_MODEL_NAMES, SCAN_PROFILE_OPTIONS, SCAN_SKILL_OPTIONS } from "../constants";
 import type { ScanStatus } from "../schemas";
 import { scanDuration } from "../utils";
@@ -37,7 +38,7 @@ function ScanSetupColumn({ label, children }: { label: string; children: ReactNo
 }
 
 export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
-  const { data: credit } = useQuery(creditQuery());
+  const { data: credit } = useQuery({ ...creditQuery(), retry: retryRead });
   const profileCapUsd = credit?.profiles?.find((item) => item.profile === scan.profile)?.capUsd;
   const spendLimit = scanSpendLimitShown(scan.maxBudgetUsd, profileCapUsd) ? (
     <Fact label="Spend limit">${scan.maxBudgetUsd}</Fact>

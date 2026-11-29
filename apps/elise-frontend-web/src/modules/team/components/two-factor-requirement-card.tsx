@@ -3,12 +3,13 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Skeleton } from "#/components/ui/skeleton";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { setTwoFactorRequirement } from "../api";
 import { twoFactorRequirementQuery } from "../hooks";
 
 export function TwoFactorRequirementCard() {
   const queryClient = useQueryClient();
-  const { data, isPending } = useQuery(twoFactorRequirementQuery());
+  const { data, isPending } = useQuery({ ...twoFactorRequirementQuery(), retry: retryRead });
   const update = useMutation({
     mutationFn: (required: boolean) => setTwoFactorRequirement({ data: { required } }),
     onSuccess: async (next) => {
@@ -19,7 +20,7 @@ export function TwoFactorRequirementCard() {
       );
       await queryClient.invalidateQueries({ queryKey: twoFactorRequirementQuery().queryKey });
     },
-    onError: (error) => toast.error(`We couldn't change the requirement. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't change the requirement.", error)),
   });
   const required = data?.required ?? false;
 

@@ -108,17 +108,19 @@ describe("setAnthropicKeySvc", () => {
     expect(await test.raw.select().from(tenantAnthropicKeys)).toHaveLength(0);
   });
 
-  it("calls an Anthropic outage an external error, not a bad key", async () => {
+  it("calls an Anthropic outage an external error, not a bad key, and keeps the stored key", async () => {
+    await Effect.runPromise(set(accepts));
+
     const failure = await Effect.runPromise(
       Effect.flip(
         set(async () => {
           throw new Error("Anthropic answered 529");
-        }),
+        }, "sk-ant-api03-a-key-that-was-never-checked-0000-n3wK"),
       ),
     );
 
     expect(failure._tag).toBe("ExternalError");
-    expect(await test.raw.select().from(tenantAnthropicKeys)).toHaveLength(0);
+    expect(await Effect.runPromise(getAnthropicKeySvc(test.http, acme.tenantId))).toMatchObject({ lastFour: "w3Zq" });
   });
 });
 

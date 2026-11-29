@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
+import { writeProblem } from "#/lib/engine-timeout";
 import { revokeCliAccess } from "../api";
 import { CLI_ACCESS_SCOPE_COPY } from "../constants";
 import { cliAccessQuery, runnerKeys } from "../hooks";
@@ -105,7 +106,7 @@ export function CliAccessCard() {
       toast.success("CLI access revoked.");
       await queryClient.invalidateQueries({ queryKey: runnerKeys.cliAccess() });
     },
-    onError: (error) => toast.error(`We couldn't revoke the CLI access. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't revoke the CLI access.", error)),
   });
 
   const rows: CliAccessRow[] = data.map((access) => ({

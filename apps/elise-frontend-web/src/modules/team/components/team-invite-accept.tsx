@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { authKeys } from "#/modules/auth";
 import { ShellPublicBrand, ShellPublicThemeSwitch } from "#/modules/shell";
@@ -30,7 +31,7 @@ export function TeamInviteAccept({ token, signedIn }: { token: string; signedIn:
       queryClient.removeQueries({ queryKey: authKeys.session() });
       await navigate({ to: signedIn ? "/overview" : "/signin" });
     },
-    onError: (error) => toast.error(`We couldn't accept the invite. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't accept the invite.", error)),
   });
 
   const form = useForm({

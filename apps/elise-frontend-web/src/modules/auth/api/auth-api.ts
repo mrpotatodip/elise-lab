@@ -15,7 +15,7 @@ import {
   SignUpInputSchema,
   VerifyEmailSchema,
 } from "../schemas";
-import { clearSessionToken, findSession, saveSessionToken } from "../server/session";
+import { clearSessionToken, findSession, readSessionToken, saveSessionToken } from "../server/session";
 
 export const fetchSession = createServerFn({ method: "GET" }).handler(async () => (await findSession())?.user ?? null);
 
@@ -64,7 +64,7 @@ export const verifyEmail = createServerFn({ method: "POST" })
   .validator(VerifyEmailSchema)
   .handler(async ({ data }): Promise<{ verified: boolean }> => {
     const { data: res, error } = await tryCatch(
-      engineFetch(`/auth/verify-email?token=${encodeURIComponent(data.token)}`),
+      engineFetch(`/auth/verify-email?token=${encodeURIComponent(data.token)}`, { changesState: true }),
     );
     if (error) {
       if (error instanceof EngineError && error.status < 500) return { verified: false };
@@ -106,8 +106,8 @@ export const resetPassword = createServerFn({ method: "POST" })
   });
 
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {
-  const session = await findSession();
-  if (session) await engineFetch("/auth/sign-out", { method: "POST" }, { token: session.token }).catch(() => undefined);
+  const token = readSessionToken();
+  if (token) await engineFetch("/auth/sign-out", { method: "POST" }, { token }).catch(() => undefined);
   clearSessionToken();
   deleteCookie(SIGNED_OUT_COOKIE, { path: "/" });
 });

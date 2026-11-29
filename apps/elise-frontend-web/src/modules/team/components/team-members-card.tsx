@@ -8,6 +8,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
+import { writeProblem } from "#/lib/engine-timeout";
 import { createTeamInvite, resetMemberTwoFactor, revokeTeamInvite } from "../api";
 import { groupsQuery, teamKeys, teamQuery } from "../hooks";
 import type { CreateInviteInput } from "../schemas";
@@ -156,7 +157,7 @@ export function TeamMembersCard({ email }: { email: string }) {
       toast.success("Invite revoked.");
       await queryClient.invalidateQueries({ queryKey: teamKeys.members() });
     },
-    onError: (error) => toast.error(`We couldn't revoke the invite. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't revoke the invite.", error)),
   });
 
   const { user } = useRouteContext({ from: "/_app" });
@@ -167,7 +168,7 @@ export function TeamMembersCard({ email }: { email: string }) {
       toast.success("Two-factor is reset. They set it up again at their next sign-in.");
       await queryClient.invalidateQueries({ queryKey: teamKeys.members() });
     },
-    onError: (error) => toast.error(`We couldn't reset Two-factor. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't reset Two-factor.", error)),
   });
 
   const resend = useMutation({
@@ -176,7 +177,7 @@ export function TeamMembersCard({ email }: { email: string }) {
       toast.success(`We emailed a new invite to ${created.invite.email}. The earlier link no longer works.`);
       await queryClient.invalidateQueries({ queryKey: teamKeys.members() });
     },
-    onError: (error) => toast.error(`We couldn't send the invite again. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't send the invite again.", error)),
   });
 
   const rows: PersonRow[] = [
