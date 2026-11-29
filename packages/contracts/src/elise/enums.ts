@@ -102,11 +102,13 @@ export const SUBSCRIPTION_STATUS_VALUES = ["active", "past_due", "canceled", "un
 export const SUBSCRIPTION_SOURCE_VALUES = ["stripe", "grant"] as const;
 
 // -----
-// Billing interval: how often a Subscription is charged. Twin of the
-// CHECK on tenant_subscriptions.billing_interval. An operator grant
-// has none.
+// Billing interval: how a Subscription is charged. Twin of the CHECK
+// on tenant_subscriptions.billing_interval. An operator grant has
+// none. "lifetime" is one payment with no renewal (ADR 0020), so a
+// Plan change takes only the recurring ones.
 // -----
-export const BILLING_INTERVAL_VALUES = ["month", "year"] as const;
+export const RECURRING_BILLING_INTERVAL_VALUES = ["month", "year"] as const;
+export const BILLING_INTERVAL_VALUES = [...RECURRING_BILLING_INTERVAL_VALUES, "lifetime"] as const;
 
 // -----
 // The free Trial of an Account with no Subscription: running, or
@@ -135,6 +137,7 @@ export type RunnerJobStateValue = (typeof RUNNER_JOB_STATE_VALUES)[number];
 export type SubscriptionStatusValue = (typeof SUBSCRIPTION_STATUS_VALUES)[number];
 export type SubscriptionSourceValue = (typeof SUBSCRIPTION_SOURCE_VALUES)[number];
 export type BillingIntervalValue = (typeof BILLING_INTERVAL_VALUES)[number];
+export type RecurringBillingIntervalValue = (typeof RECURRING_BILLING_INTERVAL_VALUES)[number];
 export type CreditEntryKindValue = (typeof CREDIT_ENTRY_KIND_VALUES)[number];
 
 // -----

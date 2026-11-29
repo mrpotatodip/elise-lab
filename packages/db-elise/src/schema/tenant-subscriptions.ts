@@ -19,9 +19,12 @@ const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${
 // webhooks. A row with source "grant" is the operator's gift of a
 // plan that Stripe does not know: it has no Stripe IDs and is never
 // charged. billing_interval is "month" or "year", set from the
-// Stripe price by the webhook; a grant has none. past_due_since is
-// when Stripe first said past_due, to count the grace period; it is
-// null in any other status.
+// Stripe price by the webhook, or "lifetime", set from the one-time
+// payments in tenant_lifetime_purchases; a grant has none. A
+// lifetime row has no Stripe subscription ID and no period end, and
+// subscription events never overwrite it while it is active.
+// past_due_since is when Stripe first said past_due, to count the
+// grace period; it is null in any other status.
 // -----
 export const tenantSubscriptions = pgTable(
   "tenant_subscriptions",

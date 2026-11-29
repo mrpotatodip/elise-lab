@@ -6,6 +6,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { startPlanCheckoutSvc } from "#/modules/plan/handlers";
 import { createPlanCheckoutDoc } from "#/modules/plan/openapi";
 import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { lifetimePlacesTakenEffect } from "#/modules/stripe/queries";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
@@ -21,6 +22,10 @@ app.post(
     const userId = userIdOf(c);
     const deps = c.get("deps");
     const { planKey, interval } = c.req.valid("json");
+    const taken =
+      interval === "lifetime"
+        ? await deps.withOwner(c, (db) => runEffect(lifetimePlacesTakenEffect(db, accountId)))
+        : 0;
     const data = await deps.withTenant(c, accountId, (db) =>
       runEffect(
         startPlanCheckoutSvc(
@@ -31,6 +36,7 @@ app.post(
           userId,
           planKey,
           interval,
+          taken,
           new Date(),
         ),
       ),

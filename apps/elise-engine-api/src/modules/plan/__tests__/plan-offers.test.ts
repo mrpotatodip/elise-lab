@@ -31,6 +31,7 @@ describe("GET /usage/plan/offers", () => {
         label: "Business",
         monthlyPriceUsd: 35,
         yearlyPriceUsd: null,
+        lifetimePriceUsd: null,
         includedCreditUsd: 0,
         maxMembers: 20,
       },

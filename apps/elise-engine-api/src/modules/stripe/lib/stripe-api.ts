@@ -1,12 +1,15 @@
 import { z } from "zod";
-import { STRIPE_API_BASE_URL, STRIPE_API_VERSION } from "#/modules/stripe/constants";
+import { STRIPE_API_BASE_URL, STRIPE_API_VERSION, STRIPE_LIFETIME_SESSION_SECONDS } from "#/modules/stripe/constants";
 import {
   StripeCustomerSearchResponseSchema,
+  StripeDisputeListResponseSchema,
   StripeIdResponseSchema,
+  StripePaymentIntentResponseSchema,
+  StripeSubscriptionListResponseSchema,
   StripeSubscriptionResponseSchema,
   StripeUrlResponseSchema,
 } from "#/modules/stripe/schemas";
-import type { StripeGateway } from "#/modules/stripe/types";
+import type { CheckoutInput, StripeGateway } from "#/modules/stripe/types";
 
 const parse = async <S extends z.ZodType>(response: Response, schema: S, what: string): Promise<z.infer<S>> => {
   if (!response.ok) throw new Error(`Stripe ${what} answered ${response.status}`);
@@ -25,6 +28,17 @@ const brandingFields = ({ iconFileId, logoFileId }: StripeBrandingFiles) => {
   }
   return fields;
 };
+
+const purchaseFields = ({ accountId, lifetimePlanId }: CheckoutInput) =>
+  lifetimePlanId
+    ? {
+        mode: "payment",
+        "payment_intent_data[metadata][accountId]": accountId,
+        "payment_intent_data[metadata][lifetimePlanId]": lifetimePlanId,
+        "invoice_creation[enabled]": "true",
+        expires_at: String(Math.floor(Date.now() / 1000) + STRIPE_LIFETIME_SESSION_SECONDS),
+      }
+    : { mode: "subscription", "subscription_data[metadata][accountId]": accountId };
 
 export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFiles = {}): StripeGateway => {
   const headers = { authorization: `Bearer ${secretKey}`, "stripe-version": STRIPE_API_VERSION };
@@ -62,26 +76,25 @@ export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFi
       if (email) form.set("email", email);
       return post("/customers", StripeIdResponseSchema, form, `eliselab-customer-${accountId}`);
     },
-    createCheckoutSession: ({ customerId, accountId, priceId, successUrl, cancelUrl }) =>
+    createCheckoutSession: (input) =>
       post(
         "/checkout/sessions",
         StripeUrlResponseSchema,
         new URLSearchParams([
           ...brandingFields(brandingFiles),
           ...Object.entries({
-            mode: "subscription",
-            customer: customerId,
-            client_reference_id: accountId,
-            "line_items[0][price]": priceId,
+            ...purchaseFields(input),
+            customer: input.customerId,
+            client_reference_id: input.accountId,
+            "line_items[0][price]": input.priceId,
             "line_items[0][quantity]": "1",
             "payment_method_types[0]": "card",
             allow_promotion_codes: "false",
             "tax_id_collection[enabled]": "true",
             "customer_update[name]": "auto",
             "customer_update[address]": "auto",
-            "subscription_data[metadata][accountId]": accountId,
-            success_url: successUrl,
-            cancel_url: cancelUrl,
+            success_url: input.successUrl,
+            cancel_url: input.cancelUrl,
           }),
         ]),
       ),
@@ -114,6 +127,46 @@ export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFi
         cancelAtPeriodEnd: found.cancel_at_period_end,
         accountId: found.metadata.accountId ?? null,
       };
+    },
+    retrievePayment: async (paymentIntentId) => {
+      const id = encodeURIComponent(paymentIntentId);
+      const found = await get(`/payment_intents/${id}?expand[]=latest_charge`, StripePaymentIntentResponseSchema);
+      const disputes = await get(`/disputes?payment_intent=${id}&limit=100`, StripeDisputeListResponseSchema);
+      return {
+        id: found.id,
+        status: found.status,
+        customerId: found.customer ?? null,
+        accountId: found.metadata.accountId ?? null,
+        lifetimePlanId: found.metadata.lifetimePlanId ?? null,
+        refunded: found.latest_charge?.refunded ?? false,
+        disputeStatuses: disputes.data.map((dispute) => dispute.status),
+      };
+    },
+    listSubscriptions: async (customerId) => {
+      const found = await get(
+        `/subscriptions?customer=${encodeURIComponent(customerId)}&limit=100`,
+        StripeSubscriptionListResponseSchema,
+      );
+      return found.data.map((subscription) => ({
+        id: subscription.id,
+        status: subscription.status,
+        cancelAtPeriodEnd: subscription.cancel_at_period_end,
+      }));
+    },
+    endSubscriptionAtPeriodEnd: async (subscriptionId) => {
+      await post(
+        `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+        StripeIdResponseSchema,
+        new URLSearchParams({ cancel_at_period_end: "true" }),
+      );
+    },
+    cancelSubscription: async (subscriptionId) => {
+      const path = `/subscriptions/${encodeURIComponent(subscriptionId)}`;
+      await parse(
+        await fetch(`${STRIPE_API_BASE_URL}${path}`, { method: "DELETE", headers }),
+        StripeIdResponseSchema,
+        `DELETE ${path}`,
+      );
     },
   };
 };

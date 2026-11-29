@@ -17,11 +17,12 @@ export const createPlanCheckoutDoc = describeRoute({
   security: SERVICE_SECURITY,
   description: routeText({
     context:
-      'An admin subscribes the account to a plan: the JSON body `{ "planKey": "solo" }` names it, and a request with no body means `runner` (Business). The answer is the Stripe Checkout URL to send the browser to. Checkout changes nothing here: the Subscription is written only when Stripe\'s webhook arrives.',
+      'An admin subscribes the account to a plan: the JSON body `{ "planKey": "solo" }` names it, and a request with no body means `runner` (Business). The answer is the Stripe Checkout URL to send the browser to. Checkout changes nothing here: the Subscription is written only when Stripe\'s webhook arrives. `"interval": "lifetime"` opens one payment instead (ADR 0020), payable for an hour, and is allowed over a monthly or yearly Subscription.',
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
-      "The Worker answers 409 while the account has an active or past-due Stripe Subscription.",
-      "The Worker answers 400 when the plan is unknown, not offered or has no Stripe price.",
+      "The Worker answers 409 when the account holds a lifetime purchase, and, for a monthly or yearly checkout, while it has an active or past-due Stripe Subscription.",
+      "The Worker answers 400 when the plan is unknown, not offered or has no Stripe price for the interval.",
+      "The Worker answers 409 for a lifetime checkout once 100 other accounts hold a lifetime purchase.",
       "The Worker answers 409, naming the counts, when the people plus pending invites exceed the plan's member limit.",
       "The Worker reuses the account's Stripe customer or makes one, then opens a Checkout session for the plan's Stripe price, with the account ID attached.",
       "The Worker returns the session URL.",
@@ -50,7 +51,7 @@ export const changePlanDoc = describeRoute({
       "An admin moves an account with an active Stripe Subscription to another plan, for example Solo to Business. The answer names the plan asked for. Only Stripe's webhook writes the Subscription, so the account moves to the new plan when the webhook arrives. Stripe prorates the difference on the next invoice.",
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
-      "The Worker answers 409 unless the account has an active Stripe Subscription (an operator grant is refused), and when the account is already on the plan.",
+      "The Worker answers 409 unless the account has an active Stripe Subscription (an operator grant and a lifetime purchase are refused), and when the account is already on the plan.",
       "The Worker answers 400 when the plan is unknown, not offered or has no Stripe price.",
       "The Worker answers 409, naming the counts, when the people plus pending invites exceed the plan's member limit.",
       "The Worker swaps the subscription item's price in Stripe and returns the plan key.",

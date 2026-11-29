@@ -14,13 +14,48 @@ export type StripeSubscription = {
   accountId: string | null;
 };
 
+// -----
+// lifetimePlanId makes the checkout one payment for a Lifetime of
+// that Plan; without it the checkout starts a Subscription.
+// -----
 export type CheckoutInput = {
   customerId: string;
   accountId: string;
   priceId: string;
+  lifetimePlanId?: string;
   successUrl: string;
   cancelUrl: string;
 };
+
+// -----
+// A PaymentIntent as the engine needs it, read fresh from Stripe.
+// lifetimePlanId is what the checkout stamped on it, null for any
+// other payment. refunded is true only for a full refund.
+// -----
+export type StripePayment = {
+  id: string;
+  status: string;
+  customerId: string | null;
+  accountId: string | null;
+  lifetimePlanId: string | null;
+  refunded: boolean;
+  disputeStatuses: string[];
+};
+
+export type RenewingSubscription = Pick<StripeSubscription, "id" | "status" | "cancelAtPeriodEnd">;
+
+export type LifetimePayment = {
+  paymentIntentId: string;
+  tenantId: string;
+  planId: string;
+  stripeCustomerId: string;
+  revoked: boolean;
+};
+
+// -----
+// How many of the Account's Lifetime payments still stand.
+// -----
+export type LifetimeStanding = { payments: number };
 
 // -----
 // The only door to Stripe. The real one calls Stripe's REST API
@@ -33,4 +68,8 @@ export type StripeGateway = {
   createPortalSession: (input: { customerId: string; returnUrl: string }) => Promise<{ url: string }>;
   changeSubscriptionPrice: (input: { subscriptionId: string; priceId: string }) => Promise<void>;
   retrieveSubscription: (subscriptionId: string) => Promise<StripeSubscription>;
+  retrievePayment: (paymentIntentId: string) => Promise<StripePayment>;
+  listSubscriptions: (customerId: string) => Promise<RenewingSubscription[]>;
+  endSubscriptionAtPeriodEnd: (subscriptionId: string) => Promise<void>;
+  cancelSubscription: (subscriptionId: string) => Promise<void>;
 };

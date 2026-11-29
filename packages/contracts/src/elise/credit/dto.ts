@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   BILLING_INTERVAL_VALUES,
   CREDIT_ENTRY_KIND_VALUES,
+  RECURRING_BILLING_INTERVAL_VALUES,
   SCAN_KEY_SOURCE_VALUES,
   SUBSCRIPTION_SOURCE_VALUES,
   SUBSCRIPTION_STATUS_VALUES,
@@ -60,6 +61,10 @@ export type CreditBalance = z.infer<typeof CreditBalanceSchema>;
 // when it never started one (its first Scan request will) or when a
 // Subscription replaced it. endsAt is when it ends, or ended. plan
 // stays null on a Trial.
+//
+// interval "lifetime" is a Lifetime: one payment, no period end, no
+// Plan change. Its status is "canceled" once the payment was refunded
+// or is disputed.
 // -----
 export const PlanTrialSchema = z.object({ status: z.enum(TRIAL_STATUS_VALUES), endsAt: z.string() });
 
@@ -108,15 +113,19 @@ export type PlanSessionUrl = z.infer<typeof PlanSessionUrlSchema>;
 export type PlanCheckoutBody = z.infer<typeof PlanCheckoutBodySchema>;
 
 // -----
+// A checkout with interval "lifetime" is one payment (ADR 0020). It is
+// refused when the places are sold out.
+//
 // POST /usage/plan/change: move an Account with an active Stripe
 // Subscription to another plan. The answer names the plan asked for;
 // the Subscription itself only changes when Stripe's webhook says
 // so. Refused with a Conflict when the target holds fewer people
-// than the Account has (people plus pending invites).
+// than the Account has (people plus pending invites), and for an
+// Account with a Lifetime.
 // -----
 export const PlanChangeBodySchema = z.object({
   planKey: z.string().min(1),
-  interval: z.enum(BILLING_INTERVAL_VALUES).optional(),
+  interval: z.enum(RECURRING_BILLING_INTERVAL_VALUES).optional(),
 });
 export const PlanChangeResultSchema = z.object({ planKey: z.string() });
 
@@ -126,12 +135,16 @@ export type PlanChangeResult = z.infer<typeof PlanChangeResultSchema>;
 // -----
 // GET /usage/plan/offers: the plans an Account may pick, cheapest
 // first. A plan the operator has marked not offered is not in it.
+// lifetimePriceUsd is the one-time price; null or absent means the
+// plan sells no Lifetime. A sold-out Lifetime still lists its price,
+// and the checkout refuses it.
 // -----
 export const PlanOfferSchema = z.object({
   key: z.string(),
   label: z.string(),
   monthlyPriceUsd: z.number().min(0),
   yearlyPriceUsd: z.number().min(0).nullable().optional(),
+  lifetimePriceUsd: z.number().min(0).nullable().optional(),
   includedCreditUsd: z.number().min(0),
   maxMembers: z.number().int().min(1),
 });

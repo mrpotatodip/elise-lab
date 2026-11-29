@@ -29,6 +29,8 @@ export const offeredPlansEffect = (db: AppDbType): Effect.Effect<PlanOffer[], Db
           price: platformMasterPlans.monthlyPriceUsd,
           yearlyPrice: platformMasterPlans.yearlyPriceUsd,
           yearlyPriceId: platformMasterPlans.stripeYearlyPriceId,
+          lifetimePrice: platformMasterPlans.lifetimePriceUsd,
+          lifetimePriceId: platformMasterPlans.stripeLifetimePriceId,
           credit: platformMasterPlans.includedCreditUsd,
           maxMembers: platformMasterPlans.maxMembers,
         })
@@ -40,6 +42,7 @@ export const offeredPlansEffect = (db: AppDbType): Effect.Effect<PlanOffer[], Db
         label: row.label,
         monthlyPriceUsd: Number(row.price),
         yearlyPriceUsd: row.yearlyPrice !== null && row.yearlyPriceId ? Number(row.yearlyPrice) : null,
+        lifetimePriceUsd: row.lifetimePrice !== null && row.lifetimePriceId ? Number(row.lifetimePrice) : null,
         includedCreditUsd: Number(row.credit),
         maxMembers: row.maxMembers,
       }));
@@ -57,6 +60,7 @@ export const planByKeyEffect = (db: AppDbType, key: string): Effect.Effect<PlanB
           label: platformMasterPlans.label,
           priceId: platformMasterPlans.stripePriceId,
           yearlyPriceId: platformMasterPlans.stripeYearlyPriceId,
+          lifetimePriceId: platformMasterPlans.stripeLifetimePriceId,
           enabled: platformMasterPlans.enabled,
           maxMembers: platformMasterPlans.maxMembers,
         })
