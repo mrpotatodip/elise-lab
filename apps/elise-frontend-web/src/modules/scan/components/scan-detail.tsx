@@ -46,8 +46,7 @@ function ScanFileViewer({ scanId, file }: { scanId: string; file: string }) {
   if (error) {
     return MISSING_FILE_MESSAGES.includes(error.message) ? (
       <p className="p-5 text-sm leading-relaxed text-muted-foreground">
-        {file} is listed for this scan, but its contents could not be read from storage. Refresh to try again. If it
-        keeps failing, run the scan again to regenerate it.
+        {file} is listed for this scan, but its contents are not in storage. Run the scan again to make a new one.
       </p>
     ) : (
       <p className="p-5 text-sm text-destructive">

@@ -306,7 +306,7 @@ pub(crate) async fn started(
     shown["summary"] = json!(done.summary);
     shown["error"] = json!(done.error);
     let partial = done.status == "succeeded"
-        && match scan_start::is_partial(client, &queued.scan_id).await {
+        && match scan_start::is_partial(client, &queued.scan_id, done.partial).await {
             Ok(partial) => partial,
             Err(why) => return access::denied(json, why),
         };

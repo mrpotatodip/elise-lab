@@ -119,7 +119,7 @@ export function ScanDiffCard({ scanId, full }: { scanId: string; full: boolean }
           <CardTitle>What changed since the previous scan</CardTitle>
           <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
             {data.previousScanId === null
-              ? "This is the first scan of the branch. Later scans will show what is new or still open."
+              ? "There is no earlier scan to compare with. Later scans will show what is new or still open."
               : summaryLine(data, full)}
           </p>
         </div>
