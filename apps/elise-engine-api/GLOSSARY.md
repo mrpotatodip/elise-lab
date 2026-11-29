@@ -262,6 +262,18 @@ _Avoid_: Plan (for the hold itself), membership
 How often a Subscription is charged, `month` or `year` (`tenant_subscriptions.billing_interval`). It belongs to the Subscription, not the Plan: a Plan row holds both a monthly and a nullable yearly price, and a Plan with no yearly price is monthly-only. The webhook sets the interval from the Stripe price that Stripe reports; existing Stripe rows read as `month`, and an operator grant has none. Checkout takes an optional `interval` (default `month`). A Plan change keeps the interval; `POST /usage/plan/change` with `interval: "year"` moves the same Plan from monthly to yearly, and yearly to monthly is refused (cancel at the end of the paid period and subscribe again).
 _Avoid_: Annual plan, yearly tier
 
+**Lifetime**:
+A third Billing interval, agreed 2026-11-30 (ADR 0020): one payment for a Solo or Business Plan, with no renewal, for as long as the product exists. It is not a Plan of its own. The member cap never goes down. It covers the Plan's normal dashboard features, and never AI usage, hosted scans or a future paid add-on. At most 100 are sold across both Plans.
+_Avoid_: Lifetime plan, lifetime deal, forever
+
+**Trial**:
+Agreed 2026-11-30: 7 days of Solo with no card, one per Account, starting at its first Scan request. When it ends, no new Scan starts and earlier results stay readable.
+_Avoid_: Demo (see Demo Repo), free plan, free tier
+
+**Business**:
+The label (agreed 2026-11-30) of the Runner Plan, which holds 20 members. Starter is no longer offered.
+_Avoid_: Team (the Team is the people in an Account)
+
 **Billing portal**:
 Stripe's hosted page, opened through `POST /usage/plan/portal`, where an admin manages the card, the invoices and the cancel. A cancel takes effect at the end of the paid period (a month or a year, by the Billing interval), and the Subscription stays active until then.
 
