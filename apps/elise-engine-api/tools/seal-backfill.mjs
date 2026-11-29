@@ -32,7 +32,8 @@ if (missing.length > 0) {
   process.exit(2);
 }
 
-const run = spawnSync("pnpm", ["exec", "vitest", "run", "-c", "vitest.live.config.ts", "--reporter=dot"], {
+const only = "tools/seal-backfill.live.ts";
+const run = spawnSync("pnpm", ["exec", "vitest", "run", only, "-c", "vitest.live.config.ts", "--reporter=dot"], {
   cwd: appDir,
   stdio: "inherit",
   env: {
