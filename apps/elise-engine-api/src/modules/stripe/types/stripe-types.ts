@@ -1,3 +1,5 @@
+import type { BillingIntervalValue } from "@repo/contracts/elise";
+
 // -----
 // A Stripe subscription as the engine needs it, read fresh from
 // Stripe on every webhook. status is Stripe's own word; the
@@ -49,13 +51,15 @@ export type LifetimePayment = {
   tenantId: string;
   planId: string;
   stripeCustomerId: string;
-  revoked: boolean;
 };
 
 // -----
-// How many of the Account's Lifetime payments still stand.
+// How many of the Account's Lifetime payments still stand, and
+// whether this write recorded a purchase for the first time.
 // -----
-export type LifetimeStanding = { payments: number };
+export type LifetimeStanding = { payments: number; firstRecord: boolean };
+
+export type PricedPlan = { id: string; interval: BillingIntervalValue };
 
 // -----
 // The only door to Stripe. The real one calls Stripe's REST API

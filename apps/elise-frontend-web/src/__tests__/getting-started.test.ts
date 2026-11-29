@@ -147,7 +147,7 @@ describe("demoNextStep", () => {
     ["a Plan and no paired Runner", true, [WAITING], true, "set-up-runner"],
     ["a Plan, no Runner and a login that cannot add one", true, [], false, "ask-admin"],
     ["a Plan and a paired Runner", true, [CONNECTED], false, "first-scan"],
-  ])("after the Replay, for %s", (_name, hasPlan, runners, canSetUpRunners, step) => {
-    expect(demoNextStep({ hasPlan, runners, canSetUpRunners })).toBe(step);
+  ])("after the Replay, for %s", (_name, canScan, runners, canSetUpRunners, step) => {
+    expect(demoNextStep({ canScan, runners, canSetUpRunners })).toBe(step);
   });
 });

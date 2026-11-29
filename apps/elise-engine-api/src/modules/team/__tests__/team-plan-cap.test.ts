@@ -12,7 +12,7 @@ import {
 } from "@repo/db-elise";
 import { TENANT_ADMIN_ROLE_KEY } from "@repo/contracts/elise";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
-import { createInviteEffect } from "#/modules/team/queries";
+import { acceptInviteEffect, createInviteEffect } from "#/modules/team/queries";
 import type { NewInvite } from "#/modules/team/types";
 
 let test: TestDb;
@@ -107,6 +107,33 @@ describe("createInviteEffect and the plan's member cap", () => {
 
     expect(await attempt(trial, "second@example.com")).toContain(outcome);
   });
+
+  it.each([
+    ["joins-during", "2026-11-09T00:00:00Z", "holds 1 person"],
+    ["joins-after", "2026-11-07T00:00:00Z", "joined"],
+  ])(
+    "lets an invite made before the Trial be accepted only within its cap (%s)",
+    async (slug, trialEndsAt, outcome) => {
+      const trial = await account(slug, null);
+      const pending = invite(trial, `${slug}-second@example.com`);
+      await Effect.runPromise(createInviteEffect(test.pool, pending));
+      await test.raw
+        .update(tenants)
+        .set({ trialEndsAt: new Date(trialEndsAt) })
+        .where(eq(tenants.id, trial.tenantId));
+
+      const accepted = await Effect.runPromise(
+        acceptInviteEffect(test.pool, {
+          tokenHash: pending.tokenHash,
+          now: NOW,
+          signedInUserId: undefined,
+          newLogin: { firstName: "Bo", lastName: "Chen", passwordHash: "hash" },
+        }).pipe(Effect.match({ onSuccess: () => "joined", onFailure: (failure) => String(failure.message) })),
+      );
+
+      expect(accepted).toContain(outcome);
+    },
+  );
 
   it("has no cap for an account with no plan", async () => {
     const free = await account("free", null);

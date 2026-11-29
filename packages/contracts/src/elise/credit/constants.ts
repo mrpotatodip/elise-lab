@@ -10,3 +10,9 @@ export const CREDIT_DEFAULT_PLAN_KEY = "runner";
 // honoured, so the real count may pass it.
 // -----
 export const CREDIT_LIFETIME_PLACES = 100;
+
+// -----
+// Where a Lifetime holder asks for a change or a refund: the public
+// address on the marketing site.
+// -----
+export const CREDIT_SUPPORT_EMAIL = "admin@eliselab.com";

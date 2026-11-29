@@ -1,6 +1,6 @@
 import { authUser, platformMasterPlans, tenantLifetimePurchases, tenantSubscriptions } from "@repo/db-elise/schema";
 import { eq, inArray } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { CREDIT_LIFETIME_PLACES, PlanDetailsSchema, PlanOffersSchema } from "@repo/contracts/elise";
 import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
@@ -252,6 +252,30 @@ describe("a paid Lifetime", () => {
     expect((await rowOf()).status).toBe("active");
   });
 
+  it("stays removed when a read taken before the refund is handled after it", async () => {
+    pay("pi_1");
+    await completed("pi_1");
+    stripe.holdNextPaymentRead(async () => {
+      pay("pi_1", { refunded: true });
+      await deliver("charge.refunded", { id: "ch_1", payment_intent: "pi_1" });
+    });
+    await completed("pi_1");
+    expect((await rowOf()).status).toBe("canceled");
+  });
+
+  it.each([
+    { others: CREDIT_LIFETIME_PLACES - 1, warnings: 0 },
+    { others: CREDIT_LIFETIME_PLACES, warnings: 1 },
+  ])("with $others other holders a new purchase logs $warnings over-limit warnings", async ({ others, warnings }) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await fillPlaces(others);
+    pay("pi_1");
+    await completed("pi_1");
+    await completed("pi_1");
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("over the limit"))).toHaveLength(warnings);
+    warn.mockRestore();
+  });
+
   it("stays when the second of two payments by one Account is refunded", async () => {
     pay("pi_1");
     pay("pi_2");
@@ -298,15 +322,27 @@ describe("a Lifetime over a Subscription", () => {
     expect([(await rowOf()).billingInterval, stripe.endedAtPeriodEnd]).toEqual(["lifetime", ["sub_late"]]);
   });
 
-  it("gives the Account back to the paid period of the old Subscription after a refund", async () => {
+  it("logs a Subscription Checkout paid after the Lifetime for a refund by hand", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    pay("pi_1");
+    await completed("pi_1");
+    subscription("sub_late", "active");
+    await deliver("checkout.session.completed", { id: "cs_2", mode: "subscription", subscription: "sub_late" });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("refund it by hand"), {
+      accountId,
+      subscriptionId: "sub_late",
+    });
+    warn.mockRestore();
+  });
+
+  it("gives the Account back to the paid period of the old Subscription as soon as it is refunded", async () => {
     subscription("sub_1", "active");
     await subscriptionChanged("sub_1");
     pay("pi_1");
     await completed("pi_1");
     pay("pi_1", { refunded: true });
     await deliver("charge.refunded", { id: "ch_1", payment_intent: "pi_1" });
-    await subscriptionChanged("sub_1");
     const row = await rowOf();
-    expect([row.billingInterval, row.cancelAtPeriodEnd]).toEqual(["month", true]);
+    expect([row.billingInterval, row.status, row.cancelAtPeriodEnd]).toEqual(["month", "active", true]);
   });
 });

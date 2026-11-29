@@ -155,10 +155,13 @@ export const RUNNER = {
   needs: "The computer also needs your own AI tool installed and signed in, because the scan runs on that login.",
 } as const;
 
-// The two plans the live plans table offers (Solo, $6 a month, 1 member; Business, key `runner`, $35 a month,
-// 20 members). Older plans stay in the table but are not offered, so they are not printed. Business is
-// printed ahead of migration 0121 (spec #545) and Solo ahead of its row being enabled (spec #453), and the
-// free trial ahead of migration 0122 and its engine deploy. Do not deploy until all three are live.
+// -----
+// The two plans the live plans table offers (Solo, $6 a month, 1 member;
+// Business, key `runner`, $35 a month, 20 members). Older plans stay in
+// the table but are not offered, so they are not printed. Business is
+// printed ahead of migration 0121 (spec #545) and Solo ahead of its row
+// being enabled (spec #453), and the free trial ahead of migration 0122
+// and its engine deploy. Do not deploy until all three are live.
 // -----
 // The yearly prices below must match the engine's plan rows (platform_master_plans: monthly and
 // yearly price). The per-month figures and the "months free" badge are worked out from them.
@@ -168,12 +171,18 @@ const PLAN_USD = {
   runner: { month: 35, year: 350 },
 } as const;
 
-// Lifetime (ADR 0020) is not on sale until a person finishes the checks in #548 and the plan rows hold a
-// Stripe lifetime price. All lifetime copy on the pricing section, What to know and the terms sits behind
+// -----
+// Lifetime (ADR 0020) is not on sale until a person finishes the checks
+// in #548 and the plan rows hold a Stripe lifetime price. All lifetime
+// copy on the pricing section, What to know and the terms sits behind
 // this, so the rest of the site can be deployed with it off.
+// -----
 export const LIFETIME_ON_SALE: boolean = false;
 
-// The one-time prices, and the hand-made Solo to Business upgrade (the difference).
+// -----
+// The one-time prices, and the hand-made Solo to Business upgrade (the
+// difference).
+// -----
 export const LIFETIME_USD = { solo: 149, business: 699, upgrade: 550 } as const;
 
 const usd = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
@@ -216,7 +225,10 @@ export const PRICING = {
   ],
 } as const;
 
-// Under the two plan cards. Null while lifetime is not on sale. No count of places left.
+// -----
+// Under the two plan cards. Null while lifetime is not on sale. No count
+// of places left.
+// -----
 export const LIFETIME_OFFERS = LIFETIME_ON_SALE
   ? {
       note: "Lifetime is one payment with no renewal, for as long as the product exists. It is limited to 100 accounts across both plans. It covers the plan's normal dashboard features, not AI usage, hosted scans or future paid add-ons. A full refund is available for 14 days.",

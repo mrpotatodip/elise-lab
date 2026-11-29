@@ -31,8 +31,8 @@ import {
 import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db-connection";
 import { Conflict, DbError, Forbidden, Invalid, NotFound, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
+import { TRIAL_PLAN_KEY } from "#/lib/trial-plan";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { BILLING_TRIAL_PLAN_KEY } from "#/modules/billing/constants";
 import { createPersonLogin } from "#/modules/person-logins";
 import {
   TEAM_ALREADY_MEMBER,
@@ -51,6 +51,7 @@ import {
   TEAM_ROLE_UNKNOWN,
   TEAM_TOO_MANY_INVITES,
   teamPlanFullMessage,
+  teamTrialFullMessage,
 } from "#/modules/team/constants";
 import type { AcceptInvite, NewInvite } from "#/modules/team/types";
 
@@ -66,6 +67,29 @@ const groupIdsBy = <K extends string>(rows: { key: K; groupId: string }[]): Map<
   for (const row of rows) byKey.set(row.key, [...(byKey.get(row.key) ?? []), row.groupId]);
   return byKey;
 };
+
+const subscribedPlanOf = (tx: Pick<AppDbType, "select">, tenantId: string) =>
+  tx
+    .select({ maxMembers: platformMasterPlans.maxMembers })
+    .from(tenantSubscriptions)
+    .innerJoin(platformMasterPlans, eq(platformMasterPlans.id, tenantSubscriptions.planId))
+    .where(eq(tenantSubscriptions.tenantId, tenantId))
+    .then(([plan]) => plan);
+
+const runningTrialPlanOf = (tx: Pick<AppDbType, "select">, tenantId: string, now: Date) =>
+  tx
+    .select({ maxMembers: platformMasterPlans.maxMembers })
+    .from(platformMasterPlans)
+    .innerJoin(tenants, and(eq(tenants.id, tenantId), gt(tenants.trialEndsAt, now)))
+    .where(eq(platformMasterPlans.key, TRIAL_PLAN_KEY))
+    .then(([plan]) => plan);
+
+const memberCountOf = (tx: Pick<AppDbType, "select">, tenantId: string) =>
+  tx
+    .select({ members: sql<number>`count(distinct ${partyRoles.partyId})::int` })
+    .from(partyRoles)
+    .where(eq(partyRoles.tenantId, tenantId))
+    .then(([row]) => row.members);
 
 // -----
 // The Roles an invite may give: the Tenant's
@@ -311,23 +335,10 @@ export const createInviteEffect = (
         // A running Trial holds what its Plan row holds, and an account
         // that already has more gets no seat from it.
         // -----
-        const [subscribed] = await tx
-          .select({ maxMembers: platformMasterPlans.maxMembers })
-          .from(tenantSubscriptions)
-          .innerJoin(platformMasterPlans, eq(platformMasterPlans.id, tenantSubscriptions.planId))
-          .where(eq(tenantSubscriptions.tenantId, invite.tenantId));
-        const [plan] = subscribed
-          ? [subscribed]
-          : await tx
-              .select({ maxMembers: platformMasterPlans.maxMembers })
-              .from(platformMasterPlans)
-              .innerJoin(tenants, and(eq(tenants.id, invite.tenantId), gt(tenants.trialEndsAt, invite.now)))
-              .where(eq(platformMasterPlans.key, BILLING_TRIAL_PLAN_KEY));
+        const plan =
+          (await subscribedPlanOf(tx, invite.tenantId)) ?? (await runningTrialPlanOf(tx, invite.tenantId, invite.now));
         if (plan) {
-          const [{ members }] = await tx
-            .select({ members: sql<number>`count(distinct ${partyRoles.partyId})::int` })
-            .from(partyRoles)
-            .where(eq(partyRoles.tenantId, invite.tenantId));
+          const members = await memberCountOf(tx, invite.tenantId);
           if (members + pending >= plan.maxMembers) {
             const [larger] = await tx
               .select({ label: platformMasterPlans.label, maxMembers: platformMasterPlans.maxMembers })
@@ -589,6 +600,12 @@ export const acceptInviteEffect = (
           .from(partyRoles)
           .where(and(eq(partyRoles.tenantId, invite.tenantId), eq(partyRoles.partyId, partyId)));
         if (held) return refuse(new Conflict({ message: TEAM_ALREADY_MEMBER }));
+        const trial = (await subscribedPlanOf(tx, invite.tenantId))
+          ? undefined
+          : await runningTrialPlanOf(tx, invite.tenantId, accept.now);
+        if (trial && (await memberCountOf(tx, invite.tenantId)) >= trial.maxMembers) {
+          return refuse(new Conflict({ message: teamTrialFullMessage(trial.maxMembers) }));
+        }
         await tx
           .insert(partyRoles)
           .values({ partyId, tenantId: invite.tenantId, roleId: invite.roleId, roleScope: "tenant" });

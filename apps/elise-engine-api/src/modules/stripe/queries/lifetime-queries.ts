@@ -2,7 +2,7 @@ import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import { platformMasterPlans, tenantLifetimePurchases, tenants, tenantSubscriptions } from "@repo/db-elise/schema";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
-import { toDbError, type DbError } from "#/lib/effect-query";
+import { ExternalError, toDbError, type DbError } from "#/lib/effect-query";
 import type { LifetimePayment, LifetimeStanding } from "#/modules/stripe/types";
 
 export const lifetimePlacesTakenEffect = (db: AppDbType, tenantId: string): Effect.Effect<number, DbError> =>
@@ -45,13 +45,20 @@ export const planExistsEffect = (db: AppDbType, planId: string): Effect.Effect<b
 export const recordLifetimePaymentEffect = (
   db: AppTxDbType,
   payment: LifetimePayment,
+  readRevoked: () => Promise<boolean>,
   now: Date,
-): Effect.Effect<LifetimeStanding, DbError> =>
+): Effect.Effect<LifetimeStanding, DbError | ExternalError> =>
   Effect.tryPromise({
     try: () =>
       db.transaction(async (tx) => {
-        const { paymentIntentId, tenantId, planId, stripeCustomerId, revoked } = payment;
-        await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).for("update");
+        const { paymentIntentId, tenantId, planId, stripeCustomerId } = payment;
+        await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).for("no key update");
+        const revoked = await readRevoked();
+        const [recorded] = await tx
+          .select({ id: tenantLifetimePurchases.paymentIntentId })
+          .from(tenantLifetimePurchases)
+          .where(eq(tenantLifetimePurchases.paymentIntentId, paymentIntentId));
+        const firstRecord = !recorded && !revoked;
         await tx
           .insert(tenantLifetimePurchases)
           .values({ paymentIntentId, tenantId, planId, revokedAt: revoked ? now : null })
@@ -78,7 +85,7 @@ export const recordLifetimePaymentEffect = (
             .where(
               and(eq(tenantSubscriptions.tenantId, tenantId), eq(tenantSubscriptions.billingInterval, "lifetime")),
             );
-          return { payments: 0 };
+          return { payments: 0, firstRecord };
         }
         const row = {
           planId: best.planId,
@@ -96,7 +103,7 @@ export const recordLifetimePaymentEffect = (
           .insert(tenantSubscriptions)
           .values({ tenantId, ...row })
           .onConflictDoUpdate({ target: tenantSubscriptions.tenantId, set: row });
-        return { payments: standing.length };
+        return { payments: standing.length, firstRecord };
       }),
-    catch: toDbError,
+    catch: (cause) => (cause instanceof ExternalError ? cause : toDbError(cause)),
   });

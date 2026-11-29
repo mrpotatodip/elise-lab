@@ -1,10 +1,18 @@
 import { Effect } from "effect";
 import { z } from "zod";
+import { CREDIT_LIFETIME_PLACES } from "@repo/contracts/elise";
 import type { AppTxDbType } from "#/lib/db-connection";
-import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import { ExternalError, toExternalError, type DbError } from "#/lib/effect-query";
 import { STRIPE_BLOCKING_DISPUTE_STATUSES } from "#/modules/stripe/constants";
-import { planExistsEffect, recordLifetimePaymentEffect, tenantExistsEffect } from "#/modules/stripe/queries";
-import type { RenewingSubscription, StripeGateway } from "#/modules/stripe/types";
+import {
+  lifetimePlacesTakenEffect,
+  planExistsEffect,
+  planOfPriceEffect,
+  recordLifetimePaymentEffect,
+  tenantExistsEffect,
+} from "#/modules/stripe/queries";
+import type { RenewingSubscription, StripeGateway, StripePayment } from "#/modules/stripe/types";
+import { writeSubscriptionEffect } from "./subscription-svc";
 
 export const stopRenewalEffect = (
   stripe: StripeGateway,
@@ -20,6 +28,32 @@ export const stopRenewalEffect = (
     catch: toExternalError,
   });
 
+const revokedOf = ({ refunded, disputeStatuses }: StripePayment) =>
+  refunded || disputeStatuses.some((status) => STRIPE_BLOCKING_DISPUTE_STATUSES.includes(status));
+
+const restorePaidSubscriptionEffect = (
+  db: AppTxDbType,
+  stripe: StripeGateway,
+  accountId: string,
+  customerId: string,
+  now: Date,
+): Effect.Effect<void, DbError | ExternalError> =>
+  Effect.gen(function* () {
+    const live = yield* Effect.tryPromise({
+      try: () => stripe.listSubscriptions(customerId),
+      catch: toExternalError,
+    });
+    const paid = live.filter(({ status }) => status === "active" || status === "trialing");
+    for (const { id } of paid) {
+      const subscription = yield* Effect.tryPromise({
+        try: () => stripe.retrieveSubscription(id),
+        catch: toExternalError,
+      });
+      const plan = subscription.priceId ? yield* planOfPriceEffect(db, subscription.priceId) : null;
+      if (plan) yield* writeSubscriptionEffect(db, accountId, subscription, plan, now);
+    }
+  });
+
 export const syncLifetimePaymentSvc = (
   db: AppTxDbType,
   stripe: StripeGateway,
@@ -27,10 +61,8 @@ export const syncLifetimePaymentSvc = (
   now: Date,
 ): Effect.Effect<{ handled: boolean }, DbError | ExternalError> =>
   Effect.gen(function* () {
-    const payment = yield* Effect.tryPromise({
-      try: () => stripe.retrievePayment(paymentIntentId),
-      catch: toExternalError,
-    });
+    const readPayment = () => stripe.retrievePayment(paymentIntentId);
+    const payment = yield* Effect.tryPromise({ try: readPayment, catch: toExternalError });
     const { lifetimePlanId, customerId } = payment;
     if (!lifetimePlanId || payment.status !== "succeeded") return { handled: false };
 
@@ -45,13 +77,21 @@ export const syncLifetimePaymentSvc = (
       return { handled: false };
     }
 
-    const revoked =
-      payment.refunded || payment.disputeStatuses.some((status) => STRIPE_BLOCKING_DISPUTE_STATUSES.includes(status));
-    const { payments } = yield* recordLifetimePaymentEffect(
+    const { payments, firstRecord } = yield* recordLifetimePaymentEffect(
       db,
-      { paymentIntentId, tenantId: accountId, planId: lifetimePlanId, stripeCustomerId: customerId, revoked },
+      { paymentIntentId, tenantId: accountId, planId: lifetimePlanId, stripeCustomerId: customerId },
+      () =>
+        readPayment().then(revokedOf, (cause) => {
+          throw new ExternalError({ cause });
+        }),
       now,
     );
+    if (firstRecord) {
+      const places = 1 + (yield* lifetimePlacesTakenEffect(db, accountId));
+      if (places > CREDIT_LIFETIME_PLACES) {
+        console.warn("Stripe lifetime purchases are over the limit", { places, accountId, paymentIntentId });
+      }
+    }
     if (payments > 1) {
       console.warn("Stripe lifetime paid more than once by one Account: refund the extra payment", {
         accountId,
@@ -64,6 +104,8 @@ export const syncLifetimePaymentSvc = (
         catch: toExternalError,
       });
       yield* Effect.forEach(live, (subscription) => stopRenewalEffect(stripe, subscription), { discard: true });
+    } else {
+      yield* restorePaidSubscriptionEffect(db, stripe, accountId, customerId, now);
     }
     return { handled: true };
   });

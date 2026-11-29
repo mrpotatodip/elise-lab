@@ -43,6 +43,7 @@ import {
 } from "../utils";
 import { ComparePlans } from "./compare-plans";
 import { LifetimeOffers } from "./lifetime-offers";
+import { PlanSupportLine } from "./plan-support-line";
 import { PriceLine } from "./price-line";
 
 function RedirectButton({
@@ -259,7 +260,11 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
               <PortalButton />
             ) : (
               <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-                {billing === "support" ? PLAN_SUPPORT_LINE : "Ask an account admin to change the plan."}
+                {billing === "support" ? (
+                  <PlanSupportLine lead={PLAN_SUPPORT_LINE} />
+                ) : (
+                  "Ask an account admin to change the plan."
+                )}
               </p>
             )
           }

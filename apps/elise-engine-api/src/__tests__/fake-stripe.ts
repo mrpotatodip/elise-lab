@@ -28,6 +28,11 @@ export const fakeStripe = () => {
   const payments = new Map<string, StripePayment>();
   const endedAtPeriodEnd: string[] = [];
   const canceled: string[] = [];
+  let afterPaymentRead: (() => Promise<void>) | null = null;
+
+  const holdNextPaymentRead = (during: () => Promise<void>) => {
+    afterPaymentRead = during;
+  };
 
   const patch = (subscriptionId: string, change: Partial<StripeSubscription>) => {
     const found = subscriptions.get(subscriptionId);
@@ -37,6 +42,7 @@ export const fakeStripe = () => {
   const reset = () => {
     subscriptions.clear();
     payments.clear();
+    afterPaymentRead = null;
     for (const list of [customers, checkouts, portals, changes, endedAtPeriodEnd, canceled]) list.length = 0;
   };
 
@@ -69,6 +75,9 @@ export const fakeStripe = () => {
     retrievePayment: async (paymentIntentId) => {
       const found = payments.get(paymentIntentId);
       if (!found) throw new Error(`no fake payment ${paymentIntentId}`);
+      const during = afterPaymentRead;
+      afterPaymentRead = null;
+      await during?.();
       return found;
     },
     listSubscriptions: async (customerId) =>
@@ -95,6 +104,7 @@ export const fakeStripe = () => {
     payments,
     endedAtPeriodEnd,
     canceled,
+    holdNextPaymentRead,
     reset,
   };
 };

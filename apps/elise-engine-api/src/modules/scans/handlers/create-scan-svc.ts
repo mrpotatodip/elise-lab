@@ -313,7 +313,7 @@ export const createScanSvc = (
     Effect.flatMap((queued) => startScanSvc(env, queued, (error) => abandonScanSvc(repo, queued, error, release))),
   );
 
-export const scanSpendEffect = (
+export const spendStartingTrialEffect = (
   db: Parameters<SubmitScanDeps["monthSpend"]>[0],
   deps: Pick<SubmitScanDeps, "monthSpend" | "startTrial">,
   accountId: string,
@@ -345,7 +345,7 @@ export const submitScanSvc = (
   actorUserId?: string,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
   tenant((db) =>
-    scanSpendEffect(db, deps, accountId, input.runner_id).pipe(
+    spendStartingTrialEffect(db, deps, accountId, input.runner_id).pipe(
       Effect.flatMap((spend) =>
         queueScanSvc(
           env,

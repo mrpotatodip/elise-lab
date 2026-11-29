@@ -32,7 +32,7 @@ export function GettingStartedAfterDemo() {
 
   if (!plan) return null;
   const step = demoNextStep({
-    hasPlan: demoCanScan(plan),
+    canScan: demoCanScan(plan),
     runners,
     canSetUpRunners: !!user && hasAccessPower(user.powers, "company:runners:create"),
   });

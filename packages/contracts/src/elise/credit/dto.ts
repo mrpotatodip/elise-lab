@@ -101,6 +101,9 @@ export type PlanDetails = z.infer<typeof PlanDetailsSchema>;
 // the plan in planKey ("runner" when left out); the Billing portal
 // manages the card, the invoices and the cancel. Both need the Power company:plan:manage. The Plan
 // only changes when Stripe's webhook says so, never on the return.
+//
+// A checkout with interval "lifetime" is one payment (ADR 0020). It is
+// refused when the places are sold out.
 // -----
 export const PlanSessionUrlSchema = z.object({ url: z.url() });
 
@@ -113,9 +116,6 @@ export type PlanSessionUrl = z.infer<typeof PlanSessionUrlSchema>;
 export type PlanCheckoutBody = z.infer<typeof PlanCheckoutBodySchema>;
 
 // -----
-// A checkout with interval "lifetime" is one payment (ADR 0020). It is
-// refused when the places are sold out.
-//
 // POST /usage/plan/change: move an Account with an active Stripe
 // Subscription to another plan. The answer names the plan asked for;
 // the Subscription itself only changes when Stripe's webhook says

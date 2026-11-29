@@ -6,10 +6,19 @@ import {
   type PlanSessionUrl,
   type RecurringBillingIntervalValue,
 } from "@repo/contracts/elise";
-import type { AppDbType } from "#/lib/db-connection";
+import type { AppDbType, PoolDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import type { TenantEffect } from "#/lib/tenant-effect";
+import {
+  PLAN_LIFETIME_HOLDER_MESSAGE,
+  PLAN_LIFETIME_SOLD_OUT_MESSAGE,
+  planNoLifetimePriceMessage,
+  planNoPriceMessage,
+  planNoYearlyPriceMessage,
+} from "#/modules/plan/constants";
 import { billingContextEffect, planByKeyEffect, seatsEffect } from "#/modules/plan/queries";
 import type { BillingContext, PlanByKey } from "#/modules/plan/types";
+import { lifetimePlacesTakenEffect } from "#/modules/stripe";
 import type { StripeGateway } from "#/modules/stripe/types";
 
 const planPageUrl = (dashboardUrl: string, query = ""): string =>
@@ -24,18 +33,19 @@ const offeredPlanEffect = (
     const plan = yield* planByKeyEffect(db, planKey);
     if (!plan || !plan.enabled)
       return yield* Effect.fail(new Invalid({ message: `The plan "${planKey}" is not offered` }));
-    const [priceId, missing] = {
-      month: [plan.priceId, `The ${plan.label} plan has no Stripe price yet`],
-      year: [plan.yearlyPriceId, `The ${plan.label} plan has no yearly price`],
-      lifetime: [plan.lifetimePriceId, `The ${plan.label} plan has no lifetime price`],
-    }[interval];
-    if (!priceId) return yield* Effect.fail(new Invalid({ message: missing ?? "" }));
+    const prices = {
+      month: [plan.priceId, planNoPriceMessage],
+      year: [plan.yearlyPriceId, planNoYearlyPriceMessage],
+      lifetime: [plan.lifetimePriceId, planNoLifetimePriceMessage],
+    } as const satisfies Record<BillingIntervalValue, readonly [string | null, (label: string) => string]>;
+    const [priceId, missing] = prices[interval];
+    if (!priceId) return yield* Effect.fail(new Invalid({ message: missing(plan.label) }));
     return { ...plan, priceId };
   });
 
 const noLifetimeEffect = (subscription: BillingContext["subscription"]): Effect.Effect<void, Conflict> =>
   subscription?.billingInterval === "lifetime" && subscription.status === "active"
-    ? Effect.fail(new Conflict({ message: "This account has a lifetime purchase. To change it, contact support." }))
+    ? Effect.fail(new Conflict({ message: PLAN_LIFETIME_HOLDER_MESSAGE }))
     : Effect.void;
 
 const seatCapEffect = (
@@ -82,9 +92,7 @@ export const startPlanCheckoutSvc = (
     }
     const target = yield* offeredPlanEffect(db, planKey, interval);
     if (lifetime && lifetimePlacesTaken >= CREDIT_LIFETIME_PLACES) {
-      return yield* Effect.fail(
-        new Conflict({ message: `Lifetime is sold out. It is limited to ${CREDIT_LIFETIME_PLACES}.` }),
-      );
+      return yield* Effect.fail(new Conflict({ message: PLAN_LIFETIME_SOLD_OUT_MESSAGE }));
     }
     yield* seatCapEffect(db, accountId, target, now);
     const { priceId } = target;
@@ -109,6 +117,24 @@ export const startPlanCheckoutSvc = (
         }),
       catch: toExternalError,
     });
+  });
+
+export const checkoutPlanSvc = (
+  tenant: TenantEffect,
+  owner: TenantEffect<PoolDbType>,
+  stripe: StripeGateway,
+  dashboardUrl: string,
+  accountId: string,
+  userId: string,
+  planKey: string,
+  interval: BillingIntervalValue,
+  now: Date,
+): Effect.Effect<PlanSessionUrl, DbError | Conflict | Invalid | ExternalError> =>
+  Effect.gen(function* () {
+    const taken = interval === "lifetime" ? yield* owner((db) => lifetimePlacesTakenEffect(db, accountId)) : 0;
+    return yield* tenant((db) =>
+      startPlanCheckoutSvc(db, stripe, dashboardUrl, accountId, userId, planKey, interval, taken, now),
+    );
   });
 
 export const changePlanSvc = (

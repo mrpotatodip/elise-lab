@@ -13,9 +13,12 @@ export const STRIPE_WEBHOOK_SUBSCRIPTION_EVENTS: readonly string[] = [
   "customer.subscription.updated",
   "customer.subscription.deleted",
 ];
-export const STRIPE_WEBHOOK_SESSION_EVENTS: readonly string[] = [
+export const STRIPE_WEBHOOK_PAID_CHECKOUT_EVENTS: readonly string[] = [
   "checkout.session.completed",
   "checkout.session.async_payment_succeeded",
+];
+export const STRIPE_WEBHOOK_SESSION_EVENTS: readonly string[] = [
+  ...STRIPE_WEBHOOK_PAID_CHECKOUT_EVENTS,
   "invoice.payment_failed",
 ];
 

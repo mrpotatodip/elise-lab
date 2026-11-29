@@ -2,10 +2,11 @@ import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
-import { PLAN_LIFETIME_CONDITIONS } from "../constants";
+import { PLAN_LIFETIME_CONDITIONS, PLAN_LIFETIME_REFUND_LINE } from "../constants";
 import { usePlanActions } from "../hooks";
 import type { PlanDetails, PlanOffer } from "../schemas";
 import { planLifetimeViews, planMemberCap, type PlanLifetimeView } from "../utils";
+import { PlanSupportLine } from "./plan-support-line";
 
 function BuyButton({ offer, blocked }: Pick<PlanLifetimeView, "offer" | "blocked">) {
   const { checkout } = usePlanActions();
@@ -51,6 +52,10 @@ export function LifetimeOffers({ data, offers, canManage }: LifetimeOffersProps)
             {condition}
           </li>
         ))}
+        <li className="flex max-w-copy gap-2 text-muted-foreground">
+          <Check className="mt-0.5 size-4 shrink-0" />
+          <PlanSupportLine lead={PLAN_LIFETIME_REFUND_LINE} />
+        </li>
       </ul>
       <div className="grid items-stretch gap-8 lg:grid-cols-2">
         {views.map(({ offer, price, blocked }) => (
