@@ -16,7 +16,7 @@ import { r2OverS3 } from "./r2-s3";
 it("seals the old rows and objects of every Account", async () => {
   const env = process.env;
   const url = env.LIVE_DATABASE_URL;
-  if (!url) throw new Error("run it through tools/seal-backfill.mjs");
+  if (!url || !env.SEAL_DRY) throw new Error("run it through tools/seal-backfill.mjs");
   const { db, connect, close } = createTenantDb(url);
   await connect();
   const reports = r2OverS3(
