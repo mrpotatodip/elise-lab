@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { findFileRatchetBreak } from "./check-ratchets.mjs";
 
 const RECENT_MS = 15_000;
 const MAX_LINES = 30;
@@ -131,6 +132,13 @@ for (const [app, list] of byApp) {
     .filter((line) => !HALF_DONE.test(line));
   if (lines.some((line) => /: error /.test(line))) report.push(lines.join("\n"));
 }
+for (const file of files) {
+  const checkout = file.match(/^(.*)\/apps\/[^/]+\//)?.[1];
+  if (!checkout || !fs.existsSync(file)) continue;
+  const broken = findFileRatchetBreak(checkout, path.relative(checkout, file));
+  if (broken) report.push(broken);
+}
+
 if (report.length) {
   const pending =
     input.tool_name === "Bash"

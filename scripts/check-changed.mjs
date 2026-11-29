@@ -97,6 +97,10 @@ const jsonc = (text) =>
 const LOCAL_ADDRESS = /localhost|127\.0\.0\.1|0\.0\.0\.0/;
 
 const failures = [...findContractCopies(), ...findRatchetBreaks(), ...findAdrProblems()];
+if (git(["config", "--bool", "core.bare"]) === "true")
+  failures.push(
+    "git config: core.bare is true, which is wrong in a checkout with files. Fix: git config core.bare false",
+  );
 
 // oxfmt: `--all` checks the whole tree; the hook checks only the staged files. A staged
 // file on the ignore list is no failure: oxfmt exits 2 with "Expected at least one target

@@ -103,9 +103,10 @@ pub fn reference_markdown() -> String {
     text
 }
 
-pub fn commands_json() -> Value {
+pub fn commands_json(only: Option<&Spec>) -> Value {
     let commands: Vec<Value> = COMMANDS
         .iter()
+        .filter(|spec| only.is_none_or(|wanted| wanted.name == spec.name))
         .map(|spec| {
             let flags: Vec<Value> = table::flags(spec)
                 .map(|flag| {

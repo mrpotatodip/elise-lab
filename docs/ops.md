@@ -39,3 +39,10 @@ Another admin does a 2FA reset from the Team list: ask for that first. Only when
 - A route: `pnpm -s --filter elise-engine-api live:get /repos <accountId>` runs the app in-process against the live database and refuses any method but GET.
 
 The production `SCAN_API_TOKEN` is not on this machine. The dashboard signs in as a person, and the local `.dev.vars` token is only a development value.
+
+## A Scan's file is listed but cannot be downloaded
+
+The bytes are gone from the R2 bucket while the `scan_files` row stays. A storage rule can do that without any trace in this repo (`clean-start-expire` deleted everything under `accounts/` after 1 day, removed 2026-11-29, #532).
+
+- Check, from `apps/elise-engine-api`: `pnpm exec wrangler r2 bucket lifecycle list repo-scan-reports`.
+- Expected: one rule only, the default that aborts incomplete multipart uploads after 7 days. Any other rule, above all an expiry, is a fault: tell the owner. Removing it changes live storage, so ask first.

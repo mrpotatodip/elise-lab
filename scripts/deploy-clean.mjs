@@ -37,6 +37,11 @@ const git = (...gitArgs) => {
   return result.stdout.trim();
 };
 
+if (spawnSync("git", ["config", "--bool", "core.bare"], { encoding: "utf8" }).stdout.trim() === "true") {
+  console.error("deploy-clean: this checkout has core.bare=true, which is wrong here. Fix: git config core.bare false");
+  process.exit(2);
+}
+
 const sha = git("rev-parse", "--verify", `${ref}^{commit}`);
 const root = git("rev-parse", "--show-toplevel");
 const dir = mkdtempSync(join(tmpdir(), "elise-deploy-"));

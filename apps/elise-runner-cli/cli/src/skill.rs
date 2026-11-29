@@ -8,7 +8,7 @@ const DESCRIPTION: &str = "Use the Elise CLI (`elise`) to pair a computer as a R
 pub fn text() -> String {
     let mut text = format!("---\nname: elise\ndescription: {DESCRIPTION}\n---\n\n# The Elise CLI\n\n");
     text.push_str(
-        "`elise` is the command-line program of EliseLAB. It acts as a Runner: it claims Scans from Elise and runs them on this computer with the person's own Claude. This file is generated from the program's own command table. Run `elise commands --json` for the same facts as one JSON object, and `elise <command> --help` for a full page.\n\n",
+        "`elise` is the command-line program of EliseLAB. It acts as a Runner: it claims Scans from Elise and runs them on this computer with the person's own Claude. This file is generated from the program's own command table. Run `elise commands <name> --json` for one command as a JSON object (`elise commands --json` for all of them), and `elise <command> --help` for a full page.\n\n",
     );
     text.push_str("## Rules for an agent\n\n");
     text.push_str("- Add `--json` to a command. It prints one JSON object on standard output with `schemaVersion`, `ok` and `exitCode`; prose goes to standard error. `run --json` prints one object per line (`finding` events arrive per Phase, just before `phase_finished`, not live); if `run` ends without a Scan it prints one failure object.\n");
@@ -59,7 +59,7 @@ pub fn snippet() -> String {
     "\
 ## Elise CLI
 
-Use the `elise` command to run and check Elise Scans. Run `elise commands --json` once to learn every command, flag, exit code and JSON shape.
+Use the `elise` command to run and check Elise Scans. Run `elise commands` for the list, then `elise commands <name> --json` for one command (`elise commands --json` prints all, which is long).
 Add `--json` to a command and read the exit code. Never answer a prompt: use `--yes` and `--no-input`.
 Never print a token. Run `elise skill install` to refresh the full skill file."
         .to_string()
