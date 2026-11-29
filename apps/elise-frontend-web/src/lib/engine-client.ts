@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { tryCatch } from "#/lib/try-catch";
 
 // -----
 // Server-only. The engine has no CORS, so the browser never calls it:
@@ -37,16 +38,39 @@ const EXTERNAL_SERVICE_CODE = "EXTERNAL_SERVICE_ERROR";
 const EXTERNAL_SERVICE_MESSAGE =
   "An outside service did not answer. Try again, and contact support if it keeps failing.";
 
-export type EngineAuth = { token?: string; accountId?: string };
+export const ENGINE_TIMEOUT_MS = 45_000;
+export const ENGINE_UPLOAD_TIMEOUT_MS = 120_000;
 
-export async function engineFetch(path: string, init: RequestInit = {}, auth: EngineAuth = {}) {
-  const headers = new Headers(init.headers);
+const READ_TIMEOUT_MESSAGE = "Elise did not answer in time. Try again.";
+const WRITE_TIMEOUT_MESSAGE =
+  "Elise did not answer in time. Your change may still have happened. Reload the page before you try again.";
+
+export type EngineAuth = { token?: string; accountId?: string };
+export type EngineInit = RequestInit & { timeoutMs?: number };
+
+async function fetchWithBody(url: string, init: RequestInit) {
+  const res = await fetch(url, init);
+  return res.body ? new Response(await res.arrayBuffer(), res) : res;
+}
+
+export async function engineFetch(path: string, init: EngineInit = {}, auth: EngineAuth = {}) {
+  const { timeoutMs = ENGINE_TIMEOUT_MS, ...request } = init;
+  const method = request.method ?? "GET";
+  const headers = new Headers(request.headers);
   if (auth.token) headers.set("Authorization", `Bearer ${auth.token}`);
   if (auth.accountId) headers.set("x-account-id", auth.accountId);
 
-  const res = await fetch(`${env.ELISE_ENGINE_URL}${path}`, { ...init, headers });
+  const signal = AbortSignal.timeout(timeoutMs);
+  const { data: res, error } = await tryCatch(
+    fetchWithBody(`${env.ELISE_ENGINE_URL}${path}`, { ...request, headers, signal }),
+  );
+  if (error) {
+    if (!signal.aborted) throw error;
+    console.error(`engine: ${method} ${path.split("?")[0]} did not answer within ${timeoutMs / 1000} s`);
+    throw new EngineError(method === "GET" ? READ_TIMEOUT_MESSAGE : WRITE_TIMEOUT_MESSAGE, 504);
+  }
   if (!res.ok) {
-    console.error(`engine: ${init.method ?? "GET"} ${path} answered ${res.status}`);
+    console.error(`engine: ${method} ${path} answered ${res.status}`);
     const body = ErrorBodySchema.safeParse(await res.json().catch(() => null));
     const code = body.success ? body.data.code : undefined;
     const message =
@@ -69,7 +93,7 @@ type Parser<T> = Pick<z.ZodType<T>, "parse">;
 export async function engineJson<T>(
   schema: Parser<T>,
   path: string,
-  init: RequestInit = {},
+  init: EngineInit = {},
   auth: EngineAuth = {},
 ): Promise<T> {
   const res = await engineFetch(path, init, auth);

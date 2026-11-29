@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScanListSchema } from "@repo/contracts/elise";
-import { EngineError, engineFetch, engineJson } from "#/lib/engine-client";
+import { ENGINE_UPLOAD_TIMEOUT_MS, EngineError, engineFetch, engineJson } from "#/lib/engine-client";
 
 const answer = (body: string, status = 200) =>
   vi.stubGlobal(
@@ -8,7 +8,29 @@ const answer = (body: string, status = 200) =>
     vi.fn(async () => new Response(body, { status })),
   );
 
-afterEach(() => vi.unstubAllGlobals());
+const timeLimit = () => {
+  const limit = new AbortController();
+  const asked = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+  const runOut = () => {
+    const reason = new DOMException("The operation timed out.", "TimeoutError");
+    limit.abort(reason);
+    return reason;
+  };
+  return { asked, signal: limit.signal, runOut };
+};
+
+const neverAnswers = (runOut: () => DOMException) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw runOut();
+    }),
+  );
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("engineFetch", () => {
   it("sends the session token and account id", async () => {
@@ -41,6 +63,51 @@ describe("engineFetch", () => {
   it("reads a Better Auth error body", async () => {
     answer(JSON.stringify({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }), 401);
     await expect(engineFetch("/auth/sign-in/email")).rejects.toBeInstanceOf(EngineError);
+  });
+});
+
+describe("the time limit on a call", () => {
+  it.each([
+    ["45 s by default", {}, 45_000],
+    ["the caller's own", { timeoutMs: ENGINE_UPLOAD_TIMEOUT_MS }, 120_000],
+  ])("is %s", async (_name, init, expected) => {
+    const { asked, signal } = timeLimit();
+    answer(JSON.stringify({ data: null, error: null }));
+    await engineFetch("/scans", init);
+    expect(asked).toHaveBeenCalledWith(expected);
+    expect(vi.mocked(fetch).mock.calls[0]![1]?.signal).toBe(signal);
+  });
+
+  it.each([
+    ["GET", "Try again."],
+    ["POST", "may still have happened. Reload the page before you try again."],
+    ["DELETE", "may still have happened. Reload the page before you try again."],
+  ])("fails a %s that runs out with a 504 that says what to do", async (method, advice) => {
+    const { runOut } = timeLimit();
+    neverAnswers(runOut);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failure = engineFetch("/scans", { method });
+    await expect(failure).rejects.toBeInstanceOf(EngineError);
+    await expect(failure).rejects.toMatchObject({ status: 504, message: expect.stringContaining(advice) });
+  });
+
+  it.each([200, 500])("covers reading the body of a %i answer", async (status) => {
+    const { runOut } = timeLimit();
+    const body = new ReadableStream({ pull: (stream) => stream.error(runOut()) });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body, { status })),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(engineFetch("/scans")).rejects.toMatchObject({ name: "EngineError", status: 504 });
+  });
+
+  it("logs the method and the path without its query", async () => {
+    const { runOut } = timeLimit();
+    neverAnswers(runOut);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(engineFetch("/auth/verify-email?token=secret")).rejects.toThrow(EngineError);
+    expect(log).toHaveBeenCalledWith("engine: GET /auth/verify-email did not answer within 45 s");
   });
 });
 

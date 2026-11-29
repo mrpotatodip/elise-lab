@@ -15,7 +15,7 @@ import {
   SignUpInputSchema,
   VerifyEmailSchema,
 } from "../schemas";
-import { clearSessionToken, findSession, saveSessionToken } from "../server/session";
+import { clearSessionToken, findSession, readSessionToken, saveSessionToken } from "../server/session";
 
 export const fetchSession = createServerFn({ method: "GET" }).handler(async () => (await findSession())?.user ?? null);
 
@@ -106,8 +106,8 @@ export const resetPassword = createServerFn({ method: "POST" })
   });
 
 export const signOut = createServerFn({ method: "POST" }).handler(async () => {
-  const session = await findSession();
-  if (session) await engineFetch("/auth/sign-out", { method: "POST" }, { token: session.token }).catch(() => undefined);
+  const token = readSessionToken();
+  if (token) await engineFetch("/auth/sign-out", { method: "POST" }, { token }).catch(() => undefined);
   clearSessionToken();
   deleteCookie(SIGNED_OUT_COOKIE, { path: "/" });
 });

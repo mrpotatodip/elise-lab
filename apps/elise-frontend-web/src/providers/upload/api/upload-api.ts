@@ -10,7 +10,7 @@ import {
   UploadArchiveRemovedSchema,
   UploadArchiveSchema,
 } from "#/providers/upload/schemas";
-import { engineJson, jsonPost } from "#/lib/engine-client";
+import { ENGINE_UPLOAD_TIMEOUT_MS, engineJson, jsonPost } from "#/lib/engine-client";
 import { engineAuth } from "#/modules/auth/server/session";
 
 // -----
@@ -54,7 +54,12 @@ export const uploadArchive = createServerFn({ method: "POST" })
     engineJson(
       UploadArchiveSchema,
       `/repos/${data.repoId}/archives?label=${encodeURIComponent(data.label)}`,
-      { method: "POST", headers: { "Content-Type": "application/zip" }, body: data.file },
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/zip" },
+        body: data.file,
+        timeoutMs: ENGINE_UPLOAD_TIMEOUT_MS,
+      },
       await engineAuth(),
     ),
   );
