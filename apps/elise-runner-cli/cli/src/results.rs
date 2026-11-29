@@ -8,6 +8,7 @@ use crate::Exit;
 use elise_runner_core::cli_repos;
 use elise_runner_core::cli_results::{self, Filter, FindingRow, ScanDetail, SeverityCounts, Summary};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
+use elise_runner_core::scan_start;
 use serde_json::{json, Value};
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
@@ -222,6 +223,13 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         Vec::new()
     };
     cli_results::sort_worst_first(&mut findings);
+    let partial = match detail.status.as_str() {
+        "succeeded" => match scan_start::partial_reason(&client, &detail.scan_id).await {
+            Ok(reason) => reason,
+            Err(why) => return access::denied(json, why),
+        },
+        _ => None,
+    };
     let verdict = match (&detail.commit_sha, detail.status.as_str()) {
         (Some(commit), "succeeded") => match cli_results::verdict(&client, &detail.repo_id, commit).await {
             Ok(verdict) => Some(verdict),
@@ -254,6 +262,8 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
                 "costUsd": detail.usage.as_ref().map(|usage| usage.cost_usd),
                 "runner": detail.runner.as_ref().map(|runner| runner.name.clone()),
                 "error": detail.error,
+                "partial": partial.is_some(),
+                "partialReason": partial,
             },
             "summary": summary.as_ref().map(|(shown, _)| shown.clone()),
             "verdict": verdict,
@@ -280,6 +290,9 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         line.push_str(&format!("  Commit: {}", short(commit)));
     }
     println!("{line}");
+    if let Some(reason) = partial {
+        println!("{}", scan_start::partial_line(reason));
+    }
     if let Some(error) = &detail.error {
         println!("Error: {error}");
     }

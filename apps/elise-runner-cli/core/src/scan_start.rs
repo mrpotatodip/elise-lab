@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 
 pub const DEFAULT_PROFILE: &str = "standard";
 const PROFILES: [(&str, &str); 3] = [("quick", "focused"), ("standard", "balanced"), ("deep", "exhaustive")];
-const PARTIAL_LINES: [&str; 2] = ["PARTIAL: money ran out;", "PARTIAL: a phase ran out of time;"];
+const PARTIAL_LINES: [(&str, &str); 2] = [("PARTIAL: money ran out;", "money"), ("PARTIAL: a phase ran out of time;", "time")];
 
 pub fn profile_of(text: &str) -> Option<&'static str> {
     let text = text.trim().to_ascii_lowercase();
@@ -175,13 +175,23 @@ pub async fn progress(client: &EngineClient<'_>, scan_id: &str) -> Result<Progre
 }
 
 pub async fn is_partial(client: &EngineClient<'_>, scan_id: &str) -> Result<bool, Denied> {
+    partial_reason(client, scan_id).await.map(|reason| reason.is_some())
+}
+
+pub async fn partial_reason(client: &EngineClient<'_>, scan_id: &str) -> Result<Option<&'static str>, Denied> {
     match client.get_bytes(&format!("/scans/{scan_id}/files/REPORT.md"), &[]).await {
         Ok(bytes) => {
-            Ok(String::from_utf8_lossy(&bytes).lines().next().is_some_and(|first| PARTIAL_LINES.iter().any(|line| first.starts_with(line))))
+            let report = String::from_utf8_lossy(&bytes);
+            let first = report.lines().next().unwrap_or_default();
+            Ok(PARTIAL_LINES.iter().find(|(line, _)| first.starts_with(line)).map(|(_, reason)| *reason))
         }
-        Err(Denied::NotFound(_)) => Ok(false),
+        Err(Denied::NotFound(_)) => Ok(None),
         Err(why) => Err(why),
     }
+}
+
+pub fn partial_line(reason: &str) -> String {
+    format!("Partial Scan: {reason} ran out before it covered everything. `elise report <scan-id> --full` says what was left out.")
 }
 
 #[cfg(test)]
