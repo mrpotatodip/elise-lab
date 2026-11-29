@@ -23,7 +23,8 @@ const databaseUrl = () => {
 };
 
 const out = path.join(os.tmpdir(), `live-get-${process.pid}.json`);
-const run = spawnSync("pnpm", ["exec", "vitest", "run", "-c", "vitest.live.config.ts", "--reporter=dot"], {
+const only = "tools/live-get.live.ts";
+const run = spawnSync("pnpm", ["exec", "vitest", "run", only, "-c", "vitest.live.config.ts", "--reporter=dot"], {
   cwd: appDir,
   encoding: "utf8",
   env: {

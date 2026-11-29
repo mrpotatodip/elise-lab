@@ -36,7 +36,7 @@ Another admin does a 2FA reset from the Team list: ask for that first. Only when
 ## Reading live data without a token
 
 - SQL: `pnpm -s --filter @repo/db-elise db:query "select ..."`.
-- A route: `pnpm -s --filter elise-engine-api live:get /repos <accountId>` runs the app in-process against the live database and refuses any method but GET.
+- A route: `pnpm -s --filter elise-engine-api live:get /repos <accountId>` runs the app in-process against the live database and refuses any method but GET. Sealed text reads as "cannot be read": the tool never uses the real master key.
 
 The production `SCAN_API_TOKEN` is not on this machine. The dashboard signs in as a person, and the local `.dev.vars` token is only a development value.
 
