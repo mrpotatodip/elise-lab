@@ -341,6 +341,7 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
         None => None,
     };
     let scan_id;
+    let mut scanned = None;
     let mut found = match scan {
         Some(text) => {
             let detail = match detail_of(&client, text, target.as_ref().map(|target| &target.repo), json).await {
@@ -356,8 +357,11 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
         None => {
             scan_id = None;
             let filter = Filter { repo: target.as_ref().map(|target| target.repo.url.clone()), ..filter };
-            match cli_results::findings_of_branches(&client, &filter).await {
-                Ok(found) => found,
+            match cli_results::branch_findings(&client, &filter).await {
+                Ok(listed) => {
+                    scanned = listed.scanned;
+                    listed.findings
+                }
                 Err(why) => return access::denied(json, why),
             }
         }
@@ -365,10 +369,17 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
     cli_results::sort_worst_first(&mut found);
     if json {
         let listed: Vec<Value> = found.iter().map(finding_json).collect();
-        return json::emit(Exit::Ok, json!({ "scanId": scan_id, "findings": listed }), None);
+        return json::emit(Exit::Ok, json!({ "scanId": scan_id, "scanned": scanned, "findings": listed }), None);
     }
     if found.is_empty() {
-        println!("{NO_FINDINGS}");
+        if scanned == Some(false) {
+            let whose = target.as_ref().map_or("no repo has".to_string(), |target| format!("{} has no", target.repo.url));
+            let none = if target.is_some() { "successful Scan" } else { "a successful Scan" };
+            println!("No Scan to read: {whose} {none} of its default branch.");
+            println!("`elise scans` lists the Scans, `elise findings --scan <id>` reads one, and `elise scan <repo>` starts one.");
+        } else {
+            println!("{NO_FINDINGS}");
+        }
         return Exit::Ok;
     }
     print_findings(&found, scan_id.is_none());
