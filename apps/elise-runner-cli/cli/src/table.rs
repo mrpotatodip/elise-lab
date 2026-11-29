@@ -612,9 +612,9 @@ pub const COMMANDS: &[Spec] = &[
     Spec {
         name: "findings",
         group: "Results",
-        summary: "List findings, for one Scan or for the latest Scan of each repo.",
+        summary: "List findings, for one Scan or for each repo's default branch.",
         usage: "elise findings [--scan <id>] [--repo <repo>] [--severity <level>] [--status <status>] [--json]",
-        about: "With --scan, every finding of that Scan (an old Scan that kept none in the database shows them through its findings.json). Without it, the open findings of each repo's latest Scan of its default branch, as the dashboard Findings page counts them. Worst first. A finding with no severity needs a person to check by hand.",
+        about: "With --scan, every finding of that Scan (an old Scan that kept none in the database shows them through its findings.json). Without it, the findings of each repo's default branch, merged from all its Scans, one for each problem, with any decision on it. Worst first. A finding with no severity needs a person to check by hand.",
         flags: &[
             Flag {
                 name: "--scan",

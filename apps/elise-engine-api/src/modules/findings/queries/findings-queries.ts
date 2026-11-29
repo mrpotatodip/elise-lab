@@ -20,6 +20,7 @@ import {
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
+import { branchFindingRowIds, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { repoIdentityOf, sameRepoIdentity } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
@@ -30,15 +31,6 @@ import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
 // -----
 const severityRank = sql`case ${scanFindings.severity}
   when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'informational' then 4 else 5 end`;
-
-// -----
-// Without a scanId, a repo's findings are those of
-// its newest successful scan of the default branch, so an old scan's
-// findings never mix with a newer one's. A Removed Repo has none,
-// and the Demo Repo's show only when a Repo is named.
-// -----
-const latestScanIds = (tenantId: string, withDemo: boolean) =>
-  sql`(select distinct on (repo_id) id from scans where tenant_id = ${tenantId} and status = 'succeeded' and ref is null and (${withDemo} or not is_demo) and repo_id in (select id from scan_repos where tenant_id = ${tenantId} and removed_at is null) order by repo_id, created_at desc)`;
 
 export type DecidedBy = { firstName: string; lastName: string } | null;
 
@@ -66,6 +58,24 @@ export const listFindingsEffect = (
   query: FindingsQuery,
   unsealer: Unsealer = PLAIN_ONLY,
 ): Effect.Effect<Finding[], DbError> =>
+  // -----
+  // Without a scanId, these are the merged findings of each
+  // Repo's default Branch (ADR 0004), the list its Branch page
+  // shows. A Removed Repo has none, and the Demo Repo's show
+  // only when a Repo is named.
+  // -----
+  Effect.flatMap(
+    query.scanId ? Effect.succeed([]) : defaultBranchIdsEffect(db, tenantId, query.repo !== undefined),
+    (branchIds) => listRows(db, tenantId, query, unsealer, branchIds),
+  );
+
+const listRows = (
+  db: AppDbType,
+  tenantId: string,
+  query: FindingsQuery,
+  unsealer: Unsealer,
+  branchIds: readonly string[],
+): Effect.Effect<Finding[], DbError> =>
   Effect.tryPromise({
     try: async () => {
       const rows = await db
@@ -86,7 +96,7 @@ export const listFindingsEffect = (
             eq(scanFindings.tenantId, tenantId),
             query.scanId
               ? eq(scanFindings.scanId, query.scanId)
-              : inArray(scanFindings.scanId, latestScanIds(tenantId, query.repo !== undefined)),
+              : inArray(scanFindings.id, branchFindingRowIds(db, tenantId, branchIds)),
             query.repo
               ? inArray(
                   scans.repoId,
