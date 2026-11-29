@@ -26,7 +26,11 @@ import { holdOf, type HoldCredit, type ReleaseCredit } from "#/modules/credit";
 import { budgetUsdOf, reservedUsdOf, type MonthSpend } from "#/modules/usage";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
-import { SCANS_RUNNER_ONLY_MESSAGE, SCANS_SCOPE_RUNNER_ONLY_MESSAGE } from "#/modules/scans/constants";
+import {
+  SCANS_NO_CLOUD_MESSAGE,
+  SCANS_RUNNER_ONLY_MESSAGE,
+  SCANS_SCOPE_RUNNER_ONLY_MESSAGE,
+} from "#/modules/scans/constants";
 import type { Bindings } from "#/types/variables";
 
 export const ARCHIVE_NOT_LINKED = "archive_id: this Scan cannot read a zip";
@@ -344,22 +348,25 @@ export const submitScanSvc = (
   input: CreateScanBody,
   actorUserId?: string,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
-  tenant((db) =>
-    spendStartingTrialEffect(db, deps, accountId, input.runner_id).pipe(
-      Effect.flatMap((spend) =>
-        queueScanSvc(
-          env,
-          deps.scanRepo(env, db),
-          accountId,
-          input,
-          spend,
-          (scanId, holdUsd) => deps.holdCredit(db, accountId, scanId, holdUsd),
-          (runnerId) => deps.connectedRunnerSources(db, accountId, runnerId),
-          (link) => deps.linkArchive(db, accountId, link),
-          actorUserId,
+  (input.runner_id === undefined && !deps.cloudScansOffered
+    ? Effect.fail(new Invalid({ message: SCANS_NO_CLOUD_MESSAGE }))
+    : tenant((db) =>
+        spendStartingTrialEffect(db, deps, accountId, input.runner_id).pipe(
+          Effect.flatMap((spend) =>
+            queueScanSvc(
+              env,
+              deps.scanRepo(env, db),
+              accountId,
+              input,
+              spend,
+              (scanId, holdUsd) => deps.holdCredit(db, accountId, scanId, holdUsd),
+              (runnerId) => deps.connectedRunnerSources(db, accountId, runnerId),
+              (link) => deps.linkArchive(db, accountId, link),
+              actorUserId,
+            ),
+          ),
         ),
-      ),
-    ),
+      )
   ).pipe(
     Effect.flatMap((queued) =>
       startScanSvc(env, queued, (error) =>

@@ -66,6 +66,7 @@ export type Bindings = {
 // test can answer them without a database.
 // -----
 export type AppDeps = {
+  cloudScansOffered: boolean;
   scanRepo: (env: Bindings, db: TenantDbType) => ScanRepo;
   monthSpend: (db: TenantDbType, accountId: string) => Effect.Effect<MonthSpend, DbError>;
   startTrial: (db: TenantDbType, accountId: string) => Effect.Effect<PlanState | null, DbError>;

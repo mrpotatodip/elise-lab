@@ -31,6 +31,7 @@ const sessionUserId = async (c: Context<AppEnv>): Promise<string | undefined> =>
 };
 
 export const realAppDeps: AppDeps = {
+  cloudScansOffered: false,
   scanRepo: (env, db) => tenantScanRepo(db, env.DATA_MASTER_KEY),
   monthSpend: (db, accountId) => monthSpendEffect(db, accountId, monthStartOf(new Date())),
   startTrial: (db, accountId) => startTrialEffect(db, accountId, new Date()),

@@ -189,6 +189,28 @@ describe("POST /scans: the free Trial", () => {
   });
 });
 
+describe("POST /scans: cloud Scans are not offered", () => {
+  it("refuses a Scan with no Runner, even from an Account with its own key", async () => {
+    const closed = buildApp(
+      testDeps({
+        cloudScansOffered: false,
+        scanRepo: () => memoryScanRepo().repo,
+        monthSpend: () => Effect.succeed({ ...NO_SPEND, ownKey: true }),
+      }),
+    ).app;
+    const { env, createdFull } = fakeBindings();
+    const res = await closed.fetch(
+      new Request("http://localhost/scans", { method: "POST", headers, body: JSON.stringify({ repo: REPO }) }),
+      env,
+      testExecutionContext,
+    );
+
+    expect(res.status).toBe(400);
+    expect(ErrorBodySchema.parse(await res.json()).error.message).toContain("cloud Scans are not offered");
+    expect(createdFull).toHaveLength(0);
+  });
+});
+
 describe("POST /scans: a full Scan on the platform's key needs a Plan", () => {
   it("refuses an Account with no Plan and no key of its own with NO_ACTIVE_PLAN", async () => {
     const { env, createdFull } = fakeBindings();
