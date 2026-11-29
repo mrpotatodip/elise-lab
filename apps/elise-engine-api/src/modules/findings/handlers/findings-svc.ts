@@ -3,7 +3,12 @@ import type { FindingList, FindingsQuery, FindingTriage, FindingTriageBody } fro
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, NotFound, type DbError, type ExternalError } from "#/lib/effect-query";
 import { sealerEffect, unsealerEffect } from "#/modules/sealed-data";
-import { findingRepoIdEffect, listFindingsEffect, setTriageEffect } from "#/modules/findings/queries";
+import {
+  defaultBranchScannedEffect,
+  findingRepoIdEffect,
+  listFindingsEffect,
+  setTriageEffect,
+} from "#/modules/findings/queries";
 
 // -----
 // One more row than asked tells whether another
@@ -20,7 +25,10 @@ export const listFindingsSvc = (
     const rows = yield* listFindingsEffect(db, accountId, query, unsealer);
     const hasMore = rows.length > query.limit;
     const offset = query.cursor ? Number(query.cursor) : 0;
-    return { findings: rows.slice(0, query.limit), nextCursor: hasMore ? String(offset + query.limit) : null };
+    const page = { findings: rows.slice(0, query.limit), nextCursor: hasMore ? String(offset + query.limit) : null };
+    if (query.scanId) return page;
+    const scanned = rows.length > 0 || (yield* defaultBranchScannedEffect(db, accountId, query.repo));
+    return { ...page, scanned };
   });
 
 // -----

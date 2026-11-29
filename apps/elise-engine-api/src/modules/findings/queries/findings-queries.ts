@@ -20,7 +20,7 @@ import {
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { branchFindingRowIds, defaultBranchIdsEffect } from "#/modules/repos/queries";
+import { branchFindingRowIds, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { repoIdentityOf, sameRepoIdentity } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
@@ -69,6 +69,26 @@ export const listFindingsEffect = (
     (branchIds) => listRows(db, tenantId, query, unsealer, branchIds),
   );
 
+const reposNamed = (db: AppDbType, tenantId: string, repo: string | undefined) =>
+  repo
+    ? inArray(
+        scans.repoId,
+        db
+          .select({ id: scanRepos.id })
+          .from(scanRepos)
+          .where(sameRepoIdentity(tenantId, repoIdentityOf(repo))),
+      )
+    : undefined;
+
+export const defaultBranchScannedEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repo: string | undefined,
+): Effect.Effect<boolean, DbError> =>
+  Effect.flatMap(defaultBranchIdsEffect(db, tenantId, repo !== undefined), (branchIds) =>
+    branchHasScanEffect(db, tenantId, branchIds, reposNamed(db, tenantId, repo)),
+  );
+
 const listRows = (
   db: AppDbType,
   tenantId: string,
@@ -97,15 +117,7 @@ const listRows = (
             query.scanId
               ? eq(scanFindings.scanId, query.scanId)
               : inArray(scanFindings.id, branchFindingRowIds(db, tenantId, branchIds)),
-            query.repo
-              ? inArray(
-                  scans.repoId,
-                  db
-                    .select({ id: scanRepos.id })
-                    .from(scanRepos)
-                    .where(sameRepoIdentity(tenantId, repoIdentityOf(query.repo))),
-                )
-              : undefined,
+            reposNamed(db, tenantId, query.repo),
             query.severity ? eq(scanFindings.severity, query.severity) : undefined,
             query.status ? eq(scanFindings.status, query.status) : undefined,
             triageFilter(query.triage),

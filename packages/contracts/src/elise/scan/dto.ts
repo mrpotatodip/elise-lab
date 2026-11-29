@@ -305,6 +305,7 @@ export const FindingSchema = z.object({
 export const FindingListSchema = z.object({
   findings: z.array(FindingSchema),
   nextCursor: z.string().nullable(),
+  scanned: z.boolean().optional(),
 });
 
 export const FindingsQuerySchema = z.object({

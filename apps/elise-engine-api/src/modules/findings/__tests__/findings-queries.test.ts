@@ -130,6 +130,17 @@ describe("listFindingsEffect", () => {
     ).toEqual(["F-003"]);
   });
 
+  it.each([
+    ["filtered to nothing", { severity: "informational" as const }, true],
+    ["for a repo with no scan", { repo: "https://github.com/octocat/never-scanned" }, false],
+    ["for one scan", { scanId: "nope" }, undefined],
+  ])("says whether there was a scan to read when %s", async (_name, overrides, scanned) => {
+    const page = await Effect.runPromise(listFindingsSvc(test.http, tenantId, query(overrides), undefined));
+
+    expect(page.findings).toEqual([]);
+    expect(page.scanned).toBe(scanned);
+  });
+
   it("returns one extra row so the service can tell there is another page", async () => {
     const page = await Effect.runPromise(listFindingsSvc(test.http, tenantId, query({ limit: 2 }), undefined));
     const next = await Effect.runPromise(

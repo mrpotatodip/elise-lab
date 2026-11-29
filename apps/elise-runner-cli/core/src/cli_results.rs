@@ -96,6 +96,13 @@ pub struct FindingRow {
 struct FindingPage {
     findings: Vec<FindingRow>,
     next_cursor: Option<String>,
+    #[serde(default)]
+    scanned: Option<bool>,
+}
+
+pub struct BranchFindings {
+    pub findings: Vec<FindingRow>,
+    pub scanned: Option<bool>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -136,8 +143,9 @@ pub async fn verdict(client: &EngineClient<'_>, repo_id: &str, commit: &str) -> 
     client.get(&format!("/repos/{repo_id}/verdict"), &[("commit", commit.to_string())]).await
 }
 
-async fn recorded(client: &EngineClient<'_>, query: &[(&str, String)]) -> Result<Vec<FindingRow>, Denied> {
+async fn recorded(client: &EngineClient<'_>, query: &[(&str, String)]) -> Result<BranchFindings, Denied> {
     let mut found = Vec::new();
+    let mut scanned = None;
     let mut cursor: Option<String> = None;
     for _ in 0..MAX_PAGES {
         let mut page_query = query.to_vec();
@@ -147,15 +155,20 @@ async fn recorded(client: &EngineClient<'_>, query: &[(&str, String)]) -> Result
         }
         let page: FindingPage = client.get("/findings", &page_query).await?;
         found.extend(page.findings);
+        scanned = scanned.or(page.scanned);
         match page.next_cursor {
             Some(next) => cursor = Some(next),
             None => break,
         }
     }
-    Ok(found)
+    Ok(BranchFindings { findings: found, scanned })
 }
 
 pub async fn findings_of_branches(client: &EngineClient<'_>, filter: &Filter) -> Result<Vec<FindingRow>, Denied> {
+    Ok(branch_findings(client, filter).await?.findings)
+}
+
+pub async fn branch_findings(client: &EngineClient<'_>, filter: &Filter) -> Result<BranchFindings, Denied> {
     let mut query = Vec::new();
     if let Some(repo) = &filter.repo {
         query.push(("repo", repo.clone()));
@@ -170,7 +183,7 @@ pub async fn findings_of_branches(client: &EngineClient<'_>, filter: &Filter) ->
 }
 
 pub async fn findings_of_scan(client: &EngineClient<'_>, scan: &ScanDetail) -> Result<Vec<FindingRow>, Denied> {
-    let rows = recorded(client, &[("scanId", scan.scan_id.clone())]).await?;
+    let rows = recorded(client, &[("scanId", scan.scan_id.clone())]).await?.findings;
     if !rows.is_empty() {
         return Ok(rows);
     }

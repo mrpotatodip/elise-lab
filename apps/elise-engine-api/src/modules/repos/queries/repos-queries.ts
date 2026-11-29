@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, not, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, not, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   REPO_LIMIT_PER_TENANT,
@@ -308,6 +308,24 @@ export const branchFindingRowIds = (db: AppDbType, tenantId: string, branchIds: 
   const latest = latestPerProblem(db, tenantId, { branchIds });
   return db.select({ id: latest.rowId }).from(latest);
 };
+
+export const branchHasScanEffect = (
+  db: AppDbType,
+  tenantId: string,
+  branchIds: readonly string[],
+  repoWhere: SQL | undefined,
+): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const rows = await db
+        .select({ id: scans.id })
+        .from(scans)
+        .where(and(branchScansWhere(tenantId, { branchIds }), repoWhere))
+        .limit(1);
+      return rows.length > 0;
+    },
+    catch: toDbError,
+  });
 
 // -----
 // The account's repos, or one, with how many scans each has,

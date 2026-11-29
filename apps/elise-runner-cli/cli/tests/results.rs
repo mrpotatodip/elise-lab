@@ -343,6 +343,33 @@ fn findings_with_nothing_to_show_says_that_is_not_proof() {
 }
 
 #[test]
+fn findings_without_a_scan_to_read_says_so_and_not_that_none_were_found() {
+    let (engine, runner) = seeded();
+    let asked = ["findings", "--repo", "acme/gadgets"];
+    let asked_json = ["findings", "--repo", "acme/gadgets", "--json"];
+
+    let unsaid = runner.run(&asked, "");
+    engine.set_findings_scanned(true);
+    let clean = runner.run(&asked, "");
+    engine.set_findings_scanned(false);
+    let unread = runner.run(&asked, "");
+    let all = runner.run(&["findings", "--severity", "informational"], "");
+    let shown = json_of(&runner.run(&asked_json, ""));
+
+    for output in [&unsaid, &clean] {
+        assert!(output.stdout.contains("No findings recorded"), "{}", output.stdout);
+    }
+    assert!(
+        unread.stdout.contains("No Scan to read") && unread.stdout.contains("acme/gadgets has no successful Scan"),
+        "{}",
+        unread.stdout
+    );
+    assert!(!unread.stdout.contains("No findings recorded"), "{}", unread.stdout);
+    assert!(all.stdout.contains("no repo has a successful Scan"), "{}", all.stdout);
+    assert_eq!(shown["scanned"], false);
+}
+
+#[test]
 fn findings_refuses_a_filter_value_it_does_not_know() {
     let (_engine, runner) = seeded();
 
