@@ -117,7 +117,7 @@ fn scan_show_gives_status_run_details_cost_and_counts_by_prefix_or_latest() {
             "createdAt": "2026-11-20T10:00:00.000Z", "updatedAt": "2026-11-20T10:05:00.000Z",
             "finishedAt": "2026-11-20T10:05:00.000Z", "error": null, "failureCode": null,
             "runner": { "id": "c1111111-1111-4111-8111-111111111111", "name": "build-box" },
-            "resumes": null, "resumedBy": null,
+            "resumes": null, "resumedBy": null, "partial": false, "partialReason": null,
         })
     );
     assert_eq!(by_prefix["cost"]["costUsd"], 1.5);

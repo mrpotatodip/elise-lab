@@ -33,7 +33,7 @@ const GROUPS: readonly Group[] = [
   {
     key: "new",
     title: "New in this scan",
-    note: "Not reported by the previous scan.",
+    note: "Not reported by an earlier scan.",
     action: "Review these first: they are the newest risk.",
     tone: "neutral",
     openByDefault: true,
@@ -90,20 +90,27 @@ function DiffRow({ entry }: { entry: DiffEntry }) {
   );
 }
 
-function summaryLine(diff: ScanDiff) {
+const CHECKED_NOT_FOUND = {
+  title: "Checked, not found",
+  note: "The agent looked and did not find it. It stays open on the branch until a person decides it.",
+};
+
+function summaryLine(diff: ScanDiff, full: boolean) {
   const parts = [
     diff.regressed.length > 0 && `${scanPlural(diff.regressed.length, "problem came", "problems came")} back`,
     diff.new.length > 0 && `${diff.new.length} new`,
     diff.notRechecked.length > 0 && `${diff.notRechecked.length} not re-checked`,
-    diff.fixed.length > 0 && `${diff.fixed.length} fixed`,
+    diff.fixed.length > 0 && `${diff.fixed.length} ${full ? "checked and not found" : "fixed"}`,
     diff.stillOpen.length > 0 && `${diff.stillOpen.length} still open`,
   ].filter(Boolean);
   return parts.length === 0 ? "Nothing changed." : `${parts.join(", ")}.`;
 }
 
-export function ScanDiffCard({ scanId }: { scanId: string }) {
+export function ScanDiffCard({ scanId, full }: { scanId: string; full: boolean }) {
   const { data } = useSuspenseQuery(scanDiffQuery(scanId));
-  const groups = GROUPS.filter((group) => data[group.key].length > 0);
+  const groups = GROUPS.filter((group) => data[group.key].length > 0).map((group) =>
+    full && group.key === "fixed" ? { ...group, ...CHECKED_NOT_FOUND, tone: "neutral" as const } : group,
+  );
 
   return (
     <Card>
@@ -112,8 +119,8 @@ export function ScanDiffCard({ scanId }: { scanId: string }) {
           <CardTitle>What changed since the previous scan</CardTitle>
           <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
             {data.previousScanId === null
-              ? "This is the first scan of the repository. Later scans will show what is new, fixed or still open."
-              : summaryLine(data)}
+              ? "This is the first scan of the branch. Later scans will show what is new or still open."
+              : summaryLine(data, full)}
           </p>
         </div>
         {data.previousScanId !== null && (

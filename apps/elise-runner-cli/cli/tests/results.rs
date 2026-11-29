@@ -119,6 +119,8 @@ fn report_json_holds_the_summary_the_verdict_and_the_top_findings() {
             "costUsd": 1.234,
             "runner": "build-box",
             "error": null,
+            "partial": false,
+            "partialReason": null,
         })
     );
     assert_eq!(
@@ -167,6 +169,34 @@ fn report_prints_the_figures_the_scan_page_shows() {
     ] {
         assert!(output.stdout.contains(wanted), "{wanted}\n{}", output.stdout);
     }
+}
+
+#[test]
+fn report_and_scan_show_say_a_scan_is_partial() {
+    let (engine, runner) = seeded();
+    engine.set_file(SCAN, "REPORT.md", b"PARTIAL: money ran out; 7 units were not covered.\n");
+
+    for command in [&["report", "000000001"][..], &["scan", "show", "000000001"][..]] {
+        let output = runner.run(command, "");
+        assert!(output.stdout.contains("Partial Scan: money ran out"), "{}", output.stdout);
+        let shown = json_of(&runner.run(&[command, &["--json"][..]].concat(), ""));
+        assert_eq!((&shown["scan"]["partial"], &shown["scan"]["partialReason"]), (&json!(true), &json!("money")));
+    }
+}
+
+#[test]
+fn report_says_unknown_when_a_listed_report_md_is_gone() {
+    let (engine, runner) = seeded();
+    let mut gone = scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded");
+    gone["scanId"] = json!("000000009-gone");
+    gone["files"] = json!(["REPORT.md"]);
+    engine.add_scan(gone);
+
+    let output = runner.run(&["report", "000000009"], "");
+    let shown = json_of(&runner.run(&["report", "000000009", "--json"], ""));
+
+    assert!(output.stdout.contains("Partial Scan: unknown"), "{}{}", output.stdout, output.stderr);
+    assert_eq!(shown["scan"]["partial"], Value::Null);
 }
 
 #[test]

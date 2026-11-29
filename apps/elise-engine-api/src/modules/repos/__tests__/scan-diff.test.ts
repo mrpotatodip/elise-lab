@@ -47,7 +47,7 @@ const history = (letter: string, extra: Partial<typeof scanRepoFindings.$inferIn
 });
 
 // -----
-// Old lite Scans, the only ones with a diff. s0: e. s1: a, b, d
+// Old lite Scans. s0: e. s1: a, b, d
 // (e gone). s2: a re-checked, c new, e back. b was checked and
 // gone in s2; d simply vanished from the list.
 // -----
@@ -126,6 +126,41 @@ describe("scanDiffEffect", () => {
 
     expect(await fail(scanDiffEffect(test.http, tenantId, "branch"))).toMatchObject({ _tag: "Invalid" });
     expect((await run(scanDiffEffect(test.http, tenantId, "s3"))).previousScanId).toBe("s2");
+  });
+
+  it("sorts a full scan by what earlier full scans of its branch saw", async () => {
+    const [{ id: lineId }] = await test.raw
+      .insert(scanRepoBranches)
+      .values({ tenantId, repoId, name: "full-line" })
+      .returning({ id: scanRepoBranches.id });
+    const fullScan = (id: string, createdAt: string, extra: Partial<typeof scans.$inferInsert> = {}) =>
+      scan(id, createdAt, { skill: "full", partial: false, branch: "full-line", branchId: lineId, ...extra });
+    await test.raw
+      .insert(scans)
+      .values([
+        fullScan("f1", "2026-11-06T00:00:00Z"),
+        fullScan("f2", "2026-11-07T00:00:00Z"),
+        fullScan("f3", "2026-11-08T00:00:00Z", { openProblemChecks: [{ fingerprint: fp("b"), answer: "gone" }] }),
+      ]);
+    await test.raw
+      .insert(scanFindings)
+      .values([
+        found("f1", "a", "high"),
+        found("f2", "b", "medium"),
+        found("f2", "d", "low"),
+        found("f3", "a", "high"),
+        found("f3", "c", "critical"),
+      ]);
+
+    const diff = await run(scanDiffEffect(test.http, tenantId, "f3"));
+
+    expect(diff.previousScanId).toBe("f2");
+    expect(titles(diff.stillOpen)).toEqual(["problem a"]);
+    expect(titles(diff.new)).toEqual(["problem c"]);
+    expect(titles(diff.regressed)).toEqual([]);
+    expect(titles(diff.fixed)).toEqual(["problem b"]);
+    expect(titles(diff.notRechecked)).toEqual(["problem d"]);
+    expect((await run(scanDiffEffect(test.http, tenantId, "f1"))).previousScanId).toBeNull();
   });
 
   it("compares a scan only with the previous scan of its own branch", async () => {

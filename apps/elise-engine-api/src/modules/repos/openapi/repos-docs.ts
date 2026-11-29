@@ -109,12 +109,12 @@ export const scanDiffDoc = describeRoute({
   summary: "Compare a scan with the previous one",
   description: routeText({
     context:
-      "What changed in a scan against the previous succeeded lite scan of the same repo: what is new, what is still open, what came back, what was fixed and what disappeared without a check.",
+      "What changed in a scan against the previous succeeded scan of the same Skill and branch: what is new, what is still open, what came back (older lite scans only), what was fixed and what disappeared without a check.",
     steps: [
-      "The Worker finds the previous succeeded lite scan of the repo. With none, everything is new.",
-      "It sorts the problems of this scan: `new`, `stillOpen` (also those the agent re-checked and still saw) and `regressed`.",
+      "The Worker finds the previous succeeded scan of the branch. With none, everything is new.",
+      "It sorts the problems of this scan: `new`, `stillOpen` (also those an earlier scan saw) and `regressed`.",
       "It sorts the previous scan's missing ones: `fixed` only if the agent checked and found them gone, else `notRechecked`.",
-      "Only a succeeded lite scan can be compared; any other is a 400.",
+      "Only a succeeded scan with recorded findings and a branch can be compared; any other is a 400.",
     ],
     example: ["Compare a scan:", bash(`curl ${EXAMPLE_BASE_URL}/scans/${EXAMPLE_SCAN_ID}/diff \\`, AUTH, ACCOUNT)],
   }),

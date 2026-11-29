@@ -11,7 +11,16 @@ import { ShellPageHeader } from "#/modules/shell";
 import { SCAN_STEP_COPY } from "../constants";
 import { isScanActive, scanFileQuery, scanQuery, useRefreshOnFinish } from "../hooks";
 import type { ScanStatus } from "../schemas";
-import { scanBytes, scanCost, scanFailure, scanPlural, scanProfileNote, scanRepoName, scanScopeNote } from "../utils";
+import {
+  hasScanComparison,
+  scanBytes,
+  scanCost,
+  scanFailure,
+  scanPlural,
+  scanProfileNote,
+  scanRepoName,
+  scanScopeNote,
+} from "../utils";
 import { ScanBranchScans } from "./scan-branch-scans";
 import { ScanChangeAlerts } from "./scan-change-alerts";
 import { ScanDiffSkeleton, ScanFindingsTableSkeleton } from "./scan-detail-skeleton";
@@ -28,13 +37,14 @@ import { ScanSummary } from "./scan-summary";
 import { ScanTrace } from "./scan-trace";
 
 const DEFAULT_FILE = REPORT_FILE;
+const MISSING_FILE_MESSAGES = ["File not found", "This file is no longer stored"];
 
 function ScanFileViewer({ scanId, file }: { scanId: string; file: string }) {
   const { data, isPending, error } = useQuery(scanFileQuery(scanId, file));
 
   if (isPending) return <SkeletonBar className="m-5 h-64" />;
   if (error) {
-    return error.message === "File not found" ? (
+    return MISSING_FILE_MESSAGES.includes(error.message) ? (
       <p className="p-5 text-sm leading-relaxed text-muted-foreground">
         {file} is listed for this scan, but its contents could not be read from storage. Refresh to try again. If it
         keeps failing, run the scan again to regenerate it.
@@ -233,13 +243,13 @@ export function ScanDetail({ scanId }: { scanId: string }) {
       {succeeded && (
         <>
           <ScanSummary scan={scan} />
-          {scan.skill === "lite" && scan.branchId && <ScanChangeAlerts scanId={scanId} />}
-          {scan.skill === "lite" && scan.branchId && (
+          {hasScanComparison(scan) && <ScanChangeAlerts scanId={scanId} />}
+          {hasScanComparison(scan) && (
             <Suspense fallback={<ScanDiffSkeleton />}>
-              <ScanDiffCard scanId={scanId} />
+              <ScanDiffCard scanId={scanId} full={scan.skill === "full"} />
             </Suspense>
           )}
-          {scan.skill === "lite" && !scan.branchId && (
+          {scan.summary && !scan.branchId && (
             <Card>
               <CardHeader className="gap-1.5">
                 <CardTitle>No history to compare with</CardTitle>

@@ -12,6 +12,7 @@ import {
   fetchVerdict,
 } from "../api";
 import type { ScanState, ScanStatus } from "../schemas";
+import { hasScanComparison } from "../utils/scan-comparison";
 
 export const scanKeys = {
   all: ["scans"] as const,
@@ -107,6 +108,5 @@ export function prefetchScanReport(queryClient: QueryClient, scan: ScanStatus) {
   if (scan.status !== "succeeded") return;
   const hasFindings = scan.summary != null || (scan.files ?? []).includes("findings.json");
   if (hasFindings) void queryClient.query(scanFindingsQuery(scan.scanId)).catch(noop);
-  if (scan.skill !== "lite") return;
-  if (scan.branchId) void queryClient.query(scanDiffQuery(scan.scanId)).catch(noop);
+  if (hasScanComparison(scan)) void queryClient.query(scanDiffQuery(scan.scanId)).catch(noop);
 }

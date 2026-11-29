@@ -496,13 +496,16 @@ const entryOf = (row: {
 
 // -----
 // What changed in a scan compared with the previous
-// succeeded lite scan of the same branch.
-//   stillOpen    in both, or re-checked and still there
+// succeeded scan of the same Skill and branch (the two
+// Skills' fingerprints are made another way).
+//   stillOpen    seen before and here again
 //   new          first seen in this scan
-//   regressed    seen before, gone, and back
+//   regressed    lite only: the History saw it gone, and back
 //   fixed        the agent checked and it was gone
 //   notRechecked in the previous list, missing from this
 //                one with no evidence it was fixed
+// A full Scan never closes a problem (ADR 0004), so one an
+// older Scan saw is stillOpen even after a Scan missed it.
 // -----
 export const scanDiffEffect = (
   db: AppDbType,
@@ -520,27 +523,24 @@ export const scanDiffEffect = (
       catch: toDbError,
     });
     if (!scan) return yield* new NotFound({ message: "Scan not found" });
-    if (scan.status !== "succeeded" || scan.skill !== "lite") {
-      return yield* new Invalid({ message: "Only a succeeded lite scan has recorded findings to compare" });
+    const full = scan.skill === SCAN_RECORDS_PROFILE_SKILL;
+    if (scan.status !== "succeeded" || (full ? scan.partial === null : scan.skill !== "lite")) {
+      return yield* new Invalid({ message: "Only a succeeded scan with recorded findings can be compared" });
     }
     const { branchId } = scan;
     if (branchId === null)
       return yield* new Invalid({ message: "A scan with no tracked branch has no history to compare with" });
+    const earlier = and(
+      eq(scans.tenantId, tenantId),
+      eq(scans.branchId, branchId),
+      eq(scans.status, "succeeded"),
+      eq(scans.skill, scan.skill),
+      full ? isNotNull(scans.partial) : undefined,
+      lt(scans.createdAt, scan.createdAt),
+    );
     const [previous] = yield* Effect.tryPromise({
       try: () =>
-        db
-          .select({ id: scans.id })
-          .from(scans)
-          .where(
-            and(
-              eq(scans.branchId, branchId),
-              eq(scans.status, "succeeded"),
-              eq(scans.skill, "lite"),
-              lt(scans.createdAt, scan.createdAt),
-            ),
-          )
-          .orderBy(desc(scans.createdAt), desc(scans.id))
-          .limit(1),
+        db.select({ id: scans.id }).from(scans).where(earlier).orderBy(desc(scans.createdAt), desc(scans.id)).limit(1),
       catch: toDbError,
     });
     const rowsOf = (id: string) =>
@@ -574,8 +574,32 @@ export const scanDiffEffect = (
     const current = yield* rowsOf(scanId);
     const before = previous ? yield* rowsOf(previous.id) : [];
     const fingerprints = [...new Set([...current, ...before].map((row) => row.fingerprint))];
+    const seenEarlier =
+      !full || current.length === 0
+        ? []
+        : yield* Effect.tryPromise({
+            try: () =>
+              db
+                .selectDistinct({ fingerprint: scanFindings.fingerprint })
+                .from(scanFindings)
+                .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+                .where(
+                  and(
+                    earlier,
+                    inArray(
+                      scanFindings.fingerprint,
+                      current.map((row) => row.fingerprint),
+                    ),
+                  ),
+                ),
+            catch: toDbError,
+          });
+    const seenIds = new Set(seenEarlier.map((row) => row.fingerprint));
+    const gone = new Set(
+      (scan.openProblemChecks ?? []).filter((check) => check.answer === "gone").map((check) => check.fingerprint),
+    );
     const history =
-      fingerprints.length === 0
+      full || fingerprints.length === 0
         ? []
         : yield* Effect.tryPromise({
             try: () =>
@@ -605,12 +629,14 @@ export const scanDiffEffect = (
       notRechecked: [],
     };
     for (const row of current) {
-      if (row.origin === "carried" || beforeIds.has(row.fingerprint)) diff.stillOpen.push(entryOf(row));
-      else if (historyOf.get(row.fingerprint)?.firstSeenScanId === scanId) diff.new.push(entryOf(row));
+      if (row.origin === "carried" || beforeIds.has(row.fingerprint) || seenIds.has(row.fingerprint))
+        diff.stillOpen.push(entryOf(row));
+      else if (full || historyOf.get(row.fingerprint)?.firstSeenScanId === scanId) diff.new.push(entryOf(row));
       else diff.regressed.push(entryOf(row));
     }
     for (const row of before.filter((item) => !currentIds.has(item.fingerprint))) {
-      (historyOf.get(row.fingerprint)?.fixedInScanId === scanId ? diff.fixed : diff.notRechecked).push(entryOf(row));
+      const fixed = full ? gone.has(row.fingerprint) : historyOf.get(row.fingerprint)?.fixedInScanId === scanId;
+      (fixed ? diff.fixed : diff.notRechecked).push(entryOf(row));
     }
     return diff;
   });
