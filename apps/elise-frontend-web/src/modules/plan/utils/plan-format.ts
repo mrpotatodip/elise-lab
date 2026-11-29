@@ -117,6 +117,36 @@ export const planConfirmingPayment = (
   data: Pick<PlanDetails, "source" | "status">,
 ) => checkout === "success" && !(data.source === "stripe" && data.status === "active");
 
+export type PlanTrialView =
+  | { state: "notStarted" }
+  | { state: "active"; daysLeft: number; endsAt: string }
+  | { state: "ended"; endsAt: string };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const planTrialView = (data: Pick<PlanDetails, "plan" | "trial">, now: number): PlanTrialView | null => {
+  const { plan, trial } = data;
+  if (plan !== null || trial === undefined) return null;
+  if (trial === null) return { state: "notStarted" };
+  const left = Date.parse(trial.endsAt) - now;
+  return trial.status === "active" && left > 0
+    ? { state: "active", daysLeft: Math.ceil(left / DAY_MS), endsAt: trial.endsAt }
+    : { state: "ended", endsAt: trial.endsAt };
+};
+
+export const planTrialSentence = (view: PlanTrialView) => {
+  if (view.state === "notStarted")
+    return "Your first Scan starts a 7-day free trial for one person. No card is needed.";
+  const date = planDateLabel(view.endsAt);
+  if (view.state === "ended") {
+    return `The free trial ended on ${date}. Subscribe to run new Scans. Reports, Findings and Files stay readable.`;
+  }
+  const days = view.daysLeft === 1 ? "1 day" : `${view.daysLeft} days`;
+  return `Free trial: ${days} left, ends ${date}. No card is needed.`;
+};
+
+export const planMemberCap = (maxMembers: number) => (maxMembers === 1 ? "1 member" : `Up to ${maxMembers} members`);
+
 export const planKeyLabel = (keySource: NonNullable<PlanDetails["plan"]>["keySource"]) =>
   keySource === "account" ? "Your own Claude, through a Runner" : "Our key, paid with credit";
 

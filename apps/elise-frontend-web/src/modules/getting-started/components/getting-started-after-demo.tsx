@@ -4,7 +4,7 @@ import { hasAccessPower } from "@repo/contracts/elise";
 import { buttonVariants } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { cn } from "#/lib/utils";
-import { planQuery } from "#/modules/plan";
+import { planQuery, PlanTrialNotice } from "#/modules/plan";
 import { RUNNER_LOGIN_COMMAND, runnersQuery } from "#/modules/runner";
 import { ScanNewDialog } from "#/modules/scan";
 import { CopyCommand, INLINE_LINK_CLASS } from "#/modules/shared";
@@ -13,7 +13,7 @@ import {
   GETTING_STARTED_RELEASES_URL,
   GETTING_STARTED_WINDOWS_INSTALL_COMMAND,
 } from "../constants";
-import { demoHasPlan, demoNextStep, type DemoNextStep } from "../utils";
+import { demoCanScan, demoNextStep, type DemoNextStep } from "../utils";
 
 const STEP_COPY = {
   plans: "Scans of your own code need a Plan. Pick one, then set up the Runner.",
@@ -32,7 +32,7 @@ export function GettingStartedAfterDemo() {
 
   if (!plan) return null;
   const step = demoNextStep({
-    hasPlan: demoHasPlan(plan),
+    hasPlan: demoCanScan(plan),
     runners,
     canSetUpRunners: !!user && hasAccessPower(user.powers, "company:runners:create"),
   });
@@ -43,6 +43,7 @@ export function GettingStartedAfterDemo() {
       <div className="grid min-w-0 gap-2">
         <h2 className="text-[15px] font-semibold">Now try your own repo</h2>
         <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">{STEP_COPY[step]}</p>
+        <PlanTrialNotice />
         {step === "set-up-runner" && (
           <>
             <p className="text-sm text-muted-foreground">Install on macOS or Linux:</p>
