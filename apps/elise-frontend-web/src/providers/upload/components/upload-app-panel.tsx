@@ -4,7 +4,7 @@ import { UploadZipList } from "./upload-zip-list";
 // -----
 // An upload app's own part of its Repo page: its zips, with
 // upload and remove. Removing the app is the Repo page's own
-// Remove button.
+// remove card.
 // -----
 export function UploadAppPanel({ repoId }: SourceRepoPanelProps) {
   return (
