@@ -17,6 +17,8 @@ export function saveSessionToken(token: string) {
   });
 }
 
+export const readSessionToken = (): string | undefined => getCookie(SESSION_COOKIE) || undefined;
+
 export function clearSessionToken() {
   deleteCookie(SESSION_COOKIE, { path: "/" });
 }
