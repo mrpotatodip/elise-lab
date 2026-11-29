@@ -20,7 +20,7 @@ export const listFindingsDoc = describeRoute({
       "A dashboard shows the problems the scans found. This route reads them from the database, worst first, with what a person decided about each. A finding is not a confirmed vulnerability until a person checks it.",
     steps: [
       "The Worker checks the token or session and the account.",
-      "The Worker picks the findings of each repo's newest successful scan, or of one scan when `scanId` is set.",
+      "The Worker picks the merged findings of each repo's default branch, one for each problem, or those of one scan when `scanId` is set.",
       "The Worker filters by `repo`, `severity`, `status` and `triage`. A finding with no decision counts as `open`.",
       "The Worker returns up to `limit` findings (50 by default) with a `nextCursor`.",
     ],

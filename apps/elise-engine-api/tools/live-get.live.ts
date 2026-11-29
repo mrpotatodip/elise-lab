@@ -10,7 +10,7 @@ import { fakeBindings, TEST_TOKEN, testExecutionContext } from "#/__tests__/fake
 it("GET one route against the live database", async () => {
   const { LIVE_DATABASE_URL: url, LIVE_PATH: path, LIVE_ACCOUNT: account, LIVE_OUT: out } = process.env;
   if (!url || !path || !account || !out) throw new Error("run it through tools/live-get.mjs");
-  const { env } = fakeBindings({ DATABASE_URL: url });
+  const { env } = fakeBindings({ DATABASE_URL: url, HYPERDRIVE_TENANT: { connectionString: url } as Hyperdrive });
   const request = new Request(`http://localhost${path}`, {
     method: "GET",
     headers: { authorization: `Bearer ${TEST_TOKEN}`, "x-account-id": account },

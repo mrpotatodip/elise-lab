@@ -1,7 +1,7 @@
 import { scanFindings, scans } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 
 let test: TestDb;
@@ -24,11 +24,13 @@ beforeAll(async () => {
   otherTenantId = (await seedTenant(test, "other")).tenantId;
   const repoId = await seedRepo(test, tenantId);
   const otherRepoId = await seedRepo(test, otherTenantId);
+  const mine = { skill: "full", branchId: await branchIdOf(test, repoId) } as const;
+  const theirs = { skill: "full", branchId: await branchIdOf(test, otherRepoId) } as const;
   await test.raw
     .insert(scans)
     .values([
-      scanValues(tenantId, repoId, "mine", "2026-11-01T00:00:00Z"),
-      scanValues(otherTenantId, otherRepoId, "theirs", "2026-11-01T00:00:00Z"),
+      scanValues(tenantId, repoId, "mine", "2026-11-01T00:00:00Z", mine),
+      scanValues(otherTenantId, otherRepoId, "theirs", "2026-11-01T00:00:00Z", theirs),
     ]);
   await test.raw.insert(scanFindings).values([
     {
