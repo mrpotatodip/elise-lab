@@ -6,6 +6,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { range, SkeletonBar } from "#/components/ui/skeleton";
+import { retryRead } from "#/lib/engine-timeout";
 import { useHydrated } from "#/lib/use-hydrated";
 import { cn } from "#/lib/utils";
 import { repoFindingsQuery, type Repo, type RepoFinding } from "#/modules/repo";
@@ -136,9 +137,10 @@ function FindingsPending() {
 }
 
 export function SummaryFindings({ repo }: { repo: Repo }) {
-  const { data, isPending, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery(
-    repoFindingsQuery(repo.id, { branch: repo.defaultBranch ?? undefined, triage: "open" }),
-  );
+  const { data, isPending, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    ...repoFindingsQuery(repo.id, { branch: repo.defaultBranch ?? undefined, triage: "open" }),
+    retry: retryRead,
+  });
   const findings = data ? openFindings(data.pages.flatMap((page) => page.findings)) : [];
 
   return (

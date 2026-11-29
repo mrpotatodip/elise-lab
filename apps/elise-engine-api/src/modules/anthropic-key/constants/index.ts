@@ -3,3 +3,4 @@ export const ANTHROPIC_KEY_REFUSED = "Anthropic did not accept this key. Check t
 export const ANTHROPIC_KEY_UNREADABLE = "the account's Anthropic key could not be read";
 export const ANTHROPIC_API_VERSION = "2023-06-01";
 export const ANTHROPIC_MODELS_URL = "https://api.anthropic.com/v1/models?limit=1";
+export const ANTHROPIC_KEY_CHECK_TIMEOUT_MS = 10_000;

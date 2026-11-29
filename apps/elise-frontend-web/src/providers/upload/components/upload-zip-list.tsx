@@ -14,6 +14,7 @@ import {
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
 import { removeUploadArchive, uploadArchive } from "#/providers/upload/api";
 import { uploadArchivesQuery, uploadKeys } from "#/providers/upload/hooks";
@@ -46,7 +47,7 @@ type UploadZipListProps = {
 // before it is sent, with the limit it broke.
 // -----
 export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListProps) {
-  const { data, isPending, isError } = useQuery(uploadArchivesQuery(repoId));
+  const { data, isPending, isError } = useQuery({ ...uploadArchivesQuery(repoId), retry: retryRead });
   const archives = data?.archives ?? [];
   const [problem, setProblem] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -70,7 +71,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
       toast.success("Zip removed. The audits that read it stay in the History.");
       await queryClient.invalidateQueries({ queryKey: uploadKeys.archives(repoId) });
     },
-    onError: (error) => toast.error(`We couldn't remove the zip. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't remove the zip.", error)),
   });
 
   const send = async (file: File) => {

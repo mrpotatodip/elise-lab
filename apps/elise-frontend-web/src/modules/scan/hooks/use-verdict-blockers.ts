@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { retryRead } from "#/lib/engine-timeout";
 import { verdictBlockers } from "../utils/verdict-blockers";
 import { verdictQuery } from "./scan-queries";
 
@@ -14,6 +15,7 @@ export function useVerdictBlockers(repoId: string, commit: string | undefined): 
     ...verdictQuery(repoId, commit ?? ""),
     enabled: commit !== undefined,
     select: verdictBlockers,
+    retry: retryRead,
   });
   return data ?? NONE;
 }

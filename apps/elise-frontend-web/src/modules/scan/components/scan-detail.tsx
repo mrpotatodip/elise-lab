@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { SkeletonBar } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { retryRead } from "#/lib/engine-timeout";
 import { GithubPrivateBadge } from "#/modules/github";
 import { REPORT_FILE } from "#/modules/shared";
 import { ShellPageHeader } from "#/modules/shell";
@@ -40,7 +41,7 @@ const DEFAULT_FILE = REPORT_FILE;
 const MISSING_FILE_MESSAGES = ["File not found", "This file is no longer stored"];
 
 function ScanFileViewer({ scanId, file }: { scanId: string; file: string }) {
-  const { data, isPending, error } = useQuery(scanFileQuery(scanId, file));
+  const { data, isPending, error } = useQuery({ ...scanFileQuery(scanId, file), retry: retryRead });
 
   if (isPending) return <SkeletonBar className="m-5 h-64" />;
   if (error) {

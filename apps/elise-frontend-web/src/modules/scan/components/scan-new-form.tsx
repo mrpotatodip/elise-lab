@@ -14,6 +14,7 @@ import { Label } from "#/components/ui/label";
 import { Segmented } from "#/components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage, fieldMessageAria } from "#/lib/form-field";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditQuery } from "#/modules/credit";
@@ -176,8 +177,8 @@ export function ScanNewForm({
   const [startProblem, setStartProblem] = useState<string | null>(null);
   const [picked, setPicked] = useState<ScanRepoPick | null | undefined>(undefined);
   const [branchPick, setBranchPick] = useState(startRef ? SCAN_OTHER_BRANCH : (startBranch ?? SCAN_DEFAULT_BRANCH));
-  const { data: list } = useQuery(scansQuery());
-  const { data: repoList } = useQuery(scanReposQuery());
+  const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
+  const { data: repoList } = useQuery({ ...scanReposQuery(), retry: retryRead });
   const everyKnown = repoList ? scanRepoChoices(repoList.repos, list?.scans ?? []) : scanKnownRepos(list?.scans ?? []);
   const picks = scanRepoPicks(everyKnown, providerId);
   const fromProp =
@@ -212,7 +213,7 @@ export function ScanNewForm({
   // computer, on their own Claude and their own git login. It takes the first
   // connected one until the person picks another, and starts nothing without one.
   // -----
-  const { data: runners } = useQuery(runnersQuery());
+  const { data: runners } = useQuery({ ...runnersQuery(), retry: retryRead });
   const connectedRunners = (runners ?? []).filter((item) => item.state === "connected");
   const runner = connectedRunners.find((item) => item.id === values.runnerId) ?? connectedRunners[0];
   const showRunner = connectedRunners.length > 1;
@@ -224,7 +225,7 @@ export function ScanNewForm({
       : branchPick === SCAN_DEFAULT_BRANCH
         ? undefined
         : branchPick;
-  const { data: credit } = useQuery(creditQuery());
+  const { data: credit } = useQuery({ ...creditQuery(), retry: retryRead });
   const profileCapUsd = credit?.profiles?.find((item) => item.profile === values.profile)?.capUsd;
   const [limitText, setLimitText] = useState<string | null>(null);
   const spendLimit = scanSpendLimitOf(limitText);
@@ -273,7 +274,7 @@ export function ScanNewForm({
     // -----
     onError: (error) => {
       setStartProblem(scanStartProblem(error.message));
-      toast.error(`We couldn't start the audit. ${error.message}`);
+      toast.error(writeProblem("We couldn't start the audit.", error));
     },
   });
 

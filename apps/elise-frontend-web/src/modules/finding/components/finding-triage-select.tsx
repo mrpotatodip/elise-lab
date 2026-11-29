@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { hasAccessPower } from "@repo/contracts/elise";
+import { writeProblem } from "#/lib/engine-timeout";
 import { checkAcceptedRisk, setFindingTriage } from "../api";
 import { FINDING_TRIAGE_OPTIONS } from "../constants";
 import type { Finding, FindingTriage, FindingTriageStatus } from "../schemas";
@@ -79,7 +80,7 @@ export function FindingTriageSelect({
       toast.error(
         error.message === "Forbidden"
           ? "Only account admins can accept a risk."
-          : `We couldn't save that decision. ${error.message}`,
+          : writeProblem("We couldn't save that decision.", error),
       ),
   });
 

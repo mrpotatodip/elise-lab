@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Undo2 } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
+import { retryRead } from "#/lib/engine-timeout";
 import { scanDiffQuery } from "../hooks";
 import { scanPlural } from "../utils";
 
@@ -12,7 +13,7 @@ import { scanPlural } from "../utils";
 // the comparison is still loading.
 // -----
 export function ScanChangeAlerts({ scanId }: { scanId: string }) {
-  const { data } = useQuery(scanDiffQuery(scanId));
+  const { data } = useQuery({ ...scanDiffQuery(scanId), retry: retryRead });
   if (!data || data.previousScanId === null) return null;
 
   const back = data.regressed.length;

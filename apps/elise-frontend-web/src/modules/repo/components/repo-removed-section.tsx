@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { retryRead } from "#/lib/engine-timeout";
 import { ScanTime } from "#/modules/scan";
 import { removedReposQuery, useRestoreRepo } from "../hooks";
 import type { Repo } from "../schemas";
@@ -47,7 +48,7 @@ export function RepoRemovedSection() {
   const { user } = useRouteContext({ from: "/_app" });
   const allowed = canRemoveRepos(user?.powers ?? []);
   const [open, setOpen] = useState(false);
-  const { data } = useQuery({ ...removedReposQuery(), enabled: allowed });
+  const { data } = useQuery({ ...removedReposQuery(), enabled: allowed, retry: retryRead });
 
   if (!allowed) return null;
 

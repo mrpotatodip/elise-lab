@@ -2,12 +2,13 @@ import { useRouteContext } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { hasAccessPower, type PlanChangeBody, type PlanCheckoutBody } from "@repo/contracts/elise";
+import { writeProblem } from "#/lib/engine-timeout";
 import { changePlan, openBillingPortal, startPlanCheckout } from "../api";
 import { rememberCheckoutInterval } from "./plan-checkout-interval";
 
 const redirect = {
   onSuccess: ({ url }: { url: string }) => window.location.assign(url),
-  onError: (error: Error) => toast.error(`We couldn't open the payment page. ${error.message}`),
+  onError: (error: Error) => toast.error(writeProblem("We couldn't open the payment page.", error)),
 };
 
 export const usePlanActions = () => ({

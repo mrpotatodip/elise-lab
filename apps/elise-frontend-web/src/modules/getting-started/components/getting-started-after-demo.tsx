@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { hasAccessPower } from "@repo/contracts/elise";
 import { buttonVariants } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { retryRead } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
 import { planQuery, PlanTrialNotice } from "#/modules/plan";
 import { RUNNER_LOGIN_COMMAND, runnersQuery } from "#/modules/runner";
@@ -27,8 +28,8 @@ const STEP_COPY = {
 export function GettingStartedAfterDemo() {
   const { user } = useRouteContext({ from: "/_app" });
   const canSeePlan = !!user && hasAccessPower(user.powers, "company:plan:read");
-  const { data: plan } = useQuery({ ...planQuery(), enabled: canSeePlan });
-  const { data: runners } = useQuery({ ...runnersQuery(), refetchOnWindowFocus: "always" });
+  const { data: plan } = useQuery({ ...planQuery(), enabled: canSeePlan, retry: retryRead });
+  const { data: runners } = useQuery({ ...runnersQuery(), refetchOnWindowFocus: "always", retry: retryRead });
 
   if (!plan) return null;
   const step = demoNextStep({

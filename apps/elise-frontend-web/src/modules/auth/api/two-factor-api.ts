@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { EngineError, engineFetch, jsonPost } from "#/lib/engine-client";
+import { isTimeout } from "#/lib/engine-timeout";
 import { tryCatch } from "#/lib/try-catch";
 import { AUTH_COPY, TWO_FACTOR_REQUIRED_CODE } from "../constants";
 import { clearChallenge, readChallenge } from "../server/challenge";
@@ -17,7 +18,7 @@ const keepRenewedToken = (res: Response) => {
 };
 
 const failureOf = (error: Error): StepResult => {
-  if (!(error instanceof EngineError)) throw error;
+  if (!(error instanceof EngineError) || isTimeout(error)) throw error;
   return { ok: false, failure: secondStepFailure(error.status, error.code) };
 };
 

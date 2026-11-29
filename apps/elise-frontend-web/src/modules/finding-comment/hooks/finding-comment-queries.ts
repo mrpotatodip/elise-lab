@@ -1,4 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { retryRead } from "#/lib/engine-timeout";
 import { fetchFindingThread } from "../api";
 
 export const findingCommentKeys = {
@@ -12,4 +13,5 @@ export const findingThreadQuery = (repo: string, fingerprint: string) =>
     queryFn: () => fetchFindingThread({ data: { repo, fingerprint } }),
   });
 
-export const useFindingThread = (repo: string, fingerprint: string) => useQuery(findingThreadQuery(repo, fingerprint));
+export const useFindingThread = (repo: string, fingerprint: string) =>
+  useQuery({ ...findingThreadQuery(repo, fingerprint), retry: retryRead });

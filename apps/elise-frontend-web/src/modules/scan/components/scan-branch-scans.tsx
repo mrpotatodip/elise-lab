@@ -6,6 +6,7 @@ import { Badge } from "#/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
+import { retryRead } from "#/lib/engine-timeout";
 import { scanRepoBranchesQuery } from "../hooks";
 import type { ScanStatus } from "../schemas";
 import { scanArchiveNote, scanBranchScans, scanFailure, scanNoSummaryText, scanPlural } from "../utils";
@@ -121,7 +122,11 @@ function BranchScansTable({ rows, zip }: { rows: BranchScanRow[]; zip: boolean }
 // appear must not reserve space, or the page jumps when it goes away.
 // -----
 export function ScanBranchScans({ scan }: { scan: ScanStatus }) {
-  const { data, isPending } = useQuery({ ...scanRepoBranchesQuery(scan.repoId), enabled: Boolean(scan.branchId) });
+  const { data, isPending } = useQuery({
+    ...scanRepoBranchesQuery(scan.repoId),
+    enabled: Boolean(scan.branchId),
+    retry: retryRead,
+  });
 
   if (!scan.branchId) return null;
   if (isPending || !data) return null;

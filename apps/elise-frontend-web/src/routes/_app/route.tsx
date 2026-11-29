@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { retryRead } from "#/lib/engine-timeout";
 import { useNow } from "#/lib/use-now";
 import { useDemoActions } from "#/modules/demo";
 import { GettingStartedDemoPrompt, hasOwnReport, useGettingStartedFlag } from "#/modules/getting-started";
@@ -32,13 +33,13 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   const { user } = Route.useRouteContext();
   const showDashboard = !isWatcher(user?.powers ?? []);
-  const { data } = useQuery({ ...scansQuery(), enabled: showDashboard });
+  const { data } = useQuery({ ...scansQuery(), enabled: showDashboard, retry: retryRead });
   const { repos, repoCount, running, total } = scanSidebarItems(data?.scans ?? []);
   const showTeam = hasAccessPower(user?.powers ?? [], "company:team:members:read");
-  const { data: team } = useQuery({ ...teamQuery(), enabled: showTeam });
-  const { data: groups } = useQuery({ ...groupsQuery(), enabled: showTeam });
+  const { data: team } = useQuery({ ...teamQuery(), enabled: showTeam, retry: retryRead });
+  const { data: groups } = useQuery({ ...groupsQuery(), enabled: showTeam, retry: retryRead });
   const showRunners = showDashboard && hasAccessPower(user?.powers ?? [], "company:runners:create");
-  const { data: runners } = useQuery({ ...runnersQuery(), enabled: showRunners });
+  const { data: runners } = useQuery({ ...runnersQuery(), enabled: showRunners, retry: retryRead });
   const now = useNow();
   const pairedRunners = (runners ?? []).filter((runner) => runner.state === "connected");
   const runnersRunning = pairedRunners.filter((runner) => runnerShownState(runner, now) === "connected").length;
