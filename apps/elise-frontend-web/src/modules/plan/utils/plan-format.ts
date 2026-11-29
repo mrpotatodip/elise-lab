@@ -36,7 +36,7 @@ export const planSwitchOffers = (
     ? offers.filter((offer) => offer.key !== data.plan?.key)
     : [];
 
-export type PlanInterval = NonNullable<PlanDetails["interval"]>;
+export type PlanInterval = Exclude<NonNullable<PlanDetails["interval"]>, "lifetime">;
 
 export type PlanPriceView = { amount: string; unit: PlanInterval; perMonth: string | null };
 
