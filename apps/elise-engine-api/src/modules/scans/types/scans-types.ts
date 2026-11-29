@@ -22,7 +22,7 @@ export type CreateScanEnv = Pick<
 export type DetailScanEnv = Pick<Bindings, "SCAN_WORKFLOW_FULL">;
 export type SubmitScanDeps = Pick<
   AppDeps,
-  "scanRepo" | "monthSpend" | "holdCredit" | "releaseCredit" | "connectedRunnerSources" | "linkArchive"
+  "scanRepo" | "monthSpend" | "startTrial" | "holdCredit" | "releaseCredit" | "connectedRunnerSources" | "linkArchive"
 >;
 
 // -----

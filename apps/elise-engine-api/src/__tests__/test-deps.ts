@@ -25,6 +25,7 @@ export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
       ownKey: true,
       plan: null,
     }),
+  startTrial: () => Effect.succeed(null),
   holdCredit: () => Effect.succeed({ held: true, balanceUsd: 0 }),
   connectedRunnerSources: () => Effect.succeed(["git", "archive"]),
   linkArchive: () => Effect.void,

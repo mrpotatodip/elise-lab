@@ -5,6 +5,7 @@ import type { PoolDbType, TenantDbType } from "#/lib/db-connection";
 import type { StripeGateway } from "#/modules/stripe/types";
 import type { TypeSafeGateway } from "#/modules/typesafe";
 import type { DbError, Invalid } from "#/lib/effect-query";
+import type { PlanState } from "#/modules/billing";
 import type { CliAccessIdentity } from "#/modules/cli-access";
 import type { ScanArchiveLink } from "#/modules/archives/queries";
 import type { HoldResult, SettleResult } from "#/modules/credit";
@@ -67,6 +68,7 @@ export type Bindings = {
 export type AppDeps = {
   scanRepo: (env: Bindings, db: TenantDbType) => ScanRepo;
   monthSpend: (db: TenantDbType, accountId: string) => Effect.Effect<MonthSpend, DbError>;
+  startTrial: (db: TenantDbType, accountId: string) => Effect.Effect<PlanState | null, DbError>;
   holdCredit: (
     db: TenantDbType,
     accountId: string,

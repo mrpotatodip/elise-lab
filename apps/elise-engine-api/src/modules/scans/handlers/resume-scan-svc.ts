@@ -7,7 +7,7 @@ import { isDemoRepoAddress } from "#/modules/demo/utils";
 import { resumeSourceEffect } from "#/modules/scan-ledger";
 import { unsealerEffect } from "#/modules/sealed-data";
 import { JOB_OPTIONS_UNREADABLE, RESUME_RUNNER_GONE_MESSAGE } from "#/modules/scans/constants";
-import { abandonScanSvc, queueScanSvc, startScanSvc } from "./create-scan-svc";
+import { abandonScanSvc, queueScanSvc, scanSpendEffect, startScanSvc } from "./create-scan-svc";
 import type { ScanQueued } from "#/modules/scans/schemas";
 import type { SubmitScanDeps } from "#/modules/scans/types";
 import { resumeRefusalOf } from "#/modules/scans/utils";
@@ -38,7 +38,7 @@ export const submitResumeSvc = (
       );
       const sources = yield* deps.connectedRunnerSources(db, accountId, runnerId);
       if (sources === null) return yield* new Invalid({ message: RESUME_RUNNER_GONE_MESSAGE });
-      const spend = yield* deps.monthSpend(db, accountId);
+      const spend = yield* scanSpendEffect(db, deps, accountId, runnerId);
       return yield* queueScanSvc(
         env,
         deps.scanRepo(env, db),

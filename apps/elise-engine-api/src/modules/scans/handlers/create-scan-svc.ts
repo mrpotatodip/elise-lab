@@ -313,6 +313,22 @@ export const createScanSvc = (
     Effect.flatMap((queued) => startScanSvc(env, queued, (error) => abandonScanSvc(repo, queued, error, release))),
   );
 
+export const scanSpendEffect = (
+  db: Parameters<SubmitScanDeps["monthSpend"]>[0],
+  deps: Pick<SubmitScanDeps, "monthSpend" | "startTrial">,
+  accountId: string,
+  runnerId: string | undefined,
+): Effect.Effect<MonthSpend, DbError> =>
+  deps
+    .monthSpend(db, accountId)
+    .pipe(
+      Effect.flatMap((spend) =>
+        spend.plan !== null || runnerId === undefined
+          ? Effect.succeed(spend)
+          : deps.startTrial(db, accountId).pipe(Effect.map((plan) => ({ ...spend, plan }))),
+      ),
+    );
+
 // -----
 // POST /scans. The Scan row and its hold commit as the Account in
 // one transaction, so a refused Scan leaves neither. The Workflow
@@ -329,7 +345,7 @@ export const submitScanSvc = (
   actorUserId?: string,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
   tenant((db) =>
-    deps.monthSpend(db, accountId).pipe(
+    scanSpendEffect(db, deps, accountId, input.runner_id).pipe(
       Effect.flatMap((spend) =>
         queueScanSvc(
           env,

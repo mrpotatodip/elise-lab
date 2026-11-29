@@ -267,7 +267,7 @@ A third Billing interval, agreed 2026-11-30 (ADR 0020): one payment for a Solo o
 _Avoid_: Lifetime plan, lifetime deal, forever
 
 **Trial**:
-Agreed 2026-11-30: 7 days of Solo with no card, one per Account, starting at its first Scan request. When it ends, no new Scan starts and earlier results stay readable.
+Agreed 2026-11-30: 7 days of Solo with no card, one per Account, starting at its first Scan request. When it ends, no new Scan starts and earlier results stay readable. It is not a Subscription: it is `tenants.trial_ends_at`, set once, and only an Account with no `tenant_subscriptions` row has one, so any Subscription replaces it. The first Scan request that starts it is a Runner Scan (a hosted one cannot run on it). While it runs, no invite goes past 1 person; people and invites already there stay.
 _Avoid_: Demo (see Demo Repo), free plan, free tier
 
 **Business**:

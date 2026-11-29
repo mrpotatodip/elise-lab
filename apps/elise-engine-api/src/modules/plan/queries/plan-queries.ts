@@ -124,7 +124,8 @@ export const billingContextEffect = (
 // the month's scans, and the people the plan holds. The seat count
 // is the one the invite limit uses: people in the account plus
 // invites still waiting. An account with no plan has no plan or
-// subscription fields, but still has its seats and scans.
+// subscription fields, but still has its seats and scans, and its
+// Trial if it started one.
 // -----
 export const planDetailsEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<PlanDetails, DbError> =>
   Effect.gen(function* () {
@@ -155,9 +156,24 @@ export const planDetailsEffect = (db: AppDbType, tenantId: string, now: Date): E
       },
       catch: toDbError,
     });
+    const trialEndsAt = row
+      ? null
+      : yield* Effect.tryPromise({
+          try: async () => {
+            const [found] = await db
+              .select({ endsAt: tenants.trialEndsAt })
+              .from(tenants)
+              .where(eq(tenants.id, tenantId));
+            return found?.endsAt ?? null;
+          },
+          catch: toDbError,
+        });
     const seats = yield* seatsEffect(db, tenantId, now);
     const { scans } = yield* monthSpendEffect(db, tenantId, monthStartOf(now));
     return {
+      trial: trialEndsAt
+        ? { status: now < trialEndsAt ? ("active" as const) : ("used" as const), endsAt: trialEndsAt.toISOString() }
+        : null,
       plan: row
         ? {
             key: row.key,

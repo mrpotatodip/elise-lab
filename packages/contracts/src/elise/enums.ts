@@ -109,6 +109,12 @@ export const SUBSCRIPTION_SOURCE_VALUES = ["stripe", "grant"] as const;
 export const BILLING_INTERVAL_VALUES = ["month", "year"] as const;
 
 // -----
+// The free Trial of an Account with no Subscription: running, or
+// already used up. Derived from the date, not stored.
+// -----
+export const TRIAL_STATUS_VALUES = ["active", "used"] as const;
+
+// -----
 // What a credit ledger entry is. grant and topup add credit; scan_hold
 // takes what a running scan may spend; scan_settle gives back the hold
 // and takes the real charge; expiry takes credit that lapsed; adjustment

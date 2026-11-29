@@ -32,6 +32,7 @@ import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db
 import { Conflict, DbError, Forbidden, Invalid, NotFound, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
+import { BILLING_TRIAL_PLAN_KEY } from "#/modules/billing/constants";
 import { createPersonLogin } from "#/modules/person-logins";
 import {
   TEAM_ALREADY_MEMBER,
@@ -307,12 +308,21 @@ export const createInviteEffect = (
         // -----
         // The plan holds a number of people. People in the account plus
         // invites still waiting count; an account with no plan has no cap.
+        // A running Trial holds what its Plan row holds, and an account
+        // that already has more gets no seat from it.
         // -----
-        const [plan] = await tx
+        const [subscribed] = await tx
           .select({ maxMembers: platformMasterPlans.maxMembers })
           .from(tenantSubscriptions)
           .innerJoin(platformMasterPlans, eq(platformMasterPlans.id, tenantSubscriptions.planId))
           .where(eq(tenantSubscriptions.tenantId, invite.tenantId));
+        const [plan] = subscribed
+          ? [subscribed]
+          : await tx
+              .select({ maxMembers: platformMasterPlans.maxMembers })
+              .from(platformMasterPlans)
+              .innerJoin(tenants, and(eq(tenants.id, invite.tenantId), gt(tenants.trialEndsAt, invite.now)))
+              .where(eq(platformMasterPlans.key, BILLING_TRIAL_PLAN_KEY));
         if (plan) {
           const [{ members }] = await tx
             .select({ members: sql<number>`count(distinct ${partyRoles.partyId})::int` })

@@ -7,6 +7,7 @@ import {
   findTenantRole,
   partyRoles,
   platformMasterPlans,
+  tenants,
   tenantSubscriptions,
 } from "@repo/db-elise";
 import { TENANT_ADMIN_ROLE_KEY } from "@repo/contracts/elise";
@@ -92,6 +93,19 @@ describe("createInviteEffect and the plan's member cap", () => {
       "invited",
       expect.stringContaining("Business holds up to 20 people."),
     ]);
+  });
+
+  it.each([
+    ["trial-on", "2026-11-09T00:00:00Z", "holds 1 person"],
+    ["trial-over", "2026-11-07T00:00:00Z", "invited"],
+  ])("caps an account on a running Trial at one person (%s)", async (slug, trialEndsAt, outcome) => {
+    const trial = await account(slug, null);
+    await test.raw
+      .update(tenants)
+      .set({ trialEndsAt: new Date(trialEndsAt) })
+      .where(eq(tenants.id, trial.tenantId));
+
+    expect(await attempt(trial, "second@example.com")).toContain(outcome);
   });
 
   it("has no cap for an account with no plan", async () => {

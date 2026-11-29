@@ -5,6 +5,7 @@ import {
   SCAN_KEY_SOURCE_VALUES,
   SUBSCRIPTION_SOURCE_VALUES,
   SUBSCRIPTION_STATUS_VALUES,
+  TRIAL_STATUS_VALUES,
 } from "../enums";
 import { SCAN_PROFILES } from "../scan/dto";
 import { CREDIT_DEFAULT_PLAN_KEY } from "./constants";
@@ -54,8 +55,16 @@ export type CreditBalance = z.infer<typeof CreditBalanceSchema>;
 // seats counts the people in the account and the invites still
 // waiting, the same count the invite limit uses. Stripe IDs and the
 // plan's markup stay out on purpose.
+//
+// trial is the free Trial of an Account with no Subscription: null
+// when it never started one (its first Scan request will) or when a
+// Subscription replaced it. endsAt is when it ends, or ended. plan
+// stays null on a Trial.
 // -----
+export const PlanTrialSchema = z.object({ status: z.enum(TRIAL_STATUS_VALUES), endsAt: z.string() });
+
 export const PlanDetailsSchema = z.object({
+  trial: PlanTrialSchema.nullable().optional(),
   plan: z
     .object({
       key: z.string(),
@@ -78,6 +87,7 @@ export const PlanDetailsSchema = z.object({
   seats: z.object({ members: z.number().int().min(0), pendingInvites: z.number().int().min(0) }),
 });
 
+export type PlanTrial = z.infer<typeof PlanTrialSchema>;
 export type PlanDetails = z.infer<typeof PlanDetailsSchema>;
 
 // -----
