@@ -28,16 +28,37 @@ const lines = (file) => fs.readFileSync(path.join(root, file), "utf8").split("\n
 const isTest = (file) => /\/__tests__\/|\.test\.tsx?$/.test(file);
 const sorted = (entries) => Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
+const commentBlocks = (source) => Math.ceil(source.filter((line) => DIVIDER.test(line)).length / 2);
+const rustComments = (source) => source.filter((line) => line.trim().startsWith("//")).length;
+const UNITS = { comments: "wrapped comment blocks", rust: "Rust comment lines" };
+
+const kindOf = (file) => {
+  if (/^apps\/elise-runner-cli\/.*\.rs$/.test(file)) return "rust";
+  const counted = COMMENT_ROOTS.some((r) => file.startsWith(`${r}/`)) && /\.tsx?$/.test(file);
+  return counted && !/\/(constants|types|__tests__)\//.test(file) ? "comments" : null;
+};
+
+// One file, in whichever checkout holds it, so the edit hook can check a worktree.
+export function findFileRatchetBreak(checkout, file) {
+  const kind = kindOf(file);
+  const baselineFile = path.join(checkout, "scripts/ratchets.json");
+  if (!kind || !fs.existsSync(baselineFile)) return null;
+  const source = fs.readFileSync(path.join(checkout, file), "utf8").split("\n");
+  const count = (kind === "rust" ? rustComments : commentBlocks)(source);
+  const old = JSON.parse(fs.readFileSync(baselineFile, "utf8"))[kind]?.[file] ?? 0;
+  return count > old ? `${file}: ${UNITS[kind]} went from ${old} to ${count}. ${ADVICE}` : null;
+}
+
 export function countRatchets() {
   const comments = [];
   for (const file of tracked(...COMMENT_ROOTS.map((r) => `${r}/*.ts`), ...COMMENT_ROOTS.map((r) => `${r}/*.tsx`))) {
-    if (/\/(constants|types|__tests__)\//.test(file)) continue;
-    const dividers = lines(file).filter((line) => DIVIDER.test(line)).length;
-    if (dividers > 0) comments.push([file, Math.ceil(dividers / 2)]);
+    if (kindOf(file) !== "comments") continue;
+    const count = commentBlocks(lines(file));
+    if (count > 0) comments.push([file, count]);
   }
   const rust = [];
   for (const file of tracked("apps/elise-runner-cli/*.rs")) {
-    const count = lines(file).filter((line) => line.trim().startsWith("//")).length;
+    const count = rustComments(lines(file));
     if (count > 0) rust.push([file, count]);
   }
   let github = 0;
@@ -53,7 +74,7 @@ export function findRatchetBreaks() {
   const current = countRatchets();
   const breaks = [];
   for (const kind of ["comments", "rust"]) {
-    const unit = kind === "comments" ? "wrapped comment blocks" : "Rust comment lines";
+    const unit = UNITS[kind];
     for (const [file, count] of Object.entries(current[kind])) {
       const old = baseline[kind]?.[file] ?? 0;
       if (count > old) breaks.push(`${file}: ${unit} went from ${old} to ${count}. ${ADVICE}`);

@@ -950,10 +950,10 @@ Exit codes: 0, 2. JSON shape: none: the output is a shell script
 List every command, flag, exit code and topic.
 
 ```
-elise commands [--json | --markdown]
+elise commands [name] [--json | --markdown]
 ```
 
-For an agent: one call that shows what the Elise CLI can do.
+For an agent: one call that shows what the Elise CLI can do. With a name from the list and --json, only that command, which is far shorter.
 
 Needs: Nothing.
 

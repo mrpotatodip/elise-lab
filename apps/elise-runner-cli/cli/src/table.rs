@@ -1094,8 +1094,8 @@ pub const COMMANDS: &[Spec] = &[
         name: "commands",
         group: "Help",
         summary: "List every command, flag, exit code and topic.",
-        usage: "elise commands [--json | --markdown]",
-        about: "For an agent: one call that shows what the Elise CLI can do.",
+        usage: "elise commands [name] [--json | --markdown]",
+        about: "For an agent: one call that shows what the Elise CLI can do. With a name from the list and --json, only that command, which is far shorter.",
         flags: &[
             Flag {
                 name: "--json",
@@ -1116,7 +1116,7 @@ pub const COMMANDS: &[Spec] = &[
         ],
         needs: "Nothing.",
         env: &[],
-        examples: &["elise commands", "elise commands --json", "elise commands --json | jq '.exitCodes'   # CI"],
+        examples: &["elise commands", "elise commands report --json", "elise commands --json | jq '.exitCodes'   # CI"],
         exits: &[0, 2],
         json: "schemaVersion, commands, exitCodes, topics",
     },
@@ -1245,7 +1245,8 @@ A repo has an id too, and a name: see `elise help repos`.
         name: "agents",
         summary: "Using the Elise CLI from an AI agent.",
         body: "\
-Run `elise commands --json` once to learn every command, flag, exit code and JSON shape.
+Run `elise commands` for the list, then `elise commands <name> --json` for one command's flags,
+exit codes and JSON shape. `elise commands --json` prints all of them, which is long.
 Use `--json` and read the exit code. Never rely on prose.
 Use `--yes` for `pair`, because an agent cannot answer a question.
 With no terminal on stdin, or with `--no-input`, the program never asks. `pair` without `--yes`

@@ -214,3 +214,5 @@ A reviewer checks that the two lists match exactly.
 **5.3 `[House]` Say which rows of 5.2 apply.** A PR that changes the contracts package names the change type and the deploy order in its description.
 
 **5.4 `[House]` A Runner CLI older than 0.7 cannot parse a CLI-only approval.** Its login check expects `name` and `token` on every approved answer. The engine sends them whenever `runScans` is true, so an older Runner keeps working; one that collects an approval with `runScans: false` fails to parse it and must be updated.
+
+**5.5 `[House]` Branch on an error's code, never on its message.** The message is for people and may be reworded in any deploy. When an app must tell two failures apart and the code cannot, the backend sends a new code (an added enum value: 5.2). Flag a comparison with an error message's text.

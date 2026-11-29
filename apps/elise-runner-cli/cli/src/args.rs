@@ -33,7 +33,7 @@ pub enum Parsed {
     Help,
     Page(&'static Spec),
     Topic(&'static Topic),
-    Commands { json: bool, markdown: bool },
+    Commands { json: bool, markdown: bool, only: Option<&'static Spec> },
     Completions(String),
     Version,
     Usage(String),
@@ -273,7 +273,12 @@ pub fn parse(args: &[String]) -> Parsed {
         ("commands", []) if has("--json") && has("--markdown") => {
             Parsed::Usage("`commands` takes `--json` or `--markdown`, not both".to_string())
         }
-        ("commands", []) => Parsed::Commands { json: has("--json"), markdown: has("--markdown") },
+        ("commands", []) => Parsed::Commands { json: has("--json"), markdown: has("--markdown"), only: None },
+        ("commands", [wanted]) if has("--json") && !has("--markdown") => match table::command(wanted) {
+            Some(spec) => Parsed::Commands { json: true, markdown: false, only: Some(spec) },
+            None => Parsed::Usage(format!("no command `{wanted}`. Run `elise commands` for the list")),
+        },
+        ("commands", [_]) => Parsed::Usage("`commands <name>` needs `--json`; `elise <command> --help` prints the page".to_string()),
         _ => Parsed::Usage(format!("too many arguments for `{command}`")),
     }
 }

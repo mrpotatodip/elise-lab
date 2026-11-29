@@ -20,6 +20,19 @@ fn texts<'a>(value: &'a Value, key: &str) -> Vec<&'a str> {
 }
 
 #[test]
+fn commands_with_a_name_prints_that_command_only() {
+    let runner = offline_runner();
+
+    let one = runner.run(&["commands", "report", "--json"], "");
+    let unknown = runner.run(&["commands", "nope", "--json"], "");
+
+    let one: Value = serde_json::from_str(&one.stdout).expect("one JSON object");
+    assert_eq!(one["commands"].as_array().unwrap().len(), 1);
+    assert_eq!(one["commands"][0]["name"], "report");
+    assert_eq!(unknown.code, 2);
+}
+
+#[test]
 fn every_command_page_has_what_a_caller_needs() {
     let runner = offline_runner();
     let table = table(&runner);

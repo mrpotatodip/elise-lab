@@ -19,8 +19,8 @@
     "db:sync-powers": "tsx --env-file=.env src/sync-powers.ts",
     "db:add-superuser": "tsx --env-file=.env src/add-superuser.ts",
     "check": "tsc --noEmit && tsx src/check-table-names.ts",
-    "db:query": "NODE_NO_WARNINGS=1 tsx --env-file=.env src/query.ts",
-    "db:rehearse": "NODE_NO_WARNINGS=1 tsx --env-file=.env src/rehearse.ts",
+    "db:query": "node tools/with-env.mjs src/query.ts",
+    "db:rehearse": "node tools/with-env.mjs src/rehearse.ts",
     "db:exec": "NODE_NO_WARNINGS=1 tsx --env-file=.env src/exec.ts",
     "db:set-password": "NODE_NO_WARNINGS=1 tsx --env-file=.env src/set-password.ts",
     "db:pool-check": "NODE_NO_WARNINGS=1 tsx --env-file=.env src/pool-check.ts"
