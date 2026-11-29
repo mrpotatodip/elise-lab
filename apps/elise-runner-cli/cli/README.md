@@ -623,13 +623,13 @@ Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scan (id,
 
 #### `elise findings`
 
-List findings, for one Scan or for the latest Scan of each repo.
+List findings, for one Scan or for each repo's default branch.
 
 ```
 elise findings [--scan <id>] [--repo <repo>] [--severity <level>] [--status <status>] [--json]
 ```
 
-With --scan, every finding of that Scan (an old Scan that kept none in the database shows them through its findings.json). Without it, the open findings of each repo's latest Scan of its default branch, as the dashboard Findings page counts them. Worst first. A finding with no severity needs a person to check by hand.
+With --scan, every finding of that Scan (an old Scan that kept none in the database shows them through its findings.json). Without it, the findings of each repo's default branch, merged from all its Scans, one for each problem, with any decision on it. Worst first. A finding with no severity needs a person to check by hand.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 

@@ -270,6 +270,45 @@ const repoOpenCountRowsEffect = (
 const effectiveDefaultBranch = (pointer: string | null, trackedNames: readonly string[]): string | null =>
   pointer ?? trackedNames[0] ?? null;
 
+export const defaultBranchIdsEffect = (
+  db: AppDbType,
+  tenantId: string,
+  withDemo: boolean,
+): Effect.Effect<string[], DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const repos = await db
+        .select({ id: scanRepos.id, defaultBranch: scanRepos.defaultBranch })
+        .from(scanRepos)
+        .where(
+          and(
+            eq(scanRepos.tenantId, tenantId),
+            isNull(scanRepos.removedAt),
+            withDemo ? undefined : eq(scanRepos.isDemo, false),
+          ),
+        );
+      const branches = await db
+        .select({ id: scanRepoBranches.id, repoId: scanRepoBranches.repoId, name: scanRepoBranches.name })
+        .from(scanRepoBranches)
+        .where(eq(scanRepoBranches.tenantId, tenantId))
+        .orderBy(asc(scanRepoBranches.createdAt), asc(scanRepoBranches.name));
+      return repos.flatMap((repo) => {
+        const own = branches.filter((branch) => branch.repoId === repo.id);
+        const name = effectiveDefaultBranch(
+          repo.defaultBranch,
+          own.map((branch) => branch.name),
+        );
+        return own.filter((branch) => branch.name === name).map((branch) => branch.id);
+      });
+    },
+    catch: toDbError,
+  });
+
+export const branchFindingRowIds = (db: AppDbType, tenantId: string, branchIds: readonly string[]) => {
+  const latest = latestPerProblem(db, tenantId, { branchIds });
+  return db.select({ id: latest.rowId }).from(latest);
+};
+
 // -----
 // The account's repos, or one, with how many scans each has,
 // its latest scan and what is still open on its default branch.

@@ -6,7 +6,7 @@ import { sha256Hex } from "@repo/db-elise";
 import { scanFindings, scanFindingTriage, scanSignals, scans, tenants } from "@repo/db-elise/schema";
 import { fakeBindings, TEST_DATA_MASTER_KEY } from "#/__tests__/fake-bindings";
 import { fakeTypeSafe } from "#/__tests__/fake-typesafe";
-import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { resolveScanBranchEffect } from "#/modules/branches";
 import { handoverFilesSvc } from "#/modules/decided-problems";
@@ -146,9 +146,10 @@ describe("a Scan's record on a second Account's Data key", () => {
 
   it("shows 'cannot be read' when the sealed values are copied into another Account's row", async () => {
     const [mine] = await rawFindings("s1");
+    const branchId = await branchIdOf(test, otherRepoId);
     await test.raw
       .insert(scans)
-      .values(scanValues(other, otherRepoId, "theirs", "2026-11-01T00:00:00Z", { skill: "full" }));
+      .values(scanValues(other, otherRepoId, "theirs", "2026-11-01T00:00:00Z", { skill: "full", branchId }));
     await test.raw.insert(scanFindings).values({ ...mine, id: undefined, tenantId: other, scanId: "theirs" });
 
     const [copied] = await listAs(other);

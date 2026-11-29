@@ -4,7 +4,15 @@ import { accessAuditLog, authUser, partyPersons } from "@repo/db-elise";
 import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { asTenantEffect, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import {
+  asTenantEffect,
+  branchIdOf,
+  openTestDb,
+  scanValues,
+  seedRepo,
+  seedTenant,
+  type TestDb,
+} from "#/__tests__/test-db";
 import { testSealer } from "#/__tests__/sealed-test-helpers";
 import { listFindingsEffect, setTriageEffect } from "#/modules/findings/queries";
 import type { Sealer } from "#/modules/sealed-data";
@@ -52,9 +60,12 @@ beforeAll(async () => {
   sealer = await testSealer(tenantId);
   repoId = await seedRepo(test, tenantId, REPO);
   await test.raw.insert(authUser).values({ id: "admin", name: "Ada Rossi", email: "ada@example.com", partyId });
-  await test.raw
-    .insert(scans)
-    .values(scanValues(tenantId, repoId, "s1", "2026-11-01T00:00:00Z", { status: "succeeded" }));
+  await test.raw.insert(scans).values(
+    scanValues(tenantId, repoId, "s1", "2026-11-01T00:00:00Z", {
+      skill: "full",
+      branchId: await branchIdOf(test, repoId),
+    }),
+  );
   await test.raw.insert(scanFindings).values(
     ["a", "b"].map((letter) => ({
       tenantId,

@@ -2,7 +2,7 @@ import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { giveDataKey } from "#/__tests__/sealed-test-helpers";
-import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 
 const FindingsBodySchema = z.object({
@@ -37,11 +37,13 @@ beforeAll(async () => {
   seal = await giveDataKey(test, acme);
   const repoId = await seedRepo(test, acme);
   const otherRepoId = await seedRepo(test, other);
+  const mine = { skill: "full", branchId: await branchIdOf(test, repoId) } as const;
+  const theirs = { skill: "full", branchId: await branchIdOf(test, otherRepoId) } as const;
   await test.raw
     .insert(scans)
     .values([
-      scanValues(acme, repoId, "mine", "2026-11-01T00:00:00Z"),
-      scanValues(other, otherRepoId, "theirs", "2026-11-01T00:00:00Z"),
+      scanValues(acme, repoId, "mine", "2026-11-01T00:00:00Z", mine),
+      scanValues(other, otherRepoId, "theirs", "2026-11-01T00:00:00Z", theirs),
     ]);
   const common = { status: "confirmed", severity: "high", class: "authz" } as const;
   await test.raw.insert(scanFindings).values([

@@ -2,7 +2,7 @@
 @token = <service-token-or-session-token>
 @account = <tenant-uuid>
 
-# Findings of each repo's newest successful scan, worst first.
+# Merged findings of each repo's default branch, worst first.
 # Filters: repo, scanId, severity, status, triage (open|fixed|false_positive|accepted_risk), limit, cursor
 GET {{baseUrl}}/findings?severity=high&triage=open
 Authorization: Bearer {{token}}
