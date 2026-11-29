@@ -17,6 +17,7 @@ import {
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { CopyCommand } from "#/modules/shared";
 import { createRunner } from "../api";
@@ -39,7 +40,7 @@ export function RunnerAddDialog() {
       setCreated(runner);
       await queryClient.invalidateQueries({ queryKey: runnerKeys.list() });
     },
-    onError: (error) => toast.error(`We couldn't make the code. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't make the code.", error)),
   });
 
   const form = useForm({

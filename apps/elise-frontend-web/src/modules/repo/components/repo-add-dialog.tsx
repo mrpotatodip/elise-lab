@@ -19,6 +19,7 @@ import {
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { moveRepoToProject, projectKeys, projectsQuery, useCanManageProjects } from "#/modules/project";
 import { RUNNER_GIT_LOGIN_HINT } from "#/modules/runner";
@@ -40,7 +41,7 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: projects = [] } = useQuery(projectsQuery());
+  const { data: projects = [] } = useQuery({ ...projectsQuery(), retry: retryRead });
   const canPick = useCanManageProjects() && projects.length > 0;
 
   const add = useMutation({
@@ -50,9 +51,8 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
       try {
         await moveRepoToProject({ data: { repoId: repo.id, projectId } });
       } catch (error) {
-        toast.error(
-          `The repository was added, but we couldn't put it in the project. ${error instanceof Error ? error.message : ""}`,
-        );
+        const intro = "The repository was added, but we couldn't put it in the project.";
+        toast.error(error instanceof Error ? writeProblem(intro, error) : intro);
       }
       return repo;
     },

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { retryRead } from "#/lib/engine-timeout";
 import { TRACE_POLL_MS } from "../constants";
 import { fetchScanTrace } from "../api";
 import type { TraceEntry } from "../schemas";
@@ -42,5 +43,6 @@ export function useScanTrace(scanId: string, active: boolean) {
     },
     refetchInterval: active ? TRACE_POLL_MS : false,
     refetchOnWindowFocus: false,
+    retry: retryRead,
   });
 }

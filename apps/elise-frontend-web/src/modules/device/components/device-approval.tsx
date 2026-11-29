@@ -13,6 +13,7 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
+import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { ShellPublicBrand, ShellPublicThemeSwitch } from "#/modules/shell";
 import { approveDeviceLogin, denyDeviceLogin } from "../api";
@@ -243,7 +244,7 @@ export function DeviceApproval({ code }: { code: string }) {
         cliScope: result.cliScope,
       }),
     onError: async (error) => {
-      toast.error(`We couldn't approve this login. ${error.message}`);
+      toast.error(writeProblem("We couldn't approve this login.", error));
       await queryClient.invalidateQueries({ queryKey: deviceKeys.login(code) });
     },
   });
@@ -252,7 +253,7 @@ export function DeviceApproval({ code }: { code: string }) {
     mutationFn: (input: { accountId: string }) => denyDeviceLogin({ data: { userCode: code, ...input } }),
     onSuccess: () => setDenied(true),
     onError: async (error) => {
-      toast.error(`We couldn't deny this login. ${error.message}`);
+      toast.error(writeProblem("We couldn't deny this login.", error));
       await queryClient.invalidateQueries({ queryKey: deviceKeys.login(code) });
     },
   });

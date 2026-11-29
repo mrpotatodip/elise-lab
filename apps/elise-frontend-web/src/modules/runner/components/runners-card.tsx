@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
+import { writeProblem } from "#/lib/engine-timeout";
 import { CopyCommand, INLINE_LINK_CLASS } from "#/modules/shared";
 import { removeRunner } from "../api";
 import { RUNNER_LOGIN_COMMAND, RUNNER_STATE_COPY } from "../constants";
@@ -65,7 +66,7 @@ export function RunnersCard() {
       toast.success("Runner removed.");
       await queryClient.invalidateQueries({ queryKey: runnerKeys.list() });
     },
-    onError: (error) => toast.error(`We couldn't remove the runner. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't remove the runner.", error)),
   });
 
   const rows: RunnerRow[] = data.map((runner) => ({

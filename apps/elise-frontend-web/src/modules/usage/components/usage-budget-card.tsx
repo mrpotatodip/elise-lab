@@ -4,6 +4,7 @@ import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { writeProblem } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
 import { updateUsageBudget } from "../api";
 import { usageKeys, usageQuery } from "../hooks";
@@ -23,7 +24,7 @@ export function UsageBudgetCard() {
       toast.success(`Monthly budget is now ${usageUsd(usage.budgetUsd)}.`);
       await queryClient.invalidateQueries({ queryKey: usageKeys.changes() });
     },
-    onError: (error: Error) => toast.error(`We couldn't change the budget. ${error.message}`),
+    onError: (error: Error) => toast.error(writeProblem("We couldn't change the budget.", error)),
   });
 
   return (

@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { SkeletonBar } from "#/components/ui/skeleton";
+import { retryRead } from "#/lib/engine-timeout";
 import { ScanMarkdown, scanFileQuery } from "#/modules/scan";
 import { REPORT_FILE } from "#/modules/shared";
 
 type DemoReplayReportProps = { scanId: string; shown: boolean };
 
 export function DemoReplayReport({ scanId, shown }: DemoReplayReportProps) {
-  const { data, error } = useQuery(scanFileQuery(scanId, REPORT_FILE));
+  const { data, error } = useQuery({ ...scanFileQuery(scanId, REPORT_FILE), retry: retryRead });
   if (!shown) return null;
   return (
     <Card>

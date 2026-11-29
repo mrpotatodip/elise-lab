@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { usageQuery } from "#/modules/usage";
 import { createScan } from "../api";
 import { isScanActive, scanKeys, scansQuery } from "../hooks";
@@ -19,8 +20,8 @@ type ScanVerdictRunProps = { repoId: string; repoUrl: string; commit: string; la
 export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRunProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { data: list } = useQuery(scansQuery());
-  const { data: usage } = useQuery(usageQuery());
+  const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
+  const { data: usage } = useQuery({ ...usageQuery(), retry: retryRead });
   const running = list?.scans.some((scan) => scan.repoId === repoId && isScanActive(scan.status)) === true;
   const budgetSpent = usage !== undefined && usage.budgetApplies !== false && usage.remainingUsd <= 0;
 
@@ -31,7 +32,7 @@ export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRun
       await queryClient.invalidateQueries({ queryKey: scanKeys.all });
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
-    onError: (error) => toast.error(`We couldn't start the scan. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't start the scan.", error)),
   });
 
   const reason = running

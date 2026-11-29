@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { READ_TIMEOUT_MESSAGE, WRITE_TIMEOUT_MESSAGE } from "#/lib/engine-timeout";
 import { tryCatch } from "#/lib/try-catch";
 
 // -----
@@ -38,36 +39,34 @@ const EXTERNAL_SERVICE_CODE = "EXTERNAL_SERVICE_ERROR";
 const EXTERNAL_SERVICE_MESSAGE =
   "An outside service did not answer. Try again, and contact support if it keeps failing.";
 
-export const ENGINE_TIMEOUT_MS = 45_000;
+const ENGINE_TIMEOUT_MS = 45_000;
 export const ENGINE_UPLOAD_TIMEOUT_MS = 120_000;
 
-const READ_TIMEOUT_MESSAGE = "Elise did not answer in time. Try again.";
-const WRITE_TIMEOUT_MESSAGE =
-  "Elise did not answer in time. Your change may still have happened. Reload the page before you try again.";
-
 export type EngineAuth = { token?: string; accountId?: string };
-export type EngineInit = RequestInit & { timeoutMs?: number };
+export type EngineInit = RequestInit & { timeoutMs?: number; changesState?: boolean };
 
-async function fetchWithBody(url: string, init: RequestInit) {
+async function fetchBuffered(url: string, init: RequestInit) {
   const res = await fetch(url, init);
   return res.body ? new Response(await res.arrayBuffer(), res) : res;
 }
 
 export async function engineFetch(path: string, init: EngineInit = {}, auth: EngineAuth = {}) {
-  const { timeoutMs = ENGINE_TIMEOUT_MS, ...request } = init;
+  const { timeoutMs = ENGINE_TIMEOUT_MS, changesState, ...request } = init;
   const method = request.method ?? "GET";
   const headers = new Headers(request.headers);
   if (auth.token) headers.set("Authorization", `Bearer ${auth.token}`);
   if (auth.accountId) headers.set("x-account-id", auth.accountId);
 
-  const signal = AbortSignal.timeout(timeoutMs);
+  const limit = AbortSignal.timeout(timeoutMs);
+  const signal = request.signal ? AbortSignal.any([request.signal, limit]) : limit;
   const { data: res, error } = await tryCatch(
-    fetchWithBody(`${env.ELISE_ENGINE_URL}${path}`, { ...request, headers, signal }),
+    fetchBuffered(`${env.ELISE_ENGINE_URL}${path}`, { ...request, headers, signal }),
   );
   if (error) {
-    if (!signal.aborted) throw error;
+    if (!limit.aborted || signal.reason !== limit.reason) throw error;
     console.error(`engine: ${method} ${path.split("?")[0]} did not answer within ${timeoutMs / 1000} s`);
-    throw new EngineError(method === "GET" ? READ_TIMEOUT_MESSAGE : WRITE_TIMEOUT_MESSAGE, 504);
+    const write = changesState ?? method !== "GET";
+    throw new EngineError(write ? WRITE_TIMEOUT_MESSAGE : READ_TIMEOUT_MESSAGE, 504);
   }
   if (!res.ok) {
     console.error(`engine: ${method} ${path} answered ${res.status}`);

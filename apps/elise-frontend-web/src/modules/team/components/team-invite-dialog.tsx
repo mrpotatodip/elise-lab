@@ -18,6 +18,7 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
+import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { createTeamInvite } from "../api";
 import { teamKeys, teamRolesQuery } from "../hooks";
@@ -40,7 +41,7 @@ export function TeamInviteDialog() {
       setSent({ email: input.email.trim(), link: inviteLink(created.token) });
       await queryClient.invalidateQueries({ queryKey: teamKeys.members() });
     },
-    onError: (error) => toast.error(`We couldn't create the invite. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't create the invite.", error)),
   });
 
   const form = useForm({

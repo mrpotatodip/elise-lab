@@ -64,7 +64,7 @@ export const verifyEmail = createServerFn({ method: "POST" })
   .validator(VerifyEmailSchema)
   .handler(async ({ data }): Promise<{ verified: boolean }> => {
     const { data: res, error } = await tryCatch(
-      engineFetch(`/auth/verify-email?token=${encodeURIComponent(data.token)}`),
+      engineFetch(`/auth/verify-email?token=${encodeURIComponent(data.token)}`, { changesState: true }),
     );
     if (error) {
       if (error instanceof EngineError && error.status < 500) return { verified: false };

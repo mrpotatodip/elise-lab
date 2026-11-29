@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Label } from "#/components/ui/label";
+import { writeProblem } from "#/lib/engine-timeout";
 import { updateSignalsSettings } from "../api";
 import { signalKeys, signalsSettingsQuery } from "../hooks";
 
@@ -18,7 +19,7 @@ export function SignalsSwitchCard() {
       queryClient.setQueryData(signalKeys.settings(), settings);
       toast.success(settings.enabled ? "Signals are on." : "Signals are off.");
     },
-    onError: (error: Error) => toast.error(`We couldn't change Signals. ${error.message}`),
+    onError: (error: Error) => toast.error(writeProblem("We couldn't change Signals.", error)),
   });
 
   return (

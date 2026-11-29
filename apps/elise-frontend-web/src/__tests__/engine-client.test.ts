@@ -79,16 +79,28 @@ describe("the time limit on a call", () => {
   });
 
   it.each([
-    ["GET", "Try again."],
-    ["POST", "may still have happened. Reload the page before you try again."],
-    ["DELETE", "may still have happened. Reload the page before you try again."],
-  ])("fails a %s that runs out with a 504 that says what to do", async (method, advice) => {
+    ["GET", { method: "GET" }, "answer in time. Try again."],
+    ["POST", { method: "POST" }, "may still have happened. Reload the page before you try again."],
+    ["DELETE", { method: "DELETE" }, "may still have happened. Reload the page before you try again."],
+    ["GET that changes state", { changesState: true }, "may still have happened."],
+  ])("fails a %s that runs out with a 504 that says what to do", async (_name, init, advice) => {
     const { runOut } = timeLimit();
     neverAnswers(runOut);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const failure = engineFetch("/scans", { method });
+    const failure = engineFetch("/scans", init);
     await expect(failure).rejects.toBeInstanceOf(EngineError);
     await expect(failure).rejects.toMatchObject({ status: 504, message: expect.stringContaining(advice) });
+  });
+
+  it("does not call a caller's own abort a timeout", async () => {
+    timeLimit();
+    const caller = new AbortController();
+    caller.abort(new DOMException("left the page", "AbortError"));
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return new Response(null);
+    });
+    await expect(engineFetch("/scans", { signal: caller.signal })).rejects.toMatchObject({ name: "AbortError" });
   });
 
   it.each([200, 500])("covers reading the body of a %i answer", async (status) => {

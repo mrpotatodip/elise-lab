@@ -25,13 +25,14 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
+import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { addGroupMember, createGroup, deleteGroup, removeGroupMember, renameGroup } from "../api";
 import { groupsQuery, teamKeys, teamQuery } from "../hooks";
 import { GroupNameDetailsSchema, type Group, type TeamMember } from "../schemas";
 import { TeamConfirmDialog } from "./team-confirm-dialog";
 
-const failure = (what: string) => (error: Error) => toast.error(`We couldn't ${what}. ${error.message}`);
+const failure = (what: string) => (error: Error) => toast.error(writeProblem(`We couldn't ${what}.`, error));
 
 const plural = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 

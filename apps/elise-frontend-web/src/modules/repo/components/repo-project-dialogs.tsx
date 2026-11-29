@@ -19,6 +19,7 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
+import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import {
   createProject,
@@ -32,7 +33,7 @@ import {
 } from "#/modules/project";
 import { repoKeys } from "../hooks";
 
-const failure = (what: string) => (error: Error) => toast.error(`We couldn't ${what}. ${error.message}`);
+const failure = (what: string) => (error: Error) => toast.error(writeProblem(`We couldn't ${what}.`, error));
 
 export function useProjectRefresh() {
   const queryClient = useQueryClient();

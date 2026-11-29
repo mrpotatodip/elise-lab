@@ -6,6 +6,7 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
+import { retryRead } from "#/lib/engine-timeout";
 import type { SourceArchivePickerProps } from "#/providers/port";
 import { createUploadApp } from "#/providers/upload/api";
 import { uploadAppsQuery } from "#/providers/upload/hooks";
@@ -20,7 +21,7 @@ const NEW_APP = "new";
 // Scan reads. The form gets the app and the zip's id.
 // -----
 export function UploadScanPicker({ startRepoId, onPick }: SourceArchivePickerProps) {
-  const { data: apps, isPending } = useQuery(uploadAppsQuery());
+  const { data: apps, isPending } = useQuery({ ...uploadAppsQuery(), retry: retryRead });
   const [appId, setAppId] = useState<string | null>(startRepoId ?? null);
   const [name, setName] = useState("");
   const [nameProblem, setNameProblem] = useState<string | null>(null);

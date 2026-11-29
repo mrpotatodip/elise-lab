@@ -21,6 +21,7 @@ import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { repoSiteName } from "#/lib/repo-site-name";
 import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
@@ -421,11 +422,11 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId }: RepoFindi
   const candidates = all
     .filter((f) => findingGroup(f.state, f.triage) === "action")
     .map((f) => ({ fingerprint: f.fingerprint, title: f.title }));
-  const signals = useQuery({ ...signalsQuery(all[0]?.repo ?? ""), enabled: all.length > 0 });
+  const signals = useQuery({ ...signalsQuery(all[0]?.repo ?? ""), enabled: all.length > 0, retry: retryRead });
   const dismiss = useMutation({
     mutationFn: (signalId: string) => dismissSignal({ data: { signalId } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: signalKeys.all }),
-    onError: (error) => toast.error(`We couldn't dismiss that hint. ${error.message}`),
+    onError: (error) => toast.error(writeProblem("We couldn't dismiss that hint.", error)),
   });
   const hintOf = (fingerprint: string) => {
     const finding = all.find((f) => f.fingerprint === fingerprint);
