@@ -46,6 +46,7 @@ export type ScanRepo = {
   addFiles: (accountId: string, scanId: string, files: NewScanFile[]) => Effect.Effect<void, DbError>;
   list: (accountId: string, limit: number, cursor?: string, filter?: ScanFilter) => Effect.Effect<ScanPage, DbError>;
   get: (accountId: string, scanId: string) => Effect.Effect<ScanStatus | null, DbError>;
+  lockActiveScans: (accountId: string) => Effect.Effect<void, DbError>;
   activeSince: (accountId: string, nowMs: number) => Effect.Effect<ScanStatus[], DbError>;
   file: (accountId: string, scanId: string, name: string) => Effect.Effect<ScanFileRef | null, DbError>;
 };

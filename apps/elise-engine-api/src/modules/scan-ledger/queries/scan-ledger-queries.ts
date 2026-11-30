@@ -11,7 +11,7 @@ import {
   tenantRunners,
 } from "@repo/db-elise/schema";
 import { SCAN_SERVABLE_FILES } from "#/constants";
-import type { AppDbType, AppTxDbType, DbConnectType } from "#/lib/db-connection";
+import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
@@ -341,7 +341,7 @@ const activeConflictOf =
           ),
         );
 
-const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create"> => ({
+const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" | "lockActiveScans"> => ({
   ...scanReads(db, masterKey),
 
   // -----
@@ -574,10 +574,14 @@ export const stoppedUsageEffect = (
 
 // -----
 // For the Workflow, on the owner connection: one batch is one
-// transaction.
+// transaction. It takes no active-Scan lock: on this client each
+// statement is its own transaction, so a lock would be dropped
+// before the count. Only POST /scans and a resume start a Scan,
+// and both use tenantScanRepo.
 // -----
 export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
+  lockActiveScans: () => Effect.void,
   create: (params, repoId, nowMs) =>
     Effect.tryPromise({ try: () => db.batch(createStatements(db, params, repoId, nowMs)), catch: createErrorOf }).pipe(
       Effect.catchTag("Conflict", activeConflictOf(db, repoId)),
@@ -589,9 +593,18 @@ export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo =>
 // For POST /scans, inside a withTenant transaction. The writes of
 // a new scan run under a savepoint, so a refused insert rolls back
 // alone and the Conflict can still name the running scan.
+//
+// The active-Scan lock lasts until that transaction ends, so the
+// count and the insert of one Account's new Scan never overlap
+// another's.
 // -----
-export const tenantScanRepo = (db: AppTxDbType, masterKey?: string): ScanRepo => ({
+export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
+  lockActiveScans: (accountId) =>
+    Effect.tryPromise({
+      try: () => db.execute(sql`select pg_advisory_xact_lock(hashtext(${`active-scans:${accountId}`}))`),
+      catch: toDbError,
+    }).pipe(Effect.asVoid),
   create: (params, repoId, nowMs) =>
     Effect.tryPromise({
       try: () =>
