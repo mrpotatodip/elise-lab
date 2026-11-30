@@ -125,6 +125,7 @@ export function memoryScanRepo() {
         const row = rows.get(scanId);
         return row && row.accountId === accountId ? withFiles(row) : null;
       }),
+    lockActiveScans: () => Effect.void,
     activeSince: (accountId, nowMs) =>
       Effect.sync(() =>
         [...rows.values()]
@@ -155,6 +156,7 @@ export const brokenScanRepo: ScanRepo = {
   addFiles: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   list: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   get: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  lockActiveScans: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   activeSince: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   file: () => Effect.fail(new DbError({ cause: new Error("db down") })),
 };

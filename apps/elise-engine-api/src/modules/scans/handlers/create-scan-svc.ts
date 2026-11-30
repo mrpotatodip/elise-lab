@@ -42,7 +42,7 @@ export const ARCHIVE_NOT_LINKED = "archive_id: this Scan cannot read a zip";
 // -----
 export const queueScanSvc = (
   env: CreateScanEnv,
-  repo: Pick<ScanRepo, "ensureRepo" | "restoreRepo" | "create" | "mark" | "activeSince">,
+  repo: Pick<ScanRepo, "ensureRepo" | "restoreRepo" | "create" | "mark" | "lockActiveScans" | "activeSince">,
   accountId: string,
   input: CreateScanBody,
   spend: MonthSpend,
@@ -125,11 +125,15 @@ export const queueScanSvc = (
     // in our cloud meets MAX_ACTIVE_FULL_SCANS. A Scan on a Runner meets
     // only MAX_ACTIVE_SCANS, and the live Scans on a Runner are counted
     // there too, never against the full limit.
+    //
+    // The Account's lock is taken before the count and held until the
+    // new row commits, so two requests at once cannot both pass it.
     // -----
     const limitPath = limitPathOf({
       skill: options.skill,
       runner: input.runner_id === undefined ? null : { id: input.runner_id },
     });
+    yield* repo.lockActiveScans(accountId);
     const nowMs = Date.now();
     const activeScans = yield* repo.activeSince(accountId, nowMs);
     const refusal = scanRefusalOf(env, limitPath, activeScans.filter((scan) => limitPathOf(scan) === limitPath).length);
