@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, ne, not, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, not, notInArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import {
@@ -11,7 +11,7 @@ import {
   tenantRunners,
 } from "@repo/db-elise/schema";
 import { SCAN_SERVABLE_FILES } from "#/constants";
-import type { AppDbType, AppTxDbType, DbConnectType } from "#/lib/db-connection";
+import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
@@ -19,7 +19,7 @@ import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-er
 import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/modules/scans/constants";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
-import type { ScanPage, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
+import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
   liveScansSql,
@@ -341,7 +341,57 @@ const activeConflictOf =
           ),
         );
 
-const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create"> => ({
+const LIVE_SCAN_STATES: ScanStatus["status"][] = ["queued", "running"];
+
+const usageColumnsOf = (usage: ScanUsage) => ({
+  inputTokens: usage.inputTokens,
+  outputTokens: usage.outputTokens,
+  cacheReadTokens: usage.cacheReadTokens,
+  cacheWriteTokens: usage.cacheWriteTokens,
+  costUsd: usage.costUsd.toFixed(4),
+  phaseUsage: usage.phases ?? null,
+  turns: usage.turns,
+  durationMs: usage.durationMs,
+});
+
+const endedScanWriteEffect = (
+  db: AppDbType,
+  accountId: string,
+  scanId: string,
+  patch: ScanPatch,
+  spent: Partial<ReturnType<typeof usageColumnsOf>>,
+): Effect.Effect<void, DbError> =>
+  Effect.gen(function* () {
+    if (patch.usage)
+      yield* Effect.tryPromise({
+        try: () =>
+          db
+            .update(scans)
+            .set(spent)
+            .where(
+              and(eq(scans.tenantId, accountId), eq(scans.id, scanId), notInArray(scans.status, LIVE_SCAN_STATES)),
+            ),
+        catch: toDbError,
+      });
+    const [row] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ status: scans.status })
+          .from(scans)
+          .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId))),
+      catch: toDbError,
+    });
+    const repeat = patch.status !== undefined && patch.status === row?.status;
+    const dropped = Object.keys(patch).filter(
+      (key) => key !== "usage" && !(repeat && (key === "status" || (key === "error" && patch.error === null))),
+    );
+    if (dropped.length > 0)
+      yield* Effect.sync(() =>
+        console.warn(`scan ledger: ${scanId} has ended, so its ${dropped.join(", ")} write changed nothing`),
+      );
+  });
+
+const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" | "lockActiveScans"> => ({
   ...scanReads(db, masterKey),
 
   // -----
@@ -404,6 +454,8 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create">
               DbError: () => Effect.succeed(SEAL_FAILED_ERROR),
             }),
           );
+    const thisScan = and(eq(scans.tenantId, accountId), eq(scans.id, scanId));
+    const spent = patch.usage ? usageColumnsOf(patch.usage) : {};
     return sealedError.pipe(
       Effect.flatMap((error) =>
         Effect.tryPromise({
@@ -418,28 +470,13 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create">
                 ...(patch.branch !== undefined && { branch: patch.branch }),
                 ...(patch.resumesScanId === null && { resumesScanId: null }),
                 ...(ended && { finishedAt: new Date(), step: null }),
-                ...(patch.usage && {
-                  inputTokens: patch.usage.inputTokens,
-                  outputTokens: patch.usage.outputTokens,
-                  cacheReadTokens: patch.usage.cacheReadTokens,
-                  cacheWriteTokens: patch.usage.cacheWriteTokens,
-                  costUsd: patch.usage.costUsd.toFixed(4),
-                  phaseUsage: patch.usage.phases ?? null,
-                  turns: patch.usage.turns,
-                  durationMs: patch.usage.durationMs,
-                }),
+                ...spent,
                 updatedAt: new Date(),
               })
-              .where(
-                and(
-                  eq(scans.tenantId, accountId),
-                  eq(scans.id, scanId),
-                  ne(scans.status, "stopped"),
-                  patch.status === "failed" ? undefined : ne(scans.status, "failed"),
-                ),
-              );
+              .where(and(thisScan, inArray(scans.status, LIVE_SCAN_STATES)))
+              .returning({ id: scans.id });
             if (patch.status !== "failed") return update;
-            const changed = db.$with("changed").as(update.returning({ id: scans.id }));
+            const changed = db.$with("changed").as(update);
             const cleared = db.$with("cleared").as(
               db
                 .delete(scanFindings)
@@ -451,9 +488,23 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create">
           catch: toDbError,
         }),
       ),
-      Effect.asVoid,
+      Effect.flatMap((changed) =>
+        changed.length > 0 ? Effect.void : endedScanWriteEffect(db, accountId, scanId, patch, spent),
+      ),
     );
   },
+
+  heartbeat: (accountId, scanId) =>
+    Effect.tryPromise({
+      try: () =>
+        db
+          .update(scans)
+          .set({ updatedAt: new Date() })
+          .where(
+            and(eq(scans.tenantId, accountId), eq(scans.id, scanId), inArray(scans.status, ["queued", "running"])),
+          ),
+      catch: toDbError,
+    }).pipe(Effect.asVoid),
 
   addFiles: (accountId, scanId, files) =>
     files.length === 0
@@ -546,26 +597,21 @@ export const stoppedUsageEffect = (
     try: () =>
       db
         .update(scans)
-        .set({
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          cacheReadTokens: usage.cacheReadTokens,
-          cacheWriteTokens: usage.cacheWriteTokens,
-          costUsd: usage.costUsd.toFixed(4),
-          phaseUsage: usage.phases ?? null,
-          turns: usage.turns,
-          durationMs: usage.durationMs,
-        })
+        .set(usageColumnsOf(usage))
         .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), eq(scans.status, "stopped"))),
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
 // -----
 // For the Workflow, on the owner connection: one batch is one
-// transaction.
+// transaction. It takes no active-Scan lock: on this client each
+// statement is its own transaction, so a lock would be dropped
+// before the count. Only POST /scans and a resume start a Scan,
+// and both use tenantScanRepo.
 // -----
 export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
+  lockActiveScans: () => Effect.void,
   create: (params, repoId, nowMs) =>
     Effect.tryPromise({ try: () => db.batch(createStatements(db, params, repoId, nowMs)), catch: createErrorOf }).pipe(
       Effect.catchTag("Conflict", activeConflictOf(db, repoId)),
@@ -577,9 +623,18 @@ export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo =>
 // For POST /scans, inside a withTenant transaction. The writes of
 // a new scan run under a savepoint, so a refused insert rolls back
 // alone and the Conflict can still name the running scan.
+//
+// The active-Scan lock lasts until that transaction ends, so the
+// count and the insert of one Account's new Scan never overlap
+// another's.
 // -----
-export const tenantScanRepo = (db: AppTxDbType, masterKey?: string): ScanRepo => ({
+export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
+  lockActiveScans: (accountId) =>
+    Effect.tryPromise({
+      try: () => db.execute(sql`select pg_advisory_xact_lock(hashtext(${`active-scans:${accountId}`}))`),
+      catch: toDbError,
+    }).pipe(Effect.asVoid),
   create: (params, repoId, nowMs) =>
     Effect.tryPromise({
       try: () =>

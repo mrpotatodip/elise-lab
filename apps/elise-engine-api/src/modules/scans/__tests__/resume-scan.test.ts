@@ -134,7 +134,7 @@ beforeAll(async () => {
 afterEach(async () => {
   await test.raw
     .update(scans)
-    .set({ status: "failed" })
+    .set({ status: "failed", finishedAt: NOW })
     .where(inArray(scans.status, ["queued", "running"]));
 });
 
@@ -266,7 +266,7 @@ describe("resuming a Scan", () => {
 
     expect(response.status).toBe(409);
     expect(QueuedBodySchema.parse(await response.json()).error?.message).toContain("active scan");
-    await test.raw.update(scans).set({ status: "failed" }).where(eq(scans.id, "resume-blocker"));
+    await test.raw.update(scans).set({ status: "failed", finishedAt: NOW }).where(eq(scans.id, "resume-blocker"));
   });
 
   it("refuses a Runner Scan whose Runner was removed, and says why", async () => {
@@ -305,7 +305,8 @@ describe("resuming a Scan", () => {
     const response = await resume(old).res;
 
     expect(response.status).toBe(429);
-    for (const id of filler) await test.raw.update(scans).set({ status: "failed" }).where(eq(scans.id, id));
+    for (const id of filler)
+      await test.raw.update(scans).set({ status: "failed", finishedAt: NOW }).where(eq(scans.id, id));
   });
 
   it("does not find a Scan of another Account", async () => {

@@ -72,9 +72,18 @@ const recordScan = async (
   const repo = over.repo ?? repoId;
   const status = over.status ?? "succeeded";
   const createdAt = new Date(Date.UTC(2026, 10, 1, 0, tick)).toISOString();
-  await test.raw
-    .insert(scans)
-    .values(scanValues(tenant, repo, scanId, createdAt, { skill: "full", status: "running", commitSha: COMMIT }));
+  // -----
+  // The Workflow records a result while the Scan is still
+  // running, at its saving step.
+  // -----
+  await test.raw.insert(scans).values(
+    scanValues(tenant, repo, scanId, createdAt, {
+      skill: "full",
+      status: "running",
+      step: "saving",
+      commitSha: COMMIT,
+    }),
+  );
   const params: ScanParams = {
     scanId,
     accountId: tenant,

@@ -1,0 +1,3 @@
+ALTER TABLE "scans" ADD CONSTRAINT "scans_finished_at" CHECK (("scans"."finished_at" is not null) = ("scans"."status" in ('succeeded', 'failed', 'stopped')));--> statement-breakpoint
+ALTER TABLE "scans" ADD CONSTRAINT "scans_ended_step" CHECK ("scans"."step" is null or "scans"."status" in ('queued', 'running'));--> statement-breakpoint
+ALTER TABLE "scans" ADD CONSTRAINT "scans_succeeded_result" CHECK ("scans"."status" = 'succeeded' or ("scans"."partial" is null and "scans"."profile_met" is null));

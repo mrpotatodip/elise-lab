@@ -7,12 +7,10 @@ import { saveScanFilesEffect } from "#/modules/scan-store";
 import type { FullPhase } from "#/modules/scan-sandbox";
 import {
   SCAN_WORKFLOW_FULL_PHASE_MINUTES,
-  SCAN_WORKFLOW_LAUNCH_TIMEOUT,
+  SCAN_WORKFLOW_HEARTBEAT_EVERY_POLLS,
   SCAN_WORKFLOW_POLL_SECONDS,
-  SCAN_WORKFLOW_PREPARE_TIMEOUT,
-  SCAN_WORKFLOW_RECORD_RETRY,
-  SCAN_WORKFLOW_RECORD_TIMEOUT,
-  SCAN_WORKFLOW_RETRY_ONCE,
+  SCAN_WORKFLOW_POLL_STEP,
+  SCAN_WORKFLOW_STEPS,
 } from "#/modules/scan-workflow/constants";
 import type { PollResult, ScanRunDeps } from "#/modules/scan-workflow/types";
 
@@ -24,20 +22,16 @@ import type { PollResult, ScanRunDeps } from "#/modules/scan-workflow/types";
 export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: WorkflowStep): Promise<{ ok: true }> => {
   const { sandbox, ledger, reports } = deps;
   const mark = (name: string, patch: ScanPatch) =>
-    step.do(name, async () => {
+    step.do(name, SCAN_WORKFLOW_STEPS.quick, async () => {
       await runEffect(ledger.mark(params.accountId, params.scanId, patch));
       return true;
     });
 
   const recordStep = (status: ScanState, error: string | null, usage: ScanUsage | null) =>
-    step.do(
-      `record-scan-${status}`,
-      { retries: SCAN_WORKFLOW_RECORD_RETRY, timeout: SCAN_WORKFLOW_RECORD_TIMEOUT },
-      async () => {
-        await deps.recordScan(params, status, error, usage);
-        return true;
-      },
-    );
+    step.do(`record-scan-${status}`, SCAN_WORKFLOW_STEPS.record, async () => {
+      await deps.recordScan(params, status, error, usage);
+      return true;
+    });
 
   const record = async (status: ScanState, error: string | null, usage: ScanUsage | null) => {
     try {
@@ -54,14 +48,10 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
   // -----
   const settle = async (status: "succeeded" | "failed", spent: ScanUsage | null) => {
     try {
-      await step.do(
-        `settle-credit-${status}`,
-        { retries: SCAN_WORKFLOW_RECORD_RETRY, timeout: SCAN_WORKFLOW_RECORD_TIMEOUT },
-        async () => {
-          await deps.settleCredit(params, status, spent);
-          return true;
-        },
-      );
+      await step.do(`settle-credit-${status}`, SCAN_WORKFLOW_STEPS.record, async () => {
+        await deps.settleCredit(params, status, spent);
+        return true;
+      });
     } catch (cause) {
       console.error("scan: could not settle the credit", cause instanceof Error ? cause.message : cause);
     }
@@ -69,16 +59,21 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
 
   const detectSignals = async () => {
     try {
-      await step.do(
-        "signals-duplicate",
-        { retries: { limit: 0, delay: "1 second" }, timeout: SCAN_WORKFLOW_RECORD_TIMEOUT },
-        async () => {
-          await deps.detectSignals(params);
-          return true;
-        },
-      );
+      await step.do("signals-duplicate", SCAN_WORKFLOW_STEPS.signals, async () => {
+        await deps.detectSignals(params);
+        return true;
+      });
     } catch (cause) {
       console.error("scan: could not look for possible duplicates", cause instanceof Error ? cause.message : cause);
+    }
+  };
+
+  const heartbeat = async (poll: number) => {
+    if (poll % SCAN_WORKFLOW_HEARTBEAT_EVERY_POLLS !== 0) return;
+    try {
+      await runEffect(ledger.heartbeat(params.accountId, params.scanId));
+    } catch (cause) {
+      console.error("scan: could not send the heartbeat", cause instanceof Error ? cause.message : cause);
     }
   };
 
@@ -102,37 +97,34 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
   // outruns its time slot, fails the Scan.
   // -----
   const runPhase = async (phase: FullPhase) => {
-    await step.do(
-      `launch-${phase}`,
-      { retries: SCAN_WORKFLOW_RETRY_ONCE, timeout: SCAN_WORKFLOW_LAUNCH_TIMEOUT },
-      async () => {
-        await runEffect(ledger.mark(params.accountId, params.scanId, { step: "auditing" }));
-        await sandbox.launchPhase(params.options, phase);
-        return true;
-      },
-    );
+    await step.do(`launch-${phase}`, SCAN_WORKFLOW_STEPS.launch, async () => {
+      await runEffect(ledger.mark(params.accountId, params.scanId, { step: "auditing" }));
+      await sandbox.launchPhase(params.options, phase);
+      return true;
+    });
     const minutes = SCAN_WORKFLOW_FULL_PHASE_MINUTES[phase];
     let outcome: PollResult = { state: "running" };
     for (let i = 0; i < (minutes * 60) / SCAN_WORKFLOW_POLL_SECONDS && outcome.state === "running"; i++) {
       await step.sleep(`wait-${phase}-${i}`, `${SCAN_WORKFLOW_POLL_SECONDS} seconds`);
-      outcome = await step.do(`poll-${phase}-${i}`, async () => {
+      outcome = await step.do(`poll-${phase}-${i}`, SCAN_WORKFLOW_POLL_STEP, async () => {
+        await heartbeat(i);
         const polled = await sandbox.pollAgent();
         await sendTrace(false);
         return polled.state === "failed" ? { state: "failed" as const, error: polled.error } : { state: polled.state };
       });
     }
     if (sandbox.drainTrace !== undefined) {
-      await step.do(`trace-end-${phase}`, async () => {
+      await step.do(`trace-end-${phase}`, SCAN_WORKFLOW_STEPS.quick, async () => {
         await sendTrace(true);
         return true;
       });
     }
     if (outcome.state === "running") {
-      const tail = await step.do(`log-tail-${phase}`, () => sandbox.agentLogTail());
+      const tail = await step.do(`log-tail-${phase}`, SCAN_WORKFLOW_STEPS.quick, () => sandbox.agentLogTail());
       throw new Error(`the ${phase} phase timed out after ${minutes} minutes: ${tail}`);
     }
     if (outcome.state !== "failed") return;
-    const reached = await step.do(`cap-${phase}`, () => sandbox.capReached());
+    const reached = await step.do(`cap-${phase}`, SCAN_WORKFLOW_STEPS.quick, () => sandbox.capReached());
     if (reached)
       throw new Error(
         `the budget cap of $${params.options.maxBudgetUsd} was reached during the ${phase} phase: ${outcome.error ?? "the agent stopped"}`,
@@ -143,7 +135,9 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
   let usage: ScanUsage | null = null;
   const readUsage = async () => {
     try {
-      usage = await step.do("read-usage", async () => ScanUsageSchema.nullable().parse(await sandbox.readUsage()));
+      usage = await step.do("read-usage", SCAN_WORKFLOW_STEPS.quick, async () =>
+        ScanUsageSchema.nullable().parse(await sandbox.readUsage()),
+      );
     } catch {
       console.error("scan: could not read the usage");
     }
@@ -151,40 +145,33 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
 
   try {
     await mark("status-running", { status: "running", step: "cloning" });
-    await step.do(
-      "prepare",
-      { retries: SCAN_WORKFLOW_RETRY_ONCE, timeout: SCAN_WORKFLOW_PREPARE_TIMEOUT },
-      async () => {
-        // -----
-        // Read inside the step, so the sealed key is never kept in the
-        // Workflow's saved state, and a key set or removed before a
-        // retry is the one the retry uses.
-        // -----
-        const sealed = params.keySource === "account" ? await deps.sealedKeyFor(params.accountId) : null;
-        const checkout = await sandbox.prepare(
-          params.repo,
-          params.ref,
-          sealed === null ? undefined : { accountId: params.accountId, sealed },
-        );
-        await runEffect(ledger.mark(params.accountId, params.scanId, checkout));
-        return checkout;
-      },
-    );
-    if (deps.phases === undefined) {
-      await step.do(
-        "launch-agent",
-        { retries: SCAN_WORKFLOW_RETRY_ONCE, timeout: SCAN_WORKFLOW_LAUNCH_TIMEOUT },
-        async () => {
-          await runEffect(ledger.mark(params.accountId, params.scanId, { step: "auditing" }));
-          await sandbox.launchAgent(params.options);
-          return true;
-        },
+    await step.do("prepare", SCAN_WORKFLOW_STEPS.prepare, async () => {
+      // -----
+      // Read inside the step, so the sealed key is never kept in the
+      // Workflow's saved state, and a key set or removed before a
+      // retry is the one the retry uses.
+      // -----
+      const sealed = params.keySource === "account" ? await deps.sealedKeyFor(params.accountId) : null;
+      const checkout = await sandbox.prepare(
+        params.repo,
+        params.ref,
+        sealed === null ? undefined : { accountId: params.accountId, sealed },
       );
+      await runEffect(ledger.mark(params.accountId, params.scanId, checkout));
+      return checkout;
+    });
+    if (deps.phases === undefined) {
+      await step.do("launch-agent", SCAN_WORKFLOW_STEPS.launch, async () => {
+        await runEffect(ledger.mark(params.accountId, params.scanId, { step: "auditing" }));
+        await sandbox.launchAgent(params.options);
+        return true;
+      });
 
       let outcome: PollResult = { state: "running" };
       for (let i = 0; i < deps.maxPolls && outcome.state === "running"; i++) {
         await step.sleep(`wait-${i}`, `${SCAN_WORKFLOW_POLL_SECONDS} seconds`);
-        outcome = await step.do(`poll-${i}`, async () => {
+        outcome = await step.do(`poll-${i}`, SCAN_WORKFLOW_POLL_STEP, async () => {
+          await heartbeat(i);
           const polled = await sandbox.pollAgent();
           return polled.state === "failed"
             ? { state: "failed" as const, error: polled.error }
@@ -193,7 +180,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
       }
       await readUsage();
       if (outcome.state === "running") {
-        const tail = await step.do("log-tail", () => sandbox.agentLogTail());
+        const tail = await step.do("log-tail", SCAN_WORKFLOW_STEPS.quick, () => sandbox.agentLogTail());
         throw new Error(
           `the agent timed out after ${(deps.maxPolls * SCAN_WORKFLOW_POLL_SECONDS) / 60} minutes: ${tail}`,
         );
@@ -201,15 +188,11 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
       if (outcome.state === "failed") throw new Error(outcome.error ?? "the agent failed");
     } else {
       try {
-        await step.do(
-          "handover",
-          { retries: SCAN_WORKFLOW_RETRY_ONCE, timeout: SCAN_WORKFLOW_RECORD_TIMEOUT },
-          async () => {
-            const files = await deps.handoverFiles(params);
-            if (files.length > 0) await sandbox.putHandoverFiles(files);
-            return files.length;
-          },
-        );
+        await step.do("handover", SCAN_WORKFLOW_STEPS.handover, async () => {
+          const files = await deps.handoverFiles(params);
+          if (files.length > 0) await sandbox.putHandoverFiles(files);
+          return files.length;
+        });
       } catch (cause) {
         console.error("scan: could not hand over the decided problems", cause instanceof Error ? cause.message : cause);
       }
@@ -217,7 +200,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
       await readUsage();
     }
 
-    await step.do("save-files", async () => {
+    await step.do("save-files", SCAN_WORKFLOW_STEPS.save, async () => {
       await runEffect(ledger.mark(params.accountId, params.scanId, { step: "saving" }));
       const checkout = await sandbox.readCheckout();
       if (checkout) await runEffect(ledger.mark(params.accountId, params.scanId, checkout));

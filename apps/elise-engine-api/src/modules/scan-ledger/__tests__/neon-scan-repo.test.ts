@@ -1,11 +1,12 @@
 import { Effect } from "effect";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { scanFindings, scanRunnerJobs, scans, tenantCreditLedger, tenantRunners } from "@repo/db-elise/schema";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 import type { ScanParams } from "#/schemas";
 import { neonScanRepo } from "#/__tests__/keyed-test-deps";
 import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/modules/scans/constants";
+import { stopScanEffect } from "#/modules/scan-ledger";
 
 let test: TestDb;
 let acme: string;
@@ -33,6 +34,7 @@ const paramsFor = (accountId: string, scanId: string): ScanParams => ({
 });
 
 const PAST_ANY_WINDOW = () => Date.now() + 200 * 60 * 1000;
+const minutesAfterBeat = (minutes: number) => Date.now() + minutes * 60 * 1000;
 
 // -----
 // Queues a scan on its own repo, so a test is not stopped
@@ -184,30 +186,50 @@ describe("neonScanRepo", () => {
     expect(await Effect.runPromise(repo.activeSince(acme, PAST_ANY_WINDOW()))).toEqual([]);
   });
 
-  // -----
-  // A full Scan may run 90 minutes with no status change, so a lite
-  // window of 90 minutes would call a live one stalled. At 120 minutes
-  // a lite Scan is stalled and a full Scan is still live.
-  // -----
-  it("judges each skill by its own window, for the account's list and for a newer request", async () => {
+  it("keeps a Scan whose heartbeat is 29 minutes old blocking its Repo, and at 31 minutes ends it as failed and queues the new Scan", async () => {
     const repo = neonScanRepo(test.http);
-    await queue(repo, { ...paramsFor(acme, "win-lite"), repo: "https://github.com/octocat/win-lite" });
-    const fullRecord = await queue(repo, {
-      ...paramsFor(acme, "win-full"),
-      repo: "https://github.com/octocat/win-full",
+    const record = await queue(repo, {
+      ...paramsFor(acme, "beat-1"),
+      repo: "https://github.com/octocat/beat",
       options: { ...paramsFor(acme, "x").options, skill: "full" },
     });
-    const at120Minutes = Date.now() + 120 * 60 * 1000;
-
-    const live = (await Effect.runPromise(repo.activeSince(acme, at120Minutes))).map((scan) => scan.scanId);
-    expect(live).toContain("win-full");
-    expect(live).not.toContain("win-lite");
+    await test.raw
+      .update(scans)
+      .set({ status: "running", updatedAt: new Date(Date.now() - 120 * 60 * 1000) })
+      .where(eq(scans.id, "beat-1"));
+    await Effect.runPromise(repo.heartbeat(acme, "beat-1"));
 
     const refused = await Effect.runPromise(
-      Effect.flip(repo.create(paramsFor(acme, "win-full-2"), fullRecord.id, at120Minutes)),
+      Effect.flip(repo.create(paramsFor(acme, "beat-2"), record.id, minutesAfterBeat(29))),
     );
-    expect(refused).toMatchObject({ _tag: "Conflict", message: "This repo already has an active scan: win-full" });
+    expect(refused).toMatchObject({ _tag: "Conflict", message: "This repo already has an active scan: beat-1" });
+
+    await Effect.runPromise(repo.create(paramsFor(acme, "beat-3"), record.id, minutesAfterBeat(31)));
+    expect(await Effect.runPromise(repo.get(acme, "beat-1"))).toMatchObject({
+      status: "failed",
+      error: "the scan stalled and was closed by a newer request",
+    });
+    expect(await Effect.runPromise(repo.get(acme, "beat-3"))).toMatchObject({ status: "queued" });
   });
+
+  it.each(["succeeded", "failed", "stopped"] as const)(
+    "leaves a %s Scan alone when a heartbeat comes",
+    async (status) => {
+      const repo = neonScanRepo(test.http);
+      const scanId = `beat-ended-${status}`;
+      await queue(repo, paramsFor(acme, scanId));
+      const endedAt = new Date("2026-11-01T00:00:00.000Z");
+      await test.raw.update(scans).set({ status, updatedAt: endedAt, finishedAt: endedAt }).where(eq(scans.id, scanId));
+
+      await Effect.runPromise(repo.heartbeat(acme, scanId));
+
+      const [row] = await test.raw
+        .select({ status: scans.status, updatedAt: scans.updatedAt })
+        .from(scans)
+        .where(eq(scans.id, scanId));
+      expect(row).toEqual({ status, updatedAt: endedAt });
+    },
+  );
 
   it("says which live scans of the account are on a Runner, so a limit can count them apart", async () => {
     const repo = neonScanRepo(test.http);
@@ -264,8 +286,8 @@ describe("neonScanRepo", () => {
     const record = await queue(repo, { ...paramsFor(acme, "twice-a"), repo: url });
     await Effect.runPromise(repo.mark(acme, "twice-a", { status: "failed", error: "crashed" }));
     const resumed = (scanId: string) => ({ ...paramsFor(acme, scanId), repo: url, resumesScanId: "twice-a" });
-    await Effect.runPromise(repo.create(resumed("twice-b"), record.id, Date.now()));
-    await Effect.runPromise(repo.mark(acme, "twice-b", { status: "failed", error: "refused" }));
+    const elsewhere = await Effect.runPromise(repo.ensureRepo(acme, "https://github.com/octocat/twice-elsewhere"));
+    await Effect.runPromise(repo.create(resumed("twice-b"), elsewhere.id, Date.now()));
 
     const refused = await Effect.runPromise(Effect.flip(repo.create(resumed("twice-c"), record.id, Date.now())));
     expect(refused).toMatchObject({ _tag: "Conflict", message: RESUME_ALREADY_RESUMED_MESSAGE });
@@ -435,24 +457,86 @@ describe("neonScanRepo", () => {
     });
     expect((await Effect.runPromise(repo.get(acme, "sum-full-old")))?.summary).toBeNull();
   });
+});
 
-  it("keeps a scan that was closed as failed from being brought back by a slow workflow", async () => {
+describe("an Ended Scan", () => {
+  const rowOf = async (scanId: string) => (await test.raw.select().from(scans).where(eq(scans.id, scanId)))[0];
+
+  const endedScan = async (scanId: string, status: "succeeded" | "failed" | "stopped") => {
     const repo = neonScanRepo(test.http);
-    const record = await queue(repo, { ...paramsFor(acme, "late-1"), repo: "https://github.com/octocat/late" });
-    await Effect.runPromise(repo.create(paramsFor(acme, "late-2"), record.id, PAST_ANY_WINDOW()));
+    await queue(repo, paramsFor(acme, scanId));
+    await Effect.runPromise(repo.mark(acme, scanId, { status: "running", step: "auditing" }));
+    if (status === "stopped") await Effect.runPromise(stopScanEffect(test.http, acme, scanId, new Date()));
+    else await Effect.runPromise(repo.mark(acme, scanId, { status, error: status === "failed" ? "first" : null }));
+    return repo;
+  };
 
-    await Effect.runPromise(repo.mark(acme, "late-1", { status: "succeeded", error: null, usage }));
-    await Effect.runPromise(repo.mark(acme, "late-1", { step: "saving" }));
-    expect(await Effect.runPromise(repo.get(acme, "late-1"))).toMatchObject({
-      status: "failed",
-      step: null,
-      usage: null,
+  it.each(["succeeded", "failed", "stopped"] as const)(
+    "keeps its %s row when a later status, step or error write arrives",
+    async (ended) => {
+      const scanId = `final-${ended}`;
+      const repo = await endedScan(scanId, ended);
+      const before = await rowOf(scanId);
+
+      for (const patch of [
+        { status: "queued" },
+        { status: "running", step: "cloning" },
+        { status: "succeeded", error: null },
+        { status: "failed", error: "late" },
+        { step: "saving" },
+        { error: "late" },
+      ] as const)
+        await Effect.runPromise(repo.mark(acme, scanId, patch));
+
+      expect(await rowOf(scanId)).toEqual(before);
+    },
+  );
+
+  it("keeps the Findings of a succeeded Scan when a failed write arrives after it", async () => {
+    const repo = await endedScan("final-findings", "succeeded");
+    await test.raw.insert(scanFindings).values({
+      tenantId: acme,
+      scanId: "final-findings",
+      findingId: "F-1",
+      title: "kept",
+      class: "injection",
+      severity: "high",
+      status: "confirmed",
+      fingerprint: "fp-kept",
     });
 
-    await Effect.runPromise(repo.mark(acme, "late-1", { status: "failed", error: "the agent timed out" }));
-    expect(await Effect.runPromise(repo.get(acme, "late-1"))).toMatchObject({
-      status: "failed",
-      error: "the agent timed out",
-    });
+    await Effect.runPromise(repo.mark(acme, "final-findings", { status: "failed", error: "a later step threw" }));
+
+    expect(await test.raw.select().from(scanFindings).where(eq(scanFindings.scanId, "final-findings"))).toHaveLength(1);
+  });
+
+  it("keeps the first error of a failed Scan when a second failed write arrives", async () => {
+    const repo = await endedScan("final-error", "failed");
+
+    await Effect.runPromise(repo.mark(acme, "final-error", { status: "failed", error: "second" }));
+
+    expect(await Effect.runPromise(repo.get(acme, "final-error"))).toMatchObject({ status: "failed", error: "first" });
+  });
+
+  it.each(["succeeded", "failed", "stopped"] as const)("still takes the usage of a %s Scan", async (ended) => {
+    const scanId = `final-usage-${ended}`;
+    const repo = await endedScan(scanId, ended);
+
+    await Effect.runPromise(repo.mark(acme, scanId, { status: "failed", error: "late", usage }));
+
+    expect(await Effect.runPromise(repo.get(acme, scanId))).toMatchObject({ status: ended, usage });
+  });
+
+  it("warns about a write that would have changed the row, not about one that repeats its end state", async () => {
+    const repo = await endedScan("final-repeat", "succeeded");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await Effect.runPromise(repo.mark(acme, "final-repeat", { status: "succeeded", error: null, usage }));
+    const afterRepeat = warn.mock.calls.length;
+    await Effect.runPromise(repo.mark(acme, "final-repeat", { status: "failed", error: "late" }));
+    const afterChange = warn.mock.calls.length;
+    warn.mockRestore();
+
+    expect([afterRepeat, afterChange]).toEqual([0, 1]);
   });
 });

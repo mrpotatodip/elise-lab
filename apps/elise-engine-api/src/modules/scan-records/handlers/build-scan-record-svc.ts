@@ -60,19 +60,18 @@ export const openProblemChecksOf = (text: string | null): Effect.Effect<OpenProb
 // money ran out, and, for a Scan that ran on a Runner, the
 // profile it met (null for a cloud Scan and a Partial Scan).
 // -----
+export type ScanResults = {
+  findings: NewFindingRow[];
+  partial: boolean;
+  profileMet: ProfileMetValue | null;
+  openProblemChecks: OpenProblemCheck[] | null;
+};
+
 const readProfileScan = (
   reports: R2Bucket,
   params: ScanParams,
   unsealer: Unsealer,
-): Effect.Effect<
-  {
-    findings: NewFindingRow[];
-    partial: boolean;
-    profileMet: ProfileMetValue | null;
-    openProblemChecks: OpenProblemCheck[] | null;
-  },
-  ExternalError | ParseError
-> =>
+): Effect.Effect<ScanResults, ExternalError | ParseError> =>
   Effect.gen(function* () {
     const findingsText = yield* readText(reports, params, SCAN_RECORDS_FINDINGS_FILE, unsealer);
     const records =
@@ -105,6 +104,25 @@ const readProfileScan = (
     };
   });
 
+// -----
+// A succeeded Scan records its findings, its partial flag and,
+// on a Runner, the profile it met. A failed Scan saw nothing.
+// No Scan writes the History or gets Prior findings: its rows
+// are frozen. A Scan of the older Skill is no longer started,
+// so its findings are not read here. Reads only the Scan's
+// files, so the record transaction reads them before it takes
+// its row locks.
+// -----
+export const readScanResultsSvc = (
+  reports: R2Bucket,
+  params: ScanParams,
+  status: ScanState,
+  unsealer: Unsealer = PLAIN_ONLY,
+): Effect.Effect<ScanResults | null, ExternalError | ParseError> =>
+  status === "succeeded" && params.options.skill === SCAN_RECORDS_PROFILE_SKILL
+    ? readProfileScan(reports, params, unsealer)
+    : Effect.succeed(null);
+
 export const buildScanRecordSvc = (
   reports: R2Bucket,
   params: ScanParams,
@@ -115,49 +133,50 @@ export const buildScanRecordSvc = (
   usage: ScanUsage | null,
   unsealer: Unsealer = PLAIN_ONLY,
 ): Effect.Effect<ScanRecord, ExternalError | ParseError> =>
-  Effect.gen(function* () {
-    // -----
-    // A succeeded Scan records its findings, its partial flag and,
-    // on a Runner, the profile it met. A failed Scan saw nothing.
-    // No Scan writes the History or gets Prior findings: its rows
-    // are frozen. A Scan of the older Skill is no longer started,
-    // so its findings are not read here.
-    // -----
-    const profile =
-      status === "succeeded" && params.options.skill === SCAN_RECORDS_PROFILE_SKILL
-        ? yield* readProfileScan(reports, params, unsealer)
-        : null;
-    return {
-      scan: {
-        id: params.scanId,
-        tenantId: params.accountId,
-        repo: params.repo,
-        repoId,
-        ref: params.ref ?? null,
-        branch: branch.name,
-        branchId: branch.id,
-        untrackedReason: branch.id ? null : branch.reason,
-        partial: profile?.partial ?? null,
-        profileMet: profile?.profileMet ?? null,
-        status,
-        skill: params.options.skill,
-        model: params.options.model,
-        effort: params.options.effort,
-        profile: params.options.profile,
-        maxBudgetUsd: params.options.maxBudgetUsd.toFixed(2),
-        error,
-        inputTokens: usage?.inputTokens ?? null,
-        outputTokens: usage?.outputTokens ?? null,
-        cacheReadTokens: usage?.cacheReadTokens ?? null,
-        cacheWriteTokens: usage?.cacheWriteTokens ?? null,
-        costUsd: usage ? usage.costUsd.toFixed(4) : null,
-        phaseUsage: usage?.phases ?? null,
-        openProblemChecks: profile?.openProblemChecks ?? null,
-        turns: usage?.turns ?? null,
-        durationMs: usage?.durationMs ?? null,
-        createdAt: new Date(params.createdAt),
-        finishedAt: status === "succeeded" || status === "failed" ? new Date() : null,
-      },
-      findings: profile ? profile.findings : [],
-    };
-  });
+  readScanResultsSvc(reports, params, status, unsealer).pipe(
+    Effect.map((profile) => scanRecordOf(params, repoId, branch, status, error, usage, profile)),
+  );
+
+export const scanRecordOf = (
+  params: ScanParams,
+  repoId: string,
+  branch: ScanBranch,
+  status: ScanState,
+  error: string | null,
+  usage: ScanUsage | null,
+  profile: ScanResults | null,
+): ScanRecord => {
+  return {
+    scan: {
+      id: params.scanId,
+      tenantId: params.accountId,
+      repo: params.repo,
+      repoId,
+      ref: params.ref ?? null,
+      branch: branch.name,
+      branchId: branch.id,
+      untrackedReason: branch.id ? null : branch.reason,
+      partial: profile?.partial ?? null,
+      profileMet: profile?.profileMet ?? null,
+      status,
+      skill: params.options.skill,
+      model: params.options.model,
+      effort: params.options.effort,
+      profile: params.options.profile,
+      maxBudgetUsd: params.options.maxBudgetUsd.toFixed(2),
+      error,
+      inputTokens: usage?.inputTokens ?? null,
+      outputTokens: usage?.outputTokens ?? null,
+      cacheReadTokens: usage?.cacheReadTokens ?? null,
+      cacheWriteTokens: usage?.cacheWriteTokens ?? null,
+      costUsd: usage ? usage.costUsd.toFixed(4) : null,
+      phaseUsage: usage?.phases ?? null,
+      openProblemChecks: profile?.openProblemChecks ?? null,
+      turns: usage?.turns ?? null,
+      durationMs: usage?.durationMs ?? null,
+      createdAt: new Date(params.createdAt),
+      finishedAt: status === "succeeded" || status === "failed" ? new Date() : null,
+    },
+    findings: profile ? profile.findings : [],
+  };
+};
