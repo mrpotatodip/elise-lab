@@ -102,6 +102,14 @@ _Avoid_: onboarding, tutorial, steps (a Step is the agent's)
 A Scan a person ended on purpose before it finished, from the dashboard: by stopping it, or by removing the Runner that runs it. It is not a failure and not a Partial Scan: it keeps no Report and no findings, weighs 0 in a Verdict and adds nothing to a Branch. A cloud Scan is charged what was metered up to the stop; a Runner Scan takes no credit.
 _Avoid_: Cancelled Scan, aborted Scan, killed Scan
 
+**Ended Scan**:
+A Scan that succeeded, failed or was stopped. The first of these it reaches is the one it keeps: its status, step and Findings never change again, and only what it spent may still be written. Results that arrive after a Scan has ended are dropped.
+_Avoid_: Finished Scan (a failed or stopped Scan did not finish), closed Scan
+
+**Stalled Scan**:
+A queued or running Scan that has shown no sign of life for the stall window. It no longer counts as active, and the next request for its Repo ends it as failed. If its run was in fact still alive, the results it sends later are dropped, because it is an Ended Scan.
+_Avoid_: Expired Scan, dead Scan, timed-out Scan
+
 **Resumed Scan**:
 A new Runner Scan that carries on from the kept work folder of an earlier Runner Scan that failed, was stopped by the Runner, or was a Stopped Scan, instead of starting from the clone. It is its own Scan with its own Scan ID, and it points at the Scan it resumes; the earlier Scan stays as it ended. It runs on the same Runner that ran the earlier one, on the same commit, and spends from the Pool left after what the earlier Scan already spent. A Scan that ended because the Pool was spent cannot be resumed.
 _Avoid_: Retry (that starts over), restart, continued Scan
