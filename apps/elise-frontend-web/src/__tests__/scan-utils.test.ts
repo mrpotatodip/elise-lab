@@ -252,7 +252,7 @@ describe("scanFindingPrompt", () => {
     ["an accepted risk that ran out", decided("accepted_risk", "2026-11-29T00:00:00Z"), true],
     ["an accepted risk with no end date", decided("accepted_risk"), true],
     ["reopened by a person", decided("open"), true],
-    ["seen on a branch, regressed ones too", onBranch({}), true],
+    ["seen on a branch", onBranch({}), true],
     ["unconfirmed", { ...finding, state: "needs_validation" as const }, true],
     ["not re-checked by the latest full Scan", onBranch({ unchecked: true }), true],
   ])("includes or leaves out a finding that is %s", (_, one, included) => {

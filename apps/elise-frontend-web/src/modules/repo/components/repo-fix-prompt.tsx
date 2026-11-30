@@ -47,12 +47,13 @@ export function RepoFixPrompt({ findings, hasMore, loadAll, repo, branch }: Repo
       .finally(() => setCopying(false));
   };
 
+  const size = `${count}${hasMore ? "+" : ""} ${count === 1 && !hasMore ? "finding" : "findings"}`;
+  const label = count === 0 ? "Copy fix prompt" : `Copy fix prompt (${size})`;
+
   return (
     <Button variant="outline" size="sm" className="w-fit" disabled={copying} onClick={copyInsideClick}>
       <Copy aria-hidden="true" className="size-3.5" />
-      {copying
-        ? "Loading findings"
-        : `Copy fix prompt (${count}${hasMore ? "+" : ""} ${count === 1 && !hasMore ? "finding" : "findings"})`}
+      {copying ? "Loading findings" : label}
     </Button>
   );
 }

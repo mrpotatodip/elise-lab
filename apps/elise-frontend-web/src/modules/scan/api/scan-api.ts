@@ -90,13 +90,14 @@ const RECORDED_PAGE = 100;
 // saved. Any other failure is raised, not shown as "No findings".
 // -----
 async function readFindings(auth: EngineAuth, scanId: string): Promise<Finding[]> {
-  const recorded = await engineJson(
-    FindingListSchema,
-    `/findings?scanId=${encodeURIComponent(scanId)}&limit=${RECORDED_PAGE}`,
-    {},
-    auth,
-  );
-  if (recorded.findings.length > 0) return recorded.findings.map(fromRecorded);
+  const path = `/findings?scanId=${encodeURIComponent(scanId)}&limit=${RECORDED_PAGE}`;
+  let page = await engineJson(FindingListSchema, path, {}, auth);
+  const recorded = [...page.findings];
+  while (page.nextCursor !== null) {
+    page = await engineJson(FindingListSchema, `${path}&cursor=${page.nextCursor}`, {}, auth);
+    recorded.push(...page.findings);
+  }
+  if (recorded.length > 0) return recorded.map(fromRecorded);
   try {
     const res = await engineFetch(`/scans/${scanId}/files/findings.json`, {}, auth);
     return FindingsFileSchema.parse(await res.json());

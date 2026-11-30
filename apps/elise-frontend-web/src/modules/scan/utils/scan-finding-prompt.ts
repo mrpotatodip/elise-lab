@@ -49,7 +49,6 @@ const joined = (lines: readonly (string | null)[]) => lines.filter((line): line 
 // -----
 // A finding written as a task another coding agent can act on without this
 // dashboard: where it is, what is wrong, the evidence and the suggested fix.
-// null when the finding needs no work.
 // -----
 export function scanFindingPrompt(finding: Finding, now = new Date()): string | null {
   if (!needsWork(finding, now)) return null;

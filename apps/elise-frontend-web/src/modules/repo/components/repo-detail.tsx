@@ -893,7 +893,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
       )}
 
       {current ? (
-        <Suspense key={current.name} fallback={<RepoFindingsSkeleton />}>
+        <Suspense key={`${repoId}:${current.name}`} fallback={<RepoFindingsSkeleton />}>
           <RepoFindings
             repoId={repoId}
             branch={current.name}
