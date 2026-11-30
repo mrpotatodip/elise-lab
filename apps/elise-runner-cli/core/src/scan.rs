@@ -5,8 +5,10 @@
 use crate::engine::{client, engine_url, Envelope};
 use crate::git_access;
 use crate::git_token;
+use crate::hunt_packs::{write_hunt_packs, HUNT_PACKS_DIR};
 use crate::live;
 use crate::providers::{clone_address, label_of, read_archive, Settings, JOB_SOURCES};
+use crate::repo_index::{write_repo_index, REPO_INDEX_FILE};
 use crate::store::{TokenStore, TOKEN_VARIABLE};
 use crate::trace;
 use reqwest::StatusCode;
@@ -694,6 +696,9 @@ async fn run_each_phase(
     let cap = budget_for(job);
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
+    if !restarting {
+        leave_repo_index(job, work, stop).await;
+    }
     for (prompt, (phase, minutes)) in job.phase_prompts.iter().zip(PHASES) {
         if done.iter().any(|finished| finished == phase) {
             continue;
@@ -705,6 +710,11 @@ async fn run_each_phase(
         let mut prompt = prompt.prompt.clone();
         if std::mem::take(&mut restarting) {
             prompt = restart_prompt(tools, work, phase, prompt, stop).await?;
+            match phase {
+                "recon" => leave_repo_index(job, work, stop).await,
+                "hunt" => leave_hunt_packs(job, work, stop).await,
+                _ => {}
+            }
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
         let run = run_agent(tools, work, job, &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
@@ -718,6 +728,24 @@ async fn run_each_phase(
         write_checkpoint(work, job, &done, spent.used());
     }
     Ok(())
+}
+
+async fn leave_repo_index(job: &Job, work: &Path, stop: &Stop) {
+    let (repo, out, scope) = (work.join("repo"), work.join("out"), job.scope_paths.clone());
+    walk_apart(stop, move || write_repo_index(&repo, &out, &scope)).await;
+}
+
+async fn leave_hunt_packs(job: &Job, work: &Path, stop: &Stop) {
+    let (repo, out, scope) = (work.join("repo"), work.join("out"), job.scope_paths.clone());
+    walk_apart(stop, move || write_hunt_packs(&repo, &out, &scope)).await;
+}
+
+async fn walk_apart(stop: &Stop, walk: impl FnOnce() -> std::io::Result<()> + Send + 'static) {
+    let task = tokio::task::spawn_blocking(walk);
+    tokio::select! {
+        _ = task => {}
+        _ = stop.stopped() => {}
+    }
 }
 
 const CHECKPOINT_FILE: &str = "checkpoint.json";
@@ -767,7 +795,7 @@ fn write_checkpoint(work: &Path, job: &Job, done: &[String], spent_usd: f64) {
     };
     let copy = work.join(CHECKPOINT_OUT);
     let _ = fs::remove_dir_all(&copy);
-    if copy_dir(&work.join("out"), &copy).is_err() {
+    if copy_out(&work.join("out"), &copy).is_err() {
         return;
     }
     let checkpoint =
@@ -984,7 +1012,7 @@ async fn restart_prompt(tools: &Tools, work: &Path, phase: &str, prompt: String,
     let _ = fs::remove_dir_all(&out);
     let copy = work.join(CHECKPOINT_OUT);
     if copy.is_dir() {
-        copy_dir(&copy, &out).map_err(|e| format!("Could not put the files of the last checkpoint back: {e}"))?;
+        copy_out(&copy, &out).map_err(|e| format!("Could not put the files of the last checkpoint back: {e}"))?;
     } else {
         fs::create_dir_all(&out).map_err(|e| format!("Could not clear the Phase's files: {e}"))?;
     }
@@ -1007,6 +1035,7 @@ async fn check_after(tools: &Tools, job: &Job, work: &Path, phase: &str, stop: &
     }
     if phase == "recon" && ledger.is_file() {
         write_hunter_assignments(tools, work, stop).await?;
+        leave_hunt_packs(job, work, stop).await;
     }
     Ok(())
 }
@@ -1375,6 +1404,24 @@ fn agent_args(job: &Job, prompt: &str, budget_usd: f64) -> Vec<String> {
 
 fn is_batch_file(program: &Path) -> bool {
     program.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"))
+}
+
+fn copy_out(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name == REPO_INDEX_FILE || name == HUNT_PACKS_DIR {
+            continue;
+        }
+        let target = to.join(&name);
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -1948,6 +1995,7 @@ fn out_files(work: &Path) -> Result<BTreeMap<String, String>, String> {
     for entry in fs::read_dir(work.join("out")).map_err(|e| format!("Could not read the audit's output: {e}"))?.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let ok_name = name != LIVE_FINDINGS_FILE
+            && name != REPO_INDEX_FILE
             && !name.is_empty()
             && name.len() <= 80
             && name.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
@@ -2265,8 +2313,8 @@ case "$prompt" in
   *"stop=usage"*) printf '%s\n' '{"type":"result","subtype":"success","is_error":true,"result":"You'"'"'ve hit your 5-hour limit · resets 5:40pm (Pacific/Auckland)","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}'; exit 1 ;;
 esac
 case "$prompt" in
-  *"phase=recon"*) echo recon > out/recon.md ;;
-  *"phase=hunt"*) echo hunt > out/hunt.md ;;
+  *"phase=recon"*) echo recon > out/recon.md; cp out/repo-index.json out/seen-index.txt 2>/dev/null ;;
+  *"phase=hunt"*) echo hunt > out/hunt.md; cp out/hunt-packs/group-1.md out/seen-pack.txt 2>/dev/null ;;
   *"phase=check"*) echo '{"findings":[]}' > out/findings.json; echo '{"units":[]}' > out/coverage-ledger.json ;;
   *"phase=report"*) echo '# Report' > out/REPORT.md ;;
   *"phase=all"*) echo '{"findings":[]}' > out/findings.json; echo '{"units":[]}' > out/coverage-ledger.json; echo '# Report' > out/REPORT.md ;;
@@ -3277,6 +3325,67 @@ esac
 
     const FAILS_IN_HUNT: [&str; 4] = ["phase=recon cost=3 ledger=1", "phase=hunt stop=crash", "phase=check", "phase=report"];
     const THEN_RUNS: [&str; 4] = ["phase=recon cost=1", "phase=hunt cost=2", "phase=check cost=1", "phase=report cost=1"];
+
+    #[cfg(unix)]
+    #[test]
+    fn recon_finds_the_repo_index_written_before_it_and_the_index_is_not_sent() {
+        let stage = stage("index");
+        fs::write(stage.work.join("repo/app.ts"), "a\nb\n").unwrap();
+        fs::create_dir_all(stage.work.join("repo/src")).unwrap();
+        fs::write(stage.work.join("repo/src/in.ts"), "c\n").unwrap();
+        std::os::unix::fs::symlink(stage.root.join("bin/node"), stage.work.join("repo/link")).unwrap();
+        let job = Job { scope_paths: vec!["src".into()], ..plain_job() };
+
+        let report = scan(&stage, &job);
+
+        assert_eq!(report.state, "succeeded", "{:?}", report.error);
+        let seen = report.files.get("seen-index.txt").expect("recon found no index");
+        assert!(seen.contains(r#"{"bytes":4,"in_scope":false,"lines":2,"path":"app.ts"}"#), "{seen}");
+        assert!(!seen.contains("link"), "{seen}");
+        assert!(!report.files.contains_key("repo-index.json"));
+        let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_resume_that_starts_again_at_recon_gets_a_fresh_repo_index_from_the_kept_clone() {
+        let stage = kept("resume-index", ["phase=recon stop=crash", "phase=hunt", "phase=check", "phase=report"]);
+        fs::write(stage.work.join("repo/new.ts"), "x\n").unwrap();
+
+        let report = scan(&stage, &resuming(THEN_RUNS, "s1"));
+
+        assert_eq!(report.state, "succeeded", "{:?}", report.error);
+        assert!(report.files["seen-index.txt"].contains(r#""path":"new.ts""#), "{:?}", report.files.get("seen-index.txt"));
+        let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_resume_that_starts_at_hunt_rebuilds_the_hunt_packs_from_the_kept_clone_and_does_not_send_them() {
+        let stage = kept("resume-packs", FAILS_IN_HUNT);
+        let out = stage.work.join("out");
+        fs::write(out.join("coverage-ledger.json"), r#"[{"coverage_id":"a","starting_paths":["new.ts"]}]"#).unwrap();
+        fs::write(out.join("hunter-assignments.json"), r#"{"groups":[{"coverage_ids":["a"]}]}"#).unwrap();
+        fs::write(stage.work.join("repo/new.ts"), "x\n").unwrap();
+
+        let report = scan(&stage, &resuming(THEN_RUNS, "s1"));
+
+        assert_eq!(report.state, "succeeded", "{:?}", report.error);
+        assert_eq!(report.files.get("seen-pack.txt").map(String::as_str), Some("## new.ts\nx\n\n"));
+        assert!(!report.files.contains_key("hunt-packs"));
+        let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_checkpoint_does_not_keep_the_repo_index_or_the_hunt_packs() {
+        let stage = kept("checkpoint-no-index", FAILS_IN_HUNT);
+
+        assert!(stage.work.join("checkpoint-out").is_dir());
+        assert!(!stage.work.join("checkpoint-out").join(REPO_INDEX_FILE).exists());
+        assert!(!stage.work.join("checkpoint-out").join(HUNT_PACKS_DIR).exists());
+        let _ = fs::remove_dir_all(&stage.root);
+    }
 
     #[cfg(unix)]
     #[test]

@@ -60,6 +60,27 @@ fn units_the_hunt_returns_are_merged_into_the_built_ledger() {
     assert_eq!(ledger.iter().filter(|unit| unit["status"] == "planned").count(), 2);
 }
 
+#[test]
+fn each_hunter_group_gets_a_hunt_pack_of_its_starting_files_and_the_packs_are_not_sent() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    runner.stub_tools(&["claude", "real-node"]);
+    let hunt = "phase=hunt packs=1 cost=1";
+    engine.queue_job(job_with_profile(
+        "scan_p",
+        "standard",
+        ["phase=recon list=ok cost=1", hunt, "phase=check real=1 cost=1", "phase=report cost=1"],
+    ));
+
+    let output = runner.run(&["run", "--once"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(result["files"]["seen-group-1.md"], "## src/upload.ts\nexport const upload = 1;\n\n");
+    assert!(result["files"].get("hunt-packs").is_none(), "{result}");
+}
+
 fn assignments_of(result: &serde_json::Value) -> Vec<serde_json::Value> {
     let file: serde_json::Value = serde_json::from_str(result["files"]["hunter-assignments.json"].as_str().unwrap()).unwrap();
     file["groups"].as_array().unwrap().clone()

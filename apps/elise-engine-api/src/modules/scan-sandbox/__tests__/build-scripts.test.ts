@@ -281,6 +281,29 @@ describe("buildAgentPrompt", () => {
     expect(buildPhasePrompt(full, "check", RUNNER_PROMPT_PLACE)).not.toContain("hunter-assignments");
   });
 
+  it("sends a Runner's recon to the app's repo-index.json first and leaves the cloud recon as it was", () => {
+    const full: ScanOptions = { ...options, skill: "full" };
+
+    expect(buildPhasePrompt(full, "recon", RUNNER_PROMPT_PLACE)).toContain(
+      "If repo-index.json exists in the output directory, read it first instead of listing folders",
+    );
+    expect(buildPhasePrompt(full, "recon", RUNNER_PROMPT_PLACE)).toContain(
+      "If it is missing, work as you would without it",
+    );
+    expect(buildPhasePrompt(full, "recon")).not.toContain("repo-index");
+    expect(buildPhasePrompt(full, "hunt", RUNNER_PROMPT_PLACE)).not.toContain("repo-index");
+  });
+
+  it("sends a Runner's hunters to their Hunt pack, keeps the fallback and counts only listed files as reviewed", () => {
+    const full: ScanOptions = { ...options, skill: "full" };
+    const hunt = buildPhasePrompt(full, "hunt", RUNNER_PROMPT_PLACE);
+
+    expect(hunt).toContain("hunt-packs/group-<n>.md");
+    expect(hunt).toContain("If there are no packs");
+    expect(hunt).toContain("only the files a hunter lists count as reviewed");
+    expect(buildPhasePrompt(full, "hunt")).not.toContain("hunt-packs");
+  });
+
   it("keeps the Runner app's copy of the agents-at-once number equal to the engine's", () => {
     const source = readFileSync(
       new URL("../../../../../elise-runner-cli/core/src/scan.rs", import.meta.url).pathname,
