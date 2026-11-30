@@ -437,6 +437,10 @@ export function ScanNewForm({
 
             <Collapsible open={customizeOpen} onOpenChange={setCustomizeOpen}>
               <CollapsibleTrigger className="group flex min-h-6 w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="mr-auto inline-flex items-center gap-1 font-medium">
+                  Customize
+                  <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 group-hover:text-foreground group-data-[panel-open]:rotate-180" />
+                </span>
                 {chips.map((chip) => (
                   <span
                     key={chip}
@@ -445,13 +449,9 @@ export function ScanNewForm({
                     {chip}
                   </span>
                 ))}
-                <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
-                  Customize
-                  <ChevronDown className="size-3.5 transition-transform duration-200 group-data-[panel-open]:rotate-180" />
-                </span>
               </CollapsibleTrigger>
               <CollapsiblePanel>
-                <div className="grid items-start gap-x-3 gap-y-6 pt-3 sm:grid-cols-2">
+                <div className="mt-3 grid items-start gap-x-3 gap-y-6 border-t pt-4 sm:grid-cols-2">
                   {showRunner && (
                     <div className="grid gap-1.5">
                       <Label htmlFor="run-where" className="text-xs text-muted-foreground">
@@ -495,7 +495,7 @@ export function ScanNewForm({
                     options={SCAN_EFFORT_OPTIONS}
                     value={values.effort}
                     onPick={(v) => form.setFieldValue("effort", v)}
-                    help="More effort can find more issues, but takes longer."
+                    help="Higher takes longer."
                   />
                   <div className="grid gap-1.5">
                     <Label htmlFor="spend-limit" className="text-xs text-muted-foreground">
@@ -517,22 +517,20 @@ export function ScanNewForm({
                       className="text-sm leading-relaxed"
                     />
                     <p id="spend-limit-help" className={HELP_CLASS}>
-                      The audit stops at this much of your Claude. It starts at the cap of the Coverage, from $1 to $
-                      {RUNNER_SPEND_LIMIT_MAX_USD}.
+                      $1 to ${RUNNER_SPEND_LIMIT_MAX_USD} of your Claude.
                     </p>
                   </div>
                   <div className="grid gap-1.5 sm:col-span-2">
                     <Label htmlFor="scope-paths" className="text-xs text-muted-foreground">
-                      Which folders should we audit? <span className="font-normal">(optional)</span>
+                      Folders <span className="font-normal">(optional)</span>
                     </Label>
                     <Textarea
                       id="scope-paths"
-                      rows={2}
-                      className="min-h-14"
+                      rows={3}
                       autoComplete="off"
                       spellCheck={false}
                       value={scopeText}
-                      placeholder={"One folder for each line, like\napps/api\npackages/db"}
+                      placeholder={"apps/api\npackages/db"}
                       onChange={(event) => setScopeText(event.target.value)}
                       {...fieldMessageAria(scope.problem ?? undefined, "scope-paths", "scope-paths-help")}
                     />
@@ -542,8 +540,8 @@ export function ScanNewForm({
                       className="text-sm leading-relaxed"
                     />
                     <p id="scope-paths-help" className={HELP_CLASS}>
-                      One folder per line, from the root, up to {SCAN_SCOPE_PATHS_LIMIT}. Empty scans everything;
-                      folders make a partial Scan.
+                      One per line, up to {SCAN_SCOPE_PATHS_LIMIT}. Leave empty to scan everything. Choosing folders
+                      makes a partial Scan.
                     </p>
                   </div>
                 </div>
@@ -559,9 +557,11 @@ export function ScanNewForm({
             </Collapsible>
           </div>
         )}
-        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-          <RunnerGitLoginHint />
-        </p>
+        <div className="border-t pt-4">
+          <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+            <RunnerGitLoginHint />
+          </p>
+        </div>
       </DialogBody>
 
       <DialogFooter className="grid justify-stretch gap-3">
