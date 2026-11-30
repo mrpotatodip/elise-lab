@@ -3,7 +3,9 @@ import { SCANS_STALL_WINDOW_MS } from "#/constants";
 import {
   SCAN_WORKFLOW_FULL_MAX_POLLS,
   SCAN_WORKFLOW_FULL_PHASE_MINUTES,
+  SCAN_WORKFLOW_HEARTBEAT_EVERY_POLLS,
   SCAN_WORKFLOW_POLL_SECONDS,
+  SCAN_WORKFLOW_POLL_STEP,
   SCAN_WORKFLOW_STEPS,
 } from "#/modules/scan-workflow/constants";
 import { maxPollsOf } from "#/modules/scan-workflow/lib";
@@ -21,6 +23,21 @@ const UNIT_MS = new Map([
 const msOf = (duration: string) => {
   const [count, unit] = duration.split(" ");
   return Number(count) * (UNIT_MS.get(unit.replace(/s$/, "")) ?? Number.NaN);
+};
+
+type StepConfig = {
+  retries: { limit: number; delay: string; backoff?: string };
+  timeout: string;
+};
+
+// -----
+// Every attempt to its timeout, plus the waits between them.
+// -----
+const worstRunMs = ({ retries, timeout }: StepConfig) => {
+  const delays = Array.from({ length: retries.limit }, (_unused, attempt) =>
+    retries.backoff === "exponential" ? msOf(retries.delay) * 2 ** attempt : msOf(retries.delay),
+  );
+  return msOf(timeout) * (retries.limit + 1) + delays.reduce((sum, ms) => sum + ms, 0);
 };
 
 describe("the time limits of a scan", () => {
@@ -46,15 +63,15 @@ describe("the time limits of a scan", () => {
   // -----
   it.each(Object.entries(SCAN_WORKFLOW_STEPS))(
     "lets the %s step, with its retries, end inside the stall window",
-    (_name, { retries, timeout }) => {
-      const delays = Array.from({ length: retries.limit }, (_unused, attempt) =>
-        "backoff" in retries && retries.backoff === "exponential"
-          ? msOf(retries.delay) * 2 ** attempt
-          : msOf(retries.delay),
-      );
-      const worstMs = msOf(timeout) * (retries.limit + 1) + delays.reduce((sum, ms) => sum + ms, 0);
-
-      expect(worstMs).toBeLessThan(SCANS_STALL_WINDOW_MS);
+    (_name, config) => {
+      expect(worstRunMs(config)).toBeLessThan(SCANS_STALL_WINDOW_MS);
     },
   );
+
+  it("sends the next heartbeat inside the stall window even when the poll that sent one and every poll up to the next run to their worst", () => {
+    const gapMs =
+      SCAN_WORKFLOW_HEARTBEAT_EVERY_POLLS * (SCAN_WORKFLOW_POLL_SECONDS * 1000 + worstRunMs(SCAN_WORKFLOW_POLL_STEP));
+
+    expect(gapMs).toBeLessThan(SCANS_STALL_WINDOW_MS);
+  });
 });

@@ -41,9 +41,16 @@ export const SCAN_WORKFLOW_FULL_PHASE_MINUTES = { recon: 10, hunt: 45, check: 25
 // run, every attempt to its timeout, must stay inside
 // SCANS_STALL_WINDOW_MS (the limits test checks each one). A step left
 // on the Workflow's default (5 retries of 10 minutes) could run an hour.
+// A poll takes SCAN_WORKFLOW_POLL_STEP: a poll that sends the heartbeat
+// and then runs to its worst, followed by the polls up to the next
+// heartbeat, each also at its worst, must end inside the window too.
 // -----
 const RECORD_RETRY = { limit: 3, delay: "5 seconds", backoff: "exponential" } as const;
 const RETRY_ONCE = { limit: 1, delay: "10 seconds" } as const;
+export const SCAN_WORKFLOW_POLL_STEP = {
+  retries: { limit: 2, delay: "5 seconds", backoff: "exponential" },
+  timeout: "1 minute",
+} as const;
 export const SCAN_WORKFLOW_STEPS = {
   prepare: { retries: RETRY_ONCE, timeout: "10 minutes" },
   launch: { retries: RETRY_ONCE, timeout: "5 minutes" },

@@ -373,7 +373,18 @@ const endedScanWriteEffect = (
             ),
         catch: toDbError,
       });
-    const dropped = Object.keys(patch).filter((key) => key !== "usage");
+    const [row] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ status: scans.status })
+          .from(scans)
+          .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId))),
+      catch: toDbError,
+    });
+    const repeat = patch.status !== undefined && patch.status === row?.status;
+    const dropped = Object.keys(patch).filter(
+      (key) => key !== "usage" && !(repeat && (key === "status" || (key === "error" && patch.error === null))),
+    );
     if (dropped.length > 0)
       yield* Effect.sync(() =>
         console.warn(`scan ledger: ${scanId} has ended, so its ${dropped.join(", ")} write changed nothing`),

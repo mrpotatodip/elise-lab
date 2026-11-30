@@ -9,6 +9,7 @@ import {
   SCAN_WORKFLOW_FULL_PHASE_MINUTES,
   SCAN_WORKFLOW_HEARTBEAT_EVERY_POLLS,
   SCAN_WORKFLOW_POLL_SECONDS,
+  SCAN_WORKFLOW_POLL_STEP,
   SCAN_WORKFLOW_STEPS,
 } from "#/modules/scan-workflow/constants";
 import type { PollResult, ScanRunDeps } from "#/modules/scan-workflow/types";
@@ -105,7 +106,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
     let outcome: PollResult = { state: "running" };
     for (let i = 0; i < (minutes * 60) / SCAN_WORKFLOW_POLL_SECONDS && outcome.state === "running"; i++) {
       await step.sleep(`wait-${phase}-${i}`, `${SCAN_WORKFLOW_POLL_SECONDS} seconds`);
-      outcome = await step.do(`poll-${phase}-${i}`, async () => {
+      outcome = await step.do(`poll-${phase}-${i}`, SCAN_WORKFLOW_POLL_STEP, async () => {
         await heartbeat(i);
         const polled = await sandbox.pollAgent();
         await sendTrace(false);
@@ -169,7 +170,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
       let outcome: PollResult = { state: "running" };
       for (let i = 0; i < deps.maxPolls && outcome.state === "running"; i++) {
         await step.sleep(`wait-${i}`, `${SCAN_WORKFLOW_POLL_SECONDS} seconds`);
-        outcome = await step.do(`poll-${i}`, async () => {
+        outcome = await step.do(`poll-${i}`, SCAN_WORKFLOW_POLL_STEP, async () => {
           await heartbeat(i);
           const polled = await sandbox.pollAgent();
           return polled.state === "failed"
