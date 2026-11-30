@@ -1402,6 +1402,18 @@ fn agent_args(job: &Job, prompt: &str, budget_usd: f64) -> Vec<String> {
     args
 }
 
+const BUSY_TRIES: u64 = 5;
+
+async fn start_when_free<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    for attempt in 1..BUSY_TRIES {
+        match start() {
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => sleep(Duration::from_millis(50 * attempt)).await,
+            started => return started,
+        }
+    }
+    start()
+}
+
 fn is_batch_file(program: &Path) -> bool {
     program.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"))
 }
@@ -1592,6 +1604,8 @@ async fn skill_script_said(
         .env_clear()
         .env("PATH", validator_path(node))
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .kill_on_drop(true);
     #[cfg(windows)]
     for name in ["SystemRoot", "windir", "TEMP", "TMP"] {
@@ -1599,8 +1613,9 @@ async fn skill_script_said(
             command.env(name, value);
         }
     }
+    let child = start_when_free(|| command.spawn()).await.map_err(|e| Environment(format!("Could not run the check on {file}: {e}")))?;
     let ran = tokio::select! {
-        ran = timeout(VALIDATE_TIMEOUT, command.output()) => ran,
+        ran = timeout(VALIDATE_TIMEOUT, child.wait_with_output()) => ran,
         _ = stop.stopped() => return Err(Environment(STOPPED.to_string())),
     };
     let output = match ran {
@@ -1687,7 +1702,7 @@ async fn run_agent(
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(err))
         .kill_on_drop(true);
-    let mut child = command.spawn().map_err(|e| format!("Could not start Claude Code: {e}"))?;
+    let mut child = start_when_free(|| command.spawn()).await.map_err(|e| format!("Could not start Claude Code: {e}"))?;
     if let Some(mut stdin) = child.stdin.take() {
         use tokio::io::AsyncWriteExt;
         stdin.write_all(prompt.as_bytes()).await.map_err(|e| format!("Could not give Claude Code the prompt: {e}"))?;
@@ -2177,6 +2192,34 @@ mod tests {
         let job = Job { profile_cap_usd: Some(6.0), max_budget_usd: 20.0, ..test_job() };
 
         assert_eq!(budget_for(&job), 20.0);
+    }
+
+    #[test]
+    fn a_program_the_system_calls_busy_is_started_again_and_any_other_error_is_not() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let busy = || std::io::Error::from(std::io::ErrorKind::ExecutableFileBusy);
+        let mut tries = 0;
+        let started = runtime.block_on(start_when_free(|| {
+            tries += 1;
+            if tries < 3 {
+                Err(busy())
+            } else {
+                Ok(tries)
+            }
+        }));
+        assert_eq!(started.unwrap(), 3);
+        let mut tries = 0;
+        let always_busy = runtime.block_on(start_when_free(|| -> std::io::Result<()> {
+            tries += 1;
+            Err(busy())
+        }));
+        assert_eq!((always_busy.unwrap_err().kind(), tries), (std::io::ErrorKind::ExecutableFileBusy, BUSY_TRIES));
+        let mut tries = 0;
+        let missing = runtime.block_on(start_when_free(|| -> std::io::Result<()> {
+            tries += 1;
+            Err(std::io::Error::from(std::io::ErrorKind::NotFound))
+        }));
+        assert_eq!((missing.unwrap_err().kind(), tries), (std::io::ErrorKind::NotFound, 1));
     }
 
     #[test]
