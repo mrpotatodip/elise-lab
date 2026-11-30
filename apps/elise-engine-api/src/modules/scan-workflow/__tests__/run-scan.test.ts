@@ -403,15 +403,17 @@ describe("runScan", () => {
     expect(ledger.rows.get("scan-1")).toMatchObject({ status: "failed", error: "sandbox unreachable", usage });
   });
 
-  it("does not let a scan that a newer request closed come back to life", async () => {
+  it.each([
+    ["failed", "closed by a newer request"],
+    ["stopped", null],
+    ["succeeded", null],
+  ] as const)("finishes without failing when its Scan already ended as %s, and leaves it so", async (ended, error) => {
     const { names, ledger, deps } = setup();
     await queue(ledger, params());
-    await Effect.runPromise(
-      ledger.repo.mark(ACCOUNT, "scan-1", { status: "failed", error: "closed by a newer request" }),
-    );
+    await Effect.runPromise(ledger.repo.mark(ACCOUNT, "scan-1", { status: ended, error }));
 
-    await runScan(deps, params(), fakeStep(names));
+    await expect(runScan(deps, params(), fakeStep(names))).resolves.toEqual({ ok: true });
 
-    expect(ledger.rows.get("scan-1")).toMatchObject({ status: "failed", error: "closed by a newer request" });
+    expect(ledger.rows.get("scan-1")).toMatchObject({ status: ended, error, step: null });
   });
 });

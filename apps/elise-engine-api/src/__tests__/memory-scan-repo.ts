@@ -83,7 +83,10 @@ export function memoryScanRepo() {
       Effect.sync(() => {
         const row = rows.get(scanId);
         if (!row || row.accountId !== accountId) return;
-        if (row.status === "failed" && patch.status !== "failed") return;
+        if (row.status !== "queued" && row.status !== "running") {
+          if (patch.usage) rows.set(scanId, { ...row, usage: patch.usage });
+          return;
+        }
         const now = new Date().toISOString();
         const ended = patch.status === "succeeded" || patch.status === "failed";
         rows.set(scanId, {
