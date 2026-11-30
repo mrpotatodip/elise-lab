@@ -23,6 +23,7 @@ export type PlanByKey = {
   label: string;
   priceId: string | null;
   yearlyPriceId: string | null;
+  lifetimePriceId: string | null;
   enabled: boolean;
   maxMembers: number;
 };

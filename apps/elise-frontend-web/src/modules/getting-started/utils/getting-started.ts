@@ -55,19 +55,19 @@ export function gettingStarted(input: GettingStartedInput): GettingStartedResult
 export const demoPromptShown = ({ hasDemo, demoSkipped }: Pick<GettingStartedInput, "hasDemo" | "demoSkipped">) =>
   !hasDemo && !demoSkipped;
 
-export const demoHasPlan = ({ plan, status }: Pick<PlanDetails, "plan" | "status">) =>
-  plan !== null && (status === "active" || status === "past_due");
+export const demoCanScan = ({ plan, status, trial }: Pick<PlanDetails, "plan" | "status" | "trial">) =>
+  plan === null ? trial === null || trial?.status === "active" : status === "active" || status === "past_due";
 
 export type DemoNextStep = "plans" | "set-up-runner" | "ask-admin" | "first-scan";
 
 type DemoNextStepInput = {
-  hasPlan: boolean;
+  canScan: boolean;
   runners: GettingStartedInput["runners"] | undefined;
   canSetUpRunners: boolean;
 };
 
-export function demoNextStep({ hasPlan, runners, canSetUpRunners }: DemoNextStepInput): DemoNextStep | null {
-  if (!hasPlan) return "plans";
+export function demoNextStep({ canScan, runners, canSetUpRunners }: DemoNextStepInput): DemoNextStep | null {
+  if (!canScan) return "plans";
   if (!runners) return null;
   if (hasPairedRunner(runners)) return "first-scan";
   return canSetUpRunners ? "set-up-runner" : "ask-admin";

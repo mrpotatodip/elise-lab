@@ -8,8 +8,13 @@ import type { ScanKeySourceValue, SubscriptionStatusValue } from "@repo/contract
 // of running scans already out. monthlyScanAllowance is the most scans
 // a UTC month allows, null for no limit. hostedScansAllowed is false for
 // a plan whose Scans run on a Runner only.
+//
+// trialEndsAt is set only for the free Trial of an Account with no
+// Subscription: the limits are Solo's, status reads "active" even
+// after it ends, and scanBlockOf alone judges the date.
 // -----
 export type PlanState = {
+  trialEndsAt?: Date;
   planKey: string;
   includedCreditUsd: number;
   keySource: ScanKeySourceValue;

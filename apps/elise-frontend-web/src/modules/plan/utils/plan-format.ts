@@ -25,8 +25,39 @@ export const planSourceLabel = (source: NonNullable<PlanDetails["source"]>) =>
 
 const PORTAL_STATUSES: ReadonlyArray<PlanDetails["status"]> = ["active", "past_due", "unpaid"];
 
-export const planBillingAction = (data: Pick<PlanDetails, "source" | "status">): "subscribe" | "manage" =>
-  data.source === "stripe" && PORTAL_STATUSES.includes(data.status) ? "manage" : "subscribe";
+export const planHoldsLifetime = (data: Pick<PlanDetails, "status" | "interval">) =>
+  data.interval === "lifetime" && data.status === "active";
+
+export const planBillingAction = (
+  data: Pick<PlanDetails, "source" | "status" | "interval">,
+): "subscribe" | "manage" | "support" => {
+  if (planHoldsLifetime(data)) return "support";
+  return data.source === "stripe" && PORTAL_STATUSES.includes(data.status) ? "manage" : "subscribe";
+};
+
+const peopleCounts = ({ members, pendingInvites }: PlanDetails["seats"]) =>
+  `${members} ${members === 1 ? "person" : "people"}${pendingInvites > 0 ? ` and ${pendingInvites} pending invite${pendingInvites === 1 ? "" : "s"}` : ""}`;
+
+export type PlanLifetimeView = { offer: PlanOffer; price: string; blocked: string | null };
+
+export const planLifetimeViews = (
+  data: Pick<PlanDetails, "status" | "interval" | "seats">,
+  offers: ReadonlyArray<PlanOffer>,
+): PlanLifetimeView[] => {
+  if (planHoldsLifetime(data)) return [];
+  const people = data.seats.members + data.seats.pendingInvites;
+
+  return offers.flatMap((offer) => {
+    const { lifetimePriceUsd } = offer;
+    if (lifetimePriceUsd === null || lifetimePriceUsd === undefined) return [];
+    const over = people - offer.maxMembers;
+    const blocked =
+      over > 0
+        ? `Your account has ${peopleCounts(data.seats)}. ${offer.label} holds ${offer.maxMembers}. Remove ${over} to buy.`
+        : null;
+    return [{ offer, price: usageUsd(lifetimePriceUsd), blocked }];
+  });
+};
 
 export const planSwitchOffers = (
   data: Pick<PlanDetails, "plan" | "source" | "status">,
@@ -36,7 +67,7 @@ export const planSwitchOffers = (
     ? offers.filter((offer) => offer.key !== data.plan?.key)
     : [];
 
-export type PlanInterval = NonNullable<PlanDetails["interval"]>;
+export type PlanInterval = Exclude<NonNullable<PlanDetails["interval"]>, "lifetime">;
 
 export type PlanPriceView = { amount: string; unit: PlanInterval; perMonth: string | null };
 
@@ -82,7 +113,7 @@ export const planCardViews = (
   const active = data.source === "stripe" && data.status === "active" && data.plan !== null;
   const people = members + pendingInvites;
   const held = data.status === null || data.status === "active" || data.status === "past_due";
-  const counts = `${members} ${members === 1 ? "person" : "people"}${pendingInvites > 0 ? ` and ${pendingInvites} pending invite${pendingInvites === 1 ? "" : "s"}` : ""}`;
+  const counts = peopleCounts(data.seats);
   const switchKeys = new Set(planSwitchOffers(data, offers).map((offer) => offer.key));
   const subscribes = planBillingAction(data) === "subscribe";
 
@@ -114,8 +145,41 @@ export const planSwitchPending = (target: PlanSwitchTarget | null, data: Pick<Pl
 
 export const planConfirmingPayment = (
   checkout: "success" | "cancelled" | undefined,
-  data: Pick<PlanDetails, "source" | "status">,
-) => checkout === "success" && !(data.source === "stripe" && data.status === "active");
+  data: Pick<PlanDetails, "source" | "status" | "interval">,
+  boughtLifetime = false,
+) =>
+  checkout === "success" &&
+  !(data.source === "stripe" && data.status === "active" && (!boughtLifetime || data.interval === "lifetime"));
+
+export type PlanTrialView =
+  | { state: "notStarted" }
+  | { state: "active"; daysLeft: number; endsAt: string }
+  | { state: "ended"; endsAt: string };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const planTrialView = (data: Pick<PlanDetails, "plan" | "trial">, now: number): PlanTrialView | null => {
+  const { plan, trial } = data;
+  if (plan !== null || trial === undefined) return null;
+  if (trial === null) return { state: "notStarted" };
+  const left = Date.parse(trial.endsAt) - now;
+  return trial.status === "active" && left > 0
+    ? { state: "active", daysLeft: Math.ceil(left / DAY_MS), endsAt: trial.endsAt }
+    : { state: "ended", endsAt: trial.endsAt };
+};
+
+export const planTrialSentence = (view: PlanTrialView) => {
+  if (view.state === "notStarted")
+    return "Your first Scan starts a 7-day free trial for one person. No card is needed.";
+  const date = planDateLabel(view.endsAt);
+  if (view.state === "ended") {
+    return `The free trial ended on ${date}. Subscribe to run new Scans. Reports, Findings and Files stay readable.`;
+  }
+  const days = view.daysLeft === 1 ? "1 day" : `${view.daysLeft} days`;
+  return `Free trial: ${days} left, ends ${date}. No card is needed.`;
+};
+
+export const planMemberCap = (maxMembers: number) => (maxMembers === 1 ? "1 member" : `Up to ${maxMembers} members`);
 
 export const planKeyLabel = (keySource: NonNullable<PlanDetails["plan"]>["keySource"]) =>
   keySource === "account" ? "Your own Claude, through a Runner" : "Our key, paid with credit";

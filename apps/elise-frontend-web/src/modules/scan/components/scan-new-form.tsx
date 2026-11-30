@@ -18,6 +18,7 @@ import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage, fieldMessageAria } from "#/lib/form-field";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditQuery } from "#/modules/credit";
+import { planKeys, PlanTrialNotice } from "#/modules/plan";
 import { RUNNER_GIT_LOGIN_HINT, runnersQuery } from "#/modules/runner";
 import {
   SCAN_DEFAULT_BRANCH,
@@ -263,6 +264,7 @@ export function ScanNewForm({
     onSuccess: async (scan) => {
       onDone();
       toast.success("Audit started. This page will update as it runs.");
+      void queryClient.invalidateQueries({ queryKey: planKeys.all });
       await queryClient.invalidateQueries({ queryKey: scanKeys.all });
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
@@ -295,6 +297,7 @@ export function ScanNewForm({
       className="flex min-h-0 flex-1 flex-col"
     >
       <DialogBody className="grid content-start gap-6">
+        <PlanTrialNotice />
         {selected === null ? (
           <div className="grid gap-4">
             <ScanNewProvider value={providerId} onChange={chooseProvider} />

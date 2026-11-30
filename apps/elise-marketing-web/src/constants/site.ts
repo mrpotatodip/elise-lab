@@ -155,26 +155,42 @@ export const RUNNER = {
   needs: "The computer also needs your own AI tool installed and signed in, because the scan runs on that login.",
 } as const;
 
-// The three plans the live plans table offers (Solo, $6 a month, 1 member; Starter, $15 a month, 2 members;
-// Runner, $35 a month, 5 members). Older plans stay in the table but are not offered, so they are not printed.
-// Starter and Runner were checked against the live table 2026-11-22; Solo is printed ahead of its row being
-// enabled (spec #453), so do not deploy this until the row is. Update this when the plans table changes.
+// -----
+// The two plans the live plans table offers (Solo, $6 a month, 1 member;
+// Business, key `runner`, $35 a month, 20 members). Older plans stay in
+// the table but are not offered, so they are not printed. Business is
+// printed ahead of migration 0121 (spec #545) and Solo ahead of its row
+// being enabled (spec #453), and the free trial ahead of migration 0122
+// and its engine deploy. Do not deploy until all three are live.
 // -----
 // The yearly prices below must match the engine's plan rows (platform_master_plans: monthly and
 // yearly price). The per-month figures and the "months free" badge are worked out from them.
 // -----
 const PLAN_USD = {
   solo: { month: 6, year: 60 },
-  starter: { month: 15, year: 150 },
   runner: { month: 35, year: 350 },
 } as const;
+
+// -----
+// Lifetime (ADR 0020) is not on sale until a person finishes the checks
+// in #548 and the plan rows hold a Stripe lifetime price. All lifetime
+// copy on the pricing section, What to know and the terms sits behind
+// this, so the rest of the site can be deployed with it off.
+// -----
+export const LIFETIME_ON_SALE: boolean = false;
+
+// -----
+// The one-time prices, and the hand-made Solo to Business upgrade (the
+// difference).
+// -----
+export const LIFETIME_USD = { solo: 149, business: 699, upgrade: 550 } as const;
 
 const usd = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
 const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
 export const PRICING = {
-  note: "Three plans, one flat price each, billed monthly or yearly by card through Stripe. There is no free trial of a plan. Before you pick one, you can create an account and open the demo, a replay of a real earlier scan of a deliberately vulnerable app.",
+  note: `Two plans, one flat price each, ${LIFETIME_ON_SALE ? "billed monthly or yearly or bought once as lifetime," : "billed monthly or yearly"} by card through Stripe. You can try Elise free for 7 days with no card. The trial is for 1 member, once per account, and scans run on your own Runner and AI subscription. The 7 days start when you first ask for a scan, not when you sign up. After they end you can't start new scans, but your reports, findings and files stay readable. To see a result before running anything, open the demo, a replay of a real earlier scan of a deliberately vulnerable app.`,
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",
@@ -194,33 +210,39 @@ export const PRICING = {
       ],
     },
     {
-      name: "Starter",
-      price: usd(PLAN_USD.starter.month),
-      yearlyPrice: usd(PLAN_USD.starter.year),
-      yearlyPerMonth: perMonth(PLAN_USD.starter.year),
-      summary: "Every scan runs on your own AI subscription. For two people.",
-      points: [
-        "Flat price. We add no charge per scan.",
-        "Install a Runner on your computer or a server and pair it to your account. Scans run there, on your own AI subscription, which you pay for directly.",
-        "See Runners, scans, reports and findings for every repository and branch in one dashboard.",
-        "Up to 2 members per account.",
-      ],
-    },
-    {
-      name: "Runner",
+      name: "Business",
       price: usd(PLAN_USD.runner.month),
       yearlyPrice: usd(PLAN_USD.runner.year),
       yearlyPerMonth: perMonth(PLAN_USD.runner.year),
-      summary: "Every scan runs on your own AI subscription. For a team of up to 5.",
+      summary: "Every scan runs on your own AI subscription. For a team of up to 20.",
       points: [
         "Flat price. We add no charge per scan.",
         "Install a Runner on your computer or a server and pair it to your account. Scans run there, on your own AI subscription, which you pay for directly.",
         "See Runners, scans, reports and findings for every repository and branch in one dashboard.",
-        "Up to 5 members per account.",
+        "Up to 20 members per account.",
       ],
     },
   ],
 } as const;
+
+// -----
+// Under the two plan cards. Null while lifetime is not on sale. No count
+// of places left.
+// -----
+export const LIFETIME_OFFERS = LIFETIME_ON_SALE
+  ? {
+      note: "Lifetime is one payment with no renewal, for as long as the product exists. It is limited to 100 accounts across both plans. It covers the plan's normal dashboard features, not AI usage, hosted scans or future paid add-ons. A full refund is available for 14 days.",
+      offers: [
+        { name: "Solo lifetime", price: usd(LIFETIME_USD.solo), summary: "1 member per account." },
+        { name: "Business lifetime", price: usd(LIFETIME_USD.business), summary: "Up to 20 members per account." },
+      ],
+      link: "Read the lifetime terms.",
+    }
+  : null;
+
+const LIFETIME_COST = LIFETIME_ON_SALE
+  ? ` Each plan can also be bought once as lifetime, ${usd(LIFETIME_USD.solo)} for Solo or ${usd(LIFETIME_USD.business)} for Business, limited to 100.`
+  : "";
 
 // Each line is stated on the dashboard's own screens (Runners, the Ready to ship? card, the
 // New scan dialog). Nothing here promises more than the product says.
@@ -244,7 +266,7 @@ export const FACTS = [
   },
   {
     title: "What it costs",
-    text: "Solo is $6 a month for 1 member, Starter is $15 a month for up to 2 and Runner is $35 a month for up to 5. All three have the same features, and yearly billing is available. Scans run on your own AI subscription through a Runner, so you pay that provider directly. We add no per-scan charge. Coverage sets how deep a scan goes: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.",
+    text: `Solo is $6 a month for 1 member and Business is $35 a month for up to 20. Both have the same features, and yearly billing is available.${LIFETIME_COST} A new account can try Elise free for 7 days, with no card and 1 member, counted from its first scan request. Scans run on your own AI subscription through a Runner, so you pay that provider directly. We add no per-scan charge. Coverage sets how deep a scan goes: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.`,
     more: { href: "#pricing", label: "See the plans under Pricing." },
   },
 ] as const;

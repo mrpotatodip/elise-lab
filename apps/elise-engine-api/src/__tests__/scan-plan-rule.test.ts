@@ -154,6 +154,63 @@ describe("POST /scans: the Runner plan runs Scans on a Runner only", () => {
   });
 });
 
+const TRIAL: PlanState = {
+  ...RUNNER,
+  planKey: "solo",
+  maxMembers: 1,
+  trialEndsAt: new Date("2999-01-01T00:00:00Z"),
+};
+
+describe("POST /scans: the free Trial", () => {
+  it.each([
+    ["a first Runner Scan starts it", { runner_id: RUNNER_ID }, 201, 1],
+    ["a hosted Scan, which it cannot run, does not", {}, 429, 0],
+  ])("%s", async (_name, extra, status, trials) => {
+    const asked: string[] = [];
+    const trialApp = buildApp(
+      testDeps({
+        scanRepo: () => memoryScanRepo().repo,
+        monthSpend: () => Effect.succeed(NO_SPEND),
+        startTrial: (_db, accountId) => Effect.sync(() => (asked.push(accountId), TRIAL)),
+      }),
+    ).app;
+    const res = await trialApp.fetch(
+      new Request("http://localhost/scans", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ repo: REPO, profile: "quick", ...extra }),
+      }),
+      fakeBindings().env,
+      testExecutionContext,
+    );
+
+    expect(res.status).toBe(status);
+    expect(asked).toHaveLength(trials);
+  });
+});
+
+describe("POST /scans: cloud Scans are not offered", () => {
+  it("refuses a Scan with no Runner, even from an Account with its own key", async () => {
+    const closed = buildApp(
+      testDeps({
+        cloudScansOffered: false,
+        scanRepo: () => memoryScanRepo().repo,
+        monthSpend: () => Effect.succeed({ ...NO_SPEND, ownKey: true }),
+      }),
+    ).app;
+    const { env, createdFull } = fakeBindings();
+    const res = await closed.fetch(
+      new Request("http://localhost/scans", { method: "POST", headers, body: JSON.stringify({ repo: REPO }) }),
+      env,
+      testExecutionContext,
+    );
+
+    expect(res.status).toBe(400);
+    expect(ErrorBodySchema.parse(await res.json()).error.message).toContain("cloud Scans are not offered");
+    expect(createdFull).toHaveLength(0);
+  });
+});
+
 describe("POST /scans: a full Scan on the platform's key needs a Plan", () => {
   it("refuses an Account with no Plan and no key of its own with NO_ACTIVE_PLAN", async () => {
     const { env, createdFull } = fakeBindings();

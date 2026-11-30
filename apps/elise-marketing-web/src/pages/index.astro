@@ -4,7 +4,7 @@ import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import RunnerScene from "../stageshow/RunnerScene";
 import { AuditStep, ConnectStep, ReportStep } from "../stageshow/Steps";
-import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
 ---
 
 <Base>
@@ -132,6 +132,27 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, OPEN_SOURCE, PIC
             }
           </div>
         </div>
+        {
+          LIFETIME_OFFERS && (
+            <div class="one-time">
+              <p class="section-note">
+                {LIFETIME_OFFERS.note} <a href="/terms#lifetime">{LIFETIME_OFFERS.link}</a>
+              </p>
+              <div class="plans">
+                {LIFETIME_OFFERS.offers.map((offer) => (
+                  <article class="plan">
+                    <h3>{offer.name}</h3>
+                    <p class="plan-price">
+                      {offer.price}
+                      <span>one payment</span>
+                    </p>
+                    <p class="hint">{offer.summary}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )
+        }
         <div class="plans-action">
           <a class="button outline" href={SITE.signUpUrl}>{PRICING.action}</a>
           <p class="hint">{PRICING.actionHint}</p>

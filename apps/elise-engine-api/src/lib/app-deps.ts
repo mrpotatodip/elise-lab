@@ -4,6 +4,7 @@ import { createAuth, verifiedUserId } from "#/lib/auth";
 import { dbConnect, withPool, withTenant } from "#/lib/db-connection";
 import { runEffect } from "#/lib/effect-query";
 import { linkScanArchiveEffect } from "#/modules/archives/queries";
+import { startTrialEffect } from "#/modules/billing";
 import { cliAccessIdentitySvc } from "#/modules/cli-access";
 import { holdCreditEffect, settleCreditEffect } from "#/modules/credit";
 import { enqueueEmail } from "#/modules/email";
@@ -30,8 +31,10 @@ const sessionUserId = async (c: Context<AppEnv>): Promise<string | undefined> =>
 };
 
 export const realAppDeps: AppDeps = {
+  cloudScansOffered: false,
   scanRepo: (env, db) => tenantScanRepo(db, env.DATA_MASTER_KEY),
   monthSpend: (db, accountId) => monthSpendEffect(db, accountId, monthStartOf(new Date())),
+  startTrial: (db, accountId) => startTrialEffect(db, accountId, new Date()),
   holdCredit: (db, accountId, scanId, holdUsd) => holdCreditEffect(db, { tenantId: accountId, scanId, holdUsd }),
   connectedRunnerSources: findConnectedRunnerEffect,
   linkArchive: linkScanArchiveEffect,

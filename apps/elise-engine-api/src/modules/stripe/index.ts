@@ -7,3 +7,4 @@ const app = new Hono<AppEnv>();
 app.route("/", receiveStripeWebhookAPI);
 
 export default app;
+export { lifetimePlacesTakenEffect } from "./queries";

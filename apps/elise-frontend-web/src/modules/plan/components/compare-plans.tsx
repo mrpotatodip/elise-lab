@@ -21,6 +21,7 @@ import { usePlanActions } from "../hooks";
 import type { PlanDetails, PlanOffer } from "../schemas";
 import {
   planCardViews,
+  planMemberCap,
   planPriceView,
   planShownInterval,
   planYearlyLocked,
@@ -33,8 +34,6 @@ import { PriceLine } from "./price-line";
 const BUTTON_CLASS = "h-auto min-h-8 max-w-full justify-self-start whitespace-normal py-1.5 text-left";
 
 type Terms = { label: string; monthlyPriceUsd: number; yearlyPriceUsd?: number | null; maxMembers: number };
-
-const memberCap = (maxMembers: number) => `Up to ${maxMembers} members`;
 
 const INTERVAL_OPTIONS = [
   { value: "month", label: "Monthly" },
@@ -52,7 +51,7 @@ function TermsRow({ heading, terms, interval }: { heading: string; terms: Terms;
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{heading}</p>
       <p className="text-sm font-medium">{terms.label}</p>
       <p className="text-sm tabular-nums text-muted-foreground">
-        {priceSentence(terms, interval)}, {memberCap(terms.maxMembers).toLowerCase()}
+        {priceSentence(terms, interval)}, {planMemberCap(terms.maxMembers).toLowerCase()}
       </p>
     </div>
   );
@@ -214,7 +213,7 @@ export function ComparePlans({ data, offers, from, canManage, switching, onSwitc
                 <ul className="grid gap-2 text-sm leading-relaxed">
                   <li className="flex gap-2 font-medium">
                     <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                    {memberCap(offer.maxMembers)}
+                    {planMemberCap(offer.maxMembers)}
                   </li>
                   {PLAN_POINTS.map((point) => (
                     <li key={point} className="flex max-w-copy gap-2 text-muted-foreground">

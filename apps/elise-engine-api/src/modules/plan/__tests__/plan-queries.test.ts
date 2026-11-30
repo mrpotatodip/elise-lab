@@ -79,6 +79,7 @@ describe("planDetailsEffect", () => {
     await test.raw.insert(partyRoles).values({ partyId, tenantId, roleId: role!.id, roleScope: "tenant" });
 
     expect(await details(tenantId)).toEqual({
+      trial: null,
       plan: null,
       status: null,
       source: null,

@@ -8,7 +8,9 @@ const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${
 // What each plan gives: the platform's catalogue, one row per plan.
 // The prices here are for display; Stripe charges by stripe_price_id
 // (monthly) or stripe_yearly_price_id (yearly). A null yearly price
-// means the plan is monthly-only.
+// means the plan is monthly-only. lifetime_price_usd and
+// stripe_lifetime_price_id are the one-time price of a Lifetime
+// (ADR 0020); setting the Stripe ID is what puts it on sale.
 // included_credit_usd is the credit a paid period adds to the
 // Account's balance (see tenant_credit_ledger). credit_markup is what
 // a scan's cost is multiplied by to get the credit it takes.
@@ -40,6 +42,8 @@ export const platformMasterPlans = pgTable(
     stripePriceId: text("stripe_price_id"),
     yearlyPriceUsd: numeric("yearly_price_usd", { precision: 10, scale: 2 }),
     stripeYearlyPriceId: text("stripe_yearly_price_id"),
+    lifetimePriceUsd: numeric("lifetime_price_usd", { precision: 10, scale: 2 }),
+    stripeLifetimePriceId: text("stripe_lifetime_price_id"),
     enabled: boolean("enabled").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -55,6 +59,10 @@ export const platformMasterPlans = pgTable(
     chkYearlyPrice: check(
       "platform_master_plans_yearly_price",
       sql`${t.yearlyPriceUsd} is null or ${t.yearlyPriceUsd} >= 0`,
+    ),
+    chkLifetimePrice: check(
+      "platform_master_plans_lifetime_price",
+      sql`${t.lifetimePriceUsd} is null or ${t.lifetimePriceUsd} >= 0`,
     ),
     chkCreditMarkup: check("platform_master_plans_credit_markup", sql`${t.creditMarkup} >= 1`),
     chkCarryCap: check(

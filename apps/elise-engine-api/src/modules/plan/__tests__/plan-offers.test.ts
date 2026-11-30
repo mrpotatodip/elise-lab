@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 describe("GET /usage/plan/offers", () => {
-  it("offers the Runner plan and no other: $35, 5 members, no credit", async () => {
+  it("offers the Business plan and no other: $35, 20 members, no credit", async () => {
     const res = await callAs(app, accountId, "/usage/plan/offers");
     const body = z.object({ data: PlanOffersSchema, error: z.null() }).parse(await res.json());
 
@@ -28,11 +28,12 @@ describe("GET /usage/plan/offers", () => {
     expect(body.data).toEqual([
       {
         key: "runner",
-        label: "Runner",
+        label: "Business",
         monthlyPriceUsd: 35,
         yearlyPriceUsd: null,
+        lifetimePriceUsd: null,
         includedCreditUsd: 0,
-        maxMembers: 5,
+        maxMembers: 20,
       },
     ]);
   });
@@ -51,17 +52,17 @@ describe("GET /usage/plan/offers", () => {
     expect(body.data.map((offer) => offer.yearlyPriceUsd)).toEqual([350]);
   });
 
-  it("lists Solo, Starter, Runner in that order once enabled, Solo at $6 a month and $60 a year for 1 member", async () => {
+  it("lists Solo then Business once Solo is enabled, Solo at $6 a month and $60 a year for 1 member", async () => {
     await test.raw
       .update(platformMasterPlans)
       .set({ enabled: true, stripeYearlyPriceId: "price_year_test" })
-      .where(inArray(platformMasterPlans.key, ["solo", "starter", "runner"]));
+      .where(inArray(platformMasterPlans.key, ["solo", "runner"]));
     const res = await callAs(app, accountId, "/usage/plan/offers");
     const body = z.object({ data: PlanOffersSchema, error: z.null() }).parse(await res.json());
     await test.raw
       .update(platformMasterPlans)
       .set({ enabled: false, stripeYearlyPriceId: null })
-      .where(inArray(platformMasterPlans.key, ["solo", "starter"]));
+      .where(eq(platformMasterPlans.key, "solo"));
     await test.raw
       .update(platformMasterPlans)
       .set({ stripeYearlyPriceId: null })
@@ -76,8 +77,7 @@ describe("GET /usage/plan/offers", () => {
       })),
     ).toEqual([
       { key: "solo", monthlyPriceUsd: 6, yearlyPriceUsd: 60, includedCreditUsd: 0, maxMembers: 1 },
-      { key: "starter", monthlyPriceUsd: 15, yearlyPriceUsd: 150, includedCreditUsd: 0, maxMembers: 2 },
-      { key: "runner", monthlyPriceUsd: 35, yearlyPriceUsd: 350, includedCreditUsd: 0, maxMembers: 5 },
+      { key: "runner", monthlyPriceUsd: 35, yearlyPriceUsd: 350, includedCreditUsd: 0, maxMembers: 20 },
     ]);
   });
 });

@@ -1,4 +1,4 @@
-import { eq, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { BillingIntervalValue, SubscriptionStatusValue } from "@repo/contracts/elise";
 import { platformMasterPlans, tenants, tenantSubscriptions } from "@repo/db-elise/schema";
@@ -74,12 +74,18 @@ export const upsertStripeSubscriptionEffect = (
         .values({ ...row, source: "stripe", pastDueSince: pastDue ? now : null })
         .onConflictDoUpdate({
           target: tenantSubscriptions.tenantId,
-          setWhere: or(
-            isNull(stored),
-            eq(stored, row.stripeSubscriptionId),
-            row.status === "canceled"
-              ? undefined
-              : notInArray(tenantSubscriptions.status, [...STRIPE_SUBSCRIPTION_LIVE_STATUSES]),
+          setWhere: and(
+            or(
+              sql`${tenantSubscriptions.billingInterval} is distinct from 'lifetime'`,
+              ne(tenantSubscriptions.status, "active"),
+            ),
+            or(
+              isNull(stored),
+              eq(stored, row.stripeSubscriptionId),
+              row.status === "canceled"
+                ? undefined
+                : notInArray(tenantSubscriptions.status, [...STRIPE_SUBSCRIPTION_LIVE_STATUSES]),
+            ),
           ),
           set: {
             planId: row.planId,

@@ -45,6 +45,11 @@ export const tenants = pgTable(
     // -----
     twoFactorRequired: boolean("two_factor_required").default(false).notNull(),
     demoPromptAnsweredAt: timestamp("demo_prompt_answered_at", { withTimezone: true }),
+    // -----
+    // When the Account's free Trial ends. Null means it never
+    // had one. Written once and never cleared: one per Account.
+    // -----
+    trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
     ...timestamps(),
   },
   (t) => ({
