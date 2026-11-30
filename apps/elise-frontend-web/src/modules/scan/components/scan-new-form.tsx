@@ -482,13 +482,15 @@ export function ScanNewForm({
                       </Select>
                     </div>
                   )}
-                  <OptionSelect
-                    id="model"
-                    label="Model"
-                    options={SCAN_MODEL_OPTIONS}
-                    value={values.model}
-                    onPick={(v) => form.setFieldValue("model", v)}
-                  />
+                  <div className={showRunner ? undefined : "sm:col-span-2"}>
+                    <OptionSelect
+                      id="model"
+                      label="Model"
+                      options={SCAN_MODEL_OPTIONS}
+                      value={values.model}
+                      onPick={(v) => form.setFieldValue("model", v)}
+                    />
+                  </div>
                   <OptionSelect
                     id="effort"
                     label="Effort"
