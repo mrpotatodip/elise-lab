@@ -143,7 +143,7 @@ export function ScanDiffCard({ scanId, full }: { scanId: string; full: boolean }
             >
               <div className="grid gap-1 px-4 pt-3 pb-3">
                 <h3 className="text-sm font-semibold">
-                  <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <CollapsibleTrigger className="group flex min-h-6 w-full items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {group.key === "notRechecked" || group.key === "regressed" ? (
                       <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
                     ) : null}
@@ -157,8 +157,8 @@ export function ScanDiffCard({ scanId, full }: { scanId: string; full: boolean }
                     />
                   </CollapsibleTrigger>
                 </h3>
-                <p className="text-xs text-muted-foreground">{group.note}</p>
-                {group.action && <p className="text-xs font-medium">{group.action}</p>}
+                <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">{group.note}</p>
+                {group.action && <p className="max-w-copy text-sm font-medium leading-relaxed">{group.action}</p>}
               </div>
               <CollapsiblePanel>
                 <ul className="divide-y divide-border/70 border-t border-border/70 px-4">
