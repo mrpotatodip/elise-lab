@@ -99,7 +99,8 @@ export async function branchIdOf(test: TestDb, repoId: string, name = "main") {
 // -----
 // The values of a succeeded lite scan row. A test that inserts
 // scans rows builds them here, so a new required column is
-// added in one place.
+// added in one place. An ended row finishes when it was
+// created, and a live one has no finished_at.
 // -----
 export const scanValues = (
   tenantId: string,
@@ -107,17 +108,21 @@ export const scanValues = (
   id: string,
   createdAt: string,
   overrides: Partial<typeof scans.$inferInsert> = {},
-): typeof scans.$inferInsert => ({
-  id,
-  tenantId,
-  repo: "https://github.com/octocat/Hello-World",
-  repoId,
-  status: "succeeded",
-  skill: "lite",
-  model: "claude-haiku-5-5",
-  effort: "low",
-  profile: "quick",
-  maxBudgetUsd: "1.00",
-  createdAt: new Date(createdAt),
-  ...overrides,
-});
+): typeof scans.$inferInsert => {
+  const status = overrides.status ?? "succeeded";
+  return {
+    id,
+    tenantId,
+    repo: "https://github.com/octocat/Hello-World",
+    repoId,
+    status,
+    skill: "lite",
+    model: "claude-haiku-5-5",
+    effort: "low",
+    profile: "quick",
+    maxBudgetUsd: "1.00",
+    createdAt: new Date(createdAt),
+    finishedAt: status === "queued" || status === "running" ? null : new Date(createdAt),
+    ...overrides,
+  };
+};

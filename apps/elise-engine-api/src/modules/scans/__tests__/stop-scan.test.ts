@@ -192,7 +192,7 @@ describe("stopping a Scan", () => {
 
   it("gives no Runner a queued job whose Scan was stopped after the job was written", async () => {
     const scanId = await newScan("queued");
-    await test.raw.update(scans).set({ status: "stopped" }).where(eq(scans.id, scanId));
+    await test.raw.update(scans).set({ status: "stopped", finishedAt: NOW }).where(eq(scans.id, scanId));
 
     const claimed = await run(claimRunnerJobEffect(test.http, runnerId, NOW));
 

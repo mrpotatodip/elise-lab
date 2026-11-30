@@ -159,7 +159,7 @@ describe("POST /runners/jobs/:scanId/findings", () => {
   it.each(["succeeded", "failed", "stopped", "queued"] as const)(
     "answers a conflict and writes nothing for a %s Scan",
     async (status) => {
-      const { scanId } = await runnerScan({ status });
+      const { scanId } = await runnerScan({ status, step: null });
       const res = await post(scanId, { findings: [confirmed("A")] });
 
       expect(res.status).toBe(409);

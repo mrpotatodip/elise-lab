@@ -43,6 +43,7 @@ export const writeScanRecordEffect = (db: AppTxDbType, record: ScanRecord): Effe
             target: scans.id,
             set: {
               status: scan.status,
+              step: null,
               error: scan.error,
               branch: scan.branch,
               branchId: scan.branchId,
