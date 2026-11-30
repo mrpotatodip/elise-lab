@@ -228,6 +228,9 @@ pub async fn login(store: &Store, no_browser: bool, json: bool) -> Exit {
             fields["cliAccess"] = serde_json::json!({ "stored": true, "scope": grant.scope, "place": store.access.place_name() });
         }
     }
+    if fields.get("runner").is_some() {
+        say("Now run `elise run` and keep it open.");
+    }
     if json {
         return json::emit(Exit::Ok, fields, None);
     }
