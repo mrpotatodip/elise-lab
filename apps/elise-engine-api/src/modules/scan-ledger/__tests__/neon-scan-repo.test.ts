@@ -33,6 +33,7 @@ const paramsFor = (accountId: string, scanId: string): ScanParams => ({
 });
 
 const PAST_ANY_WINDOW = () => Date.now() + 200 * 60 * 1000;
+const minutesAfterBeat = (minutes: number) => Date.now() + minutes * 60 * 1000;
 
 // -----
 // Queues a scan on its own repo, so a test is not stopped
@@ -184,30 +185,50 @@ describe("neonScanRepo", () => {
     expect(await Effect.runPromise(repo.activeSince(acme, PAST_ANY_WINDOW()))).toEqual([]);
   });
 
-  // -----
-  // A full Scan may run 90 minutes with no status change, so a lite
-  // window of 90 minutes would call a live one stalled. At 120 minutes
-  // a lite Scan is stalled and a full Scan is still live.
-  // -----
-  it("judges each skill by its own window, for the account's list and for a newer request", async () => {
+  it("keeps a Scan whose heartbeat is 29 minutes old blocking its Repo, and at 31 minutes ends it as failed and queues the new Scan", async () => {
     const repo = neonScanRepo(test.http);
-    await queue(repo, { ...paramsFor(acme, "win-lite"), repo: "https://github.com/octocat/win-lite" });
-    const fullRecord = await queue(repo, {
-      ...paramsFor(acme, "win-full"),
-      repo: "https://github.com/octocat/win-full",
+    const record = await queue(repo, {
+      ...paramsFor(acme, "beat-1"),
+      repo: "https://github.com/octocat/beat",
       options: { ...paramsFor(acme, "x").options, skill: "full" },
     });
-    const at120Minutes = Date.now() + 120 * 60 * 1000;
-
-    const live = (await Effect.runPromise(repo.activeSince(acme, at120Minutes))).map((scan) => scan.scanId);
-    expect(live).toContain("win-full");
-    expect(live).not.toContain("win-lite");
+    await test.raw
+      .update(scans)
+      .set({ status: "running", updatedAt: new Date(Date.now() - 120 * 60 * 1000) })
+      .where(eq(scans.id, "beat-1"));
+    await Effect.runPromise(repo.heartbeat(acme, "beat-1"));
 
     const refused = await Effect.runPromise(
-      Effect.flip(repo.create(paramsFor(acme, "win-full-2"), fullRecord.id, at120Minutes)),
+      Effect.flip(repo.create(paramsFor(acme, "beat-2"), record.id, minutesAfterBeat(29))),
     );
-    expect(refused).toMatchObject({ _tag: "Conflict", message: "This repo already has an active scan: win-full" });
+    expect(refused).toMatchObject({ _tag: "Conflict", message: "This repo already has an active scan: beat-1" });
+
+    await Effect.runPromise(repo.create(paramsFor(acme, "beat-3"), record.id, minutesAfterBeat(31)));
+    expect(await Effect.runPromise(repo.get(acme, "beat-1"))).toMatchObject({
+      status: "failed",
+      error: "the scan stalled and was closed by a newer request",
+    });
+    expect(await Effect.runPromise(repo.get(acme, "beat-3"))).toMatchObject({ status: "queued" });
   });
+
+  it.each(["succeeded", "failed", "stopped"] as const)(
+    "leaves a %s Scan alone when a heartbeat comes",
+    async (status) => {
+      const repo = neonScanRepo(test.http);
+      const scanId = `beat-ended-${status}`;
+      await queue(repo, paramsFor(acme, scanId));
+      const endedAt = new Date("2026-11-01T00:00:00.000Z");
+      await test.raw.update(scans).set({ status, updatedAt: endedAt, finishedAt: endedAt }).where(eq(scans.id, scanId));
+
+      await Effect.runPromise(repo.heartbeat(acme, scanId));
+
+      const [row] = await test.raw
+        .select({ status: scans.status, updatedAt: scans.updatedAt })
+        .from(scans)
+        .where(eq(scans.id, scanId));
+      expect(row).toEqual({ status, updatedAt: endedAt });
+    },
+  );
 
   it("says which live scans of the account are on a Runner, so a limit can count them apart", async () => {
     const repo = neonScanRepo(test.http);

@@ -259,6 +259,33 @@ describe("runScan, a full scan in phases", () => {
   });
 });
 
+describe("runScan, the heartbeat", () => {
+  // -----
+  // A poll comes every 10 seconds, so a heartbeat on every sixth poll
+  // is at most once a minute: 13 polls on the Runner path give 3, and
+  // the 60 polls of the recon slot in our cloud give 10.
+  // -----
+  it.each([
+    { path: "the Runner path", options: { agent: "running", maxPolls: 13 } as const, beats: 3 },
+    { path: "the cloud path", options: { agent: "running", phases: ["recon"] } as const, beats: 10 },
+  ])("sends a heartbeat at most once a minute while it polls, on $path", async ({ options, beats }) => {
+    const { names, ledger, deps } = setup(options);
+    await queue(ledger, params());
+    const sent: string[] = [];
+    const ledgerWithBeats = {
+      ...deps.ledger,
+      heartbeat: (accountId: string, scanId: string) => {
+        sent.push(scanId);
+        return deps.ledger.heartbeat(accountId, scanId);
+      },
+    };
+
+    await expect(runScan({ ...deps, ledger: ledgerWithBeats }, params(), fakeStep(names))).rejects.toThrow("timed out");
+
+    expect(sent).toEqual(Array.from({ length: beats }, () => "scan-1"));
+  });
+});
+
 describe("runScan", () => {
   it("stops waiting for the agent after its own number of polls, and says how long that was", async () => {
     const { names, ledger, deps } = setup({ agent: "running", maxPolls: 6 });
