@@ -566,11 +566,13 @@ export function ScanNewForm({
         {runner !== undefined &&
           (runnerAway ? (
             <p className="max-w-copy text-sm leading-relaxed text-status-warning">
-              {runner.name} is not running, so the audit waits until you open the Elise Runner there.
+              {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. The scan
+              fails if nothing picks it up within 10 minutes.
             </p>
           ) : (
             <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-              Keep the Elise Runner open there with Claude Code signed in. Elise charges nothing per audit.
+              Keep <code className="font-mono">elise run</code> open there with Claude Code signed in. Elise charges
+              nothing per audit.
             </p>
           ))}
         <div className="flex items-center justify-end gap-3">
