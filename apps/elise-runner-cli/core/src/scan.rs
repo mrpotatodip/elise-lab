@@ -7,6 +7,7 @@ use crate::git_access;
 use crate::git_token;
 use crate::live;
 use crate::providers::{clone_address, label_of, read_archive, Settings, JOB_SOURCES};
+use crate::repo_index::{write_repo_index, REPO_INDEX_FILE};
 use crate::store::{TokenStore, TOKEN_VARIABLE};
 use crate::trace;
 use reqwest::StatusCode;
@@ -694,6 +695,9 @@ async fn run_each_phase(
     let cap = budget_for(job);
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
+    if !restarting {
+        leave_repo_index(job, work);
+    }
     for (prompt, (phase, minutes)) in job.phase_prompts.iter().zip(PHASES) {
         if done.iter().any(|finished| finished == phase) {
             continue;
@@ -705,6 +709,7 @@ async fn run_each_phase(
         let mut prompt = prompt.prompt.clone();
         if std::mem::take(&mut restarting) {
             prompt = restart_prompt(tools, work, phase, prompt, stop).await?;
+            leave_repo_index(job, work);
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
         let run = run_agent(tools, work, job, &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
@@ -718,6 +723,10 @@ async fn run_each_phase(
         write_checkpoint(work, job, &done, spent.used());
     }
     Ok(())
+}
+
+fn leave_repo_index(job: &Job, work: &Path) {
+    let _ = write_repo_index(&work.join("repo"), &work.join("out"), &job.scope_paths);
 }
 
 const CHECKPOINT_FILE: &str = "checkpoint.json";
@@ -1948,6 +1957,7 @@ fn out_files(work: &Path) -> Result<BTreeMap<String, String>, String> {
     for entry in fs::read_dir(work.join("out")).map_err(|e| format!("Could not read the audit's output: {e}"))?.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let ok_name = name != LIVE_FINDINGS_FILE
+            && name != REPO_INDEX_FILE
             && !name.is_empty()
             && name.len() <= 80
             && name.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
@@ -2265,7 +2275,7 @@ case "$prompt" in
   *"stop=usage"*) printf '%s\n' '{"type":"result","subtype":"success","is_error":true,"result":"You'"'"'ve hit your 5-hour limit · resets 5:40pm (Pacific/Auckland)","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}'; exit 1 ;;
 esac
 case "$prompt" in
-  *"phase=recon"*) echo recon > out/recon.md ;;
+  *"phase=recon"*) echo recon > out/recon.md; cp out/repo-index.json out/seen-index.txt 2>/dev/null ;;
   *"phase=hunt"*) echo hunt > out/hunt.md ;;
   *"phase=check"*) echo '{"findings":[]}' > out/findings.json; echo '{"units":[]}' > out/coverage-ledger.json ;;
   *"phase=report"*) echo '# Report' > out/REPORT.md ;;
@@ -3277,6 +3287,39 @@ esac
 
     const FAILS_IN_HUNT: [&str; 4] = ["phase=recon cost=3 ledger=1", "phase=hunt stop=crash", "phase=check", "phase=report"];
     const THEN_RUNS: [&str; 4] = ["phase=recon cost=1", "phase=hunt cost=2", "phase=check cost=1", "phase=report cost=1"];
+
+    #[cfg(unix)]
+    #[test]
+    fn recon_finds_the_repo_index_written_before_it_and_the_index_is_not_sent() {
+        let stage = stage("index");
+        fs::write(stage.work.join("repo/app.ts"), "a\nb\n").unwrap();
+        fs::create_dir_all(stage.work.join("repo/src")).unwrap();
+        fs::write(stage.work.join("repo/src/in.ts"), "c\n").unwrap();
+        std::os::unix::fs::symlink(stage.root.join("bin/node"), stage.work.join("repo/link")).unwrap();
+        let job = Job { scope_paths: vec!["src".into()], ..plain_job() };
+
+        let report = scan(&stage, &job);
+
+        assert_eq!(report.state, "succeeded", "{:?}", report.error);
+        let seen = report.files.get("seen-index.txt").expect("recon found no index");
+        assert!(seen.contains(r#"{"bytes":4,"in_scope":false,"lines":2,"path":"app.ts"}"#), "{seen}");
+        assert!(!seen.contains("link"), "{seen}");
+        assert!(!report.files.contains_key("repo-index.json"));
+        let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_resume_that_starts_again_at_recon_gets_a_fresh_repo_index_from_the_kept_clone() {
+        let stage = kept("resume-index", ["phase=recon stop=crash", "phase=hunt", "phase=check", "phase=report"]);
+        fs::write(stage.work.join("repo/new.ts"), "x\n").unwrap();
+
+        let report = scan(&stage, &resuming(THEN_RUNS, "s1"));
+
+        assert_eq!(report.state, "succeeded", "{:?}", report.error);
+        assert!(report.files["seen-index.txt"].contains(r#""path":"new.ts""#), "{:?}", report.files.get("seen-index.txt"));
+        let _ = fs::remove_dir_all(&stage.root);
+    }
 
     #[cfg(unix)]
     #[test]

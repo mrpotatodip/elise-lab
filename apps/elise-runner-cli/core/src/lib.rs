@@ -16,6 +16,8 @@ mod live;
 pub mod login;
 pub mod pairing;
 pub mod providers;
+pub mod repo_files;
+mod repo_index;
 pub mod repo_name;
 pub mod scan;
 pub mod scan_ref;
