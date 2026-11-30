@@ -40,6 +40,7 @@ export const writeScanRecordEffect = (db: DbConnectType, record: ScanRecord): Ef
           target: scans.id,
           set: {
             status: scan.status,
+            step: null,
             error: scan.error,
             branch: scan.branch,
             branchId: scan.branchId,
