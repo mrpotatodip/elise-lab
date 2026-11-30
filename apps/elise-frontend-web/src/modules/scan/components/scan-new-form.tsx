@@ -576,9 +576,7 @@ export function ScanNewForm({
 
       <DialogFooter className="grid justify-stretch gap-3">
         <p className="text-sm leading-relaxed text-muted-foreground" aria-live="polite">
-          {runner === undefined
-            ? "Connect a Runner to start an audit."
-            : (summary ?? "Choose a repository and we'll summarise what is about to run.")}
+          {runner === undefined ? "Connect a Runner to start an audit." : (summary ?? "Nothing chosen yet.")}
         </p>
         {runner !== undefined &&
           (runnerAway ? (
