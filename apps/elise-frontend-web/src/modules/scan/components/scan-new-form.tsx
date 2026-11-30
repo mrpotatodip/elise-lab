@@ -542,8 +542,8 @@ export function ScanNewForm({
                       className="text-sm leading-relaxed"
                     />
                     <p id="scope-paths-help" className={HELP_CLASS}>
-                      One per line, up to {SCAN_SCOPE_PATHS_LIMIT}. Leave empty to scan everything. Choosing folders
-                      makes a partial Scan.
+                      One per line, up to {SCAN_SCOPE_PATHS_LIMIT}. Leave empty to scan everything. Folders make a
+                      partial Scan.
                     </p>
                   </div>
                 </div>
