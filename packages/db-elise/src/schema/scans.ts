@@ -190,6 +190,16 @@ export const scans = pgTable(
     chkStatus: check("scans_status", sql`${t.status} in (${inList(SCAN_STATE_VALUES)})`),
     chkStep: check("scans_step", sql`${t.step} is null or ${t.step} in (${inList(SCAN_STEP_VALUES)})`),
     chkKeySource: check("scans_key_source", sql`${t.keySource} in (${inList(SCAN_KEY_SOURCE_VALUES)})`),
+    // An Ended Scan (succeeded, failed or stopped) has a finished_at and no step; only a succeeded one says how much it covered.
+    chkFinishedAt: check(
+      "scans_finished_at",
+      sql`(${t.finishedAt} is not null) = (${t.status} in ('succeeded', 'failed', 'stopped'))`,
+    ),
+    chkEndedStep: check("scans_ended_step", sql`${t.step} is null or ${t.status} in ('queued', 'running')`),
+    chkSucceededResult: check(
+      "scans_succeeded_result",
+      sql`${t.status} = 'succeeded' or (${t.partial} is null and ${t.profileMet} is null)`,
+    ),
     uqIdTenant: unique("uq_scans_id_tenant").on(t.id, t.tenantId),
     idxTenantCreated: index("idx_scans_tenant_created_at").on(t.tenantId, t.createdAt),
     fkRepoTenant: foreignKey({
