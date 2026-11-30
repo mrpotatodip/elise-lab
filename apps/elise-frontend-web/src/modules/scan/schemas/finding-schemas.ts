@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Finding as RecordedFinding } from "@repo/contracts/elise";
+import type { Finding as RecordedFinding, FindingTriage, RepoFinding } from "@repo/contracts/elise";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "informational"] as const;
 
@@ -55,15 +55,16 @@ export type FindingDetail = {
   evidence: string | null;
   fix: string | null;
   needs: string | null;
-  triage: { status: "open" | "fixed" | "false_positive" | "accepted_risk" | "duplicate"; note: string | null } | null;
+  triage: Pick<FindingTriage, "status" | "note" | "acceptedUntil"> | null;
 };
 
 export type Finding = {
   title: string;
   state: "confirmed" | "needs_validation" | "rejected";
   severity: Severity | null;
-  place: z.output<typeof PlaceSchema> | null;
+  place: { file: string; line: number | null } | null;
   detail?: FindingDetail;
+  branch?: { fixedByScan: boolean; unchecked: boolean; checkedNotFound: boolean };
 };
 
 export const OverviewSchema = z.object({
@@ -85,11 +86,18 @@ export type Overview = z.infer<typeof OverviewSchema>;
 
 export { FindingListSchema } from "@repo/contracts/elise";
 
-export const fromRecorded = (f: RecordedFinding): Finding => ({
+type BranchMarks = Partial<Pick<RepoFinding, "state" | "unchecked" | "checkedNotFound">>;
+
+export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
   title: f.title,
   state: f.status,
   severity: f.severity,
-  place: f.file && f.line !== null ? { file: f.file, line: f.line } : null,
+  place: f.file ? { file: f.file, line: f.line } : null,
+  branch: f.state && {
+    fixedByScan: f.state === "fixed_by_code",
+    unchecked: f.unchecked ?? false,
+    checkedNotFound: f.checkedNotFound ?? false,
+  },
   detail: {
     class: f.class,
     actor: f.actor,
@@ -97,6 +105,6 @@ export const fromRecorded = (f: RecordedFinding): Finding => ({
     evidence: f.evidence,
     fix: f.fix,
     needs: f.needs,
-    triage: f.triage ? { status: f.triage.status, note: f.triage.note } : null,
+    triage: f.triage ? { status: f.triage.status, note: f.triage.note, acceptedUntil: f.triage.acceptedUntil } : null,
   },
 });

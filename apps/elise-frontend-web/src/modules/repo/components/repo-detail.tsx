@@ -60,6 +60,7 @@ import { repoFindingsQuery, repoKeys, repoQuery } from "../hooks";
 import type { RepoFinding } from "../schemas";
 import { repoEmptyCopy, repoName, repoNotFullScanIds, repoUntrackedCopy, type FindingFilter } from "../utils";
 import { RepoBranchSwitch } from "./repo-branch-switch";
+import { RepoFixPrompt } from "./repo-fix-prompt";
 import { RepoRemovePanel } from "./repo-remove-panel";
 import { RepoFindingsSkeleton } from "./repo-detail-skeleton";
 import { RepoBranchSummary } from "./repo-branch-summary";
@@ -394,9 +395,11 @@ type RepoFindingsProps = {
   commit: string | undefined;
   history: readonly ScanStatus[];
   fullScanId: string | null | undefined;
+  repoLabel: string;
+  isApp: boolean;
 };
 
-function RepoFindings({ repoId, branch, commit, history, fullScanId }: RepoFindingsProps) {
+function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, isApp }: RepoFindingsProps) {
   const blockers = useVerdictBlockers(repoId, commit);
   const queryClient = useQueryClient();
   const findingsOptions = repoFindingsQuery(repoId, { branch });
@@ -417,6 +420,16 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId }: RepoFindi
         },
     );
   const all = data.pages.flatMap((page) => page.findings);
+  const loadAll = async () => {
+    let pages = data.pages;
+    let remaining = hasNextPage;
+    while (remaining) {
+      const next = await fetchNextPage({ throwOnError: true, cancelRefetch: false });
+      pages = next.data?.pages ?? pages;
+      remaining = next.hasNextPage;
+    }
+    return pages.flatMap((page) => page.findings);
+  };
   const more = hasNextPage ? "+" : "";
   const countOf = (value: FindingFilter) => all.filter((f) => inFilter(f, value)).length;
   const candidates = all
@@ -501,6 +514,13 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId }: RepoFindi
               </>
             )}
           </p>
+          <RepoFixPrompt
+            findings={all}
+            hasMore={hasNextPage}
+            loadAll={loadAll}
+            repo={repoLabel}
+            branch={isApp ? undefined : branch}
+          />
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="relative w-full sm:w-64">
@@ -873,13 +893,15 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
       )}
 
       {current ? (
-        <Suspense key={current.name} fallback={<RepoFindingsSkeleton />}>
+        <Suspense key={`${repoId}:${current.name}`} fallback={<RepoFindingsSkeleton />}>
           <RepoFindings
             repoId={repoId}
             branch={current.name}
             commit={current.latestCommit ?? undefined}
             history={repo.history}
             fullScanId={current.fullScanId}
+            repoLabel={repoName(repo.url)}
+            isApp={isApp}
           />
         </Suspense>
       ) : (

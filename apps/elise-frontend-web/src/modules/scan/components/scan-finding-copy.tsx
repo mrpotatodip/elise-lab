@@ -2,10 +2,16 @@ import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 
-export function ScanFindingCopy({ text, label = "Copy for coding agent" }: { text: string; label?: string }) {
+type ScanFindingCopyProps = { text: string; label?: string; copied?: string };
+
+export function ScanFindingCopy({
+  text,
+  label = "Copy for coding agent",
+  copied = "Copied. Paste it into your coding agent.",
+}: ScanFindingCopyProps) {
   const copy = () => {
     navigator.clipboard.writeText(text).then(
-      () => toast.success("Copied. Paste it into your coding agent."),
+      () => toast.success(copied),
       () => toast.error("Could not copy. Allow clipboard access and try again."),
     );
   };

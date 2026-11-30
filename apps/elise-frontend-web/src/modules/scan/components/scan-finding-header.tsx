@@ -42,7 +42,10 @@ export function ScanFindingHeader({ finding, aside, badges, titlePrefix, showImp
       </SheetTitle>
       <SheetDescription render={<div />}>
         {finding.place ? (
-          <span className="font-mono text-xs [overflow-wrap:anywhere]">{`${finding.place.file}:${finding.place.line}`}</span>
+          <span className="font-mono text-xs [overflow-wrap:anywhere]">
+            {finding.place.file}
+            {finding.place.line === null ? null : `:${finding.place.line}`}
+          </span>
         ) : (
           "No file was recorded for this finding."
         )}
