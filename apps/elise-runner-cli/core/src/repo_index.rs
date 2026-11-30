@@ -12,7 +12,7 @@ pub fn write_repo_index(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
     fs::write(out.join(REPO_INDEX_FILE), index_text(&list_files(repo), scope_paths))
 }
 
-fn in_scope(path: &str, scope_paths: &[String]) -> bool {
+pub(crate) fn in_scope(path: &str, scope_paths: &[String]) -> bool {
     scope_paths.iter().any(|scope| path == scope || path.strip_prefix(scope.as_str()).is_some_and(|rest| rest.starts_with('/')))
 }
 

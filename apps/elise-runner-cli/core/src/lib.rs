@@ -12,6 +12,7 @@ pub mod engine_client;
 pub mod find;
 pub mod git_access;
 mod git_token;
+mod hunt_packs;
 mod live;
 pub mod login;
 pub mod pairing;

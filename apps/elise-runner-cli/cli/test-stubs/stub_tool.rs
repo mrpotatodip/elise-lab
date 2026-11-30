@@ -124,6 +124,8 @@ fn git(record: &Path, args: &[String]) {
             let target = PathBuf::from(args.last().unwrap());
             fs::create_dir_all(&target).unwrap();
             fs::write(target.join("README"), "hello\n").unwrap();
+            fs::create_dir_all(target.join("src")).unwrap();
+            fs::write(target.join("src/upload.ts"), "export const upload = 1;\n").unwrap();
         }
         "-C" => match (args.get(2).map(String::as_str), args.get(3).map(String::as_str)) {
             (Some("rev-parse"), Some("HEAD")) => println!("0123456789abcdef0123456789abcdef01234567"),
@@ -200,6 +202,11 @@ fn claude(record: &Path, args: &[String]) {
     }
     if prompt.contains("Fix only") && fs::read_to_string("out/recon-list.json").is_ok_and(|list| list.contains("../")) {
         fs::write("out/recon-list.json", SHORT_LIST).unwrap();
+    }
+    if prompt.contains("phase=hunt") && prompt.contains("packs=1") {
+        for pack in fs::read_dir("out/hunt-packs").into_iter().flatten().flatten() {
+            fs::copy(pack.path(), Path::new("out").join(format!("seen-{}", pack.file_name().to_string_lossy()))).unwrap();
+        }
     }
     if prompt.contains("phase=hunt") && prompt.contains("update=ok") {
         fs::write("out/ledger-updates.json", COVERED_UPDATE).unwrap();

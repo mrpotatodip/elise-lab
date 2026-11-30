@@ -5,6 +5,7 @@
 use crate::engine::{client, engine_url, Envelope};
 use crate::git_access;
 use crate::git_token;
+use crate::hunt_packs::write_hunt_packs;
 use crate::live;
 use crate::providers::{clone_address, label_of, read_archive, Settings, JOB_SOURCES};
 use crate::repo_index::{write_repo_index, REPO_INDEX_FILE};
@@ -710,6 +711,9 @@ async fn run_each_phase(
         if std::mem::take(&mut restarting) {
             prompt = restart_prompt(tools, work, phase, prompt, stop).await?;
             leave_repo_index(job, work);
+            if phase == "hunt" {
+                leave_hunt_packs(job, work);
+            }
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
         let run = run_agent(tools, work, job, &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
@@ -727,6 +731,10 @@ async fn run_each_phase(
 
 fn leave_repo_index(job: &Job, work: &Path) {
     let _ = write_repo_index(&work.join("repo"), &work.join("out"), &job.scope_paths);
+}
+
+fn leave_hunt_packs(job: &Job, work: &Path) {
+    let _ = write_hunt_packs(&work.join("repo"), &work.join("out"), &job.scope_paths);
 }
 
 const CHECKPOINT_FILE: &str = "checkpoint.json";
@@ -1016,6 +1024,7 @@ async fn check_after(tools: &Tools, job: &Job, work: &Path, phase: &str, stop: &
     }
     if phase == "recon" && ledger.is_file() {
         write_hunter_assignments(tools, work, stop).await?;
+        leave_hunt_packs(job, work);
     }
     Ok(())
 }
@@ -2276,7 +2285,7 @@ case "$prompt" in
 esac
 case "$prompt" in
   *"phase=recon"*) echo recon > out/recon.md; cp out/repo-index.json out/seen-index.txt 2>/dev/null ;;
-  *"phase=hunt"*) echo hunt > out/hunt.md ;;
+  *"phase=hunt"*) echo hunt > out/hunt.md; cp out/hunt-packs/group-1.md out/seen-pack.txt 2>/dev/null ;;
   *"phase=check"*) echo '{"findings":[]}' > out/findings.json; echo '{"units":[]}' > out/coverage-ledger.json ;;
   *"phase=report"*) echo '# Report' > out/REPORT.md ;;
   *"phase=all"*) echo '{"findings":[]}' > out/findings.json; echo '{"units":[]}' > out/coverage-ledger.json; echo '# Report' > out/REPORT.md ;;
@@ -3318,6 +3327,23 @@ esac
 
         assert_eq!(report.state, "succeeded", "{:?}", report.error);
         assert!(report.files["seen-index.txt"].contains(r#""path":"new.ts""#), "{:?}", report.files.get("seen-index.txt"));
+        let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_resume_that_starts_at_hunt_rebuilds_the_hunt_packs_from_the_kept_clone_and_does_not_send_them() {
+        let stage = kept("resume-packs", FAILS_IN_HUNT);
+        let out = stage.work.join("out");
+        fs::write(out.join("coverage-ledger.json"), r#"[{"coverage_id":"a","starting_paths":["new.ts"]}]"#).unwrap();
+        fs::write(out.join("hunter-assignments.json"), r#"{"groups":[{"coverage_ids":["a"]}]}"#).unwrap();
+        fs::write(stage.work.join("repo/new.ts"), "x\n").unwrap();
+
+        let report = scan(&stage, &resuming(THEN_RUNS, "s1"));
+
+        assert_eq!(report.state, "succeeded", "{:?}", report.error);
+        assert_eq!(report.files.get("seen-pack.txt").map(String::as_str), Some("## new.ts\nx\n\n"));
+        assert!(!report.files.contains_key("hunt-packs"));
         let _ = fs::remove_dir_all(&stage.root);
     }
 
