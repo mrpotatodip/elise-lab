@@ -6,4 +6,6 @@ export const GETTING_STARTED_WINDOWS_INSTALL_COMMAND =
 
 export const GETTING_STARTED_DOCTOR_COMMAND = "elise doctor";
 
+export const GETTING_STARTED_RUN_COMMAND = "elise run";
+
 export const GETTING_STARTED_RELEASES_URL = "https://github.com/mrpotatodip/elise-lab/releases";

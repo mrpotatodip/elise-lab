@@ -8,7 +8,7 @@ import { startTrialEffect } from "#/modules/billing";
 import { cliAccessIdentitySvc } from "#/modules/cli-access";
 import { holdCreditEffect, settleCreditEffect } from "#/modules/credit";
 import { enqueueEmail } from "#/modules/email";
-import { runnerIdentitySvc } from "#/modules/runners/handlers";
+import { workingRunnerSvc } from "#/modules/runners/handlers";
 import { findConnectedRunnerEffect } from "#/modules/runners/queries";
 import { userHasAccountEffect, userHasPowerEffect } from "#/modules/me";
 import { tenantScanRepo } from "#/modules/scan-ledger";
@@ -49,7 +49,7 @@ export const realAppDeps: AppDeps = {
     return usage;
   },
   sessionUserId,
-  runnerIdentity: (c, token) => runEffect(runnerIdentitySvc(dbConnect(c.env.DATABASE_URL), token)),
+  runnerIdentity: (c, token) => runEffect(workingRunnerSvc(dbConnect(c.env.DATABASE_URL), token)),
   cliAccess: (c, token, needed) => runEffect(cliAccessIdentitySvc(dbConnect(c.env.DATABASE_URL), token, needed)),
   userHasAccount: (c, userId, accountId) =>
     runEffect(userHasAccountEffect(dbConnect(c.env.DATABASE_URL), userId, accountId)),
