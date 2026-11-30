@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { scanFindings, scanRunnerJobs, scans, tenantCreditLedger, tenantRunners } from "@repo/db-elise/schema";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
@@ -525,5 +525,18 @@ describe("an Ended Scan", () => {
     await Effect.runPromise(repo.mark(acme, scanId, { status: "failed", error: "late", usage }));
 
     expect(await Effect.runPromise(repo.get(acme, scanId))).toMatchObject({ status: ended, usage });
+  });
+
+  it("warns about a write that would have changed the row, not about one that repeats its end state", async () => {
+    const repo = await endedScan("final-repeat", "succeeded");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await Effect.runPromise(repo.mark(acme, "final-repeat", { status: "succeeded", error: null, usage }));
+    const afterRepeat = warn.mock.calls.length;
+    await Effect.runPromise(repo.mark(acme, "final-repeat", { status: "failed", error: "late" }));
+    const afterChange = warn.mock.calls.length;
+    warn.mockRestore();
+
+    expect([afterRepeat, afterChange]).toEqual([0, 1]);
   });
 });

@@ -76,9 +76,17 @@ describe("recording a Scan's results", () => {
   it("reads the Scan and writes its results in one transaction, so nothing it wrote stays when a later write fails", async () => {
     const params = await scanWithResults("rolled-back", { status: "running", branch: "feature-x" });
 
-    await Effect.runPromise(
-      Effect.flip(recordScanTxSvc(test.pool, { ...env, DATA_MASTER_KEY: "" }, params, "succeeded", null, null)),
-    );
+    const outOfRange = {
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: 0.01,
+      turns: 2 ** 40,
+      durationMs: null,
+    };
+
+    await Effect.runPromise(Effect.flip(recordScanTxSvc(test.pool, env, params, "succeeded", null, outOfRange)));
 
     const branches = await test.raw
       .select()
