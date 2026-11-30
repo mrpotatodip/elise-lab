@@ -10,11 +10,11 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/
 import { Progress } from "#/components/ui/progress";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { realRepos } from "#/lib/real-repos";
-import { rankRepos, repoName, reposQuery, repoTotals, RepoOpenFindings, type Repo } from "#/modules/repo";
+import { rankRepos, repoListName, reposQuery, repoTotals, RepoOpenFindings, type Repo } from "#/modules/repo";
 import { ScanSeverityDots, ScanStatusBadge, ScanTime } from "#/modules/scan";
 import { ShellPageHeader } from "#/modules/shell";
 import { SUMMARY_COPY } from "../constants";
-import { REPO_STATUS_BADGE, repoStatus, repoSubtitle, summaryStanding } from "../utils";
+import { repoBadge, repoStatus, repoSubtitle, summaryStanding } from "../utils";
 
 type ColumnProps = { label: string; children: ReactNode };
 
@@ -104,7 +104,7 @@ function SummaryOverview({ repos }: { repos: readonly Repo[] }) {
                       params={{ repoId: repo.id }}
                       className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <span className="truncate text-sm font-medium">{repoName(repo.url)}</span>
+                      <span className="truncate text-sm font-medium">{repoListName(repo.url)}</span>
                       <span className="flex shrink-0 items-center gap-2">
                         {repo.open.regressed > 0 && (
                           <Badge variant="destructive">{repo.open.regressed} came back</Badge>
@@ -132,7 +132,7 @@ const columns = column.columns([
     header: "Repository",
     cell: ({ row }) => {
       const repo = row.original;
-      const status = REPO_STATUS_BADGE[repoStatus(repo)];
+      const status = repoBadge(repo);
       return (
         <span className="grid gap-0.5">
           <span className="flex items-center gap-2.5">
@@ -142,10 +142,10 @@ const columns = column.columns([
                 params={{ repoId: repo.id }}
                 className="inline-flex min-h-6 items-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {repoName(repo.url)}
+                {repoListName(repo.url)}
               </Link>
             ) : (
-              <span className="font-medium">{repoName(repo.url)}</span>
+              <span className="font-medium">{repoListName(repo.url)}</span>
             )}
             <Badge variant={status.variant}>{status.label}</Badge>
           </span>
@@ -157,7 +157,12 @@ const columns = column.columns([
   column.display({
     id: "open",
     header: "What is open",
-    cell: ({ row }) => <RepoOpenFindings open={row.original.open} />,
+    cell: ({ row }) =>
+      row.original.defaultBranch === null ? (
+        <span className="text-muted-foreground">Not listed</span>
+      ) : (
+        <RepoOpenFindings open={row.original.open} />
+      ),
   }),
   column.display({
     id: "last",

@@ -2,7 +2,7 @@ import { HeadContent, Scripts, createRootRouteWithContext } from "@tanstack/reac
 import type { QueryClient } from "@tanstack/react-query";
 import { Toaster } from "#/components/ui/sonner";
 import { sessionQuery, type SessionUser } from "#/modules/auth";
-import { themeInitScript } from "#/modules/shell";
+import { ShellRouteNotFound, themeInitScript } from "#/modules/shell";
 import appCss from "../styles/globals.css?url";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient; user: SessionUser | null }>()({
@@ -28,7 +28,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; user
     ],
   }),
   shellComponent: RootDocument,
+  notFoundComponent: () => (
+    <main id="main" ref={titleNotFound}>
+      <ShellRouteNotFound />
+    </main>
+  ),
 });
+
+function titleNotFound(node: HTMLElement | null) {
+  if (node) document.title = "Page not found · Elise";
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (

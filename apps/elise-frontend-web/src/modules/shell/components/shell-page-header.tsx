@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 type ShellPageHeaderProps = {
   title: ReactNode;
-  description?: string;
+  description?: ReactNode;
   badges?: ReactNode;
   below?: ReactNode;
   children?: ReactNode;

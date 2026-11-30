@@ -58,7 +58,14 @@ import {
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
 import { repoFindingsQuery, repoKeys, repoQuery } from "../hooks";
 import type { RepoFinding } from "../schemas";
-import { repoEmptyCopy, repoName, repoNotFullScanIds, repoUntrackedCopy, type FindingFilter } from "../utils";
+import {
+  repoBranchHistory,
+  repoEmptyCopy,
+  repoName,
+  repoNotFullScanIds,
+  repoUntrackedCopy,
+  type FindingFilter,
+} from "../utils";
 import { RepoBranchSwitch } from "./repo-branch-switch";
 import { RepoFixPrompt } from "./repo-fix-prompt";
 import { RepoRemovePanel } from "./repo-remove-panel";
@@ -685,19 +692,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
   const current = repo.branches.find((branch) => branch.id === branchId);
   const open = current?.open ?? repo.open;
   const untracked = repoUntrackedCopy(repo.history);
-  const branchCommits = new Set(
-    repo.history
-      .filter((scan) => current && scan.branchId === current.id && scan.commitSha)
-      .map((scan) => scan.commitSha),
-  );
-  const pinnedToBranch = (scan: ScanStatus) =>
-    !scan.branchId && scan.commitSha != null && branchCommits.has(scan.commitSha);
-  const branchScans = current
-    ? repo.history.filter(
-        (scan) =>
-          scan.branchId === current.id || (current.isDefault && !scan.branchId && !scan.ref) || pinnedToBranch(scan),
-      )
-    : repo.history;
+  const branchScans = current ? repoBranchHistory(repo.history, current) : repo.history;
   const otherScans = repo.history.length - branchScans.length;
   const recentScans = branchScans.slice(0, RECENT_SCAN_COUNT);
   const olderScans = branchScans.length - recentScans.length;
@@ -802,7 +797,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
                       href={`${github}/commit/${current.latestCommit}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-6 items-center rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {current.latestCommit.slice(0, 7)}
                       <span className="sr-only"> (opens on {site})</span>

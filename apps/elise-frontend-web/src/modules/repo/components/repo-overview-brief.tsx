@@ -72,7 +72,11 @@ const LINK =
 function ActionLink({ action }: { action: OverviewAction }) {
   if (action.repoId === null) return null;
   return (
-    <Link to="/repos/$repoId" params={{ repoId: action.repoId }} className={buttonVariants({ size: "sm" })}>
+    <Link
+      to="/repos/$repoId"
+      params={{ repoId: action.repoId }}
+      className={buttonVariants({ variant: "outline", size: "sm" })}
+    >
       {action.primary}
     </Link>
   );

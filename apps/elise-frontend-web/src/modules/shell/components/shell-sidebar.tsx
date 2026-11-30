@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bot,
   ChevronUp,
@@ -53,6 +53,7 @@ type ShellSidebarProps = {
   userName?: string;
   email: string;
   scanCount: number;
+  scansMore?: boolean;
   running: number;
   repos: readonly ShellRepo[];
   repoCount: number;
@@ -81,11 +82,16 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join("");
 
+const showCurrentItem = (marker: HTMLElement | null) => {
+  marker?.parentElement?.querySelector('nav [aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+};
+
 export function ShellSidebar({
   accountName,
   userName,
   email,
   scanCount,
+  scansMore = false,
   running,
   repos,
   repoCount,
@@ -120,6 +126,7 @@ export function ShellSidebar({
   const empty = scanCount === 0;
   const personName = userName || accountName;
   const personDetail = userName ? accountName : email;
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   return (
     <aside
@@ -280,6 +287,7 @@ export function ShellSidebar({
                     {scanCount > 0 && (
                       <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 tabular-nums">
                         {scanCount}
+                        {scansMore && "+"}
                       </Badge>
                     )}
                   </>
@@ -325,13 +333,7 @@ export function ShellSidebar({
                   <span className="flex-1">Runners</span>
                   {runnersMark && (
                     <>
-                      {runnersRunning > 0 ? (
-                        <span aria-hidden="true" className={cn("size-2 rounded-full", runnersMark)} />
-                      ) : (
-                        <span aria-hidden="true" className="text-xs font-normal">
-                          Off
-                        </span>
-                      )}
+                      <span aria-hidden="true" className={cn("size-2 rounded-full", runnersMark)} />
                       <span className="sr-only">
                         {runnersRunning > 0 ? `${runnersRunning} running` : "none running"}
                       </span>
@@ -410,6 +412,7 @@ export function ShellSidebar({
           </Hint>
         )}
       </nav>
+      <span key={pathname} ref={showCurrentItem} className="hidden" />
 
       {empty && !collapsed && showDashboard && !showGettingStarted && (
         <Link

@@ -46,8 +46,11 @@ function AppLayout() {
   const [, setDismissed] = useGettingStartedFlag(user?.accountId ?? "", "dismissed");
   const showGettingStarted = showRunners && !!runners && !!data && !hasOwnReport(data.scans);
   const { openDemo } = useDemoActions(repoKeys.all);
-  const pageHasOwnScanButton = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/repos/") || state.location.pathname.startsWith("/scans/"),
+  const pageHasOwnPrimary = useRouterState({
+    select: ({ location }) =>
+      ["/repos/", "/scans/", "/overview", "/settings/plan", "/settings/security"].some((path) =>
+        location.pathname.startsWith(path),
+      ),
   });
 
   return (
@@ -56,6 +59,7 @@ function AppLayout() {
       userName={user?.name ?? ""}
       email={user?.email ?? ""}
       scanCount={total}
+      scansMore={Boolean(data?.nextCursor)}
       running={running}
       repos={repos}
       repoCount={repoCount}
@@ -71,7 +75,7 @@ function AppLayout() {
       showGettingStarted={showGettingStarted}
       onReopenGettingStarted={() => setDismissed(false)}
       onOpenDemo={() => openDemo.mutate()}
-      actions={showDashboard ? <ScanNewDialog variant={pageHasOwnScanButton ? "outline" : "default"} /> : undefined}
+      actions={showDashboard ? <ScanNewDialog variant={pageHasOwnPrimary ? "outline" : "default"} /> : undefined}
     >
       <Outlet />
       {showDashboard && <GettingStartedDemoPrompt />}

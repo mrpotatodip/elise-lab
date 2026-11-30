@@ -9,6 +9,7 @@ import { DataTable } from "#/components/ui/data-table";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { writeProblem } from "#/lib/engine-timeout";
+import { hydratedTimeZone, useHydrated } from "#/lib/use-hydrated";
 import { CopyCommand, INLINE_LINK_CLASS } from "#/modules/shared";
 import { removeRunner } from "../api";
 import { RUNNER_LOGIN_COMMAND, RUNNER_STATE_COPY } from "../constants";
@@ -21,6 +22,11 @@ import { RunnerRemoveDialog } from "./runner-remove-dialog";
 type RunnerRow = { runner: Runner; busy: boolean; remove: () => Promise<void> };
 
 const column = dataTableColumns<RunnerRow>();
+
+function RunnerLine({ runner }: { runner: Runner }) {
+  const zone = hydratedTimeZone(useHydrated());
+  return [runnerDetail(runner, zone), runnerAddedBy(runner)].filter(Boolean).join(" ");
+}
 
 function RunnerStateBadge({ runner }: { runner: Runner }) {
   const now = useNow();
@@ -36,7 +42,7 @@ const columns = column.columns([
       <>
         <span className="block font-medium">{row.original.runner.name}</span>
         <span className="block text-xs text-muted-foreground">
-          {[runnerDetail(row.original.runner), runnerAddedBy(row.original.runner)].filter(Boolean).join(" ")}
+          <RunnerLine runner={row.original.runner} />
         </span>
       </>
     ),

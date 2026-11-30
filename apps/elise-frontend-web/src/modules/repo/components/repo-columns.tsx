@@ -5,7 +5,7 @@ import { GithubPrivateBadge } from "#/modules/github";
 import type { Project } from "#/modules/project";
 import { ScanStatusBadge, ScanTime } from "#/modules/scan";
 import type { Repo } from "../schemas";
-import { repoName } from "../utils";
+import { repoListName, repoName } from "../utils";
 import { MoveRepoDialog } from "./repo-project-dialogs";
 import { RepoOpenFindings } from "./repo-open-findings";
 
@@ -24,7 +24,7 @@ const repository = column.display({
             params={{ repoId: repo.id }}
             className="inline-flex min-h-6 items-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {repoName(repo.url)}
+            {repoListName(repo.url)}
           </Link>
           <GithubPrivateBadge isPrivate={repo.isPrivate} />
           {repo.isDemo && <Badge variant="info">Demo</Badge>}
@@ -66,7 +66,12 @@ const branches = column.display({
 const open = column.display({
   id: "open",
   header: "Open findings",
-  cell: ({ row }) => <RepoOpenFindings open={row.original.open} />,
+  cell: ({ row }) =>
+    row.original.defaultBranch === null ? (
+      <span className="text-muted-foreground">Not listed</span>
+    ) : (
+      <RepoOpenFindings open={row.original.open} />
+    ),
 });
 
 const last = column.display({

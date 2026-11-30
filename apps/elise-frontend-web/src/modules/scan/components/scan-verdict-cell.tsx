@@ -68,7 +68,11 @@ function verdictChecks(verdict: Verdict, isDemo: boolean): Check[] {
     },
     {
       label: "Earlier problems re-checked",
-      detail: historyReason ? historyReason.message : "The scans checked every problem that was already open.",
+      detail: historyReason
+        ? historyReason.message
+        : scans.counted === 0
+          ? "No scan of this commit counts yet, so nothing has re-checked the problems that were already open."
+          : "The scans checked every problem that was already open.",
       state: historyReason ? "fail" : scans.counted === 0 ? "wait" : "ok",
       problem: "earlier problems not re-checked yet",
     },
@@ -201,14 +205,23 @@ function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId:
   // missing scan starts from the app's zip list instead.
   // -----
   if (last?.archive)
-    return <ScanNewDialog label="Run the missing scan" size="sm" repo={repoUrl} provider="upload" repoId={repoId} />;
+    return (
+      <ScanNewDialog
+        label="Run the missing scan"
+        size="sm"
+        variant="outline"
+        repo={repoUrl}
+        provider="upload"
+        repoId={repoId}
+      />
+    );
   return (
     <div className="flex flex-wrap items-start gap-3">
       {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} commit={verdict.commit} last={last} />}
       <ScanNewDialog
         label={last ? "Choose options" : "Run the missing scan"}
         size="sm"
-        variant={last ? "outline" : "default"}
+        variant="outline"
         repo={repoUrl}
         startRef={verdict.commit}
         startOptions={

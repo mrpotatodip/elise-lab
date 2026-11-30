@@ -167,7 +167,7 @@ export function ScanList() {
 
   return (
     <>
-      <ScanListSummary scans={all} />
+      <ScanListSummary scans={all} more={Boolean(nextCursor)} />
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <div className="grid gap-1.5">

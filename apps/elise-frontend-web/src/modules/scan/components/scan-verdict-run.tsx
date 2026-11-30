@@ -44,6 +44,7 @@ export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRun
   return (
     <div className="grid justify-items-start gap-1.5">
       <Button
+        variant="outline"
         size="sm"
         disabled={start.isPending || reason !== null}
         onClick={() =>

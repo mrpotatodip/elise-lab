@@ -20,6 +20,17 @@ export const REPO_STATUS_BADGE = {
   not_scanned: { label: "Not scanned yet", variant: "neutral" },
 } as const satisfies Record<RepoStatus, { label: string; variant: "success" | "warning" | "neutral" }>;
 
+// -----
+// "Clear" rests on earlier scans. When the newest one failed it found
+// nothing because it did not finish, so the badge does not say green.
+// -----
+export const repoBadge = (repo: Pick<Repo, "defaultBranch" | "open" | "scans" | "lastScanStatus">) => {
+  const status = repoStatus(repo);
+  if (status === "clear" && repo.lastScanStatus === "failed")
+    return { label: "Nothing open, last scan failed", variant: "warning" } as const;
+  return REPO_STATUS_BADGE[status];
+};
+
 export const findingStateLabel = (finding: Pick<RepoFinding, "state" | "status">): string => {
   if (finding.state === "regressed") return "Came back";
   return finding.status === "needs_validation" ? "Needs a person to check" : "Confirmed";
@@ -39,26 +50,14 @@ export const findingAnchor = (findingId: string): string => `finding-${findingId
 export const findingPath = (repoId: string, findingId: string): string =>
   `/summary/${repoId}#${findingAnchor(findingId)}`;
 
-const SCAN_DAY = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
 // -----
-// The day of a scan, in UTC like every other time on the dashboard
-// before it hydrates. A value that is not a date comes back as it is.
+// The line under a repository's name: its branch, or why there is
+// nothing to list. The time of the last scan is shown beside it in the
+// reader's own zone, so it is not written here too.
 // -----
-export const scanDayLabel = (iso: string): string => {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : SCAN_DAY.format(date);
-};
-
-// -----
-// The line under a repository's name: its branch and when it was last
-// scanned, or why there is nothing to list.
-// -----
-export const repoSubtitle = (repo: Pick<Repo, "defaultBranch" | "scans" | "lastScanAt">): string => {
-  const when = repo.lastScanAt ? `Latest scan ${scanDayLabel(repo.lastScanAt)}.` : "";
-  if (repo.defaultBranch === null)
-    return repo.scans > 0 ? `${when} ${SUMMARY_COPY.noBranch}`.trim() : SUMMARY_COPY.notScanned;
-  return `Branch ${repo.defaultBranch}${repo.lastScanAt ? `. ${when}` : ""}`;
+export const repoSubtitle = (repo: Pick<Repo, "defaultBranch" | "scans">): string => {
+  if (repo.defaultBranch === null) return repo.scans > 0 ? SUMMARY_COPY.noBranch : SUMMARY_COPY.notScanned;
+  return `Branch ${repo.defaultBranch}.`;
 };
 
 // -----

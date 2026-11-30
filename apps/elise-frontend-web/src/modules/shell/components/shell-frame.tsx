@@ -12,6 +12,7 @@ type ShellFrameProps = {
   userName?: string;
   email: string;
   scanCount: number;
+  scansMore?: boolean;
   running: number;
   repos: readonly ShellRepo[];
   repoCount: number;
@@ -36,6 +37,7 @@ export function ShellFrame({
   userName,
   email,
   scanCount,
+  scansMore = false,
   running,
   repos,
   repoCount,
@@ -96,6 +98,7 @@ export function ShellFrame({
           userName={userName}
           email={email}
           scanCount={scanCount}
+          scansMore={scansMore}
           running={running}
           repos={repos}
           repoCount={repoCount}

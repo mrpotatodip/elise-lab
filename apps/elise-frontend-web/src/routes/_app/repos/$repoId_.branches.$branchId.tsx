@@ -3,7 +3,14 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { noop } from "@tanstack/react-query";
 import { z } from "zod";
 import { GettingStartedAfterDemo } from "#/modules/getting-started";
-import { RepoDetail, RepoDetailSkeleton, repoFindingsQuery, repoName, repoQuery } from "#/modules/repo";
+import {
+  repoBranchHistory,
+  RepoDetail,
+  RepoDetailSkeleton,
+  repoFindingsQuery,
+  repoName,
+  repoQuery,
+} from "#/modules/repo";
 import { verdictQuery } from "#/modules/scan";
 
 const SearchSchema = z.object({ replay: z.boolean().optional() }).catch({});
@@ -26,7 +33,7 @@ export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")(
         name: item.name,
         isDefault: item.isDefault,
         latestScanAt: item.latestScanAt,
-        status: repo.history.find((scan) => scan.scanId === item.latestScanId)?.status ?? null,
+        status: repoBranchHistory(repo.history, item)[0]?.status ?? null,
       }))
       .toSorted(
         (a, b) =>

@@ -18,6 +18,7 @@ import {
 } from "#/components/ui/dialog";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { writeProblem } from "#/lib/engine-timeout";
+import { hydratedTimeZone, useHydrated } from "#/lib/use-hydrated";
 import { revokeCliAccess } from "../api";
 import { CLI_ACCESS_SCOPE_COPY } from "../constants";
 import { cliAccessQuery, runnerKeys } from "../hooks";
@@ -27,6 +28,10 @@ import { cliAccessDetail } from "../utils";
 type CliAccessRow = { access: CliAccess; busy: boolean; revoke: () => Promise<void> };
 
 const column = dataTableColumns<CliAccessRow>();
+
+function CliAccessLine({ access }: { access: CliAccess }) {
+  return cliAccessDetail(access, hydratedTimeZone(useHydrated()));
+}
 
 function CliAccessRevokeDialog({ row }: { row: CliAccessRow }) {
   const [open, setOpen] = useState(false);
@@ -79,7 +84,9 @@ const columns = column.columns([
     cell: ({ row }) => (
       <>
         <span className="block font-medium">{row.original.access.name}</span>
-        <span className="block text-xs text-muted-foreground">{cliAccessDetail(row.original.access)}</span>
+        <span className="block text-xs text-muted-foreground">
+          <CliAccessLine access={row.original.access} />
+        </span>
       </>
     ),
   }),

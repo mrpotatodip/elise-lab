@@ -84,7 +84,7 @@ export function RepoBranchSummary({ open, verdict, scans }: RepoBranchSummaryPro
                         {scan.commitSha ? `Commit ${scan.commitSha.slice(0, 7)}` : "Commit not read"}
                       </span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-2">
+                    <span className="flex flex-wrap items-center justify-end gap-2">
                       {scan.summary && scan.summary.total > 0 && (
                         <Badge variant="outline">{scan.summary.total} found</Badge>
                       )}

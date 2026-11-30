@@ -42,6 +42,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
   const seenAgain = full ? diff?.stillOpen.length : summary?.carried;
 
   const hasSeverity = summary ? SEVERITIES.some((s) => summary.severity[s] > 0) : false;
+  const notRated = summary ? summary.total - SEVERITIES.reduce((sum, s) => sum + summary.severity[s], 0) : 0;
   const duration = scanDuration(usage?.durationMs);
   const tokens = usage ? usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens : 0;
 
@@ -56,7 +57,17 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
                 {summary.total === 1 ? "finding" : "findings"}
               </span>
             </p>
-            {hasSeverity && <ScanSeverityDots counts={summary.severity} />}
+            {(hasSeverity || notRated > 0) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <ScanSeverityDots counts={summary.severity} />
+                {notRated > 0 && (
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <span aria-hidden="true" className="size-1.5 rounded-full border border-muted-foreground" />
+                    <span className="tabular-nums">{notRated}</span> not rated
+                  </span>
+                )}
+              </div>
+            )}
             <ul className="grid gap-3 text-sm leading-relaxed">
               <Line label="Confirmed by the scan" value={summary.total - summary.needsValidation} />
               <Line label="Needs a person to check by hand" value={summary.needsValidation} />
