@@ -89,7 +89,7 @@ export const runnerIdentitySvc = (db: DbConnectType, token: string): Effect.Effe
     return yield* findRunnerByTokenEffect(db, tokenHash);
   });
 
-export const workingRunnerSvc = (db: DbConnectType, token: string): Effect.Effect<RunnerIdentity | null, DbError> =>
+export const seeRunnerSvc = (db: DbConnectType, token: string): Effect.Effect<RunnerIdentity | null, DbError> =>
   Effect.gen(function* () {
     const tokenHash = yield* Effect.promise(() => hashRunnerToken(token));
     return yield* seeRunnerByTokenEffect(db, tokenHash, new Date());

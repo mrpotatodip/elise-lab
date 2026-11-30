@@ -4,7 +4,7 @@ import { Card } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useNow } from "#/lib/use-now";
-import { RUNNER_LOGIN_COMMAND } from "../constants";
+import { RUNNER_LOGIN_COMMAND, RUNNER_QUEUE_TIMEOUT_MINUTES } from "../constants";
 import { runnersQuery } from "../hooks";
 import { runnerShownState } from "../utils";
 import { RunnerAddDialog } from "./runner-add-dialog";
@@ -74,11 +74,16 @@ export function RunnersSummary() {
                 : "max-w-copy text-sm leading-relaxed text-muted-foreground"
             }
           >
-            {paired.length === 0
-              ? "Pair a computer to start your first scan."
-              : running === 0
-                ? "No Runner is running, so a new scan waits until one starts. Open the Elise Runner on one of your computers."
-                : "A Runner counts as running while it keeps asking Elise for work."}
+            {paired.length === 0 ? (
+              "Pair a computer to start your first scan."
+            ) : running === 0 ? (
+              <>
+                No Runner is running. Run <code className="font-mono">elise run</code> on one of your computers. A new
+                scan fails if nothing picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes.
+              </>
+            ) : (
+              "A Runner counts as running while it keeps asking Elise for work."
+            )}
           </p>
         </Column>
 
@@ -88,7 +93,7 @@ export function RunnersSummary() {
               <span aria-hidden="true" className="text-muted-foreground tabular-nums">
                 1
               </span>
-              <span>Install the Elise Runner and sign in to Claude Code on that computer.</span>
+              <span>Install the Runner and sign in to Claude Code on that computer.</span>
             </li>
             <li className="grid grid-cols-[1.5rem_1fr] gap-2">
               <span aria-hidden="true" className="text-muted-foreground tabular-nums">
@@ -103,7 +108,10 @@ export function RunnersSummary() {
               <span aria-hidden="true" className="text-muted-foreground tabular-nums">
                 3
               </span>
-              <span>Keep it open while scans run.</span>
+              <span>
+                Run <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">elise run</code> and keep it open
+                while scans run.
+              </span>
             </li>
           </ol>
         </Column>

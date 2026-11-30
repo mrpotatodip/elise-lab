@@ -39,6 +39,9 @@ export const hasOwnReport = (scans: GettingStartedInput["scans"]): boolean => ow
 
 const hasPairedRunner = (runners: GettingStartedInput["runners"]) => runners.some((runner) => runner.pairedAt !== null);
 
+export const hasSeenRunner = (runners: GettingStartedInput["runners"]) =>
+  runners.some((runner) => runner.lastSeenAt !== null);
+
 export function gettingStarted(input: GettingStartedInput): GettingStartedResult {
   const { runners, hasDemo, demoSkipped, gitSkipped, dismissed } = input;
   const own = ownScans(input.scans);
@@ -49,7 +52,7 @@ export function gettingStarted(input: GettingStartedInput): GettingStartedResult
     install: paired,
     login: paired,
     "git-access": gitSkipped,
-    run: runners.some((runner) => runner.lastSeenAt !== null),
+    run: hasSeenRunner(runners),
     "first-scan": own.length > 0,
     report: reported,
   } satisfies Record<GettingStartedTaskKey, boolean>;

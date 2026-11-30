@@ -189,10 +189,17 @@ pub async fn login(store: &Store, no_browser: bool, json: bool) -> Exit {
 
     let account_name = approval.account_name;
     let mut fields = serde_json::json!({ "account": account_name });
+    let mut runner_token_saved = false;
+    let next_step = |runner_token_saved: bool| {
+        if runner_token_saved {
+            say("Now run `elise run` and keep it open.");
+        }
+    };
     if let Some(enrolled) = approval.runner {
         let name = enrolled.name.clone();
         match pairing::accept_replacing(store.tokens(), enrolled).await {
             Ok((_, replaced)) => {
+                runner_token_saved = true;
                 say(&format!("Logged in as Runner \"{name}\" in {account_name}. The Runner token is kept in {}.", store.describe()));
                 if replaced == Replaced::StillLive {
                     eprintln!(
@@ -222,15 +229,15 @@ pub async fn login(store: &Store, no_browser: bool, json: bool) -> Exit {
                 store.access.describe(),
                 grant.name
             );
-            return fail(json, Exit::Error, "save_failed", &message, "elise login");
+            let exit = fail(json, Exit::Error, "save_failed", &message, "elise login");
+            next_step(runner_token_saved);
+            return exit;
         } else {
             say(&format!("CLI access ({}) for {account_name} is kept in {}.", grant.scope, store.access.describe()));
             fields["cliAccess"] = serde_json::json!({ "stored": true, "scope": grant.scope, "place": store.access.place_name() });
         }
     }
-    if fields.get("runner").is_some() {
-        say("Now run `elise run` and keep it open.");
-    }
+    next_step(runner_token_saved);
     if json {
         return json::emit(Exit::Ok, fields, None);
     }

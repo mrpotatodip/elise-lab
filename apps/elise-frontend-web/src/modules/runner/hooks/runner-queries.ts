@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { fetchCliAccess, fetchRunners } from "../api";
-import { RUNNER_WAITING_POLL_MS } from "../constants";
+import { RUNNER_POLL_MS } from "../constants";
+import type { Runner } from "../schemas";
 
 export const runnerKeys = {
   all: ["runners"] as const,
@@ -13,12 +14,16 @@ export const cliAccessQuery = () => queryOptions({ queryKey: runnerKeys.cliAcces
 // -----
 // While a pairing code is waiting, the list asks again every few
 // seconds, so the row turns to Connected as soon as the app pairs.
-// With nothing waiting it does not poll.
+// A screen that waits for `elise run` says so with pollWhile.
+// Otherwise it does not poll.
 // -----
-export const runnersQuery = () =>
+export const runnersQuery = (pollWhile: (runners: Runner[]) => boolean = () => false) =>
   queryOptions({
     queryKey: runnerKeys.list(),
     queryFn: () => fetchRunners(),
-    refetchInterval: (query) =>
-      query.state.data?.some((runner) => runner.state === "waiting") ? RUNNER_WAITING_POLL_MS : false,
+    refetchInterval: (query) => {
+      const runners = query.state.data;
+      if (!runners) return false;
+      return runners.some((runner) => runner.state === "waiting") || pollWhile(runners) ? RUNNER_POLL_MS : false;
+    },
   });

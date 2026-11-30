@@ -86,7 +86,7 @@ _Avoid_: Worker (that is the Cloudflare Worker), agent (that is the program it s
 A Runner that holds a Runner token for an Account. Says nothing about whether the program runs.
 
 **Connected Runner**:
-A Paired Runner that is running: it has asked Elise for work in the last 5 minutes. Logging in or pairing alone does not make it Connected.
+A Paired Runner that is running: it has asked Elise for work in the last 5 minutes. Logging in or pairing alone does not make it Connected. In the code and the contract, `connected` (a Runner's state, the connected Runner list) means Paired, not this.
 
 **Elise CLI**:
 The command-line program `elise` (`apps/elise-runner-cli`), for people and for agents. Its `run` mode is the headless Runner. With `--json` every command prints one object with a `schemaVersion` on standard output and prose on standard error, `run --json` prints one event per line, and it never prompts when no terminal is attached or with `--no-input`. Its `--json` output, its events and its exit codes are a contract that agents rely on, so they change only by addition. ADR 0017 holds the rule.

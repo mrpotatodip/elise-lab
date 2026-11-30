@@ -153,9 +153,6 @@ export function GettingStartedCard() {
             </p>
           </Task>
           <Task done={done("first-scan")} title="Start a first Scan">
-            <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-              Keep <code className="font-mono">elise run</code> open on the computer so it picks the Scan up.
-            </p>
             <div>
               <ScanNewDialog label="Start a Scan" variant="outline" />
             </div>
