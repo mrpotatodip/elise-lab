@@ -1,11 +1,19 @@
 import type { PlanDetails, Runner, ScanStatus } from "@repo/contracts/elise";
 import { REPORT_FILE } from "#/modules/shared";
 
-export const GETTING_STARTED_TASK_KEYS = ["demo", "install", "login", "git-access", "first-scan", "report"] as const;
+export const GETTING_STARTED_TASK_KEYS = [
+  "demo",
+  "install",
+  "login",
+  "git-access",
+  "run",
+  "first-scan",
+  "report",
+] as const;
 export type GettingStartedTaskKey = (typeof GETTING_STARTED_TASK_KEYS)[number];
 
 export type GettingStartedInput = {
-  runners: readonly Pick<Runner, "pairedAt">[];
+  runners: readonly Pick<Runner, "pairedAt" | "lastSeenAt">[];
   scans: readonly Pick<ScanStatus, "status" | "files" | "artifacts" | "isDemo">[];
   hasDemo: boolean;
   demoSkipped: boolean;
@@ -31,6 +39,9 @@ export const hasOwnReport = (scans: GettingStartedInput["scans"]): boolean => ow
 
 const hasPairedRunner = (runners: GettingStartedInput["runners"]) => runners.some((runner) => runner.pairedAt !== null);
 
+export const hasSeenRunner = (runners: GettingStartedInput["runners"]) =>
+  runners.some((runner) => runner.lastSeenAt !== null);
+
 export function gettingStarted(input: GettingStartedInput): GettingStartedResult {
   const { runners, hasDemo, demoSkipped, gitSkipped, dismissed } = input;
   const own = ownScans(input.scans);
@@ -41,6 +52,7 @@ export function gettingStarted(input: GettingStartedInput): GettingStartedResult
     install: paired,
     login: paired,
     "git-access": gitSkipped,
+    run: hasSeenRunner(runners),
     "first-scan": own.length > 0,
     report: reported,
   } satisfies Record<GettingStartedTaskKey, boolean>;

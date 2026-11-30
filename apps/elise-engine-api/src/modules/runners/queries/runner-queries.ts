@@ -78,7 +78,6 @@ export const claimPairingEffect = (
           pairingExpiresAt: null,
           tokenHash: claim.tokenHash,
           pairedAt: claim.now,
-          lastSeenAt: claim.now,
         })
         .where(
           and(
@@ -206,22 +205,31 @@ export const revokeRunnerByTokenEffect = (
     catch: toDbError,
   }).pipe(Effect.map((rows) => rows.length > 0));
 
+const liveTokenIs = (tokenHash: string) => and(eq(tenantRunners.tokenHash, tokenHash), isNull(tenantRunners.revokedAt));
+
+const identityColumns = { id: tenantRunners.id, name: tenantRunners.name, tenantId: tenantRunners.tenantId };
+
 // -----
 // Who a paired Runner is, or null for a token that is
-// unknown or revoked. Asking also records that it was
-// seen, so "last seen" costs no extra request.
+// unknown or revoked. "find" records nothing; "see" is for
+// a working request and also records that it was seen.
 // -----
 export const findRunnerByTokenEffect = (
+  db: DbConnectType,
+  tokenHash: string,
+): Effect.Effect<RunnerIdentity | null, DbError> =>
+  Effect.tryPromise({
+    try: () => db.select(identityColumns).from(tenantRunners).where(liveTokenIs(tokenHash)),
+    catch: toDbError,
+  }).pipe(Effect.flatMap((rows) => identityOrNull(db, rows)));
+
+export const seeRunnerByTokenEffect = (
   db: DbConnectType,
   tokenHash: string,
   now: Date,
 ): Effect.Effect<RunnerIdentity | null, DbError> =>
   Effect.tryPromise({
     try: () =>
-      db
-        .update(tenantRunners)
-        .set({ lastSeenAt: now })
-        .where(and(eq(tenantRunners.tokenHash, tokenHash), isNull(tenantRunners.revokedAt)))
-        .returning({ id: tenantRunners.id, name: tenantRunners.name, tenantId: tenantRunners.tenantId }),
+      db.update(tenantRunners).set({ lastSeenAt: now }).where(liveTokenIs(tokenHash)).returning(identityColumns),
     catch: toDbError,
   }).pipe(Effect.flatMap((rows) => identityOrNull(db, rows)));

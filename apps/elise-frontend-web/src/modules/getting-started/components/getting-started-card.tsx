@@ -13,6 +13,7 @@ import {
   GETTING_STARTED_RELEASES_URL,
   GETTING_STARTED_DOCTOR_COMMAND,
   GETTING_STARTED_INSTALL_COMMAND,
+  GETTING_STARTED_RUN_COMMAND,
   GETTING_STARTED_WINDOWS_INSTALL_COMMAND,
 } from "../constants";
 import { useDemoStep, useGettingStarted, useGettingStartedFlag } from "../hooks";
@@ -145,10 +146,13 @@ export function GettingStartedCard() {
               </div>
             )}
           </Task>
-          <Task done={done("first-scan")} title="Start a first Scan">
+          <Task done={done("run")} title="Start the Runner">
+            <CopyCommand command={GETTING_STARTED_RUN_COMMAND} />
             <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-              Keep <code className="font-mono">elise run</code> open on the computer so it picks the Scan up.
+              Keep it open. This task is done once the Runner has asked Elise for work.
             </p>
+          </Task>
+          <Task done={done("first-scan")} title="Start a first Scan">
             <div>
               <ScanNewDialog label="Start a Scan" variant="outline" />
             </div>

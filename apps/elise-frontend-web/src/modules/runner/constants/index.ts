@@ -1,7 +1,14 @@
+import { RUNNER_JOB_QUEUE_TIMEOUT_MS } from "@repo/contracts/elise";
+
 // -----
-// How often the list asks again while a pairing code is waiting.
+// How often the list asks again while a screen waits for a Runner to change.
 // -----
-export const RUNNER_WAITING_POLL_MS = 4_000;
+export const RUNNER_POLL_MS = 4_000;
+
+// -----
+// How long a Scan waits for a Runner to pick it up before it fails.
+// -----
+export const RUNNER_QUEUE_TIMEOUT_MINUTES = RUNNER_JOB_QUEUE_TIMEOUT_MS / 60_000;
 
 // -----
 // The terminal command that connects a Runner through the browser.

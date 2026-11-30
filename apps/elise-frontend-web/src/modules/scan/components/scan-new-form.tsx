@@ -20,7 +20,7 @@ import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditQuery } from "#/modules/credit";
 import { planKeys, PlanTrialNotice } from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
-import { RunnerGitLoginHint, runnerShownState, runnersQuery } from "#/modules/runner";
+import { RUNNER_QUEUE_TIMEOUT_MINUTES, RunnerGitLoginHint, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
   SCAN_DEFAULT_BRANCH,
   SCAN_EFFORT_OPTIONS,
@@ -212,13 +212,20 @@ export function ScanNewForm({
   // Every Scan runs on one of the account's connected Runners: the person's own
   // computer, on their own Claude and their own git login. It takes the one seen
   // most recently until the person picks another, and starts nothing without one.
+  // The list is polled while the form is open, so a running default is held: two
+  // running Runners would otherwise swap places between polls.
   // -----
-  const { data: runners } = useQuery({ ...runnersQuery(), retry: retryRead });
+  const { data: runners } = useQuery({ ...runnersQuery(() => true), retry: retryRead });
   const connectedRunners = (runners ?? [])
     .filter((item) => item.state === "connected")
-    .toSorted((a, b) => (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? ""));
-  const runner = connectedRunners.find((item) => item.id === values.runnerId) ?? connectedRunners[0];
+    .toSorted((a, b) => (b.lastSeenAt ?? b.pairedAt ?? "").localeCompare(a.lastSeenAt ?? a.pairedAt ?? ""));
   const now = useNow();
+  const [heldRunnerId, setHeldRunnerId] = useState<string>();
+  const heldRunner = connectedRunners.find(
+    (item) => item.id === heldRunnerId && runnerShownState(item, now) === "connected",
+  );
+  const runner = connectedRunners.find((item) => item.id === values.runnerId) ?? heldRunner ?? connectedRunners[0];
+  if (runner !== undefined && runner.id !== heldRunnerId) setHeldRunnerId(runner.id);
   const runnerAway = runner !== undefined && runnerShownState(runner, now) !== "connected";
   const showRunner = connectedRunners.length > 1;
   const noRunner = runners !== undefined && runner === undefined;
@@ -566,11 +573,13 @@ export function ScanNewForm({
         {runner !== undefined &&
           (runnerAway ? (
             <p className="max-w-copy text-sm leading-relaxed text-status-warning">
-              {runner.name} is not running, so the audit waits until you open the Elise Runner there.
+              {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. The scan
+              fails if nothing picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes.
             </p>
           ) : (
             <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-              Keep the Elise Runner open there with Claude Code signed in. Elise charges nothing per audit.
+              Keep <code className="font-mono">elise run</code> open there with Claude Code signed in. Elise charges
+              nothing per audit.
             </p>
           ))}
         <div className="flex items-center justify-end gap-3">

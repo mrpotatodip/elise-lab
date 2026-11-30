@@ -29,6 +29,29 @@ fn login_prints_the_link_and_code_waits_and_saves_the_token_once_approved() {
 }
 
 #[test]
+fn only_a_login_that_pairs_a_runner_ends_with_the_next_step() {
+    const NEXT: &str = "Now run `elise run` and keep it open.";
+    let cases = [
+        ("runner", true, None, true),
+        ("runner and CLI access", true, Some("start"), true),
+        ("CLI access only", false, Some("read"), false),
+    ];
+    for (name, run_scans, cli_scope, told) in cases {
+        let engine = Engine::start();
+        let runner = Runner::new(&engine);
+
+        let login = runner.start(&["login", "--no-browser"]);
+        login.wait_for_output(USER_CODE);
+        engine.approve_login_with(run_scans, cli_scope);
+        let done = login.finish();
+
+        assert_eq!(done.code, 0, "{name}: {}{}", done.stdout, done.stderr);
+        assert_eq!(done.stdout.lines().last() == Some(NEXT), told, "{name}: {}", done.stdout);
+        assert_eq!(done.stdout.contains("elise run"), told, "{name}: {}", done.stdout);
+    }
+}
+
+#[test]
 fn login_tells_the_engine_the_computer_and_the_version_and_nothing_else() {
     let engine = Engine::start();
     let runner = Runner::new(&engine);

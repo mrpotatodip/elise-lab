@@ -82,6 +82,12 @@ _Avoid_: Bundle (an Archive is a zip), context, snapshot
 A program on a person's computer (`apps/elise-runner-cli`) that claims a Scan and runs it there: it clones the repo (or unpacks the Archive of an Upload app, which only a Runner that reports it can read), runs `claude` on the person's own login under its own permission rules, and sends back what the agent wrote. There are two: the desktop app (a window and a tray) and the headless Runner (the Elise CLI's `elise run`, a command line for a server or a terminal, on macOS, Linux and Windows x64). Both run Scans through one shared core (`elise-runner-core`), so a Runner Scan behaves the same whichever runs it. To Elise a headless Runner is a Runner like any other: it shows in the Runners list and is picked in the dashboard the same way. A Runner gets its Runner token one of three ways: a Runner login (the Elise CLI's `elise login`, approved on the dashboard), a pairing code (`pair <code>`, and the desktop app's Add a Runner), or `ELISE_RUNNER_TOKEN` set from outside, for CI and containers. On one computer the two are two Runners, each holding its own token (separate keychain entries), and neither reads or changes the other's. A Runner Scan takes no credit. It has no server meter: the Runner holds the Pool itself, through the agent's own `--max-budget-usd`. ADR 0006 holds the rules.
 _Avoid_: Worker (that is the Cloudflare Worker), agent (that is the program it starts)
 
+**Paired Runner**:
+A Runner that holds a Runner token for an Account. Says nothing about whether the program runs.
+
+**Connected Runner**:
+A Paired Runner that is running: it has asked Elise for work in the last 5 minutes. Logging in or pairing alone does not make it Connected. In the code and the contract, `connected` (a Runner's state, the connected Runner list) means Paired, not this.
+
 **Elise CLI**:
 The command-line program `elise` (`apps/elise-runner-cli`), for people and for agents. Its `run` mode is the headless Runner. With `--json` every command prints one object with a `schemaVersion` on standard output and prose on standard error, `run --json` prints one event per line, and it never prompts when no terminal is attached or with `--no-input`. Its `--json` output, its events and its exit codes are a contract that agents rely on, so they change only by addition. ADR 0017 holds the rule.
 _Avoid_: elise-runner (the old command name), headless Runner for the whole program (that is only its `run` mode)
@@ -95,7 +101,7 @@ How a headless Runner is connected from the terminal with no code to copy: `elis
 _Avoid_: device login (a login of a person from a device is a different thing, and is not built), session (a Runner never gets one)
 
 **Getting started**:
-The checklist that takes an Account from no Runner to its first Report, made of setup tasks: install the Runner, log it in, check git access (private repos only), run a first Scan, read the Report. Its progress comes from the Account's own Runners and Scans, so it is the same for every member, and it is done once the Account has a Report.
+The checklist that takes an Account from no Runner to its first Report, made of setup tasks: install the Runner, log it in, check git access (private repos only), start the Runner (done once any of the Account's Runners has asked for work), run a first Scan, read the Report. Its progress comes from the Account's own Runners and Scans, so it is the same for every member, and it is done once the Account has a Report.
 _Avoid_: onboarding, tutorial, steps (a Step is the agent's)
 
 **Stopped Scan**:

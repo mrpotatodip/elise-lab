@@ -234,7 +234,7 @@ export const collectLoginEffect = (
         login.runScans && login.runnerId
           ? await db
               .update(tenantRunners)
-              .set({ tokenHash: tokens.runnerTokenHash, pairingExpiresAt: null, pairedAt: now, lastSeenAt: now })
+              .set({ tokenHash: tokens.runnerTokenHash, pairingExpiresAt: null, pairedAt: now })
               .where(
                 and(
                   eq(tenantRunners.id, login.runnerId),

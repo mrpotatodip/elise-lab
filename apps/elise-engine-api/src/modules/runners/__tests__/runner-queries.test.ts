@@ -10,6 +10,7 @@ import {
   listRunnersEffect,
   removeRunnerEffect,
   revokeRunnerByTokenEffect,
+  seeRunnerByTokenEffect,
 } from "#/modules/runners/queries";
 import { hashPairingCode } from "#/modules/runners/utils";
 
@@ -147,7 +148,7 @@ describe("removing a Runner", () => {
     const second = await run(removeRunnerEffect(test.http, tenantId, runnerId, LATER));
 
     expect({ wrongAccount, first, second }).toEqual({ wrongAccount: false, first: true, second: false });
-    expect(await run(findRunnerByTokenEffect(test.http, "token-remove", LATER))).toBeNull();
+    expect(await run(findRunnerByTokenEffect(test.http, "token-remove"))).toBeNull();
   });
 
   it("clears a code that was not used", async () => {
@@ -158,10 +159,19 @@ describe("removing a Runner", () => {
 });
 
 describe("a paired Runner", () => {
-  it("is found by its token and marked as seen", async () => {
+  it("has not been seen after pairing or after asking who it is", async () => {
+    await addRunner("code-idle");
+    await claim("code-idle", "token-idle");
+    const found = await run(findRunnerByTokenEffect(test.http, "token-idle"));
+    const [row] = await test.raw.select().from(tenantRunners).where(eq(tenantRunners.tokenHash, "token-idle"));
+    expect(found?.accountId).toBe(tenantId);
+    expect(row?.lastSeenAt).toBeNull();
+  });
+
+  it("is marked as seen by a working request", async () => {
     await addRunner("code-seen");
     await claim("code-seen", "token-seen");
-    const found = await run(findRunnerByTokenEffect(test.http, "token-seen", LATER));
+    const found = await run(seeRunnerByTokenEffect(test.http, "token-seen", LATER));
     const [row] = await test.raw.select().from(tenantRunners).where(eq(tenantRunners.tokenHash, "token-seen"));
     expect(found?.accountId).toBe(tenantId);
     expect(row?.lastSeenAt).toEqual(LATER);
@@ -171,11 +181,12 @@ describe("a paired Runner", () => {
     await addRunner("code-gone");
     await claim("code-gone", "token-gone");
     await test.raw.update(tenantRunners).set({ revokedAt: NOW }).where(eq(tenantRunners.tokenHash, "token-gone"));
-    expect(await run(findRunnerByTokenEffect(test.http, "token-gone", LATER))).toBeNull();
+    expect(await run(seeRunnerByTokenEffect(test.http, "token-gone", LATER))).toBeNull();
+    expect(await run(findRunnerByTokenEffect(test.http, "token-gone"))).toBeNull();
   });
 
   it("is not found by a token nobody holds", async () => {
-    expect(await run(findRunnerByTokenEffect(test.http, "token-nobody", LATER))).toBeNull();
+    expect(await run(findRunnerByTokenEffect(test.http, "token-nobody"))).toBeNull();
   });
 
   it("disconnects itself once, and then its token finds nothing", async () => {
@@ -184,6 +195,6 @@ describe("a paired Runner", () => {
     const first = await run(revokeRunnerByTokenEffect(test.http, "token-bye", LATER));
     const second = await run(revokeRunnerByTokenEffect(test.http, "token-bye", LATER));
     expect({ first, second }).toEqual({ first: true, second: false });
-    expect(await run(findRunnerByTokenEffect(test.http, "token-bye", LATER))).toBeNull();
+    expect(await run(findRunnerByTokenEffect(test.http, "token-bye"))).toBeNull();
   });
 });

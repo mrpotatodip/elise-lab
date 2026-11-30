@@ -9,7 +9,7 @@ import { Card } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
 import { hydratedTimeZone, useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
-import { runnerShownState, runnersQuery, runnerWhen } from "#/modules/runner";
+import { RUNNER_QUEUE_TIMEOUT_MINUTES, runnerShownState, runnersQuery, runnerWhen } from "#/modules/runner";
 import { ShellPageHeader } from "#/modules/shell";
 import { teamQuery, teamRoleLabel } from "#/modules/team";
 import { usageUsd } from "#/modules/usage";
@@ -374,8 +374,9 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
               {running === 0 && (
                 <Alert variant="warning">
                   <AlertDescription>
-                    <span className="font-medium">No Runner is running.</span> A new scan waits until one starts. Open
-                    the Elise Runner on one of your computers.
+                    <span className="font-medium">No Runner is running.</span> Run{" "}
+                    <code className="font-mono">elise run</code> on one of your computers. A new scan fails if nothing
+                    picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes.
                   </AlertDescription>
                 </Alert>
               )}

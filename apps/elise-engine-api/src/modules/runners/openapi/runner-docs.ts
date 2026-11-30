@@ -92,10 +92,10 @@ export const runnerMeDoc = describeRoute({
   summary: "Who is this Runner?",
   description: routeText({
     context:
-      "A paired Runner asks who it is. A 401 means the Runner was revoked or never paired, so the app shows it as not connected. Each call also records that the Runner was seen.",
+      "A paired Runner asks who it is. A 401 means the Runner was revoked or never paired, so the app shows it as not connected. This call does not count as the Runner being seen: only claiming and working on a Scan do.",
     steps: [
       "The Worker reads the bearer token and finds a Runner whose token hash matches and that is not revoked.",
-      "The Worker records the time and returns the Runner's name and account.",
+      "The Worker returns the Runner's name and account.",
     ],
     example: ["Ask:", bash(`curl ${EXAMPLE_BASE_URL}/runners/me \\`, '  -H "authorization: Bearer $RUNNER_TOKEN"')],
   }),
