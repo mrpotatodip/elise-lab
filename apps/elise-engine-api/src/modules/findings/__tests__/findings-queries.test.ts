@@ -246,16 +246,11 @@ describe("triage", () => {
     ).toEqual(["F-BRANCH"]);
   });
 
-  it("shows nothing for a removed repo, and a demo repo only when it is named", async () => {
-    const listed = async (overrides: Partial<FindingsQuery> = {}) =>
-      (await Effect.runPromise(listFindingsEffect(test.http, tenantId, query(overrides)))).length;
-    await test.raw.update(scanRepos).set({ isDemo: true }).where(eq(scanRepos.id, repoId));
+  it("shows nothing for a removed repo", async () => {
+    await test.raw.update(scanRepos).set({ removedAt: new Date() }).where(eq(scanRepos.id, repoId));
 
-    expect(await listed()).toBe(0);
-    expect(await listed({ repo: REPO })).toBe(4);
+    const listed = await Effect.runPromise(listFindingsEffect(test.http, tenantId, query({ repo: REPO })));
 
-    await test.raw.update(scanRepos).set({ isDemo: false, removedAt: new Date() }).where(eq(scanRepos.id, repoId));
-
-    expect(await listed({ repo: REPO })).toBe(0);
+    expect(listed).toEqual([]);
   });
 });

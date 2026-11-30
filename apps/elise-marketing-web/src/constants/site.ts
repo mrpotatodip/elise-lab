@@ -190,7 +190,7 @@ const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
 export const PRICING = {
-  note: `Two plans, one flat price each, ${LIFETIME_ON_SALE ? "billed monthly or yearly or bought once as lifetime," : "billed monthly or yearly"} by card through Stripe. Try Elise free for 7 days, no card needed. The trial is for one person and starts with your first scan, not when you sign up. Want to see a result first? The demo replays a real scan of a deliberately vulnerable app.`,
+  note: `Two plans, one flat price each, ${LIFETIME_ON_SALE ? "billed monthly or yearly or bought once as lifetime," : "billed monthly or yearly"} by card through Stripe. Try Elise free for 7 days, no card needed. The trial is for one person and starts with your first scan, not when you sign up.`,
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",

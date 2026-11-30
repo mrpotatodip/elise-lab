@@ -2,9 +2,7 @@ import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/rea
 import { useQuery } from "@tanstack/react-query";
 import { retryRead } from "#/lib/engine-timeout";
 import { useNow } from "#/lib/use-now";
-import { useDemoActions } from "#/modules/demo";
-import { GettingStartedDemoPrompt, hasOwnReport, useGettingStartedFlag } from "#/modules/getting-started";
-import { repoKeys } from "#/modules/repo";
+import { hasOwnReport, useGettingStartedFlag } from "#/modules/getting-started";
 import { runnerShownState, runnersQuery } from "#/modules/runner";
 import { ScanNewDialog, scansQuery, scanSidebarItems } from "#/modules/scan";
 import { hasAccessPower, isWatcher } from "@repo/contracts/elise";
@@ -45,7 +43,6 @@ function AppLayout() {
   const runnersRunning = pairedRunners.filter((runner) => runnerShownState(runner, now) === "connected").length;
   const [, setDismissed] = useGettingStartedFlag(user?.accountId ?? "", "dismissed");
   const showGettingStarted = showRunners && !!runners && !!data && !hasOwnReport(data.scans);
-  const { openDemo } = useDemoActions(repoKeys.all);
   const pageHasOwnPrimary = useRouterState({
     select: ({ location }) =>
       ["/repos/", "/scans/", "/overview", "/settings/plan", "/settings/security"].some((path) =>
@@ -74,11 +71,9 @@ function AppLayout() {
       showDashboard={showDashboard}
       showGettingStarted={showGettingStarted}
       onReopenGettingStarted={() => setDismissed(false)}
-      onOpenDemo={() => openDemo.mutate()}
       actions={showDashboard ? <ScanNewDialog variant={pageHasOwnPrimary ? "outline" : "default"} /> : undefined}
     >
       <Outlet />
-      {showDashboard && <GettingStartedDemoPrompt />}
     </ShellFrame>
   );
 }

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, not, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   REPO_LIMIT_PER_TENANT,
@@ -270,23 +270,13 @@ const repoOpenCountRowsEffect = (
 const effectiveDefaultBranch = (pointer: string | null, trackedNames: readonly string[]): string | null =>
   pointer ?? trackedNames[0] ?? null;
 
-export const defaultBranchIdsEffect = (
-  db: AppDbType,
-  tenantId: string,
-  withDemo: boolean,
-): Effect.Effect<string[], DbError> =>
+export const defaultBranchIdsEffect = (db: AppDbType, tenantId: string): Effect.Effect<string[], DbError> =>
   Effect.tryPromise({
     try: async () => {
       const repos = await db
         .select({ id: scanRepos.id, defaultBranch: scanRepos.defaultBranch })
         .from(scanRepos)
-        .where(
-          and(
-            eq(scanRepos.tenantId, tenantId),
-            isNull(scanRepos.removedAt),
-            withDemo ? undefined : eq(scanRepos.isDemo, false),
-          ),
-        );
+        .where(and(eq(scanRepos.tenantId, tenantId), isNull(scanRepos.removedAt)));
       const branches = await db
         .select({ id: scanRepoBranches.id, repoId: scanRepoBranches.repoId, name: scanRepoBranches.name })
         .from(scanRepoBranches)
@@ -409,7 +399,6 @@ export const listReposEffect = (
         host: repo.host,
         url: repo.url,
         canonical: repo.canonical,
-        isDemo: repo.isDemo || undefined,
         isPrivate: repo.isPrivate,
         projectId: repo.projectId,
         defaultBranch,
@@ -730,7 +719,7 @@ export const addRepoEffect = (
           const [{ total }] = await tx
             .select({ total: count() })
             .from(scanRepos)
-            .where(and(eq(scanRepos.tenantId, tenantId), isNull(scanRepos.removedAt), not(scanRepos.isDemo)));
+            .where(and(eq(scanRepos.tenantId, tenantId), isNull(scanRepos.removedAt)));
           if (total >= REPO_LIMIT_PER_TENANT) throw new Conflict({ message: REPO_LIMIT_MESSAGE });
           const [created] = await tx
             .insert(scanRepos)

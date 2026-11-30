@@ -1,4 +1,4 @@
-import { and, eq, gte, not, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import { scanRunnerJobs, scans, tenantAnthropicKeys, tenants } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
@@ -18,7 +18,6 @@ import type { MonthSpend } from "#/modules/usage/types";
 // take nothing from the plan's allowance and cost EliseLAB nothing,
 // so they must not use up the allowance or the monthly budget. The
 // estimate they carry is for the person to read, not to be spent.
-// The Demo Repo's stored Scan is nobody's usage and counts nowhere.
 // The five reads do not depend on each other and run together.
 // -----
 export const monthSpendEffect = (
@@ -42,7 +41,7 @@ export const monthSpendEffect = (
                 cacheWrite: sql<string>`coalesce(sum(${scans.cacheWriteTokens}), 0)`,
               })
               .from(scans)
-              .where(and(eq(scans.tenantId, tenantId), gte(scans.createdAt, monthStart), not(scans.isDemo))),
+              .where(and(eq(scans.tenantId, tenantId), gte(scans.createdAt, monthStart))),
           catch: toDbError,
         }),
         tenant: Effect.tryPromise({

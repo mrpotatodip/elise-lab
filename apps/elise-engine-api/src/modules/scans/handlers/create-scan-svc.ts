@@ -9,8 +9,6 @@ import {
 } from "#/lib/effect-query";
 import { ScanOptionsSchema, type ScanParams } from "#/schemas";
 import { normalizeBranchName } from "#/modules/branches";
-import { DEMO_NOT_SCANNABLE } from "#/modules/demo/constants";
-import { isDemoRepoAddress } from "#/modules/demo/utils";
 import {
   RUNNER_ARCHIVE_UNSUPPORTED,
   RUNNER_JOB_NOT_CONNECTED,
@@ -53,7 +51,6 @@ export const queueScanSvc = (
   resumesScanId?: string,
 ): Effect.Effect<QueuedScan, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
-    if (isDemoRepoAddress(input.repo, input.provider)) return yield* new Invalid({ message: DEMO_NOT_SCANNABLE });
     const provider = sourceProviderOf(input.provider ?? DEFAULT_SOURCE_PROVIDER_ID);
     if (!provider.capabilities.cloudScans && input.runner_id === undefined)
       return yield* new Invalid({ message: SCANS_RUNNER_ONLY_MESSAGE });

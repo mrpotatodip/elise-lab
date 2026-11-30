@@ -61,12 +61,10 @@ export const listFindingsEffect = (
   // -----
   // Without a scanId, these are the merged findings of each
   // Repo's default Branch (ADR 0004), the list its Branch page
-  // shows. A Removed Repo has none, and the Demo Repo's show
-  // only when a Repo is named.
+  // shows. A Removed Repo has none.
   // -----
-  Effect.flatMap(
-    query.scanId ? Effect.succeed([]) : defaultBranchIdsEffect(db, tenantId, query.repo !== undefined),
-    (branchIds) => listRows(db, tenantId, query, unsealer, branchIds),
+  Effect.flatMap(query.scanId ? Effect.succeed([]) : defaultBranchIdsEffect(db, tenantId), (branchIds) =>
+    listRows(db, tenantId, query, unsealer, branchIds),
   );
 
 const reposNamed = (db: AppDbType, tenantId: string, repo: string | undefined) =>
@@ -85,7 +83,7 @@ export const defaultBranchScannedEffect = (
   tenantId: string,
   repo: string | undefined,
 ): Effect.Effect<boolean, DbError> =>
-  Effect.flatMap(defaultBranchIdsEffect(db, tenantId, repo !== undefined), (branchIds) =>
+  Effect.flatMap(defaultBranchIdsEffect(db, tenantId), (branchIds) =>
     branchHasScanEffect(db, tenantId, branchIds, reposNamed(db, tenantId, repo)),
   );
 

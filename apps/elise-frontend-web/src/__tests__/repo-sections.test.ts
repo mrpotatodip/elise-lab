@@ -62,12 +62,6 @@ describe("repoSections", () => {
     expect(sections[0]?.lastScanAt).toBeNull();
   });
 
-  it("lists the Demo Repo but adds nothing from it to the header", () => {
-    const demo = { ...repo("z", api.id, 4, 0, "2026-06-01T00:00:00Z"), isDemo: true };
-    const [section] = repoSections([demo], [api]);
-    expect([section?.repos.map((r) => r.id), section?.totals.total, section?.lastScanAt]).toEqual([["z"], 0, null]);
-  });
-
   it("lists a Repo of an unknown Project as Ungrouped and omits an empty Ungrouped", () => {
     expect(
       repoSections([repo("x", "00000000-0000-4000-8000-0000000000ff", 0, 0, null)], [api])[1]?.repos.map((r) => r.id),

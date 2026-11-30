@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, like, lte, not, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, like, lte, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   FILE_LISTED_NAMES,
@@ -19,14 +19,13 @@ const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (char) => `
 // The Account is checked twice: the rows are the tenant's, and
 // each R2 key sits under the Account's prefix. A row whose key
 // points elsewhere is not listed. The list and the counts share
-// these filters; only the list narrows to one file type. The Demo
-// Repo's files are listed only when that Repo is asked for.
+// these filters; only the list narrows to one file type.
 // -----
 const accountFilters = (accountId: string, query: FilesQuery): (SQL | undefined)[] => [
   eq(scanFiles.tenantId, accountId),
   like(scanFiles.r2Key, `${escapeLike(scanPrefix(accountId))}%`),
   inArray(scanFiles.name, [...FILE_LISTED_NAMES]),
-  query.repoId ? eq(scans.repoId, query.repoId) : not(scans.isDemo),
+  query.repoId ? eq(scans.repoId, query.repoId) : undefined,
   query.branch ? eq(scans.branch, query.branch) : undefined,
   query.q ? ilike(scans.repo, `%${escapeLike(query.q)}%`) : undefined,
   query.from ? gte(scanFiles.createdAt, new Date(query.from)) : undefined,

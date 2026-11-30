@@ -26,7 +26,6 @@ import { repoSiteName } from "#/lib/repo-site-name";
 import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
 import { dismissSignal, signalKeys, signalsQuery } from "#/modules/signal";
-import { DemoSection } from "#/modules/demo";
 import { ShellPageHeader } from "#/modules/shell";
 import { FindingDiscussionButton, findingCommentKeys } from "#/modules/finding-comment";
 import {
@@ -38,7 +37,6 @@ import {
   findingStatusKey,
 } from "#/modules/finding";
 import {
-  ScanDemoAgain,
   ScanFindingLocation,
   ScanFindingSheet,
   ScanNewDialog,
@@ -684,9 +682,9 @@ function Fact({ label, children }: FactProps) {
   );
 }
 
-type RepoDetailProps = { repoId: string; branchId?: string; replay?: boolean; afterReplay?: React.ReactNode };
+type RepoDetailProps = { repoId: string; branchId?: string };
 
-export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: RepoDetailProps) {
+export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
   const { data: repo } = useSuspenseQuery(repoQuery(repoId));
   const oldest = repo.history.at(-1);
   const current = repo.branches.find((branch) => branch.id === branchId);
@@ -720,8 +718,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
     data: recentRows,
     getRowId: (scan) => scan.scanId,
   });
-  const demoScanId = repo.history.find((scan) => scan.isDemo)?.scanId;
-  const hasCodeHost = !isApp && !repo.isDemo;
+  const hasCodeHost = !isApp;
 
   const header = (
     <ShellPageHeader
@@ -836,9 +833,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
           Open on {site}
         </a>
       )}
-      {repo.isDemo ? (
-        <ScanDemoAgain label="Scan again" />
-      ) : isApp ? (
+      {isApp ? (
         <ScanNewDialog label="Scan a zip" size="default" repo={repo.url} provider={source.id} repoId={repoId} />
       ) : (
         <ScanNewDialog
@@ -867,7 +862,6 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
                 repoUrl={repo.url}
                 branchOpen={open.total}
                 findingsHref="#branch-findings"
-                isDemo={repo.isDemo}
               />
             )
           }
@@ -948,13 +942,7 @@ export function RepoDetail({ repoId, branchId, replay = false, afterReplay }: Re
   return (
     <>
       {header}
-      {repo.demoApp && demoScanId ? (
-        <DemoSection scanId={demoScanId} app={repo.demoApp} autoPlay={replay} afterReplay={afterReplay}>
-          {body}
-        </DemoSection>
-      ) : (
-        body
-      )}
+      {body}
     </>
   );
 }

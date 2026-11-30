@@ -1,5 +1,0 @@
-{
-  "REPORT.md": "# Security review: Sample Shop\n\nThis is made-up sample data for the demo.\n\n## Summary\n\nFour findings: one critical, one high, one medium and one that needs validation.\n\n## Findings\n\n1. SQL injection in product search (critical)\n2. Any signed-in user can read any order (high)\n3. Session cookie is readable by scripts (medium)\n4. Rate limit may trust a client header (needs validation)\n",
-  "FINDINGS-DETAIL.md": "# Findings in detail\n\n## SQL injection in product search\n\n`src/products.js:42`. Pass the term as a query parameter.\n\n## Any signed-in user can read any order\n\n`src/orders.js:18`. Filter the order by the signed-in user's ID.\n\n## Session cookie is readable by scripts\n\n`src/session.js:7`. Set HttpOnly, Secure and SameSite.\n",
-  "NEEDS-VALIDATION.md": "# Needs validation\n\n## Rate limit may trust a client header\n\n`src/limit.js:11`. Check that the proxy overwrites X-Forwarded-For.\n"
-}

@@ -147,9 +147,6 @@ export const CROSS_ACCOUNT_CASES = {
   },
   "GET /repos": { kind: "run", path: "/repos", as: "stranger", expect: "empty" },
   "POST /repos": { kind: "run", path: "/repos", method: "POST", body: { repo: OTHER_SECOND_REPO }, expect: "empty" },
-  "POST /repos/demo": serviceTest("modules/demo/__tests__/demo-routes.test.ts"),
-  "GET /repos/demo/prompt": serviceTest("modules/demo/__tests__/demo-routes.test.ts"),
-  "PUT /repos/demo/prompt": serviceTest("modules/demo/__tests__/demo-routes.test.ts"),
   "GET /repos/:repoId": { kind: "run", path: `/repos/${OTHER_REPO_ID}`, expect: "not-found" },
   "GET /repos/:repoId/findings": { kind: "run", path: `/repos/${OTHER_REPO_ID}/findings`, expect: "not-found" },
   "POST /repos/:repoId/branches": {

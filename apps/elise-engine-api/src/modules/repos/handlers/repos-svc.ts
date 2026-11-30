@@ -9,8 +9,6 @@ import type {
   ScanDiff,
 } from "@repo/contracts/elise";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
-import { DEMO_NOT_ADDABLE } from "#/modules/demo/constants";
-import { demoFixture, isDemoRepoAddress } from "#/modules/demo/utils";
 import { scanReads } from "#/modules/scan-ledger";
 import { REPOS_HISTORY_LIMIT } from "#/modules/repos/constants";
 import { addBranchesEffect, isCommitId, listBranchesEffect, normalizeBranchName } from "#/modules/branches";
@@ -56,8 +54,7 @@ export const getRepoSvc = (
     const repo = yield* getRepoEffect(db, accountId, repoId);
     const page = yield* scanReads(db, masterKey).list(accountId, REPOS_HISTORY_LIMIT, undefined, { repoId });
     const branches = yield* listRepoBranchesEffect(db, accountId, repoId);
-    const demo = repo.isDemo ? yield* Effect.try(() => demoFixture()).pipe(Effect.orDie) : null;
-    return { ...repo, history: page.scans, branches, demoApp: demo?.repoUrl === repo.url ? demo.app : undefined };
+    return { ...repo, history: page.scans, branches };
   });
 
 // -----
@@ -129,7 +126,6 @@ export const addRepoSvc = (
   masterKey?: string,
 ): Effect.Effect<RepoDetail, Invalid | Conflict | NotFound | DbError> =>
   Effect.gen(function* () {
-    if (isDemoRepoAddress(body.repo, body.provider)) return yield* new Invalid({ message: DEMO_NOT_ADDABLE });
     const fixed = sourceProviderOf(body.provider ?? DEFAULT_SOURCE_PROVIDER_ID).fixedBranch;
     const names = fixed === null ? yield* branchNamesOf(body.branches ?? []) : [fixed];
     const repoId = yield* addRepoEffect(db, accountId, body.repo, names, body.provider);
