@@ -218,6 +218,8 @@ describe("collecting the token", () => {
     const identity = await run(runnerIdentitySvc(test.http, token));
     expect(identity).toMatchObject({ runnerId: approved.runnerId, accountId: tenantId });
     expect(await run(claimJobSvc(test.http, approved.runnerId))).toBeNull();
+    const [afterwards] = await test.raw.select().from(tenantRunners).where(eq(tenantRunners.id, approved.runnerId));
+    expect(afterwards?.lastSeenAt).toBeNull();
   });
 });
 
