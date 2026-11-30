@@ -75,7 +75,7 @@ type OptionSelectProps<T extends string> = {
   help?: string;
 };
 
-const HELP_CLASS = "max-w-copy text-sm leading-relaxed text-muted-foreground";
+const HELP_CLASS = "text-sm leading-relaxed text-muted-foreground";
 
 function OptionSelect<T extends string>({ id, label, options, value, onPick, help }: OptionSelectProps<T>) {
   return (
@@ -549,7 +549,7 @@ export function ScanNewForm({
                 </div>
               </CollapsiblePanel>
               {!customizeOpen && customizeProblems.length > 0 && (
-                <div role="alert" className="max-w-copy pt-3 text-sm leading-relaxed text-status-danger">
+                <div role="alert" className="pt-3 text-sm leading-relaxed text-status-danger">
                   {customizeProblems.map((problem) => (
                     <p key={problem}>{problem}</p>
                   ))}
@@ -560,26 +560,26 @@ export function ScanNewForm({
           </div>
         )}
         <div className="border-t pt-4">
-          <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             <RunnerGitLoginHint />
           </p>
         </div>
       </DialogBody>
 
       <DialogFooter className="grid justify-stretch gap-3">
-        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground" aria-live="polite">
+        <p className="text-sm leading-relaxed text-muted-foreground" aria-live="polite">
           {runner === undefined
             ? "Connect a Runner to start an audit."
             : (summary ?? "Choose a repository and we'll summarise what is about to run.")}
         </p>
         {runner !== undefined &&
           (runnerAway ? (
-            <p className="max-w-copy text-sm leading-relaxed text-status-warning">
+            <p className="text-sm leading-relaxed text-status-warning">
               {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. The scan
               fails if nothing picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes.
             </p>
           ) : (
-            <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               Keep <code className="font-mono">elise run</code> open there with Claude Code signed in. Elise charges
               nothing per audit.
             </p>

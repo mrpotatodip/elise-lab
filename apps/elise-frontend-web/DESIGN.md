@@ -98,7 +98,7 @@ All tokens are CSS variables in `src/styles/globals.css` (`:root`), mapped to Ta
 
 ## Text and spacing
 
-- **Rule** Reading text (a hint, an explanation, an impact line) is 14px or larger, has a line height of 1.5 or more, and runs at most about 65 characters per line (`max-w-copy`, 52ch: Tailwind's `max-w-prose` is 65ch, which fits 71 to 80 letters of this font). 12px is for labels, table headers, badges, timestamps and file paths.
+- **Rule** Reading text (a hint, an explanation, an impact line) is 14px or larger, has a line height of 1.5 or more, and runs at most about 65 characters per line (`max-w-copy`, 52ch: Tailwind's `max-w-prose` is 65ch, which fits 71 to 80 letters of this font). In a dialog, whose width already keeps a line short, text runs the full width so it lines up with the fields and dividers: no `max-w-copy` there. 12px is for labels, table headers, badges, timestamps and file paths.
 - **Rule** A link or control is at least 24px tall (`min-h-6`), a button or select at least 32px. _(lint: `require-link-target-size` for a link outside a sentence; `no-off-design-classes` bans `max-w-prose` for `max-w-copy`)_ Space follows one scale: 6px from a heading to its hint, 12px from a hint to its object, 24px between groups, 32px between cards. Measure it with `measure.js` in the `chrome-review` skill, and do not judge it by eye.
 
 ## Design standard
