@@ -95,7 +95,7 @@ How a headless Runner is connected from the terminal with no code to copy: `elis
 _Avoid_: device login (a login of a person from a device is a different thing, and is not built), session (a Runner never gets one)
 
 **Getting started**:
-The checklist that takes an Account from no Runner to its first Report, made of setup tasks: install the Runner, log it in, check git access (private repos only), run a first Scan, read the Report. Its progress comes from the Account's own Runners and Scans, so it is the same for every member, and it is done once the Account has a Report.
+The checklist that takes an Account from no Runner to its first Report, made of setup tasks: install the Runner, log it in, check git access (private repos only), start the Runner (done once any of the Account's Runners has asked for work), run a first Scan, read the Report. Its progress comes from the Account's own Runners and Scans, so it is the same for every member, and it is done once the Account has a Report.
 _Avoid_: onboarding, tutorial, steps (a Step is the agent's)
 
 **Stopped Scan**:
