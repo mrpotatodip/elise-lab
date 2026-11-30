@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, ne, not, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, not, notInArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import {
@@ -19,7 +19,7 @@ import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-er
 import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/modules/scans/constants";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
-import type { ScanPage, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
+import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
   liveScansSql,
@@ -341,6 +341,45 @@ const activeConflictOf =
           ),
         );
 
+const LIVE_SCAN_STATES: ScanStatus["status"][] = ["queued", "running"];
+
+const usageColumnsOf = (usage: ScanUsage) => ({
+  inputTokens: usage.inputTokens,
+  outputTokens: usage.outputTokens,
+  cacheReadTokens: usage.cacheReadTokens,
+  cacheWriteTokens: usage.cacheWriteTokens,
+  costUsd: usage.costUsd.toFixed(4),
+  phaseUsage: usage.phases ?? null,
+  turns: usage.turns,
+  durationMs: usage.durationMs,
+});
+
+const endedScanWriteEffect = (
+  db: AppDbType,
+  accountId: string,
+  scanId: string,
+  patch: ScanPatch,
+  spent: Partial<ReturnType<typeof usageColumnsOf>>,
+): Effect.Effect<void, DbError> =>
+  Effect.gen(function* () {
+    if (patch.usage)
+      yield* Effect.tryPromise({
+        try: () =>
+          db
+            .update(scans)
+            .set(spent)
+            .where(
+              and(eq(scans.tenantId, accountId), eq(scans.id, scanId), notInArray(scans.status, LIVE_SCAN_STATES)),
+            ),
+        catch: toDbError,
+      });
+    const dropped = Object.keys(patch).filter((key) => key !== "usage");
+    if (dropped.length > 0)
+      yield* Effect.sync(() =>
+        console.warn(`scan ledger: ${scanId} has ended, so its ${dropped.join(", ")} write changed nothing`),
+      );
+  });
+
 const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" | "lockActiveScans"> => ({
   ...scanReads(db, masterKey),
 
@@ -404,6 +443,8 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
               DbError: () => Effect.succeed(SEAL_FAILED_ERROR),
             }),
           );
+    const thisScan = and(eq(scans.tenantId, accountId), eq(scans.id, scanId));
+    const spent = patch.usage ? usageColumnsOf(patch.usage) : {};
     return sealedError.pipe(
       Effect.flatMap((error) =>
         Effect.tryPromise({
@@ -418,28 +459,13 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
                 ...(patch.branch !== undefined && { branch: patch.branch }),
                 ...(patch.resumesScanId === null && { resumesScanId: null }),
                 ...(ended && { finishedAt: new Date(), step: null }),
-                ...(patch.usage && {
-                  inputTokens: patch.usage.inputTokens,
-                  outputTokens: patch.usage.outputTokens,
-                  cacheReadTokens: patch.usage.cacheReadTokens,
-                  cacheWriteTokens: patch.usage.cacheWriteTokens,
-                  costUsd: patch.usage.costUsd.toFixed(4),
-                  phaseUsage: patch.usage.phases ?? null,
-                  turns: patch.usage.turns,
-                  durationMs: patch.usage.durationMs,
-                }),
+                ...spent,
                 updatedAt: new Date(),
               })
-              .where(
-                and(
-                  eq(scans.tenantId, accountId),
-                  eq(scans.id, scanId),
-                  ne(scans.status, "stopped"),
-                  patch.status === "failed" ? undefined : ne(scans.status, "failed"),
-                ),
-              );
+              .where(and(thisScan, inArray(scans.status, LIVE_SCAN_STATES)))
+              .returning({ id: scans.id });
             if (patch.status !== "failed") return update;
-            const changed = db.$with("changed").as(update.returning({ id: scans.id }));
+            const changed = db.$with("changed").as(update);
             const cleared = db.$with("cleared").as(
               db
                 .delete(scanFindings)
@@ -451,7 +477,9 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
           catch: toDbError,
         }),
       ),
-      Effect.asVoid,
+      Effect.flatMap((changed) =>
+        changed.length > 0 ? Effect.void : endedScanWriteEffect(db, accountId, scanId, patch, spent),
+      ),
     );
   },
 
@@ -558,16 +586,7 @@ export const stoppedUsageEffect = (
     try: () =>
       db
         .update(scans)
-        .set({
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          cacheReadTokens: usage.cacheReadTokens,
-          cacheWriteTokens: usage.cacheWriteTokens,
-          costUsd: usage.costUsd.toFixed(4),
-          phaseUsage: usage.phases ?? null,
-          turns: usage.turns,
-          durationMs: usage.durationMs,
-        })
+        .set(usageColumnsOf(usage))
         .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), eq(scans.status, "stopped"))),
     catch: toDbError,
   }).pipe(Effect.asVoid);
