@@ -207,7 +207,7 @@ describe("DELETE /repos/:repoId for an upload app", () => {
     );
     const prefix = `accounts/${accountOf.get("acme")}/uploads/${appId}/`;
     store.set(`${prefix}left-behind.zip`, "an object whose upload never committed");
-    await test.raw.update(scans).set({ status: "succeeded" }).where(eq(scans.id, scanId));
+    await test.raw.update(scans).set({ status: "succeeded", finishedAt: new Date() }).where(eq(scans.id, scanId));
 
     const removed = await send("acme", `/repos/${appId}`, { method: "DELETE" });
     const rows = await test.raw

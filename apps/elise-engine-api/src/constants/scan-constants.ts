@@ -47,11 +47,10 @@ export const SCAN_KEPT_FILES = [...SCAN_REPORT_FILES, "architecture.md", OPEN_PR
 export const SCAN_SERVABLE_FILES = [...SCAN_REPORT_FILES, "recheck.json", "prior-findings.json"] as const;
 
 // -----
-// How long a Scan may go without a status change and still count as
-// running. A full Scan gets 130 minutes: its 90 minutes of audit
-// (SCAN_WORKFLOW_FULL_MAX_POLLS) plus the clone, the launch and the
-// save around it. A shorter window would count a live full Scan as
-// stalled and let a newer request close it.
+// The stall window, the same for every Scan (ADR 0021): a queued or
+// running Scan whose updated_at is older is a Stalled Scan. The
+// Workflow's heartbeat refreshes updated_at while it polls, so the
+// window only has to outlast the longest step that does not poll,
+// with its retries (the limits test checks it).
 // -----
-export const SCANS_ACTIVE_WINDOW_MS = 90 * 60 * 1000;
-export const SCANS_ACTIVE_FULL_WINDOW_MS = 130 * 60 * 1000;
+export const SCANS_STALL_WINDOW_MS = 30 * 60 * 1000;

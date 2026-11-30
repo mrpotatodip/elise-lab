@@ -39,7 +39,6 @@ beforeAll(async () => {
     scanValues(tenantId, repoId, "s-failed", "2026-11-03T10:00:00Z", {
       skill: "full",
       branchId: main,
-      partial: false,
       status: "failed",
     }),
     scanValues(tenantId, repoId, "s-partial", "2026-11-04T10:00:00Z", {

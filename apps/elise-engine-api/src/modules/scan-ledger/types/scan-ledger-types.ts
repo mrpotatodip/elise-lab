@@ -38,9 +38,15 @@ export type ScanRepo = {
   restoreRepo: (accountId: string, repoId: string, userId?: string) => Effect.Effect<void, Conflict | DbError>;
   create: (params: ScanParams, repoId: string, nowMs: number) => Effect.Effect<void, DbError | Conflict>;
   mark: (accountId: string, scanId: string, patch: ScanPatch) => Effect.Effect<void, DbError | ExternalError>;
+  // -----
+  // The Workflow's sign of life: refreshes updated_at of a Scan that
+  // is queued or running, and leaves an Ended Scan alone.
+  // -----
+  heartbeat: (accountId: string, scanId: string) => Effect.Effect<void, DbError>;
   addFiles: (accountId: string, scanId: string, files: NewScanFile[]) => Effect.Effect<void, DbError>;
   list: (accountId: string, limit: number, cursor?: string, filter?: ScanFilter) => Effect.Effect<ScanPage, DbError>;
   get: (accountId: string, scanId: string) => Effect.Effect<ScanStatus | null, DbError>;
+  lockActiveScans: (accountId: string) => Effect.Effect<void, DbError>;
   activeSince: (accountId: string, nowMs: number) => Effect.Effect<ScanStatus[], DbError>;
   file: (accountId: string, scanId: string, name: string) => Effect.Effect<ScanFileRef | null, DbError>;
 };

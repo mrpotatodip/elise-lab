@@ -1,18 +1,16 @@
 import { Effect } from "effect";
 import { Conflict, DbError } from "#/lib/effect-query";
-import { activeWindowMsOf, displayRepoUrlOf, repoIdentityOf } from "#/modules/scan-ledger/utils";
+import { displayRepoUrlOf, lastLiveAtOf, repoIdentityOf } from "#/modules/scan-ledger/utils";
 import type { ScanStatus } from "#/schemas";
 import type { NewScanFile, RepoRecord, ScanRepo } from "#/modules/scan-ledger";
 
 type StoredFile = NewScanFile & { accountId: string; scanId: string };
 
 // -----
-// Queued or running and not stalled, each Skill by its own
-// window, as the Neon repo judges it.
+// Queued or running and not stalled, as the Neon repo judges it.
 // -----
 const isLive = (row: ScanStatus, nowMs: number) =>
-  (row.status === "queued" || row.status === "running") &&
-  Date.parse(row.updatedAt) >= nowMs - activeWindowMsOf(row.skill);
+  (row.status === "queued" || row.status === "running") && Date.parse(row.updatedAt) >= lastLiveAtOf(nowMs).getTime();
 
 // -----
 // A faithful in-memory ScanRepo: same rules as the Neon
@@ -83,7 +81,10 @@ export function memoryScanRepo() {
       Effect.sync(() => {
         const row = rows.get(scanId);
         if (!row || row.accountId !== accountId) return;
-        if (row.status === "failed" && patch.status !== "failed") return;
+        if (row.status !== "queued" && row.status !== "running") {
+          if (patch.usage) rows.set(scanId, { ...row, usage: patch.usage });
+          return;
+        }
         const now = new Date().toISOString();
         const ended = patch.status === "succeeded" || patch.status === "failed";
         rows.set(scanId, {
@@ -98,6 +99,12 @@ export function memoryScanRepo() {
           ...(ended && { finishedAt: now, step: null }),
           updatedAt: now,
         });
+      }),
+    heartbeat: (accountId, scanId) =>
+      Effect.sync(() => {
+        const row = rows.get(scanId);
+        if (!row || row.accountId !== accountId || (row.status !== "queued" && row.status !== "running")) return;
+        rows.set(scanId, { ...row, updatedAt: new Date().toISOString() });
       }),
     addFiles: (accountId, scanId, added) =>
       Effect.sync(() => {
@@ -122,6 +129,7 @@ export function memoryScanRepo() {
         const row = rows.get(scanId);
         return row && row.accountId === accountId ? withFiles(row) : null;
       }),
+    lockActiveScans: () => Effect.void,
     activeSince: (accountId, nowMs) =>
       Effect.sync(() =>
         [...rows.values()]
@@ -149,9 +157,11 @@ export const brokenScanRepo: ScanRepo = {
   restoreRepo: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   create: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   mark: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  heartbeat: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   addFiles: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   list: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   get: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  lockActiveScans: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   activeSince: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   file: () => Effect.fail(new DbError({ cause: new Error("db down") })),
 };

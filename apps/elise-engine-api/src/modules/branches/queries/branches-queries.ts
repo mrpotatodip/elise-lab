@@ -102,7 +102,9 @@ export type ScanBranchOutcome = { id: string | null; reason: string | null; name
 // A scan that read a real branch tracks it when the repo has a free
 // slot: a name is only tracked after a scan of it worked, so a typo
 // or a tag cannot use a slot. A scan with no ref also moves the
-// repo's default pointer to the name git reported.
+// repo's default pointer to the name git reported. Inside the
+// record transaction the repo row stays locked from before the
+// count to the commit, as in addBranchesTx, so the limit holds.
 // -----
 const resolveNamedScanBranchEffect = (
   db: AppDbType,
@@ -124,7 +126,8 @@ const resolveNamedScanBranchEffect = (
       const [repo] = await db
         .select({ defaultBranch: scanRepos.defaultBranch })
         .from(scanRepos)
-        .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId)));
+        .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId)))
+        .for("update");
       if (!repo) return { id: null, reason: null };
       if (ref === null && repo.defaultBranch !== name) {
         await db
