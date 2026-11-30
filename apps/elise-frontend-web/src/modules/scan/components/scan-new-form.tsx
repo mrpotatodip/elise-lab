@@ -511,7 +511,11 @@ export function ScanNewForm({
                       value={limitShown}
                       placeholder="Profile default"
                       onChange={(event) => setLimitText(event.target.value)}
-                      {...fieldMessageAria(spendLimit.problem ?? undefined, "spend-limit", "spend-limit-help")}
+                      {...fieldMessageAria(
+                        spendLimit.problem ?? undefined,
+                        "spend-limit",
+                        spendLimit.problem === null ? "spend-limit-help" : undefined,
+                      )}
                     />
                     <FieldError
                       id="spend-limit"
