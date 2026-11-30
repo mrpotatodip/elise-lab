@@ -1,18 +1,16 @@
 import { Effect } from "effect";
 import { Conflict, DbError } from "#/lib/effect-query";
-import { activeWindowMsOf, displayRepoUrlOf, repoIdentityOf } from "#/modules/scan-ledger/utils";
+import { displayRepoUrlOf, lastLiveAtOf, repoIdentityOf } from "#/modules/scan-ledger/utils";
 import type { ScanStatus } from "#/schemas";
 import type { NewScanFile, RepoRecord, ScanRepo } from "#/modules/scan-ledger";
 
 type StoredFile = NewScanFile & { accountId: string; scanId: string };
 
 // -----
-// Queued or running and not stalled, each Skill by its own
-// window, as the Neon repo judges it.
+// Queued or running and not stalled, as the Neon repo judges it.
 // -----
 const isLive = (row: ScanStatus, nowMs: number) =>
-  (row.status === "queued" || row.status === "running") &&
-  Date.parse(row.updatedAt) >= nowMs - activeWindowMsOf(row.skill);
+  (row.status === "queued" || row.status === "running") && Date.parse(row.updatedAt) >= lastLiveAtOf(nowMs).getTime();
 
 // -----
 // A faithful in-memory ScanRepo: same rules as the Neon
@@ -99,6 +97,12 @@ export function memoryScanRepo() {
           updatedAt: now,
         });
       }),
+    heartbeat: (accountId, scanId) =>
+      Effect.sync(() => {
+        const row = rows.get(scanId);
+        if (!row || row.accountId !== accountId || (row.status !== "queued" && row.status !== "running")) return;
+        rows.set(scanId, { ...row, updatedAt: new Date().toISOString() });
+      }),
     addFiles: (accountId, scanId, added) =>
       Effect.sync(() => {
         for (const file of added) files.set(`${scanId}/${file.name}`, { ...file, accountId, scanId });
@@ -150,6 +154,7 @@ export const brokenScanRepo: ScanRepo = {
   restoreRepo: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   create: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   mark: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  heartbeat: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   addFiles: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   list: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   get: () => Effect.fail(new DbError({ cause: new Error("db down") })),

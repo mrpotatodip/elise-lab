@@ -455,6 +455,18 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
     );
   },
 
+  heartbeat: (accountId, scanId) =>
+    Effect.tryPromise({
+      try: () =>
+        db
+          .update(scans)
+          .set({ updatedAt: new Date() })
+          .where(
+            and(eq(scans.tenantId, accountId), eq(scans.id, scanId), inArray(scans.status, ["queued", "running"])),
+          ),
+      catch: toDbError,
+    }).pipe(Effect.asVoid),
+
   addFiles: (accountId, scanId, files) =>
     files.length === 0
       ? Effect.void
