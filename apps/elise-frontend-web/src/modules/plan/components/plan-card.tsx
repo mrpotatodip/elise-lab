@@ -286,7 +286,7 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
                 {planSourceLabel(data.source)}.{" "}
                 {billing === "support"
                   ? "One payment, with no renewal. Elise charges nothing per scan."
-                  : "The lifetime payment was refunded or is disputed."}
+                  : "The lifetime payment was refunded or disputed."}
               </p>
             </>
           ) : (
