@@ -3,10 +3,13 @@ use crate::repo_index::in_scope;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 pub const HUNT_PACKS_DIR: &str = "hunt-packs";
+const NO_TEXT: &str = "No file text in this pack: every file is listed by path only. Read the files from the repository.";
 const MAX_LINES: u64 = 1800;
+const MAX_FILE_BYTES: u64 = 400_000;
 const MAX_LINE_CHARS: usize = 2000;
 
 pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std::io::Result<()> {
@@ -23,9 +26,9 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
             paths_of.insert(id, paths);
         }
     }
-    fs::create_dir_all(&folder)?;
     let files: Vec<RepoFile> =
-        list_files(repo).into_iter().filter(|file| scope_paths.is_empty() || in_scope(&file.path, scope_paths)).collect();
+        list_files(repo)?.files.into_iter().filter(|file| scope_paths.is_empty() || in_scope(&file.path, scope_paths)).collect();
+    fs::create_dir_all(&folder)?;
     for (at, group) in assignments["groups"].as_array().into_iter().flatten().enumerate() {
         let starts: Vec<&str> = group["coverage_ids"]
             .as_array()
@@ -47,29 +50,33 @@ fn pack_text(repo: &Path, files: &[RepoFile], starts: &[&str]) -> String {
             files
                 .iter()
                 .filter(|file| file.path == start || file.path.strip_prefix(start).is_some_and(|rest| rest.starts_with('/')))
-                .map(|file| (&file.path, file.lines)),
+                .map(|file| (&file.path, file.bytes, file.lines)),
         );
     }
-    let (mut text, mut used, mut full) = (String::new(), 0, false);
-    for (path, lines) in wanted {
-        let body = fs::read_to_string(repo.join(path)).ok().filter(|body| body.lines().all(|line| line.chars().count() <= MAX_LINE_CHARS));
-        let body = match (lines, body) {
-            (Some(lines), Some(body)) if lines <= MAX_LINES && !full && used + lines <= MAX_LINES => {
-                used += lines;
-                Some(body)
-            }
-            (Some(lines), Some(_)) if lines <= MAX_LINES => {
-                full = true;
-                None
-            }
-            _ => None,
-        };
+    let (mut text, mut used, mut any_text) = (String::new(), 0, false);
+    for (path, bytes, lines) in wanted {
+        let fits = lines.filter(|lines| *lines <= MAX_LINES && used + *lines <= MAX_LINES && bytes <= MAX_FILE_BYTES);
+        let body = fits.and_then(|lines| read_capped(&repo.join(path)).map(|body| (lines, body)));
         match body {
-            Some(body) => text.push_str(&format!("## {path}\n{body}{}\n", if body.ends_with('\n') { "" } else { "\n" })),
+            Some((lines, body)) => {
+                used += lines;
+                any_text = true;
+                text.push_str(&format!("## {path}\n{body}{}\n", if body.ends_with('\n') { "" } else { "\n" }));
+            }
             None => text.push_str(&format!("## {path} (path only)\n\n")),
         }
     }
-    text
+    if any_text {
+        text
+    } else {
+        format!("{NO_TEXT}\n\n{text}")
+    }
+}
+
+fn read_capped(path: &Path) -> Option<String> {
+    let mut body = String::new();
+    fs::File::open(path).ok()?.take(MAX_FILE_BYTES + 1).read_to_string(&mut body).ok()?;
+    (body.len() as u64 <= MAX_FILE_BYTES && body.lines().all(|line| line.chars().count() <= MAX_LINE_CHARS)).then_some(body)
 }
 
 #[cfg(test)]
@@ -122,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_stops_before_the_file_that_would_pass_1800_lines_and_lists_the_rest_by_path() {
+    fn a_file_that_would_pass_1800_lines_is_listed_by_path_and_a_later_file_that_still_fits_is_kept() {
         let (root, repo, out) = clone_with("cap", r#"[{"coverage_id":"u1","starting_paths":["a.ts","b.ts","c.ts"]}]"#);
         fs::write(repo.join("a.ts"), "x\n".repeat(1000)).unwrap();
         fs::write(repo.join("b.ts"), "x\n".repeat(900)).unwrap();
@@ -132,7 +139,30 @@ mod tests {
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert!(pack.starts_with("## a.ts\n"));
-        assert!(pack.ends_with("## b.ts (path only)\n\n## c.ts (path only)\n\n"));
+        assert!(pack.ends_with("## b.ts (path only)\n\n## c.ts\nx\n\n"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_pack_with_no_file_text_says_so_in_its_first_line() {
+        let (root, repo, out) = clone_with("no-text", r#"[{"coverage_id":"u1","starting_paths":["big.ts"]}]"#);
+        fs::write(repo.join("big.ts"), "x\n".repeat(1801)).unwrap();
+
+        write_hunt_packs(&repo, &out, &[]).unwrap();
+
+        let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
+        assert_eq!(pack, format!("{NO_TEXT}\n\n## big.ts (path only)\n\n"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_file_over_the_byte_limit_is_listed_by_path_only() {
+        let (root, repo, out) = clone_with("bytes", r#"[{"coverage_id":"u1","starting_paths":["wide.ts"]}]"#);
+        fs::write(repo.join("wide.ts"), format!("{}\n", "x".repeat(300)).repeat(1500)).unwrap();
+
+        write_hunt_packs(&repo, &out, &[]).unwrap();
+
+        assert!(fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap().ends_with("## wide.ts (path only)\n\n"));
         let _ = fs::remove_dir_all(&root);
     }
 

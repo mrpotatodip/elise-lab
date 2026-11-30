@@ -9,18 +9,24 @@ const MAX_LINES: usize = 1800;
 
 pub fn write_repo_index(repo: &Path, out: &Path, scope_paths: &[String]) -> std::io::Result<()> {
     fs::create_dir_all(out)?;
-    fs::write(out.join(REPO_INDEX_FILE), index_text(&list_files(repo), scope_paths))
+    let _ = fs::remove_file(out.join(REPO_INDEX_FILE));
+    let listing = list_files(repo)?;
+    fs::write(out.join(REPO_INDEX_FILE), index_text(&listing.files, listing.skipped, scope_paths))
 }
 
 pub(crate) fn in_scope(path: &str, scope_paths: &[String]) -> bool {
     scope_paths.iter().any(|scope| path == scope || path.strip_prefix(scope.as_str()).is_some_and(|rest| rest.starts_with('/')))
 }
 
-fn index_text(files: &[RepoFile], scope_paths: &[String]) -> String {
+fn index_text(files: &[RepoFile], skipped: u64, scope_paths: &[String]) -> String {
     let (kind, entries) =
         if files.len() > MAX_LINES { ("folders", folder_entries(files, scope_paths)) } else { ("files", file_entries(files, scope_paths)) };
     let lines: Vec<String> = entries.iter().map(Value::to_string).collect();
-    format!("{{\"kind\":\"{kind}\",\"scope_paths\":{},\"entries\":[\n{}\n]}}\n", json!(scope_paths), lines.join(",\n"))
+    format!(
+        "{{\"kind\":\"{kind}\",\"unreadable_skipped\":{skipped},\"scope_paths\":{},\"entries\":[\n{}\n]}}\n",
+        json!(scope_paths),
+        lines.join(",\n")
+    )
 }
 
 fn file_entries(files: &[RepoFile], scope_paths: &[String]) -> Vec<Value> {
@@ -28,9 +34,10 @@ fn file_entries(files: &[RepoFile], scope_paths: &[String]) -> Vec<Value> {
         .iter()
         .map(|file| {
             let mut entry = json!({ "path": file.path, "bytes": file.bytes });
-            match file.lines {
-                Some(lines) => entry["lines"] = lines.into(),
-                None => entry["binary"] = true.into(),
+            match (file.lines, file.binary) {
+                (Some(lines), _) => entry["lines"] = lines.into(),
+                (None, true) => entry["binary"] = true.into(),
+                (None, false) => entry["lines_unknown"] = true.into(),
             }
             if !scope_paths.is_empty() {
                 entry["in_scope"] = in_scope(&file.path, scope_paths).into();
@@ -74,7 +81,7 @@ mod tests {
     use super::*;
 
     fn file(path: &str, lines: Option<u64>) -> RepoFile {
-        RepoFile { path: path.into(), bytes: 10, lines }
+        RepoFile { path: path.into(), bytes: 10, lines, binary: lines.is_none() }
     }
 
     fn entries(text: &str) -> Vec<Value> {
@@ -84,7 +91,7 @@ mod tests {
 
     #[test]
     fn every_file_is_listed_with_its_size_and_lines_and_a_binary_file_is_marked() {
-        let text = index_text(&[file("a.ts", Some(4)), file("logo.png", None)], &[]);
+        let text = index_text(&[file("a.ts", Some(4)), file("logo.png", None)], 0, &[]);
 
         assert_eq!(
             entries(&text),
@@ -93,9 +100,20 @@ mod tests {
     }
 
     #[test]
+    fn the_index_records_how_many_entries_could_not_be_read_and_marks_a_file_whose_lines_were_not_counted() {
+        let big = RepoFile { path: "big.sql".into(), bytes: 9_000_000, lines: None, binary: false };
+
+        let text = index_text(&[big], 3, &[]);
+
+        let parsed: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(parsed["unreadable_skipped"], 3);
+        assert_eq!(parsed["entries"][0], json!({"path": "big.sql", "bytes": 9_000_000, "lines_unknown": true}));
+    }
+
+    #[test]
     fn with_scope_paths_each_file_says_whether_it_is_inside_them() {
         let scope = ["apps/api".to_string()];
-        let text = index_text(&[file("apps/api/a.ts", Some(1)), file("apps/api-old/b.ts", Some(1)), file("README.md", Some(1))], &scope);
+        let text = index_text(&[file("apps/api/a.ts", Some(1)), file("apps/api-old/b.ts", Some(1)), file("README.md", Some(1))], 0, &scope);
 
         let marks: Vec<_> = entries(&text).iter().map(|entry| entry["in_scope"].as_bool().unwrap()).collect();
         assert_eq!(marks, [true, false, false]);
@@ -107,7 +125,7 @@ mod tests {
         files.extend((0..1000).map(|n| file(&format!("src/b/f{n}.ts"), Some(3))));
         files.push(file("top.md", Some(5)));
 
-        let text = index_text(&files, &["src/a".to_string()]);
+        let text = index_text(&files, 0, &["src/a".to_string()]);
 
         assert_eq!(
             entries(&text),
