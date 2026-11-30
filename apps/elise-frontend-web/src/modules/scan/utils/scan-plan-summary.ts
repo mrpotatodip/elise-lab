@@ -15,5 +15,5 @@ export function scanPlanSummary(input: CreateScanInput, runnerName?: string, arc
   const source = archiveLabel ? ` (zip ${archiveLabel})` : input.ref ? ` (branch ${input.ref})` : "";
   const scopeSentence = scanScopeSentence(input.scopePaths);
   const scope = scopeSentence === null ? "" : ` ${scopeSentence}`;
-  return `You're about to run a ${profile} audit of ${owner ? `${owner}/${name}` : name}${source} with ${model}.${where}${scope} You'll land on the report page, where progress updates on its own.`;
+  return `You're about to run a ${profile} audit of ${owner ? `${owner}/${name}` : name}${source} with ${model}.${where}${scope}`;
 }

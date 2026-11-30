@@ -518,9 +518,11 @@ export function ScanNewForm({
                       message={spendLimit.problem ?? undefined}
                       className="text-sm leading-relaxed"
                     />
-                    <p id="spend-limit-help" className={HELP_CLASS}>
-                      $1 to ${RUNNER_SPEND_LIMIT_MAX_USD} of your Claude.
-                    </p>
+                    {spendLimit.problem === null && (
+                      <p id="spend-limit-help" className={HELP_CLASS}>
+                        $1 to ${RUNNER_SPEND_LIMIT_MAX_USD} of your Claude.
+                      </p>
+                    )}
                   </div>
                   <div className="grid gap-1.5 sm:col-span-2">
                     <Label htmlFor="scope-paths" className="text-xs text-muted-foreground">
@@ -559,11 +561,13 @@ export function ScanNewForm({
             </Collapsible>
           </div>
         )}
-        <div className="border-t pt-4">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            <RunnerGitLoginHint />
-          </p>
-        </div>
+        {isGitSourceProvider(provider) && (selected !== null || provider.Help === null) && (
+          <div className="border-t pt-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              <RunnerGitLoginHint />
+            </p>
+          </div>
+        )}
       </DialogBody>
 
       <DialogFooter className="grid justify-stretch gap-3">
