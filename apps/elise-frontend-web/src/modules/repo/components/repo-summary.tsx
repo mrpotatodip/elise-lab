@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "#/components/ui/badge";
 import { Card } from "#/components/ui/card";
-import { realRepos } from "#/lib/real-repos";
 import { ScanSeverityDots, scanPlural } from "#/modules/scan";
 import type { Repo } from "../schemas";
 import { repoName, repoTotals } from "../utils";
@@ -20,8 +19,7 @@ function Column({ label, footer, children }: ColumnProps) {
   );
 }
 
-export function RepoSummary({ repos: listed }: { repos: readonly Repo[] }) {
-  const repos = realRepos(listed);
+export function RepoSummary({ repos }: { repos: readonly Repo[] }) {
   const totals = repoTotals(repos);
   const scans = repos.reduce((sum, repo) => sum + repo.scans, 0);
   const notRated = totals.total - Object.values(totals.severity).reduce((sum, count) => sum + count, 0);

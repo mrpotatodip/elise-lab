@@ -9,7 +9,6 @@ import { DataTable } from "#/components/ui/data-table";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Progress } from "#/components/ui/progress";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
-import { realRepos } from "#/lib/real-repos";
 import { rankRepos, repoListName, reposQuery, repoTotals, RepoOpenFindings, type Repo } from "#/modules/repo";
 import { ScanSeverityDots, ScanStatusBadge, ScanTime } from "#/modules/scan";
 import { ShellPageHeader } from "#/modules/shell";
@@ -198,7 +197,7 @@ function SummaryTable({ repos }: { repos: readonly Repo[] }) {
 
 export function SummaryPage() {
   const { data } = useSuspenseQuery(reposQuery());
-  const ranked = rankRepos(realRepos(data.repos));
+  const ranked = rankRepos(data.repos);
 
   return (
     <>

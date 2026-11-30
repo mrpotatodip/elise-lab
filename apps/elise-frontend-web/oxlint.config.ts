@@ -120,7 +120,6 @@ export default defineConfig({
       "The usage module sits below the screens that show it.",
     ),
     forbidModules("src/modules/finding/**", ["repo", "summary"], "The finding module sits below repo."),
-    forbidModules("src/modules/demo/**", ["repo", "summary", "getting-started"], "The demo module sits below repo."),
     {
       files: EFFECT_FILES,
       rules: { "anti-slop/no-use-effect": "off" },

@@ -1,10 +1,9 @@
 import { Suspense } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
-import { GettingStartedAfterDemo } from "#/modules/getting-started";
 import { RepoDetail, RepoDetailSkeleton, repoName, repoQuery } from "#/modules/repo";
 
-const SearchSchema = z.object({ branch: z.string().min(1).optional(), replay: z.boolean().optional() }).catch({});
+const SearchSchema = z.object({ branch: z.string().min(1).optional() }).catch({});
 
 // -----
 // With no default recorded (every scan named its branch), open the branch that
@@ -22,7 +21,7 @@ const newestScanned = <B extends { latestScanAt: string | null }>(branches: read
 // -----
 export const Route = createFileRoute("/_app/repos/$repoId")({
   validateSearch: SearchSchema,
-  loaderDeps: ({ search }) => ({ branch: search.branch, replay: search.replay }),
+  loaderDeps: ({ search }) => ({ branch: search.branch }),
   loader: async ({ context, params, deps }) => {
     const repo = await context.queryClient.query({ ...repoQuery(params.repoId), staleTime: "static" });
     const target =
@@ -33,7 +32,6 @@ export const Route = createFileRoute("/_app/repos/$repoId")({
       throw redirect({
         to: "/repos/$repoId/branches/$branchId",
         params: { repoId: params.repoId, branchId: target.id },
-        search: { replay: deps.replay },
         replace: true,
       });
     return { name: repoName(repo.url) };
@@ -46,7 +44,7 @@ function RepoPage() {
   const { repoId } = Route.useParams();
   return (
     <Suspense fallback={<RepoDetailSkeleton />}>
-      <RepoDetail repoId={repoId} afterReplay={<GettingStartedAfterDemo />} />
+      <RepoDetail repoId={repoId} />
     </Suspense>
   );
 }

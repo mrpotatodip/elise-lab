@@ -116,7 +116,6 @@ export const findReasonCheckInputEffect = (
           description: scanFindings.impact,
           severity: scanFindings.severity,
           evidence: scanFindings.evidence,
-          isDemo: scanRepos.isDemo,
         })
         .from(scanFindings)
         .innerJoin(scans, eq(scans.id, scanFindings.scanId))
@@ -132,15 +131,13 @@ export const findReasonCheckInputEffect = (
         .orderBy(desc(scanFindings.createdAt))
         .limit(1);
       if (!row) return { enabled: true, finding: null };
-      const { isDemo, ...found } = row;
-      if (isDemo) return { enabled: false, finding: null };
       return {
         enabled: true,
         finding: {
-          ...found,
-          title: await unsealer.text(found.title),
-          description: await unsealer.textOrNull(found.description),
-          evidence: await unsealer.textOrNull(found.evidence),
+          ...row,
+          title: await unsealer.text(row.title),
+          description: await unsealer.textOrNull(row.description),
+          evidence: await unsealer.textOrNull(row.evidence),
         },
       };
     },

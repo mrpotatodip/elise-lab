@@ -13,7 +13,6 @@ import { requireTwoFactor } from "#/lib/require-two-factor";
 import archivesRoutes, { runUploadRetention } from "#/modules/archives";
 import authRoutes from "#/modules/auth";
 import cliAccessRoutes from "#/modules/cli-access";
-import demoRoutes from "#/modules/demo";
 import filesRoutes from "#/modules/files";
 import findingCommentsRoutes from "#/modules/finding-comments";
 import findingsRoutes from "#/modules/findings";
@@ -126,7 +125,6 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
     .route("/team", teamRoutes)
     .route("/groups", groupsRoutes)
     .route("/projects", projectsRoutes)
-    .route("/repos", demoRoutes)
     .route("/repos", moveRepoProjectAPI)
     .route("/repos", reposRoutes)
     .route("/repos", verdictRoutes)

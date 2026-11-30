@@ -102,14 +102,8 @@ function ScanFindingDecisionLink({ repoId }: { repoId: string | undefined }) {
 
 type ScanFindingsTableProps = { scanId: string; repoId?: string; repoLabel?: string; commit?: string; live?: boolean };
 
-export function ScanFindingsTable({ scanId, ...props }: ScanFindingsTableProps) {
-  const { data } = useSuspenseQuery(scanFindingsQuery(scanId, props.live));
-  return <ScanFindingsRows findings={data} {...props} />;
-}
-
-type ScanFindingsRowsProps = Omit<ScanFindingsTableProps, "scanId"> & { findings: Finding[] };
-
-export function ScanFindingsRows({ findings: data, repoId, repoLabel, commit, live = false }: ScanFindingsRowsProps) {
+export function ScanFindingsTable({ scanId, repoId, repoLabel, commit, live = false }: ScanFindingsTableProps) {
+  const { data } = useSuspenseQuery(scanFindingsQuery(scanId, live));
   const [selected, setSelected] = useState<number | undefined>();
   const sorted = data.toSorted((a, b) => (RANK.get(a.severity) ?? 0) - (RANK.get(b.severity) ?? 0));
   const rows = sorted.map((finding, index) => ({

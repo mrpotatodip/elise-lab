@@ -2,8 +2,6 @@ import { Effect } from "effect";
 import { Conflict, Invalid, NotFound, type DbError, type ExternalError, type RateLimited } from "#/lib/effect-query";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { ScanOptionsSchema } from "#/schemas";
-import { DEMO_NOT_SCANNABLE } from "#/modules/demo/constants";
-import { isDemoRepoAddress } from "#/modules/demo/utils";
 import { resumeSourceEffect } from "#/modules/scan-ledger";
 import { unsealerEffect } from "#/modules/sealed-data";
 import { JOB_OPTIONS_UNREADABLE, RESUME_RUNNER_GONE_MESSAGE } from "#/modules/scans/constants";
@@ -26,8 +24,6 @@ export const submitResumeSvc = (
       const unsealer = yield* unsealerEffect(db, env.DATA_MASTER_KEY, accountId);
       const source = yield* resumeSourceEffect(db, accountId, scanId, unsealer);
       if (source === null) return yield* new NotFound({ message: "Scan not found" });
-      if (isDemoRepoAddress(source.repoUrl, source.provider))
-        return yield* new Invalid({ message: DEMO_NOT_SCANNABLE });
       const refusal = resumeRefusalOf(source);
       if (refusal?.kind === "conflict") return yield* new Conflict({ message: refusal.message });
       if (refusal) return yield* new Invalid({ message: refusal.message });
