@@ -94,9 +94,6 @@ export function ScanNewSearch({ provider, picks, onPick, hint }: ScanNewSearchPr
                   <span className="truncate text-sm font-medium">{row.fromLink ? `Scan ${row.label}` : row.label}</span>
                   <span className="truncate text-xs text-muted-foreground">{row.note}</span>
                 </span>
-                {knowsPrivacy && (
-                  <span className="text-xs text-muted-foreground">{row.isPrivate ? "Private" : "Public"}</span>
-                )}
               </button>
             </div>
           );
