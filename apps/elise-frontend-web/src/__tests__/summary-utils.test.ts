@@ -5,7 +5,6 @@ import {
   findingWhere,
   needsPersonLabel,
   repoSubtitle,
-  scanDayLabel,
   summaryStanding,
 } from "#/modules/summary/utils/summary-status";
 
@@ -33,29 +32,15 @@ describe("findingPath", () => {
   });
 });
 
-describe("scanDayLabel", () => {
-  it.each([
-    ["2026-11-11T23:30:00.000Z", "Nov 11, 2026"],
-    ["not a date", "not a date"],
-  ])("writes %s as %s", (iso, expected) => {
-    expect(scanDayLabel(iso)).toBe(expected);
-  });
-});
-
 describe("repoSubtitle", () => {
   it.each([
-    [
-      "a branch and a scan",
-      { defaultBranch: "main", scans: 3, lastScanAt: "2026-11-11T10:00:00Z" },
-      "Branch main. Latest scan Nov 11, 2026.",
-    ],
-    ["a branch and no scan time", { defaultBranch: "main", scans: 3, lastScanAt: null }, "Branch main"],
+    ["a branch", { defaultBranch: "main", scans: 3 }, "Branch main."],
     [
       "scans but no tracked branch",
-      { defaultBranch: null, scans: 2, lastScanAt: "2026-11-11T10:00:00Z" },
-      "Latest scan Nov 11, 2026. A scan ran, but no branch is tracked yet, so no findings are listed. Ask a developer to add a branch to track.",
+      { defaultBranch: null, scans: 2 },
+      "A scan ran, but no branch is tracked yet, so no findings are listed. Ask a developer to add a branch to track.",
     ],
-    ["no scan at all", { defaultBranch: null, scans: 0, lastScanAt: null }, "Not scanned yet."],
+    ["no scan at all", { defaultBranch: null, scans: 0 }, "Not scanned yet."],
   ])("for %s says %j", (_name, repo, expected) => {
     expect(repoSubtitle(repo)).toBe(expected);
   });

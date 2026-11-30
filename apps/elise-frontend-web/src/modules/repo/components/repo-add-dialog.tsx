@@ -22,7 +22,7 @@ import { Label } from "#/components/ui/label";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { moveRepoToProject, projectKeys, projectsQuery, useCanManageProjects } from "#/modules/project";
-import { RUNNER_GIT_LOGIN_HINT } from "#/modules/runner";
+import { RunnerGitLoginHint } from "#/modules/runner";
 import { scanKeys } from "#/modules/scan";
 import { addRepo } from "../api";
 import { repoKeys } from "../hooks";
@@ -109,7 +109,7 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
               <FieldError id="add-repo-url" message={fieldMessage(field)} />
               <p id="add-repo-help" className="text-xs text-muted-foreground">
                 Paste the link to a GitHub repository. Adding it does not scan it, and nothing is checked on GitHub.{" "}
-                {RUNNER_GIT_LOGIN_HINT}
+                <RunnerGitLoginHint />
               </p>
             </div>
           )}

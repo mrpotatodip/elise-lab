@@ -12,7 +12,7 @@ import { writeProblem } from "#/lib/engine-timeout";
 import { createTeamInvite, resetMemberTwoFactor, revokeTeamInvite } from "../api";
 import { groupsQuery, teamKeys, teamQuery } from "../hooks";
 import type { CreateInviteInput } from "../schemas";
-import { canResetTwoFactor, teamRoleLabel } from "../utils";
+import { canResetTwoFactor, isAdminRole, teamRoleLabel } from "../utils";
 import { TeamConfirmDialog } from "./team-confirm-dialog";
 
 const DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -28,6 +28,7 @@ type PersonRow = {
   expiresAt: string;
   emailStatus: InviteEmailStatusValue | undefined;
   twoFactorEnabled: boolean | undefined;
+  twoFactorDue: boolean;
   canReset: boolean;
   busy: boolean;
   resend: () => void;
@@ -97,7 +98,14 @@ const columns = column.columns([
       const person = row.original;
       if (person.kind === "invite" || person.twoFactorEnabled === undefined)
         return <span className="text-muted-foreground">-</span>;
-      return person.twoFactorEnabled ? <Badge variant="secondary">On</Badge> : <Badge variant="outline">Off</Badge>;
+      if (person.twoFactorEnabled) return <Badge variant="secondary">On</Badge>;
+      if (!person.twoFactorDue) return <Badge variant="outline">Off</Badge>;
+      return (
+        <span className="grid justify-items-start gap-1">
+          <Badge variant="warning">Not set up</Badge>
+          <span className="text-xs text-muted-foreground">Admins must set it up before they can go on.</span>
+        </span>
+      );
     },
   }),
   column.display({
@@ -192,6 +200,7 @@ export function TeamMembersCard({ email }: { email: string }) {
       expiresAt: "",
       emailStatus: undefined,
       twoFactorEnabled: member.twoFactorEnabled,
+      twoFactorDue: isAdminRole(member.role),
       canReset:
         mayReset &&
         member.twoFactorEnabled !== false &&
@@ -214,6 +223,7 @@ export function TeamMembersCard({ email }: { email: string }) {
       expiresAt: invite.expiresAt,
       emailStatus: invite.emailStatus,
       twoFactorEnabled: undefined,
+      twoFactorDue: false,
       canReset: false,
       resetTwoFactor: async () => undefined,
       busy: resend.isPending || revoke.isPending,

@@ -49,8 +49,7 @@ const FAILURE_CAUSES = {
   },
   plan_usage_limit: {
     title: "Your Claude plan is out of usage.",
-    advice:
-      "The details show when it resets. Start the scan again after that. Spend from the phases that already ran is not refunded.",
+    advice: "The details show when it resets. Start the scan again after that.",
   },
   ref_not_found: {
     title: "That branch, tag or commit was not found in the repository.",

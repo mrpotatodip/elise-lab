@@ -7,6 +7,7 @@ import { Badge } from "#/components/ui/badge";
 import { Button, buttonVariants } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
+import { hydratedTimeZone, useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
 import { runnerShownState, runnersQuery, runnerWhen } from "#/modules/runner";
 import { ShellPageHeader } from "#/modules/shell";
@@ -180,6 +181,7 @@ function Column({ label, aside, footer, children }: ColumnProps) {
 
 export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
   const queryClient = useQueryClient();
+  const zone = hydratedTimeZone(useHydrated());
   const [switching, setSwitching] = useState<(PlanSwitchTarget & { baseline: number }) | null>(null);
   const boughtLifetime = useCheckoutWasLifetime();
   const { data } = useSuspenseQuery({
@@ -385,7 +387,9 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
                       <span className="grid min-w-0 gap-0.5">
                         <span className="truncate text-sm font-medium">{runner.name}</span>
                         <span className="text-xs text-muted-foreground">
-                          {runner.lastSeenAt === null ? "Not seen yet." : `Last seen ${runnerWhen(runner.lastSeenAt)}.`}
+                          {runner.lastSeenAt === null
+                            ? "Not seen yet."
+                            : `Last seen ${runnerWhen(runner.lastSeenAt, zone)}.`}
                         </span>
                       </span>
                       <Badge variant={isRunning ? "success" : "neutral"}>{isRunning ? "Running" : "Not running"}</Badge>

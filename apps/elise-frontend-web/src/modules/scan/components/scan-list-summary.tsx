@@ -29,7 +29,7 @@ function Count({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function ScanListSummary({ scans }: { scans: readonly ScanStatus[] }) {
+export function ScanListSummary({ scans, more = false }: { scans: readonly ScanStatus[]; more?: boolean }) {
   const succeeded = scans.filter((scan) => scan.status === "succeeded").length;
   const failed = scans.filter((scan) => scan.status === "failed").length;
   const stopped = scans.filter((scan) => scan.status === "stopped").length;
@@ -44,6 +44,7 @@ export function ScanListSummary({ scans }: { scans: readonly ScanStatus[] }) {
         <Column label="Scans" footer={<ScanNewDialog label="New scan" size="sm" variant="outline" />}>
           <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
             {scans.length}
+            {more && "+"}
             <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">
               {scans.length === 1 ? "scan" : "scans"}
             </span>
@@ -74,6 +75,7 @@ export function ScanListSummary({ scans }: { scans: readonly ScanStatus[] }) {
             {finished === 0
               ? "No scan has finished yet."
               : `${percent}% of the ${scanPlural(finished, "scan", "scans")} that finished succeeded. A stopped scan is not counted.`}
+            {more && ` These counts cover the newest ${scans.length} scans. Load more to count older ones.`}
           </p>
         </Column>
 

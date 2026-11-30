@@ -265,9 +265,14 @@ export function ComparePlans({ data, offers, from, canManage, switching, onSwitc
                       <SubscribeButton
                         offer={offer}
                         interval={shown}
-                        primary={offer.key === firstSubscribable}
+                        primary={offer.key === firstSubscribable && !(current && data.source === "grant")}
                         blocked={blocked !== null}
                       />
+                    )}
+                    {action === "subscribe" && current && data.source === "grant" && blocked === null && (
+                      <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+                        You already have this plan at no charge. Subscribing starts billing.
+                      </p>
                     )}
                     {blocked !== null && (
                       <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">{blocked}</p>

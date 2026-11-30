@@ -17,6 +17,7 @@ import {
   scanBytes,
   scanCost,
   scanFailure,
+  scanPartialNote,
   scanPlural,
   scanProfileNote,
   scanRepoName,
@@ -72,8 +73,12 @@ function ScanStatusNotice({ scan }: { scan: ScanStatus }) {
         <OctagonX />
         <div className="grid gap-1">
           <AlertDescription className="font-medium">{failure.title}</AlertDescription>
-          <AlertDescription>
-            {scan.usage && scan.usage.costUsd > 0 ? `It used ${scanCost(scan.usage.costUsd)} before stopping. ` : ""}
+          <AlertDescription className="max-w-copy">
+            {scan.usage && scan.usage.costUsd > 0
+              ? scan.runner
+                ? `Before it stopped it used ${scanCost(scan.usage.costUsd)} of your Claude, at list price. Elise billed nothing. `
+                : `It used ${scanCost(scan.usage.costUsd)} before stopping. `
+              : ""}
             {failure.advice}
           </AlertDescription>
           {failure.detail && (
@@ -121,7 +126,8 @@ function ScanStatusNotice({ scan }: { scan: ScanStatus }) {
       </Alert>
     );
   }
-  const note = scan.status === "succeeded" ? scanProfileNote(scan.profile, scan.profileMet) : null;
+  const note =
+    scan.status === "succeeded" ? (scanProfileNote(scan.profile, scan.profileMet) ?? scanPartialNote(scan)) : null;
   const scope = scanScopeNote(scan);
   if (scope) {
     return (
@@ -129,7 +135,7 @@ function ScanStatusNotice({ scan }: { scan: ScanStatus }) {
         <CircleAlert />
         <div className="grid gap-1">
           <AlertDescription className="font-medium">{scope.title}</AlertDescription>
-          <AlertDescription>{scope.detail}</AlertDescription>
+          <AlertDescription className="max-w-copy">{scope.detail}</AlertDescription>
         </div>
       </Alert>
     );
@@ -140,7 +146,7 @@ function ScanStatusNotice({ scan }: { scan: ScanStatus }) {
         <CircleAlert />
         <div className="grid gap-1">
           <AlertDescription className="font-medium">{note.title}</AlertDescription>
-          <AlertDescription>{note.detail}</AlertDescription>
+          <AlertDescription className="max-w-copy">{note.detail}</AlertDescription>
         </div>
       </Alert>
     );

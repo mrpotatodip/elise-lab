@@ -1,6 +1,6 @@
 import { realRepos } from "#/lib/real-repos";
 import type { Repo } from "../schemas";
-import { repoName } from "./repo-name";
+import { repoListName } from "./repo-name";
 
 export type OverviewTone = "danger" | "warning" | "info";
 export type OverviewActionKey = "back" | "serious" | "check" | "stale" | "failed" | "lower" | "unscanned" | "budget";
@@ -28,7 +28,7 @@ const BUDGET_TIGHT = 0.9;
 
 const sharesOf = (repos: readonly Repo[], count: (repo: Repo) => number): OverviewRepoShare[] =>
   repos
-    .map((repo) => ({ id: repo.id, name: repoName(repo.url), count: count(repo) }))
+    .map((repo) => ({ id: repo.id, name: repoListName(repo.url), count: count(repo) }))
     .filter((share) => share.count > 0)
     .toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
@@ -79,6 +79,7 @@ export function overviewActions(listed: readonly Repo[], budget?: OverviewBudget
   const check = sharesOf(repos, (r) => r.open.needsValidation);
   if (check.length > 0 && top(check)) {
     const count = sum(check);
+    const inTop = top(check)?.count ?? 0;
     actions.push({
       key: "check",
       tone: "warning",
@@ -87,7 +88,7 @@ export function overviewActions(listed: readonly Repo[], budget?: OverviewBudget
         "The scan thinks these are real but could not prove it. Someone reads the evidence, then confirms or dismisses each one.",
       who: "a reviewer",
       where: whereOf(check),
-      primary: `Review ${plural(count, "finding", "findings")} in ${short(top(check)?.name ?? "")}`,
+      primary: `Review ${plural(inTop, "finding", "findings")} in ${short(top(check)?.name ?? "")}`,
       repoId: top(check)?.id ?? null,
       repos: check,
     });

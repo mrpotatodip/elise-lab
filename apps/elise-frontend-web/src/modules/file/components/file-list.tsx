@@ -67,7 +67,7 @@ const columns = column.columns([
     header: "Branch",
     meta: {
       head: "hidden whitespace-nowrap md:table-cell",
-      cell: "hidden min-w-48 break-words text-muted-foreground md:table-cell",
+      cell: "hidden min-w-24 break-words text-muted-foreground md:table-cell",
     },
     cell: ({ row }) => row.original.branch ?? "Default branch",
   }),
@@ -124,6 +124,9 @@ function FileListView({ filters, onChange }: FileListViewProps) {
   const firstKeys = new Set(data.files.map(rowKey));
   const files = [...data.files, ...older.filter((file) => !firstKeys.has(rowKey(file)))];
   const table = useTable({ features: dataTableFeatures, columns, data: files, getRowId: rowKey });
+  const counted = data.counts
+    ?.filter((entry) => filters.name === undefined || entry.name === filters.name)
+    .reduce((sum, entry) => sum + entry.count, 0);
 
   return (
     <>
@@ -138,8 +141,8 @@ function FileListView({ filters, onChange }: FileListViewProps) {
           </div>
           <ShellListCount
             shown={files.length}
-            total={files.length}
-            more={Boolean(nextCursor)}
+            total={Math.max(counted ?? 0, files.length)}
+            more={counted === undefined && Boolean(nextCursor)}
             noun="file"
             plural="files"
           />

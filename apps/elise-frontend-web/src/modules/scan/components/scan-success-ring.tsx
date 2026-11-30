@@ -8,16 +8,21 @@ type ScanSuccessRingProps = {
   succeeded: number;
   failed: number;
   rate: number | null;
+  newest?: number;
 };
 
-export function ScanSuccessRing({ succeeded, failed, rate }: ScanSuccessRingProps) {
+export function ScanSuccessRing({ succeeded, failed, rate, newest }: ScanSuccessRingProps) {
   const filled = rate === null ? 0 : (rate / 100) * CIRCUMFERENCE;
 
   return (
     <Card className="flex flex-col">
       <CardHeader>
         <CardTitle>Success rate</CardTitle>
-        <p className="text-sm leading-relaxed text-muted-foreground">Finished scans that completed.</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {newest === undefined
+            ? "Finished scans that completed."
+            : `Finished scans that completed, among the newest ${newest}.`}
+        </p>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col items-center justify-center gap-5">
         <div className="relative size-40">

@@ -1,5 +1,6 @@
 export * from "./repo-name";
 export * from "./repo-attention";
+export * from "./repo-branch-history";
 export * from "./repo-sections";
 export * from "./repo-empty-copy";
 export * from "./repo-untracked-copy";

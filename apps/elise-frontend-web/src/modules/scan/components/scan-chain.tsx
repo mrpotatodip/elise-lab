@@ -3,7 +3,7 @@ import { cn } from "#/lib/utils";
 import type { ScanStatus } from "../schemas";
 
 const LINK =
-  "rounded-sm font-mono underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex min-h-6 items-center rounded-sm font-mono underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function ScanChain({
   scan,

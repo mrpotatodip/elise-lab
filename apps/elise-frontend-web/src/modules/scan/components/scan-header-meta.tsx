@@ -189,7 +189,7 @@ function ScanStatusLine({ scan }: { scan: ScanStatus }) {
             href={`${githubUrl(scan.repo)}/commit/${scan.commitSha}`}
             target="_blank"
             rel="noreferrer"
-            className="rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-6 items-center rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {commit}
             <span className="sr-only"> (opens on {repoSiteName(scan.repo)})</span>

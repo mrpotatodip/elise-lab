@@ -84,7 +84,7 @@ export function RunnerAddDialog() {
               <p className="text-sm">
                 On <span className="font-medium">{created.name}</span>, run{" "}
                 <span className="font-mono">elise pair</span> followed by this code. It works once and expires at{" "}
-                {runnerWhen(created.expiresAt)}.
+                {runnerWhen(created.expiresAt, undefined)}.
               </p>
               <Label htmlFor="runner-code">Pairing code</Label>
               <Input

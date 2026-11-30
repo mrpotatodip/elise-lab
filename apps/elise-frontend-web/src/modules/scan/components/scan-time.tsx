@@ -7,7 +7,7 @@ export function ScanTime({ value, utc = false }: { value: string | null | undefi
   const hydrated = useHydrated();
   if (!value) return <span className="text-muted-foreground">-</span>;
   return (
-    <time dateTime={value} className="tabular-nums text-muted-foreground">
+    <time dateTime={value} className="whitespace-nowrap tabular-nums text-muted-foreground">
       {format(utc ? "UTC" : hydratedTimeZone(hydrated)).format(new Date(value))}
     </time>
   );

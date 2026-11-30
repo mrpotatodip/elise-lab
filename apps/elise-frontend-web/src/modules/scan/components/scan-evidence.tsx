@@ -1,9 +1,9 @@
 import { highlightCode, highlightThemeCss } from "#/lib/highlight";
 import { cn } from "#/lib/utils";
+import { EVIDENCE_FILE_REFERENCE } from "../utils/scan-evidence-files";
 
 type Piece = { kind: "text" | "code"; value: string };
 
-const FILE_REFERENCE = /([\w@./-]+\.(?:tsx?|jsx?|json|sql|ya?ml|toml|md|env|cjs|mjs)(?::\d+)?)/g;
 const LONG_SNIPPET = 60;
 
 const parseEvidence = (text: string): Piece[] =>
@@ -36,7 +36,7 @@ function Code({ code }: { code: string }) {
 }
 
 function Prose({ text }: { text: string }) {
-  return text.split(FILE_REFERENCE).map((part, index) =>
+  return text.split(EVIDENCE_FILE_REFERENCE).map((part, index) =>
     index % 2 === 1 ? (
       <code
         key={`${index}-${part}`}

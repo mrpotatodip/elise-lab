@@ -134,7 +134,12 @@ export function ScanOverview({ brief }: ScanOverviewProps) {
             )}
           </CardContent>
         </Card>
-        <ScanSuccessRing succeeded={overview.byState.succeeded} failed={overview.byState.failed} rate={rate} />
+        <ScanSuccessRing
+          succeeded={overview.byState.succeeded}
+          failed={overview.byState.failed}
+          rate={rate}
+          newest={overview.hasMore ? overview.total : undefined}
+        />
       </div>
 
       <ScanActivityChart days={activity} />

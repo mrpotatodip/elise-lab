@@ -19,7 +19,8 @@ import { fieldAria, fieldMessage, fieldMessageAria } from "#/lib/form-field";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditQuery } from "#/modules/credit";
 import { planKeys, PlanTrialNotice } from "#/modules/plan";
-import { RUNNER_GIT_LOGIN_HINT, runnersQuery } from "#/modules/runner";
+import { useNow } from "#/lib/use-now";
+import { RunnerGitLoginHint, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
   SCAN_DEFAULT_BRANCH,
   SCAN_EFFORT_OPTIONS,
@@ -49,7 +50,6 @@ import {
   scanRepoPicks,
   SCAN_SCOPE_PATHS_LIMIT,
   scanScopePathsOf,
-  scanScopeSentence,
   scanSpendLimitOf,
   scanSpendLimitTextAfterProfileChange,
   scanStartProblem,
@@ -210,12 +210,16 @@ export function ScanNewForm({
     (branches.kind === "typed" || branches.isError || branchPick === SCAN_OTHER_BRANCH);
   // -----
   // Every Scan runs on one of the account's connected Runners: the person's own
-  // computer, on their own Claude and their own git login. It takes the first
-  // connected one until the person picks another, and starts nothing without one.
+  // computer, on their own Claude and their own git login. It takes the one seen
+  // most recently until the person picks another, and starts nothing without one.
   // -----
   const { data: runners } = useQuery({ ...runnersQuery(), retry: retryRead });
-  const connectedRunners = (runners ?? []).filter((item) => item.state === "connected");
+  const connectedRunners = (runners ?? [])
+    .filter((item) => item.state === "connected")
+    .toSorted((a, b) => (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? ""));
   const runner = connectedRunners.find((item) => item.id === values.runnerId) ?? connectedRunners[0];
+  const now = useNow();
+  const runnerAway = runner !== undefined && runnerShownState(runner, now) !== "connected";
   const showRunner = connectedRunners.length > 1;
   const noRunner = runners !== undefined && runner === undefined;
   const ref = !hasBranches
@@ -278,7 +282,6 @@ export function ScanNewForm({
     },
   });
 
-  const scopeSentence = scanScopeSentence(scope.paths);
   const summary = scanPlanSummary(plan, runner?.name, selected?.archive?.label);
   const chips = [
     runner?.name ?? "No Runner connected",
@@ -408,7 +411,7 @@ export function ScanNewForm({
 
             <div className="grid gap-1.5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-sm font-medium">Coverage</span>
+                <span className="text-sm font-medium">How much should it cover?</span>
                 <Segmented
                   label="How much of the codebase should the audit cover?"
                   value={values.profile}
@@ -549,18 +552,27 @@ export function ScanNewForm({
             </Collapsible>
           </div>
         )}
-        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">{RUNNER_GIT_LOGIN_HINT}</p>
+        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+          <RunnerGitLoginHint />
+        </p>
       </DialogBody>
 
       <DialogFooter className="grid justify-stretch gap-3">
-        <p className="sr-only" aria-live="polite">
-          {summary ?? (selected === null ? "Choose a repository and we'll summarise what is about to run." : "")}
+        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground" aria-live="polite">
+          {runner === undefined
+            ? "Connect a Runner to start an audit."
+            : (summary ?? "Choose a repository and we'll summarise what is about to run.")}
         </p>
-        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-          {runner !== undefined
-            ? `This audit runs on ${runner.name}'s own Claude, so the Elise Runner must be running there with Claude Code signed in. Elise charges nothing per audit.${scopeSentence === null ? "" : ` ${scopeSentence}`}`
-            : "Connect a Runner to start an audit."}
-        </p>
+        {runner !== undefined &&
+          (runnerAway ? (
+            <p className="max-w-copy text-sm leading-relaxed text-status-warning">
+              {runner.name} is not running, so the audit waits until you open the Elise Runner there.
+            </p>
+          ) : (
+            <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+              Keep the Elise Runner open there with Claude Code signed in. Elise charges nothing per audit.
+            </p>
+          ))}
         <div className="flex items-center justify-end gap-3">
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
           <Button
