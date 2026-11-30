@@ -4,6 +4,7 @@ export * from "./scan-branch-scans";
 export * from "./scan-comparison";
 export * from "./scan-create-body";
 export * from "./scan-finding-prompt";
+export * from "./scan-fix-copied";
 export * from "./scan-plan-summary";
 export * from "./scan-profile-note";
 export * from "./scan-repo-name";

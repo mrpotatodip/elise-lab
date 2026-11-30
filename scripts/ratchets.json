@@ -228,7 +228,7 @@
     "apps/elise-frontend-web/src/modules/scan/utils/scan-archive-note.ts": 1,
     "apps/elise-frontend-web/src/modules/scan/utils/scan-branch-scans.ts": 1,
     "apps/elise-frontend-web/src/modules/scan/utils/scan-create-body.ts": 2,
-    "apps/elise-frontend-web/src/modules/scan/utils/scan-finding-prompt.ts": 2,
+    "apps/elise-frontend-web/src/modules/scan/utils/scan-finding-prompt.ts": 1,
     "apps/elise-frontend-web/src/modules/scan/utils/scan-format.ts": 2,
     "apps/elise-frontend-web/src/modules/scan/utils/scan-known-repos.ts": 3,
     "apps/elise-frontend-web/src/modules/scan/utils/scan-repo-name.ts": 1,

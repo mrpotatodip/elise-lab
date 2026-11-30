@@ -55,6 +55,7 @@ export function ScanFindingDetail({ finding, layout = "table" }: ScanFindingDeta
   const { detail } = finding;
   if (!detail) return null;
   const state = SCAN_FINDING_STATE_COPY[finding.state];
+  const prompt = scanFindingPrompt(finding);
 
   if (layout === "sheet") {
     return (
@@ -70,7 +71,7 @@ export function ScanFindingDetail({ finding, layout = "table" }: ScanFindingDeta
             <SheetSection title="Suggested fix" tone="success">
               {detail.fix}
             </SheetSection>
-            <ScanFindingCopy text={scanFindingPrompt(finding)} />
+            {prompt && <ScanFindingCopy text={prompt} />}
           </div>
         )}
         {finding.state === "needs_validation" ? (

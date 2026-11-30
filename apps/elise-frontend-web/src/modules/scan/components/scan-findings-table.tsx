@@ -11,7 +11,7 @@ import { cn } from "#/lib/utils";
 import { SCAN_FINDING_STATE_COPY } from "../constants";
 import { scanFindingsQuery } from "../hooks";
 import { SEVERITIES, type Finding } from "../schemas";
-import { scanFindingsPrompt } from "../utils";
+import { scanFindingsPrompt, scanFixCopiedText, scanPlural } from "../utils";
 import { ScanFindingCopy } from "./scan-finding-copy";
 import { ScanFindingLocation } from "./scan-finding-location";
 import { ScanFindingSheet } from "./scan-finding-sheet";
@@ -152,15 +152,16 @@ export function ScanFindingsRows({ findings: data, repoId, repoLabel, commit, li
     );
   }
 
-  const actionable = sorted.filter((f) => f.state !== "rejected");
+  const fix = scanFindingsPrompt(sorted, { repo: repoLabel, commit });
 
   return (
     <>
-      {actionable.length > 0 && !live && (
+      {fix && !live && (
         <div className="flex justify-end border-b px-5 py-3">
           <ScanFindingCopy
-            text={scanFindingsPrompt(sorted, { repo: repoLabel, commit })}
-            label={`Copy ${actionable.length === 1 ? "finding" : `all ${actionable.length} findings`} for coding agent`}
+            text={fix.text}
+            label={`Copy fix prompt (${scanPlural(fix.copied, "finding", "findings")})`}
+            copied={scanFixCopiedText(fix.copied, fix.skipped)}
           />
         </div>
       )}

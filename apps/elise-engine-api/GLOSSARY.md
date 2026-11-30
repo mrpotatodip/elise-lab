@@ -208,6 +208,10 @@ _Avoid_: Oracle (in security, a feature that leaks secrets), second opinion, che
 Plain text a signed-in member wrote about a Finding (`scan_finding_comments`), at most 4,000 characters, kept with its author's Party. It belongs to the Repo and the Finding's fingerprint, so a rescan shows it again. It stays in the database and dashboard, never in the Report, a Scan file or GitHub. Writing one needs the Power `company:findings:comments:create`; the service token cannot.
 _Avoid_: Note (the decision has a note), reply
 
+**Fix prompt**:
+Instructions a person copies to hand to their own coding agent, built from the Findings that still need work, in the words the Scans recorded. It carries no Comment and no decision note. It asks for a change to the code and is not a patch. Copying it records nothing: a Finding stays as it was until a person decides it, since no Scan closes one.
+_Avoid_: Patch prompt, patch, Prompt alone (those are the Phase prompts of a Scan)
+
 **Discussion**:
 The thread of a Finding in the dashboard: its Comments and the decisions people made, oldest first, in a side sheet of its own that the "Discussion" button on each Finding row opens. Reading it needs the Dashboard Power (`GET /findings/comments`), so a Watcher never sees it.
 _Avoid_: Chat, conversation
