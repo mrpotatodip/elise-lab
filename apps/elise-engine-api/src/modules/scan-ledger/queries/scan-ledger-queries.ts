@@ -37,11 +37,6 @@ const ACTIVE_SCAN_CONFLICT = "This repo already has an active scan";
 export const SCAN_ALREADY_ENDED = "This Scan already ended";
 export const SEAL_FAILED_ERROR = "the scan failed and its error could not be stored";
 
-// -----
-// The Runner each of these scans is on, from its job row. A scan
-// has a job row once its Workflow has queued the job, a few seconds
-// after it starts.
-// -----
 const runnersOf = (db: AppDbType, ids: string[]) =>
   Effect.tryPromise({
     try: () =>
@@ -78,14 +73,6 @@ const openStatusText = (
 const runnerOfJob = (job: RunnerJob | undefined) =>
   job?.id != null && job.name !== null ? { id: job.id, name: job.name } : null;
 
-// -----
-// An Account's live scans. Callers count these scans and add up
-// their budget caps, so the rows come back with no files and no
-// finding counts: a queued or running scan has no summary, and two
-// more queries on the path of every new scan would buy nothing.
-// They do carry their Runner, because a scan on a Runner is counted
-// apart from one in our cloud.
-// -----
 export const activeScansEffect = (
   db: AppDbType,
   accountId: string,
@@ -116,10 +103,6 @@ export const activeScansEffect = (
     });
   });
 
-// -----
-// The rows with their files, the Runner a scan ran on and, for a
-// scan whose findings are recorded, the counts of what it found.
-// -----
 const withFiles = (db: AppDbType, found: ScanRow[], unsealer: Unsealer): Effect.Effect<ScanStatus[], DbError> =>
   found.length === 0
     ? Effect.succeed([])
@@ -183,13 +166,6 @@ const withFiles = (db: AppDbType, found: ScanRow[], unsealer: Unsealer): Effect.
         });
       });
 
-// -----
-// The reads a route makes, on any client: the owner
-// connection, or a withTenant transaction that holds them
-// to one Account. A scan id starts with an inverted
-// timestamp, so ascending ids are newest first and an id
-// is a cursor.
-// -----
 export const scanReads = (db: AppDbType, masterKey?: string): ScanReads => ({
   list: (accountId, limit, cursor, filter): Effect.Effect<ScanPage, DbError> =>
     Effect.tryPromise({
@@ -243,13 +219,6 @@ export const scanReads = (db: AppDbType, masterKey?: string): ScanReads => ({
     }).pipe(Effect.map((rows) => rows[0] ?? null)),
 });
 
-// -----
-// What a new scan writes, in order: first close what a scan of
-// this repo that stalled still holds (its credit hold, given back
-// with no charge, and its Runner job, cancelled so a late report
-// is refused), then expire it, then insert. The unique index on
-// active scans refuses a second live scan.
-// -----
 const createStatements = (db: AppDbType, params: ScanParams, repoId: string, nowMs: number) => {
   const stalled = db
     .select({ id: scans.id })
@@ -390,13 +359,6 @@ const endedScanWriteEffect = (
 const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" | "lockActiveScans"> => ({
   ...scanReads(db, masterKey),
 
-  // -----
-  // Insert or find the repo's record. The unique index
-  // on (account, provider, host, canonical) settles a
-  // race between two first scans of the same repo. The row
-  // is locked until the transaction ends, so a remove of the
-  // repo waits for the scan being made.
-  // -----
   ensureRepo: (accountId, url, provider) =>
     Effect.tryPromise({
       try: async () => {
@@ -601,13 +563,6 @@ export const stoppedUsageEffect = (
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-// -----
-// For the Workflow, on the owner connection: one batch is one
-// transaction. It takes no active-Scan lock: on this client each
-// statement is its own transaction, so a lock would be dropped
-// before the count. Only POST /scans and a resume start a Scan,
-// and both use tenantScanRepo.
-// -----
 export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
   lockActiveScans: () => Effect.void,
@@ -618,15 +573,6 @@ export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo =>
     ),
 });
 
-// -----
-// For POST /scans, inside a withTenant transaction. The writes of
-// a new scan run under a savepoint, so a refused insert rolls back
-// alone and the Conflict can still name the running scan.
-//
-// The active-Scan lock lasts until that transaction ends, so the
-// count and the insert of one Account's new Scan never overlap
-// another's.
-// -----
 export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
   lockActiveScans: (accountId) =>

@@ -6,11 +6,6 @@ import { toDbError, type DbError } from "#/lib/effect-query";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import type { ScanRecord } from "#/modules/scan-records/types";
 
-// -----
-// The repo a scan belongs to, the branch it read and the state
-// it is in now, from the scans row made when it was queued. The
-// row stays locked until the caller's transaction ends.
-// -----
 export type ScanRowOf = { repoId: string; status: ScanStateValue; branch: string | null; ref: string | null };
 
 const scanRowQuery = (db: AppDbType, tenantId: string, scanId: string) =>
@@ -84,10 +79,6 @@ export const writeScanRecordEffect = (db: AppTxDbType, record: ScanRecord): Effe
               recordedAt: new Date(),
             },
           });
-      // -----
-      // One transaction (a savepoint inside the record step's own):
-      // the scan and its findings change together or not at all.
-      // -----
       await db.transaction(async (tx) => {
         await upsert(tx);
         await tx.delete(scanFindings).where(eq(scanFindings.scanId, scan.id));

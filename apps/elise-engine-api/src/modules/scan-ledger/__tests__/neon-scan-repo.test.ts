@@ -36,10 +36,6 @@ const paramsFor = (accountId: string, scanId: string): ScanParams => ({
 const PAST_ANY_WINDOW = () => Date.now() + 200 * 60 * 1000;
 const minutesAfterBeat = (minutes: number) => Date.now() + minutes * 60 * 1000;
 
-// -----
-// Queues a scan on its own repo, so a test is not stopped
-// by the one-active-scan-per-repo rule.
-// -----
 const queue = async (repo: ReturnType<typeof neonScanRepo>, params: ScanParams, ref?: string) => {
   const record = await Effect.runPromise(repo.ensureRepo(params.accountId, params.repo));
   await Effect.runPromise(repo.create({ ...params, ref }, record.id, Date.now()));

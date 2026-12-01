@@ -17,9 +17,6 @@ const UNIT_MS = new Map([
   ["minute", 60 * 1000],
 ]);
 
-// -----
-// A unit other than seconds or minutes gives NaN, which no limit passes.
-// -----
 const msOf = (duration: string) => {
   const [count, unit] = duration.split(" ");
   return Number(count) * (UNIT_MS.get(unit.replace(/s$/, "")) ?? Number.NaN);
@@ -30,9 +27,6 @@ type StepConfig = {
   timeout: string;
 };
 
-// -----
-// Every attempt to its timeout, plus the waits between them.
-// -----
 const worstRunMs = ({ retries, timeout }: StepConfig) => {
   const delays = Array.from({ length: retries.limit }, (_unused, attempt) =>
     retries.backoff === "exponential" ? msOf(retries.delay) * 2 ** attempt : msOf(retries.delay),
@@ -56,11 +50,6 @@ describe("the time limits of a scan", () => {
     expect(minutesOf(maxPollsOf("runner-1"))).toBe(90 + 10 + 20);
   });
 
-  // -----
-  // A step that does not poll sends no heartbeat, so even its worst
-  // run (every attempt to its timeout, plus the waits between them)
-  // must end inside the stall window, or a live Scan would stall.
-  // -----
   it.each(Object.entries(SCAN_WORKFLOW_STEPS))(
     "lets the %s step, with its retries, end inside the stall window",
     (_name, config) => {

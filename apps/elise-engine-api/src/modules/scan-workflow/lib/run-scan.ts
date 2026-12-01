@@ -14,11 +14,6 @@ import {
 } from "#/modules/scan-workflow/constants";
 import type { PollResult, ScanRunDeps } from "#/modules/scan-workflow/types";
 
-// -----
-// One scan from queued to a final state. The Workflow class
-// builds the real dependencies and calls this; a test passes
-// fakes and a step that runs each callback inline.
-// -----
 export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: WorkflowStep): Promise<{ ok: true }> => {
   const { sandbox, ledger, reports } = deps;
   const mark = (name: string, patch: ScanPatch) =>
@@ -41,11 +36,6 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
     }
   };
 
-  // -----
-  // Closes the scan's credit once it has ended. A failure here is
-  // logged, never thrown: the scan's own result stands, and its hold
-  // stays on the ledger, where it can be found.
-  // -----
   const settle = async (status: "succeeded" | "failed", spent: ScanUsage | null) => {
     try {
       await step.do(`settle-credit-${status}`, SCAN_WORKFLOW_STEPS.record, async () => {
@@ -87,15 +77,6 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
     }
   };
 
-  // -----
-  // One Phase of a full Scan: start it and wait for it within its own
-  // time slot. The Phases share one pool, the Scan's Budget cap. A Phase
-  // that ended well goes on, even if it reached the cap (a Partial Scan).
-  // A Phase that ended with an error after the meter turned a call away
-  // ran out of money, and the Scan fails with an error that says so: no
-  // later Phase could make a call. Any other failure, and a Phase that
-  // outruns its time slot, fails the Scan.
-  // -----
   const runPhase = async (phase: FullPhase) => {
     await step.do(`launch-${phase}`, SCAN_WORKFLOW_STEPS.launch, async () => {
       await runEffect(ledger.mark(params.accountId, params.scanId, { step: "auditing" }));
@@ -146,11 +127,6 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
   try {
     await mark("status-running", { status: "running", step: "cloning" });
     await step.do("prepare", SCAN_WORKFLOW_STEPS.prepare, async () => {
-      // -----
-      // Read inside the step, so the sealed key is never kept in the
-      // Workflow's saved state, and a key set or removed before a
-      // retry is the one the retry uses.
-      // -----
       const sealed = params.keySource === "account" ? await deps.sealedKeyFor(params.accountId) : null;
       const checkout = await sandbox.prepare(
         params.repo,
@@ -211,11 +187,6 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
       await runEffect(ledger.addFiles(params.accountId, params.scanId, saved));
       return saved.map((file) => file.name);
     });
-    // -----
-    // Record first: the scan stays running, and its repo stays
-    // blocked, until its findings and the History are saved. A
-    // scan whose results cannot be recorded is a failed scan.
-    // -----
     try {
       await recordStep("succeeded", null, usage);
     } catch (cause) {
@@ -230,11 +201,6 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
     return { ok: true };
   } catch (cause) {
     const error = cause instanceof Error ? cause.message : String(cause);
-    // -----
-    // A step that threw after the agent started leaves the meter
-    // unread: read it now, before cleanup destroys it, so the
-    // scan's spend still counts against the month.
-    // -----
     if (usage === null) await readUsage();
     try {
       await mark("status-failed", { status: "failed", error, usage });

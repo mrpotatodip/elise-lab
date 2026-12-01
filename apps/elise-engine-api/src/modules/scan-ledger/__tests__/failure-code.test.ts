@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { failureCodeOf } from "#/modules/scan-ledger";
 
-// -----
-// The error text is what `scan-sandbox` throws: "command exited N: " and the
-// last of git's output. The git lines are copied from a real run with no terminal.
-// -----
 const NOT_FOUND =
   "command exited 128: Cloning into '/workspace/repo'...\nremote: Repository not found.\nfatal: repository 'https://github.com/o/n/' not found";
 
