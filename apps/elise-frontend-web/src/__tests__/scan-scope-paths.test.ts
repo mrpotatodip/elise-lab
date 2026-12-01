@@ -53,11 +53,9 @@ describe("scanScopeSentence", () => {
     } as const;
 
     expect(scanPlanSummary({ ...base, scopePaths: ["src", "lib"] })).toContain(
-      "with Claude Sonnet 5.5. It reads only src and lib, so it is a partial Scan. You'll land",
+      "with Claude Sonnet 5.5. It reads only src and lib, so it is a partial Scan.",
     );
-    expect(scanPlanSummary(base)).toBe(
-      "You're about to run a balanced audit of honojs/hono with Claude Sonnet 5.5. You'll land on the report page, where progress updates on its own.",
-    );
+    expect(scanPlanSummary(base)).toBe("You're about to run a balanced audit of honojs/hono with Claude Sonnet 5.5.");
   });
 });
 

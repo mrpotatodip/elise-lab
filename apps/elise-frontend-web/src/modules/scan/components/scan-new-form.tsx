@@ -75,7 +75,7 @@ type OptionSelectProps<T extends string> = {
   help?: string;
 };
 
-const HELP_CLASS = "max-w-copy text-sm leading-relaxed text-muted-foreground";
+const HELP_CLASS = "text-sm leading-relaxed text-muted-foreground";
 
 function OptionSelect<T extends string>({ id, label, options, value, onPick, help }: OptionSelectProps<T>) {
   return (
@@ -437,6 +437,10 @@ export function ScanNewForm({
 
             <Collapsible open={customizeOpen} onOpenChange={setCustomizeOpen}>
               <CollapsibleTrigger className="group flex min-h-6 w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="mr-auto inline-flex items-center gap-1 font-medium">
+                  Customize
+                  <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 group-hover:text-foreground group-data-[panel-open]:rotate-180" />
+                </span>
                 {chips.map((chip) => (
                   <span
                     key={chip}
@@ -445,13 +449,9 @@ export function ScanNewForm({
                     {chip}
                   </span>
                 ))}
-                <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
-                  Customize
-                  <ChevronDown className="size-3.5 transition-transform duration-200 group-data-[panel-open]:rotate-180" />
-                </span>
               </CollapsibleTrigger>
               <CollapsiblePanel>
-                <div className="grid items-start gap-x-3 gap-y-6 pt-3 sm:grid-cols-2">
+                <div className="mt-3 grid items-start gap-x-3 gap-y-6 border-t pt-4 sm:grid-cols-2">
                   {showRunner && (
                     <div className="grid gap-1.5">
                       <Label htmlFor="run-where" className="text-xs text-muted-foreground">
@@ -482,20 +482,22 @@ export function ScanNewForm({
                       </Select>
                     </div>
                   )}
-                  <OptionSelect
-                    id="model"
-                    label="Model"
-                    options={SCAN_MODEL_OPTIONS}
-                    value={values.model}
-                    onPick={(v) => form.setFieldValue("model", v)}
-                  />
+                  <div className={showRunner ? undefined : "sm:col-span-2"}>
+                    <OptionSelect
+                      id="model"
+                      label="Model"
+                      options={SCAN_MODEL_OPTIONS}
+                      value={values.model}
+                      onPick={(v) => form.setFieldValue("model", v)}
+                    />
+                  </div>
                   <OptionSelect
                     id="effort"
                     label="Effort"
                     options={SCAN_EFFORT_OPTIONS}
                     value={values.effort}
                     onPick={(v) => form.setFieldValue("effort", v)}
-                    help="More effort can find more issues, but takes longer."
+                    help="Higher takes longer."
                   />
                   <div className="grid gap-1.5">
                     <Label htmlFor="spend-limit" className="text-xs text-muted-foreground">
@@ -509,30 +511,34 @@ export function ScanNewForm({
                       value={limitShown}
                       placeholder="Profile default"
                       onChange={(event) => setLimitText(event.target.value)}
-                      {...fieldMessageAria(spendLimit.problem ?? undefined, "spend-limit", "spend-limit-help")}
+                      {...fieldMessageAria(
+                        spendLimit.problem ?? undefined,
+                        "spend-limit",
+                        spendLimit.problem === null ? "spend-limit-help" : undefined,
+                      )}
                     />
                     <FieldError
                       id="spend-limit"
                       message={spendLimit.problem ?? undefined}
                       className="text-sm leading-relaxed"
                     />
-                    <p id="spend-limit-help" className={HELP_CLASS}>
-                      The audit stops at this much of your Claude. It starts at the cap of the Coverage, from $1 to $
-                      {RUNNER_SPEND_LIMIT_MAX_USD}.
-                    </p>
+                    {spendLimit.problem === null && (
+                      <p id="spend-limit-help" className={HELP_CLASS}>
+                        $1 to ${RUNNER_SPEND_LIMIT_MAX_USD} of your Claude.
+                      </p>
+                    )}
                   </div>
                   <div className="grid gap-1.5 sm:col-span-2">
                     <Label htmlFor="scope-paths" className="text-xs text-muted-foreground">
-                      Which folders should we audit? <span className="font-normal">(optional)</span>
+                      Folders <span className="font-normal">(optional)</span>
                     </Label>
                     <Textarea
                       id="scope-paths"
-                      rows={2}
-                      className="min-h-14"
+                      rows={3}
                       autoComplete="off"
                       spellCheck={false}
                       value={scopeText}
-                      placeholder={"One folder for each line, like\napps/api\npackages/db"}
+                      placeholder={"apps/api\npackages/db"}
                       onChange={(event) => setScopeText(event.target.value)}
                       {...fieldMessageAria(scope.problem ?? undefined, "scope-paths", "scope-paths-help")}
                     />
@@ -542,14 +548,14 @@ export function ScanNewForm({
                       className="text-sm leading-relaxed"
                     />
                     <p id="scope-paths-help" className={HELP_CLASS}>
-                      One folder per line, from the root, up to {SCAN_SCOPE_PATHS_LIMIT}. Empty scans everything;
-                      folders make a partial Scan.
+                      One per line, up to {SCAN_SCOPE_PATHS_LIMIT}. Leave empty to scan everything. Folders make a
+                      partial Scan.
                     </p>
                   </div>
                 </div>
               </CollapsiblePanel>
               {!customizeOpen && customizeProblems.length > 0 && (
-                <div role="alert" className="max-w-copy pt-3 text-sm leading-relaxed text-status-danger">
+                <div role="alert" className="pt-3 text-sm leading-relaxed text-status-danger">
                   {customizeProblems.map((problem) => (
                     <p key={problem}>{problem}</p>
                   ))}
@@ -559,25 +565,27 @@ export function ScanNewForm({
             </Collapsible>
           </div>
         )}
-        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-          <RunnerGitLoginHint />
-        </p>
+        {isGitSourceProvider(provider) && (selected !== null || provider.Help === null) && (
+          <div className="border-t pt-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              <RunnerGitLoginHint />
+            </p>
+          </div>
+        )}
       </DialogBody>
 
       <DialogFooter className="grid justify-stretch gap-3">
-        <p className="max-w-copy text-sm leading-relaxed text-muted-foreground" aria-live="polite">
-          {runner === undefined
-            ? "Connect a Runner to start an audit."
-            : (summary ?? "Choose a repository and we'll summarise what is about to run.")}
+        <p className="text-sm leading-relaxed text-muted-foreground" aria-live="polite">
+          {runner === undefined ? "Connect a Runner to start an audit." : (summary ?? "Nothing chosen yet.")}
         </p>
         {runner !== undefined &&
           (runnerAway ? (
-            <p className="max-w-copy text-sm leading-relaxed text-status-warning">
+            <p className="text-sm leading-relaxed text-status-warning">
               {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. The scan
               fails if nothing picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes.
             </p>
           ) : (
-            <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               Keep <code className="font-mono">elise run</code> open there with Claude Code signed in. Elise charges
               nothing per audit.
             </p>

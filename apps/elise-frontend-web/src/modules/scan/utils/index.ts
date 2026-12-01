@@ -3,6 +3,7 @@ export * from "./scan-archive-note";
 export * from "./scan-branch-scans";
 export * from "./scan-comparison";
 export * from "./scan-create-body";
+export * from "./scan-file";
 export * from "./scan-finding-prompt";
 export * from "./scan-fix-copied";
 export * from "./scan-plan-summary";
