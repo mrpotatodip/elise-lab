@@ -26,6 +26,12 @@ So the approval does what `pair <code>` does: it enrolls a Runner in the Account
 - **Approving and denying are Account powers.** The approver needs `company:runners:create` in the Account they pick. Reading a pending login by its user code needs only a signed-in member, and shows the computer's name, OS, CPU, version and the IP that started it, so a person can see whether it is theirs.
 - **Starting is limited** per IP and in total, and the suggested fields are capped, so nobody can fill the table. A check sooner than the interval is answered `slow_down` and lengthens the interval.
 - **The page names who and what.** Approval writes an Audit trail entry and the Runners list shows who added each Runner.
+- **Approving and denying are one `UPDATE` each.** It matches only a login that is pending and not expired, so two members cannot both win, and a denial cannot undo an approval. The route runs it in `withTenant`. When nothing matches, the answer is the same refusal as a wrong code and the transaction keeps nothing. The Audit trail entry is written in the same transaction (ADR 0023).
+- **Approving a login that runs Scans makes the Runner row at once, with no token.** The row is linked to the login. The token is set only when the Runner collects.
+- **Collecting sets the token with one conditional `UPDATE`.** It matches a Runner with no token and none revoked, so two checks cannot both collect, and the loser gets the answer for an unknown code. The CLI access row is inserted first. A failed insert leaves the login approved and collectable. A check that then loses the race deletes the row it made, because nobody was given its token.
+- **A login that expires uncollected leaves no Runner.** The Runner row that its approval made is deleted, so no half-made Runner stays in the list. A Runner that has a token is never touched. The Runner's check does this when it finds the login expired, and cleanup does it for the logins nobody checked again.
+- **`slow_down` adds 5 seconds to the interval.** This is the step in RFC 8628.
+- **Cleanup runs when a login starts.** Each start deletes up to 100 expired logins first: the uncollected Runner rows (their logins go with them), then the rest. Starts are limited, so the table cannot grow past what starts add. No scheduled job cleans it.
 - **`pair <code>` and `ELISE_RUNNER_TOKEN` stay.** A box with no browser, a script and a container need a way that has no approval page.
 
 ## What it leaves

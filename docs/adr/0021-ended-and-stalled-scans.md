@@ -16,6 +16,18 @@ When a Scan's status may still change, and how the engine tells a live Scan from
 
 **Results are written under the Repo lock, then the Scan lock.** The report files are read and sealed first, with no lock held. Then one transaction locks the Repo row, then the Scan row, asks again whether the Scan may still take results, resolves its Branch and writes. A new Scan locks the Repo row first too, so the two cannot deadlock. And neither a Stop nor a new Scan that closes it as stalled can end the Scan between the check and the write.
 
+## A Runner's job
+
+**A Scan's job is queued by one `INSERT ... SELECT`.** The select finds the Scan only when it is not stopped, so a Stop that lands first leaves no job. The Scan ID is the job's key and a conflict does nothing, so a retried launch never makes a second job.
+
+**A claim is one `UPDATE`.** It takes the Runner's oldest queued job and checks the state again in the update, so a job is never claimed twice. The pick locks its row with `SKIP LOCKED`, so two claims at once take two jobs and not one job and nothing. The pick is compared with `=`, not `IN`: Postgres may read an `IN` subquery again for every row, and one claim would take every queued job. A job whose Scan is stopped is not picked.
+
+**A job that cannot be used is failed at the claim.** Text that cannot be opened, options that no longer parse and a zip that was removed each fail the job with a reason, and the claim goes on to the next job. Otherwise the Runner would meet the same row on every poll.
+
+**A report counts only while its Runner holds the claim.** The job must be `claimed` by that Runner. A job that was cancelled (its Scan ended first) or never claimed refuses the report.
+
+**Removing a Runner stops its Scan in one statement.** One chain of CTEs revokes the Runner, cancels its claimed job, stops the live Scan of that job and drops its Findings. A Scan never stays running after its Runner is gone.
+
 ## Why
 
 - **Final end states.** A Scan's Findings feed a Branch and a Verdict. Before this, only `stopped` was final, so a `succeeded` Scan could be turned into `failed` (and lose its Findings) by a step that threw after the success was written. One rule for all three end states closes that, and it is the same reason a Resumed Scan is a new row, not a reopened one (ADR 0016).

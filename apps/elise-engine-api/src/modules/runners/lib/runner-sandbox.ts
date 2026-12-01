@@ -13,13 +13,6 @@ import type { SandboxPort } from "#/modules/scan-workflow/types";
 
 const FilesSchema = z.record(z.string(), z.string());
 
-// -----
-// A Runner as the Workflow's sandbox. The Workflow runs the same
-// steps as for the container, and this answers them from the job
-// row: launching queues the job, polling reads its state, and the
-// files, usage and commit are what the Runner reported. Nothing is
-// cloned or run here: the Runner does that on its own computer.
-// -----
 export const runnerSandbox = (
   db: DbConnectType,
   params: ScanParams,
@@ -54,10 +47,6 @@ export const runnerSandbox = (
       );
     },
 
-    // -----
-    // A Runner has no Outbound handler to meter a Phase, so it runs one
-    // agent as before. Phases on a Runner are a later ticket.
-    // -----
     launchPhase: async () => {
       throw new Error("a Runner does not run a full scan in phases yet");
     },

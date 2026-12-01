@@ -28,10 +28,6 @@ export const identityOrNull = (db: DbConnectType, rows: RunnerRow[]): Effect.Eff
   return row ? identityOf(db, row) : Effect.succeed(null);
 };
 
-// -----
-// A row that holds only a pairing code: no token yet. The
-// answer has the id and the expiry, never a hash.
-// -----
 export const createRunnerEffect = (
   db: AppDbType,
   runner: NewRunner,
@@ -59,13 +55,6 @@ export const createRunnerEffect = (
     ),
   );
 
-// -----
-// Pairing is one UPDATE. It matches only a code that is
-// unexpired, unused and not revoked, and it clears the code
-// as it sets the token hash, so two requests with one code
-// cannot both win. No match is null: the caller does not
-// learn which of the conditions failed.
-// -----
 export const claimPairingEffect = (
   db: DbConnectType,
   claim: PairingClaim,
@@ -91,11 +80,6 @@ export const claimPairingEffect = (
     catch: toDbError,
   }).pipe(Effect.flatMap((rows) => identityOrNull(db, rows)));
 
-// -----
-// The Account's Runners, newest first, without the removed
-// ones. The state is read from the row: a token means
-// connected, else an unexpired code means waiting.
-// -----
 export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<Runner[], DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -124,13 +108,6 @@ export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): E
     ),
   );
 
-// -----
-// An admin removes a Runner of the Account. Its token stops
-// working and an unused code is cleared. The Scan it is
-// running (a claimed job) is stopped in the same statement (one
-// CTE chain), so it never stays running after its Runner is gone. False when the
-// Account has no such live Runner.
-// -----
 export const removeRunnerEffect = (
   db: AppDbType,
   tenantId: string,
@@ -187,10 +164,6 @@ export const removeRunnerEffect = (
     catch: toDbError,
   });
 
-// -----
-// A Runner stops itself: its token no longer works. False
-// when no live Runner holds the token.
-// -----
 export const revokeRunnerByTokenEffect = (
   db: DbConnectType,
   tokenHash: string,
@@ -210,11 +183,6 @@ const liveTokenIs = (tokenHash: string) => and(eq(tenantRunners.tokenHash, token
 
 const identityColumns = { id: tenantRunners.id, name: tenantRunners.name, tenantId: tenantRunners.tenantId };
 
-// -----
-// Who a paired Runner is, or null for a token that is
-// unknown or revoked. "find" records nothing; "see" is for
-// a working request and also records that it was seen.
-// -----
 export const findRunnerByTokenEffect = (
   db: DbConnectType,
   tokenHash: string,

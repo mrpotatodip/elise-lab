@@ -1,9 +1,7 @@
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 
 // -----
-// Messages. A refused pairing code always reads the
-// same, so a guesser cannot tell a wrong code from an
-// expired or used one.
+// Messages
 // -----
 export const RUNNER_PAIRING_INVALID = "This pairing code is invalid or has expired";
 export const RUNNER_NOT_FOUND = "Runner not found";
@@ -15,11 +13,7 @@ export const RUNNER_NOTICE_PATH = "/settings/providers";
 export const RUNNER_LOGIN_USER_CODE_LENGTH = 8;
 
 // -----
-// A pairing code is 12 characters (60 bits) from an
-// alphabet with no 0, 1, I or O, shown as three groups
-// of four. Codes of 8 characters made before that still
-// pair until they expire. A token starts with a prefix,
-// so a leaked one is easy to find.
+// Codes and tokens
 // -----
 export const RUNNER_PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const RUNNER_PAIRING_CODE_LENGTH = 12;
@@ -27,18 +21,7 @@ export const RUNNER_PAIRING_GROUP_LENGTH = 4;
 export const RUNNER_TOKEN_PREFIX = "elr_";
 
 // -----
-// A Scan on a Runner. The agent works in a folder of the Runner's
-// own, so the prompt names paths relative to it. The network rule
-// differs from the container's: the agent itself must reach
-// Anthropic, so it is told not to use the network, not that there
-// is none.
-// -----
-// -----
-// The most a scan on a Runner may be given as its limit. It is a
-// ceiling, not a price: the scan runs on the person's own Claude,
-// so the agent's estimate at API prices is only for them to read.
-// The contracts hold the number, so the dashboard's field and the
-// engine's refusal read the same one.
+// Scan on a Runner
 // -----
 export const RUNNER_MAX_BUDGET_USD = RUNNER_SPEND_LIMIT_MAX_USD;
 

@@ -4,12 +4,6 @@ import { ForbiddenError, UnauthorizedError, ValidationError } from "#/lib/errors
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
-// -----
-// A signed-in login with any Role in the account named by
-// x-account-id. Only listing Runners asks no more: a member who
-// starts a Scan picks one. Adding and removing a Runner are
-// Powers an admin holds (requirePower).
-// -----
 export const requireAccountMember = createMiddleware<AppEnv>(async (c, next) => {
   const deps = c.get("deps");
   const userId = await callerUserId(c);
