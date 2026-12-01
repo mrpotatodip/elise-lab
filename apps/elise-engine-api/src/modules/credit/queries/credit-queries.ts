@@ -7,17 +7,9 @@ import type { HoldResult, RenewResult, SettleResult } from "#/modules/credit/typ
 import type { Sealer } from "#/modules/sealed-data";
 import { renewalGrantOf, roundUsd } from "#/modules/credit/utils";
 
-// -----
-// The sum comes back as text from the driver, and a balance stays
-// far below 2^53, so Number() is safe.
-// -----
 const sumOf = (tenantId: string) =>
   sql<string>`coalesce((select sum(${tenantCreditLedger.amountUsd}) from ${tenantCreditLedger} where ${tenantCreditLedger.tenantId} = ${tenantId}), 0)`;
 
-// -----
-// What an Account may spend now: every grant and topup, less every
-// charge and every hold of a running scan.
-// -----
 export const balanceEffect = (db: AppDbType, tenantId: string): Effect.Effect<number, DbError> =>
   Effect.tryPromise({
     try: async () => {
@@ -30,10 +22,6 @@ export const balanceEffect = (db: AppDbType, tenantId: string): Effect.Effect<nu
     catch: toDbError,
   });
 
-// -----
-// Each of these locks the Account's row first, so two scans, or a
-// scan and a renewal, cannot read the same balance and both act on it.
-// -----
 const lockedBalanceOf = async (tx: AppDbType, tenantId: string): Promise<number> => {
   const [row] = await tx
     .select({ balance: sumOf(tenantId) })
@@ -43,12 +31,6 @@ const lockedBalanceOf = async (tx: AppDbType, tenantId: string): Promise<number>
   return Number(row?.balance ?? 0);
 };
 
-// -----
-// Takes the credit a new scan may spend, or says there is not
-// enough. A scan holds once: a second call for the same scan finds
-// its hold and takes nothing more. Inside withTenant the
-// transaction is a savepoint of the route's own.
-// -----
 export const holdCreditEffect = (
   db: AppTxDbType,
   input: { tenantId: string; scanId: string; holdUsd: number },
@@ -74,11 +56,6 @@ export const holdCreditEffect = (
     catch: toDbError,
   });
 
-// -----
-// Closes a scan's credit: gives the hold back and takes the real
-// charge in one row. A scan with no hold (its Account used its own
-// key, or it ran before credit) takes nothing. A scan settles once.
-// -----
 export const settleCreditEffect = (
   db: AppTxDbType,
   input: { tenantId: string; scanId: string; chargeUsd: number },
@@ -112,10 +89,6 @@ type LedgerNote = { note?: undefined; sealer?: undefined } | { note: string; sea
 const sealedNoteOf = (input: LedgerNote): Promise<string | null> =>
   input.note === undefined ? Promise.resolve(null) : input.sealer.text(input.note);
 
-// -----
-// Adds credit a customer paid for. The key is the Stripe ID of the
-// payment: a repeated webhook finds it and adds nothing.
-// -----
 export const addTopupEffect = (
   db: DbConnectType,
   input: { tenantId: string; amountUsd: number; idempotencyKey: string } & LedgerNote,
@@ -138,12 +111,6 @@ export const addTopupEffect = (
     catch: toDbError,
   });
 
-// -----
-// Adds a paid period's grant, held below the plan's cap. The key is
-// the Stripe invoice ID. A renewal the cap leaves nothing to add to
-// still writes a zero grant, so a repeated webhook cannot add credit
-// after the customer has spent some.
-// -----
 export const renewCreditEffect = (
   db: PoolDbType,
   input: { tenantId: string; grantUsd: number; capUsd: number | null; idempotencyKey: string } & LedgerNote,

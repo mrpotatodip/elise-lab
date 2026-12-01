@@ -8,18 +8,6 @@ import { planOfEffect } from "#/modules/billing";
 import { liveScansSql } from "#/modules/scan-lifecycle";
 import type { MonthSpend } from "#/modules/usage/types";
 
-// -----
-// Sums of bigint and numeric columns come back as
-// text from the driver; Number() is safe here
-// because a month of tokens stays far below 2^53.
-// platformCost and platformReserved count only scans on the
-// platform's key: the plan's included credit is spent by those.
-// cost and count leave out the scans that ran on a Runner: they
-// take nothing from the plan's allowance and cost EliseLAB nothing,
-// so they must not use up the allowance or the monthly budget. The
-// estimate they carry is for the person to read, not to be spent.
-// The five reads do not depend on each other and run together.
-// -----
 export const monthSpendEffect = (
   db: AppDbType,
   tenantId: string,
@@ -97,12 +85,6 @@ export const monthSpendEffect = (
     };
   });
 
-// -----
-// Set the account's own monthly budget, or null to go back to
-// the platform default. The route runs it in its withTenant
-// transaction, so the change and its audit row commit together and
-// there is no change without a record of who made it.
-// -----
 export const setMonthlyBudgetEffect = (
   db: AppDbType,
   tenantId: string,

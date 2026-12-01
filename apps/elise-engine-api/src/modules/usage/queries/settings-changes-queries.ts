@@ -17,14 +17,6 @@ const budgetOf = (parsed: ReturnType<typeof BudgetDetailsSchema.safeParse>): num
 const lastFourOf = (parsed: ReturnType<typeof KeyDetailsSchema.safeParse>): string | null =>
   parsed.success ? parsed.data.lastFour : null;
 
-// -----
-// The audit rows of one account's scan settings, newest first: the
-// budget, and the Anthropic key being set or removed. The row's
-// subject is the account; the actor is named from the person behind
-// the login, or null once that login is gone. A key row holds its
-// last four characters, never the key. Two changes can share a
-// created_at, so the writing transaction's ID (xmin) breaks the tie.
-// -----
 export const settingsChangesEffect = (db: AppDbType, tenantId: string): Effect.Effect<SettingsChange[], DbError> =>
   Effect.tryPromise({
     try: async () => {

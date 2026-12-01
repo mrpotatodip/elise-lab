@@ -1,9 +1,5 @@
 import type { BillingIntervalValue, SubscriptionSourceValue, SubscriptionStatusValue } from "@repo/contracts/elise";
 
-// -----
-// What a billing call needs to know about the Account: its name, an
-// admin's email for Stripe, and its Subscription row, if any.
-// -----
 export type BillingContext = {
   accountName: string;
   adminEmail: string | null;
