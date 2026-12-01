@@ -4,68 +4,27 @@ import type { ProfileCheckRow } from "#/modules/scan-records/types";
 // Reading findings.json
 // -----
 export const SCAN_RECORDS_FINDINGS_FILE = "findings.json";
-// -----
-// A full Scan (a profile Scan) writes the nested shape: it has no
-// class of its own, and the column is required.
-// -----
 export const SCAN_RECORDS_PROFILE_SKILL = "full";
 export const SCAN_RECORDS_FULL_CLASS = "full-audit";
 export const SCAN_RECORDS_REPORT_FILE = "REPORT.md";
 export const SCAN_RECORDS_LEDGER_FILE = "coverage-ledger.json";
 export const SCAN_RECORDS_METADATA_FILE = "run-metadata.json";
 
-// -----
-// The most Prior findings an older Scan was given. The Verdict
-// reads it for old rows: a Scan given this many was asked about
-// only the worst ones.
-// -----
 export const SCAN_RECORDS_PRIOR_LIMIT = 50;
 
 // -----
-// The first line of a Report the Skill writes when its money ran
-// out. Blank lines and a byte order mark before it do not matter.
-// Another line that starts with PARTIAL: is the agent's own wording
-// for something else and says nothing about money.
+// Partial Scan
 // -----
 export const SCAN_RECORDS_MONEY_FIRST_LINE = "PARTIAL: money ran out;";
-
-// -----
-// The first line a Runner writes itself when a Phase ran past its
-// time slot. A Runner that a Phase's Budget cap stopped writes the
-// money line above, so an engine from before this one reads it.
-// -----
 export const SCAN_RECORDS_TIME_FIRST_LINE = "PARTIAL: a phase ran out of time;";
 
 // -----
-// Profile check: two values of the Skill's own wording that the
-// engine reads. A Focused Scan's coarse subsystem identity, and the
-// reason on a unit it defers on purpose.
+// Profile check
 // -----
 export const SCAN_RECORDS_PROFILE_CHECK_QUICK_SUBSYSTEM = "profile/quick/all-in-scope-subsystems";
 export const SCAN_RECORDS_PROFILE_CHECK_FOCUSED_DEFERRED_REASON = "quick_profile_final_critic";
-
-// -----
-// Profile check: the statuses of a unit a hunter worked on, and the
-// verdicts of a record that counts as a finding. A rejected record
-// is not a finding.
-// -----
 export const SCAN_RECORDS_PROFILE_CHECK_HUNTED_STATUSES = ["covered", "blocked", "candidate"];
 export const SCAN_RECORDS_PROFILE_CHECK_FINAL_VERDICTS = ["confirmed", "needs_validation"];
-
-// -----
-// What each profile requires of a Runner Scan, read from the
-// files the agent wrote. A profile requires its own rows and
-// those of every smaller profile. Every row names the file
-// and the field it reads; needsSkillChange is true when the
-// Skill (skills/security-audit) had to start recording the
-// fact, so a Scan from an app built before that change does
-// not show it and fails the row.
-//
-// A unit's owner is its `agent_id`; a check's agent is the
-// `agent_id` inside `local_checks`. A candidate unit is one
-// with status `candidate`, or one that holds a fingerprint of
-// findings.json in `result_fingerprints` or `unresolved`.
-// -----
 export const SCAN_RECORDS_PROFILE_CHECK_ROW_IDS = [
   "hunter-wave",
   "fresh-verifier-per-candidate",

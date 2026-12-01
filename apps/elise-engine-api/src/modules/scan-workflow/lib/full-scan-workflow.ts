@@ -19,14 +19,6 @@ import { maxPollsOf } from "./max-polls";
 import { runScan } from "./run-scan";
 import { settleScanCredit } from "./settle-scan-credit";
 
-// -----
-// The Workflow of a Scan: every new Scan, on the platform's key, on the
-// Account's own key and on a Runner, runs here. A Scan in our cloud runs
-// the four Phases in FullScanSandbox; a Scan on a Runner is one run of
-// the agent on the person's computer, whose job row stands in for the
-// sandbox. A Scan that is running keeps this class, so never rename it.
-// Decisions: ADR 0006.
-// -----
 export class FullScanWorkflow extends WorkflowEntrypoint<Bindings, ScanParams> {
   async run(event: WorkflowEvent<ScanParams>, step: WorkflowStep) {
     return runScan(

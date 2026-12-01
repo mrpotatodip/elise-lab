@@ -32,11 +32,6 @@ const params = (extra: Partial<ScanParams> = {}): ScanParams => ({
   ...extra,
 });
 
-// -----
-// A step that runs each callback inline and writes down the
-// names in order, which is all the real one adds that a run
-// depends on.
-// -----
 const fakeStep = (names: string[]): WorkflowStep => {
   const run = async <T>(name: string, ...rest: [() => Promise<T>] | [object, () => Promise<T>]): Promise<T> => {
     names.push(name);
@@ -261,11 +256,6 @@ describe("runScan, a full scan in phases", () => {
 });
 
 describe("runScan, the heartbeat", () => {
-  // -----
-  // A poll comes every 10 seconds, so a heartbeat on every sixth poll
-  // is at most once a minute: 13 polls on the Runner path give 3, and
-  // the 60 polls of the recon slot in our cloud give 10.
-  // -----
   it.each([
     { path: "the Runner path", options: { agent: "running", maxPolls: 13 } as const, beats: 3 },
     { path: "the cloud path", options: { agent: "running", phases: ["recon"] } as const, beats: 10 },

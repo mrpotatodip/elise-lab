@@ -39,17 +39,6 @@ export const sealScanResultsSvc = (
     return { profile, findings, error: sealedError };
   });
 
-// -----
-// The Neon results port. The report files are read and sealed
-// first, with no lock held. Then one transaction locks the Repo
-// row, then the Scan row (the order creating a Scan uses, so the
-// two cannot deadlock), asks `mayWrite` again (an Ended Scan's
-// results are dropped, ADR 0021), resolves the Branch under the
-// Repo lock and writes the results, so the Scan cannot end
-// (stalled or stopped) in between. Every succeeded Scan
-// belongs to the Branch it read, so the Branch page lists it. No
-// Scan writes the History.
-// -----
 export const neonScanResults = (
   db: AppTxDbType,
   env: Pick<RecordScanEnv, "REPORTS" | "DATA_MASTER_KEY">,

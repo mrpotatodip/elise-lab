@@ -89,15 +89,6 @@ const readProfileScan = (
     };
   });
 
-// -----
-// A succeeded Scan records its findings, its partial flag and,
-// on a Runner, the profile it met. A failed Scan saw nothing.
-// No Scan writes the History or gets Prior findings: its rows
-// are frozen. A Scan of the older Skill is no longer started,
-// so its findings are not read here. Reads only the Scan's
-// files, so the record transaction reads them before it takes
-// its row locks.
-// -----
 export const readScanResultsSvc = (
   reports: R2Bucket,
   params: ScanParams,

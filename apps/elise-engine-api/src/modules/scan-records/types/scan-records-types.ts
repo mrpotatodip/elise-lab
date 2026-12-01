@@ -20,21 +20,8 @@ import type { Bindings } from "#/types/variables";
 // -----
 export type NewScanRow = typeof scans.$inferInsert;
 export type NewFindingRow = typeof scanFindings.$inferInsert;
-// -----
-// The branch a scan belongs to: id is null for a one-off scan
-// (no History) and reason says why; name is the branch it read,
-// when known.
-// -----
 export type ScanBranch = { id: string | null; name: string | null; reason: string | null };
 export type ScanRecord = { scan: NewScanRow; findings: NewFindingRow[] };
-// -----
-// A succeeded full Scan: the nested records, one row for each
-// confirmed or needs_validation one (the skill's validator
-// gives each fingerprint one record; a repeat is dropped so
-// the unique index cannot fail the whole record), whether
-// money ran out, and, for a Scan that ran on a Runner, the
-// profile it met (null for a cloud Scan and a Partial Scan).
-// -----
 export type ScanResults = {
   findings: NewFindingRow[];
   partial: boolean;
@@ -49,11 +36,7 @@ export type SealedScanResults = { profile: ScanResults | null; findings: NewFind
 export type RecordScanEnv = Pick<Bindings, "REPORTS" | "DATABASE_URL" | "DATA_MASTER_KEY">;
 
 // -----
-// Results port: where a Scan's results (status, error, spend and
-// findings) are written. `scanOf` reads the Scan with no lock held.
-// `write` seals the results with no lock held, then locks the Scan,
-// asks `mayWrite` with the state it finds under that lock, writes
-// only on yes, and returns that state.
+// Results port
 // -----
 export type ScanResultsToWrite = { status: ScanState; error: string | null; usage: ScanUsage | null };
 export type ScanResultsTarget = { repoId: string; status: ScanState };
@@ -69,8 +52,7 @@ export type ScanResultsPort = {
 };
 
 // -----
-// Profile check: the table of what each profile requires, what a
-// check reads of a Runner Scan and what it says
+// Profile check
 // -----
 export type ScanProfile = (typeof SCAN_PROFILES)[number];
 export type ProfileCheckRowId = (typeof SCAN_RECORDS_PROFILE_CHECK_ROW_IDS)[number];

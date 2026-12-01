@@ -34,6 +34,8 @@ Anthropic is asked before the database transaction opens, so the slow call holds
 
 The sealed key travels with the Scan to the Outbound handler, which opens it for each model call (ADR 0024). A key that will not open is never swapped for the platform's key: the Account chose to pay for its Scans, so the call is refused and the Scan stops.
 
+The Workflow reads the sealed key inside its `prepare` step, which does not return it. So the key is never kept in the Workflow's saved state, and a key set or removed before a retry is the one the retry uses.
+
 ## Consequences
 
 - The Worker and its master key are trusted. Someone who holds both reads everything. Keep a copy of the master key in a second secret store: if it is lost, every Account's text is lost. Changing the master key re-wraps the Data keys and leaves the data alone.
