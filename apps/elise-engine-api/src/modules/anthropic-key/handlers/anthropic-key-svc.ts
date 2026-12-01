@@ -14,13 +14,6 @@ import { sealKey } from "#/modules/anthropic-key/utils";
 export const getAnthropicKeySvc = (db: AppDbType, accountId: string): Effect.Effect<AnthropicKey, DbError> =>
   findAnthropicKeyEffect(db, accountId);
 
-// -----
-// The key is tried against Anthropic before it is saved, so a typo
-// fails here and not in the middle of a scan. An Anthropic outage is
-// an external error: it says nothing about the key. Only the sealed
-// text and the last four characters are stored. Anthropic is asked
-// before the transaction opens, so it holds no connection meanwhile.
-// -----
 export const setAnthropicKeySvc = (
   secret: string | undefined,
   tenant: TenantEffect<AppDbType>,

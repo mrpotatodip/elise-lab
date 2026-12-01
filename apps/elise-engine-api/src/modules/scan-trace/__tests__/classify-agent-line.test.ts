@@ -13,10 +13,6 @@ const { lines: expectedLines } = z
 
 const labelsOf = (text: string) => text.split("\n").flatMap(classifyAgentLine);
 
-// -----
-// Seam 2: the shared recorded agent output in, the labels of each
-// line out. The Runner's Rust classifier reads the same files.
-// -----
 describe("classifyAgentLine", () => {
   it("gives the labels of each line of the shared fixture", () => {
     expect(
@@ -49,10 +45,6 @@ describe("classifyAgentLine", () => {
   });
 });
 
-// -----
-// A producer's view: bytes of a log in, entries out, merged by label,
-// with ids that a retry or a later poll never repeats for new work.
-// -----
 const T0 = Date.parse("2026-11-19T09:00:00.000Z");
 const at = (seconds: number) => new Date(T0 + seconds * 1000);
 const line = (name: string) =>

@@ -5,12 +5,6 @@ import type { NewScanFile } from "#/modules/scan-ledger";
 import { SEALED_OBJECT_METADATA, type Sealer } from "#/modules/sealed-data";
 import { scanFileContentType, scanKey } from "#/modules/scan-store/utils";
 
-// -----
-// R2 holds only the bytes, sealed with the Account's Data key
-// (size is the plain size). The caller records each returned
-// file in Neon (scan_files) so every object can be traced to
-// its scan and account.
-// -----
 export const saveScanFilesEffect = (
   reports: R2Bucket,
   sealer: Sealer,
