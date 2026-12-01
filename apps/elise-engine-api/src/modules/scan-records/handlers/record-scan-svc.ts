@@ -12,6 +12,7 @@ import { sealerEffect } from "#/modules/sealed-data";
 import { sealFindingRowsSvc } from "./seal-finding-rows-svc";
 import type { ScanParams, ScanState } from "#/schemas";
 import { resolveScanBranchEffect, type ScanBranchOutcome } from "#/modules/branches";
+import { scanWritesAllowedOf } from "#/modules/scan-lifecycle";
 import {
   lockedScanRowEffect,
   lockScanRepoEffect,
@@ -37,8 +38,6 @@ export const recordScanSvc = (
     yield* recordScanTxSvc(db, env, params, status, error, usage).pipe(Effect.ensuring(Effect.promise(close)));
   });
 
-const isLive = (state: ScanState): boolean => state === "queued" || state === "running";
-
 const warnDropped = (scanId: string, state: ScanState) =>
   Effect.sync(() => console.warn(`scan records: ${scanId} has ended as ${state}, so its results are dropped`));
 
@@ -62,7 +61,7 @@ export const recordScanTxSvc = (
 ): Effect.Effect<void, DbError | ExternalError | ParseError> =>
   Effect.gen(function* () {
     const before = yield* scanRowEffect(db, params.accountId, params.scanId);
-    if (!isLive(before.status)) return yield* warnDropped(params.scanId, before.status);
+    if (scanWritesAllowedOf(before.status) !== "all") return yield* warnDropped(params.scanId, before.status);
     const sealed = yield* sealScanResultsSvc(db, env, params, before.repoId, status, error);
     yield* effectInCallback(
       (callback) => db.transaction(callback),
@@ -70,7 +69,7 @@ export const recordScanTxSvc = (
         Effect.gen(function* () {
           yield* lockScanRepoEffect(tx, params.accountId, before.repoId);
           const row = yield* lockedScanRowEffect(tx, params.accountId, params.scanId);
-          if (!isLive(row.status)) return yield* warnDropped(params.scanId, row.status);
+          if (scanWritesAllowedOf(row.status) !== "all") return yield* warnDropped(params.scanId, row.status);
           const outcome: ScanBranchOutcome =
             status === "succeeded"
               ? yield* resolveScanBranchEffect(tx, params.accountId, row.repoId, { name: row.branch, ref: row.ref })

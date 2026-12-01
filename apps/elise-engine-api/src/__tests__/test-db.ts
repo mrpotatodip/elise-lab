@@ -1,4 +1,5 @@
 import { createTestDb } from "@repo/db-elise/test-db";
+import { isLiveScanState } from "#/modules/scan-lifecycle";
 import {
   parties,
   partyMasterTypes,
@@ -122,7 +123,7 @@ export const scanValues = (
     profile: "quick",
     maxBudgetUsd: "1.00",
     createdAt: new Date(createdAt),
-    finishedAt: status === "queued" || status === "running" ? null : new Date(createdAt),
+    finishedAt: isLiveScanState(status) ? null : new Date(createdAt),
     ...overrides,
   };
 };

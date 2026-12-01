@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import {
@@ -22,15 +22,14 @@ import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modu
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
-  liveScansSql,
   REPO_LIMIT_MESSAGE,
   repoIdentityOf,
   restoreRemovedRepo,
   sameRepoIdentity,
   scanRowToStatus,
-  stalledScansSql,
   summaryOf,
 } from "#/modules/scan-ledger/utils";
+import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
 type ScanRow = typeof scans.$inferSelect;
 
@@ -329,7 +328,7 @@ const activeConflictOf =
             db
               .select({ id: scans.id })
               .from(scans)
-              .where(and(eq(scans.repoId, repoId), inArray(scans.status, ["queued", "running"])))
+              .where(and(eq(scans.repoId, repoId), liveScanStateSql()))
               .limit(1),
           catch: toDbError,
         }).pipe(
@@ -339,8 +338,6 @@ const activeConflictOf =
             ),
           ),
         );
-
-const LIVE_SCAN_STATES: ScanStatus["status"][] = ["queued", "running"];
 
 const usageColumnsOf = (usage: ScanUsage) => ({
   inputTokens: usage.inputTokens,
@@ -367,9 +364,7 @@ const endedScanWriteEffect = (
           db
             .update(scans)
             .set(spent)
-            .where(
-              and(eq(scans.tenantId, accountId), eq(scans.id, scanId), notInArray(scans.status, LIVE_SCAN_STATES)),
-            ),
+            .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), endedScanStateSql())),
         catch: toDbError,
       });
     const [row] = yield* Effect.tryPromise({
@@ -472,7 +467,7 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
                 ...spent,
                 updatedAt: new Date(),
               })
-              .where(and(thisScan, inArray(scans.status, LIVE_SCAN_STATES)))
+              .where(and(thisScan, liveScanStateSql()))
               .returning({ id: scans.id });
             if (patch.status !== "failed") return update;
             const changed = db.$with("changed").as(update);
@@ -499,9 +494,7 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
         db
           .update(scans)
           .set({ updatedAt: new Date() })
-          .where(
-            and(eq(scans.tenantId, accountId), eq(scans.id, scanId), inArray(scans.status, ["queued", "running"])),
-          ),
+          .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), liveScanStateSql())),
       catch: toDbError,
     }).pipe(Effect.asVoid),
 
@@ -549,9 +542,7 @@ export const stopScanEffect = (
           db
             .update(scans)
             .set({ status: "stopped", step: null, finishedAt: now, updatedAt: now })
-            .where(
-              and(eq(scans.tenantId, accountId), eq(scans.id, scanId), inArray(scans.status, ["queued", "running"])),
-            )
+            .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), liveScanStateSql()))
             .returning({ id: scans.id }),
         );
         const cleared = db.$with("cleared").as(

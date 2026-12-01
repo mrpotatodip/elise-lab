@@ -5,7 +5,7 @@ import { scanArchiveLinks, scanRepos, scans, scanUploadArchives, type TScanUploa
 import type { AppDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { liveScansSql } from "#/modules/scan-ledger/utils";
+import { liveScansSql } from "#/modules/scan-lifecycle";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 
 export const REPO_HAS_ACTIVE_SCAN = "A Scan of this Repo is queued or running; stop it or wait for it first";

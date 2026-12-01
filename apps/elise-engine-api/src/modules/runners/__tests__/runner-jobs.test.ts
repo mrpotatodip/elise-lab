@@ -12,7 +12,7 @@ import { buildScanRecordSvc, writeScanRecordEffect } from "#/modules/scan-record
 import { saveScanFilesEffect } from "#/modules/scan-store";
 import { fakeBindings, TEST_DATA_MASTER_KEY } from "#/__tests__/fake-bindings";
 import { openJobText, sealerEffect } from "#/modules/sealed-data";
-import { SCAN_SANDBOX_FULL_PHASES, buildAgentPrompt, buildPhasePrompt } from "#/modules/scan-sandbox";
+import { SCAN_PHASES_ORDER, buildAgentPrompt, buildPhasePrompt } from "#/modules/scan-phases";
 import { monthSpendEffect } from "#/modules/usage";
 import {
   claimRunnerJobEffect,
@@ -163,7 +163,7 @@ describe("claiming a job", () => {
     expect(claimed?.prompt).toBe(buildAgentPrompt(options, RUNNER_PROMPT_PLACE));
     expect(claimed?.phasePrompts?.map((entry) => entry.phase)).toEqual(["recon", "hunt", "check", "report"]);
     expect(claimed?.phasePrompts?.map((entry) => entry.prompt)).toEqual(
-      SCAN_SANDBOX_FULL_PHASES.map((phase) => buildPhasePrompt(options, phase, RUNNER_PROMPT_PLACE)),
+      SCAN_PHASES_ORDER.map((phase) => buildPhasePrompt(options, phase, RUNNER_PROMPT_PLACE)),
     );
     expect(
       claimed?.phasePrompts?.every(

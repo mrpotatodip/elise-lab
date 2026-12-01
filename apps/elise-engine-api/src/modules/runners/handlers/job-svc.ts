@@ -13,7 +13,7 @@ import { ScanOptionsSchema } from "#/schemas";
 import { normalizeBranchName } from "#/modules/branches";
 import { handoverFilesSvc } from "#/modules/decided-problems";
 import { previousMapFilesSvc, type PreviousMapStore } from "#/modules/previous-map";
-import { SCAN_SANDBOX_FULL_PHASES, buildPhasePrompt, parseAgentPhases, parseAgentUsage } from "#/modules/scan-sandbox";
+import { SCAN_PHASES_ORDER, buildPhasePrompt, parseAgentPhases, parseAgentUsage } from "#/modules/scan-phases";
 import {
   RUNNER_JOB_ARCHIVE_REMOVED,
   RUNNER_JOB_BAD_OPTIONS,
@@ -141,7 +141,7 @@ const claimNextJob = (
       maxBudgetUsd: options.value.maxBudgetUsd,
       scopePaths: options.value.scopePaths,
       prompt: row.prompt,
-      phasePrompts: SCAN_SANDBOX_FULL_PHASES.map((phase) => ({
+      phasePrompts: SCAN_PHASES_ORDER.map((phase) => ({
         phase,
         prompt: buildPhasePrompt(options.value, phase, RUNNER_PROMPT_PLACE, handoverNames),
       })),

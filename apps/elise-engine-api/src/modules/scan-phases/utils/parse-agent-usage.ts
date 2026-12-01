@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { RUNNER_JOB_PHASE_VALUES, type ScanPhaseUsage, type ScanUsage } from "@repo/contracts/elise";
-import { sumOrNull } from "./meter";
+import { SCAN_PHASES_COST_TOLERANCE_USD } from "#/modules/scan-phases/constants";
+
+// -----
+// The sum of the numbers that are there, or null when none is: a run
+// that reported no turns has no turns, not zero.
+// -----
+export const sumOrNull = (values: (number | null)[]): number | null =>
+  values.some((value) => value !== null) ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
 
 const Count = z.number().int().min(0).catch(0);
 
@@ -57,8 +64,6 @@ export const parseAgentUsage = (log: string): ScanUsage | null => {
   return usageOf(parsed.data);
 };
 
-const PHASE_COST_TOLERANCE_USD = 0.001;
-
 const addUsage = (a: ScanUsage, b: ScanUsage): ScanUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
@@ -85,5 +90,5 @@ export const parseAgentPhases = (log: string): ScanPhaseUsage[] | null => {
     return own.length === 0 ? [] : [{ ...own.reduce(addUsage), phase }];
   });
   const spent = phases.reduce((sum, phase) => sum + phase.costUsd, 0);
-  return Math.abs(spent - total.costUsd) <= PHASE_COST_TOLERANCE_USD ? phases : null;
+  return Math.abs(spent - total.costUsd) <= SCAN_PHASES_COST_TOLERANCE_USD ? phases : null;
 };
