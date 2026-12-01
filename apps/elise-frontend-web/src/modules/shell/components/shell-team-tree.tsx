@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Badge } from "#/components/ui/badge";
+import { Skeleton } from "#/components/ui/skeleton";
 import { cn } from "#/lib/utils";
 import { TREE_ITEM, TREE_ITEM_LINE, TREE_LINK } from "./shell-repo-tree";
 
@@ -11,7 +12,7 @@ type ShellTeamTreeProps = {
 };
 
 function Count({ value }: { value: number | null }) {
-  if (value === null) return null;
+  if (value === null) return <Skeleton aria-hidden="true" className="h-5 w-5 rounded-full" />;
   return (
     <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 tabular-nums">
       {value}
