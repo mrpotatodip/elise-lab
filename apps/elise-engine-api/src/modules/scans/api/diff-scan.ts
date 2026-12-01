@@ -15,9 +15,10 @@ app.get(
   async (c) => {
     const { "x-account-id": accountId } = c.req.valid("header");
     const { scanId } = c.req.valid("param");
-    const data = await c
-      .get("deps")
-      .withTenant(c, accountId, (db) => runEffect(scanDiffSvc(db, accountId, scanId, c.env.DATA_MASTER_KEY)));
+    const deps = c.get("deps");
+    const data = await deps.withTenant(c, accountId, (db) =>
+      runEffect(scanDiffSvc(db, accountId, scanId, deps.scanRepo(c.env, db).unsealer(accountId))),
+    );
     return c.json({ data, error: null });
   },
 );

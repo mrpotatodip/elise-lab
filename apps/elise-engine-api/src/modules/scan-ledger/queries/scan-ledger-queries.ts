@@ -10,13 +10,12 @@ import {
   tenantCreditLedger,
   tenantRunners,
 } from "@repo/db-elise/schema";
-import { SCAN_SERVABLE_FILES } from "#/constants";
+import { RESUME_ALREADY_RESUMED_MESSAGE, SCAN_SERVABLE_FILES } from "#/constants";
 import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
-import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/modules/scans/constants";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
@@ -29,6 +28,7 @@ import {
   scanRowToStatus,
   summaryOf,
 } from "#/modules/scan-ledger/utils";
+import { resumeSourceEffect } from "./resume-queries";
 import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
 type ScanRow = typeof scans.$inferSelect;
@@ -527,6 +527,13 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
         }).pipe(Effect.asVoid),
 
   activeSince: (accountId, nowMs) => activeScansEffect(db, accountId, nowMs, masterKey),
+  stop: (accountId, scanId, now) => stopScanEffect(db, accountId, scanId, now),
+  stoppedUsage: (accountId, scanId, usage) => stoppedUsageEffect(db, accountId, scanId, usage),
+  resumeSource: (accountId, scanId) =>
+    Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
+      resumeSourceEffect(db, accountId, scanId, unsealer),
+    ),
+  unsealer: (accountId) => unsealerEffect(db, masterKey, accountId),
 });
 
 export const stopScanEffect = (

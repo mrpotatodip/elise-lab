@@ -23,7 +23,7 @@ import {
 } from "#/modules/repos/queries";
 import type { AddBranchBody, AddRepoBody } from "#/modules/repos/schemas";
 import { severityRank } from "#/modules/repos/utils";
-import { unsealerEffect } from "#/modules/sealed-data";
+import { unsealerEffect, type Unsealer } from "#/modules/sealed-data";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
 
 export const listReposSvc = (db: AppDbType, accountId: string, removedOnly = false): Effect.Effect<RepoList, DbError> =>
@@ -98,11 +98,9 @@ export const scanDiffSvc = (
   db: AppDbType,
   accountId: string,
   scanId: string,
-  masterKey?: string,
+  unsealer: Effect.Effect<Unsealer, DbError>,
 ): Effect.Effect<ScanDiff, NotFound | Invalid | DbError> =>
-  Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
-    scanDiffEffect(db, accountId, scanId, unsealer),
-  );
+  Effect.flatMap(unsealer, (opened) => scanDiffEffect(db, accountId, scanId, opened));
 
 const branchNamesOf = (names: string[]): Effect.Effect<string[], Invalid> =>
   Effect.forEach(names, (name) => {

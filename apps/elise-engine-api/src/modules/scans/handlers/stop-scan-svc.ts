@@ -1,22 +1,26 @@
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import { NotFound, type Conflict, type DbError } from "#/lib/effect-query";
-import type { TenantDbType } from "#/lib/db-connection";
 import type { ScanStatus } from "#/schemas";
-import { settleScanSvc } from "#/modules/scan-settlement";
-import { scanReads, stopScanEffect, stoppedUsageEffect } from "#/modules/scan-ledger";
+import type { ScanRepo } from "#/modules/scan-ledger";
+
+export type SettleStopped = (input: {
+  accountId: string;
+  scanId: string;
+  usage: ScanUsage | null;
+}) => Effect.Effect<unknown, DbError>;
 
 export const stopScanSvc = (
-  db: TenantDbType,
+  repo: Pick<ScanRepo, "stop" | "get" | "stoppedUsage">,
   accountId: string,
   scanId: string,
   now: Date,
   teardown: (scanId: string) => Promise<ScanUsage | null>,
-  masterKey?: string,
+  settle: SettleStopped,
 ): Effect.Effect<ScanStatus, NotFound | Conflict | DbError> =>
   Effect.gen(function* () {
-    yield* stopScanEffect(db, accountId, scanId, now);
-    const stopped = yield* scanReads(db, masterKey).get(accountId, scanId);
+    yield* repo.stop(accountId, scanId, now);
+    const stopped = yield* repo.get(accountId, scanId);
     if (!stopped) return yield* new NotFound({ message: "Scan not found" });
     if (stopped.runner) return stopped;
     const usage = yield* Effect.promise(() =>
@@ -25,7 +29,7 @@ export const stopScanSvc = (
         return null;
       }),
     );
-    if (usage) yield* stoppedUsageEffect(db, accountId, scanId, usage);
-    yield* settleScanSvc(db, { accountId, scanId, source: { by: "stop" }, usage });
-    return (yield* scanReads(db, masterKey).get(accountId, scanId)) ?? stopped;
+    if (usage) yield* repo.stoppedUsage(accountId, scanId, usage);
+    yield* settle({ accountId, scanId, usage });
+    return (yield* repo.get(accountId, scanId)) ?? stopped;
   });

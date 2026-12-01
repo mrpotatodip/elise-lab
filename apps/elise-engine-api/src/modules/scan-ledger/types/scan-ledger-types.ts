@@ -1,8 +1,9 @@
 import type { Effect } from "effect";
 import type { ScanArtifact, ScanUsage } from "@repo/contracts/elise";
-import type { Conflict, DbError, ExternalError } from "#/lib/effect-query";
+import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-query";
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
 import type { SourceProviderId } from "#/providers/registry";
+import type { Unsealer } from "#/modules/sealed-data";
 
 // -----
 // What changes on the way: state, step, error and
@@ -49,6 +50,22 @@ export type ScanRepo = {
   lockActiveScans: (accountId: string) => Effect.Effect<void, DbError>;
   activeSince: (accountId: string, nowMs: number) => Effect.Effect<ScanStatus[], DbError>;
   file: (accountId: string, scanId: string, name: string) => Effect.Effect<ScanFileRef | null, DbError>;
+  // -----
+  // A person's Stop: ends a live Scan as stopped, drops its findings
+  // and cancels its Runner job. NotFound for a Scan the Account does
+  // not hold, Conflict for one that already ended.
+  // -----
+  stop: (accountId: string, scanId: string, now: Date) => Effect.Effect<void, NotFound | Conflict | DbError>;
+  // -----
+  // The usage metered up to a Stop, written onto the stopped Scan.
+  // -----
+  stoppedUsage: (accountId: string, scanId: string, usage: ScanUsage) => Effect.Effect<void, DbError>;
+  resumeSource: (accountId: string, scanId: string) => Effect.Effect<ResumeSource | null, DbError>;
+  // -----
+  // Opens the Account's sealed R2 files and text; the master key
+  // stays inside the adapter.
+  // -----
+  unsealer: (accountId: string) => Effect.Effect<Unsealer, DbError>;
 };
 
 // -----
