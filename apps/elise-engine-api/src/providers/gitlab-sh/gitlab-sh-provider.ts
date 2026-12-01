@@ -1,12 +1,6 @@
 import { GITLAB_SH_ADDRESS_MESSAGE, GITLAB_SH_ADDRESS_PATTERN, GitlabShAddressSchema } from "@repo/contracts/elise";
 import type { SourceProvider } from "#/providers/port";
 
-// -----
-// A GitLab server a company runs. The engine takes any plain
-// host but github.com and gitlab.com; the Runner clones only
-// from a host listed in its own settings, so a host named
-// here alone never reaches git. Scans run only on a Runner.
-// -----
 export const gitlabShProvider = {
   id: "gitlab-sh",
   capabilities: { canListRepos: false, hasBranches: true, isArchive: false, cloudScans: false },

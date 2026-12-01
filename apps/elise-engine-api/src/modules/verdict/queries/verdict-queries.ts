@@ -11,13 +11,6 @@ type CommitEvidence = { scans: JudgedScan[]; findings: JudgedFinding[]; triage: 
 
 export { weighedScanWhere } from "#/modules/verdict/utils";
 
-// -----
-// What the verdict reads: the newest succeeded scans of one
-// commit of one repo, whatever their Skill (a scan of a ref
-// counts too, because the verdict is about the commit, not the
-// branch), their findings, and the decisions people made about
-// the repo. The History is not read.
-// -----
 export const commitEvidenceEffect = (
   db: AppDbType,
   tenantId: string,

@@ -5,12 +5,6 @@ import { gitlabProvider } from "#/providers/gitlab";
 import { gitlabShProvider } from "#/providers/gitlab-sh";
 import { uploadProvider } from "#/providers/upload";
 
-// -----
-// The only file that may import every provider. A new
-// provider is one folder under src/providers and one
-// line here. A provider of the contracts' union that
-// has no line here is refused by every request.
-// -----
 export const SOURCE_PROVIDERS = {
   github: githubProvider,
   gitlab: gitlabProvider,

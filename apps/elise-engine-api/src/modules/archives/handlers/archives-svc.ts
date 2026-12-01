@@ -53,10 +53,6 @@ export const listArchivesSvc = (
     Effect.map((archives) => ({ archives })),
   );
 
-// -----
-// The limits a zip's own bytes must meet, read from its central
-// directory (docs/adr/0008-git-providers.md).
-// -----
 const zipRefusalOf = (bytes: Uint8Array): Effect.Effect<void, Invalid> => {
   const contents = isZip(bytes) ? zipContentsOf(bytes) : null;
   if (contents === null) return Effect.fail(new Invalid({ message: NOT_A_ZIP }));
@@ -67,11 +63,6 @@ const zipRefusalOf = (bytes: Uint8Array): Effect.Effect<void, Invalid> => {
   return Effect.void;
 };
 
-// -----
-// One zip under an app. The row is written first and the bytes
-// second, in the caller's transaction: if R2 refuses them, the
-// row rolls back, so no object is ever stored without its row.
-// -----
 export const uploadArchiveSvc = (
   db: AppDbType,
   reports: R2Bucket,
@@ -113,11 +104,6 @@ export const uploadArchiveSvc = (
     return { ...archive, label };
   });
 
-// -----
-// Removes a zip: its row, then its bytes, in the caller's
-// transaction, so bytes R2 would not delete keep their row.
-// The Scans that read it stay in the History.
-// -----
 export const removeArchiveSvc = (
   db: AppDbType,
   reports: R2Bucket,
@@ -131,14 +117,6 @@ export const removeArchiveSvc = (
     return { removed: true as const };
   });
 
-// -----
-// Removes an upload app: every zip's row, then every object under
-// the app's prefix, in the caller's transaction. The prefix also
-// holds the bytes of an upload whose row never committed, so
-// those go too. The Repo row stays, marked removed, so its Scans
-// and findings keep their History, each Scan with its zip's label
-// and no file.
-// -----
 export const removeUploadAppSvc = (
   db: AppDbType,
   reports: R2Bucket,

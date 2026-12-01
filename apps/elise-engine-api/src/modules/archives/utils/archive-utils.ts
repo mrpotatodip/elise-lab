@@ -1,31 +1,13 @@
-// -----
-// Where a zip's bytes sit in R2: under the Account, then the
-// app, so the Account's prefix check holds and removing an app
-// can find every zip of it.
-// -----
 export const archivePrefixOf = (accountId: string, repoId: string): string =>
   `accounts/${accountId}/uploads/${repoId}/`;
 
 export const archiveKeyOf = (accountId: string, repoId: string, archiveId: string): string =>
   `${archivePrefixOf(accountId, repoId)}${archiveId}.zip`;
 
-// -----
-// A zip starts with a local file header, PK\3\4. An empty zip
-// (only the end record) holds no code, so it is not one here.
-// -----
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
 
 export const isZip = (bytes: Uint8Array): boolean => ZIP_MAGIC.every((byte, index) => bytes[index] === byte);
 
-// -----
-// What a zip says it holds, read from its central directory
-// without unpacking anything: the number of files, the bytes
-// they unpack to and the deepest path (in parts, so a/b.ts is 2).
-// Zip64 sizes and counts are read too. null when the directory
-// is not where the end record says, so the bytes are not a zip.
-// The sizes are the zip's own claim: the Runner holds the
-// unpacked limits again while it unpacks.
-// -----
 export type ZipContents = { files: number; unpackedBytes: number; deepestPath: number };
 
 const END_SIG = 0x06054b50;

@@ -13,12 +13,6 @@ import { archivePrefixOf } from "#/modules/archives/utils";
 
 export type UploadSweep = { expired: number; orphans: number };
 
-// -----
-// A zip no Scan has read is deleted UPLOAD_ARCHIVE_RETENTION_DAYS
-// after upload: its rows, then its bytes, in one transaction, so
-// bytes R2 would not delete keep their rows for the next run. A
-// zip a Scan read stays until a person removes it.
-// -----
 const sweepExpiredEffect = (
   db: AppTxDbType,
   reports: R2Bucket,
@@ -37,11 +31,6 @@ const sweepExpiredEffect = (
       ),
   );
 
-// -----
-// An upload writes its row, then its bytes, then commits: when the
-// commit fails, the bytes stay with no row. Under a sample of upload
-// apps, an object a day old with no row is deleted.
-// -----
 const sweepOrphansEffect = (
   db: AppTxDbType,
   reports: R2Bucket,
@@ -67,10 +56,6 @@ const sweepOrphansEffect = (
     Effect.map((counts) => counts.reduce((sum, count) => sum + count, 0)),
   );
 
-// -----
-// The daily retention run, on the owner role: no request names an
-// Account, and the sweep crosses them all.
-// -----
 export const sweepUploadsSvc = (
   db: AppTxDbType,
   reports: R2Bucket,

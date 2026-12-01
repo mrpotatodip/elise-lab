@@ -56,10 +56,6 @@ const call = async (account: string, path: string, init: { method?: string; json
   );
 };
 
-// -----
-// A zip of one file; its SHA-256 was taken with Python's hashlib
-// on the same bytes.
-// -----
 const ZIP = zipOf([{ name: "app/README.md", text: "elise-test" }]);
 const ZIP_SHA256 = "3ff652db2f06f3e24d5eb0824d3e1ee38401754fe10663f374417be55ce39061";
 const ArchiveSchema = z.object({ id: z.uuid(), label: z.string(), sizeBytes: z.number(), contentSha256: z.string() });

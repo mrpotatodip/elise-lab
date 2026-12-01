@@ -37,13 +37,6 @@ import { weighedScanWhere } from "#/modules/verdict/queries";
 
 type BranchScope = { repoId?: string; branchId?: string; branchIds?: readonly string[] };
 
-// -----
-// The Scans a Branch's findings are made of: every succeeded
-// full Scan that belongs to the Branch, of any profile and any
-// age. A failed Scan and a one-off Scan (no Branch) are not
-// among them, nor an old lite Scan: its fingerprints are made
-// another way, so its problems would be listed twice.
-// -----
 const branchScansWhere = (tenantId: string, scope: BranchScope) =>
   and(
     eq(scans.tenantId, tenantId),
@@ -55,12 +48,6 @@ const branchScansWhere = (tenantId: string, scope: BranchScope) =>
     scope.branchIds ? inArray(scans.branchId, [...scope.branchIds]) : undefined,
   );
 
-// -----
-// The latest Scan of each Branch: its newest Scan that weighs in
-// a Verdict. A Partial Scan or a Scan that met no profile was
-// not a full look, so it never makes a problem "not in the
-// latest Scan". A Branch with no such Scan has no latest Scan.
-// -----
 const branchTips = (db: AppDbType, tenantId: string, scope: BranchScope) =>
   db
     .selectDistinctOn([scans.branchId], {
@@ -73,15 +60,6 @@ const branchTips = (db: AppDbType, tenantId: string, scope: BranchScope) =>
     .orderBy(scans.branchId, desc(scans.createdAt), desc(scans.id))
     .as("tips");
 
-// -----
-// The newest finding row of each problem (branch and
-// fingerprint), the oldest Scan that saw it
-// and whether the latest Scan saw it. Narrow, so that everything
-// joined after it works on one row per problem, not one per
-// Scan. The windows run before the DISTINCT ON picks, and the
-// latest Scan is read in the same statement, so the two always
-// agree.
-// -----
 const latestPerProblem = (db: AppDbType, tenantId: string, scope: BranchScope) => {
   const tips = branchTips(db, tenantId, scope);
   const problem = sql`partition by ${scans.branchId}, ${scanFindings.fingerprint}`;
@@ -124,10 +102,6 @@ const triageOn = (latest: LatestPerProblem) =>
     eq(scanFindingTriage.fingerprint, latest.fingerprint),
   );
 
-// -----
-// Rows of one or more Branches, grouped by Branch in the order
-// they came.
-// -----
 const byBranchOf = <Row extends { branchId: string | null }, Entry>(
   rows: readonly Row[],
   entryOf: (row: Row) => Entry,
@@ -142,14 +116,6 @@ const byBranchOf = <Row extends { branchId: string | null }, Entry>(
   return byBranch;
 };
 
-// -----
-// Every problem a branch's Scans found, one for each
-// fingerprint: its words from the newest Scan that saw it, first
-// seen at the oldest Scan, its state (branchStateOf) and what a
-// person decided. A Scan never closes a problem. A branch has
-// tens to hundreds, so counts, filters and pages are made from
-// this one list. The map is keyed by branch.
-// -----
 export const repoFindingsEffect = (
   db: AppDbType,
   tenantId: string,
@@ -221,12 +187,6 @@ export const repoFindingsEffect = (
     ),
   );
 
-// -----
-// Just what the open counts need for each problem: no
-// evidence, impact or fix text. The same merge, latest Scan and
-// state rule (branchStateOf) as the list, so the counts always
-// match it. Keyed by branch.
-// -----
 const repoOpenCountRowsEffect = (
   db: AppDbType,
   tenantId: string,
@@ -262,11 +222,6 @@ const repoOpenCountRowsEffect = (
     ),
   );
 
-// -----
-// The default branch is a pointer only a scan with no ref moves.
-// A repo whose scans all named a branch has tracked branches and
-// no pointer, so its oldest tracked branch stands in for it.
-// -----
 const effectiveDefaultBranch = (pointer: string | null, trackedNames: readonly string[]): string | null =>
   pointer ?? trackedNames[0] ?? null;
 
@@ -317,12 +272,6 @@ export const branchHasScanEffect = (
     catch: toDbError,
   });
 
-// -----
-// The account's repos, or one, with how many scans each has,
-// its latest scan and what is still open on its default branch.
-// A removed upload app is not listed, but asked for by id it is
-// still found, so its Scans keep their History.
-// -----
 export const listReposEffect = (
   db: AppDbType,
   tenantId: string,
@@ -454,12 +403,6 @@ export const getRepoEffect = (
     ),
   );
 
-// -----
-// A repo's branches, each with what is open on it, the commit
-// of its newest succeeded scan (the commit to ask a verdict
-// about) and its latest full Scan, from the same tips the merge
-// measures "not in the latest full scan" against.
-// -----
 export const listRepoBranchesEffect = (
   db: AppDbType,
   tenantId: string,
@@ -540,20 +483,6 @@ const entryOf = (row: {
   line: row.line,
 });
 
-// -----
-// What changed in a scan compared with the previous
-// succeeded scan of the same Skill and branch (the two
-// Skills' fingerprints are made another way).
-//   stillOpen    seen before and here again, or (full)
-//                checked and answered still there
-//   new         first seen in this scan
-//   regressed    lite only: the History saw it gone, and back
-//   fixed        the agent checked and it was gone
-//   notRechecked in the previous list, missing from this
-//                one with no evidence it was fixed
-// A full Scan never closes a problem (ADR 0004), so one an
-// older Scan saw is stillOpen even after a Scan missed it.
-// -----
 export const scanDiffEffect = (
   db: AppDbType,
   tenantId: string,
@@ -688,15 +617,6 @@ export const scanDiffEffect = (
     return diff;
   });
 
-// -----
-// Add a repo without scanning it, with the branches to track.
-// The same repo in any spelling is the repo already there, so
-// adding twice changes nothing. In one transaction: the repo
-// (refused past the account's limit), then its branches (refused
-// past the repo's limit), so a refusal leaves nothing behind.
-// A removed upload app does not count toward the limit; adding
-// it again brings it back, with its History and no zips.
-// -----
 export const addRepoEffect = (
   db: AppTxDbType,
   tenantId: string,

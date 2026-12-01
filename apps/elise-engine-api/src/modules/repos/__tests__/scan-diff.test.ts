@@ -46,11 +46,6 @@ const history = (letter: string, extra: Partial<typeof scanRepoFindings.$inferIn
   ...extra,
 });
 
-// -----
-// Old lite Scans. s0: e. s1: a, b, d
-// (e gone). s2: a re-checked, c new, e back. b was checked and
-// gone in s2; d simply vanished from the list.
-// -----
 beforeAll(async () => {
   test = await openTestDb();
   tenantId = (await seedTenant(test, "acme")).tenantId;

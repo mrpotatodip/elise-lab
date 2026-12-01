@@ -60,12 +60,6 @@ const history = (letter: string, extra: Partial<typeof scanRepoFindings.$inferIn
   ...extra,
 });
 
-// -----
-// Full Scans. s0: e. s1: a, b, d (e gone). s2: a, c new, e back.
-// The History closed b; d simply vanished from the list. "old" is
-// newer but an older full Scan whose findings were never
-// recorded, so s2 stays the latest Scan of main.
-// -----
 beforeAll(async () => {
   test = await openTestDb();
   tenantId = (await seedTenant(test, "acme")).tenantId;
@@ -174,11 +168,6 @@ describe("listReposEffect", () => {
   });
 });
 
-// -----
-// A Repo is known by (provider, host, path). A row written
-// without them, as every Repo before providers was, is a
-// github one on github.com.
-// -----
 describe("Repo identity", () => {
   it("reads a Repo stored without a provider or host as github on github.com", async () => {
     const [repo] = await run(listReposEffect(test.http, tenantId));
