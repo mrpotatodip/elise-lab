@@ -10,7 +10,7 @@ import {
   tenantCreditLedger,
   tenantRunners,
 } from "@repo/db-elise/schema";
-import { RESUME_ALREADY_RESUMED_MESSAGE, SCAN_SERVABLE_FILES } from "#/constants";
+import { SCANS_RESUME_ALREADY_RESUMED_MESSAGE, SCAN_SERVABLE_FILES } from "#/constants";
 import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
@@ -314,14 +314,16 @@ const createErrorOf = (cause: unknown): DbError | Conflict => {
   if (pgErrorCode(cause) !== PG_UNIQUE_VIOLATION) return toDbError(cause);
   return new Conflict({
     message:
-      pgErrorConstraint(cause) === RESUMES_UNIQUE_CONSTRAINT ? RESUME_ALREADY_RESUMED_MESSAGE : ACTIVE_SCAN_CONFLICT,
+      pgErrorConstraint(cause) === RESUMES_UNIQUE_CONSTRAINT
+        ? SCANS_RESUME_ALREADY_RESUMED_MESSAGE
+        : ACTIVE_SCAN_CONFLICT,
   });
 };
 
 const activeConflictOf =
   (db: AppDbType, repoId: string) =>
   (error: Conflict): Effect.Effect<never, DbError | Conflict> =>
-    error.message === RESUME_ALREADY_RESUMED_MESSAGE
+    error.message === SCANS_RESUME_ALREADY_RESUMED_MESSAGE
       ? Effect.fail(error)
       : Effect.tryPromise({
           try: () =>

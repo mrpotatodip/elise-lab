@@ -3,12 +3,7 @@ import type { ScanUsage } from "@repo/contracts/elise";
 import { NotFound, type Conflict, type DbError } from "#/lib/effect-query";
 import type { ScanStatus } from "#/schemas";
 import type { ScanRepo } from "#/modules/scan-ledger";
-
-export type SettleStopped = (input: {
-  accountId: string;
-  scanId: string;
-  usage: ScanUsage | null;
-}) => Effect.Effect<unknown, DbError>;
+import type { SettleStopped } from "#/modules/scans/types";
 
 export const stopScanSvc = (
   repo: Pick<ScanRepo, "stop" | "get" | "stoppedUsage">,

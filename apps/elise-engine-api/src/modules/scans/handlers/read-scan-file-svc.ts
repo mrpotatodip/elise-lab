@@ -22,11 +22,11 @@ export const readScanFileSvc = (
   NotFound | Unreadable | DbError | ExternalError
 > =>
   Effect.gen(function* () {
+    const unsealer = yield* repo.unsealer(accountId);
     const ref = yield* repo.file(accountId, scanId, file);
     if (!ref || !ref.r2Key.startsWith(scanPrefix(accountId))) return yield* new NotFound({ message: "File not found" });
     const stored = yield* readScanFileEffect(reports, ref.r2Key);
     if (!stored) return yield* new NotFound({ message: "This file is no longer stored" });
-    const unsealer = yield* repo.unsealer(accountId);
     const body = yield* Effect.promise(() => unsealer.object(stored));
     if (body === null) return yield* new Unreadable({ message: CANNOT_READ });
     return { body, contentType: ref.contentType };

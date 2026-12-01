@@ -9,6 +9,7 @@ import { settleScanSvc, type SettleSource } from "#/modules/scan-settlement";
 
 let test: TestDb;
 let tenantId: string;
+let planlessId: string;
 let counter = 0;
 
 const HOLD_USD = 3;
@@ -24,23 +25,23 @@ const USAGE: ScanUsage = {
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 
-const heldScan = async (status: ScanStateValue) => {
+const heldScan = async (status: ScanStateValue, accountId = tenantId) => {
   counter += 1;
   const scanId = `settle-${counter}`;
-  const repoId = await seedRepo(test, tenantId, `https://github.com/octocat/settle-${counter}`);
+  const repoId = await seedRepo(test, accountId, `https://github.com/octocat/settle-${counter}`);
   await test.raw
     .insert(scans)
     .values(
-      scanValues(tenantId, repoId, scanId, "2026-12-01T09:00:00Z", { status, skill: "full", maxBudgetUsd: "2.00" }),
+      scanValues(accountId, repoId, scanId, "2026-12-01T09:00:00Z", { status, skill: "full", maxBudgetUsd: "2.00" }),
     );
-  await run(holdCreditEffect(test.pool, { tenantId, scanId, holdUsd: HOLD_USD }));
+  await run(holdCreditEffect(test.pool, { tenantId: accountId, scanId, holdUsd: HOLD_USD }));
   return scanId;
 };
 
-const settle = (scanId: string, source: SettleSource, usage: ScanUsage | null) =>
-  run(settleScanSvc(test.pool, { accountId: tenantId, scanId, source, usage }));
+const settle = (scanId: string, source: SettleSource, usage: ScanUsage | null, accountId = tenantId) =>
+  run(settleScanSvc(test.pool, { accountId, scanId, source, usage }));
 
-const balance = () => run(balanceEffect(test.http, tenantId));
+const balance = (accountId = tenantId) => run(balanceEffect(test.http, accountId));
 
 beforeAll(async () => {
   test = await openTestDb();
@@ -50,6 +51,10 @@ beforeAll(async () => {
   await test.raw
     .insert(tenantCreditLedger)
     .values({ tenantId, kind: "topup", amountUsd: "100.0000", idempotencyKey: "settle-topup" });
+  planlessId = (await seedTenant(test, "settle-planless")).tenantId;
+  await test.raw
+    .insert(tenantCreditLedger)
+    .values({ tenantId: planlessId, kind: "topup", amountUsd: "100.0000", idempotencyKey: "settle-planless-topup" });
 });
 
 afterAll(async () => {
@@ -99,20 +104,30 @@ describe("settling a cloud Scan's credit", () => {
       row: "succeeded",
       source: { by: "workflow", status: "succeeded" },
       reason: "missing_cost",
+      planless: false,
     },
     {
       end: "a Stopped Scan the Workflow reaches",
       row: "stopped",
       source: { by: "workflow", status: "failed" },
       reason: "left_to_stop",
+      planless: false,
     },
-  ] as const)("leaves the hold of $end in place", async ({ row, source, reason }) => {
-    const scanId = await heldScan(row);
-    const before = await balance();
-    const settled = await settle(scanId, source, null);
+    {
+      end: "a Scan of an Account with no plan",
+      row: "failed",
+      source: { by: "workflow", status: "failed" },
+      reason: "no_plan",
+      planless: true,
+    },
+  ] as const)("leaves the hold of $end in place", async ({ row, source, reason, planless }) => {
+    const accountId = planless ? planlessId : tenantId;
+    const scanId = await heldScan(row, accountId);
+    const before = await balance(accountId);
+    const settled = await settle(scanId, source, null, accountId);
 
     expect(settled).toEqual({ settled: false, reason });
-    expect(await balance()).toBe(before);
+    expect(await balance(accountId)).toBe(before);
   });
 
   it("settles a Scan once, so a second settle takes nothing more", async () => {

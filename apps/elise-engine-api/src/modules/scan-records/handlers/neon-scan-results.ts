@@ -14,13 +14,11 @@ import {
   scanRowEffect,
   writeScanRecordEffect,
 } from "#/modules/scan-records/queries";
-import type { NewFindingRow, RecordScanEnv, ScanResultsPort } from "#/modules/scan-records/types";
+import type { RecordScanEnv, ScanResultsPort, SealedScanResults } from "#/modules/scan-records/types";
 import { sealerEffect } from "#/modules/sealed-data";
 import type { ScanParams, ScanState } from "#/schemas";
-import { readScanResultsSvc, scanRecordOf, type ScanResults } from "./build-scan-record-svc";
+import { readScanResultsSvc, scanRecordOf } from "./build-scan-record-svc";
 import { sealFindingRowsSvc } from "./seal-finding-rows-svc";
-
-export type SealedScanResults = { profile: ScanResults | null; findings: NewFindingRow[]; error: string | null };
 
 export const sealScanResultsSvc = (
   db: AppTxDbType,

@@ -13,17 +13,6 @@ const chargedStatusOf = (rowStatus: ScanStateValue | null, source: SettleSource)
   return source.by === "stop" ? "failed" : source.status;
 };
 
-// -----
-// Takes a cloud Scan's real charge from its hold, once; the Stop and
-// the Workflow both settle here. The status charged is the Scan's
-// stored end state, so one stored as succeeded is never charged as
-// failed because a later step threw; a row that has not ended (its
-// record step failed) takes the Workflow's status. A Stopped Scan is
-// charged as failed by the Stop alone: a Workflow that ends after the
-// Stop has no meter left and must not win with a zero charge. The
-// markup is the plan's now. A succeeded Scan with no cost keeps its
-// hold, because charging it nothing would give the work away.
-// -----
 export const settleScanSvc = (
   db: AppTxDbType,
   input: { accountId: string; scanId: string; source: SettleSource; usage: ScanUsage | null },

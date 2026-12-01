@@ -4,7 +4,8 @@ import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
 import { readScanFileSvc } from "#/modules/scans/handlers";
 import { readScanFileDoc } from "#/modules/scans/openapi";
-import { AccountHeaderSchema, ScanFileParamSchema } from "#/modules/scans/schemas";
+import { ScanFileParamSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { scanFileHeaders } from "#/modules/scans/utils";
 
 const app = new Hono<AppEnv>();

@@ -4,7 +4,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { listCliAccessSvc } from "#/modules/cli-access/handlers";
 import { listCliAccessDoc } from "#/modules/cli-access/openapi";
 import { requireAccountMember } from "#/modules/runners/lib";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

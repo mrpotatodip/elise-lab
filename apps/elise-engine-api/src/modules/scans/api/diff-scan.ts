@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
 import { scanDiffDoc, scanDiffSvc } from "#/modules/repos";
-import { AccountHeaderSchema, ScanIdParamSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

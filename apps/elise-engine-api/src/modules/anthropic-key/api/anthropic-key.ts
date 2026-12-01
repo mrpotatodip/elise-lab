@@ -8,7 +8,7 @@ import { getAnthropicKeySvc, removeAnthropicKeySvc, setAnthropicKeySvc } from "#
 import { getAnthropicKeyDoc, removeAnthropicKeyDoc, setAnthropicKeyDoc } from "#/modules/anthropic-key/openapi";
 import { notifyKeyChange } from "#/modules/anthropic-key/lib";
 import { checkAnthropicKey } from "#/modules/anthropic-key/utils";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

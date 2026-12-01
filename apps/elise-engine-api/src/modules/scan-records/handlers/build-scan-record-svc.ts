@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { ProfileMetValue, ScanUsage } from "@repo/contracts/elise";
+import type { ScanUsage } from "@repo/contracts/elise";
 import { OPEN_PROBLEM_CHECKS_FILE } from "#/constants";
 import { toExternalError, toParseError, type ExternalError, type ParseError } from "#/lib/effect-query";
 import type { ScanParams, ScanState } from "#/schemas";
@@ -18,7 +18,7 @@ import {
   type FullFinding,
   type OpenProblemCheck,
 } from "#/modules/scan-records/schemas";
-import type { NewFindingRow, ScanBranch, ScanRecord } from "#/modules/scan-records/types";
+import type { ScanBranch, ScanRecord, ScanResults } from "#/modules/scan-records/types";
 import { checkRunnerProfile, fullFindingRowOf, isPartialScan, profileMetOf } from "#/modules/scan-records/utils";
 
 const readText = (
@@ -51,21 +51,6 @@ export const openProblemChecksOf = (text: string | null): Effect.Effect<OpenProb
         }),
         Effect.orElseSucceed(() => null),
       );
-
-// -----
-// A succeeded full Scan: the nested records, one row for each
-// confirmed or needs_validation one (the skill's validator
-// gives each fingerprint one record; a repeat is dropped so
-// the unique index cannot fail the whole record), whether
-// money ran out, and, for a Scan that ran on a Runner, the
-// profile it met (null for a cloud Scan and a Partial Scan).
-// -----
-export type ScanResults = {
-  findings: NewFindingRow[];
-  partial: boolean;
-  profileMet: ProfileMetValue | null;
-  openProblemChecks: OpenProblemCheck[] | null;
-};
 
 const readProfileScan = (
   reports: R2Bucket,

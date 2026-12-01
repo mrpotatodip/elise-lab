@@ -5,7 +5,7 @@ import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
 import { submitResumeSvc } from "#/modules/scans/handlers";
 import { resumeScanDoc } from "#/modules/scans/openapi";
-import { AccountHeaderSchema, ScanIdParamSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 
 const app = new Hono<AppEnv>();
 

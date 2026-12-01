@@ -3,7 +3,7 @@ import { UpdateUsageBudgetBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { dashboardLinkOf, enqueueEmailsQuietly } from "#/modules/email";
 import { changeUsageBudgetSvc } from "#/modules/usage/handlers";
 import { updateUsageBudgetDoc } from "#/modules/usage/openapi";

@@ -14,11 +14,6 @@ const paramsOf = (scanId: string): ScanParams => ({
 
 const RESULTS = { status: "succeeded", error: null, usage: null } as const;
 
-// -----
-// ADR 0021: the first end is final, so results sent for a Scan that
-// has already ended are dropped, whether it ended before the record
-// step read it or while its results were being sealed.
-// -----
 describe("recording a Scan's results through the results port", () => {
   it.each(["queued", "running"] as const)("writes the results of a %s Scan", async (state) => {
     const port = memoryScanResults({ [`live-${state}`]: state });

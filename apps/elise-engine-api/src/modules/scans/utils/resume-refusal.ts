@@ -1,6 +1,6 @@
 import { failureCodeOf, type ResumeSource } from "#/modules/scan-ledger";
 import { isLiveScanState } from "#/modules/scan-lifecycle";
-import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/constants";
+import { SCANS_RESUME_ALREADY_RESUMED_MESSAGE } from "#/constants";
 import {
   RESUME_ACTIVE_MESSAGE,
   RESUME_CLOUD_MESSAGE,
@@ -18,7 +18,7 @@ export const resumeRefusalOf = (source: ResumeSource): ResumeRefusal | null => {
   if (source.status === "failed" && failureCodeOf(source.error) === "budget_spent")
     return { kind: "conflict", message: RESUME_POOL_SPENT_MESSAGE };
   if (source.resumedByScanId !== null)
-    return { kind: "conflict", message: `${RESUME_ALREADY_RESUMED_MESSAGE}: ${source.resumedByScanId}` };
+    return { kind: "conflict", message: `${SCANS_RESUME_ALREADY_RESUMED_MESSAGE}: ${source.resumedByScanId}` };
   if (source.archive !== null) return { kind: "invalid", message: RESUME_ARCHIVE_MESSAGE };
   return null;
 };

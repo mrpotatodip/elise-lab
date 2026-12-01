@@ -5,7 +5,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { addBranchSvc } from "#/modules/repos/handlers";
 import { addBranchDoc } from "#/modules/repos/openapi";
 import { AddBranchBodySchema } from "#/modules/repos/schemas";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

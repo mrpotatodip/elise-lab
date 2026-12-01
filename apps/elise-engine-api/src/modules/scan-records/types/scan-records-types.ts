@@ -1,13 +1,18 @@
 import type { Effect } from "effect";
 import type { scanFindings, scans } from "@repo/db-elise/schema";
-import type { SCAN_PROFILES, ScanUsage } from "@repo/contracts/elise";
+import type { ProfileMetValue, SCAN_PROFILES, ScanUsage } from "@repo/contracts/elise";
 import type { DbError, ExternalError, ParseError } from "#/lib/effect-query";
 import type { ScanParams, ScanState } from "#/schemas";
 import type {
   SCAN_RECORDS_PROFILE_CHECK_FILES,
   SCAN_RECORDS_PROFILE_CHECK_ROW_IDS,
 } from "#/modules/scan-records/constants";
-import type { ProfileCheckFinding, ProfileCheckMetadata, ProfileCheckUnit } from "#/modules/scan-records/schemas";
+import type {
+  OpenProblemCheck,
+  ProfileCheckFinding,
+  ProfileCheckMetadata,
+  ProfileCheckUnit,
+} from "#/modules/scan-records/schemas";
 import type { Bindings } from "#/types/variables";
 
 // -----
@@ -22,6 +27,21 @@ export type NewFindingRow = typeof scanFindings.$inferInsert;
 // -----
 export type ScanBranch = { id: string | null; name: string | null; reason: string | null };
 export type ScanRecord = { scan: NewScanRow; findings: NewFindingRow[] };
+// -----
+// A succeeded full Scan: the nested records, one row for each
+// confirmed or needs_validation one (the skill's validator
+// gives each fingerprint one record; a repeat is dropped so
+// the unique index cannot fail the whole record), whether
+// money ran out, and, for a Scan that ran on a Runner, the
+// profile it met (null for a cloud Scan and a Partial Scan).
+// -----
+export type ScanResults = {
+  findings: NewFindingRow[];
+  partial: boolean;
+  profileMet: ProfileMetValue | null;
+  openProblemChecks: OpenProblemCheck[] | null;
+};
+export type SealedScanResults = { profile: ScanResults | null; findings: NewFindingRow[]; error: string | null };
 
 // -----
 // Service inputs

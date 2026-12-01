@@ -10,7 +10,7 @@ import { cliScopeNeeds } from "#/modules/cli-access/utils";
 import { approveRunnerLoginSvc } from "#/modules/runners/handlers";
 import { notifyRunnerChange } from "#/modules/runners/lib";
 import { approveRunnerLoginDoc } from "#/modules/runners/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

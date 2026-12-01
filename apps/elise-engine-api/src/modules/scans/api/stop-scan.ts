@@ -5,7 +5,7 @@ import type { AppEnv } from "#/types/variables";
 import { settleScanSvc } from "#/modules/scan-settlement";
 import { stopScanSvc } from "#/modules/scans/handlers";
 import { stopScanDoc } from "#/modules/scans/openapi";
-import { AccountHeaderSchema, ScanIdParamSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 
 const app = new Hono<AppEnv>();
 

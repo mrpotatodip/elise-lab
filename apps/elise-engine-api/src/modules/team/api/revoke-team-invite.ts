@@ -3,7 +3,7 @@ import { TeamInviteParamSchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { revokeInviteSvc } from "#/modules/team/handlers";
 import { revokeTeamInviteDoc } from "#/modules/team/openapi";
 import type { AppEnv } from "#/types/variables";

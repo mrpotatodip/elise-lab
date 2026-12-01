@@ -4,7 +4,7 @@ import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
 import { creditBalanceOf } from "#/modules/credit/utils";
 import { getCreditDoc } from "#/modules/credit/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { monthSpendEffect, monthStartOf } from "#/modules/usage";
 import type { AppEnv } from "#/types/variables";
 

@@ -5,7 +5,7 @@ import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { denyRunnerLoginSvc } from "#/modules/runners/handlers";
 import { denyRunnerLoginDoc } from "#/modules/runners/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

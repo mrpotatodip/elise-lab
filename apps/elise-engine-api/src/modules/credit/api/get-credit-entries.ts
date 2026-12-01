@@ -7,7 +7,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { creditEntriesEffect } from "#/modules/credit/queries";
 import { getCreditEntriesDoc } from "#/modules/credit/openapi";
 import { unsealerEffect } from "#/modules/sealed-data";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

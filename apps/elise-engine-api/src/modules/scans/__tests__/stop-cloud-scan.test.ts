@@ -127,8 +127,10 @@ describe("stopping a cloud Scan", () => {
     const scanId = await newScan("running");
     const res = await stop(scanId);
     failTeardown = false;
+    const [row] = await test.raw.select().from(scans).where(eq(scans.id, scanId));
 
     expect(res.status).toBe(200);
+    expect(row).toMatchObject({ status: "stopped", costUsd: null });
     expect(Number((await settledOf(scanId))?.amountUsd)).toBe(HOLD_USD);
     expect(await run(balanceEffect(test.http, tenantId))).toBe(before);
   });

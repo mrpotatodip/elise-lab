@@ -74,6 +74,10 @@ _Avoid_: Step (that is cloning, auditing or saving), stage
 The engine module (`src/modules/scan-phases`) that owns what a Phase is: the Phase order, the Phase prompts, the Phase files in the container and the reading of the agent's usage report. The Runner job, the cloud Sandbox and the Workflow take them from it. The Sandbox module keeps the container, the outbound guard and the meter.
 _Avoid_: putting Phase code in the Sandbox module (a Runner Scan has Phases and no Sandbox)
 
+**Scan lifecycle**:
+The engine module (`src/modules/scan-lifecycle`) that says which Scan states are live (queued and running), when a live Scan is Stalled, and what an Ended Scan may still have written: only what it spent. The ledger, the results and the routes ask it instead of listing states themselves. ADR 0021 holds the rules.
+_Avoid_: listing `queued` and `running` by hand in a query or a check
+
 **Repo index**:
 The list of a Repo's files, with the size and line count of each, that a Runner makes from its clone before `recon`, so the agent reads one file instead of listing folders. A very large Repo gets one line per folder instead. With scope paths, each file says whether it is inside them. It never holds a file from outside the clone, and it is not a Scan file. An older Runner makes none, and `recon` then works without it.
 _Avoid_: Map (that is `architecture.md`), file list, manifest

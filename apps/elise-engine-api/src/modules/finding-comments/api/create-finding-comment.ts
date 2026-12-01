@@ -5,7 +5,7 @@ import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { createFindingCommentSvc } from "#/modules/finding-comments/handlers";
 import { createFindingCommentDoc } from "#/modules/finding-comments/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

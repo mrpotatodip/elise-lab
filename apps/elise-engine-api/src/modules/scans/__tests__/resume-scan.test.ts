@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   authUser,
   platformMasterPlans,
@@ -14,6 +14,7 @@ import { fakeBindings } from "#/__tests__/fake-bindings";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { realAppDeps } from "#/lib/app-deps";
+import { liveScanStateSql } from "#/modules/scan-lifecycle";
 import type { ScanOptions } from "#/schemas";
 import {
   RESUME_ACTIVE_MESSAGE,
@@ -132,10 +133,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await test.raw
-    .update(scans)
-    .set({ status: "failed", finishedAt: NOW })
-    .where(inArray(scans.status, ["queued", "running"]));
+  await test.raw.update(scans).set({ status: "failed", finishedAt: NOW }).where(liveScanStateSql());
 });
 
 afterAll(async () => {

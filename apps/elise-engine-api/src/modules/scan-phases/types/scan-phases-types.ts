@@ -1,7 +1,9 @@
+import type { SCAN_PHASES_ORDER } from "#/modules/scan-phases/constants";
+
 // -----
 // The Phases of a full Scan. They run in order and share one pool.
 // -----
-export type FullPhase = "recon" | "hunt" | "check" | "report";
+export type FullPhase = (typeof SCAN_PHASES_ORDER)[number];
 
 // -----
 // The files of one run of the agent in the container: the prompt it

@@ -60,4 +60,4 @@ export const SCANS_STALL_WINDOW_MS = 30 * 60 * 1000;
 // Scan (ADR 0016). The routes and the ledger both use them.
 // -----
 export const SCANS_SCAN_ID_PATTERN = /^[\w-]{1,100}$/;
-export const RESUME_ALREADY_RESUMED_MESSAGE = "This Scan was already resumed as another Scan";
+export const SCANS_RESUME_ALREADY_RESUMED_MESSAGE = "This Scan was already resumed as another Scan";

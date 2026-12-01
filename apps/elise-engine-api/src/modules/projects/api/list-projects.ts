@@ -3,7 +3,7 @@ import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
 import { listProjectsSvc } from "#/modules/projects/handlers";
 import { listProjectsDoc } from "#/modules/projects/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
