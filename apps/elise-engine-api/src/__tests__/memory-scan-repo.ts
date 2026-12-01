@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { Conflict, DbError } from "#/lib/effect-query";
-import { displayRepoUrlOf, lastLiveAtOf, repoIdentityOf } from "#/modules/scan-ledger/utils";
+import { displayRepoUrlOf, repoIdentityOf } from "#/modules/scan-ledger/utils";
+import { isLiveScanState, lastLiveAtOf, scanWritesAllowedOf } from "#/modules/scan-lifecycle";
 import type { ScanStatus } from "#/schemas";
 import type { NewScanFile, RepoRecord, ScanRepo } from "#/modules/scan-ledger";
 
@@ -10,7 +11,7 @@ type StoredFile = NewScanFile & { accountId: string; scanId: string };
 // Queued or running and not stalled, as the Neon repo judges it.
 // -----
 const isLive = (row: ScanStatus, nowMs: number) =>
-  (row.status === "queued" || row.status === "running") && Date.parse(row.updatedAt) >= lastLiveAtOf(nowMs).getTime();
+  isLiveScanState(row.status) && Date.parse(row.updatedAt) >= lastLiveAtOf(nowMs).getTime();
 
 // -----
 // A faithful in-memory ScanRepo: same rules as the Neon
@@ -81,7 +82,7 @@ export function memoryScanRepo() {
       Effect.sync(() => {
         const row = rows.get(scanId);
         if (!row || row.accountId !== accountId) return;
-        if (row.status !== "queued" && row.status !== "running") {
+        if (scanWritesAllowedOf(row.status) === "spend") {
           if (patch.usage) rows.set(scanId, { ...row, usage: patch.usage });
           return;
         }
@@ -103,7 +104,7 @@ export function memoryScanRepo() {
     heartbeat: (accountId, scanId) =>
       Effect.sync(() => {
         const row = rows.get(scanId);
-        if (!row || row.accountId !== accountId || (row.status !== "queued" && row.status !== "running")) return;
+        if (!row || row.accountId !== accountId || !isLiveScanState(row.status)) return;
         rows.set(scanId, { ...row, updatedAt: new Date().toISOString() });
       }),
     addFiles: (accountId, scanId, added) =>
