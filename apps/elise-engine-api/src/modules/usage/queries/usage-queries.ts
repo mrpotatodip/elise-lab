@@ -5,7 +5,7 @@ import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { planOfEffect } from "#/modules/billing";
-import { liveScansSql } from "#/modules/scan-ledger";
+import { liveScansSql } from "#/modules/scan-lifecycle";
 import type { MonthSpend } from "#/modules/usage/types";
 
 // -----

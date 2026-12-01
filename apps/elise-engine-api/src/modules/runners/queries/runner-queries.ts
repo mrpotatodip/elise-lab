@@ -5,6 +5,7 @@ import type { Runner, RunnerIdentity } from "@repo/contracts/elise";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { Forbidden, toDbError, type DbError } from "#/lib/effect-query";
 import { actorPartyOf } from "#/modules/audit-trail";
+import { liveScanStateSql } from "#/modules/scan-lifecycle";
 import type { NewRunner, PairingClaim } from "#/modules/runners/types";
 
 type RunnerRow = { id: string; name: string; tenantId: string };
@@ -168,7 +169,7 @@ export const removeRunnerEffect = (
           .where(
             and(
               eq(scans.tenantId, tenantId),
-              inArray(scans.status, ["queued", "running"]),
+              liveScanStateSql(),
               inArray(scans.id, db.select({ scanId: cancelled.scanId }).from(cancelled)),
             ),
           )
