@@ -86,7 +86,7 @@
     "apps/elise-engine-api/src/modules/scan-phases/utils/build-agent-prompt.ts": 3,
     "apps/elise-engine-api/src/modules/scan-phases/utils/parse-agent-usage.ts": 3,
     "apps/elise-engine-api/src/modules/scan-records/handlers/build-scan-record-svc.ts": 2,
-    "apps/elise-engine-api/src/modules/scan-records/handlers/record-scan-svc.ts": 1,
+    "apps/elise-engine-api/src/modules/scan-records/handlers/neon-scan-results.ts": 1,
     "apps/elise-engine-api/src/modules/scan-records/queries/scan-record-queries.ts": 2,
     "apps/elise-engine-api/src/modules/scan-records/schemas/full-finding-schema.ts": 1,
     "apps/elise-engine-api/src/modules/scan-records/schemas/profile-check-files-schema.ts": 1,
