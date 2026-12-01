@@ -55,10 +55,6 @@ import {
 } from "#/modules/team/constants";
 import type { AcceptInvite, NewInvite } from "#/modules/team/types";
 
-// -----
-// A pending invite: not revoked, not accepted,
-// not past its expiry.
-// -----
 const pendingAt = (now: Date) =>
   and(isNull(tenantTeamInvites.revokedAt), isNull(tenantTeamInvites.acceptedAt), gt(tenantTeamInvites.expiresAt, now));
 
@@ -91,10 +87,6 @@ const memberCountOf = (tx: Pick<AppDbType, "select">, tenantId: string) =>
     .where(eq(partyRoles.tenantId, tenantId))
     .then(([row]) => row.members);
 
-// -----
-// The Roles an invite may give: the Tenant's
-// enabled Roles, except tenant_admin.
-// -----
 export const listAssignableRolesEffect = (db: AppDbType, tenantId: string): Effect.Effect<TeamRoles, DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -118,10 +110,6 @@ export const listAssignableRolesEffect = (db: AppDbType, tenantId: string): Effe
     catch: toDbError,
   });
 
-// -----
-// Everyone who holds a Role in the Tenant, and
-// the invites still waiting, each with its Groups.
-// -----
 export const listTeamEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<TeamList, DbError> =>
   Effect.gen(function* () {
     const members = yield* Effect.tryPromise({
@@ -243,10 +231,6 @@ export const setTwoFactorRequirementEffect = (
     catch: toDbError,
   });
 
-// -----
-// Thrown inside a transaction to roll it back;
-// each maps to one domain failure.
-// -----
 class Refused extends Data.TaggedError("Refused")<{ failure: Conflict | Forbidden | Invalid | NotFound }> {}
 
 const classify = (cause: unknown): Conflict | Forbidden | Invalid | NotFound | DbError => {
@@ -261,14 +245,6 @@ const refuse = (failure: Conflict | Forbidden | Invalid | NotFound): never => {
   throw new Refused({ failure });
 };
 
-// -----
-// Make an invite. In one transaction: check the
-// Groups (a Group of another account is unknown)
-// and the Role, refuse a person already in the
-// account, replace any pending invite for the same
-// email (so only the newest link works), save the
-// invite and its Groups, and write the audit row.
-// -----
 export const createInviteEffect = (
   db: AppTxDbType,
   invite: NewInvite,
@@ -329,12 +305,6 @@ export const createInviteEffect = (
           .where(and(eq(tenantTeamInvites.tenantId, invite.tenantId), pendingAt(invite.now)));
         if (pending >= TEAM_PENDING_INVITE_LIMIT) return refuse(new Conflict({ message: TEAM_TOO_MANY_INVITES }));
 
-        // -----
-        // The plan holds a number of people. People in the account plus
-        // invites still waiting count; an account with no plan has no cap.
-        // A running Trial holds what its Plan row holds, and an account
-        // that already has more gets no seat from it.
-        // -----
         const plan =
           (await subscribedPlanOf(tx, invite.tenantId)) ?? (await runningTrialPlanOf(tx, invite.tenantId, invite.now));
         if (plan) {
@@ -389,10 +359,6 @@ export const createInviteEffect = (
     catch: classify,
   });
 
-// -----
-// The two names an invite email shows: the
-// account, and the admin who made the invite.
-// -----
 export const inviteEmailContextEffect = (
   db: AppDbType,
   tenantId: string,
@@ -432,10 +398,6 @@ export const markInviteEmailStatusEffect = (
     catch: toDbError,
   });
 
-// -----
-// Revoke a pending invite of this Tenant. An
-// accepted, revoked or unknown one is NotFound.
-// -----
 export const revokeInviteEffect = (
   db: AppTxDbType,
   tenantId: string,
@@ -469,12 +431,6 @@ export const revokeInviteEffect = (
     },
   });
 
-// -----
-// What the accept page shows before anyone is
-// signed in: the account, the Role, and whether
-// the invited address already has a login. Never
-// the address itself.
-// -----
 export const previewInviteEffect = (
   db: DbConnectType,
   tokenHash: string,
@@ -516,24 +472,6 @@ export const previewInviteEffect = (
     };
   });
 
-// -----
-// Accept an invite. The first statement marks it
-// accepted only if it is still pending, so two
-// requests for one link cannot both win. Every
-// later step is in the same transaction: a failure
-// gives the invite back.
-//   - The email has a login: the caller must be
-//     signed in as it.
-//   - It has none: the caller gives a name and a
-//     password, and a login is made.
-//   - It has an unverified login: that login cannot
-//     sign in and its password may be a stranger's.
-//     The invite proves the address, so the caller
-//     gives a name and a password, which replace the
-//     old one, and the login is verified.
-// The Role is checked again, in case it was
-// disabled since the invite was made.
-// -----
 export const acceptInviteEffect = (
   db: PoolDbType,
   accept: AcceptInvite,

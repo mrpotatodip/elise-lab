@@ -1,9 +1,6 @@
 import type { Conflict, DbError, Forbidden, Invalid, NotFound } from "#/lib/effect-query";
 import type { QueuedEmail, TeamInviteEmail } from "#/modules/email";
 
-// -----
-// Failures a team service can end with.
-// -----
 export type TeamFailure = Conflict | Forbidden | Invalid | NotFound | DbError;
 
 // -----

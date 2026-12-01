@@ -11,10 +11,6 @@ import type { NewAccount } from "#/modules/sign-up/types";
 
 type Failure = Conflict | DbError;
 
-// -----
-// Pick a slug and insert. If a concurrent sign-up
-// took the slug between the two, pick again.
-// -----
 const insertWithFreshSlug = (
   db: PoolDbType,
   account: Omit<NewAccount, "slug">,
@@ -31,10 +27,6 @@ const insertWithFreshSlug = (
     );
   });
 
-// -----
-// A visitor starts their account: no code, a plan
-// is what gates a Scan.
-// -----
 export const createAccountSvc = (db: PoolDbType, body: SignUpBody, auth: AuthConfig): Effect.Effect<SignUp, Failure> =>
   Effect.gen(function* () {
     const passwordHash = yield* Effect.promise(() => hashPassword(body.password));

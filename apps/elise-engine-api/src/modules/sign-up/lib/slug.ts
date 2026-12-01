@@ -3,11 +3,6 @@ import { SIGN_UP_RESERVED_SLUGS, SIGN_UP_SLUG_FALLBACK, SIGN_UP_SLUG_MAX_LENGTH 
 
 export const slugify = (name: string): string => slugifyText(name, SIGN_UP_SLUG_MAX_LENGTH, SIGN_UP_SLUG_FALLBACK);
 
-// -----
-// The addresses to try, best first: the name,
-// then name-2, name-3 ... Each stays within the
-// length limit, and a reserved word is skipped.
-// -----
 export const slugCandidates = (name: string, count: number): string[] => {
   const base = slugify(name);
   const candidates: string[] = [];
