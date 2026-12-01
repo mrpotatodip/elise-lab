@@ -2,8 +2,9 @@
 // A ratchet is a count that may fall but never rise. scripts/ratchets.json holds the
 // baseline; this check fails when a count goes above it. `--update` rewrites the
 // baseline to today's counts, which is how a gain gets locked in.
-//   comments: wrapped `// -----` blocks per file in the engine and the dashboard
-//             (outside constants/, types/ and __tests__/); a block is two rules.
+//   comments: wrapped `// -----` blocks per file in the engine (every folder, tests
+//             included; in constants/ and types/ a one-line section title is free) and
+//             in the dashboard (outside constants/, types/ and __tests__/).
 //   rust:     comment lines per .rs file under apps/elise-runner-cli.
 //   github:   the literal "GitHub" in non-test files of the dashboard's repo and scan
 //             modules, one total.
@@ -28,15 +29,31 @@ const lines = (file) => fs.readFileSync(path.join(root, file), "utf8").split("\n
 const isTest = (file) => /\/__tests__\/|\.test\.tsx?$/.test(file);
 const sorted = (entries) => Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-const commentBlocks = (source) => Math.ceil(source.filter((line) => DIVIDER.test(line)).length / 2);
+const commentBlocks = (source, titlesFree = false) => {
+  let blocks = 0;
+  for (let i = 0; i < source.length; i++) {
+    if (!DIVIDER.test(source[i])) continue;
+    let end = i + 1;
+    while (end < source.length && !DIVIDER.test(source[end])) end++;
+    if (!(titlesFree && end - i - 1 <= 1)) blocks++;
+    i = end;
+  }
+  return blocks;
+};
 const rustComments = (source) => source.filter((line) => line.trim().startsWith("//")).length;
 const UNITS = { comments: "wrapped comment blocks", rust: "Rust comment lines" };
 
+const ENGINE_ROOT = "apps/elise-engine-api/src/";
+const isEngine = (file) => file.startsWith(ENGINE_ROOT);
+const isTitleFolder = (file) => /\/(constants|types)\//.test(file);
+
 const kindOf = (file) => {
   if (/^apps\/elise-runner-cli\/.*\.rs$/.test(file)) return "rust";
-  const counted = COMMENT_ROOTS.some((r) => file.startsWith(`${r}/`)) && /\.tsx?$/.test(file);
-  return counted && !/\/(constants|types|__tests__)\//.test(file) ? "comments" : null;
+  if (!COMMENT_ROOTS.some((r) => file.startsWith(`${r}/`)) || !/\.tsx?$/.test(file)) return null;
+  return isEngine(file) || !/\/(constants|types|__tests__)\//.test(file) ? "comments" : null;
 };
+
+const countBlocks = (file, source) => commentBlocks(source, isEngine(file) && isTitleFolder(file));
 
 // One file, in whichever checkout holds it, so the edit hook can check a worktree.
 export function findFileRatchetBreak(checkout, file) {
@@ -44,7 +61,7 @@ export function findFileRatchetBreak(checkout, file) {
   const baselineFile = path.join(checkout, "scripts/ratchets.json");
   if (!kind || !fs.existsSync(baselineFile)) return null;
   const source = fs.readFileSync(path.join(checkout, file), "utf8").split("\n");
-  const count = (kind === "rust" ? rustComments : commentBlocks)(source);
+  const count = kind === "rust" ? rustComments(source) : countBlocks(file, source);
   const old = JSON.parse(fs.readFileSync(baselineFile, "utf8"))[kind]?.[file] ?? 0;
   return count > old ? `${file}: ${UNITS[kind]} went from ${old} to ${count}. ${ADVICE}` : null;
 }
@@ -53,7 +70,7 @@ export function countRatchets() {
   const comments = [];
   for (const file of tracked(...COMMENT_ROOTS.map((r) => `${r}/*.ts`), ...COMMENT_ROOTS.map((r) => `${r}/*.tsx`))) {
     if (kindOf(file) !== "comments") continue;
-    const count = commentBlocks(lines(file));
+    const count = countBlocks(file, lines(file));
     if (count > 0) comments.push([file, count]);
   }
   const rust = [];
