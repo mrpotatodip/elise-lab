@@ -7,12 +7,6 @@ import { unsealerEffect } from "#/modules/sealed-data";
 import { commitEvidenceEffect } from "#/modules/verdict/queries";
 import { judgeCommit } from "#/modules/verdict/utils";
 
-// -----
-// Can this commit of this repo ship? 404 when the repo is not
-// in the account. Nothing is stored: the answer is computed
-// from the scans and decisions on every call, so it cannot
-// disagree with them.
-// -----
 export const verdictSvc = (
   db: AppDbType,
   accountId: string,

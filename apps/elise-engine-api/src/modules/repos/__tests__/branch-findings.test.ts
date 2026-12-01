@@ -58,11 +58,6 @@ type Saved = {
   checks?: string;
 };
 
-// -----
-// Records a Scan the way the workflow does: find the Branch it
-// read, build the record from the files the agent wrote, write it.
-// No Scan reads or writes the History.
-// -----
 const ownId = (name: string) => `a${accounts}-${name}`;
 const plainId = (id: string) => id.slice(ownId("").length);
 

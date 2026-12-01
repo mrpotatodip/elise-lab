@@ -3,14 +3,8 @@ import { toExternalError, type ExternalError } from "#/lib/effect-query";
 
 export type StoredObject = { key: string; uploaded: Date };
 
-// -----
-// R2 deletes at most 1000 keys in one call.
-// -----
 const R2_DELETE_BATCH = 1000;
 
-// -----
-// Every object under a prefix, page by page.
-// -----
 export const listObjectsEffect = (reports: R2Bucket, prefix: string): Effect.Effect<StoredObject[], ExternalError> =>
   Effect.tryPromise({
     try: async () => {

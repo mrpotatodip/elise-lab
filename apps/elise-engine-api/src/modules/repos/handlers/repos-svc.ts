@@ -40,10 +40,6 @@ export const restoreRepoSvc = (
     Effect.flatMap(() => getRepoSvc(db, accountId, repoId, masterKey)),
   );
 
-// -----
-// The repo with its branches and its newest scans, each with
-// the commit it read and the counts of what it found.
-// -----
 export const getRepoSvc = (
   db: AppDbType,
   accountId: string,
@@ -57,12 +53,6 @@ export const getRepoSvc = (
     return { ...repo, history: page.scans, branches };
   });
 
-// -----
-// One more than asked tells whether another page exists;
-// the cursor is the next offset. Worst first, then the
-// ones seen longest ago. The branch is the one asked for,
-// else the default; a repo with neither has no problems yet.
-// -----
 export const listRepoFindingsSvc = (
   db: AppDbType,
   accountId: string,
@@ -111,12 +101,6 @@ const branchNamesOf = (names: string[]): Effect.Effect<string[], Invalid> =>
       : Effect.succeed(normalized);
   });
 
-// -----
-// Add a repo (and the branches to track) without scanning it.
-// Adding a repo that is already there changes nothing but
-// adds the branches named. An upload app gets its one hidden
-// Branch instead, and adding it again finds the same app.
-// -----
 export const addRepoSvc = (
   db: AppTxDbType,
   accountId: string,
