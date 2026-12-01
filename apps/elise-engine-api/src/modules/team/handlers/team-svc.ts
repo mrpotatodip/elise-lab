@@ -40,12 +40,6 @@ export const listTeamSvc = (db: AppDbType, accountId: string): Effect.Effect<Tea
 export const listTeamRolesSvc = (db: AppDbType, accountId: string): Effect.Effect<TeamRoles, DbError> =>
   listAssignableRolesEffect(db, accountId);
 
-// -----
-// Queue the email for a saved invite. The invite
-// and its link already exist, so a failure here
-// is logged and never fails the request: the admin
-// still has the link to send by hand.
-// -----
 const queueInviteEmail = (
   tenant: TenantEffect<AppTxDbType>,
   accountId: string,
@@ -77,11 +71,6 @@ const queueInviteEmail = (
     }),
   );
 
-// -----
-// The token is made here and returned once. Only
-// its hash reaches the database. Once the invite
-// is committed, its email is queued.
-// -----
 export const createInviteSvc = (
   tenant: TenantEffect<AppTxDbType>,
   accountId: string,
@@ -200,11 +189,6 @@ export const previewInviteSvc = (
     return yield* previewInviteEffect(db, tokenHash, new Date());
   });
 
-// -----
-// A new login needs all three of name, last name
-// and password; an existing one sends none and
-// signs in instead.
-// -----
 export const acceptInviteSvc = (
   db: PoolDbType,
   token: string,

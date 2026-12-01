@@ -4,11 +4,6 @@ import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
-// -----
-// better-auth owns everything under /auth: sign-in,
-// sign-out, get-session. Its disabled paths are
-// listed in lib/auth.ts.
-// -----
 app.on(["GET", "POST"], "/*", async (c) => {
   const { auth, close } = createAuth(c);
   try {

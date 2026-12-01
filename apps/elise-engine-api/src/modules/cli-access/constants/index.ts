@@ -1,7 +1,3 @@
-// -----
-// A token starts with a prefix, so a leaked one is easy to find
-// and never mistaken for a Runner token (elr_).
-// -----
 export const CLI_ACCESS_TOKEN_PREFIX = "elc_";
 export const CLI_ACCESS_NOT_FOUND = "CLI access not found";
 export const CLI_ACCESS_REFUSED = "This CLI access cannot do this";

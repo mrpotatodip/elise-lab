@@ -10,11 +10,6 @@ let tenantId: string;
 
 const ROLES = ["tenant_admin", "workspace_admin", "workspace_member", "workspace_watcher"] as const;
 
-// -----
-// One login per role in one account. The Powers come from the rows the
-// migrations seed, so this also checks that the database grants what
-// the roles are meant to hold.
-// -----
 beforeAll(async () => {
   test = await openTestDb();
   tenantId = (await seedTenant(test, "acme")).tenantId;
@@ -35,7 +30,7 @@ afterAll(async () => {
 const has = (userId: string, power: AccessPower, accountId = tenantId) =>
   Effect.runPromise(userHasPowerEffect(test.http, userId, accountId, power));
 
-describe("userHasPowerEffect", () => {
+describe("userHasPowerEffect on the Powers the migrations seed for each role", () => {
   it.each<[string, AccessPower, boolean]>([
     ["tenant_admin", "company:team:members:update", true],
     ["tenant_admin", "company:findings:accepted_risk:update", true],

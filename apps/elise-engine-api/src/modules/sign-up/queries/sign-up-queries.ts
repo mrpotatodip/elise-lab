@@ -21,10 +21,6 @@ import { createPersonLogin } from "#/modules/person-logins";
 import { slugCandidates } from "#/modules/sign-up/lib";
 import type { NewAccount } from "#/modules/sign-up/types";
 
-// -----
-// Stays inside this module: the service catches
-// it by tag to pick a new slug and try again.
-// -----
 export class SlugTaken extends Data.TaggedError("SlugTaken")<{ cause: unknown }> {}
 
 class ReplaceBlocked extends Data.TaggedError("ReplaceBlocked")<{}> {}
@@ -72,11 +68,6 @@ export const replaceUnverifiedLoginEffect = (db: PoolDbType, email: string): Eff
         : toDbError(cause),
   });
 
-// -----
-// The first address from the name that no
-// Tenant has. This is a friendly pick; the
-// unique index is the real guard.
-// -----
 export const pickFreeSlugEffect = (db: PoolDbType, accountName: string): Effect.Effect<string, Conflict | DbError> =>
   Effect.gen(function* () {
     const candidates = slugCandidates(accountName, SIGN_UP_SLUG_CANDIDATE_COUNT);
@@ -97,11 +88,6 @@ const classifyInsertFailure = (cause: unknown): SlugTaken | Conflict | DbError =
     : new Conflict({ message: SIGN_UP_REFUSED });
 };
 
-// -----
-// Person, login, credential, Tenant and its
-// tenant_admin membership in one transaction: if
-// any step fails (a taken email, say), nothing is saved.
-// -----
 export const insertAccountEffect = (
   db: PoolDbType,
   account: NewAccount,
@@ -142,10 +128,6 @@ export const insertAccountEffect = (
         }),
       catch: classifyInsertFailure,
     });
-    // -----
-    // Our own row, just written: a parse failure
-    // is a bug, not something a caller can fix.
-    // -----
     const tenant = yield* Effect.try(() =>
       TenantSchema.parse({
         ...created.tenant,

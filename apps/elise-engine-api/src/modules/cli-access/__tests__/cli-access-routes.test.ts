@@ -58,10 +58,6 @@ const call = async (path: string, init: Call = {}) => {
   return { status: res.status, body: Envelope.parse(await res.json()) };
 };
 
-// -----
-// A real login on the real queries: start, a signed-in member
-// approves with the two choices, and the CLI collects once.
-// -----
 const login = async (choices: { runScans?: boolean; cliScope: CliAccessGrantableScope | null }) => {
   const started = await Effect.runPromise(
     startRunnerLoginSvc(
