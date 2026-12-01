@@ -1,5 +1,8 @@
+import type { Effect } from "effect";
 import type { scanFindings, scans } from "@repo/db-elise/schema";
-import type { SCAN_PROFILES } from "@repo/contracts/elise";
+import type { SCAN_PROFILES, ScanUsage } from "@repo/contracts/elise";
+import type { DbError, ExternalError, ParseError } from "#/lib/effect-query";
+import type { ScanParams, ScanState } from "#/schemas";
 import type {
   SCAN_RECORDS_PROFILE_CHECK_FILES,
   SCAN_RECORDS_PROFILE_CHECK_ROW_IDS,
@@ -24,6 +27,26 @@ export type ScanRecord = { scan: NewScanRow; findings: NewFindingRow[] };
 // Service inputs
 // -----
 export type RecordScanEnv = Pick<Bindings, "REPORTS" | "DATABASE_URL" | "DATA_MASTER_KEY">;
+
+// -----
+// Results port: where a Scan's results (status, error, spend and
+// findings) are written. `scanOf` reads the Scan with no lock held.
+// `write` seals the results with no lock held, then locks the Scan,
+// asks `mayWrite` with the state it finds under that lock, writes
+// only on yes, and returns that state.
+// -----
+export type ScanResultsToWrite = { status: ScanState; error: string | null; usage: ScanUsage | null };
+export type ScanResultsTarget = { repoId: string; status: ScanState };
+export type ScanResultsWrite = { written: boolean; status: ScanState };
+export type ScanResultsPort = {
+  scanOf: (params: ScanParams) => Effect.Effect<ScanResultsTarget, DbError>;
+  write: (
+    params: ScanParams,
+    target: ScanResultsTarget,
+    results: ScanResultsToWrite,
+    mayWrite: (state: ScanState) => boolean,
+  ) => Effect.Effect<ScanResultsWrite, DbError | ExternalError | ParseError>;
+};
 
 // -----
 // Profile check: the table of what each profile requires, what a
