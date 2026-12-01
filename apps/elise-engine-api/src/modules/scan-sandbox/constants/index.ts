@@ -18,16 +18,9 @@ export const SCAN_SANDBOX_AGENT_ENV = {
 };
 
 // -----
-// Paths in the container
+// What the clone leaves in the container. The paths a Phase works with
+// are in scan-phases.
 // -----
-export const SCAN_SANDBOX_WORK_DIR = "/workspace";
-export const SCAN_SANDBOX_REPO_DIR = "/workspace/repo";
-export const SCAN_SANDBOX_OUT_DIR = "/workspace/out";
-export const SCAN_SANDBOX_PROMPT_PATH = "/workspace/prompt.txt";
-export const SCAN_SANDBOX_AGENT_LOG = "/workspace/agent.log";
-export const SCAN_SANDBOX_AGENT_ERR = "/workspace/agent.err";
-export const SCAN_SANDBOX_AGENT_EXIT = "/workspace/agent.exit";
-export const SCAN_SANDBOX_AGENT_LOCK = "/workspace/agent.lock";
 export const SCAN_SANDBOX_CLONED_MARKER = "/workspace/repo.cloned";
 export const SCAN_SANDBOX_COMMIT_FILE = "/workspace/repo.sha";
 export const SCAN_SANDBOX_BRANCH_FILE = "/workspace/repo.branch";
@@ -83,11 +76,8 @@ export const SCAN_SANDBOX_MODEL_PRICES = {
 export const SCAN_SANDBOX_DEFAULT_PRICE = { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 } as const;
 
 // -----
-// A full Scan runs four Phases, one after the other, each as its own
-// run of the agent. They share one pool: the Scan's Budget cap.
-// The key holds the Phases that have started, in order.
+// The key that holds the Phases that have started, in order.
 // -----
-export const SCAN_SANDBOX_FULL_PHASES = ["recon", "hunt", "check", "report"] as const;
 export const SCAN_SANDBOX_PHASES_KEY = "phases";
 // -----
 // The key that holds the meter's reading at the start of each Phase, so a
@@ -106,14 +96,3 @@ export const SCAN_SANDBOX_HANDOVER_KEY = "handover";
 // read, the entry that can still grow, and the markers not yet sent.
 // -----
 export const SCAN_SANDBOX_TRACE_KEY = "trace";
-
-// -----
-// Which of the skill's six phases each Phase runs. The skill's own
-// numbering is its workflow; a Phase here is one run of the agent.
-// -----
-export const SCAN_SANDBOX_PHASE_SKILL_PHASES = {
-  recon: "Phase 1 (Reconnaissance)",
-  hunt: "Phase 2 (Coverage-led hunting waves)",
-  check: "Phases 3, 4 and 5 (Candidate validation, Structured output, Independent record verification)",
-  report: "Phase 6 (Target-neutral report)",
-} as const;

@@ -23,17 +23,12 @@ export type MeteredTokens = {
 };
 // -----
 // reservedUsd is what calls still in flight may yet cost; a meter
-// stored before it existed has none.
+// stored before it existed has none. refused says the meter turned a
+// model call away: the Scan spent its whole Budget cap. It is the only
+// way to tell a Scan that ran out of money from one that failed.
 // -----
 export type Meter = MeteredTokens & { budgetUsd: number; spentUsd: number; reservedUsd?: number; refused?: boolean };
 
-// -----
-// The Phases of a full Scan. They run in order and share the one meter.
-// refused says the meter turned a model call away: the Scan spent its
-// whole Budget cap. It is the only way to tell a Scan that ran out of
-// money from one that failed.
-// -----
-export type FullPhase = "recon" | "hunt" | "check" | "report";
 // -----
 // The Anthropic key an account brought, still sealed (encrypted):
 // Outbound opens it at the moment of a model call. Absent for an

@@ -7,7 +7,7 @@ import type { ScanFiles } from "#/lib/scan-file-types";
 import type { ScanParams } from "#/schemas";
 import { RUNNER_JOB_NO_REPORT, RUNNER_JOB_NOT_PICKED_UP, RUNNER_PROMPT_PLACE } from "#/modules/runners/constants";
 import { cancelRunnerJobEffect, insertRunnerJobEffect, readRunnerJobEffect } from "#/modules/runners/queries";
-import { buildAgentPrompt } from "#/modules/scan-sandbox";
+import { buildAgentPrompt } from "#/modules/scan-phases";
 import { openJobText, sealerEffect, unsealerEffect } from "#/modules/sealed-data";
 import type { SandboxPort } from "#/modules/scan-workflow/types";
 

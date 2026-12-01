@@ -6,7 +6,7 @@ import { OPEN_PROBLEM_CHECKS_FILE } from "#/constants";
 import { DECIDED_PROBLEMS_FILE, OPEN_PROBLEMS_FILE } from "#/modules/decided-problems/constants";
 import { handoverFilesSvc } from "#/modules/decided-problems/handlers";
 import { decidedBranchIdEffect, decidedProblemsEffect, openProblemsEffect } from "#/modules/decided-problems/queries";
-import { buildPhasePrompt, CONTAINER_PLACE } from "#/modules/scan-sandbox/utils";
+import { buildPhasePrompt, CONTAINER_PLACE } from "#/modules/scan-phases";
 
 let test: TestDb;
 let tenantId: string;
