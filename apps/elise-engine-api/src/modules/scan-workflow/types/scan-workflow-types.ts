@@ -3,7 +3,8 @@ import type { ScanFiles } from "#/lib/scan-file-types";
 import type { ScanOptions, ScanParams, ScanState } from "#/schemas";
 import type { ScanRepo } from "#/modules/scan-ledger";
 import type { Sealer } from "#/modules/sealed-data";
-import type { AgentState, FullPhase, OutboundAnthropicKey, ScanCheckout } from "#/modules/scan-sandbox";
+import type { FullPhase } from "#/modules/scan-phases";
+import type { AgentState, OutboundAnthropicKey, ScanCheckout } from "#/modules/scan-sandbox";
 
 // -----
 // The sandbox as the Workflow uses it. Its Durable Object

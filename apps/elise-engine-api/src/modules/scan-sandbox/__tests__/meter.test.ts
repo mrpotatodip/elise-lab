@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshMeter, remainingUsd, sumOrNull, withReserve } from "#/modules/scan-sandbox/utils";
+import { freshMeter, remainingUsd, withReserve } from "#/modules/scan-sandbox/utils";
 
 const CAP = 2;
 
@@ -25,15 +25,5 @@ describe("the one pool of a Scan's Budget cap", () => {
 
   it("refuses every model call once the whole cap is spent", () => {
     expect(withReserve({ ...freshMeter(CAP), spentUsd: CAP }, 0.001)).toBeNull();
-  });
-});
-
-describe("sumOrNull", () => {
-  it.each([
-    [[3, null, 4], 7],
-    [[null, null], null],
-    [[], null],
-  ])("adds the numbers that are there in %j", (values, expected) => {
-    expect(sumOrNull(values)).toBe(expected);
   });
 });

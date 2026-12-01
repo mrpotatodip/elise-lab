@@ -1,9 +1,8 @@
 import type { ScanOptions } from "#/schemas";
-import { SCAN_SANDBOX_REPO_DIR } from "#/modules/scan-sandbox/constants";
-import { DEFAULT_AGENT_FILES, type AgentFiles } from "./agent-files";
+import { DEFAULT_AGENT_FILES, SCAN_PHASES_REPO_DIR, type AgentFiles } from "#/modules/scan-phases";
 
 const dropRepoClaudeConfig = ["/.claude", "/CLAUDE.md", "/CLAUDE.local.md", "/.mcp.json"].reduce(
-  (command, name) => `${command} ${SCAN_SANDBOX_REPO_DIR}${name}`,
+  (command, name) => `${command} ${SCAN_PHASES_REPO_DIR}${name}`,
   "rm -rf",
 );
 

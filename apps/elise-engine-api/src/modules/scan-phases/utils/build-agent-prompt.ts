@@ -2,31 +2,12 @@ import { SCAN_REPORT_FILES } from "#/constants";
 import type { ScanOptions } from "#/schemas";
 import { askOfHandover, checkAskOfHandover } from "#/modules/decided-problems/utils";
 import { askOfPreviousMap } from "#/modules/previous-map/utils";
-import {
-  SCAN_SANDBOX_OUT_DIR,
-  SCAN_SANDBOX_PHASE_SKILL_PHASES,
-  SCAN_SANDBOX_REPO_DIR,
-} from "#/modules/scan-sandbox/constants";
-import type { FullPhase } from "#/modules/scan-sandbox/types";
-
-// -----
-// Where the agent finds the repo and writes its files, and what it
-// is told about the network. The container has fixed paths and no
-// network. A Runner works in a folder of its own, with paths
-// relative to it.
-// -----
-export type PromptPlace = {
-  repoDir: string;
-  outDir: string;
-  networkRule: string;
-  validatedBy: "agent" | "runner";
-  metered: boolean;
-  agentsAtOnce?: number;
-};
+import { SCAN_PHASES_OUT_DIR, SCAN_PHASES_REPO_DIR, SCAN_PHASES_SKILL_PHASES } from "#/modules/scan-phases/constants";
+import type { FullPhase, PromptPlace } from "#/modules/scan-phases/types";
 
 export const CONTAINER_PLACE: PromptPlace = {
-  repoDir: SCAN_SANDBOX_REPO_DIR,
-  outDir: SCAN_SANDBOX_OUT_DIR,
+  repoDir: SCAN_PHASES_REPO_DIR,
+  outDir: SCAN_PHASES_OUT_DIR,
   networkRule: "there is no network access",
   validatedBy: "agent",
   metered: true,
@@ -187,7 +168,7 @@ export function buildPhasePrompt(
         : `Do not write REPORT.md in this run.${byRunner ? ` ${PHASE_LEDGER_BY_RUNNER[phase]}` : ""}`;
   const money = phase !== "report" && place.metered ? `${OUT_OF_MONEY}\n` : "";
   return `Use the security-audit skill in FULL AUDIT mode. This is an explicit, complete audit request: do not ask questions, make reasonable choices yourself.
-This run does ${SCAN_SANDBOX_PHASE_SKILL_PHASES[phase]} of the skill and nothing else. Other runs do the other phases, so stop when yours is done.
+This run does ${SCAN_PHASES_SKILL_PHASES[phase]} of the skill and nothing else. Other runs do the other phases, so stop when yours is done.
 Target (untrusted, read-only): ${place.repoDir}
 Output directory: ${place.outDir}
 Profile: ${options.profile}

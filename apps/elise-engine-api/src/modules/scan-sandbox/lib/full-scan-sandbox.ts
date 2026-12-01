@@ -8,6 +8,21 @@ import type { Bindings } from "#/types/variables";
 import { normalizeBranchName } from "#/modules/branches";
 import { canonicalRepo } from "#/modules/scan-ledger";
 import {
+  buildAgentPrompt,
+  buildPhasePrompt,
+  CONTAINER_PLACE,
+  DEFAULT_AGENT_FILES,
+  parseAgentUsage,
+  phaseAgentFiles,
+  SCAN_PHASES_OUT_DIR,
+  SCAN_PHASES_PROMPT_PATH,
+  SCAN_PHASES_REPO_DIR,
+  SCAN_PHASES_WORK_DIR,
+  sumOrNull,
+  type AgentFiles,
+  type FullPhase,
+} from "#/modules/scan-phases";
+import {
   SCAN_SANDBOX_AGENT_ENV,
   SCAN_SANDBOX_BRANCH_FILE,
   SCAN_SANDBOX_CLONE_GUARD_MS,
@@ -20,19 +35,14 @@ import {
   SCAN_SANDBOX_LOG_READ_BYTES,
   SCAN_SANDBOX_LOG_TAIL_CHARS,
   SCAN_SANDBOX_METER_KEY,
-  SCAN_SANDBOX_OUT_DIR,
   SCAN_SANDBOX_PHASES_KEY,
   SCAN_SANDBOX_PHASE_STARTS_KEY,
-  SCAN_SANDBOX_PROMPT_PATH,
-  SCAN_SANDBOX_REPO_DIR,
   SCAN_SANDBOX_TRACE_KEY,
   SCAN_SANDBOX_TRUST_ENV,
-  SCAN_SANDBOX_WORK_DIR,
 } from "#/modules/scan-sandbox/constants";
 import { drainTrace as drainLog, emptyTraceState, phaseMarker, type TraceState } from "#/modules/scan-trace/utils";
 import type {
   AgentState,
-  FullPhase,
   Meter,
   MeteredTokens,
   OutboundAnthropicKey,
@@ -41,22 +51,14 @@ import type {
 } from "#/modules/scan-sandbox/types";
 import {
   agentErrorText,
-  buildAgentPrompt,
   buildAgentScript,
   buildCloneScript,
-  buildPhasePrompt,
-  CONTAINER_PLACE,
-  DEFAULT_AGENT_FILES,
   freshMeter,
-  parseAgentUsage,
-  phaseAgentFiles,
   phaseSpends,
   remainingUsd,
-  sumOrNull,
   withReserve,
   withSpend,
   withoutReserve,
-  type AgentFiles,
   type PhaseStart,
 } from "#/modules/scan-sandbox/utils";
 
@@ -139,8 +141,8 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   }
 
   async putHandoverFiles(files: HandoverFile[]): Promise<void> {
-    await this.#files.mkdir(SCAN_SANDBOX_OUT_DIR, { recursive: true });
-    for (const file of files) await this.#files.writeFile(`${SCAN_SANDBOX_OUT_DIR}/${file.name}`, file.content);
+    await this.#files.mkdir(SCAN_PHASES_OUT_DIR, { recursive: true });
+    for (const file of files) await this.#files.writeFile(`${SCAN_PHASES_OUT_DIR}/${file.name}`, file.content);
     await this.ctx.storage.put(
       SCAN_SANDBOX_HANDOVER_KEY,
       files.map((file) => file.name),
@@ -157,9 +159,9 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   async launchAgent(options: ScanOptions): Promise<void> {
     console.log("scan: running agent", options);
     await this.#openMeter(options.maxBudgetUsd);
-    await this.#files.writeFile(SCAN_SANDBOX_PROMPT_PATH, buildAgentPrompt(options));
+    await this.#files.writeFile(SCAN_PHASES_PROMPT_PATH, buildAgentPrompt(options));
     await this.#container.exec(["/bin/sh", "-c", buildAgentScript(options)], {
-      cwd: SCAN_SANDBOX_REPO_DIR,
+      cwd: SCAN_PHASES_REPO_DIR,
       env: SCAN_SANDBOX_AGENT_ENV,
       stdout: "ignore",
       stderr: "ignore",
@@ -203,7 +205,7 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     const handover = (await this.ctx.storage.get<string[]>(SCAN_SANDBOX_HANDOVER_KEY)) ?? [];
     await this.#files.writeFile(files.prompt, buildPhasePrompt(options, phase, CONTAINER_PLACE, handover));
     await this.#container.exec(["/bin/sh", "-c", buildAgentScript(options, files, Number(remaining.toFixed(6)))], {
-      cwd: SCAN_SANDBOX_REPO_DIR,
+      cwd: SCAN_PHASES_REPO_DIR,
       env: SCAN_SANDBOX_AGENT_ENV,
       stdout: "ignore",
       stderr: "ignore",
@@ -300,7 +302,7 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     console.log("scan: reading deliverables");
     const files: ScanFiles = {};
     for (const name of SCAN_KEPT_FILES) {
-      const text = await this.#readText(`${SCAN_SANDBOX_OUT_DIR}/${name}`);
+      const text = await this.#readText(`${SCAN_PHASES_OUT_DIR}/${name}`);
       if (text !== null) files[name] = text;
     }
     if (files["REPORT.md"] === undefined) {
@@ -343,7 +345,7 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   async #logFrom(path: string, offset: number): Promise<string> {
     try {
       const process = await this.#container.exec(["tail", "-c", `+${offset + 1}`, path], {
-        cwd: SCAN_SANDBOX_WORK_DIR,
+        cwd: SCAN_PHASES_WORK_DIR,
         env: SCAN_SANDBOX_TRUST_ENV,
       });
       const output = await process.output();
@@ -356,7 +358,7 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   async #logEnd(path: string): Promise<string | null> {
     try {
       const process = await this.#container.exec(["tail", "-c", `${SCAN_SANDBOX_LOG_READ_BYTES}`, path], {
-        cwd: SCAN_SANDBOX_WORK_DIR,
+        cwd: SCAN_PHASES_WORK_DIR,
         env: SCAN_SANDBOX_TRUST_ENV,
       });
       const output = await process.output();
@@ -391,7 +393,7 @@ export class FullScanSandbox extends DurableObject<Bindings> {
 
   async #sh(script: string, args: string[], guardMs: number): Promise<void> {
     const process = await this.#container.exec(["/bin/sh", "-c", script, "sh", ...args], {
-      cwd: SCAN_SANDBOX_WORK_DIR,
+      cwd: SCAN_PHASES_WORK_DIR,
       env: SCAN_SANDBOX_TRUST_ENV,
     });
     let timer: ReturnType<typeof setTimeout> | undefined;

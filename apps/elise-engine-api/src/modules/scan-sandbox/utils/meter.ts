@@ -5,13 +5,6 @@ import {
 } from "#/modules/scan-sandbox/constants";
 import type { Meter, MeteredTokens } from "#/modules/scan-sandbox/types";
 
-// -----
-// The sum of the numbers that are there, or null when none is: a run
-// that reported no turns has no turns, not zero.
-// -----
-export const sumOrNull = (values: (number | null)[]): number | null =>
-  values.some((value) => value !== null) ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
-
 const NO_TOKENS: MeteredTokens = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 const priceOf = (model: string) =>
