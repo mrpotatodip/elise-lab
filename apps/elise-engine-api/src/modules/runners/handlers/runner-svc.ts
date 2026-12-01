@@ -22,10 +22,6 @@ import {
 } from "#/modules/runners/queries";
 import { generatePairingCode, generateRunnerToken, hashPairingCode, hashRunnerToken } from "#/modules/runners/utils";
 
-// -----
-// The code is made here and returned once. Only its
-// hash reaches the database.
-// -----
 export const createRunnerSvc = (
   db: AppDbType,
   accountId: string,
@@ -45,10 +41,6 @@ export const createRunnerSvc = (
     return { ...created, pairingCode };
   });
 
-// -----
-// The token is made here and returned once. A code that
-// does not match gets the same answer whatever the reason.
-// -----
 export const enrollRunnerSvc = (
   db: DbConnectType,
   body: EnrollRunnerBody,

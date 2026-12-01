@@ -99,10 +99,6 @@ beforeAll(async () => {
   repoId = await seedRepo(test, tenantId);
 });
 
-// -----
-// A runner of its own for every test, so a job another test left
-// queued is never the one this test claims.
-// -----
 beforeEach(async () => {
   counter += 1;
   runnerId = await pair(`runner-${counter}`);

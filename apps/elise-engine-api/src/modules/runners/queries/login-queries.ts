@@ -43,10 +43,6 @@ export const startLoginEffect = (db: DbConnectType, login: NewRunnerLogin): Effe
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-// -----
-// What the approval page shows: only a login that is pending and
-// unexpired, and never a hash or the device code.
-// -----
 export const findPendingLoginEffect = (
   db: DbConnectType,
   userCodeHash: string,
@@ -76,14 +72,6 @@ export const findPendingLoginEffect = (
     catch: toDbError,
   });
 
-// -----
-// Approving is one UPDATE that matches only a login that is
-// pending and unexpired, so two members cannot both win. It
-// then makes the Runner row with no token and links it. Run it
-// in the Account's transaction: null means no live login, and
-// the caller fails so nothing is kept. It writes one Audit trail
-// entry in that same transaction.
-// -----
 export const approveLoginEffect = (
   db: AppDbType,
   approval: RunnerLoginApproval,
@@ -147,20 +135,6 @@ export const approveLoginEffect = (
     catch: toDbError,
   });
 
-// -----
-// The Runner's check. A login that is unknown or already collected
-// is missing, whatever the reason. One past its expiry answers
-// "expired" until cleanup deletes it, and an approved one that was
-// never collected loses the Runner row its approval made, so no
-// half-made Runner stays listed. A check sooner than the interval
-// answers "slow_down" and adds 5 seconds to the interval (RFC 8628).
-// After approval the token hash is set by one UPDATE that needs no
-// token yet, so two checks cannot both collect; the loser is missing.
-// The CLI access row is inserted before the Runner token is set and
-// before the login is claimed, so a failed insert leaves the login
-// approved and collectable; a check that then loses a race deletes
-// the row it made, whose token nobody was given.
-// -----
 export const collectLoginEffect = (
   db: DbConnectType,
   deviceCodeHash: string,
@@ -286,13 +260,6 @@ export const collectLoginEffect = (
     }),
   );
 
-// -----
-// Denying is one UPDATE that matches only a login that is pending
-// and unexpired, like approving, so it cannot undo an approval. Run
-// it in the Account's transaction: null means no live login, and
-// the caller fails. It writes one Audit trail entry there, with the
-// same fields as the approval and the login as its subject.
-// -----
 export const denyLoginEffect = (
   db: AppDbType,
   denial: RunnerLoginDenial,
@@ -329,12 +296,6 @@ export const denyLoginEffect = (
     catch: toDbError,
   });
 
-// -----
-// Deletes logins past their expiry, at most `limit` a call. First the
-// Runner rows that approvals made and nobody collected (a Runner with
-// a token is never touched; deleting the row also deletes its login),
-// then the rest.
-// -----
 export const deleteExpiredLoginsEffect = (db: DbConnectType, now: Date, limit: number): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
     try: async () => {

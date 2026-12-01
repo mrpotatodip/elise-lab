@@ -10,10 +10,6 @@ import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
-// -----
-// Owner role: the login has no Account until a member approves
-// it, so the user code names it before any Account is chosen.
-// -----
 app.get(
   "/login/lookup",
   lookupRunnerLoginDoc,

@@ -5,10 +5,6 @@ import { RUNNER_PAIRING_INVALID } from "#/modules/runners/constants";
 import { requireEnrollLimit, requireEnrollTotalLimit } from "#/modules/runners/lib";
 import type { AppEnv, Bindings } from "#/types/variables";
 
-// -----
-// A limiter that allows `limit` calls for each key, like
-// the real binding does in one period.
-// -----
 const countingLimiter = (limit: number): RateLimit => {
   const counts = new Map<string, number>();
   return {
@@ -20,10 +16,6 @@ const countingLimiter = (limit: number): RateLimit => {
   };
 };
 
-// -----
-// The route's limits in front of a handler that refuses
-// every code, as the real one does for a wrong guess.
-// -----
 const enrollApp = () => {
   const app = new Hono<AppEnv>();
   app.onError((err, c) => {
