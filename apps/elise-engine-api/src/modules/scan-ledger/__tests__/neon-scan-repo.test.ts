@@ -5,7 +5,7 @@ import { scanFindings, scanRunnerJobs, scans, tenantCreditLedger, tenantRunners 
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 import type { ScanParams } from "#/schemas";
 import { neonScanRepo } from "#/__tests__/keyed-test-deps";
-import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/modules/scans/constants";
+import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/constants";
 import { stopScanEffect } from "#/modules/scan-ledger";
 
 let test: TestDb;

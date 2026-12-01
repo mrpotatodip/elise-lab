@@ -1,8 +1,8 @@
 import { failureCodeOf, type ResumeSource } from "#/modules/scan-ledger";
 import { isLiveScanState } from "#/modules/scan-lifecycle";
+import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/constants";
 import {
   RESUME_ACTIVE_MESSAGE,
-  RESUME_ALREADY_RESUMED_MESSAGE,
   RESUME_CLOUD_MESSAGE,
   RESUME_POOL_SPENT_MESSAGE,
   RESUME_SUCCEEDED_MESSAGE,

@@ -1,9 +1,10 @@
 import { Effect } from "effect";
-import { Conflict, DbError } from "#/lib/effect-query";
+import { Conflict, DbError, NotFound } from "#/lib/effect-query";
 import { displayRepoUrlOf, repoIdentityOf } from "#/modules/scan-ledger/utils";
 import { isLiveScanState, lastLiveAtOf, scanWritesAllowedOf } from "#/modules/scan-lifecycle";
+import { PLAIN_ONLY } from "#/modules/sealed-data";
 import type { ScanStatus } from "#/schemas";
-import type { NewScanFile, RepoRecord, ScanRepo } from "#/modules/scan-ledger";
+import { SCAN_ALREADY_ENDED, type NewScanFile, type RepoRecord, type ScanRepo } from "#/modules/scan-ledger";
 
 type StoredFile = NewScanFile & { accountId: string; scanId: string };
 
@@ -30,9 +31,24 @@ export function memoryScanRepo() {
       .map(({ name, sizeBytes, contentType }) => ({ name, sizeBytes, contentType }))
       .toSorted((a, b) => a.name.localeCompare(b.name));
 
+  const runnerOf = (scanId: string) => {
+    const runnerId = onRunner.get(scanId);
+    return runnerId === undefined ? null : { id: runnerId, name: "runner" };
+  };
+
   const withFiles = (row: ScanStatus): ScanStatus => {
     const artifacts = artifactsOf(row.scanId);
-    return { ...row, artifacts, files: artifacts.length > 0 ? artifacts.map((artifact) => artifact.name) : null };
+    return {
+      ...row,
+      artifacts,
+      files: artifacts.length > 0 ? artifacts.map((artifact) => artifact.name) : null,
+      runner: runnerOf(row.scanId),
+    };
+  };
+
+  const ownRow = (accountId: string, scanId: string) => {
+    const row = rows.get(scanId);
+    return row && row.accountId === accountId ? row : undefined;
   };
 
   const repo: ScanRepo = {
@@ -133,18 +149,61 @@ export function memoryScanRepo() {
     lockActiveScans: () => Effect.void,
     activeSince: (accountId, nowMs) =>
       Effect.sync(() =>
-        [...rows.values()]
-          .filter((row) => row.accountId === accountId && isLive(row, nowMs))
-          .map((row) => {
-            const runnerId = onRunner.get(row.scanId);
-            return { ...withFiles(row), runner: runnerId === undefined ? null : { id: runnerId, name: "runner" } };
-          }),
+        [...rows.values()].filter((row) => row.accountId === accountId && isLive(row, nowMs)).map(withFiles),
       ),
     file: (accountId, scanId, name) =>
       Effect.sync(() => {
         const file = files.get(`${scanId}/${name}`);
         return file && file.accountId === accountId ? { r2Key: file.r2Key, contentType: file.contentType } : null;
       }),
+    stop: (accountId, scanId, now) =>
+      Effect.gen(function* () {
+        const row = ownRow(accountId, scanId);
+        if (!row) return yield* new NotFound({ message: "Scan not found" });
+        if (!isLiveScanState(row.status)) return yield* new Conflict({ message: SCAN_ALREADY_ENDED });
+        const at = now.toISOString();
+        rows.set(scanId, { ...row, status: "stopped", step: null, finishedAt: at, updatedAt: at });
+      }),
+    stoppedUsage: (accountId, scanId, usage) =>
+      Effect.sync(() => {
+        const row = ownRow(accountId, scanId);
+        if (row?.status === "stopped") rows.set(scanId, { ...row, usage });
+      }),
+    resumeSource: (accountId, scanId) =>
+      Effect.sync(() => {
+        const row = ownRow(accountId, scanId);
+        if (!row) return null;
+        const runnerId = onRunner.get(scanId);
+        const repoUrl = [...repos.values()].find((found) => found.id === row.repoId)?.url ?? row.repo;
+        const resumedBy = [...rows.values()].find(
+          (other) => other.accountId === accountId && other.resumesScanId === scanId,
+        );
+        return {
+          id: scanId,
+          status: row.status,
+          error: row.error,
+          ref: row.ref ?? null,
+          maxBudgetUsd: row.maxBudgetUsd,
+          repoUrl,
+          provider: "github" as const,
+          job:
+            runnerId === undefined
+              ? null
+              : {
+                  runnerId,
+                  optionsJson: JSON.stringify({
+                    skill: row.skill,
+                    model: row.model,
+                    effort: row.effort,
+                    profile: row.profile,
+                    maxBudgetUsd: row.maxBudgetUsd,
+                  }),
+                },
+          resumedByScanId: resumedBy?.scanId ?? null,
+          archive: null,
+        };
+      }),
+    unsealer: () => Effect.succeed(PLAIN_ONLY),
   };
 
   return { repo, rows, files, repos };
@@ -165,4 +224,8 @@ export const brokenScanRepo: ScanRepo = {
   lockActiveScans: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   activeSince: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   file: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  stop: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  stoppedUsage: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  resumeSource: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  unsealer: () => Effect.fail(new DbError({ cause: new Error("db down") })),
 };
