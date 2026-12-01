@@ -15,12 +15,6 @@ import { scanPrefix } from "#/modules/scan-store";
 
 const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
-// -----
-// The Account is checked twice: the rows are the tenant's, and
-// each R2 key sits under the Account's prefix. A row whose key
-// points elsewhere is not listed. The list and the counts share
-// these filters; only the list narrows to one file type.
-// -----
 const accountFilters = (accountId: string, query: FilesQuery): (SQL | undefined)[] => [
   eq(scanFiles.tenantId, accountId),
   like(scanFiles.r2Key, `${escapeLike(scanPrefix(accountId))}%`),
@@ -32,10 +26,6 @@ const accountFilters = (accountId: string, query: FilesQuery): (SQL | undefined)
   query.to ? lte(scanFiles.createdAt, new Date(query.to)) : undefined,
 ];
 
-// -----
-// How many files each type has under every filter except the type,
-// so a tab says what it would show. A type with no files counts 0.
-// -----
 export const countFilesEffect = (
   db: AppDbType,
   accountId: string,
@@ -54,9 +44,6 @@ export const countFilesEffect = (
     catch: toDbError,
   });
 
-// -----
-// One row more than asked tells whether another page exists.
-// -----
 export const listFilesEffect = (
   db: AppDbType,
   accountId: string,

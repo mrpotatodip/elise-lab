@@ -13,10 +13,6 @@ const operations = (spec: Spec) =>
     Object.entries(methods).map(([method, operation]) => ({ route: `${method.toUpperCase()} ${path}`, operation })),
   );
 
-// -----
-// Opened by someone with no login yet: the invitee, and a
-// Runner that pairs with a code.
-// -----
 const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   "GET /team/invites/{token}",
   "POST /team/invites/{token}/accept",

@@ -1,11 +1,3 @@
-// -----
-// "own" is for a route that answers one record of the caller's
-// Account, not a list: the answer must match the caller's values,
-// which differ from those the guard seeds for the other Account.
-// "listedIn" names the one field that holds the list, for an
-// answer that carries other arrays (the counts of /files list one
-// row for each file type even when there is no file).
-// -----
 export type CrossAccountCase =
   | {
       kind: "run";
@@ -27,20 +19,8 @@ export type CrossAccountCase =
     }
   | { kind: "service-test"; shownBy: string };
 
-// -----
-// A write that takes no ID but the caller's own Account, so
-// there is no other Account's ID to pass, and that needs the
-// key secret, which the guard has not got.
-// The test it names shows the write stays in the caller's
-// Account.
-// -----
 const serviceTest = (shownBy: string): CrossAccountCase => ({ kind: "service-test", shownBy });
 
-// -----
-// The repo and fingerprint of the finding the guard test
-// seeds for "another" Account: the case names them as one
-// Account that is not its owner.
-// -----
 const OTHER_REPO = "https://github.com/octocat/Hello-World";
 const OTHER_FINGERPRINT = "b".repeat(64);
 export const OTHER_COMMENT_ID = "00000000-0000-4000-8000-0000000000b1";
@@ -56,14 +36,6 @@ export const OTHER_PARTY_ID = "00000000-0000-4000-8000-0000000000b7";
 export const OTHER_RUNNER_ID = "00000000-0000-4000-8000-0000000000c1";
 export const OTHER_RUNNER_NAME = "runner-of-the-other";
 
-// -----
-// Routes that name no Account of their own: sign-in, the
-// invite link (its token is the credential), the Runner's
-// own token routes, the developer docs, and the plans list. The
-// plans list does need x-account-id and a Power; only its rows are
-// global (the platform's catalogue: the same for every Account,
-// none of them an Account's own).
-// -----
 export const NOT_TENANT_ROUTES: readonly string[] = [
   "GET /usage/plan/offers",
   "POST /stripe/webhook",
@@ -90,17 +62,6 @@ export const NOT_TENANT_ROUTES: readonly string[] = [
   "GET /docs",
 ];
 
-// -----
-// One entry for every other route, run in this order. "run" is
-// called as one Account with another Account's IDs: "not-found"
-// answers 404, "empty" 200 with at least one list and no entries
-// in any (a new repo: no history, no branches), "refused" 400 (a
-// body that names another Account's row), and "created" 201 for a
-// write that lands in the caller's Account only (a name another
-// Account already uses is free here). A list that names no ID
-// runs as "stranger", an Account with no rows, so the list is
-// empty unless it shows another Account's rows.
-// -----
 export const CROSS_ACCOUNT_CASES = {
   "GET /findings": { kind: "run", path: "/findings?scanId=theirs", expect: "empty" },
   "GET /findings/comments": {
@@ -182,11 +143,6 @@ export const CROSS_ACCOUNT_CASES = {
   "GET /scans/:scanId/diff": { kind: "run", path: "/scans/theirs/diff", expect: "not-found" },
   "GET /scans/:scanId/trace": { kind: "run", path: "/scans/theirs/trace", expect: "not-found" },
   "GET /scans/:scanId/files/:file": { kind: "run", path: "/scans/theirs/files/REPORT.md", expect: "not-found" },
-  // -----
-  // The stranger, on a key of its own, scans the repo the other
-  // Account has a live Scan of: that Scan and its repo row are not
-  // the caller's, so the answer is "created", not 409 or 429.
-  // -----
   "POST /scans": {
     kind: "run",
     path: "/scans",
@@ -222,10 +178,6 @@ export const CROSS_ACCOUNT_CASES = {
   "POST /usage/plan/change": serviceTest("modules/plan/__tests__/plan-change.test.ts"),
   "POST /usage/plan/checkout": serviceTest("modules/plan/__tests__/plan-checkout.test.ts"),
   "POST /usage/plan/portal": serviceTest("modules/plan/__tests__/plan-checkout.test.ts"),
-  // -----
-  // After the two change lists: the change writes the caller's own
-  // audit row, which those lists would then show.
-  // -----
   "PATCH /usage/budget": {
     kind: "run",
     path: "/usage/budget",
@@ -335,11 +287,6 @@ export const CROSS_ACCOUNT_CASES = {
     method: "DELETE",
     expect: "not-found",
   },
-  // -----
-  // Adding names no other Account's ID, so "created" says it lands
-  // in the caller's Account. It stays below "GET /runners": the
-  // Account has a Runner of its own from here on.
-  // -----
   "POST /runners/login/approve": serviceTest("modules/runners/__tests__/runner-login.test.ts"),
   "POST /runners/login/deny": serviceTest("modules/runners/__tests__/runner-login.test.ts"),
   "POST /runners": { kind: "run", path: "/runners", method: "POST", body: { name: "Guard laptop" }, expect: "created" },

@@ -43,9 +43,6 @@ const toGroup = (row: typeof tenantGroups.$inferSelect, memberIds: string[]): Gr
   createdAt: row.createdAt.toISOString(),
 });
 
-// -----
-// Every Group of the Tenant with who is in it.
-// -----
 export const listGroupsEffect = (db: AppDbType, tenantId: string): Effect.Effect<GroupList, DbError> =>
   Effect.gen(function* () {
     const groups = yield* Effect.tryPromise({
@@ -137,10 +134,6 @@ export const renameGroupEffect = (
     catch: classify,
   });
 
-// -----
-// Deleting a Group removes its memberships and
-// nothing else: the people stay in the account.
-// -----
 export const deleteGroupEffect = (
   db: AppTxDbType,
   tenantId: string,
@@ -165,11 +158,6 @@ export const deleteGroupEffect = (
     catch: classify,
   });
 
-// -----
-// Put a person in a Group. Doing it twice is fine.
-// The person must already hold a Role in the
-// Tenant: the composite key enforces it too.
-// -----
 export const addGroupMemberEffect = (
   db: AppTxDbType,
   tenantId: string,

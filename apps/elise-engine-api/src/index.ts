@@ -51,12 +51,9 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
   app.use("*", requireTwoFactor);
 
   // -----
-  // Every /scans route needs the service token or a
-  // signed-in session. /auth, /sign-up and /me do
-  // their own checks, and so do /team and /groups. The OpenAPI routes below are
-  // not here: they answer only in development. /stripe/webhook is
-  // public on purpose: Stripe sends no session, and the route
-  // checks the stripe-signature header itself.
+  // /stripe/webhook is public: Stripe sends no
+  // session, and the route checks the
+  // stripe-signature header itself.
   // -----
   app.use("/scans/*", requireScanAccess);
   app.use("/usage/*", requireScanAccess);
@@ -133,10 +130,6 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
     .route("/cli-access", cliAccessRoutes)
     .route("/stripe", stripeRoutes);
 
-  // -----
-  // The OpenAPI spec, for developers only.
-  // Mounted after the routes it describes.
-  // -----
   app.get(
     "/openapi.json",
     requireOpenApiEnabled,
@@ -146,16 +139,8 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
     }),
   );
 
-  // -----
-  // The same spec as a page you can read and try
-  // (Scalar). Same dev-only gate.
-  // -----
   app.get("/docs", requireOpenApiEnabled, Scalar({ url: "/openapi.json" }));
 
-  // -----
-  // Hono only calls notFound on the top-level
-  // app, so the envelope 404 lives here.
-  // -----
   app.notFound((c) => c.json({ data: null, error: { code: "NOT_FOUND", message: "Route not found" } }, 404));
 
   return { app, routes };
@@ -169,11 +154,6 @@ export default {
       env,
       recordInviteStatusOf(env, (promise) => ctx.waitUntil(promise)),
     ),
-  // -----
-  // The daily cron (wrangler.jsonc "triggers"): deletes the zips
-  // no Scan has read 30 days after upload, and stored objects
-  // with no row.
-  // -----
   scheduled: (_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(runUploadRetention(env, (promise) => ctx.waitUntil(promise)));
   },

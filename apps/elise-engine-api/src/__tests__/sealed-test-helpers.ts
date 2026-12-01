@@ -9,11 +9,6 @@ export const testSealer = async (tenantId: string): Promise<Sealer> => {
   return makeSealer((await makeDataKey(master, tenantId)).dataKey, tenantId);
 };
 
-// -----
-// Gives an Account a Data key under the test master key and returns
-// what seals text (and, as .bytes, a file) for it, so a test can
-// store sealed values the way the write step will.
-// -----
 export const giveDataKey = async (test: TestDb, tenantId: string) => {
   const master = await parseMasterKey(TEST_DATA_MASTER_KEY);
   if (!master) throw new Error("the test master key must parse");

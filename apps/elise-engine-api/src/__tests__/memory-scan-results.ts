@@ -3,12 +3,6 @@ import { DbError } from "#/lib/effect-query";
 import type { ScanResultsPort, ScanResultsToWrite } from "#/modules/scan-records/types";
 import type { ScanState } from "#/schemas";
 
-// -----
-// An in-memory results port: Scans by id with their state, and the
-// results written for each. `endsWhileSealing` ends every Scan in
-// that state between the unlocked read and the locked write, the
-// race the Neon port closes with its row lock.
-// -----
 export function memoryScanResults(states: Record<string, ScanState>, options: { endsWhileSealing?: ScanState } = {}) {
   const current = new Map(Object.entries(states));
   const written = new Map<string, ScanResultsToWrite>();

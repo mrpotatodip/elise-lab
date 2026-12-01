@@ -1,15 +1,3 @@
-// -----
-// The one reviewed list of the owner role: every source file that
-// opens the owner connection (dbConnect, poolConnect, withPool,
-// or the client's createDb and createPoolDb) or reads
-// DATABASE_URL, with how many uses it has and why it cannot run
-// as one Account through withTenant. The owner role bypasses
-// row-level security, so each of these queries keeps its own
-// Account filter. A file's uses must equal its count, a file that
-// no longer uses the owner
-// connection must leave the list, and a new entry needs a reason
-// a reviewer accepts. Every tenant route runs through withTenant.
-// -----
 export const OWNER_CONNECTION_USES = {
   "lib/app-deps.ts": {
     uses: 12,
