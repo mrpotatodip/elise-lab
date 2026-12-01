@@ -33,22 +33,10 @@ export type SubmitScanDeps = Pick<
   | "linkArchive"
 >;
 
-// -----
-// The job sources a Runner of the Account last reported (git,
-// archive), or null when it has not paired or is removed.
-// -----
 export type RunnerSources = (runnerId: string) => Effect.Effect<string[] | null, DbError>;
 
-// -----
-// Records the zip a new upload Scan reads, in the Scan's own
-// transaction; refuses a zip that is not the app's.
-// -----
 export type LinkArchive = (link: ScanArchiveLink) => Effect.Effect<void, Invalid | DbError>;
 
-// -----
-// A Scan whose row, and hold if it takes one, are written but
-// whose Workflow has not started.
-// -----
 export type QueuedScan = { params: ScanParams; holdUsd: number };
 export type SettleStopped = (input: {
   accountId: string;

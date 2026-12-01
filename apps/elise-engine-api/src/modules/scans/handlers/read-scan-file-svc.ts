@@ -4,13 +4,6 @@ import type { ScanRepo } from "#/modules/scan-ledger";
 import { readScanFileEffect, scanPrefix } from "#/modules/scan-store";
 import { CANNOT_READ } from "#/modules/sealed-data";
 
-// -----
-// Neon decides whether the file exists for this
-// account; R2 only supplies the bytes. A key outside the
-// account's prefix is never read, whatever the row says.
-// A sealed file is opened for the Account; one that will not
-// open answers 422 "cannot be read" and never sends the sealed bytes.
-// -----
 export const readScanFileSvc = (
   reports: R2Bucket,
   repo: Pick<ScanRepo, "file" | "unsealer">,

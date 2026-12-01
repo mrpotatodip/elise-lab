@@ -33,11 +33,6 @@ import type { Bindings } from "#/types/variables";
 
 export const ARCHIVE_NOT_LINKED = "archive_id: this Scan cannot read a zip";
 
-// -----
-// Everything a new Scan writes: the checks, the Scan row and the
-// credit hold. POST /scans runs it in one withTenant transaction,
-// so a refusal after the row is written leaves no row and no hold.
-// -----
 export const queueScanSvc = (
   env: CreateScanEnv,
   repo: Pick<ScanRepo, "ensureRepo" | "restoreRepo" | "create" | "mark" | "lockActiveScans" | "activeSince">,
@@ -55,20 +50,6 @@ export const queueScanSvc = (
     if (!provider.capabilities.cloudScans && input.runner_id === undefined)
       return yield* new Invalid({ message: SCANS_RUNNER_ONLY_MESSAGE });
 
-    // -----
-    // The per-scan ceiling follows who pays. A scan on a Runner runs
-    // on the person's own Claude and has a safety ceiling. A scan on the
-    // account's own key is paid by that key, so it gets a higher
-    // ceiling than a scan on EliseLAB's key. A request may set the limit
-    // anywhere up to that ceiling on a Runner, and only lower it in the cloud.
-    //
-    // The Skill is ours to choose, never the request's: every new Scan
-    // runs the full Skill on the one Workflow and is stored `full`. The
-    // request has no `skill` field, so one that sends it is stripped like
-    // any unknown key. That holds for a Scan on a Runner too:
-    // it runs the full Skill on the person's computer, takes no credit
-    // and stops at the Scan's spend limit. No profile means quick.
-    // -----
     const ownKeyScan =
       input.runner_id !== undefined || (spend.plan ? spend.plan.keySource === "account" : spend.ownKey);
     const profile = input.profile ?? "quick";
@@ -93,20 +74,6 @@ export const queueScanSvc = (
       }),
     ).pipe(Effect.orDie);
 
-    // -----
-    // A Scan on the platform's key needs a Plan, whatever
-    // BILLING_ENFORCED says: it is the Scan that costs EliseLAB money.
-    // BILLING_ENFORCED keeps its wider rule (own-key and Runner Scans
-    // too) and is not turned on here.
-    // -----
-    // -----
-    // A Runner Scan needs a plan too, so an Account with none starts
-    // no Scan of either kind. On the Runner plan only a Runner Scan
-    // may start: the plan has no credit and no key, so a hosted Scan
-    // is refused with a pointer to the Runners page. Checked by plan
-    // key, because the plan's keySource would send it down the
-    // own-key path.
-    // -----
     const block = scanBlockOf(
       spend.plan,
       env.BILLING_ENFORCED === "true" || !ownKeyScan || input.runner_id !== undefined,
@@ -117,15 +84,6 @@ export const queueScanSvc = (
       return yield* new RateLimited({ code: "RUNNER_PLAN_HOSTED", message: RUNNER_PLAN_HOSTED_MESSAGE });
     }
 
-    // -----
-    // Each pool counts on its own, for the Account. Every Scan that runs
-    // in our cloud meets MAX_ACTIVE_FULL_SCANS. A Scan on a Runner meets
-    // only MAX_ACTIVE_SCANS, and the live Scans on a Runner are counted
-    // there too, never against the full limit.
-    //
-    // The Account's lock is taken before the count and held until the
-    // new row commits, so two requests at once cannot both pass it.
-    // -----
     const limitPath = limitPathOf({
       skill: options.skill,
       runner: input.runner_id === undefined ? null : { id: input.runner_id },
@@ -136,14 +94,6 @@ export const queueScanSvc = (
     const refusal = scanRefusalOf(env, limitPath, activeScans.filter((scan) => limitPathOf(scan) === limitPath).length);
     if (refusal) return yield* new RateLimited(refusal);
 
-    // -----
-    // A Scan on a Runner runs on the person's own Claude, so it takes
-    // no credit, needs no key of the Account's, and does not count
-    // against the plan's allowance or the monthly budget. The Runner
-    // must belong to the Account and be paired. An archive Scan also
-    // needs a Runner that said it reads archives: an older one would
-    // never be handed the job, so the person is told to update it.
-    // -----
     const runnerId = input.runner_id;
     if (runnerId !== undefined) {
       const sources = runnerSources ? yield* runnerSources(runnerId) : null;
@@ -153,12 +103,6 @@ export const queueScanSvc = (
     }
     const onRunner = runnerId !== undefined;
 
-    // -----
-    // The plan decides the key. A platform plan always uses the
-    // platform's key and takes credit for the scan; an account plan
-    // needs the Account's own key and takes none. An Account with no
-    // plan uses its own key when it has one, as before.
-    // -----
     const plan = spend.plan;
     const usesOwnKey = onRunner || (plan ? plan.keySource === "account" : spend.ownKey);
     if (!onRunner && plan?.keySource === "account" && !spend.ownKey) {
@@ -181,13 +125,6 @@ export const queueScanSvc = (
       });
     }
 
-    // -----
-    // The monthly budget is an optional guard for an Account on a plan:
-    // it applies once an admin sets one, and counts in credit dollars
-    // (cost times the markup). An Account with no plan has it too,
-    // unless the scan runs on its own key: that key pays for itself,
-    // so only a budget an admin set on purpose can stop it.
-    // -----
     if (!onRunner && (spend.budgetOverrideUsd !== null || (plan === null && !usesOwnKey))) {
       const markup = plan && plan.keySource === "platform" ? plan.creditMarkup : 1;
       const budgetUsd = budgetUsdOf(spend, env);
@@ -204,11 +141,6 @@ export const queueScanSvc = (
     }
 
     const record = yield* repo.ensureRepo(accountId, input.repo, input.provider);
-    // -----
-    // One spelling per branch (refs/heads/x is x, HEAD is no ref).
-    // Whether the ref is a branch, a tag or a commit is settled by
-    // the clone, which tries it as a branch first.
-    // -----
     const ref = input.ref === undefined ? undefined : (normalizeBranchName(input.ref) ?? undefined);
     const params: ScanParams = {
       scanId: newScanId(),
@@ -222,11 +154,6 @@ export const queueScanSvc = (
       createdAt: new Date().toISOString(),
     };
     yield* repo.create(params, record.id, Date.now());
-    // -----
-    // An upload Scan must have its link: the schema made archive_id
-    // required for an archive provider, and here the zip must be
-    // one of this app's. A refusal rolls the Scan row back.
-    // -----
     const { fixedBranch } = provider;
     if (fixedBranch !== null || input.archive_id !== undefined) {
       if (!linkArchive || fixedBranch === null || input.archive_id === undefined)
@@ -239,10 +166,6 @@ export const queueScanSvc = (
       });
     }
     yield* repo.restoreRepo(accountId, record.id, actorUserId);
-    // -----
-    // The check above read the balance; this takes it, under a lock.
-    // A scan that lost the race to another is failed, not started.
-    // -----
     if (holdUsd > 0) {
       if (!hold) return yield* Effect.die(new Error("a platform plan needs a credit hold"));
       const held = yield* hold(params.scanId, holdUsd);
@@ -259,10 +182,6 @@ export const queueScanSvc = (
     return { params, holdUsd };
   });
 
-// -----
-// A scan whose workflow never starts is never settled by one: it
-// is marked failed and its hold is given back.
-// -----
 export const abandonScanSvc = (
   repo: Pick<ScanRepo, "mark">,
   queued: QueuedScan,
@@ -283,11 +202,6 @@ export const abandonScanSvc = (
     { discard: true },
   );
 
-// -----
-// Starts the Workflow of a queued Scan. The Workflow reads the
-// Scan row and its hold, so it starts only once they are
-// committed; abandon runs when it will not start.
-// -----
 export const startScanSvc = (
   env: CreateScanEnv,
   queued: QueuedScan,
@@ -301,9 +215,6 @@ export const startScanSvc = (
     Effect.as({ scanId: queued.params.scanId, status: "queued" as const, ...queued.params.options }),
   );
 
-// -----
-// Queue and start on one connection, for the service tests.
-// -----
 export const createScanSvc = (
   env: CreateScanEnv,
   repo: ScanRepo,
@@ -334,13 +245,6 @@ export const spendStartingTrialEffect = (
       ),
     );
 
-// -----
-// POST /scans. The Scan row and its hold commit as the Account in
-// one transaction, so a refused Scan leaves neither. The Workflow
-// reads both on its own connection, so it starts after the commit;
-// if it will not start, a second transaction fails the Scan and
-// gives the hold back.
-// -----
 export const submitScanSvc = (
   env: Bindings,
   tenant: TenantEffect,
