@@ -4,10 +4,6 @@ import { scanFindingComments, type TFindingComment } from "@repo/db-elise/schema
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 
-// -----
-// One comment of the Account, or null. The tenant filter
-// stays here as well as in the row-level security.
-// -----
 export const findFindingCommentEffect = (
   db: AppDbType,
   tenantId: string,

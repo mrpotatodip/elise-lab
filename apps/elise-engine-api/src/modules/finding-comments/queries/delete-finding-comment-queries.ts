@@ -7,12 +7,6 @@ import { toDbError, type DbError } from "#/lib/effect-query";
 import { insertAuditEntry } from "#/modules/audit-trail";
 import { findingCommentView } from "./finding-comment-view";
 
-// -----
-// Empties the body, stamps who deleted it and when, and writes
-// the Audit trail row, in the caller's transaction. The update
-// only matches a live comment, so a second delete changes
-// nothing and the answer is undefined.
-// -----
 export const markFindingCommentDeletedEffect = (
   db: AppDbType,
   tenantId: string,

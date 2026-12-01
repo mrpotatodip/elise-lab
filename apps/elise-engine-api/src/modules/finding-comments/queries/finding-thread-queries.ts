@@ -26,16 +26,6 @@ const DecisionAfterSchema = z.object({
 const oldestFirst = (a: FindingThreadEvent, b: FindingThreadEvent) =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 
-// -----
-// A Finding's thread, oldest first, at most
-// FINDING_THREAD_EVENT_LIMIT events: its comments (a deleted
-// one is an event too) and the triage decisions in the Audit
-// trail. The decisions hang on the Finding's triage row, found
-// from repo and fingerprint; a Finding never triaged has none.
-// Each source gives its latest FINDING_THREAD_EVENT_LIMIT, so
-// the latest of the merge is among them. A row whose `after`
-// does not parse is left out.
-// -----
 export const findingThreadEffect = (
   db: AppDbType,
   tenantId: string,
