@@ -43,9 +43,6 @@ const set = (input: FindingTriageBody, serviceTokenOrLogin: string | null = "adm
     setTriageEffect(db, tenantId, repoId, input, serviceTokenOrLogin ?? undefined, NOW, sealer),
   );
 
-// -----
-// The audit rows about one problem, oldest first.
-// -----
 const auditOf = async (letter: string) => {
   const rows = await test.raw.select().from(accessAuditLog).orderBy(accessAuditLog.createdAt);
   // SAFETY: every row of this test is written by setTriageEffect, whose `after` is an object with a fingerprint.

@@ -10,11 +10,6 @@ type DecisionDetails = Pick<FindingDecision, "status"> & {
   duplicateOf?: string | null;
 };
 
-// -----
-// An Audit trail row of a triage decision as the thread shows
-// it. The actor has no name when the decision was made with the
-// service token or the login was removed.
-// -----
 export const findingDecisionView = (
   entry: TAccessAuditLog,
   after: DecisionDetails,

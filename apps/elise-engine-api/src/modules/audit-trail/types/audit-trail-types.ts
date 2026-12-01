@@ -1,9 +1,5 @@
 import type { AppDbType } from "#/lib/db-connection";
 
-// -----
-// What a write needs: a transaction, the pool, or a withTenant
-// transaction.
-// -----
 export type AuditDb = Pick<AppDbType, "insert">;
 
 export type AuditAction =
@@ -37,10 +33,6 @@ export type AuditAction =
   | "cli_access.revoke"
   | "signals.switched";
 
-// -----
-// The facts an audit row may carry about the
-// change. Never a token, hash or password.
-// -----
 export type AuditDetails = {
   name?: string;
   email?: string;
@@ -65,11 +57,6 @@ export type AuditDetails = {
   cliScope?: string | null;
 };
 
-// -----
-// subjectId is the row that changed. The Tenant
-// goes into `after`, because the table has no
-// tenant column.
-// -----
 export type AuditEntry = {
   actorPartyId: string | null;
   action: AuditAction;

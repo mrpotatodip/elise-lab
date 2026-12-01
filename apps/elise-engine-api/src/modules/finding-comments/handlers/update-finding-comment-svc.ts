@@ -6,12 +6,6 @@ import { sealerEffect } from "#/modules/sealed-data";
 import { actorPartyOf } from "#/modules/audit-trail";
 import { editFindingCommentEffect, findFindingCommentEffect } from "#/modules/finding-comments/queries";
 
-// -----
-// Only the author edits, and requirePower has already checked
-// that the author still holds the create Power. A comment that
-// is gone is a 404, a deleted one a 409. userId is the signed-in
-// login that requirePower let in.
-// -----
 export const updateFindingCommentSvc = (
   db: AppDbType,
   accountId: string,
