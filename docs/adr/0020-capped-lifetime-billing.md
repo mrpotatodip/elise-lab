@@ -14,6 +14,8 @@ Agreed 2026-11-30; the engine is built (#549), and it is not on sale until a Pla
 ## Consequences
 
 - A full refund is allowed for 14 days and frees the place. Two payments racing for the last place are both honoured.
+- A full refund, or a dispute that holds the money or was lost, revokes a Lifetime. An inquiry (`warning_*`) and a won or prevented dispute do not. The webhook hears this from refund and dispute events. Each one names the PaymentIntent, and the engine reads that payment fresh from Stripe before it decides.
+- Places are counted when a Lifetime checkout opens, not when it is paid. The checkout stays payable for one hour (`STRIPE_LIFETIME_SESSION_SECONDS`), so only checkouts opened in the last hour can still pay after their count. That keeps any overshoot of the 100 small.
 - A lifetime holder has no in-app Plan change; the Solo to Business upgrade ($550) is done by hand.
 - Lifetime is not transferable to another Account.
 - If we shut the product down we give 90 days' notice. A purchase less than 24 months old gets back the unused share of 24 months (18/24 after 6 months). A lawyer checks the wording.

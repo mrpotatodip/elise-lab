@@ -32,13 +32,6 @@ const trialRowEffect = (db: AppDbType, tenantId: string) =>
     catch: toDbError,
   });
 
-// -----
-// The plan of an Account, or null when it has none, with the
-// Account's credit balance as it stands. A Subscription row of
-// any status wins over the Trial, running or used up, so buying
-// replaces it. startTrialEffect below is one conditional UPDATE,
-// so two Scan requests at once start one Trial.
-// -----
 export const planOfEffect = (db: AppDbType, tenantId: string): Effect.Effect<PlanState | null, DbError> =>
   Effect.gen(function* () {
     const subscribed = yield* Effect.tryPromise({

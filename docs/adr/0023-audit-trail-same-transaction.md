@@ -14,6 +14,7 @@ Triage decisions and comment deletes run under `withTenant`, which is one transa
 - **The Account is in `after`.** The table `access_audit_log` has no tenant column, so every row carries `tenantId` inside `after`. A read of one Account's rows filters on it.
 - **`subjectId` is the row that changed.** It is not a foreign key, so the trail outlives the row it names.
 - **`before` is the state it replaced.** It is empty for a first write.
+- **Newest first breaks ties on `xmin`.** Two rows can share a `created_at`, and the table has no column that only grows, so a list of changes orders next by the writing transaction's ID.
 
 ## Who is the actor
 

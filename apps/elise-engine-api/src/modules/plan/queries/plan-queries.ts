@@ -14,11 +14,6 @@ import { toDbError, type DbError } from "#/lib/effect-query";
 import type { BillingContext, PlanByKey } from "#/modules/plan/types";
 import { monthSpendEffect, monthStartOf } from "#/modules/usage";
 
-// -----
-// The plans an Account may pick: the rows of the catalogue not
-// marked not offered (enabled false), cheapest first. Rows stay
-// when they stop being offered, because subscriptions point at them.
-// -----
 export const offeredPlansEffect = (db: AppDbType): Effect.Effect<PlanOffer[], DbError> =>
   Effect.tryPromise({
     try: async () => {
@@ -123,14 +118,6 @@ export const billingContextEffect = (
     catch: toDbError,
   });
 
-// -----
-// What the Plan page shows: the plan, how the subscription stands,
-// the month's scans, and the people the plan holds. The seat count
-// is the one the invite limit uses: people in the account plus
-// invites still waiting. An account with no plan has no plan or
-// subscription fields, but still has its seats and scans, and its
-// Trial if it started one.
-// -----
 export const planDetailsEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<PlanDetails, DbError> =>
   Effect.gen(function* () {
     const row = yield* Effect.tryPromise({
