@@ -21,17 +21,8 @@ export const priceUsage = (model: string, tokens: MeteredTokens): number => {
   );
 };
 
-// -----
-// The meter of a Scan, with the whole Budget cap as its one pool. The
-// Phases run in order and spend from it together.
-// -----
 export const freshMeter = (budgetUsd: number): Meter => ({ budgetUsd, spentUsd: 0, reservedUsd: 0, ...NO_TOKENS });
 
-// -----
-// What the pool still holds: the cap a run of the agent gets as its own
-// `--max-budget-usd`. Never negative, because calls in flight when the
-// cap was reached can take the spend a little past it.
-// -----
 export const remainingUsd = (meter: Meter): number => Math.max(0, meter.budgetUsd - meter.spentUsd);
 
 export const reserveUsd = (model: string, maxTokens: number): number =>

@@ -9,15 +9,6 @@ import {
 
 const GUARD = `timeout --kill-after=${SCAN_SANDBOX_KILL_AFTER_S} ${SCAN_SANDBOX_CLONE_TIMEOUT_S}`;
 
-// -----
-// $1 is the repo URL and $2 an optional ref. Without a ref it
-// is the plain shallow clone, and the branch it is on is written
-// to a file. With one, the script fetches refs/heads/$2 first, so
-// a branch wins over a tag with the same name, and falls back to
-// $2 as typed (a tag, or a commit that no branch points at).
-// repo.kind says which worked: branch or other. The commit that
-// was read is written to a file either way.
-// -----
 export const buildCloneScript = (): string =>
   [
     "set -e;",

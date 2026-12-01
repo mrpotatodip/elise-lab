@@ -8,10 +8,6 @@ import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 
 const PLATFORM_KEY: AnthropicKey = { source: "platform", lastFour: null, updatedAt: null };
 
-// -----
-// What the dashboard may know about the account's key: whether one
-// is set, and its last four characters. Never the key.
-// -----
 export const findAnthropicKeyEffect = (db: AppDbType, tenantId: string): Effect.Effect<AnthropicKey, DbError> =>
   Effect.tryPromise({
     try: async () => {
@@ -26,9 +22,6 @@ export const findAnthropicKeyEffect = (db: AppDbType, tenantId: string): Effect.
     catch: toDbError,
   });
 
-// -----
-// The sealed key a scan hands to Outbound, or null for the platform key.
-// -----
 export const findSealedKeyEffect = (db: DbConnectType, tenantId: string): Effect.Effect<string | null, DbError> =>
   Effect.tryPromise({
     try: async () => {
@@ -41,18 +34,10 @@ export const findSealedKeyEffect = (db: DbConnectType, tenantId: string): Effect
     catch: toDbError,
   });
 
-// -----
-// Thrown to fail the caller's transaction, so it rolls back.
-// -----
 class Refused extends Data.TaggedError("Refused")<{ failure: Forbidden }> {}
 
 const classify = (cause: unknown): Forbidden | DbError => (cause instanceof Refused ? cause.failure : toDbError(cause));
 
-// -----
-// Save the account's key, replacing any earlier one, and write who did
-// it to the audit trail, in the caller's transaction. The audit row
-// holds the last four characters, never the key.
-// -----
 export const saveAnthropicKeyEffect = (
   db: AppDbType,
   tenantId: string,
@@ -84,10 +69,6 @@ export const saveAnthropicKeyEffect = (
     catch: classify,
   });
 
-// -----
-// Go back to the platform key. Removing a key that is not there
-// changes nothing and writes no audit row.
-// -----
 export const removeAnthropicKeyEffect = (
   db: AppDbType,
   tenantId: string,

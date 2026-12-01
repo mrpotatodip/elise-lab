@@ -97,9 +97,6 @@ const openSandbox: FakeSandbox = {
   meterRecord: async () => undefined,
 };
 
-// -----
-// A sandbox whose meter is the real reserve logic over a value in memory
-// -----
 const meterSandbox = (budgetUsd: number) => {
   let meter: Meter = {
     budgetUsd,
@@ -175,10 +172,6 @@ describe("Outbound, a model call", () => {
   });
 });
 
-// -----
-// Haiku, 10000 tokens asked: a call reserves $0.025 and, as the stub
-// answers, spends $0.0025 of it.
-// -----
 describe("Outbound, the budget cap with calls in parallel", () => {
   const call = { model: "claude-haiku-5-5", messages: [], max_tokens: 10_000 };
   const answered = { usage: { input_tokens: 0, output_tokens: 1000 } };

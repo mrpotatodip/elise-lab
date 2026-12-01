@@ -39,11 +39,6 @@ export class Outbound extends WorkerEntrypoint<Bindings, OutboundProps> {
     return this.#meteredMessages(request, headers);
   }
 
-  // -----
-  // The platform's key, unless the account brought its own. A key
-  // that will not open is never swapped for the platform's: the
-  // account chose to pay for its scans, so the scan stops.
-  // -----
   async #anthropicKey(): Promise<string | null> {
     const own = this.ctx.props.anthropicKey;
     if (own === undefined) return this.env.ANTHROPIC_API_KEY;
@@ -51,12 +46,6 @@ export class Outbound extends WorkerEntrypoint<Bindings, OutboundProps> {
     return secret === undefined ? null : openKey(secret, own.accountId, own.sealed);
   }
 
-  // -----
-  // Git may read the one repo this scan was set up for, and no
-  // other: a request for another repo is a way to send data out in
-  // which repos are asked for. The clone is anonymous: nothing is
-  // added to the request.
-  // -----
   async #github(request: Request, url: URL): Promise<Response> {
     if (repoOfGitPath(url.pathname) !== this.ctx.props.repo)
       return blocked(`${request.method} ${url.hostname}${url.pathname} is not this scan's repo`);
@@ -76,12 +65,6 @@ export class Outbound extends WorkerEntrypoint<Bindings, OutboundProps> {
     const maxTokens = Math.min(body.max_tokens ?? SCAN_SANDBOX_MAX_OUTPUT_TOKENS, SCAN_SANDBOX_MAX_OUTPUT_TOKENS);
     headers.delete("content-length");
 
-    // -----
-    // The reserve is held until the call ends: a failed fetch, an
-    // answer that is not a stream, the end of the stream or a
-    // reader that walks away. Records and the release run in one
-    // line, so the release never lands before the last record.
-    // -----
     const reserved = reserveUsd(body.model, maxTokens);
     if (!(await sandbox.meterReserve(reserved))) return blocked(BUDGET_REFUSED);
     let queue: Promise<void> = Promise.resolve();

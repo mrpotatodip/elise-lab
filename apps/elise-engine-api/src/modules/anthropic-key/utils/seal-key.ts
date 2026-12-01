@@ -1,10 +1,3 @@
-// -----
-// An account's key is encrypted before it is stored: AES-GCM with a
-// 256-bit key made from a secret that lives only in the Worker. The
-// account's ID is bound in as additional data, so a sealed key copied
-// to another account's row does not open. The result is
-// "iv.ciphertext" in base64.
-// -----
 const encoder = new TextEncoder();
 
 const secretKey = async (secret: string): Promise<CryptoKey> =>
@@ -26,10 +19,6 @@ export const sealKey = async (secret: string, accountId: string, apiKey: string)
   return `${toBase64(iv)}.${toBase64(new Uint8Array(sealed))}`;
 };
 
-// -----
-// Null when the sealed text is damaged, was made with another
-// secret, or belongs to another account.
-// -----
 export const openKey = async (secret: string, accountId: string, sealed: string): Promise<string | null> => {
   const [iv, data] = sealed.split(".");
   if (iv === undefined || data === undefined) return null;

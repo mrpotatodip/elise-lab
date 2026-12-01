@@ -86,6 +86,39 @@ Removing a Runner (#252) stops the Scan it is running in the same transaction as
 
 Node on Windows has no `O_NOFOLLOW` and no `O_NONBLOCK`, and the upstream checks (`validate-findings.cjs`, `validate-coverage-ledger.cjs`) reject every input when either is missing, so on Windows every check failed with "could not be read as a regular file" (the builder reads through the same function). The Runner app therefore starts each check on Windows with `node --require windows-input-shim.cjs`, our own file that defines both constants and makes the open fail on a symlink or junction. The upstream files stay untouched.
 
+## The cloud meter and the Sandbox
+
+`FullScanSandbox` is never renamed. A Scan that is running keeps the Durable Object class it started on, so a rename would break every Scan in flight.
+
+The cap and the recorded cost come from the meter in the Sandbox's Durable Object, not from a file the container writes. The container runs the agent on an untrusted repo, so nothing it writes is trusted for money.
+
+Before each model call the Outbound handler reserves the price of the largest answer the call may get. A call's `max_tokens` is capped at `SCAN_SANDBOX_MAX_OUTPUT_TOKENS`, so that price is bounded. Calls in parallel each hold their own reserve, so together they cannot pass the cap. A call whose reserve does not fit is refused.
+
+The read and the write of a reserve have no other await between them, so the Durable Object's input gate keeps two calls from both seeing the same room.
+
+A reserve is held until the call ends: a failed fetch, an answer that is not a stream, the end of the stream, or a reader that stops reading. The records and the release go through one queue, so the release never lands before the last record.
+
+The meter records only what is new in each usage block, as the answer streams. Every count in a block is a running total. A client that hangs up halfway is still charged for what it saw.
+
+A model with no price in `SCAN_SANDBOX_MODEL_PRICES` is priced above every listed one, so it still counts against the cap.
+
+Only output tokens are reserved, so calls in flight when the cap is reached can take the spend a little past it. What the pool still holds never goes below zero.
+
+The meter marks when it turns a call away (`refused`). That mark is the only way to tell a Phase that ran out of money from one that failed by itself.
+
+The meter is made on the first launch and kept as it is after that. A retried launch of a Phase changes nothing: the meter is open and the Phase is noted. Each Phase notes the meter's reading when it starts, so its spend is the next Phase's reading less its own.
+
+A Phase that finds the pool spent does not start. The agent's own cap would be zero, and a run with no money makes no call.
+
+Turns and duration come from the agent's own report, one per Phase, summed over the Scan. Cost and tokens come from the meter, which already holds the whole Scan.
+
+The hand-over files are written to the output directory before the first Phase, and the Sandbox keeps their names for each Phase's prompt. Each one carries only what its Phase needs:
+
+- `previous-map.json` holds the last Scan's architecture map and coverage ledger for `recon`. It is not named `architecture.md` or `coverage-ledger.json`, because the Phases after `recon` read those names and expect this Scan's own.
+- `decided-problems.json` lists the Branch's false positives, accepted risks and duplicates for `hunt`, so it does not report them again. A decision's note is never in it.
+- `open-problems.json` lists the Branch's open problems for `check` to look at again. Its answers (`still_there`, `gone`, `not_reached`) are only kept and shown: they never close, reopen or decide a problem and never reach the Verdict.
+- Both lists hold at most 50 problems, the worst first, so a Branch with more keeps the ones that matter most.
+
 ## Not built here
 
 - The numbers: the profile caps, `MAX_BUDGET_FULL_USD` and the Verdict weights are guesses until #142 measures real Scans.

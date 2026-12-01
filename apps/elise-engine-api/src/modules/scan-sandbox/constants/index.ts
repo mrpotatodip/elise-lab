@@ -18,8 +18,7 @@ export const SCAN_SANDBOX_AGENT_ENV = {
 };
 
 // -----
-// What the clone leaves in the container. The paths a Phase works with
-// are in scan-phases.
+// Clone markers
 // -----
 export const SCAN_SANDBOX_CLONED_MARKER = "/workspace/repo.cloned";
 export const SCAN_SANDBOX_COMMIT_FILE = "/workspace/repo.sha";
@@ -49,21 +48,13 @@ export const SCAN_SANDBOX_ANTHROPIC_ROUTES = [
 ];
 
 // -----
-// What a model call may ask for. The container runs an agent that
-// reads an untrusted repo, so a call must not switch on a feature
-// that makes Anthropic fetch a URL or run code for it: that is a
-// way out of the allowlist above. A tool is the agent's own (no
-// type, or custom) or one Anthropic defines and the agent runs
-// itself. A beta with one of these names is dropped from the header.
+// Model call features (ADR 0024)
 // -----
 export const SCAN_SANDBOX_CLIENT_TOOL_TYPE = /^(custom|(bash|text_editor|computer|memory)_\d{8})$/;
 export const SCAN_SANDBOX_RISKY_BETA = /mcp|web[-_]?(fetch|search)|code[-_]?execution|files-api|skills/;
 
 // -----
-// Metering: the Outbound proxy counts what the container spends.
-// USD per million tokens. A model not listed is priced like the
-// dearest one, so it still counts against the cap. Haiku is priced
-// at its rate above 100K prompt tokens.
+// Metering, USD per million tokens (ADR 0006)
 // -----
 export const SCAN_SANDBOX_METER_KEY = "meter";
 export const SCAN_SANDBOX_METER_EPSILON = 1e-9;
@@ -76,23 +67,9 @@ export const SCAN_SANDBOX_MODEL_PRICES = {
 export const SCAN_SANDBOX_DEFAULT_PRICE = { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 } as const;
 
 // -----
-// The key that holds the Phases that have started, in order.
+// Durable Object storage keys
 // -----
 export const SCAN_SANDBOX_PHASES_KEY = "phases";
-// -----
-// The key that holds the meter's reading at the start of each Phase, so a
-// Phase's spend is the next reading minus its own.
-// -----
 export const SCAN_SANDBOX_PHASE_STARTS_KEY = "phase-starts";
-
-// -----
-// The key that holds the names of the hand-over files written to the
-// output directory before the first Phase.
-// -----
 export const SCAN_SANDBOX_HANDOVER_KEY = "handover";
-
-// -----
-// The key that holds the running Phase's Trace: how far its log was
-// read, the entry that can still grow, and the markers not yet sent.
-// -----
 export const SCAN_SANDBOX_TRACE_KEY = "trace";

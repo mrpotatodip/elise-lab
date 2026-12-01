@@ -10,12 +10,6 @@ export const MessagesBodySchema = z.looseObject({
 
 export type MessagesBody = z.infer<typeof MessagesBodySchema>;
 
-// -----
-// Why a model call is refused, or null when it may go on. A remote
-// MCP server or a tool that Anthropic runs for the caller (web
-// fetch, web search, code execution) reaches the network from
-// Anthropic's side, past the allowlist.
-// -----
 export const messagesBlockedReason = (body: MessagesBody): string | null => {
   if (body.mcp_servers !== undefined) return "mcp_servers is not allowed";
   const tool = body.tools?.find(
@@ -24,10 +18,6 @@ export const messagesBlockedReason = (body: MessagesBody): string | null => {
   return tool === undefined ? null : `the ${tool.type} tool is not allowed`;
 };
 
-// -----
-// The anthropic-beta header without the betas that switch on a
-// feature the call may not use. Null when none is left.
-// -----
 export const safeBetaHeader = (value: string | null): string | null => {
   if (value === null) return null;
   const kept = value
