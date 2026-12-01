@@ -60,7 +60,7 @@ export function UploadScanPicker({ startRepoId, onPick }: SourceArchivePickerPro
 
   return (
     <div className="grid gap-4">
-      <p className="px-1 text-sm leading-relaxed text-muted-foreground">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         Upload a zip of your source code under an app, and pick one zip for each audit. All the zips of an app share one
         History, so you can follow a problem from one version to the next. An upload audit runs on one of your Runners.
       </p>

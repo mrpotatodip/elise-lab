@@ -2,7 +2,14 @@ import { lazy, Suspense, useState, type ComponentProps } from "react";
 import { noop, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Button } from "#/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "#/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "#/components/ui/dialog";
 import { Skeleton } from "#/components/ui/skeleton";
 import { scanReposQuery } from "../hooks";
 
@@ -51,8 +58,9 @@ export function ScanNewDialog({
         {label}
       </DialogTrigger>
       <DialogContent>
-        <DialogHeader className="pb-6">
+        <DialogHeader>
           <DialogTitle>Start a security audit</DialogTitle>
+          <DialogDescription>Pick your code and how deep to check it.</DialogDescription>
         </DialogHeader>
         <Suspense fallback={<Skeleton className="h-72 w-full" />}>
           <ScanNewForm

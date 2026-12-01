@@ -5,7 +5,6 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { SkeletonBar } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import { retryRead } from "#/lib/engine-timeout";
 import { GithubPrivateBadge } from "#/modules/github";
 import { REPORT_FILE } from "#/modules/shared";
 import { ShellPageHeader } from "#/modules/shell";
@@ -14,6 +13,8 @@ import { isScanActive, scanFileQuery, scanQuery, useRefreshOnFinish } from "../h
 import type { ScanStatus } from "../schemas";
 import {
   hasScanComparison,
+  isMissingScanFile,
+  retryScanFile,
   scanBytes,
   scanCost,
   scanFailure,
@@ -38,14 +39,13 @@ import { ScanSummary } from "./scan-summary";
 import { ScanTrace } from "./scan-trace";
 
 const DEFAULT_FILE = REPORT_FILE;
-const MISSING_FILE_MESSAGES = ["File not found", "This file is no longer stored"];
 
 function ScanFileViewer({ scanId, file }: { scanId: string; file: string }) {
-  const { data, isPending, error } = useQuery({ ...scanFileQuery(scanId, file), retry: retryRead });
+  const { data, isPending, error } = useQuery({ ...scanFileQuery(scanId, file), retry: retryScanFile });
 
   if (isPending) return <SkeletonBar className="m-5 h-64" />;
   if (error) {
-    return MISSING_FILE_MESSAGES.includes(error.message) ? (
+    return isMissingScanFile(error) ? (
       <p className="p-5 text-sm leading-relaxed text-muted-foreground">
         {file} is listed for this scan, but its contents are not in storage. Run the scan again to make a new one.
       </p>

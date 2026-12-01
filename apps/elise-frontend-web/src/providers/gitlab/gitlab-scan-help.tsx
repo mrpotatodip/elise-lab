@@ -6,7 +6,7 @@
 // -----
 export function GitlabScanHelp() {
   return (
-    <div className="grid gap-2 px-1 text-sm leading-relaxed text-muted-foreground">
+    <div className="grid gap-2 text-sm leading-relaxed text-muted-foreground">
       <p>
         A GitLab audit runs on one of your Runners, which clones the repository with your own git login. Elise keeps no
         GitLab token.

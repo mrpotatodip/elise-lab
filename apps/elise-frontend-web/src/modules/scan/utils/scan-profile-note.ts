@@ -31,7 +31,7 @@ export function scanProfileNote(
       badge: "Did not run as asked",
       title: `Asked for ${askedName}. Its work did not run.`,
       detail:
-        "This Scan did not do the work of Focused, Balanced or Exhaustive. The findings are kept, but they do not come from a full review. Run the Scan again on a Runner or in the cloud.",
+        "This Scan did not do the work of Focused, Balanced or Exhaustive. The findings are kept, but they do not come from a full review. Run the Scan again.",
     };
   }
 
@@ -42,6 +42,6 @@ export function scanProfileNote(
     kind: "lesser",
     badge: `Ran as ${metName}`,
     title: `Asked for ${askedName}. Ran as ${metName}${met === "quick" ? ", a single pass" : ""}.`,
-    detail: `The extra work that ${askedName} needs did not run. The findings are kept. Run the Scan again on a Runner or in the cloud for the full work.`,
+    detail: `The extra work that ${askedName} needs did not run. The findings are kept. Run the Scan again for the full work.`,
   };
 }
