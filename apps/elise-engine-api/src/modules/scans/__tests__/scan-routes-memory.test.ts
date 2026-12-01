@@ -68,10 +68,6 @@ const ErrorBodySchema = z.object({ data: z.null(), error: z.object({ message: z.
 const ListBodySchema = z.object({ data: z.object({ scans: z.array(z.object({ scanId: z.string() })) }) });
 const ScanBodySchema = z.object({ data: z.object({ scanId: z.string(), status: z.string() }), error: z.null() });
 
-// -----
-// A Runner Scan of ACME in the given state, written through the repo
-// the way the create route and the Workflow write it.
-// -----
 const seedScan = async (status: "running" | "failed" | "succeeded") => {
   counter += 1;
   const scanId = `memory-scan-${counter}`;
