@@ -4,7 +4,7 @@ import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
 import { readTraceSvc } from "#/modules/scan-trace/handlers";
 import { readTraceDoc } from "#/modules/scan-trace/openapi";
-import { AccountHeaderSchema, ScanIdParamSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

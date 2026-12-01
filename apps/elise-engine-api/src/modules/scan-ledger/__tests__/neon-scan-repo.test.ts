@@ -5,7 +5,7 @@ import { scanFindings, scanRunnerJobs, scans, tenantCreditLedger, tenantRunners 
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 import type { ScanParams } from "#/schemas";
 import { neonScanRepo } from "#/__tests__/keyed-test-deps";
-import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/modules/scans/constants";
+import { SCANS_RESUME_ALREADY_RESUMED_MESSAGE } from "#/constants";
 import { stopScanEffect } from "#/modules/scan-ledger";
 
 let test: TestDb;
@@ -290,7 +290,7 @@ describe("neonScanRepo", () => {
     await Effect.runPromise(repo.create(resumed("twice-b"), elsewhere.id, Date.now()));
 
     const refused = await Effect.runPromise(Effect.flip(repo.create(resumed("twice-c"), record.id, Date.now())));
-    expect(refused).toMatchObject({ _tag: "Conflict", message: RESUME_ALREADY_RESUMED_MESSAGE });
+    expect(refused).toMatchObject({ _tag: "Conflict", message: SCANS_RESUME_ALREADY_RESUMED_MESSAGE });
 
     await Effect.runPromise(repo.mark(acme, "twice-b", { status: "failed", error: "refused", resumesScanId: null }));
     await Effect.runPromise(repo.create(resumed("twice-d"), record.id, Date.now()));

@@ -4,7 +4,7 @@ import { runEffect } from "#/lib/effect-query";
 import type { ScanParams, ScanState } from "#/schemas";
 import type { ScanPatch } from "#/modules/scan-ledger";
 import { saveScanFilesEffect } from "#/modules/scan-store";
-import type { FullPhase } from "#/modules/scan-sandbox";
+import type { FullPhase } from "#/modules/scan-phases";
 import {
   SCAN_WORKFLOW_FULL_PHASE_MINUTES,
   SCAN_WORKFLOW_HEARTBEAT_EVERY_POLLS,

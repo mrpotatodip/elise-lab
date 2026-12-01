@@ -13,7 +13,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { ARCHIVE_TOO_LARGE, MB } from "#/modules/archives/constants";
 import { listArchivesSvc, removeArchiveSvc, removeUploadAppSvc, uploadArchiveSvc } from "#/modules/archives/handlers";
 import { listArchivesDoc, removeArchiveDoc, removeUploadAppDoc, uploadArchiveDoc } from "#/modules/archives/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import { callerUserId } from "#/lib/caller";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "#/lib/errors";
 import { hasServiceToken } from "#/lib/require-service-token";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 // -----

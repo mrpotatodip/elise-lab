@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { RepoParamSchema, VerdictQuerySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { verdictSvc } from "#/modules/verdict/handlers";
 import { getVerdictDoc } from "#/modules/verdict/openapi";
 import type { AppEnv } from "#/types/variables";

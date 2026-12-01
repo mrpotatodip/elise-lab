@@ -6,7 +6,8 @@ import { fakeBindings } from "#/__tests__/fake-bindings";
 import { memoryScanRepo } from "#/__tests__/memory-scan-repo";
 import { testSealer } from "#/__tests__/sealed-test-helpers";
 import type { ScanParams, ScanState } from "#/schemas";
-import { SCAN_SANDBOX_FULL_PHASES, type FullPhase, type OutboundAnthropicKey } from "#/modules/scan-sandbox";
+import { SCAN_PHASES_ORDER, type FullPhase } from "#/modules/scan-phases";
+import type { OutboundAnthropicKey } from "#/modules/scan-sandbox";
 import { runScan } from "#/modules/scan-workflow/lib";
 import type { SandboxPort } from "#/modules/scan-workflow/types";
 
@@ -125,7 +126,7 @@ describe("runScan, a full scan in phases", () => {
     params({ options: { ...params().options, skill: "full" }, ...extra });
 
   it("runs recon, hunt, check and report in order, each started and waited for, and no single-run launch", async () => {
-    const { names, calls, ledger, deps } = setup({ phases: SCAN_SANDBOX_FULL_PHASES });
+    const { names, calls, ledger, deps } = setup({ phases: SCAN_PHASES_ORDER });
     await queue(ledger, full());
 
     await runScan(deps, full(), fakeStep(names));
@@ -141,7 +142,7 @@ describe("runScan, a full scan in phases", () => {
   });
 
   it("goes on to the next phase when one reached the cap but still ended well, as a Partial Scan does", async () => {
-    const { names, calls, ledger, deps } = setup({ phases: SCAN_SANDBOX_FULL_PHASES, capReachedInPhase: "hunt" });
+    const { names, calls, ledger, deps } = setup({ phases: SCAN_PHASES_ORDER, capReachedInPhase: "hunt" });
     await queue(ledger, full());
 
     await runScan(deps, full(), fakeStep(names));
@@ -152,7 +153,7 @@ describe("runScan, a full scan in phases", () => {
 
   it("fails the scan with an error that says the cap was reached when a phase ends with an error after the whole pool was spent, and charges what the meter counted", async () => {
     const { names, calls, ledger, settles, deps } = setup({
-      phases: SCAN_SANDBOX_FULL_PHASES,
+      phases: SCAN_PHASES_ORDER,
       failingPhase: "hunt",
       capReachedInPhase: "hunt",
     });
@@ -168,7 +169,7 @@ describe("runScan, a full scan in phases", () => {
   });
 
   it("fails the scan when a phase fails with money left, and starts no later phase", async () => {
-    const { names, calls, ledger, deps } = setup({ phases: SCAN_SANDBOX_FULL_PHASES, failingPhase: "hunt" });
+    const { names, calls, ledger, deps } = setup({ phases: SCAN_PHASES_ORDER, failingPhase: "hunt" });
     await queue(ledger, full());
 
     await expect(runScan(deps, full(), fakeStep(names))).rejects.toThrow("claude exited 1");
@@ -178,7 +179,7 @@ describe("runScan, a full scan in phases", () => {
   });
 
   it("fails a phase that outruns its own time slot, and says which", async () => {
-    const { names, ledger, deps } = setup({ phases: SCAN_SANDBOX_FULL_PHASES, agent: "running" });
+    const { names, ledger, deps } = setup({ phases: SCAN_PHASES_ORDER, agent: "running" });
     await queue(ledger, full());
 
     await expect(runScan(deps, full(), fakeStep(names))).rejects.toThrow("the recon phase timed out after 10 minutes");
@@ -186,7 +187,7 @@ describe("runScan, a full scan in phases", () => {
   });
 
   it("never fails the scan when its trace cannot be read or written", async () => {
-    const { names, ledger, deps } = setup({ phases: SCAN_SANDBOX_FULL_PHASES });
+    const { names, ledger, deps } = setup({ phases: SCAN_PHASES_ORDER });
     await queue(ledger, full());
     const entry = {
       id: "0190f1a2-b3c4-7d5e-8f60-000000000001",
@@ -210,7 +211,7 @@ describe("runScan, a full scan in phases", () => {
   });
 
   it("sends the entries a phase's log gave, and an end marker once the phase is over", async () => {
-    const { names, ledger, deps } = setup({ phases: SCAN_SANDBOX_FULL_PHASES });
+    const { names, ledger, deps } = setup({ phases: SCAN_PHASES_ORDER });
     await queue(ledger, full());
     const calls: boolean[] = [];
     const saved: number[] = [];

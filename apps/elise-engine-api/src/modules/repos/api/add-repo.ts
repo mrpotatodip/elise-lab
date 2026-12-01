@@ -4,7 +4,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { addRepoSvc } from "#/modules/repos/handlers";
 import { addRepoDoc } from "#/modules/repos/openapi";
 import { AddRepoBodySchema } from "#/modules/repos/schemas";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

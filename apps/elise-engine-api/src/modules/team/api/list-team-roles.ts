@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
 import { requirePower } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { listTeamRolesSvc } from "#/modules/team/handlers";
 import { listTeamRolesDoc } from "#/modules/team/openapi";
 import type { AppEnv } from "#/types/variables";

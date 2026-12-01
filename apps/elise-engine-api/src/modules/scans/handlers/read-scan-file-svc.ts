@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { NotFound, Unreadable, type DbError, type ExternalError } from "#/lib/effect-query";
-import type { ScanReads } from "#/modules/scan-ledger";
+import type { ScanRepo } from "#/modules/scan-ledger";
 import { readScanFileEffect, scanPrefix } from "#/modules/scan-store";
-import { CANNOT_READ, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
+import { CANNOT_READ } from "#/modules/sealed-data";
 
 // -----
 // Neon decides whether the file exists for this
@@ -13,16 +13,16 @@ import { CANNOT_READ, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 // -----
 export const readScanFileSvc = (
   reports: R2Bucket,
-  repo: ScanReads,
+  repo: Pick<ScanRepo, "file" | "unsealer">,
   accountId: string,
   scanId: string,
   file: string,
-  unsealer: Unsealer = PLAIN_ONLY,
 ): Effect.Effect<
   { body: ReadableStream | ArrayBuffer | string; contentType: string },
   NotFound | Unreadable | DbError | ExternalError
 > =>
   Effect.gen(function* () {
+    const unsealer = yield* repo.unsealer(accountId);
     const ref = yield* repo.file(accountId, scanId, file);
     if (!ref || !ref.r2Key.startsWith(scanPrefix(accountId))) return yield* new NotFound({ message: "File not found" });
     const stored = yield* readScanFileEffect(reports, ref.r2Key);

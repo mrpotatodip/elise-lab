@@ -5,7 +5,7 @@ import { assertPower } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { listFindingsSvc, setFindingTriageSvc } from "#/modules/findings/handlers";
 import { listFindingsDoc, setFindingTriageDoc } from "#/modules/findings/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

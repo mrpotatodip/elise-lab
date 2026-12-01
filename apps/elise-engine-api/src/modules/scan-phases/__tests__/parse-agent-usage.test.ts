@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAgentUsage } from "#/modules/scan-sandbox/utils";
+import { parseAgentUsage, sumOrNull } from "#/modules/scan-phases";
 
 const result = {
   type: "result",
@@ -55,5 +55,15 @@ describe("parseAgentUsage", () => {
 
   it.each(["", "not json", "{}", "[]", '{"result":"done"}'])("returns null for %j", (log) => {
     expect(parseAgentUsage(log)).toBeNull();
+  });
+});
+
+describe("sumOrNull", () => {
+  it.each([
+    [[3, null, 4], 7],
+    [[null, null], null],
+    [[], null],
+  ])("adds the numbers that are there in %j", (values, expected) => {
+    expect(sumOrNull(values)).toBe(expected);
   });
 });

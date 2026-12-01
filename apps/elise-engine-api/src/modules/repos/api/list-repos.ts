@@ -5,7 +5,7 @@ import { assertPower } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { listReposSvc } from "#/modules/repos/handlers";
 import { listReposDoc } from "#/modules/repos/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

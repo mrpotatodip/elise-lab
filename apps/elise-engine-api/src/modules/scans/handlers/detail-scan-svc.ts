@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { NotFound, toExternalError, type DbError } from "#/lib/effect-query";
 import type { ScanStatus } from "#/schemas";
 import { failureCodeOf, type ScanReads } from "#/modules/scan-ledger";
+import { isLiveScanState } from "#/modules/scan-lifecycle";
 import type { DetailScanEnv } from "#/modules/scans/types";
 
 // -----
@@ -18,7 +19,7 @@ export const detailScanSvc = (
   Effect.gen(function* () {
     const status = yield* repo.get(accountId, scanId);
     if (!status) return yield* new NotFound({ message: "Scan not found" });
-    if (status.status !== "queued" && status.status !== "running") return status;
+    if (!isLiveScanState(status.status)) return status;
 
     const instance = yield* Effect.tryPromise({
       try: () => env.SCAN_WORKFLOW_FULL.get(scanId).then((workflow) => workflow.status()),

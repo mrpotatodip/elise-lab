@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import {
@@ -10,27 +10,26 @@ import {
   tenantCreditLedger,
   tenantRunners,
 } from "@repo/db-elise/schema";
-import { SCAN_SERVABLE_FILES } from "#/constants";
+import { SCANS_RESUME_ALREADY_RESUMED_MESSAGE, SCAN_SERVABLE_FILES } from "#/constants";
 import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
-import { RESUME_ALREADY_RESUMED_MESSAGE } from "#/modules/scans/constants";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
-  liveScansSql,
   REPO_LIMIT_MESSAGE,
   repoIdentityOf,
   restoreRemovedRepo,
   sameRepoIdentity,
   scanRowToStatus,
-  stalledScansSql,
   summaryOf,
 } from "#/modules/scan-ledger/utils";
+import { resumeSourceEffect } from "./resume-queries";
+import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
 type ScanRow = typeof scans.$inferSelect;
 
@@ -315,21 +314,23 @@ const createErrorOf = (cause: unknown): DbError | Conflict => {
   if (pgErrorCode(cause) !== PG_UNIQUE_VIOLATION) return toDbError(cause);
   return new Conflict({
     message:
-      pgErrorConstraint(cause) === RESUMES_UNIQUE_CONSTRAINT ? RESUME_ALREADY_RESUMED_MESSAGE : ACTIVE_SCAN_CONFLICT,
+      pgErrorConstraint(cause) === RESUMES_UNIQUE_CONSTRAINT
+        ? SCANS_RESUME_ALREADY_RESUMED_MESSAGE
+        : ACTIVE_SCAN_CONFLICT,
   });
 };
 
 const activeConflictOf =
   (db: AppDbType, repoId: string) =>
   (error: Conflict): Effect.Effect<never, DbError | Conflict> =>
-    error.message === RESUME_ALREADY_RESUMED_MESSAGE
+    error.message === SCANS_RESUME_ALREADY_RESUMED_MESSAGE
       ? Effect.fail(error)
       : Effect.tryPromise({
           try: () =>
             db
               .select({ id: scans.id })
               .from(scans)
-              .where(and(eq(scans.repoId, repoId), inArray(scans.status, ["queued", "running"])))
+              .where(and(eq(scans.repoId, repoId), liveScanStateSql()))
               .limit(1),
           catch: toDbError,
         }).pipe(
@@ -339,8 +340,6 @@ const activeConflictOf =
             ),
           ),
         );
-
-const LIVE_SCAN_STATES: ScanStatus["status"][] = ["queued", "running"];
 
 const usageColumnsOf = (usage: ScanUsage) => ({
   inputTokens: usage.inputTokens,
@@ -367,9 +366,7 @@ const endedScanWriteEffect = (
           db
             .update(scans)
             .set(spent)
-            .where(
-              and(eq(scans.tenantId, accountId), eq(scans.id, scanId), notInArray(scans.status, LIVE_SCAN_STATES)),
-            ),
+            .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), endedScanStateSql())),
         catch: toDbError,
       });
     const [row] = yield* Effect.tryPromise({
@@ -472,7 +469,7 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
                 ...spent,
                 updatedAt: new Date(),
               })
-              .where(and(thisScan, inArray(scans.status, LIVE_SCAN_STATES)))
+              .where(and(thisScan, liveScanStateSql()))
               .returning({ id: scans.id });
             if (patch.status !== "failed") return update;
             const changed = db.$with("changed").as(update);
@@ -499,9 +496,7 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
         db
           .update(scans)
           .set({ updatedAt: new Date() })
-          .where(
-            and(eq(scans.tenantId, accountId), eq(scans.id, scanId), inArray(scans.status, ["queued", "running"])),
-          ),
+          .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), liveScanStateSql())),
       catch: toDbError,
     }).pipe(Effect.asVoid),
 
@@ -534,6 +529,13 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
         }).pipe(Effect.asVoid),
 
   activeSince: (accountId, nowMs) => activeScansEffect(db, accountId, nowMs, masterKey),
+  stop: (accountId, scanId, now) => stopScanEffect(db, accountId, scanId, now),
+  stoppedUsage: (accountId, scanId, usage) => stoppedUsageEffect(db, accountId, scanId, usage),
+  resumeSource: (accountId, scanId) =>
+    Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
+      resumeSourceEffect(db, accountId, scanId, unsealer),
+    ),
+  unsealer: (accountId) => unsealerEffect(db, masterKey, accountId),
 });
 
 export const stopScanEffect = (
@@ -549,9 +551,7 @@ export const stopScanEffect = (
           db
             .update(scans)
             .set({ status: "stopped", step: null, finishedAt: now, updatedAt: now })
-            .where(
-              and(eq(scans.tenantId, accountId), eq(scans.id, scanId), inArray(scans.status, ["queued", "running"])),
-            )
+            .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId), liveScanStateSql()))
             .returning({ id: scans.id }),
         );
         const cleared = db.$with("cleared").as(

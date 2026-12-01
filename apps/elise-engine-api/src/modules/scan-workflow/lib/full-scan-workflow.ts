@@ -12,7 +12,7 @@ import { sealerEffect } from "#/modules/sealed-data";
 import { runnerSandbox } from "#/modules/runners/lib";
 import { neonScanRepo } from "#/modules/scan-ledger";
 import { recordScanSvc } from "#/modules/scan-records";
-import { SCAN_SANDBOX_FULL_PHASES } from "#/modules/scan-sandbox";
+import { SCAN_PHASES_ORDER } from "#/modules/scan-phases";
 import { keepTraceBatchSvc } from "#/modules/scan-trace/handlers";
 import type { Bindings } from "#/types/variables";
 import { maxPollsOf } from "./max-polls";
@@ -32,7 +32,7 @@ export class FullScanWorkflow extends WorkflowEntrypoint<Bindings, ScanParams> {
     return runScan(
       {
         maxPolls: maxPollsOf(event.payload.runnerId),
-        phases: event.payload.runnerId ? undefined : SCAN_SANDBOX_FULL_PHASES,
+        phases: event.payload.runnerId ? undefined : SCAN_PHASES_ORDER,
         sandbox: event.payload.runnerId
           ? runnerSandbox(
               dbConnect(this.env.DATABASE_URL),

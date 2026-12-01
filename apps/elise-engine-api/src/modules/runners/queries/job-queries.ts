@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
-import type { RunnerJobSourceValue, ScanStateValue } from "@repo/contracts/elise";
+import type { RunnerJobSourceValue } from "@repo/contracts/elise";
 import { scanArchiveLinks, scanRunnerJobs, scans, tenantRunners, type TScanRunnerJob } from "@repo/db-elise";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
@@ -48,12 +48,6 @@ export const earlierScanIdsEffect = (
     },
     catch: toDbError,
   });
-
-export const scanStatusEffect = (db: DbConnectType, scanId: string): Effect.Effect<ScanStateValue | null, DbError> =>
-  Effect.tryPromise({
-    try: () => db.select({ status: scans.status }).from(scans).where(eq(scans.id, scanId)),
-    catch: toDbError,
-  }).pipe(Effect.map(([row]) => row?.status ?? null));
 
 // -----
 // The Runner takes its oldest queued job in one UPDATE. The state

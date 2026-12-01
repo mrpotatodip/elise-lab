@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { getUsageSvc } from "#/modules/usage/handlers";
 import { getUsageDoc } from "#/modules/usage/openapi";
 import type { AppEnv } from "#/types/variables";

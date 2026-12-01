@@ -54,3 +54,10 @@ export const SCAN_SERVABLE_FILES = [...SCAN_REPORT_FILES, "recheck.json", "prior
 // with its retries (the limits test checks it).
 // -----
 export const SCANS_STALL_WINDOW_MS = 30 * 60 * 1000;
+
+// -----
+// A Scan ID in a path, and the refusal of a second resume of one
+// Scan (ADR 0016). The routes and the ledger both use them.
+// -----
+export const SCANS_SCAN_ID_PATTERN = /^[\w-]{1,100}$/;
+export const SCANS_RESUME_ALREADY_RESUMED_MESSAGE = "This Scan was already resumed as another Scan";

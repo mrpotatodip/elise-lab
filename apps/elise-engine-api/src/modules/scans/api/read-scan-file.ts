@@ -1,13 +1,11 @@
-import { Effect } from "effect";
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
-import { scanReads } from "#/modules/scan-ledger";
-import { unsealerEffect } from "#/modules/sealed-data";
 import { readScanFileSvc } from "#/modules/scans/handlers";
 import { readScanFileDoc } from "#/modules/scans/openapi";
-import { AccountHeaderSchema, ScanFileParamSchema } from "#/modules/scans/schemas";
+import { ScanFileParamSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { scanFileHeaders } from "#/modules/scans/utils";
 
 const app = new Hono<AppEnv>();
@@ -20,15 +18,10 @@ app.get(
   async (c) => {
     const { "x-account-id": accountId } = c.req.valid("header");
     const { scanId, file } = c.req.valid("param");
-    const { body, contentType } = await c
-      .get("deps")
-      .withTenant(c, accountId, (db) =>
-        runEffect(
-          Effect.flatMap(unsealerEffect(db, c.env.DATA_MASTER_KEY, accountId), (unsealer) =>
-            readScanFileSvc(c.env.REPORTS, scanReads(db, c.env.DATA_MASTER_KEY), accountId, scanId, file, unsealer),
-          ),
-        ),
-      );
+    const deps = c.get("deps");
+    const { body, contentType } = await deps.withTenant(c, accountId, (db) =>
+      runEffect(readScanFileSvc(c.env.REPORTS, deps.scanRepo(c.env, db), accountId, scanId, file)),
+    );
     return new Response(body, { headers: scanFileHeaders(file, contentType) });
   },
 );

@@ -3,7 +3,7 @@ import { HANDOVER_FILE_MAX } from "@repo/contracts/elise";
 import { scanFiles, scans } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
-import { buildPhasePrompt, CONTAINER_PLACE } from "#/modules/scan-sandbox/utils";
+import { buildPhasePrompt, CONTAINER_PLACE } from "#/modules/scan-phases";
 import { PREVIOUS_MAP_FILE } from "#/modules/previous-map/constants";
 import { previousMapFilesSvc } from "#/modules/previous-map/handlers";
 import { previousMapHandover } from "#/modules/previous-map/utils";

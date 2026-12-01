@@ -95,7 +95,7 @@ export const OWNER_CONNECTION_USES = {
       "Workflow steps with no request: mark the Scan, seal its files, read the priors and the sealed key, read the Branch's decided problems, drive a Runner job, write its Trace entries, store the possible-duplicate Signals, each filtered by the Scan's Account",
   },
   "modules/scan-workflow/lib/settle-scan-credit.ts": {
-    uses: 4,
+    uses: 2,
     reason: "A Workflow step with no request: reads the Plan and settles the Scan's credit hold for the Scan's Account",
   },
   "modules/team/api/accept-team-invite.ts": {

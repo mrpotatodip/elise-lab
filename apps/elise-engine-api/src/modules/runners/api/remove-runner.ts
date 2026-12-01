@@ -6,7 +6,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { removeRunnerSvc } from "#/modules/runners/handlers";
 import { notifyRunnerChange } from "#/modules/runners/lib";
 import { removeRunnerDoc } from "#/modules/runners/openapi";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

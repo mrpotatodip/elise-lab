@@ -2,8 +2,6 @@ import { Effect } from "effect";
 import { Conflict, Invalid, NotFound, type DbError, type ExternalError, type RateLimited } from "#/lib/effect-query";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { ScanOptionsSchema } from "#/schemas";
-import { resumeSourceEffect } from "#/modules/scan-ledger";
-import { unsealerEffect } from "#/modules/sealed-data";
 import { JOB_OPTIONS_UNREADABLE, RESUME_RUNNER_GONE_MESSAGE } from "#/modules/scans/constants";
 import { abandonScanSvc, queueScanSvc, spendStartingTrialEffect, startScanSvc } from "./create-scan-svc";
 import type { ScanQueued } from "#/modules/scans/schemas";
@@ -21,8 +19,8 @@ export const submitResumeSvc = (
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | NotFound | DbError | ExternalError> =>
   tenant((db) =>
     Effect.gen(function* () {
-      const unsealer = yield* unsealerEffect(db, env.DATA_MASTER_KEY, accountId);
-      const source = yield* resumeSourceEffect(db, accountId, scanId, unsealer);
+      const repo = deps.scanRepo(env, db);
+      const source = yield* repo.resumeSource(accountId, scanId);
       if (source === null) return yield* new NotFound({ message: "Scan not found" });
       const refusal = resumeRefusalOf(source);
       if (refusal?.kind === "conflict") return yield* new Conflict({ message: refusal.message });
@@ -37,7 +35,7 @@ export const submitResumeSvc = (
       const spend = yield* spendStartingTrialEffect(db, deps, accountId, runnerId);
       return yield* queueScanSvc(
         env,
-        deps.scanRepo(env, db),
+        repo,
         accountId,
         {
           repo: source.repoUrl,

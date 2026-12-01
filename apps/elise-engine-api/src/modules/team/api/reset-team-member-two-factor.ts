@@ -3,7 +3,7 @@ import { TeamMemberParamSchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import type { QueuedEmail } from "#/modules/email";
 import { resetTwoFactorSvc } from "#/modules/team/handlers";
 import { resetTeamMemberTwoFactorDoc } from "#/modules/team/openapi";

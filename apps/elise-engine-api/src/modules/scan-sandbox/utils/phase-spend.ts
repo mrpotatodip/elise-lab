@@ -1,4 +1,5 @@
-import type { FullPhase, Meter } from "#/modules/scan-sandbox/types";
+import type { FullPhase } from "#/modules/scan-phases";
+import type { Meter } from "#/modules/scan-sandbox/types";
 
 export type PhaseStart = { phase: FullPhase; meter: Meter };
 

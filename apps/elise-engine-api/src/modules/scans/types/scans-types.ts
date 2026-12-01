@@ -1,4 +1,5 @@
 import type { Effect } from "effect";
+import type { ScanUsage } from "@repo/contracts/elise";
 import type { DbError, Invalid } from "#/lib/effect-query";
 import type { ScanArchiveLink } from "#/modules/archives/queries";
 import type { ScanParams } from "#/schemas";
@@ -49,3 +50,8 @@ export type LinkArchive = (link: ScanArchiveLink) => Effect.Effect<void, Invalid
 // whose Workflow has not started.
 // -----
 export type QueuedScan = { params: ScanParams; holdUsd: number };
+export type SettleStopped = (input: {
+  accountId: string;
+  scanId: string;
+  usage: ScanUsage | null;
+}) => Effect.Effect<unknown, DbError>;

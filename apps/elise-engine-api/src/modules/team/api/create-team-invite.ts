@@ -4,7 +4,7 @@ import { runEffect } from "#/lib/effect-query";
 import { requirePower, userIdOf } from "#/lib/require-power";
 import { tenantEffectOf } from "#/lib/tenant-effect";
 import { zValidator } from "#/lib/zod-validator";
-import { AccountHeaderSchema } from "#/modules/scans/schemas";
+import { AccountHeaderSchema } from "#/schemas";
 import { createInviteSvc } from "#/modules/team/handlers";
 import { createTeamInviteDoc } from "#/modules/team/openapi";
 import type { AppEnv } from "#/types/variables";
