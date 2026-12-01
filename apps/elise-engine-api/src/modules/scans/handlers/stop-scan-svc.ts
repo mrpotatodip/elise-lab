@@ -3,8 +3,7 @@ import type { ScanUsage } from "@repo/contracts/elise";
 import { NotFound, type Conflict, type DbError } from "#/lib/effect-query";
 import type { TenantDbType } from "#/lib/db-connection";
 import type { ScanStatus } from "#/schemas";
-import { planOfEffect } from "#/modules/billing";
-import { settleCreditEffect, settlementOf } from "#/modules/credit";
+import { settleScanSvc } from "#/modules/scan-settlement";
 import { scanReads, stopScanEffect, stoppedUsageEffect } from "#/modules/scan-ledger";
 
 export const stopScanSvc = (
@@ -27,11 +26,6 @@ export const stopScanSvc = (
       }),
     );
     if (usage) yield* stoppedUsageEffect(db, accountId, scanId, usage);
-    const plan = yield* planOfEffect(db, accountId);
-    if (plan) {
-      const settlement = settlementOf({ status: "failed", costUsd: usage?.costUsd ?? null, markup: plan.creditMarkup });
-      if (settlement.ok)
-        yield* settleCreditEffect(db, { tenantId: accountId, scanId, chargeUsd: settlement.chargeUsd });
-    }
+    yield* settleScanSvc(db, { accountId, scanId, source: { by: "stop" }, usage });
     return (yield* scanReads(db, masterKey).get(accountId, scanId)) ?? stopped;
   });

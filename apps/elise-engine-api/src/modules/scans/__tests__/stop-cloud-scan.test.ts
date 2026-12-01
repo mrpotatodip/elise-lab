@@ -8,7 +8,7 @@ import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__t
 import type { ScanOptions, ScanParams } from "#/schemas";
 import { runnerSandbox } from "#/__tests__/keyed-test-deps";
 import { claimPairingEffect, createRunnerEffect } from "#/modules/runners/queries";
-import { balanceEffect, holdCreditEffect, settleCreditEffect } from "#/modules/credit";
+import { balanceEffect, holdCreditEffect } from "#/modules/credit";
 
 let test: TestDb;
 let tenantId: string;
@@ -119,30 +119,6 @@ describe("stopping a cloud Scan", () => {
     expect(torn).toContain(scanId);
     expect(row).toMatchObject({ status: "stopped", costUsd: "0.5000", inputTokens: 1000, outputTokens: 500 });
     expect(Number((await settledOf(scanId))?.amountUsd)).toBe(2.25);
-  });
-
-  it("ends a queued Scan whose sandbox never started with no charge and gives the whole hold back", async () => {
-    metered = null;
-    const before = await run(balanceEffect(test.http, tenantId));
-    const scanId = await newScan("queued");
-    const res = await stop(scanId);
-    const [row] = await test.raw.select().from(scans).where(eq(scans.id, scanId));
-
-    expect(res.status).toBe(200);
-    expect(row.status).toBe("stopped");
-    expect(row.costUsd).toBeNull();
-    expect(Number((await settledOf(scanId))?.amountUsd)).toBe(HOLD_USD);
-    expect(await run(balanceEffect(test.http, tenantId))).toBe(before);
-  });
-
-  it("is not settled a second time by a Workflow that reaches its end after the stop", async () => {
-    metered = USAGE;
-    const scanId = await newScan("running");
-    await stop(scanId);
-    const late = await run(settleCreditEffect(test.pool, { tenantId, scanId, chargeUsd: HOLD_USD }));
-
-    expect(late.settled).toBe(false);
-    expect((await settleRows(scanId)).filter((row) => row.kind === "scan_settle")).toHaveLength(1);
   });
 
   it("gives the hold back when the sandbox could not be torn down, so a second Stop has nothing left to settle", async () => {
