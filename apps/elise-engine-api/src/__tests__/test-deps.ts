@@ -5,12 +5,6 @@ import { fakeTypeSafe } from "./fake-typesafe";
 import { memoryScanRepo } from "./memory-scan-repo";
 import { noOwnerDb, noTenantDb } from "./no-tenant-db";
 
-// -----
-// Every AppDeps a route test needs, answered without a database: no
-// session, a caller who holds a role and every Power, a fresh ledger,
-// no tenant database. A test passes only the deps it
-// changes, so a new dep is added here once, not in every test file.
-// -----
 export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
   scanRepo: () => memoryScanRepo().repo,
   monthSpend: () =>

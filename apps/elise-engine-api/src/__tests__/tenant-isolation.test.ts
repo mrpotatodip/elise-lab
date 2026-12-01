@@ -12,12 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 
-// -----
-// Two Accounts hold rows in every table of the Scan data, the credit,
-// the Runners and the stored key. Each reads as elise_app, the role
-// without BYPASSRLS, in one transaction that sets app.tenant_id, the
-// way the Worker does. Neither may see, change or add a row of the other.
-// -----
 type Seed = { tenantId: string; partyId: string; repoId: string };
 
 const CatalogRows = z.array(
@@ -28,22 +22,6 @@ let test: TestDb;
 let acme: Seed;
 let other: Seed;
 
-// -----
-// Tables with a tenant_id column that keep no policy, and why. A new
-// tenant table fails the catalog test until it has a policy or is
-// listed here with a reason.
-// - party_master_roles and party_roles hold platform Roles with no
-//   Tenant (a null tenant_id) that every Account must read, and a
-//   Role check runs before any Tenant is set.
-// - platform_invite_code_redemptions is written by sign-up, before
-//   the Tenant it starts is known to the caller.
-// - chat_bot_messages and chat_bot_thread_sessions belong to the chat
-//   runtime, which has anonymous Customers and no Scan data. The
-//   Worker does not use it yet (ADR 0001).
-// - platform_runner_device_logins is started and checked by a Runner
-//   that has no session and no Tenant, and its tenant_id stays null
-//   until a signed-in member approves the login.
-// -----
 const NO_POLICY = [
   "party_master_roles",
   "party_roles",

@@ -6,12 +6,6 @@ import { hasServiceToken } from "#/lib/require-service-token";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
-// -----
-// A Watcher holds only the Summary Power, so the two
-// reads the Summary page makes are open to it. Every
-// other route behind this guard needs the Dashboard
-// Power, so a Watcher cannot read a scan or start one.
-// -----
 const SUMMARY_READS = [/^\/repos\/?$/, /^\/repos\/[^/]+\/findings\/?$/] as const;
 
 const powerFor = (method: string, path: string): AccessPower =>
@@ -19,14 +13,6 @@ const powerFor = (method: string, path: string): AccessPower =>
     ? "company:summary:read"
     : "company:dashboard:read";
 
-// -----
-// Two ways in, one rule: x-account-id names the
-// account. The dashboard server sends the shared
-// service token and the account it vouches for.
-// A signed-in login sends its session and may use
-// only an account where its Party holds a Role that
-// holds the route's Power.
-// -----
 export const requireScanAccess = createMiddleware<AppEnv>(async (c, next) => {
   if (await hasServiceToken(c)) return next();
 

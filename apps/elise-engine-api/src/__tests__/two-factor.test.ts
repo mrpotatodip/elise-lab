@@ -55,10 +55,6 @@ const seedLogin = async (id: string) => {
   return `${id}@example.com`;
 };
 
-// -----
-// RFC 6238 over WebCrypto, so the expected code comes from
-// the standard and not from the library under test.
-// -----
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const base32Bytes = (text: string) => {
   const bits = [...text.replace(/=+$/, "")].map((char) => BASE32.indexOf(char).toString(2).padStart(5, "0")).join("");
@@ -67,7 +63,7 @@ const base32Bytes = (text: string) => {
   );
 };
 
-const totpAt = async (secret: string, atMs: number) => {
+const rfc6238CodeAt = async (secret: string, atMs: number) => {
   const key = await crypto.subtle.importKey("raw", base32Bytes(secret), { name: "HMAC", hash: "SHA-1" }, false, [
     "sign",
   ]);
@@ -80,7 +76,7 @@ const totpAt = async (secret: string, atMs: number) => {
 };
 
 const secretOf = (totpURI: string) => new URL(totpURI).searchParams.get("secret") ?? "";
-const codeNow = (secret: string) => totpAt(secret, Date.now());
+const codeNow = (secret: string) => rfc6238CodeAt(secret, Date.now());
 
 const cookiesOf = (headers: Headers) =>
   headers
@@ -102,11 +98,6 @@ const challengeOf = async (email: string) => {
   return { cookie, redirect: "twoFactorRedirect" in response && response.twoFactorRedirect === true };
 };
 
-// -----
-// Enrols the Login on a fresh session: enable, then one valid
-// code. Returns the secret, the Backup codes and the session
-// that is left signed in.
-// -----
 const enrol = async (email: string) => {
   const { cookie } = await signIn(email);
   const enabled = await auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers: { cookie } });

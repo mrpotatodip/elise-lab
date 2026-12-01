@@ -15,10 +15,6 @@ const PgErrorChainSchema: z.ZodType<PgErrorChain> = z.lazy(() =>
   }),
 );
 
-// -----
-// The same walk for the violated constraint,
-// e.g. "uq_tenants_slug".
-// -----
 export function pgErrorConstraint(cause: unknown): string | undefined {
   let current = PgErrorChainSchema.safeParse(cause).data;
   for (let depth = 0; depth < PG_ERROR_MAX_CAUSE_DEPTH && current; depth++) {
@@ -28,10 +24,6 @@ export function pgErrorConstraint(cause: unknown): string | undefined {
   return undefined;
 }
 
-// -----
-// Drivers nest the pg error under cause; walk
-// the chain for its SQLSTATE, e.g. "23505".
-// -----
 export function pgErrorCode(cause: unknown): string | undefined {
   let current = PgErrorChainSchema.safeParse(cause).data;
   for (let depth = 0; depth < PG_ERROR_MAX_CAUSE_DEPTH && current; depth++) {

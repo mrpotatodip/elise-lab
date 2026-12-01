@@ -8,10 +8,6 @@ import { runnerSandbox as sandbox } from "#/modules/runners/lib";
 import { neonScanRepo as neonRepo } from "#/modules/scan-ledger";
 import { TEST_DATA_MASTER_KEY } from "./fake-bindings";
 
-// -----
-// The services that write an Account's text, with the test master
-// key already given, so a service test reads like a route's call.
-// -----
 export const neonScanRepo = (db: DbConnectType) => neonRepo(db, TEST_DATA_MASTER_KEY);
 
 export const runnerSandbox = (

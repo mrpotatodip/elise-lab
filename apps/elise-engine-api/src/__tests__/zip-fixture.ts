@@ -1,10 +1,3 @@
-// -----
-// A small zip built byte by byte: stored entries, each with a
-// local header and a central directory record, then the end
-// record. An entry may claim an unpacked size larger than its
-// bytes (a zip bomb's lie), since the upload route reads only the
-// central directory. CRCs are zero: nothing here unpacks.
-// -----
 export type ZipEntry = { name: string; text?: string; claimedSize?: number };
 
 const u16 = (value: number) => [value & 0xff, (value >>> 8) & 0xff];

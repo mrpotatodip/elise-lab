@@ -1,14 +1,5 @@
 import type { StripeGateway, StripePayment, StripeSubscription } from "#/modules/stripe/types";
 
-// -----
-// Stripe in memory: it hands out customers and URLs, remembers
-// what a test asked for, and answers retrieveSubscription from
-// the subscriptions the test put in.
-// -----
-// -----
-// A test's yearly price ids contain "_year" (price_runner_year_test);
-// every other id is a monthly price.
-// -----
 const intervalOf = (priceId: string): "month" | "year" => (priceId.includes("_year") ? "year" : "month");
 
 export const fakeStripe = () => {

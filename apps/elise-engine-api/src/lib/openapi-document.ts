@@ -5,11 +5,6 @@ import { NotFoundError } from "#/lib/errors";
 import type { AppEnv } from "#/types/variables";
 import { version } from "../../package.json";
 
-// -----
-// The spec is for developers: served only when
-// ENVIRONMENT is "development" (.dev.vars).
-// Anything else, a Worker deploy included, is a 404.
-// -----
 export const requireOpenApiEnabled = createMiddleware<AppEnv>(async (c, next) => {
   if (c.env.ENVIRONMENT !== "development") throw new NotFoundError("Route not found");
   await next();
@@ -32,10 +27,6 @@ export const openApiDocument: OpenApiOptions["documentation"] = {
   },
 };
 
-// -----
-// The default 400 body of hono-openapi is
-// not our envelope; this one is.
-// -----
 export const validationErrorResponse: Exclude<OpenApiOptions["defaultValidationErrorResponse"], boolean | undefined> = {
   description: "The request is not valid. The message names the field that is wrong.",
   content: {
