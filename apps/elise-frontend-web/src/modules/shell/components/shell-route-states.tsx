@@ -2,7 +2,8 @@ import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-route
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button, buttonVariants } from "#/components/ui/button";
-import { Skeleton } from "#/components/ui/skeleton";
+import { SkeletonCard, SkeletonStatStrip } from "#/components/ui/skeleton";
+import { ShellPageHeaderSkeleton } from "./shell-page-header-skeleton";
 
 // -----
 // Router-wide defaults. A route that loads data shows its shape the moment a
@@ -11,10 +12,13 @@ import { Skeleton } from "#/components/ui/skeleton";
 // -----
 export function ShellRoutePending() {
   return (
-    <output className="grid gap-6" aria-label="Loading">
-      <Skeleton className="h-8 w-56" />
-      <Skeleton className="h-56 w-full" />
-    </output>
+    <>
+      <ShellPageHeaderSkeleton />
+      <output className="contents" aria-label="Loading">
+        <SkeletonStatStrip />
+        <SkeletonCard rows={4} />
+      </output>
+    </>
   );
 }
 
