@@ -70,6 +70,10 @@ _Avoid_: Event, log line
 One of the four runs of a full Scan, in order: `recon`, `hunt`, `check` and `report`. In the cloud each is a Detached run; on a Runner each is a run of `claude` that the app starts. A Runner Scan has Phases too, on the Phase prompts the engine puts in its job (`phasePrompts`). They share the one Pool, and no Phase has a share of its own. Each has its own time slot (10, 45, 25 and 10 minutes). The one repair run that a Runner starts when the validators fail after `check` is not a Phase: it has a 5-minute slot of its own and spends from the same Pool. Only a full Scan has Phases; a lite Scan is one run, and so is a Runner Scan whose job carries no Phase prompts (an older engine). ADR 0006 holds the rules.
 _Avoid_: Step (that is cloning, auditing or saving), stage
 
+**Agent run**:
+One start of the Agent by a Runner, from its prompt to its answer. It belongs to one Phase, spends from the Pool and reports its own cost.
+_Avoid_: Phase (a part of the Scan, not one start of the Agent), session, worker
+
 **Scan phases**:
 The engine module (`src/modules/scan-phases`) that owns what a Phase is: the Phase order, the Phase prompts, the Phase files in the container and the reading of the agent's usage report. The Runner job, the cloud Sandbox and the Workflow take them from it. The Sandbox module keeps the container, the outbound guard and the meter.
 _Avoid_: putting Phase code in the Sandbox module (a Runner Scan has Phases and no Sandbox)
