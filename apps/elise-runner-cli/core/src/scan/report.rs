@@ -436,7 +436,7 @@ impl Records {
                 }
                 MONEY => parts.push("The money ran out, so this run is incomplete.".to_string()),
                 "area_not_checked" => parts.push(
-                    "A check got no usable answer, also after a second try, so this run is incomplete. The areas it belongs to are listed below."
+                    "An Agent run gave no usable answer, also after a second try, so this run is incomplete. The areas it belongs to are listed below."
                         .to_string(),
                 ),
                 "" => parts.push("This run is incomplete.".to_string()),

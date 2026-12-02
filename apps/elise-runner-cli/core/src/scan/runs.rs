@@ -103,6 +103,7 @@ pub(super) struct AgentRuns<'a> {
     started: HashMap<String, u32>,
     reserved: f64,
     out_of_time: bool,
+    spare_shares: usize,
 }
 
 impl<'a> AgentRuns<'a> {
@@ -117,7 +118,12 @@ impl<'a> AgentRuns<'a> {
             started: HashMap::new(),
             reserved: 0.0,
             out_of_time: false,
+            spare_shares: 1,
         }
+    }
+
+    pub(super) fn hold_nothing_back(&mut self) {
+        self.spare_shares = 0;
     }
 
     pub(super) fn ask(&mut self, ask: Ask) {
@@ -186,7 +192,7 @@ impl<'a> AgentRuns<'a> {
                 return Ok(());
             }
             let startable = (AT_ONCE - self.running.len()).min(self.waiting.len());
-            let mut take = (free / (startable as f64 + 1.0)).max(LEAST_USD.min(free));
+            let mut take = (free / (startable + self.spare_shares) as f64).max(LEAST_USD.min(free));
             if let Some(before) = capped_at {
                 take = take.max(free.min(2.0 * before));
             }

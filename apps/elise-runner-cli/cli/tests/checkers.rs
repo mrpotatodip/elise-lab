@@ -1,18 +1,14 @@
 mod support;
 
 use serde_json::{json, Value};
-use support::{job_with_profile, Engine, Runner, Stubs, CODE};
+use support::{hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
 
-const UPLOAD: &str = "@upload";
-const ACCESS: &str = "@access";
-const PHASES: [&str; 4] = ["phase=recon list=ok", "phase=hunt hunt=scripted", "phase=check", "phase=report"];
+const UPLOAD: &str = "u2";
+const ACCESS: &str = "u1";
+const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
 
-fn hunter_check(agent: &str) -> Value {
-    json!({"agent_id": agent, "reviewed_paths": ["src/upload.ts"], "invariant": "only images are stored", "method": "source", "result": "the type is not checked", "artifact": null})
-}
-
-fn hunted(id: &str, owner: &str, fingerprints: &[&str]) -> Value {
-    json!({"coverage_id": id, "status": "candidate", "agent_id": owner, "wave": 1, "reviewed_paths": ["src/upload.ts"], "local_checks": [hunter_check(owner)], "result_fingerprints": fingerprints})
+fn hunted(id: &str, fingerprints: &[&str]) -> Value {
+    hunted_unit(id, "src/upload.ts", fingerprints)
 }
 
 fn candidate(fingerprint: &str) -> Value {
@@ -57,73 +53,65 @@ fn with(mut rule: Value, field: &str, value: Value) -> Value {
     rule
 }
 
-fn ledger_id(unit: &str, profile: &str) -> String {
-    let subsystem = if profile == "quick" { "profile%2Fquick%2Fall-in-scope-subsystems" } else { "packages%2Fapi" };
-    if unit == UPLOAD {
-        format!("src%2Fupload.ts%23POST%20%2Fupload::src%2Fupload.ts%23checkType::{subsystem}::ATTACK-CLASSES.md%23Resource%20and%20file%20handling")
-    } else {
-        let lifecycle = if profile == "deep" { "::create" } else { "" };
-        format!(
-            "src%2Fapi.ts%23POST%20%2Fusers::src%2Fauthz.ts%23requireOwner::{subsystem}::ATTACK-CLASSES.md%23Access%20control{lifecycle}"
-        )
-    }
-}
-
 struct Scan {
     engine: Engine,
     runner: Runner,
     stubs: Stubs,
-    updates: Value,
-    candidates: Value,
+    answer: Value,
+    rules: Vec<Value>,
 }
 
-fn staged(updates: Value, candidates: Value, rules: &[Value]) -> Scan {
+fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
     let engine = Engine::start();
     let mut runner = Runner::new(&engine);
     let paired = runner.run(&["pair", CODE, "--yes"], "");
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
     std::fs::write(runner.home.join("settings.json"), r#"{"newScanFlow":true}"#).unwrap();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
-    stubs.script_agents(rules);
-    Scan { engine, runner, stubs, updates, candidates }
+    stubs.repo_file("src/api.ts", "export const users = 1;\n");
+    stubs.repo_file("elsewhere.ts", "export const other = 1;\n");
+    if !units.iter().any(|unit| unit["coverage_id"] == ACCESS) {
+        units.push(hunted_unit(ACCESS, "src/api.ts", &[]));
+    }
+    let answer = json!({ "units": units, "candidates": candidates });
+    Scan { engine, runner, stubs, answer, rules: rules.to_vec() }
 }
 
 fn two_candidates(rules: &[Value]) -> Scan {
-    staged(
-        json!([hunted(UPLOAD, "hunter-1", &["fp-1"]), hunted(ACCESS, "hunter-2", &["fp-2"])]),
-        json!([candidate("fp-1"), candidate("fp-2")]),
-        rules,
-    )
+    staged(vec![hunted(UPLOAD, &["fp-1"]), hunted(ACCESS, &["fp-2"])], json!([candidate("fp-1"), candidate("fp-2")]), rules)
 }
 
 fn many_candidates(count: usize, rules: &[Value]) -> Scan {
     let names: Vec<String> = (10..10 + count).map(|n| format!("fp-{n}")).collect();
     let fingerprints: Vec<&str> = names.iter().map(String::as_str).collect();
-    staged(json!([hunted(UPLOAD, "hunter-1", &fingerprints)]), names.iter().map(|name| candidate(name)).collect(), rules)
+    staged(vec![hunted(UPLOAD, &fingerprints)], names.iter().map(|name| candidate(name)).collect(), rules)
 }
 
 impl Scan {
     fn run(&mut self, profile: &str) -> Value {
-        self.run_phases(profile, PHASES)
+        self.run_spending(profile, 0.0, 0.0)
     }
 
-    fn queue(&mut self, profile: &str, phases: [&str; 4]) {
-        let mut updates = self.updates.to_string();
-        for unit in [UPLOAD, ACCESS] {
-            updates = updates.replace(unit, &ledger_id(unit, profile));
-        }
-        self.stubs.script_hunt(&serde_json::from_str(&updates).unwrap(), &self.candidates);
-        self.engine.queue_job(job_with_profile("scan_c", profile, phases));
+    fn queue(&mut self, profile: &str, recon_cost: f64, hunt_cost: f64) {
+        let mut recon = recon_rule(&[
+            recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
+            recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+        ]);
+        recon["cost"] = json!(recon_cost);
+        let hunter = json!({ "when": ["You are one hunter"], "answer": self.answer, "cost": hunt_cost });
+        let rules: Vec<Value> = [recon, hunter].into_iter().chain(self.rules.iter().cloned()).collect();
+        self.stubs.script_agents(&rules);
+        self.engine.queue_job(job_with_profile("scan_c", profile, PHASES));
     }
 
-    fn run_phases(&mut self, profile: &str, phases: [&str; 4]) -> Value {
-        self.queue(profile, phases);
+    fn run_spending(&mut self, profile: &str, recon_cost: f64, hunt_cost: f64) -> Value {
+        self.queue(profile, recon_cost, hunt_cost);
         self.runner.run(&["run", "--once"], "");
         self.engine.results().remove(0).1
     }
 
-    fn agent_runs(&self) -> Vec<support::AgentRunGiven> {
-        self.stubs.agent_runs().into_iter().filter(|run| run.has("--json-schema")).collect()
+    fn checker_runs(&self) -> Vec<support::AgentRunGiven> {
+        self.stubs.agent_runs().into_iter().filter(|run| run.prompt.starts_with("You are one checker")).collect()
     }
 }
 
@@ -162,12 +150,9 @@ fn each_candidate_gets_its_own_read_only_run_and_no_run_manages_the_check() {
     let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    let managed: Vec<String> =
-        scan.stubs.agent_runs().iter().filter(|run| !run.has("--json-schema")).map(|run| run.prompt.clone()).collect();
-    assert_eq!(managed.len(), 2, "recon and hunt only: {managed:?}");
-    assert!(managed[1].contains("candidates.json"), "the hunt is asked for its candidates: {}", managed[1]);
+    assert!(scan.stubs.agent_runs().iter().all(|run| run.has("--json-schema")), "no run manages a phase");
 
-    let runs = scan.agent_runs();
+    let runs = scan.checker_runs();
     assert_eq!(runs.len(), 2);
     for run in &runs {
         assert_eq!(run.value_of("--tools"), Some("Read,Glob,Grep"));
@@ -199,7 +184,7 @@ fn each_candidate_gets_its_own_read_only_run_and_no_run_manages_the_check() {
 #[test]
 fn a_bad_answer_gets_one_retry_that_says_what_was_wrong() {
     let mut scan = staged(
-        json!([hunted(UPLOAD, "hunter-1", &["fp-1"])]),
+        vec![hunted(UPLOAD, &["fp-1"])],
         json!([candidate("fp-1")]),
         &[
             json!({"when": ["was refused", "has no line 99"], "answer": {"decision": "confirmed", "record": confirmed("fp-1", 1)}}),
@@ -210,7 +195,7 @@ fn a_bad_answer_gets_one_retry_that_says_what_was_wrong() {
     let result = scan.run("quick");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.agent_runs().len(), 2);
+    assert_eq!(scan.checker_runs().len(), 2);
     assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
 }
 
@@ -222,7 +207,7 @@ fn two_bad_answers_defer_the_area_and_keep_the_other_results_without_a_partial_s
     let result = scan.run("quick");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.agent_runs().len(), 3, "one retry, then no more");
+    assert_eq!(scan.checker_runs().len(), 3, "one retry, then no more");
     assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
     let left = unit(&result, ACCESS);
     assert_eq!(left["status"], "deferred", "{left}");
@@ -231,7 +216,7 @@ fn two_bad_answers_defer_the_area_and_keep_the_other_results_without_a_partial_s
     assert_eq!((details["run_status"].as_str(), details["incomplete_reason"].as_str()), (Some("incomplete"), Some("area_not_checked")));
     let report = result["files"]["REPORT.md"].as_str().unwrap();
     assert!(report.starts_with("# Security audit report"), "not a Partial Scan: {report}");
-    assert!(report.contains("src/api.ts#POST /users") && report.contains("A check got no usable answer"), "{report}");
+    assert!(report.contains("src/api.ts#POST /users") && report.contains("An Agent run gave no usable answer"), "{report}");
 }
 
 #[test]
@@ -241,7 +226,7 @@ fn deep_gives_each_final_finding_a_second_checker_that_joins_no_unit() {
     let result = scan.run("deep");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.agent_runs().len(), 3, "a rejected claim gets no second checker");
+    assert_eq!(scan.checker_runs().len(), 3, "a rejected claim gets no second checker");
     assert_eq!(json_file(&result, "run-metadata.json")["final_verifiers"], json!([{"fingerprint": "fp-1", "agent_id": "final-checker-1"}]));
     assert_eq!(checkers(&unit(&result, UPLOAD)), ["hunter-1", "checker-1"]);
 }
@@ -249,11 +234,7 @@ fn deep_gives_each_final_finding_a_second_checker_that_joins_no_unit() {
 #[test]
 fn a_finding_whose_second_checker_never_answers_is_kept_and_named_in_the_report() {
     let silent = json!({"when": [about("fp-1"), "verify this final record"], "text": "no"});
-    let mut scan = staged(
-        json!([hunted(UPLOAD, "hunter-1", &["fp-1"])]),
-        json!([candidate("fp-1")]),
-        &[silent, checked("fp-1", confirmed("fp-1", 1))],
-    );
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &[silent, checked("fp-1", confirmed("fp-1", 1))]);
 
     let result = scan.run("deep");
 
@@ -269,16 +250,13 @@ fn a_final_checker_that_changes_the_claim_is_checked_by_another() {
     let weaker = rejected("fp-1");
     let replace = json!({"when": [about("fp-1"), "verify this final record"], "answer": {"decision": "replace", "reason": "refuted", "record": weaker}});
     let agreed = json!({"when": [about("fp-1"), "verify this final record", "tie-checker-1"], "answer": {"decision": "verified", "fingerprint": "fp-1"}});
-    let mut scan = staged(
-        json!([hunted(UPLOAD, "hunter-1", &["fp-1"])]),
-        json!([candidate("fp-1")]),
-        &[agreed, replace, checked("fp-1", confirmed("fp-1", 1))],
-    );
+    let mut scan =
+        staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &[agreed, replace, checked("fp-1", confirmed("fp-1", 1))]);
 
     let result = scan.run("deep");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.agent_runs().len(), 3);
+    assert_eq!(scan.checker_runs().len(), 3);
     assert_eq!(verdicts(&result), [("fp-1".into(), "rejected".into())]);
     assert_eq!(unit(&result, UPLOAD)["status"], "covered");
 }
@@ -304,7 +282,7 @@ fn no_more_than_six_run_at_once_and_their_limits_never_pass_the_pool() {
             assert!(spent + reserved <= 12.0 + 1e-6, "the Pool of $12 is passed: {spent} spent, {reserved} reserved");
         } else {
             running.remove(&pid);
-            spent += 0.4;
+            spent += event["cost"].as_f64().unwrap();
         }
     }
     assert!((2..=6).contains(&most), "{most} ran at once");
@@ -334,12 +312,11 @@ fn the_report_tells_a_confirmed_finding_from_a_lead() {
 fn money_that_runs_out_during_the_check_makes_a_partial_scan() {
     let mut scan = two_candidates(&[with(checked("fp-1", rejected("fp-1")), "cost", json!(0.3))]);
 
-    let result =
-        scan.run_phases("quick", ["phase=recon list=ok cost=6", "phase=hunt hunt=scripted cost=5.7", "phase=check", "phase=report"]);
+    let result = scan.run_spending("quick", 6.0, 5.7);
 
     assert_eq!(result["state"], "succeeded", "{result}");
     let report = result["files"]["REPORT.md"].as_str().unwrap();
-    assert!(report.starts_with("PARTIAL: money ran out; 2 units were not covered."), "{report}");
+    assert!(report.starts_with("PARTIAL: money ran out; 1 units were not covered."), "{report}");
     assert_eq!(verdicts(&result), [("fp-1".into(), "rejected".into())]);
     assert_eq!(unit(&result, ACCESS)["unresolved"][0], "money_exhausted");
     assert_eq!(json_file(&result, "run-metadata.json")["incomplete_reason"], "money_exhausted");
@@ -353,7 +330,7 @@ fn a_stuck_checker_is_stopped_and_its_area_deferred() {
     let result = scan.run("quick");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.agent_runs().len(), 3);
+    assert_eq!(scan.checker_runs().len(), 3);
     assert_eq!(unit(&result, ACCESS)["status"], "deferred");
     assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
 }
@@ -396,7 +373,7 @@ fn a_checker_that_cannot_run_fails_the_scan() {
 fn stopping_the_scan_stops_every_run_and_keeps_the_answers_that_arrived() {
     let waiting = with(json!({"when": []}), "wait", json!(true));
     let mut scan = many_candidates(4, &[checked("fp-10", rejected("fp-10")), waiting]);
-    scan.queue("quick", PHASES);
+    scan.queue("quick", 0.0, 0.0);
     let running = scan.runner.start(&["run", "--once"]);
     let pids = scan.stubs.waiting_agents(3);
     let saved = scan.stubs.work_folder("scan_c").join("answers").join("checker-1.json");
@@ -436,7 +413,7 @@ fn a_claude_without_structured_answers_stops_a_new_flow_scan_before_any_run() {
 fn an_area_whose_candidates_all_fail_or_fall_is_deferred_and_names_each_unchecked_one() {
     let bad = |fingerprint: &str| json!({"when": [about(fingerprint)], "text": "no"});
     let mut scan = staged(
-        json!([hunted(UPLOAD, "hunter-1", &["fp-1", "fp-2", "fp-3"])]),
+        vec![hunted(UPLOAD, &["fp-1", "fp-2", "fp-3"])],
         json!([candidate("fp-1"), candidate("fp-2"), candidate("fp-3")]),
         &[bad("fp-1"), bad("fp-2"), with(checked("fp-3", rejected("fp-3")), "sleepMs", json!(1500))],
     );
@@ -455,7 +432,7 @@ fn a_candidate_that_no_unit_holds_is_still_named_when_it_cannot_be_checked() {
     let mut loose = candidate("fp-9");
     loose["trace"][0]["file"] = json!("elsewhere.ts");
     let mut scan = staged(
-        json!([hunted(UPLOAD, "hunter-1", &["fp-1"])]),
+        vec![hunted(UPLOAD, &["fp-1"])],
         json!([candidate("fp-1"), loose]),
         &[json!({"when": [about("fp-9")], "text": "no"}), checked("fp-1", confirmed("fp-1", 1))],
     );
@@ -472,8 +449,7 @@ fn a_candidate_that_no_unit_holds_is_still_named_when_it_cannot_be_checked() {
 fn a_candidate_that_fails_first_does_not_take_the_unit_from_a_finding_decided_later() {
     let slow = with(checked("fp-1", confirmed("fp-1", 1)), "sleepMs", json!(1500));
     let bad = json!({"when": [about("fp-2")], "text": "no"});
-    let mut scan =
-        staged(json!([hunted(UPLOAD, "hunter-1", &["fp-1", "fp-2"])]), json!([candidate("fp-1"), candidate("fp-2")]), &[bad, slow]);
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], json!([candidate("fp-1"), candidate("fp-2")]), &[bad, slow]);
 
     let result = scan.run("standard");
 

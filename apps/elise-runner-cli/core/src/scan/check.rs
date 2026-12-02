@@ -2,40 +2,25 @@ use super::answer::{check_record, places_of, Refused};
 use super::candidates::candidates;
 use super::checker_prompt::{About, Skill, CHECK_ANSWER, FINAL_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
-use super::control::{Event, OnEvent, Stop};
+use super::control::{Event, OnEvent};
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
 use super::fixes::agent_text;
-use super::job::Job;
 use super::phases::{Halt, VALIDATED_AFTER};
-use super::runs::{AgentRuns, Ask, GaveUp, Limits, Reply, Turn, ANSWERS_DIR};
-use super::spend::{money, Spent};
-use super::tools::Tools;
+use super::runner_phase::{
+    listed, metadata_of, note_gaps, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
+};
+use super::runs::{AgentRuns, Ask, GaveUp, Reply, Turn, ANSWERS_DIR};
+use super::spend::Spent;
 use crate::ledger::{apply_check_updates, defer_candidates, Check, Method};
 use crate::live;
-use crate::trace;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
-use std::time::Duration;
 
 const CHECKER_MINUTES: u64 = 8;
-const TEXT_MAX: usize = 1500;
-const MONEY: &str = "money_exhausted";
-const NOT_CHECKED: &str = "area_not_checked";
-const NO_INDEPENDENCE: &str = "verification_unavailable";
-
-pub(super) struct CheckPhase<'a> {
-    pub(super) tools: &'a Tools,
-    pub(super) job: &'a Job,
-    pub(super) work: &'a Path,
-    pub(super) minute: Duration,
-    pub(super) minutes: u64,
-    pub(super) cap: f64,
-    pub(super) stop: &'a Stop,
-    pub(super) on_event: OnEvent<'a>,
-}
+const CHECKER_KINDS: [&str; 3] = ["checker", "final-checker", "tie-checker"];
 
 #[derive(Clone)]
 enum Stage {
@@ -64,10 +49,8 @@ struct Findings {
     unchecked: BTreeSet<String>,
 }
 
-pub(super) async fn check_phase(phase: CheckPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
-    (phase.on_event)(Event::PhaseStarted { phase: VALIDATED_AFTER.to_string() });
-    let before = spent.used();
-    let traced = trace::follow(&phase.work.join("agent-check.log"), Some(VALIDATED_AFTER));
+pub(super) async fn check_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
+    let shown = phase.begin(VALIDATED_AFTER, spent);
     let live_file = phase.work.join("out").join(LIVE_FINDINGS_FILE);
     let _ = fs::remove_file(&live_file);
     let pushing = live::follow(&live_file);
@@ -75,28 +58,12 @@ pub(super) async fn check_phase(phase: CheckPhase<'_>, spent: &mut Spent) -> Res
     if let Some(pushing) = pushing {
         pushing.finish().await;
     }
-    if let Some(traced) = traced {
-        traced.finish().await;
-    }
-    let cost_usd = Some(money(spent.used() - before));
-    (phase.on_event)(Event::PhaseEnded {
-        phase: VALIDATED_AFTER.to_string(),
-        cost_usd,
-        pool_left_usd: money(phase.cap - spent.used()).max(0.0),
-    });
+    phase.end(shown, spent).await;
     ran
 }
 
 fn is_final(record: &Value) -> bool {
     matches!(record["verdict"].as_str(), Some("confirmed" | "needs_validation"))
-}
-
-fn short(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(TEXT_MAX).collect()
-}
-
-fn listed<'a>(value: &'a Value, field: &str) -> impl Iterator<Item = &'a str> {
-    value[field].as_array().into_iter().flatten().filter_map(Value::as_str)
 }
 
 fn holds(unit: &Value, fingerprint: &str) -> bool {
@@ -128,35 +95,6 @@ fn name_in(unit: &mut Value, fingerprint: &str) {
     }
     unit["result_fingerprints"] = json!(held);
     unit["status"] = json!("candidate");
-}
-
-fn agent_ids(ledger: &[Value]) -> BTreeSet<String> {
-    let units = ledger.iter().flat_map(|unit| std::iter::once(unit).chain(unit["attempts"].as_array().into_iter().flatten()));
-    units
-        .flat_map(|unit| {
-            let checks = unit["local_checks"].as_array().into_iter().flatten().filter_map(|check| check["agent_id"].as_str());
-            unit["agent_id"].as_str().into_iter().chain(checks)
-        })
-        .map(str::to_string)
-        .collect()
-}
-
-struct Ids {
-    taken: BTreeSet<String>,
-    next: HashMap<&'static str, u32>,
-}
-
-impl Ids {
-    fn take(&mut self, kind: &'static str) -> String {
-        loop {
-            let number = self.next.entry(kind).or_default();
-            *number += 1;
-            let id = format!("{kind}-{number}");
-            if self.taken.insert(id.clone()) {
-                return id;
-            }
-        }
-    }
 }
 
 fn prior_records(work: &Path, fingerprint: &str) -> Vec<Value> {
@@ -193,7 +131,7 @@ fn changes_the_claim(before: &Value, after: &Value) -> bool {
     claim(before) != claim(after)
 }
 
-async fn read_answer(phase: &CheckPhase<'_>, asked: &Asked, reply: &Reply) -> Result<Result<Read, String>, Halt> {
+async fn read_answer(phase: &RunnerPhase<'_>, asked: &Asked, reply: &Reply) -> Result<Result<Read, String>, Halt> {
     let answer = &reply.answer;
     let decision = answer["decision"].as_str().unwrap_or_default();
     let replacing = !matches!(asked.stage, Stage::Check);
@@ -230,16 +168,8 @@ async fn read_answer(phase: &CheckPhase<'_>, asked: &Asked, reply: &Reply) -> Re
 
 impl Findings {
     fn write(&self, work: &Path) -> Result<(), String> {
-        let out = work.join("out");
-        let write = |name: &str, value: Value| {
-            let text = serde_json::to_string_pretty(&value).map_err(|e| format!("Could not write {name}: {e}"))?;
-            let partial = work.join(format!("{name}.tmp"));
-            fs::write(&partial, format!("{text}\n"))
-                .and_then(|()| fs::rename(&partial, out.join(name)))
-                .map_err(|e| format!("Could not write {name}: {e}"))
-        };
-        write("findings.json", Value::Array(self.records.values().cloned().collect()))?;
-        write("coverage-ledger.json", Value::Array(self.ledger.clone()))
+        write_out(work, "findings.json", &Value::Array(self.records.values().cloned().collect()))?;
+        write_out(work, "coverage-ledger.json", &Value::Array(self.ledger.clone()))
     }
 
     fn add_check(&mut self, agent_id: &str, record: &Value) {
@@ -347,36 +277,32 @@ impl Findings {
         self.write(work)
     }
 
-    fn write_metadata(&self, work: &Path, loose: &[String], finished: bool) -> Result<(), String> {
-        let path = work.join("out").join("run-metadata.json");
-        let mut metadata: Map<String, Value> = agent_text(&path).and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    fn record_in_metadata(&self, work: &Path, loose: &[String], finished: bool) -> Result<(), String> {
+        let mut metadata = metadata_of(work);
         if !self.final_verifiers.is_empty() {
             let mut verifiers = metadata.get("final_verifiers").and_then(Value::as_array).cloned().unwrap_or_default();
             verifiers.extend(self.final_verifiers.iter().cloned());
             metadata.insert("final_verifiers".to_string(), verifiers.into());
         }
-        let gap = [MONEY, NOT_CHECKED, NO_INDEPENDENCE].into_iter().find(|gap| self.gaps.contains(gap));
-        let already = metadata.get("run_status").is_some_and(|status| status == "incomplete");
-        match gap {
-            Some(gap) if !already || gap == MONEY => {
-                metadata.insert("run_status".to_string(), "incomplete".into());
-                metadata.insert("incomplete_reason".to_string(), gap.into());
-            }
-            None if !already && finished => {
-                metadata.insert("run_status".to_string(), "complete".into());
-            }
-            _ => {}
-        }
+        note_gaps(&mut metadata, &self.gaps, finished);
         let unnamed: Vec<&String> = loose.iter().filter(|fingerprint| !self.records.contains_key(*fingerprint)).collect();
         if !unnamed.is_empty() {
             metadata.insert("unchecked_candidates".to_string(), json!(unnamed));
         }
-        let text = serde_json::to_string_pretty(&metadata).map_err(|e| format!("Could not write run-metadata.json: {e}"))?;
-        fs::write(path, format!("{text}\n")).map_err(|e| format!("Could not write run-metadata.json: {e}"))
+        write_metadata(work, metadata)
     }
 }
 
-async fn check_candidates(phase: &CheckPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
+fn forget_checker_answers(work: &Path) {
+    for entry in fs::read_dir(work.join(ANSWERS_DIR)).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if CHECKER_KINDS.iter().any(|kind| name.strip_prefix(kind).is_some_and(|rest| rest.starts_with('-'))) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let work = phase.work;
     let mut found = Findings { ledger: ledger_values(work), ..Findings::default() };
     if found.ledger.is_empty() {
@@ -389,13 +315,13 @@ async fn check_candidates(phase: &CheckPhase<'_>, spent: &mut Spent) -> Result<(
     let loose: Vec<String> =
         candidates.keys().filter(|fingerprint| !found.ledger.iter().any(|unit| holds(unit, fingerprint))).cloned().collect();
     found.write(work)?;
-    let _ = fs::remove_dir_all(work.join(ANSWERS_DIR));
+    forget_checker_answers(work);
 
     let ran = run_checkers(phase, spent, &candidates, &mut found).await;
     if ran.is_ok() {
         found.defer_unchecked(work)?;
     }
-    found.write_metadata(work, &loose, ran.is_ok())?;
+    found.record_in_metadata(work, &loose, ran.is_ok())?;
     ran?;
     validate_full(phase.tools, work, phase.stop).await.map_err(|failure| {
         let message = CheckFailure::message(failure);
@@ -404,7 +330,7 @@ async fn check_candidates(phase: &CheckPhase<'_>, spent: &mut Spent) -> Result<(
 }
 
 async fn run_checkers(
-    phase: &CheckPhase<'_>,
+    phase: &RunnerPhase<'_>,
     spent: &mut Spent,
     candidates: &BTreeMap<String, Vec<Value>>,
     found: &mut Findings,
@@ -434,20 +360,8 @@ async fn run_checkers(
         }
     };
 
-    let mut ids = Ids { taken: agent_ids(&found.ledger), next: HashMap::new() };
-    let mut runs = AgentRuns::new(
-        phase.tools,
-        work,
-        job,
-        phase.stop,
-        Limits {
-            phase: VALIDATED_AFTER,
-            pool_usd: phase.cap,
-            minute: phase.minute,
-            run_minutes: CHECKER_MINUTES,
-            phase_minutes: phase.minutes,
-        },
-    );
+    let mut ids = Ids::unused_in(&found.ledger);
+    let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
     let mut asked: HashMap<String, Asked> = HashMap::new();
     let ask = |runs: &mut AgentRuns<'_>,
                asked: &mut HashMap<String, Asked>,

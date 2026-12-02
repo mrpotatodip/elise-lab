@@ -1,5 +1,4 @@
 use super::agent::start_when_free;
-use super::candidates::keep_candidates;
 use super::control::{Stop, STOPPED};
 use super::details::write_scan_details;
 use super::files::tail;
@@ -21,7 +20,7 @@ const REFUSED_UPDATES: &str = "ledger-updates.refused.json";
 
 const VALIDATE_TIMEOUT: Duration = Duration::from_secs(60);
 
-const HUNTER_ASSIGNMENTS_FILE: &str = "hunter-assignments.json";
+pub(super) const HUNTER_ASSIGNMENTS_FILE: &str = "hunter-assignments.json";
 const HUNTER_GROUP_UNITS: usize = 15;
 const AGENTS_AT_ONCE: usize = 6;
 
@@ -34,9 +33,6 @@ pub(super) async fn check_after(
     after_repair: bool,
 ) -> Result<(), CheckFailure> {
     write_scan_details(job, work);
-    if job.new_flow && phase == "hunt" {
-        keep_candidates(work)?;
-    }
     let ledger = work.join("out").join("coverage-ledger.json");
     let changed = apply_phase_files(tools, job, work, phase, stop).await?;
     if phase == VALIDATED_AFTER {
@@ -79,7 +75,7 @@ pub(super) async fn apply_phase_files(tools: &Tools, job: &Job, work: &Path, pha
     Ok(changed)
 }
 
-async fn write_hunter_assignments(tools: &Tools, work: &Path, stop: &Stop) -> Result<(), CheckFailure> {
+pub(super) async fn write_hunter_assignments(tools: &Tools, work: &Path, stop: &Stop) -> Result<(), CheckFailure> {
     let out = work.join("out");
     let args = [
         PathBuf::from("assign"),

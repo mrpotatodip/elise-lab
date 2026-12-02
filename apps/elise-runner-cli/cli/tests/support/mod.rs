@@ -424,6 +424,23 @@ pub fn job_at(scan_id: &str, repo: &str, phase_prompts: [&str; 4]) -> String {
     .to_string()
 }
 
+pub fn recon_entry(surface: &str, file: &str, class: &str) -> serde_json::Value {
+    serde_json::json!({ "surface": surface, "boundary": format!("{file}#guard"), "subsystem": "packages/api", "paths": [file], "classes": [class] })
+}
+
+pub fn recon_rule(entries: &[serde_json::Value]) -> serde_json::Value {
+    serde_json::json!({ "when": ["You are the reconnaissance run"], "answer": { "architecture": "An API with uploads.", "entries": entries } })
+}
+
+pub fn hunted_unit(id: &str, file: &str, fingerprints: &[&str]) -> serde_json::Value {
+    let disposition = if fingerprints.is_empty() { "covered" } else { "candidate" };
+    serde_json::json!({
+        "coverage_id": id, "disposition": disposition, "reviewed_paths": [file],
+        "checks": [{ "agent_id": "hunter", "reviewed_paths": [file], "invariant": "only images are stored", "method": "source", "result": "read", "artifact": null }],
+        "candidate_fingerprints": fingerprints, "unresolved": []
+    })
+}
+
 // An upload Scan's job: the app's name as its repo, and an archive source.
 pub fn archive_job(scan_id: &str, app: &str, phase_prompts: [&str; 4]) -> String {
     let mut job: serde_json::Value = serde_json::from_str(&job_at(scan_id, app, phase_prompts)).unwrap();

@@ -1,16 +1,17 @@
 use super::agent::run_agent;
-use super::candidates::HUNT_NOTE;
-use super::check::{check_phase, CheckPhase};
+use super::check::check_phase;
 use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
 use super::files::{append_to_log, collect, Report};
+use super::hunt::hunt_phase;
 use super::job::Job;
 use super::limits::{ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::partial::partial_scan;
+use super::recon::recon_phase;
 use super::report::write_report;
 use super::reruns::{hunt_again, repair, verify_again};
 use super::resume::{restart_prompt, restore_checkpoint, write_checkpoint, Resume};
-use super::route_map::route_note;
+use super::runner_phase::RunnerPhase;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use crate::hunt_packs::write_hunt_packs;
@@ -107,6 +108,10 @@ pub(super) enum Limit {
     Time { minutes: u64 },
 }
 
+pub(super) fn phase_cap_halt(phase: &str, cap: f64) -> Halt {
+    Halt::Limit { limit: Limit::Budget { cap }, phase: phase.to_string(), message: phase_cap_message(phase, cap) }
+}
+
 impl From<String> for Halt {
     fn from(error: String) -> Self {
         Halt::Failed(error)
@@ -135,39 +140,35 @@ async fn run_each_phase(
     let cap = budget_for(job);
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
-    if !restarting {
+    if !restarting && !job.new_flow {
         leave_repo_index(job, work, stop).await;
     }
     for (prompt, (phase, minutes)) in job.phase_prompts.iter().zip(PHASES) {
         if done.iter().any(|finished| finished == phase) {
             continue;
         }
-        if job.new_flow && phase == REPORTED_BY_CODE {
-            report_in_code(job, work, phase, money(cap - spent.used()), on_event).await?;
-            done.push(phase.to_string());
-            write_checkpoint(work, job, &done, spent.used());
-            continue;
-        }
-        if job.new_flow && phase == VALIDATED_AFTER {
-            if std::mem::take(&mut restarting) {
+        if job.new_flow {
+            if std::mem::take(&mut restarting) && phase != REPORTED_BY_CODE {
                 restore_checkpoint(work)?;
             }
-            let checking = CheckPhase { tools, job, work, minute, minutes, cap, stop, on_event };
-            check_phase(checking, spent).await?;
+            let step = RunnerPhase { tools, job, work, minute, minutes, cap, stop, on_event };
+            match phase {
+                "recon" => recon_phase(step, spent).await?,
+                "hunt" => hunt_phase(step, spent).await?,
+                VALIDATED_AFTER => check_phase(step, spent).await?,
+                _ => report_in_code(job, work, phase, money(cap - spent.used()), on_event).await?,
+            }
             done.push(phase.to_string());
             write_checkpoint(work, job, &done, spent.used());
             continue;
         }
         let left = money(cap - spent.used());
         if left <= 0.0 {
-            return Err(Halt::Limit { limit: Limit::Budget { cap }, phase: phase.to_string(), message: phase_cap_message(phase, cap) });
+            return Err(phase_cap_halt(phase, cap));
         }
         let mut prompt = prompt.prompt.clone();
         if phase == "hunt" || phase == VALIDATED_AFTER {
             prompt.push_str(&crate::ledger::update_shape_note());
-        }
-        if job.new_flow && phase == "hunt" {
-            prompt.push_str(HUNT_NOTE);
         }
         if std::mem::take(&mut restarting) {
             prompt = restart_prompt(tools, work, phase, prompt, stop).await?;
@@ -176,9 +177,6 @@ async fn run_each_phase(
                 "hunt" => leave_hunt_packs(job, work, stop).await,
                 _ => {}
             }
-        }
-        if phase == "recon" {
-            prompt.push_str(route_note(job, work));
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
         let run = run_agent(tools, work, job, tools_of(phase), &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
@@ -212,7 +210,7 @@ async fn report_in_code(job: &Job, work: &Path, phase: &str, pool_left_usd: f64,
     written
 }
 
-async fn leave_repo_index(job: &Job, work: &Path, stop: &Stop) {
+pub(super) async fn leave_repo_index(job: &Job, work: &Path, stop: &Stop) {
     let (repo, out, scope) = (work.join("repo"), work.join("out"), job.scope_paths.clone());
     let new_flow = job.new_flow;
     walk_apart(stop, move || {

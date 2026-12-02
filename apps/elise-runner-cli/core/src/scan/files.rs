@@ -1,5 +1,5 @@
 use super::agent_runs::{agent_runs_by_phase, PhaseRuns};
-use super::candidates::{KEPT_FILE, WRITTEN_FILE};
+use super::candidates::KEPT_FILE;
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use crate::repo_index::REPO_INDEX_FILE;
 use crate::routes::ROUTE_LIST_FILE;
@@ -130,7 +130,6 @@ pub(super) fn out_files(work: &Path) -> Result<BTreeMap<String, String>, String>
         let name = entry.file_name().to_string_lossy().to_string();
         let ok_name = name != LIVE_FINDINGS_FILE
             && name != KEPT_FILE
-            && name != WRITTEN_FILE
             && name != REPO_INDEX_FILE
             && name != ROUTE_LIST_FILE
             && !name.is_empty()

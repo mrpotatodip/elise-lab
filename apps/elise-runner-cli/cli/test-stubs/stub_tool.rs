@@ -413,7 +413,8 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
     if let Some(millis) = rule["sleepMs"].as_u64() {
         std::thread::sleep(std::time::Duration::from_millis(millis));
     }
-    append(&events, &format!(r#"{{"event":"end","pid":{pid},"budget":{budget}}}"#));
+    let cost = rule["cost"].as_f64().unwrap_or(0.0);
+    append(&events, &format!(r#"{{"event":"end","pid":{pid},"budget":{budget},"cost":{cost}}}"#));
     if let Some(words) = rule["crash"].as_str() {
         eprintln!("{words}");
         std::process::exit(2);
@@ -423,7 +424,7 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
         "type": "result",
         "subtype": rule["subtype"].as_str().unwrap_or("success"),
         "is_error": limit,
-        "total_cost_usd": rule["cost"].as_f64().unwrap_or(0.0),
+        "total_cost_usd": cost,
         "num_turns": 1,
         "duration_ms": 10,
         "usage": {},

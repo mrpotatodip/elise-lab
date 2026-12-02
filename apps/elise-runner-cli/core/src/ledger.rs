@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-const UNIT_FIELDS: [&str; 20] = [
+const UNIT_FIELDS: [&str; 21] = [
+    "hardening",
     "coverage_id",
     "canonical_refs",
     "surface",
@@ -461,6 +462,16 @@ pub fn candidates_without_independent_check(ledger: &[Value]) -> Vec<String> {
         })
         .filter_map(|unit| unit["coverage_id"].as_str().map(str::to_string))
         .collect()
+}
+
+pub fn defer_planned(ledger: &mut [Value], ids: &[String], reason: &str) {
+    for unit in ledger {
+        let listed = unit["coverage_id"].as_str().is_some_and(|id| ids.iter().any(|listed| listed == id));
+        if listed && unit["status"] == "planned" {
+            unit["status"] = json!("deferred");
+            unit["unresolved"] = json!([reason]);
+        }
+    }
 }
 
 pub fn defer_candidates(ledger: &mut [Value], ids: &[String], reason: &str) -> usize {

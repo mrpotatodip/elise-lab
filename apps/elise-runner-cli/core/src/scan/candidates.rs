@@ -1,54 +1,26 @@
-use super::checks::CheckFailure;
 use super::fixes::agent_text;
+use super::runner_phase::write_out;
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
-pub(super) const WRITTEN_FILE: &str = "candidates.json";
 pub(super) const KEPT_FILE: &str = "hunt-candidates.json";
 
-pub(super) const HUNT_NOTE: &str = " Also write every candidate your hunters returned to candidates.json in the output directory: a JSON array in which each entry is the hunter's candidate record exactly as it was returned, with its fingerprint and proposed_verdict. Write [] when there is none. The app has each candidate checked after this run.";
-
-fn records_in(text: &str) -> Option<Vec<Value>> {
-    let list = match serde_json::from_str::<Value>(text).ok()? {
-        Value::Array(list) => list,
-        Value::Object(mut map) => match map.remove("candidates") {
-            Some(Value::Array(list)) => list,
-            _ => return None,
-        },
-        _ => return None,
-    };
-    list.iter().all(|record| record["fingerprint"].is_string()).then_some(list)
-}
-
 fn kept(out: &Path) -> Vec<Value> {
-    agent_text(&out.join(KEPT_FILE)).and_then(|text| records_in(&text)).unwrap_or_default()
+    agent_text(&out.join(KEPT_FILE)).and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
 
-pub(super) fn keep_candidates(work: &Path) -> Result<(), CheckFailure> {
-    let out = work.join("out");
-    let written = out.join(WRITTEN_FILE);
-    if written.symlink_metadata().is_err() {
-        return Ok(());
-    }
-    let Some(more) = agent_text(&written).and_then(|text| records_in(&text)) else {
-        return Err(CheckFailure::Content(format!(
-            "{WRITTEN_FILE} did not pass the check: it must be a JSON array of candidate records, each with a text fingerprint."
-        )));
-    };
-    let mut all = kept(&out);
+pub(super) fn keep_candidates(work: &Path, more: Vec<Value>) -> Result<(), String> {
+    let mut all = kept(&work.join("out"));
     for record in more {
         if !all.contains(&record) {
             all.push(record);
         }
     }
-    fs::write(out.join(KEPT_FILE), Value::Array(all).to_string())
-        .and_then(|()| fs::remove_file(&written))
-        .map_err(|e| CheckFailure::Environment(format!("Could not keep the hunt's candidates: {e}")))
+    write_out(work, KEPT_FILE, &Value::Array(all))
 }
 
-fn usable(fingerprint: &str) -> bool {
+pub(super) fn usable(fingerprint: &str) -> bool {
     fingerprint.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
         && fingerprint.chars().all(|c| c.is_ascii_alphanumeric() || "._:/@+-".contains(c))
 }

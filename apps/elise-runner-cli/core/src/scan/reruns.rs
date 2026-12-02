@@ -132,13 +132,7 @@ fn defer_units(work: &Path, ids: &[String]) {
     else {
         return;
     };
-    for unit in &mut ledger {
-        let listed = unit["coverage_id"].as_str().is_some_and(|id| ids.iter().any(|listed| listed == id));
-        if listed && unit["status"] == "planned" {
-            unit["status"] = serde_json::json!("deferred");
-            unit["unresolved"] = serde_json::json!([DEFERRED_REASON]);
-        }
-    }
+    crate::ledger::defer_planned(&mut ledger, ids, DEFERRED_REASON);
     if let Ok(text) = serde_json::to_string_pretty(&ledger) {
         let _ = fs::write(&path, format!("{text}\n"));
     }

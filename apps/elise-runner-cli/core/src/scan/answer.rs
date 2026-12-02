@@ -3,7 +3,7 @@ use super::control::Stop;
 use super::tools::Tools;
 use serde_json::Value;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const CHECKING_DIR: &str = "answer-check";
 const READ_MAX: u64 = 8_000_000;
@@ -13,41 +13,53 @@ pub(super) enum Refused {
     Environment(String),
 }
 
-pub(super) async fn check_record(tools: &Tools, work: &Path, stop: &Stop, name: &str, record: &Value) -> Result<(), Refused> {
+async fn passes_script(
+    tools: &Tools,
+    work: &Path,
+    stop: &Stop,
+    script: &str,
+    name: &str,
+    value: &Value,
+    failed: &str,
+) -> Result<(), Refused> {
     let folder = work.join(CHECKING_DIR);
     let path = folder.join(format!("{name}.json"));
     fs::create_dir_all(&folder)
-        .and_then(|()| fs::write(&path, Value::Array(vec![record.clone()]).to_string()))
+        .and_then(|()| fs::write(&path, value.to_string()))
         .map_err(|e| Refused::Environment(format!("Could not write an answer to check it: {e}")))?;
-    let checked = run_skill_script(
-        tools,
-        work,
-        stop,
-        "validate-findings.cjs",
-        std::slice::from_ref(&path),
-        "an answer",
-        "the record did not pass the audit skill's own check (validate-findings.cjs)",
-    )
-    .await;
+    let checked = run_skill_script(tools, work, stop, script, std::slice::from_ref(&path), "an answer", failed).await;
     let _ = fs::remove_file(&path);
     checked.map_err(|failure| match failure {
         CheckFailure::Content(why) => Refused::Answer(why),
         CheckFailure::Environment(why) => Refused::Environment(why),
-    })?;
+    })
+}
+
+pub(super) async fn check_record(tools: &Tools, work: &Path, stop: &Stop, name: &str, record: &Value) -> Result<(), Refused> {
+    let failed = "the record did not pass the audit skill's own check (validate-findings.cjs)";
+    passes_script(tools, work, stop, "validate-findings.cjs", name, &Value::Array(vec![record.clone()]), failed).await?;
     check_places(&work.join("repo"), record).map_err(Refused::Answer)
+}
+
+pub(super) async fn check_ledger(tools: &Tools, work: &Path, stop: &Stop, name: &str, ledger: &[Value]) -> Result<(), Refused> {
+    let failed = "the ledger built from the answer did not pass the audit skill's own check (validate-coverage-ledger.cjs)";
+    passes_script(tools, work, stop, "validate-coverage-ledger.cjs", name, &Value::Array(ledger.to_vec()), failed).await
 }
 
 pub(super) fn places_of(record: &Value) -> impl Iterator<Item = &Value> {
     ["trace", "evidence"].into_iter().flat_map(|list| record[list].as_array().into_iter().flatten())
 }
 
-fn check_places(repo: &Path, record: &Value) -> Result<(), String> {
-    let root = fs::canonicalize(repo).map_err(|e| format!("the repository could not be read: {e}"))?;
+pub(super) fn in_repo(repo: &Path, path: &str) -> Option<PathBuf> {
+    let relative = !Path::new(path).is_absolute() && !path.split('/').any(|part| part.is_empty() || part == "." || part == "..");
+    let root = fs::canonicalize(repo).ok()?;
+    fs::canonicalize(root.join(path)).ok().filter(|found| relative && found.starts_with(&root))
+}
+
+pub(super) fn check_places(repo: &Path, record: &Value) -> Result<(), String> {
     for place in places_of(record) {
         let file = place["file"].as_str().unwrap_or_default();
-        let found = fs::canonicalize(root.join(file)).ok().filter(|found| found.starts_with(&root));
-        let relative = !Path::new(file).is_absolute() && !file.split('/').any(|part| part.is_empty() || part == "." || part == "..");
-        let Some(found) = found.filter(|found| relative && found.is_file()) else {
+        let Some(found) = in_repo(repo, file).filter(|found| found.is_file()) else {
             return Err(format!("{file} is not a file of the repository. Write paths from the repository's root."));
         };
         let line = place["line"].as_u64().unwrap_or(0);
