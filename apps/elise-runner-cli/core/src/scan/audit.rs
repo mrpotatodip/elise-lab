@@ -2,7 +2,9 @@ use super::agent::{run_agent, AgentEnd, AGENT_TIMEOUT};
 use super::checks::{validate_full, CheckFailure};
 use super::clone::{clone_repo, safe_ref};
 use super::control::{OnEvent, Stop, STOPPED};
+use super::details::write_scan_details;
 use super::files::{collect, Report};
+use super::fixes::fix_findings;
 use super::job::{safe_handover_name, Job, Source};
 use super::limits::{install_skill, strip_untrusted, write_agent_settings};
 use super::phases::{run_phases, MINUTE};
@@ -133,6 +135,10 @@ pub(super) async fn audit_prepared(
     // file is missing. This is the single-prompt path only: a Phased Scan never ends this way.
     // -----
     let capped = end == AgentEnd::CapReached;
+    if job.skill == "full" {
+        fix_findings(work);
+    }
+    write_scan_details(job, work);
     let report = match collect(work) {
         Ok(report) => report,
         Err(_) if capped => return Err(cap_reached_message(budget_for(job))),

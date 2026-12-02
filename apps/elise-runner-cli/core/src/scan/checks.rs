@@ -1,6 +1,8 @@
 use super::agent::start_when_free;
 use super::control::{Stop, STOPPED};
+use super::details::write_scan_details;
 use super::files::tail;
+use super::fixes::fix_findings;
 use super::job::Job;
 use super::phases::{leave_hunt_packs, VALIDATED_AFTER};
 use super::tools::{validator_path, Tools};
@@ -29,6 +31,7 @@ pub(super) async fn check_after(
     stop: &Stop,
     after_repair: bool,
 ) -> Result<(), CheckFailure> {
+    write_scan_details(job, work);
     let ledger = work.join("out").join("coverage-ledger.json");
     let changed = apply_phase_files(tools, job, work, phase, stop).await?;
     if phase == VALIDATED_AFTER {
@@ -215,6 +218,7 @@ pub(super) fn ledger_values(work: &Path) -> Vec<serde_json::Value> {
 // by now and could have changed a copy there.
 // -----
 pub(super) async fn validate_full(tools: &Tools, work: &Path, stop: &Stop) -> Result<(), CheckFailure> {
+    fix_findings(work);
     for (script, file) in [("validate-findings.cjs", "findings.json"), ("validate-coverage-ledger.cjs", "coverage-ledger.json")] {
         let path = work.join("out").join(file);
         if !path.is_file() {
