@@ -1064,11 +1064,13 @@ async fn apply_phase_files(tools: &Tools, job: &Job, work: &Path, phase: &str, s
         .await?;
     } else if phase == "hunt" || phase == VALIDATED_AFTER {
         refuse_bad_updates(work);
+        let typed = phase == VALIDATED_AFTER && apply_check_updates_typed(work);
         let applied = format!("ledger-updates-{phase}.applied.json");
         changed = apply_ledger_file(tools, work, stop, "ledger-updates.json", &applied, "build-coverage-ledger.cjs", |updates| {
             vec![PathBuf::from("merge"), ledger.clone(), updates.to_path_buf()]
         })
-        .await?;
+        .await?
+            || typed;
     }
     Ok(changed)
 }
@@ -1260,6 +1262,46 @@ fn refuse_bad_updates(work: &Path) {
     let ids: Vec<String> = refused.into_iter().filter_map(|(id, _)| id).collect();
     let _ = fs::write(work.join("out").join(REFUSED_UPDATES), serde_json::json!(ids).to_string());
     let _ = fs::write(&file, serde_json::json!(good).to_string());
+}
+
+fn apply_check_updates_typed(work: &Path) -> bool {
+    let out = work.join("out");
+    let file = out.join("ledger-updates.json");
+    let Some(text) = fs::read_to_string(&file).ok() else {
+        return false;
+    };
+    let Some(updates) = serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|parsed| match parsed {
+        serde_json::Value::Array(list) => Some(list),
+        serde_json::Value::Object(map) => map.get("units").and_then(|units| units.as_array().cloned()),
+        _ => None,
+    }) else {
+        return false;
+    };
+    let ledger_file = out.join("coverage-ledger.json");
+    let Some(mut ledger) =
+        fs::read_to_string(&ledger_file).ok().and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(&text).ok())
+    else {
+        return false;
+    };
+    let done = crate::ledger::apply_check_updates(&mut ledger, updates);
+    if !done.refused.is_empty() {
+        let mut ids: Vec<String> =
+            fs::read_to_string(out.join(REFUSED_UPDATES)).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        ids.extend(done.refused.into_iter().filter_map(|(id, _)| id));
+        let _ = fs::write(out.join(REFUSED_UPDATES), serde_json::json!(ids).to_string());
+    }
+    if done.applied > 0 {
+        if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+            let _ = fs::write(&ledger_file, format!("{text}\n"));
+        }
+    }
+    let _ = fs::write(out.join("ledger-updates-check.typed.json"), &text);
+    if done.left.is_empty() {
+        let _ = fs::remove_file(&file);
+    } else {
+        let _ = fs::write(&file, serde_json::json!(done.left).to_string());
+    }
+    done.applied > 0
 }
 
 fn rehunt_note(ids: &[String]) -> String {

@@ -59,6 +59,18 @@ fn one_bad_update() -> String {
     format!("[{},{}]", COVERED_UPDATE.trim().trim_start_matches('[').trim_end_matches(']'), access)
 }
 
+fn candidate_update() -> String {
+    format!(
+        r#"[{{"coverage_id":"{UPLOAD_ID}","status":"candidate","agent_id":"hunter-1","wave":1,"reviewed_paths":["src/upload.ts"],"result_fingerprints":["fp-1"],"local_checks":[{{"agent_id":"hunter-1","reviewed_paths":["src/upload.ts"],"invariant":"only images are stored","method":"source","result":"the type is checked","artifact":null}}]}}]"#
+    )
+}
+
+fn verify_update(owner: &str) -> String {
+    format!(
+        r#"[{{"coverage_id":"{UPLOAD_ID}"{owner},"status":"covered","result_fingerprints":[],"local_checks":[{{"agent_id":"verifier-1","reviewed_paths":["src/upload.ts"],"invariant":"only images are stored","method":"source","result":"verified by a second agent","artifact":null}}]}}]"#
+    )
+}
+
 fn string_checks_update() -> String {
     let upload = format!(
         r#"{{"coverage_id":"{UPLOAD_ID}","status":"covered","agent_id":"hunter-1","wave":1,"reviewed_paths":["src/upload.ts"],"local_checks":["checked that only images are stored"]}}"#
@@ -258,6 +270,13 @@ fn claude(record: &Path, args: &[String]) {
     }
     if prompt.contains("phase=hunt") && prompt.contains("update=newunit") {
         fs::write("out/ledger-updates.json", NEW_UNIT_UPDATE).unwrap();
+    }
+    if prompt.contains("phase=hunt") && prompt.contains("update=candidate") {
+        fs::write("out/ledger-updates.json", candidate_update()).unwrap();
+    }
+    if prompt.contains("phase=check") && prompt.contains("verify=") {
+        let owner = if prompt.contains("verify=overwrite") { r#","agent_id":"verifier-1""# } else { "" };
+        fs::write("out/ledger-updates.json", verify_update(owner)).unwrap();
     }
     if prompt.contains("phase=check") && prompt.contains("real=1") {
         fs::write("out/findings.json", "[]\n").unwrap();

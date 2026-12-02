@@ -347,6 +347,81 @@ pub fn read_ledger(text: &str) -> Result<Vec<Unit>, String> {
     list.iter().map(Unit::from_value).collect()
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CheckUpdate {
+    #[allow(dead_code)]
+    coverage_id: String,
+    status: Option<String>,
+    agent_id: Option<Value>,
+    wave: Option<Value>,
+    #[allow(dead_code)]
+    reviewed_paths: Option<Vec<String>>,
+    local_checks: Option<Vec<Check>>,
+    result_fingerprints: Option<Vec<String>>,
+    unresolved: Option<Vec<String>>,
+}
+
+pub struct CheckUpdates {
+    pub applied: usize,
+    pub left: Vec<Value>,
+    pub refused: Vec<Refusal>,
+}
+
+pub fn apply_check_updates(ledger: &mut [Value], updates: Vec<Value>) -> CheckUpdates {
+    let mut done = CheckUpdates { applied: 0, left: Vec::new(), refused: Vec::new() };
+    for update in updates {
+        let id = update.get("coverage_id").and_then(Value::as_str).map(str::to_string);
+        let at = id.as_ref().and_then(|id| ledger.iter().position(|unit| unit["coverage_id"].as_str() == Some(id.as_str())));
+        let Some(at) = at else {
+            done.left.push(update);
+            continue;
+        };
+        match apply_one(&mut ledger[at], update) {
+            Ok(()) => done.applied += 1,
+            Err(why) => done.refused.push((id, why)),
+        }
+    }
+    done
+}
+
+fn apply_one(unit: &mut Value, update: Value) -> Result<(), String> {
+    let update: CheckUpdate = serde_json::from_value(update).map_err(|why| why.to_string())?;
+    if update.agent_id.as_ref().is_some_and(|owner| *owner != unit["agent_id"]) {
+        return Err("a check update cannot change agent_id: the owner stays".into());
+    }
+    if update.wave.as_ref().is_some_and(|wave| *wave != unit["wave"]) {
+        return Err("a check update cannot change wave".into());
+    }
+    if let Some(status) = update.status {
+        unit["status"] = json!(status);
+    }
+    if let Some(fingerprints) = update.result_fingerprints {
+        unit["result_fingerprints"] = json!(fingerprints);
+    }
+    if let Some(unresolved) = update.unresolved {
+        unit["unresolved"] = json!(unresolved);
+    }
+    if let Some(added) = update.local_checks {
+        let mut checks = unit["local_checks"].as_array().cloned().unwrap_or_default();
+        for check in added {
+            let check = json!(check);
+            if !checks.contains(&check) {
+                checks.push(check);
+            }
+        }
+        let mut paths: Vec<Value> = Vec::new();
+        for path in checks.iter().flat_map(|check| check["reviewed_paths"].as_array().into_iter().flatten()) {
+            if !paths.contains(path) {
+                paths.push(path.clone());
+            }
+        }
+        unit["local_checks"] = json!(checks);
+        unit["reviewed_paths"] = json!(paths);
+    }
+    Ok(())
+}
+
 pub fn example_update() -> String {
     let check = Check {
         agent_id: "hunter-1".into(),
