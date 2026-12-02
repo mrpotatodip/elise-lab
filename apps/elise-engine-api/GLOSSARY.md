@@ -136,6 +136,22 @@ _Avoid_: Incomplete, failed Scan
 What the engine says a succeeded Runner Scan did, against the Profile it asked for: `met` (it did that Profile's work), `lesser` (it did the work of a smaller Profile, which is named) or `unmet` (it did the work of none). It is a pure function of the files the agent wrote (`coverage-ledger.json`, `run-metadata.json`, `findings.json`), `checkRunnerProfile`, and reads the one table in the `scan-records` constants (`SCAN_RECORDS_PROFILE_CHECK_ROWS`: each row names its requirement, file and field). A Profile requires its rows and those of every smaller Profile, so a result is never raised above what the files show. The files are the agent's own account: the check measures what the agent says it did, and no file proves a sub-agent was fresh. A ledger the agent could not have written honestly (a verifier recorded on a unit with no wave or no owner, an attempt out of order, a critic pass after a wave that never ran) is `unmet`. A Partial Scan (money ran out) is not checked, and a cloud Scan is not checked. The result is stored as `profile_met` on the Scan row, set with the findings of a succeeded Runner Scan (a Scan whose params carry a `runnerId`): `met` stores the profile asked for, `lesser` stores the smaller profile, `unmet` stores `none`, and a Scan that was not checked (a cloud Scan, a Partial Scan, a Scan that did not succeed, an old row) stores null, which reads as today. It is plain text, not a database enum, and the Scan's response carries it as `profileMet`. A unit a Focused run defers on purpose (`quick_profile_final_critic`) never counts against Focused, and counts as proof that its critic pass ran. A verification shortfall is `run_status: "incomplete"` with `incomplete_reason: "verification_unavailable"`, which fails the Profile check (never `money_exhausted`, never a `PARTIAL:` line). Rows that need a fact only the edited Skill records (`critic_passes` and `final_verifiers` in `run-metadata.json`) are not shown by a Scan from an app built before that change, which therefore reads `lesser` or `unmet` for that reason, until the Runner app is rebuilt. Left out of the table, because no file shows them: that each of the Skill's six phases ran, an independent second pass over units covered in a prior run (a Runner Scan has no prior run), and that a sub-agent was a fresh one. "Coverage" is not the word for this check: the dashboard's Coverage control picks the Profile, and the coverage ledger is a list of units.
 _Avoid_: Coverage check, coverage
 
+**Coverage unit**:
+One reviewable piece of a repo in a Scan's coverage ledger, such as one route and one kind of attack. It moves from planned to covered, candidate, blocked or deferred as the Scan works on it.
+_Avoid_: Task, item, entry
+
+**Candidate unit**:
+A Coverage unit where an agent found a possible problem that is not yet verified. It is not a Finding until the check Phase decides it.
+_Avoid_: Candidate finding, draft finding
+
+**Owner**:
+The agent a Coverage unit is assigned to; for a hunted unit, the hunter. A verifier does not take a unit over: it adds a check and the Owner stays. A prior record carried into a new Scan is the one case where its verifier becomes the Owner.
+_Avoid_: Assignee, author
+
+**Independent check**:
+A check on a Candidate unit by an agent other than its Owner. The Profile check needs one on every Candidate unit.
+_Avoid_: Second opinion, review
+
 **Full worker**:
 The only path a Scan takes, since each runs the `full` Skill: its own Workflow, its own Sandbox class and its own Image, inside the Worker. It has limits of its own. Every Scan on it has a Profile, records its findings with the Scan and writes no History. ADR 0006 holds the decisions.
 _Avoid_: Full server, second Worker (it is one Worker with two paths)
