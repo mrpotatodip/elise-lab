@@ -9,10 +9,6 @@ import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
-// -----
-// Owner role: the device code names the login, and the
-// approved login names the Runner and its Account.
-// -----
 app.post("/login/check", checkRunnerLoginDoc, zValidator("json", CheckRunnerLoginBodySchema), async (c) => {
   const body = c.req.valid("json");
   const data = await runEffect(checkRunnerLoginSvc(dbConnect(c.env.DATABASE_URL), body));

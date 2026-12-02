@@ -14,11 +14,6 @@ import type { Effect } from "effect";
 import type { DbConnectType, PoolDbType, TenantDbType } from "#/lib/db-connection";
 import { effectInCallback, type DbError } from "#/lib/effect-query";
 
-// -----
-// A fresh in-memory Postgres with every migration applied.
-// The engine's queries are typed for Neon's drivers; pglite
-// answers the same calls, so one cast bridges them.
-// -----
 export async function openTestDb() {
   const { db, close } = await createTestDb(MIGRATIONS_DIR);
   // SAFETY: the queries under test use only select, insert, update, delete and transaction, which pglite supports like Neon's HTTP driver.
@@ -30,12 +25,6 @@ export async function openTestDb() {
 
 export type TestDb = Awaited<ReturnType<typeof openTestDb>>;
 
-// -----
-// What the Worker's withTenant does, on pglite: one transaction
-// of the elise_app role with app.tenant_id set. A query that
-// forgets its tenant filter still sees only this account's rows,
-// and a throw rolls everything back.
-// -----
 export const asTenant = <T>(test: TestDb, accountId: string, run: (db: TenantDbType) => Promise<T>): Promise<T> =>
   test.raw.transaction(async (tx) => {
     await tx.execute(sql`set local role elise_app`);
@@ -44,10 +33,6 @@ export const asTenant = <T>(test: TestDb, accountId: string, run: (db: TenantDbT
     return run(tx as never);
   });
 
-// -----
-// asTenant for a service: a failed effect rolls the transaction
-// back, like a route's error does, and comes back as the failure.
-// -----
 export const asTenantEffect = <A, E>(
   test: TestDb,
   accountId: string,
@@ -65,9 +50,6 @@ export async function seedTenant(test: TestDb, slug = "acme") {
   return { tenantId: tenant.id, partyId: party.id };
 }
 
-// -----
-// A repo record for a Tenant, so a scan row can point at it.
-// -----
 export async function seedRepo(test: TestDb, tenantId: string, url = "https://github.com/octocat/Hello-World") {
   const canonical = url
     .replace(/^https:\/\/github\.com\//, "")
@@ -86,9 +68,6 @@ export async function seedRepo(test: TestDb, tenantId: string, url = "https://gi
   return existing.id;
 }
 
-// -----
-// The id of a branch of a repo that seedRepo or a test made.
-// -----
 export async function branchIdOf(test: TestDb, repoId: string, name = "main") {
   const [branch] = await test.raw
     .select({ id: scanRepoBranches.id })
@@ -97,12 +76,6 @@ export async function branchIdOf(test: TestDb, repoId: string, name = "main") {
   return branch.id;
 }
 
-// -----
-// The values of a succeeded lite scan row. A test that inserts
-// scans rows builds them here, so a new required column is
-// added in one place. An ended row finishes when it was
-// created, and a live one has no finished_at.
-// -----
 export const scanValues = (
   tenantId: string,
   repoId: string,

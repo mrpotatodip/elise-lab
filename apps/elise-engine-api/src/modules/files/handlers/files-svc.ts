@@ -4,10 +4,6 @@ import type { AppDbType } from "#/lib/db-connection";
 import type { DbError } from "#/lib/effect-query";
 import { countFilesEffect, listFilesEffect } from "#/modules/files/queries";
 
-// -----
-// One more row than asked tells whether another
-// page exists; the cursor is the next offset.
-// -----
 export const listFilesSvc = (db: AppDbType, accountId: string, query: FilesQuery): Effect.Effect<FileList, DbError> =>
   Effect.gen(function* () {
     const [rows, counts] = yield* Effect.all(

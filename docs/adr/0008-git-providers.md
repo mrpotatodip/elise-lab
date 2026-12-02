@@ -14,7 +14,7 @@ Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise
 - Lint (oxlint import restrictions) fails the build when core imports a provider, or one provider imports another. The rule lands before any new provider code.
 - The Runner has the same split: one validator per provider, and no provider calls another's.
 - The dashboard mirrors it: `src/providers/<id>/` for each provider's screens, a shared shell, the same lint rule.
-- Adding a provider means adding one folder and one registry line.
+- Adding a provider means adding one folder and one registry line. A provider of the contracts' union with no registry line is refused, because the request schemas list only the registry's providers.
 
 ## The providers
 
@@ -26,20 +26,22 @@ Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise
 | `upload` | a zip the user uploads | `upload`, no host, the app name |
 
 - A Repo is identified by `(provider, host, path)`. The host is lowercased. Existing rows become `github` and `github.com`. The migration is additive.
-- The port has capability flags (`canListRepos`, `hasBranches`, `isArchive`) so a provider that is not a git host does not pretend to be one.
+- The path is lowercased too, so the same Repo typed in another case is one Repo, and `Billing` and `billing` are one upload app.
+- The `github` path rule is the same rule migration `0058_scan_repos` used in SQL to fill the path of every older Repo. If the two drift apart, a new Scan of an old Repo no longer finds its row.
+- The port has capability flags (`canListRepos`, `hasBranches`, `isArchive`, `cloudScans`) so a provider that is not a git host does not pretend to be one. Only `github` has `cloudScans`; a Scan of any other provider runs only on a Runner.
 - create-scan takes `provider`. A missing `provider` means `github`, so old clients keep working. The provider's own parser checks the input.
 
 ## The git providers
 
 - The Runner validates the URL per provider before it runs `git`: scheme `https`, the provider's host, and a path of safe characters. It runs the clone with `GIT_ALLOW_PROTOCOL=https` and no terminal prompt, as it does today.
-- **Hosts for `gitlab-sh` come from the user's local Runner config, never from the server's job.** A host named by the server could make the user's computer clone from somewhere else.
+- **Hosts for `gitlab-sh` come from the user's local Runner config, never from the server's job.** A host named by the server could make the user's computer clone from somewhere else. So the engine takes any plain host except `github.com` and `gitlab.com`, and a host it takes reaches git only if the Runner's config lists it.
 - A GitLab path may be nested. It is read up to `/-/` or a trailing `.git`.
 - **Private repos are not proven.** The clone uses the user's own git credentials. Whether a private repo clones on a Runner has not been tested, and the Runner's own message calls its scope "public". A task ticket checks it, and nothing may claim private-repo support until it passes.
 
 ## `upload`
 
 - The user creates an **upload app** with a name, unique per Account. In the database it is a Repo with `provider = upload`, the name as its path, no host, and **one hidden Branch**. The user never sees the Branch.
-- The user may upload several zips under the app. Each is an **archive**: an ID, the app's Repo, a label, the R2 key under `accounts/{accountId}/…`, size, content hash and upload time. Every R2 object has a Neon row.
+- The user may upload several zips under the app. Each is an **archive**: an ID, the app's Repo, a label, the R2 key under `accounts/{accountId}/uploads/{repoId}/`, size, content hash and upload time. Every R2 object has a Neon row. The key starts with the Account, so the Account's prefix check holds, and then the app, so removing an app finds every zip of it by prefix.
 - Starting a Scan means picking one archive: `POST /scans` with `provider: upload`, the app name as `repo`, an `archive_id` and a `runner_id`, and no `ref`. An upload Scan runs only on a Runner. A link table (`scan_archive_links`: Scan, archive, tenant, with the composite foreign keys on the Account) records which archive the Scan read, and copies its label and hash. `scans` gets no upload columns. A zip may be scanned more than once, or never.
 - **One History per app**: the zips are versions of the same code. The Scan sits on the hidden Branch `upload`, and the content hash (SHA-256, 64 hex digits) stands in for the commit; the server sets both from the link, whatever the Runner reports, and the Verdict takes the hash as its `commit`. Removing a zip deletes its row and its R2 object, sets the link's `archive_id` to null and leaves its Scans and findings: the Scan's `archive` shows the label with no ID ("file removed").
 - The job carries an `archive` source. The Runner asks for that archive and the server serves it only to the Runner that claimed the job. The Runner unpacks it into its work folder, then runs the same clean-up it applies to a clone (`strip_untrusted`).
@@ -61,12 +63,17 @@ The numbers live in `@repo/contracts/elise` (`UPLOAD_*` constants). Each refusal
 
 The central directory is the zip's own claim, so the upload route's check is an early answer, not the guard: the Runner stops at the same limits while it unpacks, whatever the directory said.
 
+A body that does not start with a zip file header, or whose central directory is not where its end record says, is refused as not a zip. An empty zip has no file header, so it is refused too: it holds no code.
+
 ### Retention
 
 - **A zip no Scan has read is deleted 30 days after upload**, row and file. "Read" means a `scan_archive_links` row points at it. A zip a Scan read stays until a person removes it.
 - **Removing a zip** (`DELETE /repos/:repoId/archives/:archiveId`) deletes its row and its file.
+- **The row comes first, then the file, in the request's transaction.** If R2 refuses an upload, the row rolls back, so no file is kept without its row. If R2 refuses a delete, the row stays, so the file is not lost track of. The 30-day sweep works the same way, and a zip whose file would not delete is tried again on the next run.
 - **Removing a Repo** (`DELETE /repos/:repoId`, any provider) sets `scan_repos.removed_at`; for an upload app it also deletes every zip's row and every object under the app's R2 prefix. It needs a login holding `company:repos:delete` (`tenant_admin` and `workspace_admin`; 403 for a member, and the service token alone is refused), is 409 while a Scan of the Repo is queued or running, 404 once removed, and writes `repo.removed` to the Audit trail. The Repo row stays, because deleting it would cascade to its Scans and findings: they stay in the History, each with its zip's label and no file. A removed Repo leaves the Repo list and takes no zip; adding it again (a git address, or an upload app's name) brings it back with its History.
-- **The daily cron** (`scheduled` in the Worker, `triggers.crons` in `wrangler.jsonc`) runs the 30-day sweep on the owner role, up to 1000 zips a run, rows then files in one transaction. It also lists the objects under 50 random upload apps and deletes those a day old with no row: an upload writes its row and its file before it commits, so a failed commit can leave a file behind.
+- **A remove and a new Scan of the same Repo cannot cross.** The remove locks the Repo row before it looks for a live Scan, and a new Scan locks the same row. So a Scan made during a remove is either seen by the check or waits until the remove ends. A stalled Scan does not block a remove.
+- **The daily cron** (`scheduled` in the Worker, `triggers.crons` in `wrangler.jsonc`) runs the 30-day sweep on the owner role (ADR 0027), up to 1000 zips a run, rows then files in one transaction. It also lists the objects under 50 random upload apps and deletes those a day old with no row: an upload writes its row and its file before it commits, so a failed commit can leave a file behind.
+- **The orphan sweep picks apps at random,** so every app is looked at in time without one run listing them all. It skips a file younger than a day, because its upload may still be committing.
 - **Older Runners are held back by the server.** An older Runner cannot refuse an `archive` job: its job type requires a `repo` string and would read one as a clone. So a Runner lists the job sources it reads in its claim (`{"sources":["git","archive"]}`), and the server keeps the list on the Runner row (`tenant_runners.job_sources`, `{git}` for a Runner that sent none). The claim never hands an `archive` job to a Runner without `archive`, and `POST /scans` for an upload app on such a Runner is refused with a message to update it.
 - **The download** is `GET /runners/jobs/:scanId/archive`, for the Runner that claimed that job while it is claimed; anything else is 404. A zip removed since the Scan started is 404 with a message that says so, and a queued upload Scan whose zip was removed is failed with that message when it is claimed. The Runner unpacks under `core/src/providers/upload.rs`; a path with `..` or an absolute path refuses the whole zip, and the unpacked size is counted as it is written.
 

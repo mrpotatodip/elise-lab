@@ -21,13 +21,6 @@ const ErrorBodySchema = z.object({ error: z.object({ code: z.string() }) });
 let test: TestDb;
 const app = tenantRouteApp(() => test);
 
-// -----
-// One Account per case: "pro" has a platform Plan and credit,
-// "broke" the Plan and no credit, "capped" credit and a $1
-// Monthly budget, "own" no Plan and a key of its own, "raced" the
-// same as "pro" but another Scan takes its credit before the hold,
-// "runner" the Plan and no credit, for Scans on a Runner.
-// -----
 const accountOf = new Map<string, string>();
 
 beforeAll(async () => {
@@ -174,10 +167,6 @@ describe("POST /scans as one Account", () => {
   });
 });
 
-// -----
-// The git providers other than github (ADR 0008): each reads its
-// own addresses, and their Scans run only on a Runner.
-// -----
 const RUNNER_ID = "3f1c2b8e-5d4a-4c6b-9e7f-0a1b2c3d4e5f";
 
 const postToRunner = async (body: Record<string, string>) => {

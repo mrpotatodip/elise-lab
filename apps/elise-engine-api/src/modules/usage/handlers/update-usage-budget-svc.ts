@@ -13,12 +13,6 @@ import {
 import type { MonthSpend, UsageEnv } from "#/modules/usage/types";
 import { allowanceUsdOf, defaultBudgetUsdOf, monthStartOf, reservedUsdOf, summarizeUsage } from "#/modules/usage/utils";
 
-// -----
-// A budget must be at most the allowance and at least what the month
-// has already spent or holds for running scans, so a change can never
-// leave an account below money it has already committed. null goes
-// back to the platform default, which has to pass the same two rules.
-// -----
 export const setUsageBudgetSvc = (
   env: UsageEnv,
   db: AppDbType,

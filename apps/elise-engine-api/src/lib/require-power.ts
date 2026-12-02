@@ -6,13 +6,6 @@ import { ForbiddenError, UnauthorizedError, ValidationError } from "#/lib/errors
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
-// -----
-// For routes that change an Account's people or settings: a
-// signed-in login whose Role in the account named by x-account-id
-// holds the Power. The service token is not enough, because these
-// writes name who made them. The dashboard server forwards the
-// user's session.
-// -----
 export const signedInUserId = async (c: Context<AppEnv>): Promise<string> => {
   const userId = await callerUserId(c);
   if (!userId) throw new UnauthorizedError();
@@ -37,11 +30,6 @@ export const requirePower = (power: AccessPower) =>
     await next();
   });
 
-// -----
-// The login that requirePower let in. The type of
-// c.get("userId") cannot say it is set, so a route asks
-// here and a missing one is a 401, never an empty id.
-// -----
 export const userIdOf = (c: Context<AppEnv>): string => {
   const userId = c.get("userId");
   if (!userId) throw new UnauthorizedError();

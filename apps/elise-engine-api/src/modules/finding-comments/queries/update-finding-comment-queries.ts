@@ -7,13 +7,6 @@ import { toDbError, type DbError } from "#/lib/effect-query";
 import type { Sealer } from "#/modules/sealed-data";
 import { findingCommentView } from "./finding-comment-view";
 
-// -----
-// Saves new text, sealed, and the edit time. Text equal to the
-// stored text (compared once opened) keeps edited_at as it was,
-// so the thread does not say "edited" for a save that changed
-// nothing. The row must still be live: a comment deleted a moment
-// ago gives null. The answer carries the text opened.
-// -----
 export const editFindingCommentEffect = (
   db: AppDbType,
   tenantId: string,

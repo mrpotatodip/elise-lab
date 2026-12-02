@@ -16,11 +16,6 @@ const EventSchema = z.object({
 
 const NOTHING_YET: MeteredTokens = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
-// -----
-// What a usage block adds to the totals already seen. Every count
-// in a block is a running total, so a message_delta that repeats
-// the input or cache counts of message_start adds nothing.
-// -----
 const toNewTokens = (usage: z.infer<typeof UsageSchema>, soFar: MeteredTokens): MeteredTokens => ({
   inputTokens: Math.max(0, (usage.input_tokens ?? 0) - soFar.inputTokens),
   outputTokens: Math.max(0, (usage.output_tokens ?? 0) - soFar.outputTokens),
@@ -35,15 +30,6 @@ const sumTokens = (a: MeteredTokens, b: MeteredTokens): MeteredTokens => ({
   cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
 });
 
-// -----
-// Reads the usage out of a /v1/messages response as it streams
-// by. The server-sent form reports input tokens in message_start
-// and the running totals in message_delta; a plain JSON answer
-// reports them all at once. onUsage gets only what is new, so
-// a client that hangs up halfway is still charged for what it saw.
-// The body is kept only until the first event proves it is a
-// stream: a plain JSON answer is read whole, a stream line by line.
-// -----
 export function createUsageScanner(onUsage: (tokens: MeteredTokens) => void) {
   let pending = "";
   let whole = "";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BILLING_GRACE_MS, scanBlockOf, type PlanState } from "#/modules/billing";
+import { BILLING_PAST_DUE_GRACE_MS, scanBlockOf, type PlanState } from "#/modules/billing";
 
 const NOW = new Date("2026-11-11T12:00:00Z");
 const plan = (extra: Partial<PlanState>): PlanState => ({
@@ -27,13 +27,13 @@ describe("scanBlockOf", () => {
     ["an unpaid plan", plan({ status: "unpaid" }), true, "PAYMENT_FAILED"],
     [
       "a past due plan one second inside the grace period",
-      plan({ status: "past_due", pastDueSince: ago(BILLING_GRACE_MS - 1000) }),
+      plan({ status: "past_due", pastDueSince: ago(BILLING_PAST_DUE_GRACE_MS - 1000) }),
       true,
       null,
     ],
     [
       "a past due plan exactly at the end of the grace period",
-      plan({ status: "past_due", pastDueSince: ago(BILLING_GRACE_MS) }),
+      plan({ status: "past_due", pastDueSince: ago(BILLING_PAST_DUE_GRACE_MS) }),
       true,
       "PAYMENT_FAILED",
     ],

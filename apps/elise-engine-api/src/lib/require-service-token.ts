@@ -12,11 +12,6 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
   return difference === 0;
 };
 
-// -----
-// True when the request carries the shared
-// service token. Throws 500 if the secret is
-// not set, so a bad deploy fails loudly.
-// -----
 export const hasServiceToken = async (c: Context<AppEnv>): Promise<boolean> => {
   const expected = c.env.SCAN_API_TOKEN;
   if (!expected) throw new InternalServiceError("SCAN_API_TOKEN is not set");

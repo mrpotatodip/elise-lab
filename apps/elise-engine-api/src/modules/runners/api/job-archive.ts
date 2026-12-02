@@ -10,10 +10,6 @@ import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
-// -----
-// Owner role: the token names the Runner, and only the Runner
-// that claimed the job gets its zip. The bytes stream from R2.
-// -----
 app.get("/jobs/:scanId/archive", jobArchiveDoc, zValidator("param", RunnerJobParamSchema), async (c) => {
   const runner = await runnerOf(c);
   const { scanId } = c.req.valid("param");

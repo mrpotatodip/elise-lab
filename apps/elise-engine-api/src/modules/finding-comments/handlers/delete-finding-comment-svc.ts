@@ -7,12 +7,6 @@ import { findFindingCommentEffect, markFindingCommentDeletedEffect } from "#/mod
 
 export type CommentDeleter = { userId: string; holdsDeletePower: boolean; holdsCreatePower: boolean };
 
-// -----
-// A holder of the delete Power deletes anyone's comment. An
-// author deletes their own while they still hold the create
-// Power. Anyone else is refused, and a comment that is already
-// deleted cannot be deleted again.
-// -----
 export const deleteFindingCommentSvc = (
   db: AppDbType,
   accountId: string,

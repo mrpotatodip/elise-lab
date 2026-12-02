@@ -16,13 +16,6 @@ type Reason = Verdict["reasons"][number];
 const rank = (severity: FindingSeverityValue | null): number =>
   severity === null ? FINDING_SEVERITY_VALUES.length : FINDING_SEVERITY_VALUES.indexOf(severity);
 
-// -----
-// One entry per problem, however many scans found it. The words
-// come from the newest scan that saw it; the severity is the
-// worst any scan gave it, so a second scan can only make the
-// verdict stricter. A scan that could not rate it (needs
-// validation) never lowers a rating another scan gave.
-// -----
 const unionOf = (findings: JudgedFinding[], newestFirst: JudgedScan[]): JudgedFinding[] => {
   const order = new Map(newestFirst.map((scan, index) => [scan.id, index]));
   const byFingerprint = new Map<string, JudgedFinding>();
@@ -58,13 +51,6 @@ const emptyCounts = (): SeverityCounts & { needsValidation: number } => ({
   needsValidation: 0,
 });
 
-// -----
-// The newest scans that have a weight, taken until their
-// weights reach VERDICT_MIN_SCANS. The window is all that the
-// unchecked-priors rules read: an old scan that ran out of
-// budget must not block a commit that good scans have since
-// cleared.
-// -----
 const windowOf = (weighted: { scan: JudgedScan; weight: number }[]): JudgedScan[] => {
   const window: JudgedScan[] = [];
   let sum = 0;
@@ -76,11 +62,6 @@ const windowOf = (weighted: { scan: JudgedScan; weight: number }[]): JudgedScan[
   return window;
 };
 
-// -----
-// The scans cannot be trusted yet: too little weight of looks
-// at this commit, or a look that did not check every known
-// problem.
-// -----
 const trustReasons = (read: JudgedScan[], counted: number, window: JudgedScan[]): Reason[] => {
   if (read.length === 0) return [{ code: "not_scanned", message: "No succeeded scan of this commit that counts" }];
   const reasons: Reason[] = [];
@@ -111,25 +92,6 @@ const overLimit = (counts: ReturnType<typeof emptyCounts>): Reason | null => {
   return over.length > 0 ? { code: "over_limit", message: `Open: ${over.join(", ")}` } : null;
 };
 
-// -----
-// Can this commit ship? Every rule is here and nothing else
-// is: no database, no clock. The caller gives the succeeded
-// scans of the commit and their findings.
-//
-// A scan is read when it has a weight, is partial, or met no
-// profile: such a scan adds no weight, but it is a look at the
-// commit, so it is listed and its findings still count as open.
-// An older full scan has none of the three, so it is not a look
-// at all.
-//
-// A person's decision counts only where the commit's own
-// scans do not contradict it: a false positive, a duplicate
-// (it never counts; the Finding it points to carries the
-// problem by its own decision) and an unexpired accepted risk
-// are taken off the open list and shown beside it, and
-// "fixed" is ignored, because the scan
-// of this commit found the problem here.
-// -----
 export const judgeCommit = ({ commit, scans, findings, triage, now }: JudgeInput): Verdict => {
   const newestFirst = scans.toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const weights = newestFirst.map((scan) => ({ scan, weight: scanWeight(scan) }));

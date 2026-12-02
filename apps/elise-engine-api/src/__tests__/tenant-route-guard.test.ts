@@ -88,11 +88,6 @@ const ownerUsesBySourceFile = () =>
       .filter(([, uses]) => uses > 0),
   );
 
-// -----
-// The other Account's money: a Plan, credit, a budget of its own
-// with the change that set it, and a scan's spend this month. The
-// usage routes must answer the caller with none of it.
-// -----
 const seedOtherUsage = async (accountId: string, repoId: string) => {
   const [pro] = await test.raw.select().from(platformMasterPlans).where(eq(platformMasterPlans.key, "pro"));
   await test.raw

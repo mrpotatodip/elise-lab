@@ -55,10 +55,6 @@ afterAll(async () => {
   await test.close();
 });
 
-// -----
-// Runs as elise_app, the role that has no BYPASSRLS, inside one
-// transaction, the way the Worker will. A null tenant sets nothing.
-// -----
 const asApp = <T>(
   tenant: string | null,
   run: (tx: Parameters<Parameters<TestDb["raw"]["transaction"]>[0]>[0]) => Promise<T>,

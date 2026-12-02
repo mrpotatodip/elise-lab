@@ -8,17 +8,9 @@ import { SCAN_ALREADY_ENDED, type NewScanFile, type RepoRecord, type ScanRepo } 
 
 type StoredFile = NewScanFile & { accountId: string; scanId: string };
 
-// -----
-// Queued or running and not stalled, as the Neon repo judges it.
-// -----
 const isLive = (row: ScanStatus, nowMs: number) =>
   isLiveScanState(row.status) && Date.parse(row.updatedAt) >= lastLiveAtOf(nowMs).getTime();
 
-// -----
-// A faithful in-memory ScanRepo: same rules as the Neon
-// one (account scoping, newest-first ids as cursors,
-// files by name), so a test needs no database.
-// -----
 export function memoryScanRepo() {
   const rows = new Map<string, ScanStatus>();
   const files = new Map<string, StoredFile>();
@@ -209,9 +201,6 @@ export function memoryScanRepo() {
   return { repo, rows, files, repos };
 }
 
-// -----
-// Every call fails with a DbError, for the error paths.
-// -----
 export const brokenScanRepo: ScanRepo = {
   ensureRepo: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   restoreRepo: () => Effect.fail(new DbError({ cause: new Error("db down") })),

@@ -8,14 +8,6 @@ import { toDbError, type DbError } from "#/lib/effect-query";
 import { roundUsd } from "#/modules/credit/utils";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 
-// -----
-// The account's credit history, newest first. A scan is one entry:
-// its settle row holds what the hold gave back less the charge, so
-// the charge is the hold plus the settle, and the hold row is left
-// out once the scan has settled. A running scan shows its hold. The
-// cursor is the ID of the last entry on the page before; the next
-// page is everything older than it.
-// -----
 export const creditEntriesEffect = (
   db: AppDbType,
   tenantId: string,

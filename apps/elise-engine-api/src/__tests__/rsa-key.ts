@@ -8,10 +8,6 @@ const RSA = {
 const base64Bytes = (text: string): Uint8Array =>
   Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
 
-// -----
-// A throwaway RSA key in the shape the App Secret has: PKCS#8 PEM.
-// verify checks an RS256 signature against its public half.
-// -----
 export const makeRsaKey = async () => {
   const pair = await crypto.subtle.generateKey(RSA, true, ["sign", "verify"]);
   if (!("privateKey" in pair)) throw new Error("no key pair");

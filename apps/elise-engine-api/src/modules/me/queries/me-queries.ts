@@ -17,11 +17,6 @@ import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { NotFound, toDbError, type DbError } from "#/lib/effect-query";
 import { twoFactorStatusEffect } from "#/modules/two-factor";
 
-// -----
-// The login, the type of its Party, the Accounts
-// it holds a Role in, and whether it is platform
-// staff: three reads, none of them cached.
-// -----
 export const getMeEffect = (
   db: DbConnectType,
   userId: string,
@@ -113,10 +108,6 @@ export const getMeEffect = (
     };
   });
 
-// -----
-// Does this login hold a Role in this Account?
-// The guard for a signed-in caller of /scans.
-// -----
 export const userHasAccountEffect = (
   db: DbConnectType,
   userId: string,
@@ -153,11 +144,6 @@ export const listLoginsWithPowerEffect = (
     catch: toDbError,
   });
 
-// -----
-// Does this login hold this Power in this Account? A Role holds
-// the Powers granted to its Master Role. The guard for its team,
-// groups, GitHub connection and accepted risks.
-// -----
 export const userHasPowerEffect = (
   db: DbConnectType,
   userId: string,

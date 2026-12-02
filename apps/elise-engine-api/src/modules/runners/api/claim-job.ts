@@ -11,11 +11,6 @@ import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
-// -----
-// Owner role: the token names the Runner, and the Runner
-// names its Account. An older Runner sends no body: the
-// validator then reads it as no sources.
-// -----
 app.post("/claim", claimJobDoc, zValidator("json", RunnerClaimBodySchema), async (c) => {
   const runner = await runnerOf(c);
   const { sources } = c.req.valid("json");

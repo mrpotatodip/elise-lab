@@ -68,11 +68,6 @@ type SandboxContext = DurableObjectState & { exports: { Outbound: OutboundExport
 
 type StoredTrace = TraceState & { phase: FullPhase; pending: TraceEntry[]; ended: boolean };
 
-// -----
-// The Sandbox of a Scan: one Durable Object and the container it starts
-// from its own Image (wrangler.jsonc, Dockerfile.full), used for exactly
-// one Scan. A Scan that is running keeps this class, so never rename it.
-// -----
 export class FullScanSandbox extends DurableObject<Bindings> {
   readonly #container: NonNullable<DurableObjectState["container"]>;
   readonly #files: Files;
@@ -86,15 +81,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     this.#context = ctx;
   }
 
-  // -----
-  // The meter. Outbound reserves the cost of the largest possible
-  // answer before each model call, gives it back when the call ends
-  // and reports what came back, so the cap and the recorded cost
-  // come from here, not from a file the container can write. Calls
-  // in parallel each hold a reserve, so together they cannot pass
-  // the cap. Nothing awaits between the read and the write, so two
-  // calls never both see the same room.
-  // -----
   async meterReserve(usd: number): Promise<boolean> {
     const meter = await this.ctx.storage.get<Meter>(SCAN_SANDBOX_METER_KEY);
     if (meter === undefined) return false;
@@ -119,13 +105,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     await this.ctx.storage.put<Meter>(SCAN_SANDBOX_METER_KEY, withSpend(meter, model, tokens));
   }
 
-  // -----
-  // Clones the repo (at the ref, if one was asked for) and
-  // returns the commit that was read, and the branch when it
-  // was one: git's own answer for a plain clone, the ref when
-  // it was fetched as a branch, nothing for a tag or a commit. A second call after a
-  // retry finds the marker and returns the same commit.
-  // -----
   async prepare(repoUrl: string, ref?: string, anthropicKey?: OutboundAnthropicKey): Promise<ScanCheckout> {
     console.log("scan: starting container");
     await this.#start(canonicalRepo(repoUrl), anthropicKey);
@@ -149,13 +128,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     );
   }
 
-  // -----
-  // One run of the agent for the whole Scan, with the whole Budget cap.
-  // A Scan in our cloud runs in Phases (launchPhase). The one-run branch
-  // of runScan is reached only by a Scan on a Runner, which has its own
-  // sandbox; this stays because SandboxPort asks every sandbox for it, and
-  // a Durable Object stub fails at run time on a method it lacks.
-  // -----
   async launchAgent(options: ScanOptions): Promise<void> {
     console.log("scan: running agent", options);
     await this.#openMeter(options.maxBudgetUsd);
@@ -168,13 +140,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     });
   }
 
-  // -----
-  // Starts one Phase of a full Scan: opens the meter with the whole
-  // Budget cap if this is the first Phase, notes that the Phase started,
-  // and runs the agent on that Phase's prompt and files. The agent's own
-  // cap is what the pool still holds. A retried launch changes nothing:
-  // the meter is already open and the Phase is already noted.
-  // -----
   async launchPhase(options: ScanOptions, phase: FullPhase): Promise<void> {
     const meter = await this.#openMeter(options.maxBudgetUsd);
     const started = await this.#startedPhases();
@@ -194,10 +159,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     }
     const remaining = remainingUsd(meter);
     console.log(`scan: phase ${phase} starts, $${remaining.toFixed(4)} of the $${options.maxBudgetUsd} cap left`);
-    // -----
-    // A Phase that ended well can still have spent the whole pool. The
-    // next one could make no call, and `--max-budget-usd 0` is not a run.
-    // -----
     if (Number(remaining.toFixed(6)) <= 0) {
       throw new Error(`the budget cap of $${options.maxBudgetUsd} was reached before the ${phase} phase could start`);
     }
@@ -212,11 +173,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     });
   }
 
-  // -----
-  // Whether the meter turned a model call away: the Scan spent its whole
-  // Budget cap. A Phase that ends with an error after that did not fail
-  // by itself, it ran out of money.
-  // -----
   async capReached(): Promise<boolean> {
     return (await this.ctx.storage.get<Meter>(SCAN_SANDBOX_METER_KEY))?.refused === true;
   }
@@ -254,11 +210,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     return `${err ? `${err.slice(-SCAN_SANDBOX_LOG_TAIL_CHARS)} ` : ""}${text}`;
   }
 
-  // -----
-  // Turns and duration come from the agent's own report, one for each
-  // run, and add up over a full Scan's Phases. Cost and tokens come from
-  // the meter, which already holds the whole Scan.
-  // -----
   async readUsage(): Promise<ScanUsage | null> {
     const meter = await this.ctx.storage.get<Meter>(SCAN_SANDBOX_METER_KEY);
     const started = await this.#startedPhases();
@@ -321,10 +272,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     return (await this.ctx.storage.get<FullPhase[]>(SCAN_SANDBOX_PHASES_KEY)) ?? [];
   }
 
-  // -----
-  // The Scan's one meter, holding the whole Budget cap. It is made on
-  // the first launch and kept as it is after that.
-  // -----
   async #openMeter(budgetUsd: number): Promise<Meter> {
     const existing = await this.ctx.storage.get<Meter>(SCAN_SANDBOX_METER_KEY);
     if (existing !== undefined) return existing;
@@ -333,10 +280,6 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     return meter;
   }
 
-  // -----
-  // The files of the run that is going now: the last Phase that was
-  // started, or the one run of a Scan with no Phases.
-  // -----
   async #currentFiles(): Promise<AgentFiles> {
     const last = (await this.#startedPhases()).at(-1);
     return last === undefined ? DEFAULT_AGENT_FILES : phaseAgentFiles(last);

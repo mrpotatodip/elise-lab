@@ -10,10 +10,6 @@ import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
-// -----
-// Owner role: a Runner has no session and no Account yet.
-// The login row has no Account until a member approves it.
-// -----
 app.post(
   "/login/start",
   startRunnerLoginDoc,

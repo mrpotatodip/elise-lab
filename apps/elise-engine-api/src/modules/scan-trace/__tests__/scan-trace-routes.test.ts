@@ -17,11 +17,7 @@ import { z } from "zod";
 const RUNNER_TOKEN = "trace-runner-token";
 const OTHER_RUNNER_TOKEN = "trace-other-runner-token";
 const NOW = "2026-11-19T09:00:00.000Z";
-// -----
-// After one insert of thousands of rows, pglite no longer shows the
-// rows written before it, so the cap test seeds its rows in pieces.
-// -----
-const SEED_CHUNK = 500;
+const PGLITE_SAFE_ROWS_PER_INSERT = 500;
 
 const SavedEnvelope = z.object({ data: TraceSavedSchema });
 const TraceEnvelope = z.object({ data: TraceSchema });
@@ -40,9 +36,6 @@ const identities = new Map<string, () => RunnerIdentity>([
 
 const app = tenantRouteApp(() => test, { runnerIdentity: async (_c, token) => identities.get(token)?.() ?? null });
 
-// -----
-// A UUIDv7 with a given tail, so a test names its entries.
-// -----
 const entryId = (n: number) => `0190f1a2-b3c4-7d5e-8f60-${n.toString(16).padStart(12, "0")}`;
 
 const entry = (n: number, over: Partial<TraceEntry> = {}): TraceEntry => ({
@@ -91,9 +84,6 @@ const pairRunner = async (accountId: string, partyId: string, name: string): Pro
   return { runnerId: row.id, name, accountId, accountName: "acme" };
 };
 
-// -----
-// A Scan of the Account with a job claimed by its Runner.
-// -----
 const runnerScan = async (accountId = tenantId, by = runner) => {
   counter += 1;
   const scanId = `trace-scan-${counter}`;
@@ -188,8 +178,8 @@ describe("a Scan's Trace", () => {
       startedAt: new Date(NOW),
       endedAt: new Date(NOW),
     }));
-    for (let from = 0; from < seeded.length; from += SEED_CHUNK)
-      await test.raw.insert(scanTraceEntries).values(seeded.slice(from, from + SEED_CHUNK));
+    for (let from = 0; from < seeded.length; from += PGLITE_SAFE_ROWS_PER_INSERT)
+      await test.raw.insert(scanTraceEntries).values(seeded.slice(from, from + PGLITE_SAFE_ROWS_PER_INSERT));
     const full = await save(scanId, { entries: [entry(1), entry(2), entry(3)] });
     const grown = await save(scanId, { entries: [entry(1, { count: 5 }), entry(4)] });
     const [scan] = await test.raw.select({ status: scans.status }).from(scans).where(eq(scans.id, scanId));

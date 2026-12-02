@@ -50,11 +50,6 @@ export const listBranchesEffect = (
     catch: toDbError,
   });
 
-// -----
-// The tracked branches of a repo whose latest commit is this one:
-// the commit of the newest succeeded scan of the branch, the
-// same commit the repo page shows as its latest.
-// -----
 export const findBranchesAtTipEffect = (
   db: AppDbType,
   tenantId: string,
@@ -94,18 +89,6 @@ export const findBranchesAtTipEffect = (
 
 export type ScanBranchOutcome = { id: string | null; reason: string | null; name?: string };
 
-// -----
-// The branch a finished scan belongs to, or no branch and the
-// reason. The clone reported the name it read as a branch (git's
-// own answer for a plain clone, or the ref when it was fetched as
-// a branch), or no name for a tag, a commit or a detached HEAD.
-// A scan that read a real branch tracks it when the repo has a free
-// slot: a name is only tracked after a scan of it worked, so a typo
-// or a tag cannot use a slot. A scan with no ref also moves the
-// repo's default pointer to the name git reported. Inside the
-// record transaction the repo row stays locked from before the
-// count to the commit, as in addBranchesTx, so the limit holds.
-// -----
 const resolveNamedScanBranchEffect = (
   db: AppDbType,
   tenantId: string,
@@ -165,14 +148,6 @@ const resolveNamedScanBranchEffect = (
     catch: toDbError,
   });
 
-// -----
-// A scan of a full commit id read no branch name, but when that
-// commit is the latest of exactly one tracked branch it read the
-// code that branch's History is about, so it is recorded there.
-// An older commit, or a commit that is the latest of two branches
-// (one History would have to be chosen), stays untracked, and the
-// reason says which.
-// -----
 export const resolveScanBranchEffect = (
   db: AppDbType,
   tenantId: string,
@@ -192,12 +167,6 @@ export const resolveScanBranchEffect = (
     };
   });
 
-// -----
-// Track these branches of a repo, inside a transaction. A name
-// already tracked is left as it is. The repo row is locked while
-// the rows are counted, so two requests cannot both pass the limit.
-// Throws NotFound or Conflict to roll the transaction back.
-// -----
 export const addBranchesTx = async (
   tx: AppDbType,
   tenantId: string,
@@ -225,11 +194,6 @@ export const addBranchesTx = async (
     .orderBy(asc(scanRepoBranches.createdAt), asc(scanRepoBranches.name));
 };
 
-// -----
-// What a failed transaction means to the caller: the two
-// domain refusals as they are, a lost race on the unique name
-// as the limit, anything else as a database error.
-// -----
 export const classifyBranchFailure = (cause: unknown): Conflict | NotFound | DbError =>
   cause instanceof NotFound || cause instanceof Conflict
     ? cause

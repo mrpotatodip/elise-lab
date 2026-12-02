@@ -12,13 +12,6 @@ const validationPlanText = (plan: { local?: string; deployment?: string }): stri
   return parts.length === 0 ? null : parts.join("\n");
 };
 
-// -----
-// A nested record of the full skill as a scan_findings row.
-// The record has no class and its fingerprint is a source-derived
-// id (not 64 hex), so findingId keeps that id and the stored
-// fingerprint is its SHA-256, as triage needs. An open problem
-// of a full scan is never in the History, so origin stays "new".
-// -----
 export const fullFindingRowOf = async (
   finding: FullFinding,
   params: Pick<ScanParams, "accountId" | "scanId">,

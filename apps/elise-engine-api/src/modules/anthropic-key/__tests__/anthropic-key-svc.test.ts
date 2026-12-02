@@ -20,10 +20,6 @@ beforeAll(async () => {
   test = await openTestDb();
 });
 
-// -----
-// The audit log is append-only, so each test gets its own account
-// and login, and reads only the rows about its own account.
-// -----
 beforeEach(async () => {
   round += 1;
   await test.raw.delete(tenantAnthropicKeys);

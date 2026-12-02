@@ -29,11 +29,6 @@ const NO_SPEND: MonthSpend = {
   plan: null,
 };
 
-// -----
-// An Account on its own key and no Plan: every new Scan in our cloud runs
-// the full Skill, and the platform's key needs a Plan, so a test that
-// starts a default Scan and cares about nothing else uses this.
-// -----
 const OWN: MonthSpend = { ...NO_SPEND, ownKey: true };
 
 let repo: ScanRepo;

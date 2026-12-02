@@ -10,10 +10,6 @@ import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
-// -----
-// Owner role: the pairing code names no Account. The row it
-// matches is how the Runner learns its Account.
-// -----
 app.post(
   "/enroll",
   enrollRunnerDoc,

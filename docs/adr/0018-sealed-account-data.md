@@ -22,6 +22,20 @@ Sealed: the free text of a Finding (title, class, file, impact, evidence, fix, n
 - **A new master secret.** `KEY_ENCRYPTION_SECRET` is optional and guards the Anthropic key. Losing or changing it must not touch Findings.
 - **The engine seals, the Runner does not.** The Runner sends text over TLS and the engine seals it on arrival, so no Runner release is needed.
 
+## An Account's own Anthropic key
+
+The Anthropic key an Account brings is sealed apart from its other text, with AES-GCM under a key made from `KEY_ENCRYPTION_SECRET`. The Account's ID is bound in as additional data, so a sealed key copied to another Account's row does not open.
+
+Only the sealed key and its last four characters are stored. The dashboard learns whether a key is set and those four characters, never the key. The audit row holds the last four characters too.
+
+The key is tried against Anthropic before it is saved, so a typo fails when the person saves it and not in the middle of a Scan. Anthropic refusing the key (401 or 403) is a bad key. Any other failure, such as an outage or no answer in time, is an external error and says nothing about the key.
+
+Anthropic is asked before the database transaction opens, so the slow call holds no connection.
+
+The sealed key travels with the Scan to the Outbound handler, which opens it for each model call (ADR 0024). A key that will not open is never swapped for the platform's key: the Account chose to pay for its Scans, so the call is refused and the Scan stops.
+
+The Workflow reads the sealed key inside its `prepare` step, which does not return it. So the key is never kept in the Workflow's saved state, and a key set or removed before a retry is the one the retry uses.
+
 ## Consequences
 
 - The Worker and its master key are trusted. Someone who holds both reads everything. Keep a copy of the master key in a second secret store: if it is lost, every Account's text is lost. Changing the master key re-wraps the Data keys and leaves the data alone.

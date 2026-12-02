@@ -10,10 +10,6 @@ import {
   setTriageEffect,
 } from "#/modules/findings/queries";
 
-// -----
-// One more row than asked tells whether another
-// page exists; the cursor is the next offset.
-// -----
 export const listFindingsSvc = (
   db: AppDbType,
   accountId: string,
@@ -31,13 +27,6 @@ export const listFindingsSvc = (
     return { ...page, scanned };
   });
 
-// -----
-// Any triage decision, audited, in the one transaction
-// of withTenant, so a failed audit row leaves no decision.
-// userId is the signed-in login,
-// or undefined for the service token. For an accepted risk the
-// caller has already proved userId is an admin of the account.
-// -----
 export const setFindingTriageSvc = (
   db: TenantDbType,
   accountId: string,

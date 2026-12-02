@@ -1,6 +1,5 @@
 // -----
-// Messages. A refused invite always reads the
-// same, so a guesser learns nothing from it.
+// Messages
 // -----
 export const TEAM_INVITE_INVALID = "This invite is invalid or has expired";
 export const TEAM_INVITE_SIGN_IN_REQUIRED = "Sign in with the invited email to accept this invite";
@@ -22,8 +21,4 @@ export const TEAM_RESET_SELF = "Ask another admin to reset your Two-factor";
 export const TEAM_RESET_ADMIN_FORBIDDEN = "Only an owner can reset another admin's Two-factor";
 export const TEAM_WORKSPACE_ADMIN_ROLE_KEY = "workspace_admin";
 
-// -----
-// Constraint names, to tell one unique clash
-// from another.
-// -----
 export const TEAM_PENDING_EMAIL_CONSTRAINT = "uq_tenant_team_invites_pending_email";

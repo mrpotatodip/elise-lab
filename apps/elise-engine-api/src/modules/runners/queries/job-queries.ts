@@ -6,12 +6,6 @@ import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import type { JobReport, NewRunnerJob } from "#/modules/runners/types";
 
-// -----
-// The Workflow queues the job. A retried launch writes it again,
-// so the same Scan never has two. The row is written by one
-// INSERT ... SELECT that finds the Scan not stopped, so a Stop
-// that lands first leaves no job behind.
-// -----
 export const insertRunnerJobEffect = (db: DbConnectType, job: NewRunnerJob): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -49,18 +43,6 @@ export const earlierScanIdsEffect = (
     catch: toDbError,
   });
 
-// -----
-// The Runner takes its oldest queued job in one UPDATE. The state
-// is checked again in the UPDATE itself, so a job is never claimed
-// twice. The pick skips a row another claim has locked, so two
-// claims at once take two jobs instead of one taking its job and
-// the other getting nothing. The pick is compared with = (one
-// value, read once): with IN, Postgres may read it again for every
-// row and one claim would take every queued job. A Runner that does
-// not read archives skips the jobs of upload Scans (those with a
-// link to a zip): they wait for a Runner that does, or time out.
-// Null when nothing is waiting.
-// -----
 export const claimRunnerJobEffect = (
   db: DbConnectType,
   runnerId: string,
@@ -109,10 +91,6 @@ export const releaseRunnerJobEffect = (db: DbConnectType, scanId: string): Effec
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-// -----
-// The Runner's report. It counts only while the job is claimed by
-// this Runner: a Scan that already ended (cancelled) refuses it.
-// -----
 export const reportRunnerJobEffect = (db: DbConnectType, report: JobReport): Effect.Effect<boolean, DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -144,10 +122,6 @@ export const readRunnerJobEffect = (db: DbConnectType, scanId: string): Effect.E
     catch: toDbError,
   }).pipe(Effect.map(([row]) => row ?? null));
 
-// -----
-// The Scan ended before the Runner reported (it timed out, or
-// failed some other way): a late report is refused.
-// -----
 export const cancelRunnerJobEffect = (db: DbConnectType, scanId: string, now: Date): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -158,10 +132,6 @@ export const cancelRunnerJobEffect = (db: DbConnectType, scanId: string, now: Da
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-// -----
-// The job sources the Runner reported in its claim, written only
-// when they changed, so a poll every few seconds writes nothing.
-// -----
 export const recordRunnerSourcesEffect = (
   db: DbConnectType,
   runnerId: string,
@@ -184,11 +154,6 @@ export const recordRunnerSourcesEffect = (
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-// -----
-// A Runner of the Account that has paired and is not removed: the
-// job sources it last reported, or null when there is no such
-// Runner.
-// -----
 export const findConnectedRunnerEffect = (
   db: AppDbType,
   tenantId: string,

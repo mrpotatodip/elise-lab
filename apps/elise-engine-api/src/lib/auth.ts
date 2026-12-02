@@ -19,12 +19,6 @@ import {
 } from "#/modules/two-factor";
 import type { AppEnv } from "#/types/variables";
 
-// -----
-// /auth/* is mounted whole, so every built-in
-// endpoint with no flow here is off: sign-up
-// (POST /sign-up does it), social logins, and
-// account changes or emails nothing can send.
-// -----
 export const AUTH_DISABLED_PATHS = [
   "/sign-up/email",
   "/sign-in/social",
@@ -110,10 +104,6 @@ export const verifiedUserId = (session: { user: { id: string; emailVerified: boo
 const RESET_TOKEN_SECONDS = 3600;
 export const VERIFY_TOKEN_SECONDS = 24 * 3600;
 
-// -----
-// Takes plain values, not a Context, so a test
-// can sign in against an in-memory database.
-// -----
 export const buildAuth = (config: AuthConfig) => {
   const proof: CodeProof = { holds: async () => false };
   const enrolling = new Set<string>();
@@ -191,11 +181,6 @@ export const buildAuth = (config: AuthConfig) => {
         twoFactor: authTwoFactor,
       },
     }),
-    // -----
-    // The reset link opens the dashboard's page, which
-    // posts the token back to /auth/reset-password. A
-    // reset signs the account out everywhere.
-    // -----
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
@@ -328,11 +313,6 @@ export const buildAuth = (config: AuthConfig) => {
     },
     disabledPaths: AUTH_DISABLED_PATHS,
     secret: config.secret,
-    // -----
-    // AUTH_BASE_URL must be a clean origin (no path):
-    // better-auth treats any path in baseURL as the
-    // whole mount path and drops basePath.
-    // -----
     baseURL: config.baseUrl,
     basePath: "/auth",
     trustedOrigins: config.trustedOrigins,
@@ -380,11 +360,6 @@ export const buildAuth = (config: AuthConfig) => {
   return auth;
 };
 
-// -----
-// A pool per request. The caller runs close()
-// once it has the answer, through waitUntil, so
-// the socket does not outlive the request.
-// -----
 export const authConfigOf = (c: Context<AppEnv>, db: PoolDbType): AuthConfig => ({
   db,
   secret: c.env.AUTH_SECRET,

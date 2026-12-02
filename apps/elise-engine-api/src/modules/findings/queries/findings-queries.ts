@@ -25,10 +25,6 @@ import { repoIdentityOf, sameRepoIdentity } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
 
-// -----
-// Worst first; a finding that still needs
-// validation has no severity and goes last.
-// -----
 const severityRank = sql`case ${scanFindings.severity}
   when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'informational' then 4 else 5 end`;
 
@@ -58,11 +54,6 @@ export const listFindingsEffect = (
   query: FindingsQuery,
   unsealer: Unsealer = PLAIN_ONLY,
 ): Effect.Effect<Finding[], DbError> =>
-  // -----
-  // Without a scanId, these are the merged findings of each
-  // Repo's default Branch (ADR 0004), the list its Branch page
-  // shows. A Removed Repo has none.
-  // -----
   Effect.flatMap(query.scanId ? Effect.succeed([]) : defaultBranchIdsEffect(db, tenantId), (branchIds) =>
     listRows(db, tenantId, query, unsealer, branchIds),
   );
@@ -150,11 +141,6 @@ const listRows = (
     catch: toDbError,
   });
 
-// -----
-// The repo a fingerprint belongs to, or null when the
-// account has no such problem in that repo. The repo may
-// be given in any spelling.
-// -----
 export const findingRepoIdEffect = (
   db: Pick<AppDbType, "select">,
   tenantId: string,
@@ -270,14 +256,6 @@ const duplicateRefusal = (
     catch: toDbError,
   });
 
-// -----
-// Every triage decision, with its audit row, in the transaction
-// db already is (withTenant), so a decision is never saved without
-// its record and a failed audit row rolls the decision back. The row names
-// the previous decision too. userId is null for the service
-// token, which names no one; an accepted risk refuses it, and
-// needs a reason and acceptDays.
-// -----
 export const setTriageEffect = (
   db: TenantDbType,
   tenantId: string,

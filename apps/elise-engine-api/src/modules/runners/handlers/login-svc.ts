@@ -36,12 +36,6 @@ import {
   hashRunnerToken,
 } from "#/modules/runners/utils";
 
-// -----
-// Both codes are made here and returned once. Only their
-// hashes reach the database. Each start first deletes up to 100
-// expired logins: the engine has no scheduled job, and starts are
-// rate limited, so the table cannot grow past what starts add.
-// -----
 export const startRunnerLoginSvc = (
   db: DbConnectType,
   body: StartRunnerLoginBody,
@@ -73,11 +67,6 @@ export const startRunnerLoginSvc = (
     };
   });
 
-// -----
-// A signed-in member reads the login their terminal started, to
-// check it before approving. An unknown, expired or used code
-// gets the same refusal.
-// -----
 export const lookupRunnerLoginSvc = (
   db: DbConnectType,
   userCode: string,
@@ -132,12 +121,6 @@ export const denyRunnerLoginSvc = (
     return { denied: true as const };
   });
 
-// -----
-// While pending the answer is "keep waiting". The first check
-// after approval makes the token and returns it once; a device
-// code that matches nothing gets the same refusal whatever the
-// reason. A denied, expired or too-early check says so.
-// -----
 export const checkRunnerLoginSvc = (
   db: DbConnectType,
   body: CheckRunnerLoginBody,

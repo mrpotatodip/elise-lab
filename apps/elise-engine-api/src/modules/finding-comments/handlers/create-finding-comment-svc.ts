@@ -7,12 +7,6 @@ import { actorPartyOf } from "#/modules/audit-trail";
 import { createFindingCommentEffect } from "#/modules/finding-comments/queries";
 import { findingRepoIdEffect } from "#/modules/findings/queries";
 
-// -----
-// A comment belongs to a problem the Account's Repo has, so
-// a fingerprint it never saw is a 404. userId is the signed-in
-// login that requirePower let in; a login with no Party has no
-// author to show, so it is a 403.
-// -----
 export const createFindingCommentSvc = (
   db: AppDbType,
   accountId: string,

@@ -5,11 +5,6 @@ import { failureCodeOf, type ScanReads } from "#/modules/scan-ledger";
 import { isLiveScanState } from "#/modules/scan-lifecycle";
 import type { DetailScanEnv } from "#/modules/scans/types";
 
-// -----
-// Neon says where the scan is. If the scan looks active
-// but its workflow already died, the answer is failed:
-// the workflow cannot write that itself.
-// -----
 export const detailScanSvc = (
   env: DetailScanEnv,
   repo: ScanReads,

@@ -22,10 +22,6 @@ export const archiveViewOf = (row: TScanUploadArchive): UploadArchive => ({
   uploadedAt: row.uploadedAt.toISOString(),
 });
 
-// -----
-// The Account's upload app with this id. A git Repo is not
-// one, so it takes no zip, and a removed app takes none either.
-// -----
 export const findUploadAppEffect = (
   db: AppDbType,
   tenantId: string,
@@ -51,19 +47,6 @@ export const findUploadAppEffect = (
     ),
   );
 
-// -----
-// Soft-deletes a repo of any provider: marks it removed, and
-// deletes the rows of its zips (an upload app has them, a git
-// Repo has none) and gives back where their bytes are. The Repo
-// row stays, so its Scans and findings keep their History; the
-// links of those Scans keep each zip's label and hash.
-//
-// The Repo row is locked first, and a new Scan locks it too
-// (ensureRepo), so a Scan made while this runs is either seen
-// by the live check or waits for the remove. A stalled Scan
-// does not block it. A Repo that is not there, or already
-// removed, is not found.
-// -----
 export const removeUploadAppEffect = (
   db: AppDbType,
   tenantId: string,
@@ -124,10 +107,6 @@ export const listArchivesEffect = (
     catch: toDbError,
   });
 
-// -----
-// How many zips the app holds and how many bytes of zips the
-// whole Account stores, for the limits a new zip must fit in.
-// -----
 export const archiveUsageEffect = (
   db: AppDbType,
   tenantId: string,
@@ -145,15 +124,6 @@ export const archiveUsageEffect = (
     catch: toDbError,
   }).pipe(Effect.map(([usage]) => usage ?? { inApp: 0, storedBytes: 0 }));
 
-// -----
-// The retention sweep's queries run on the owner role across
-// Accounts: no request names one. Each deletes or reads only
-// upload rows.
-//
-// Deletes up to `limit` zips uploaded before `before` that no
-// Scan has read (no link points at them), oldest first, and gives
-// back where their bytes are.
-// -----
 export const deleteExpiredArchivesEffect = (
   db: AppDbType,
   before: Date,
@@ -234,13 +204,6 @@ export const ARCHIVE_NOT_IN_APP = "archive_id: no such zip in this upload app";
 
 export type ScanArchiveLink = { scanId: string; repoId: string; archiveId: string; branch: string };
 
-// -----
-// Records which zip a new upload Scan reads, in the transaction
-// that wrote the Scan. The Scan sits on the app's hidden Branch
-// with the zip's hash as its commit, so the zips of one app are
-// versions in one History. A zip of another app or Account is
-// refused, and the caller's transaction rolls the Scan back.
-// -----
 export const linkScanArchiveEffect = (
   db: AppDbType,
   tenantId: string,
@@ -280,11 +243,6 @@ export const linkScanArchiveEffect = (
     });
   });
 
-// -----
-// The zip each of these Scans read, for the Scans that read
-// one. archive id is null once the zip is removed: the label
-// and hash stay, so the History can say "file removed".
-// -----
 export const scanArchivesEffect = (
   db: AppDbType,
   scanIds: readonly string[],
@@ -322,11 +280,6 @@ export const scanArchiveOfEffect = (
 ): Effect.Effect<ScanArchiveRef | null, DbError> =>
   scanArchivesEffect(db, [scanId], unsealer).pipe(Effect.map((found) => found.get(scanId) ?? null));
 
-// -----
-// Where a zip's bytes are, or null once it is removed. Owner
-// role: the Runner's download asks by the zip its job links to,
-// after checking the Runner claimed that job.
-// -----
 export const archiveKeyEffect = (db: AppDbType, archiveId: string): Effect.Effect<string | null, DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -337,11 +290,6 @@ export const archiveKeyEffect = (db: AppDbType, archiveId: string): Effect.Effec
     catch: toDbError,
   }).pipe(Effect.map(([row]) => row?.r2Key ?? null));
 
-// -----
-// Deletes the row and gives back where its bytes are. The
-// links of the Scans that read it keep their label and hash,
-// and their archive_id turns null.
-// -----
 export const deleteArchiveEffect = (
   db: AppDbType,
   tenantId: string,
