@@ -275,7 +275,12 @@ fn claude(record: &Path, args: &[String]) {
         fs::write("out/ledger-updates.json", candidate_update()).unwrap();
     }
     if prompt.contains("phase=check") && prompt.contains("verify=") {
-        let owner = if prompt.contains("verify=overwrite") { r#","agent_id":"verifier-1""# } else { "" };
+        let second = prompt.contains("second run of the check");
+        if second {
+            fs::write(record.join("reverify-prompt.txt"), prompt).unwrap();
+        }
+        let fixed = second && prompt.contains("verify=overwrite-then-ok");
+        let owner = if prompt.contains("verify=overwrite") && !fixed { r#","agent_id":"verifier-1""# } else { "" };
         fs::write("out/ledger-updates.json", verify_update(owner)).unwrap();
     }
     if prompt.contains("phase=check") && prompt.contains("real=1") {
