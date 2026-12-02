@@ -5,12 +5,14 @@ use super::files::{append_to_log, collect, Report};
 use super::job::Job;
 use super::limits::{ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::partial::partial_scan;
+use super::report::write_report;
 use super::reruns::{hunt_again, repair, verify_again};
 use super::resume::{restart_prompt, write_checkpoint, Resume};
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use crate::hunt_packs::write_hunt_packs;
 use crate::repo_index::write_repo_index;
+use crate::trace;
 use std::path::Path;
 use std::time::Duration;
 
@@ -21,6 +23,7 @@ pub(super) const PHASES: [(&str, u64); 4] = [("recon", 10), ("hunt", 45), ("chec
 pub(super) const MINUTE: Duration = Duration::from_secs(60);
 // The Phase after which the validators run.
 pub(super) const VALIDATED_AFTER: &str = "check";
+const REPORTED_BY_CODE: &str = "report";
 // The one repair run a failed validation may start, and its time slot in minutes. Like the clone and
 // the validators it is outside the 90 minutes of the Phases.
 pub(super) const REPAIR: &str = "repair";
@@ -128,6 +131,12 @@ async fn run_each_phase(
         if done.iter().any(|finished| finished == phase) {
             continue;
         }
+        if job.new_flow && phase == REPORTED_BY_CODE {
+            report_in_code(job, work, phase, money(cap - spent.used()), on_event).await?;
+            done.push(phase.to_string());
+            write_checkpoint(work, job, &done, spent.used());
+            continue;
+        }
         let left = money(cap - spent.used());
         if left <= 0.0 {
             return Err(Halt::Limit { limit: Limit::Budget { cap }, phase: phase.to_string(), message: phase_cap_message(phase, cap) });
@@ -163,6 +172,17 @@ async fn run_each_phase(
         write_checkpoint(work, job, &done, spent.used());
     }
     Ok(())
+}
+
+async fn report_in_code(job: &Job, work: &Path, phase: &str, pool_left_usd: f64, on_event: OnEvent<'_>) -> Result<(), String> {
+    on_event(Event::PhaseStarted { phase: phase.to_string() });
+    let traced = trace::follow(&work.join("agent-report.log"), Some(phase));
+    let written = write_report(job, work);
+    if let Some(traced) = traced {
+        traced.finish().await;
+    }
+    on_event(Event::PhaseEnded { phase: phase.to_string(), cost_usd: Some(0.0), pool_left_usd: pool_left_usd.max(0.0) });
+    written
 }
 
 async fn leave_repo_index(job: &Job, work: &Path, stop: &Stop) {

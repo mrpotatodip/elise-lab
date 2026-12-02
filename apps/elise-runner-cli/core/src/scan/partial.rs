@@ -1,10 +1,11 @@
 use super::checks::{apply_phase_files, run_skill_script, skill_script_said};
 use super::control::Stop;
 use super::details::write_scan_details;
-use super::files::{out_files, sent_report, Report};
+use super::files::{out_files, read_trimmed, sent_report, Report};
 use super::fixes::fix_findings;
 use super::job::Job;
 use super::phases::{Limit, PHASES};
+use super::report::Records;
 use super::tools::Tools;
 use std::fs;
 use std::path::Path;
@@ -152,8 +153,17 @@ pub(super) async fn partial_scan(tools: &Tools, job: &Job, work: &Path, limit: L
         ));
     }
     text.push_str("\nThe findings in this Scan are only what the earlier phases wrote. An unreached unit was not checked, so this Scan does not show that the code is free of findings. Start another Scan for what was missed.\n");
-    if let Some(begun) = files.get("REPORT.md") {
-        text.push_str(&format!("\n---\n\n{begun}\n"));
+    let rest = if job.new_flow {
+        let file = |name: &str| files.get(name).map(String::as_str);
+        let commit = read_trimmed(work.join("repo.sha"));
+        let records = Records::new(job, commit, file("findings.json"), file("coverage-ledger.json"), file("run-metadata.json"));
+        records.add_detail_files(&mut files);
+        Some(records.body())
+    } else {
+        files.get("REPORT.md").cloned()
+    };
+    if let Some(rest) = rest {
+        text.push_str(&format!("\n---\n\n{rest}\n"));
     }
     files.insert("REPORT.md".to_string(), text);
     Some(sent_report(work, files))

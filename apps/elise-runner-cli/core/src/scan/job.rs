@@ -65,6 +65,8 @@ pub struct Job {
     #[serde(default)]
     pub(super) handover_files: Vec<HandoverFile>,
     pub(super) priors_json: String,
+    #[serde(skip)]
+    pub(super) new_flow: bool,
 }
 
 #[derive(Deserialize)]
@@ -210,7 +212,15 @@ pub async fn run_job(
     trace::scope(sink, live::scope(live, run_traced_job(token, job, tools, settings, on_event, stop))).await
 }
 
-async fn run_traced_job(token: &str, job: Job, tools: FindTools<'_>, settings: &Settings, on_event: OnEvent<'_>, stop: &Stop) -> JobEnd {
+async fn run_traced_job(
+    token: &str,
+    mut job: Job,
+    tools: FindTools<'_>,
+    settings: &Settings,
+    on_event: OnEvent<'_>,
+    stop: &Stop,
+) -> JobEnd {
+    job.new_flow = settings.new_scan_flow;
     let label = label_of(&job.repo);
     on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone() });
 

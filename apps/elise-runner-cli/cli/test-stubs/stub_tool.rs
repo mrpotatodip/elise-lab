@@ -71,6 +71,18 @@ fn verify_update(owner: &str) -> String {
     )
 }
 
+fn checked_candidate_update() -> String {
+    format!(
+        r#"[{{"coverage_id":"{UPLOAD_ID}","status":"candidate","result_fingerprints":["fp-1","fp-2"],"local_checks":[{{"agent_id":"verifier-1","reviewed_paths":["src/upload.ts"],"invariant":"only images are stored","method":"source","result":"the type is never checked","artifact":null}}]}}]"#
+    )
+}
+
+const TWO_RECORDS: &str = r#"[
+{"verdict":"confirmed","fingerprint":"fp-1","title":"Upload accepts any type","description":"Any file is stored.","root_cause":"No type check.","intended_behavior":"Only images are stored.","trace":[{"kind":"sink","file":"src/upload.ts","line":1,"scope":"upload","description":"the write"}],"evidence":[{"file":"src/upload.ts","line":1,"description":"no check"}],"conditions":[],"execution":{"attacker_perspective":"a signed-in user","payloads":["a text file"],"instructions":["Upload the file."],"observed_result":"The write has no type check."},"remediation":{"strategy":"Check the type before the write."},"severity":{"likelihood":{"score":"high","reason":"any user"},"impact":{"score":"high","reason":"stored content"},"overall_severity":"high"},"confidence":{"score":"medium","reason":"source only"}},
+{"verdict":"needs_validation","fingerprint":"fp-2","title":"Proxy may allow large bodies","description":"The size limit is not in the code.","claimed_root_cause":"No size limit.","trace":[{"kind":"sink","file":"src/upload.ts","line":1,"scope":"upload","description":"the write"}],"evidence":[{"file":"src/upload.ts","line":1,"description":"no limit"}],"blockers":["The proxy settings are not in the repository."],"validation_plan":{"deployment":"Ask the owner for the proxy's body limit."}}
+]
+"#;
+
 fn string_checks_update() -> String {
     let upload = format!(
         r#"{{"coverage_id":"{UPLOAD_ID}","status":"covered","agent_id":"hunter-1","wave":1,"reviewed_paths":["src/upload.ts"],"local_checks":["checked that only images are stored"]}}"#
@@ -325,6 +337,10 @@ fn claude(record: &Path, args: &[String]) {
     }
     if prompt.contains("phase=check") && prompt.contains("findings=clashing") {
         write_findings(&[("fp-b", "second"), ("fp-a", "first"), ("fp-a", "another claim")]);
+    }
+    if prompt.contains("phase=check") && prompt.contains("records=two") {
+        fs::write("out/ledger-updates.json", checked_candidate_update()).unwrap();
+        fs::write("out/findings.json", TWO_RECORDS).unwrap();
     }
     if prompt.contains("phase=check") && prompt.contains("details=wrong") {
         fs::write("out/run-metadata.json", WRONG_DETAILS).unwrap();

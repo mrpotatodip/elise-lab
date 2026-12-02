@@ -1036,6 +1036,8 @@ In this order:
 
 `run` runs a Scan as the desktop app does: clone, the four Phases on one Pool, the validators, one repair run if they fail, and upload. It logs one plain line per step on standard output, each starting `[owner/name scanId]`: claimed, each Phase started and ended with what it spent and what is left of the Pool, repair started, result sent or not, and how the Scan ended. The lines are plain so that systemd, Docker or a CI log can capture them.
 
+A new flow, where the Runner and not an agent runs more of the Scan (ADR 0028), is being built and is off by default. `{"newScanFlow": true}` in `settings.json` (see below) turns it on, for the desktop app too. So far it changes one thing: the `report` Phase starts no agent and costs nothing, and the Runner writes `REPORT.md`, `FINDINGS-DETAIL.md` and `NEEDS-VALIDATION.md` from the saved findings and coverage ledger. A Partial Scan keeps its `PARTIAL:` first line and gets the same full Report below it. An older Runner does not know the key and ignores the whole file, its `gitlabHosts` included.
+
 ## Where a Scan may clone from
 
 The Runner clones only `https://` addresses, with your own git login and no terminal prompt. It checks the address before git runs, with the rules of the address's provider (`docs/adr/0008-git-providers.md`):
