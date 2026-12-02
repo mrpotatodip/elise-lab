@@ -275,6 +275,30 @@ fn a_stopped_hunt_with_one_bad_unit_that_gives_one_error_line_keeps_the_good_uni
 }
 
 #[test]
+fn a_unit_whose_checks_are_plain_sentences_is_hunted_again_and_a_good_unit_is_kept() {
+    let (engine, _runner, stubs) = run_with_hunt("scan_s", "update=stringchecks-fixed");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let ledger = ledger_of(result);
+    assert_eq!(ledger.iter().filter(|unit| unit["status"] == "covered").count(), 2, "{ledger:?}");
+    assert!(stubs.rehunt_prompt().contains("upload.ts"), "the rejected unit was hunted again");
+}
+
+#[test]
+fn a_unit_still_malformed_after_the_second_hunt_ends_deferred_with_a_reason() {
+    let (engine, _runner, _stubs) = run_with_hunt("scan_t", "update=stringchecks");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let ledger = ledger_of(result);
+    let deferred: Vec<_> = ledger.iter().filter(|unit| unit["status"] == "deferred").collect();
+    assert_eq!(deferred.len(), 1, "{ledger:?}");
+    assert!(deferred[0]["unresolved"][0].as_str().unwrap().contains("second hunt run"));
+    assert_eq!(ledger.iter().filter(|unit| unit["status"] == "covered").count(), 1, "{ledger:?}");
+}
+
+#[test]
 fn a_new_units_reviewed_paths_are_computed_from_its_checks_too() {
     let (engine, _runner, _stubs) = run_with_hunt("scan_n", "update=newunit");
 

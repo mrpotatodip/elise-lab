@@ -36,6 +36,10 @@ const VALIDATED_AFTER: &str = "check";
 // the validators it is outside the 90 minutes of the Phases.
 const REPAIR: &str = "repair";
 const REPAIR_MINUTES: u64 = 5;
+const REHUNT: &str = "hunt-again";
+const REJECTED_UPDATES: &str = "ledger-updates.rejected.json";
+const DEFERRED_REASON: &str =
+    "The hunter's result for this unit was not in a shape the ledger accepts, and the second hunt run did not fix it or had no money left.";
 const TIMED_OUT: &str = "timed out";
 const PARTIAL_LISTED: usize = 40;
 const VALIDATE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -724,6 +728,9 @@ async fn run_each_phase(
             Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, phase, &error, on_event, stop).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
+        if phase == "hunt" {
+            hunt_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+        }
         done.push(phase.to_string());
         write_checkpoint(work, job, &done, spent.used());
     }
@@ -1224,9 +1231,78 @@ fn clear_covered_fingerprints(path: &Path) {
     }
 }
 
+fn take_rejected(work: &Path) -> Vec<String> {
+    let file = work.join("out").join(REJECTED_UPDATES);
+    let ids = fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    let _ = fs::remove_file(file);
+    ids
+}
+
+fn rehunt_note(ids: &[String]) -> String {
+    format!("This is a second run of the hunt, for these units only: {}. The first run's results for them could not be merged into the ledger, because their local_checks were not objects. Hunt only these units. In ledger-updates.json write only them, and write each entry of local_checks as an object with agent_id, reviewed_paths (an array of repo paths) and method (\"source\" or \"local\"), as the skill describes.", ids.join(", "))
+}
+
+fn defer_units(work: &Path, ids: &[String]) {
+    let path = work.join("out").join("coverage-ledger.json");
+    let Some(mut ledger) = fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(&text).ok())
+    else {
+        return;
+    };
+    for unit in &mut ledger {
+        let listed = unit["coverage_id"].as_str().is_some_and(|id| ids.iter().any(|listed| listed == id));
+        if listed && unit["status"] == "planned" {
+            unit["status"] = serde_json::json!("deferred");
+            unit["unresolved"] = serde_json::json!([DEFERRED_REASON]);
+        }
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+        let _ = fs::write(&path, format!("{text}\n"));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn hunt_again(
+    tools: &Tools,
+    job: &Job,
+    work: &Path,
+    spent: &mut Spent,
+    minute: Duration,
+    minutes: u64,
+    prompt: &str,
+    on_event: OnEvent<'_>,
+    stop: &Stop,
+) -> Result<(), Halt> {
+    let ids = take_rejected(work);
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let cap = budget_for(job);
+    let left = money(cap - spent.used());
+    if left > 0.0 {
+        let again = format!("{prompt}\n\n{}", rehunt_note(&ids));
+        on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
+        let run = run_agent(tools, work, job, &again, left, Some(REHUNT), minute * (minutes as u32), stop).await?;
+        settle_told(run, spent, REHUNT, cap, on_event)?;
+        match check_after(tools, job, work, "hunt", stop, false).await {
+            Ok(()) => {}
+            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, "hunt", &error, on_event, stop).await?,
+            Err(CheckFailure::Environment(error)) => return Err(error.into()),
+        }
+        take_rejected(work);
+    }
+    defer_units(work, &ids);
+    let ledger = work.join("out").join("coverage-ledger.json");
+    let failed = "coverage-ledger.json did not pass the audit skill's own check (validate-coverage-ledger.cjs) after units were deferred";
+    run_skill_script(tools, work, stop, "validate-coverage-ledger.cjs", std::slice::from_ref(&ledger), "coverage-ledger.json", failed)
+        .await
+        .map_err(|failure| Halt::from(failure.message()))
+}
+
 // The words for a run in an error: a Phase, or the repair run.
 pub fn run_label(phase: &str) -> String {
-    if phase == REPAIR {
+    if phase == REHUNT {
+        "the second hunt run".to_string()
+    } else if phase == REPAIR {
         "the repair run".to_string()
     } else {
         format!("the {phase} phase")

@@ -14,6 +14,7 @@
  */
 
 const fs = require("node:fs");
+const path = require("node:path");
 const {
   LIMITS,
   canonicalCoverageId,
@@ -33,6 +34,7 @@ const DEFAULT_CLASSES = [
 ];
 const CLASS_PREFIX = "ATTACK-CLASSES.md#";
 const MAX_ERRORS = 20;
+const REJECTED_FILE = "ledger-updates.rejected.json";
 const FIXED_FIELDS = ["coverage_id", "canonical_refs", "surface", "boundary", "subsystem", "attack_class", "lifecycle"];
 const REF_FIELDS = ["surface", "boundary", "subsystem", "attack_class"];
 
@@ -206,6 +208,15 @@ function ownReviewedPaths(unit) {
   unit.reviewed_paths = [...new Set(paths)];
 }
 
+function hasWellFormedChecks(update) {
+  if (!("local_checks" in update)) return true;
+  const checks = update.local_checks;
+  return (
+    Array.isArray(checks) &&
+    checks.every((check) => isObject(check) && typeof check.agent_id === "string" && Array.isArray(check.reviewed_paths) && typeof check.method === "string")
+  );
+}
+
 function merge(ledgerFile, updatesFile) {
   let ledger;
   let updates;
@@ -220,11 +231,16 @@ function merge(ledgerFile, updatesFile) {
   if (!Array.isArray(updates)) return ["ledger-updates.json: expected a top-level array of units"];
 
   const errors = [];
+  const rejected = [];
   const byId = new Map(ledger.filter(isObject).map((unit) => [unit.coverage_id, unit]));
   updates.forEach((update, index) => {
     const base = `updates[${index}]`;
     if (!isObject(update)) return errors.push(`${base}: expected an object`);
     const unit = byId.get(update.coverage_id);
+    if (!hasWellFormedChecks(update)) {
+      if (unit !== undefined) rejected.push(update.coverage_id);
+      return;
+    }
     if (unit !== undefined) {
       for (const field of FIXED_FIELDS) {
         if (field !== "coverage_id" && field in update && !sameValue(update[field], unit[field])) {
@@ -258,9 +274,10 @@ function merge(ledgerFile, updatesFile) {
   });
   if (errors.length > 0) return errors.slice(0, MAX_ERRORS).map((error) => `ledger-updates.json: ${error}`);
   for (const update of updates) {
-    if (isObject(update)) ownReviewedPaths(byId.get(update.coverage_id));
+    if (isObject(update) && hasWellFormedChecks(update)) ownReviewedPaths(byId.get(update.coverage_id));
   }
   writeJson(ledgerFile, ledger.sort((a, b) => compare(String(a.coverage_id), String(b.coverage_id))));
+  if (rejected.length > 0) writeJson(path.join(path.dirname(ledgerFile), REJECTED_FILE), rejected);
   return [];
 }
 

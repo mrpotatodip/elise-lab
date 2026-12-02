@@ -59,6 +59,16 @@ fn one_bad_update() -> String {
     format!("[{},{}]", COVERED_UPDATE.trim().trim_start_matches('[').trim_end_matches(']'), access)
 }
 
+fn string_checks_update() -> String {
+    let upload = format!(
+        r#"{{"coverage_id":"{UPLOAD_ID}","status":"covered","agent_id":"hunter-1","wave":1,"reviewed_paths":["src/upload.ts"],"local_checks":["checked that only images are stored"]}}"#
+    );
+    let access = format!(
+        r#"{{"coverage_id":"{ACCESS_ID}","status":"covered","agent_id":"hunter-2","wave":1,"reviewed_paths":["src/api.ts"],"local_checks":[{{"agent_id":"hunter-2","reviewed_paths":["src/api.ts"],"invariant":"owner only","method":"source","result":"checked","artifact":null}}]}}"#
+    );
+    format!("[{upload},{access}]")
+}
+
 const NEW_UNIT_UPDATE: &str = r#"[{"coverage_id":"src%2Fnew.ts%23GET%20%2Fnew::src%2Fnew.ts%23guard::packages%2Fapi::ATTACK-CLASSES.md%23Injection","canonical_refs":{"surface":"src/new.ts#GET /new","boundary":"src/new.ts#guard","subsystem":"packages/api","attack_class":"ATTACK-CLASSES.md#Injection"},"starting_paths":["src/new.ts"],"status":"covered","agent_id":"hunter-1","wave":1,"reviewed_paths":["src/typed-by-hand.ts"],"local_checks":[{"agent_id":"hunter-1","reviewed_paths":["src/new.ts","src/second.ts"],"invariant":"input is escaped","method":"source","result":"it is","artifact":null}]}]
 "#;
 
@@ -228,6 +238,23 @@ fn claude(record: &Path, args: &[String]) {
     }
     if prompt.contains("phase=hunt") && prompt.contains("update=onebad") {
         fs::write("out/ledger-updates.json", one_bad_update()).unwrap();
+    }
+    if prompt.contains("phase=hunt") && prompt.contains("update=stringchecks") {
+        let second = prompt.contains("second run of the hunt");
+        if second {
+            fs::write(record.join("rehunt-prompt.txt"), prompt).unwrap();
+        }
+        let fixed = second && prompt.contains("update=stringchecks-fixed");
+        let update = if second && !fixed {
+            String::new()
+        } else if fixed {
+            COVERED_UPDATE.to_string()
+        } else {
+            string_checks_update()
+        };
+        if !update.is_empty() {
+            fs::write("out/ledger-updates.json", update).unwrap();
+        }
     }
     if prompt.contains("phase=hunt") && prompt.contains("update=newunit") {
         fs::write("out/ledger-updates.json", NEW_UNIT_UPDATE).unwrap();
