@@ -1,6 +1,6 @@
 # Codes, tokens and refusals
 
-How the engine makes the secrets it hands out, how it stores them, and how a route answers someone who sends a wrong one. A new public route follows the same rules. Terms: `apps/elise-engine-api/GLOSSARY.md` (Team invite, Open sign-up, Verified Login, Verification email, Runner, Paired Runner, Runner login, CLI access, Live finding). Why these routes run on the owner connection: ADR 0022. The Runner login flow: ADR 0007. CLI access: ADR 0019.
+How the engine makes the secrets it hands out, how it stores them, and how a route answers someone who sends a wrong one. A new public route follows the same rules. Terms: `apps/elise-engine-api/GLOSSARY.md` (Team invite, Open sign-up, Verified Login, Verification email, Runner, Paired Runner, Runner login, CLI access, Live finding). Why these routes run on the owner connection: ADR 0027. The Runner login flow: ADR 0007. CLI access: ADR 0019.
 
 ## Made once, returned once, stored as a hash
 

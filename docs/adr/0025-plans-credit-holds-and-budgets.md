@@ -1,6 +1,6 @@
 # Plans, credit holds and budgets
 
-How the engine decides whether an Account may start a Scan, what a Scan takes from the credit balance, and how a Stripe event changes a Plan. Terms: `apps/elise-engine-api/GLOSSARY.md` (Account, Plan, Subscription, Trial, Included credit, Key source, Budget cap, Monthly budget, Budget allowance, Runner, Stopped Scan, Lifetime). Profiles and Budget caps are in ADR 0006, Lifetime payments in ADR 0020, the `withTenant` transaction in ADR 0022 and audit rows in ADR 0023.
+How the engine decides whether an Account may start a Scan, what a Scan takes from the credit balance, and how a Stripe event changes a Plan. Terms: `apps/elise-engine-api/GLOSSARY.md` (Account, Plan, Subscription, Trial, Included credit, Key source, Budget cap, Monthly budget, Budget allowance, Runner, Stopped Scan, Lifetime). Profiles and Budget caps are in ADR 0006, Lifetime payments in ADR 0020, the `withTenant` transaction in ADR 0027 and audit rows in ADR 0023.
 
 ## The credit ledger
 

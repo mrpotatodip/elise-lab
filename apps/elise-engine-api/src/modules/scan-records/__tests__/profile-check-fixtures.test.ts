@@ -21,10 +21,6 @@ const fixtures = readdirSync(FIXTURES)
   .filter((file) => file.endsWith(".json"))
   .map((file) => FixtureSchema.parse(JSON.parse(readFileSync(resolve(FIXTURES, file), "utf8"))));
 
-// -----
-// The shared fixture ledgers in, the Profile check out. The Runner's
-// typed reader reads the same files (core/tests/ledger_parity.rs).
-// -----
 describe("checkRunnerProfile on the shared fixtures", () => {
   it.each(fixtures.map((fixture) => [fixture.name, fixture] as const))("%s", (_name, fixture) => {
     const check = checkRunnerProfile(fixture.asked, {
