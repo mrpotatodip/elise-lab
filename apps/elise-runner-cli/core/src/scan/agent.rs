@@ -46,15 +46,35 @@ pub(super) struct AgentRun {
     pub(super) findings: Vec<serde_json::Value>,
 }
 
-// One run of `claude` on one prompt, within `limit`. A Phase writes its own log and error file and
-// adds its output to `agent.log`, the whole Scan's log, which the engine reads the cost from; a
-// single run writes `agent.log` itself. `Err` here is a run that did not start; one that outran its
-// limit or failed is `Ok` with its `end` an `Err` and whatever result it left, so its spend counts.
+fn claude_of(tools: &Tools) -> Result<&Path, String> {
+    tools.claude.as_deref().ok_or_else(|| "Claude Code is not installed on this computer, or this app cannot find it. Install it from https://claude.com/claude-code and sign in, then start the scan again.".to_string())
+}
+
+pub(super) fn claude_command(tools: &Tools) -> Result<Command, String> {
+    let claude = claude_of(tools)?;
+    let bin_dir = claude.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut command = Command::new(claude);
+    command
+        .env("PATH", agent_path(&bin_dir, tools.node.as_deref()))
+        // The person's own login does the work. A key in the environment would be used instead.
+        .env_remove("ANTHROPIC_API_KEY")
+        .env_remove("ANTHROPIC_AUTH_TOKEN")
+        .env_remove(TOKEN_VARIABLE)
+        .env_remove(git_token::VARIABLE)
+        .env("ENABLE_CLAUDEAI_MCP_SERVERS", "false");
+    Ok(command)
+}
+
+// One run of `claude` on one prompt, within `limit`, offered the tools in `offered` and no others.
+// A Phase writes its own log and error file and adds its output to `agent.log`, the Scan's log, which
+// the engine reads the cost from; a single run writes `agent.log` itself. `Err` here is a run that did
+// not start; one that outran its limit or failed is `Ok` with its `end` an `Err`, so its spend counts.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn run_agent(
     tools: &Tools,
     work: &Path,
     job: &Job,
+    offered: &[&str],
     prompt: &str,
     budget_usd: f64,
     phase: Option<&str>,
@@ -64,9 +84,7 @@ pub(super) async fn run_agent(
     if stop.is_stopped() {
         return Err(STOPPED.to_string());
     }
-    let claude = tools.claude.as_ref().ok_or("Claude Code is not installed on this computer, or this app cannot find it. Install it from https://claude.com/claude-code and sign in, then start the scan again.")?;
-    let bin_dir = claude.parent().map(Path::to_path_buf).unwrap_or_default();
-    let path = agent_path(&bin_dir, tools.node.as_deref());
+    let mut command = claude_command(tools)?;
 
     let (log_name, err_name) = match phase {
         Some(phase) => (format!("agent-{phase}.log"), format!("agent-{phase}.err")),
@@ -74,21 +92,14 @@ pub(super) async fn run_agent(
     };
     let log = fs::File::create(work.join(&log_name)).map_err(|e| format!("Could not open the agent log: {e}"))?;
     let err = fs::File::create(work.join(&err_name)).map_err(|e| format!("Could not open the agent log: {e}"))?;
-    let mut args = agent_args(job, prompt, budget_usd);
-    let prompt_on_stdin = is_batch_file(claude);
+    let mut args = agent_args(job, offered, prompt, budget_usd);
+    let prompt_on_stdin = is_batch_file(claude_of(tools)?);
     if prompt_on_stdin {
         args.truncate(args.len() - 2);
     }
-    let mut command = Command::new(claude);
     command
         .args(args)
         .current_dir(work)
-        .env("PATH", path)
-        // The person's own login does the work. A key in the environment would be used instead.
-        .env_remove("ANTHROPIC_API_KEY")
-        .env_remove("ANTHROPIC_AUTH_TOKEN")
-        .env_remove(TOKEN_VARIABLE)
-        .env_remove(git_token::VARIABLE)
         .stdin(if prompt_on_stdin { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(err))

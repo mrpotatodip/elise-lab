@@ -3,6 +3,7 @@ use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
 use super::files::{append_to_log, collect, Report};
 use super::job::Job;
+use super::limits::{ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::partial::partial_scan;
 use super::reruns::{hunt_again, repair, verify_again};
 use super::resume::{restart_prompt, write_checkpoint, Resume};
@@ -73,6 +74,14 @@ pub(super) async fn run_phases(
     }
 }
 
+pub(super) fn tools_of(phase: &str) -> &'static [&'static str] {
+    if phase == "hunt" || phase == VALIDATED_AFTER {
+        SUB_AGENT_TOOLS
+    } else {
+        ONE_AGENT_TOOLS
+    }
+}
+
 pub(super) enum Halt {
     Failed(String),
     Limit { limit: Limit, phase: String, message: String },
@@ -136,7 +145,7 @@ async fn run_each_phase(
             }
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
-        let run = run_agent(tools, work, job, &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
+        let run = run_agent(tools, work, job, tools_of(phase), &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
         settle_told(work, run, spent, phase, phase, cap, on_event)?;
         match check_after(tools, job, work, phase, stop, false).await {
             Ok(()) => {}

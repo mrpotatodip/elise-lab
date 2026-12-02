@@ -4,7 +4,7 @@ Elise Runner is a small desktop app (Tauri 2, Rust and TypeScript) that runs a s
 
 ## What you need
 
-- Claude Code installed and signed in on the computer. The app looks for `claude` in the usual places, then asks a login shell.
+- Claude Code 2.1.295 or newer, installed and signed in on the computer. The app looks for `claude` in the usual places, then asks a login shell.
 - The app kept open while a scan runs.
 - A pairing code. Add a runner in Elise to get one. A code works once and expires after 10 minutes. After a code works, the app names the account and waits: nothing is saved, and no scan can run, until you press Connect.
 
@@ -20,7 +20,7 @@ The folder is one Cargo workspace (`Cargo.toml`, one `Cargo.lock`, one `target`)
 | `core/src/pairing.rs` | Enroll a code, accept or decline it, the Runner's status, unpairing. |
 | `core/src/login.rs` | Log in through the browser: start a login, wait for approval, hand back the enrolled Runner. |
 | `core/src/store.rs` | Where the token is kept: the keychain (each program has its own service name), an owner-only file, or a token given from outside (read only). |
-| `core/src/scan/` | The work loop, one file per concern: `job.rs` (claim, watch, send the result), `audit.rs` (one Scan from clone or zip to report), `clone.rs`, `limits.rs` (the tools and settings the agent runs under), `agent.rs` (one `claude` run), `phases.rs`, `checks.rs` (the validators and ledger updates), `reruns.rs` (repair, second hunt and check), `spend.rs` (the Pool), `partial.rs`, `resume.rs` (checkpoint and kept folders), `files.rs` (collecting what is sent), `control.rs` (events and stop), `tools.rs` (finding `claude` and `node`). |
+| `core/src/scan/` | The work loop, one file per concern: `job.rs` (claim, watch, send the result), `audit.rs` (one Scan from clone or zip to report), `clone.rs`, `limits.rs` (the tools and settings the agent runs under), `claude_check.rs` (is this Claude Code new enough to hold them), `agent.rs` (one `claude` run), `phases.rs`, `checks.rs` (the validators and ledger updates), `reruns.rs` (repair, second hunt and check), `spend.rs` (the Pool), `partial.rs`, `resume.rs` (checkpoint and kept folders), `files.rs` (collecting what is sent), `control.rs` (events and stop), `tools.rs` (finding `claude` and `node`). |
 | `core/src/providers/` | Where a Scan's code comes from: one module per provider (`github`, `gitlab`, `gitlab_sh`, `upload`), the shared address rules in `address.rs`, and `mod.rs`, the only file that knows them all. A test fails when one provider's module names another's. |
 | `src-tauri/src/lib.rs` | The desktop app: the commands, the pending pairing, the activity, the tray. |
 | `cli/src/` | The headless Runner: `args.rs` (command line, help text), `browser.rs` (opens the login link), `store.rs` (which token store a run uses), `commands.rs` (one function per command, and the log of `run`), `tools.rs` (the built-in Skill, `claude` and `node`). |

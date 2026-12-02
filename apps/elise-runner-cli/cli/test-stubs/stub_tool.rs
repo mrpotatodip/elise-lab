@@ -171,6 +171,17 @@ fn ask_helper(helper: &str, host: &str) -> String {
     String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).into_owned()
 }
 
+const HELP_OPTIONS: [&str; 8] = [
+    "--allowedTools, --allowed-tools",
+    "--max-budget-usd",
+    "--no-chrome",
+    "--permission-mode",
+    "--print",
+    "--setting-sources",
+    "--strict-mcp-config",
+    "--tools",
+];
+
 fn claude(record: &Path, args: &[String]) {
     if args.len() >= 2 && args[0] == "auth" && args[1] == "status" {
         if record.join("claude-signed-out").exists() {
@@ -180,7 +191,24 @@ fn claude(record: &Path, args: &[String]) {
         println!("Logged in");
         return;
     }
+    if args == ["--version"] {
+        let version = fs::read_to_string(record.join("claude-version")).unwrap_or_else(|_| "2.1.330".to_string());
+        println!("{version} (Claude Code)");
+        return;
+    }
+    if args == ["--help"] {
+        let lacks = fs::read_to_string(record.join("claude-lacks")).unwrap_or_default();
+        println!("Usage: claude [options] [command] [prompt]\n\nOptions:");
+        for option in HELP_OPTIONS.iter().filter(|option| **option != lacks) {
+            println!("  {option} <value>  Does what it says\n                                        (see also {lacks})");
+        }
+        return;
+    }
     let prompt = args.last().map_or("", String::as_str);
+    let options = &args[..args.iter().position(|arg| arg == "--").unwrap_or(args.len())];
+    let connectors = std::env::var("ENABLE_CLAUDEAI_MCP_SERVERS").unwrap_or_default();
+    let run = serde_json::json!({ "args": options, "claudeAiConnectors": connectors, "prompt": prompt });
+    append(&record.join("claude-runs.jsonl"), &run.to_string());
     if prompt.contains("phase=recon") {
         let env: String = std::env::vars().map(|(name, value)| format!("{name}={value}\n")).collect();
         fs::write(record.join("env.txt"), env).unwrap();

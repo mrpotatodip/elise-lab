@@ -2,7 +2,8 @@ use super::agent::run_agent;
 use super::checks::{check_after, ledger_values, run_skill_script, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
 use super::job::Job;
-use super::phases::{Halt, REHUNT, REPAIR, REPAIR_MINUTES, REVERIFY, VALIDATED_AFTER};
+use super::limits::ONE_AGENT_TOOLS;
+use super::phases::{tools_of, Halt, REHUNT, REPAIR, REPAIR_MINUTES, REVERIFY, VALIDATED_AFTER};
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use std::fs;
@@ -45,7 +46,8 @@ pub(super) async fn repair(
     }
     spent.repaired = true;
     on_event(Event::RepairStarted);
-    let run = run_agent(tools, work, job, &repair_prompt(error), left, Some(REPAIR), minute * (REPAIR_MINUTES as u32), stop)
+    let limit = minute * (REPAIR_MINUTES as u32);
+    let run = run_agent(tools, work, job, ONE_AGENT_TOOLS, &repair_prompt(error), left, Some(REPAIR), limit, stop)
         .await
         .map_err(|why| format!("{failed} The repair run did not start: {why}"))?;
     settle_told(work, run, spent, REPAIR, phase, cap, on_event)
@@ -95,7 +97,8 @@ pub(super) async fn verify_again(
     if left > 0.0 {
         let again = format!("{prompt} {}", crate::ledger::verify_note(&ids));
         on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
-        let run = run_agent(tools, work, job, &again, left, Some(REVERIFY), minute * (minutes as u32), stop).await?;
+        let offered = tools_of(VALIDATED_AFTER);
+        let run = run_agent(tools, work, job, offered, &again, left, Some(REVERIFY), minute * (minutes as u32), stop).await?;
         settle_told(work, run, spent, REVERIFY, VALIDATED_AFTER, cap, on_event)?;
         match check_after(tools, job, work, VALIDATED_AFTER, stop, false).await {
             Ok(()) => {}
@@ -162,7 +165,7 @@ pub(super) async fn hunt_again(
     if left > 0.0 {
         let again = format!("{prompt} {}", rehunt_note(&ids));
         on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
-        let run = run_agent(tools, work, job, &again, left, Some(REHUNT), minute * (minutes as u32), stop).await?;
+        let run = run_agent(tools, work, job, tools_of("hunt"), &again, left, Some(REHUNT), minute * (minutes as u32), stop).await?;
         settle_told(work, run, spent, REHUNT, "hunt", cap, on_event)?;
         match check_after(tools, job, work, "hunt", stop, false).await {
             Ok(()) => {}

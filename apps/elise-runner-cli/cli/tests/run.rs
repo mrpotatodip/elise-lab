@@ -130,6 +130,70 @@ fn a_missing_claude_or_node_is_reported_as_a_failed_scan_naming_it() {
 }
 
 #[test]
+fn each_agent_run_of_a_scan_is_offered_only_the_tools_its_phase_needs_and_no_connected_apps() {
+    const ALONE: &str = "Read,Glob,Grep,Skill,Write,Edit";
+    const WITH_SUB_AGENTS: &str = "Read,Glob,Grep,Skill,Write,Edit,Agent";
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    let stubs = runner.stub_tools(&["claude", "node"]);
+    engine.queue_job(job("scan_t1", PLAIN));
+
+    let output = runner.run(&["run", "--once"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let runs = stubs.agent_runs();
+    let offered: Vec<(&str, Option<&str>)> =
+        runs.iter().map(|run| (run.prompt.split_whitespace().next().unwrap(), run.value_of("--tools"))).collect();
+    assert_eq!(
+        offered,
+        [
+            ("phase=recon", Some(ALONE)),
+            ("phase=hunt", Some(WITH_SUB_AGENTS)),
+            ("phase=check", Some(WITH_SUB_AGENTS)),
+            ("phase=report", Some(ALONE)),
+        ]
+    );
+    for run in &runs {
+        assert_eq!(run.value_of("--setting-sources"), Some("project"), "{:?}", run.args);
+        assert_eq!(run.value_of("--permission-mode"), Some("acceptEdits"), "{:?}", run.args);
+        assert!(run.has("--strict-mcp-config") && run.has("--no-chrome"), "{:?}", run.args);
+        assert_eq!(run.claude_ai_connectors, "false");
+        for widening in ["--allowedTools", "--allowed-tools", "--mcp-config", "--add-dir", "--dangerously-skip-permissions", "--bare"] {
+            assert!(!run.has(widening), "{widening}: {:?}", run.args);
+        }
+    }
+}
+
+#[test]
+fn a_claude_code_that_cannot_hold_the_limits_fails_the_scan_before_any_agent_run_and_says_how_to_update() {
+    for (lacks, version) in [
+        ("--tools", "2.1.330"),
+        ("--strict-mcp-config", "2.1.330"),
+        ("--setting-sources", "2.1.330"),
+        ("--permission-mode", "2.1.330"),
+        ("--no-chrome", "2.1.330"),
+        ("2.1.295", "2.1.294"),
+    ] {
+        let engine = Engine::start();
+        let mut runner = paired(&engine);
+        let stubs = runner.stub_tools(&["claude", "node"]);
+        stubs.claude_lacks(lacks);
+        stubs.claude_version(version);
+        engine.queue_job(job("scan_t2", PLAIN));
+
+        let output = runner.run(&["run", "--once"], "");
+
+        assert_eq!(output.code, 1, "{lacks}: {}{}", output.stdout, output.stderr);
+        let (_, result) = &engine.results()[0];
+        assert_eq!(result["state"], "failed", "{lacks}: {result}");
+        let said = result["error"].as_str().unwrap();
+        assert!(said.contains("too old") && said.contains(lacks) && said.contains("claude update"), "{lacks}: {said}");
+        assert!(stubs.agent_runs().is_empty(), "{lacks}");
+        assert!(!stubs.git_calls().contains("clone"), "{lacks}: {}", stubs.git_calls());
+    }
+}
+
+#[test]
 fn a_token_elise_rejects_on_claim_is_forgotten_and_the_program_exits_with_code_4() {
     let args_and_scans_run_before_the_rejection: [(&[&str], usize); 2] = [(&["run", "--once"], 0), (&["run"], 1)];
     for (args, scans) in args_and_scans_run_before_the_rejection {

@@ -1512,6 +1512,23 @@ impl Browser {
     }
 }
 
+pub struct AgentRunGiven {
+    pub args: Vec<String>,
+    pub claude_ai_connectors: String,
+    pub prompt: String,
+}
+
+impl AgentRunGiven {
+    pub fn value_of(&self, option: &str) -> Option<&str> {
+        let at = self.args.iter().position(|arg| arg == option)?;
+        self.args.get(at + 1).map(String::as_str)
+    }
+
+    pub fn has(&self, option: &str) -> bool {
+        self.args.iter().any(|arg| arg == option)
+    }
+}
+
 pub struct Stubs {
     pub record: PathBuf,
     pub tmp: PathBuf,
@@ -1525,6 +1542,28 @@ impl Stubs {
 
     pub fn sign_claude_out(&self) {
         std::fs::write(self.record.join("claude-signed-out"), "").unwrap();
+    }
+
+    pub fn claude_lacks(&self, option: &str) {
+        std::fs::write(self.record.join("claude-lacks"), option).unwrap();
+    }
+
+    pub fn claude_version(&self, version: &str) {
+        std::fs::write(self.record.join("claude-version"), version).unwrap();
+    }
+
+    pub fn agent_runs(&self) -> Vec<AgentRunGiven> {
+        let text = std::fs::read_to_string(self.record.join("claude-runs.jsonl")).unwrap_or_default();
+        text.lines()
+            .map(|line| {
+                let run: serde_json::Value = serde_json::from_str(line).expect("a recorded run is JSON");
+                AgentRunGiven {
+                    args: run["args"].as_array().unwrap().iter().map(|arg| arg.as_str().unwrap().to_string()).collect(),
+                    claude_ai_connectors: run["claudeAiConnectors"].as_str().unwrap().to_string(),
+                    prompt: run["prompt"].as_str().unwrap().to_string(),
+                }
+            })
+            .collect()
     }
 
     pub fn fail_branch_list(&self, stderr: &str) {

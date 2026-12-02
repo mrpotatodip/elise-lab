@@ -1,12 +1,13 @@
 use super::agent::{run_agent, AgentEnd, AGENT_TIMEOUT};
 use super::checks::{validate_full, CheckFailure};
+use super::claude_check::check_claude;
 use super::clone::{clone_repo, safe_ref};
 use super::control::{OnEvent, Stop, STOPPED};
 use super::details::write_scan_details;
 use super::files::{collect, Report};
 use super::fixes::fix_findings;
 use super::job::{safe_handover_name, Job, Source};
-use super::limits::{install_skill, strip_untrusted, write_agent_settings};
+use super::limits::{install_skill, strip_untrusted, write_agent_settings, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::phases::{run_phases, MINUTE};
 use super::resume::{execute_resume, Resume};
 use super::spend::{budget_for, cap_reached_message, timed_out_message};
@@ -37,6 +38,7 @@ pub(super) async fn execute(
     if !job.scan_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The scan id is not one this runner will use.".into());
     }
+    check_claude(tools, stop).await?;
     if job.resume {
         skill_dir_of(job)?;
         return execute_resume(tools, job, work, on_event, stop).await;
@@ -123,7 +125,8 @@ pub(super) async fn audit_prepared(
         return run_phases(tools, job, work, resume.as_ref(), minute, on_event, stop).await;
     }
 
-    let end = run_agent(tools, work, job, &job.prompt, budget_for(job), None, AGENT_TIMEOUT, stop).await?.end?;
+    let offered = if job.skill == "full" { SUB_AGENT_TOOLS } else { ONE_AGENT_TOOLS };
+    let end = run_agent(tools, work, job, offered, &job.prompt, budget_for(job), None, AGENT_TIMEOUT, stop).await?.end?;
     if let AgentEnd::TimedOut(minutes) = end {
         return Err(timed_out_message("The audit", minutes));
     }

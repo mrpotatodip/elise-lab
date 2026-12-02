@@ -4,21 +4,19 @@ use super::tools::Tools;
 use std::fs;
 use std::path::Path;
 
-// What the agent may do. The repository is untrusted, so this is the cloud's "no code
-// execution" rule as an allowlist. Bare `Read`, `Glob` and `Grep` are left out on purpose: a
-// bare rule allows them on any path, while without one they work only inside the work folder
-// and anything else is refused (nobody is there to approve it). A Bash entry cannot be limited
-// to a folder, so none may read a file, write a file or run another program: no cat, grep,
-// sed, awk, find, echo (redirects), git show (--output) or node. A full audit's validators run
-// in the app after the agent ends (`validate_full`). Writing files is allowed by the permission
-// mode below, only inside the work folder. Edit this line to change what a scan may do.
-pub(super) const ALLOWED_TOOLS: &str = "Bash(cd:*) Bash(pwd:*) Bash(mkdir:*) Bash(ls:*) Bash(git ls-files:*)";
+// What an Agent run is offered, a list for each kind of run: Claude Code gives it these built-in
+// tools and no other, so no shell and no web (the repository is untrusted). None is approved in
+// advance with `--allowedTools`: a bare `Read` rule allows any path, while without one reading and
+// searching work only inside the work folder and anything else is refused (nobody is there to
+// approve it). Writing is allowed by the permission mode, only inside the work folder.
+pub(super) const ONE_AGENT_TOOLS: &[&str] = &["Read", "Glob", "Grep", "Skill", "Write", "Edit"];
+pub(super) const SUB_AGENT_TOOLS: &[&str] = &["Read", "Glob", "Grep", "Skill", "Write", "Edit", "Agent"];
 
 // The only settings the agent reads. The person's own Claude Code settings would add their allow
-// rules to the list above (a `curl` they allow for daily work would let a repository's README
-// send a file out), so a scan loads the project source only: the file this app writes into the
-// work folder, with the audit skill beside it. The person's login is not a setting and stays.
-// Their user, local and plugin settings and `~/.claude/skills` are not loaded.
+// rules (one for daily work could let a repository's README reach outside the work folder), so a
+// scan loads the project source only: the file this app writes into the work folder, with the
+// audit skill beside it. The person's login is not a setting and stays. Their user, local and
+// plugin settings and `~/.claude/skills` are not loaded.
 // This file grants nothing; it only denies: programs that start others or use the network, git
 // commands that reach a remote, web fetches, the places credentials live, and edits to itself.
 pub(super) const AGENT_DENY_RULES: [&str; 34] = [
@@ -122,15 +120,19 @@ pub(super) fn write_agent_settings(work: &Path) -> Result<(), String> {
 // Everything the agent is started with, apart from the prompt's place and the environment.
 // `--setting-sources project` reads only the work folder's `.claude`. Never `user` or `local`
 // (the person's rules), never `--bare` (it also drops the person's login).
+// `--strict-mcp-config` with no `--mcp-config` and `--no-chrome` leave out the person's connected
+// apps. `offered` goes in as one value, and naming `Glob` and `Grep` there is what gives a run
+// search without a shell on macOS and Linux.
 // -----
-pub(super) fn agent_args(job: &Job, prompt: &str, budget_usd: f64) -> Vec<String> {
-    let mut args: Vec<String> =
-        ["--print", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project"]
-            .map(String::from)
-            .to_vec();
+pub(super) fn agent_args(job: &Job, offered: &[&str], prompt: &str, budget_usd: f64) -> Vec<String> {
+    let mut args: Vec<String> = ["--print", "--output-format", "stream-json", "--verbose", "--no-session-persistence"]
+        .into_iter()
+        .chain(["--setting-sources", "project", "--strict-mcp-config", "--no-chrome"])
+        .map(String::from)
+        .collect();
     args.extend(["--model".to_string(), job.model.clone(), "--effort".to_string(), job.effort.clone()]);
     args.extend(["--max-budget-usd".to_string(), budget_usd.to_string()]);
-    args.extend(["--permission-mode", "acceptEdits", "--allowedTools", ALLOWED_TOOLS, "--"].map(String::from));
-    args.push(prompt.to_string());
+    args.extend(["--permission-mode".to_string(), "acceptEdits".to_string()]);
+    args.extend(["--tools".to_string(), offered.join(","), "--".to_string(), prompt.to_string()]);
     args
 }

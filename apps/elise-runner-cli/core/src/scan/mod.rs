@@ -6,6 +6,7 @@ mod agent;
 mod agent_runs;
 mod audit;
 mod checks;
+mod claude_check;
 mod clone;
 mod control;
 mod details;

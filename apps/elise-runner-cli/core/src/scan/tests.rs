@@ -4,7 +4,9 @@ use super::checks::{clear_covered_in, node_arguments};
 use super::control::{Event, OnEvent, Stop};
 use super::files::Report;
 use super::job::{failed_report, tidy, Job, PhasePrompt, Source};
-use super::limits::{agent_args, agent_settings_json, strip_untrusted, write_agent_settings, AGENT_DENY_RULES, ALLOWED_TOOLS};
+use super::limits::{
+    agent_args, agent_settings_json, strip_untrusted, write_agent_settings, AGENT_DENY_RULES, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS,
+};
 use super::phases::{MINUTE, PHASES, REPAIR_MINUTES};
 use super::reruns::repair_prompt;
 use super::resume::execute_resume;
@@ -29,15 +31,14 @@ fn a_check_on_windows_loads_the_input_shim_before_the_script_and_elsewhere_does_
     assert_eq!(elsewhere[0], skill.join("validate-coverage-ledger.cjs").into_os_string());
 }
 
-// A Bash entry that reads a file, writes one or starts another program would let a
-// repository's prompt injection reach outside the work folder.
+// A shell, or a tool that reaches the web, would let a repository's prompt injection reach
+// outside the work folder.
 #[test]
-fn allowlist_has_no_bash_that_reads_writes_or_runs_programs() {
-    for banned in ["cat", "head", "tail", "grep", "rg", "sed", "awk", "find", "echo", "node", "git show", "git log", "wc", "sort"] {
-        assert!(!ALLOWED_TOOLS.contains(&format!("Bash({banned}:")), "{banned} must not be allowed");
-    }
-    for bare in ["Read ", "Glob ", "Grep "] {
-        assert!(!format!("{ALLOWED_TOOLS} ").contains(bare), "{bare}must not be a bare rule");
+fn no_kind_of_run_is_offered_a_shell_or_the_web() {
+    for tool in ONE_AGENT_TOOLS.iter().chain(SUB_AGENT_TOOLS) {
+        for banned in ["Bash", "PowerShell", "Monitor", "NotebookEdit", "WebFetch", "WebSearch", "default"] {
+            assert!(!tool.contains(banned), "{tool} must not be offered");
+        }
     }
 }
 
@@ -146,7 +147,7 @@ fn a_program_the_system_calls_busy_is_started_again_and_any_other_error_is_not()
 #[test]
 fn the_agent_is_started_with_that_budget() {
     let job = full_job(Some(12.0), 50.0);
-    let args = agent_args(&job, &job.prompt, budget_for(&job));
+    let args = agent_args(&job, ONE_AGENT_TOOLS, &job.prompt, budget_for(&job));
     let at = args.iter().position(|a| a == "--max-budget-usd").expect("--max-budget-usd must be passed");
 
     assert_eq!(args[at + 1], "12");
@@ -174,12 +175,12 @@ fn the_cap_error_names_the_cap_and_says_nothing_was_written() {
     assert!(said.contains("cap was reached"), "{said}");
 }
 
-// The person's own settings would add their allow rules to ALLOWED_TOOLS. What the agent is
-// started with must load the project source only: never `user` or `local`, no `--settings`
-// file of theirs, and not `--bare`, which would also drop their login.
+// The person's own settings would add their allow rules. What the agent is started with must
+// load the project source only: never `user` or `local`, no `--settings` file of theirs, and
+// not `--bare`, which would also drop their login.
 #[test]
 fn agent_loads_only_the_project_settings_source() {
-    let args = agent_args(&test_job(), &test_job().prompt, 1.0);
+    let args = agent_args(&test_job(), ONE_AGENT_TOOLS, &test_job().prompt, 1.0);
     let at = args.iter().position(|a| a == "--setting-sources").expect("--setting-sources must be passed");
     assert_eq!(args[at + 1], "project");
     assert_eq!(args.iter().filter(|a| *a == "--setting-sources").count(), 1);
@@ -189,19 +190,18 @@ fn agent_loads_only_the_project_settings_source() {
 }
 
 #[test]
-fn agent_grant_is_the_allowed_tools_list_and_nothing_else() {
-    let args = agent_args(&test_job(), &test_job().prompt, 1.0);
-    let at = args.iter().position(|a| a == "--allowedTools").expect("--allowedTools must be passed");
-    assert_eq!(args[at + 1], ALLOWED_TOOLS);
-    assert_eq!(args.iter().filter(|a| *a == "--allowedTools" || *a == "--allowed-tools").count(), 1);
+fn a_run_is_offered_its_own_list_and_nothing_is_approved_in_advance() {
+    let args = agent_args(&test_job(), &["Read", "Grep"], &test_job().prompt, 1.0);
+    let at = args.iter().position(|a| a == "--tools").expect("--tools must be passed");
+    assert_eq!(args[at + 1], "Read,Grep");
+    assert!(!args.iter().any(|a| a == "--allowedTools" || a == "--allowed-tools"));
     let mode = args.iter().position(|a| a == "--permission-mode").expect("--permission-mode must be passed");
     assert_eq!(args[mode + 1], "acceptEdits");
     // The prompt comes last, after `--`, so a prompt that starts with a dash is not a flag.
     assert_eq!(&args[args.len() - 2..], ["--".to_string(), test_job().prompt]);
 }
 
-// The settings file only denies. A grant in it would be a second list to keep in step with
-// ALLOWED_TOOLS, and it must stop a rule the person has on `curl` from mattering.
+// The settings file only denies, and it must stop a rule the person has on `curl` from mattering.
 #[test]
 fn agent_settings_deny_the_network_and_grant_nothing() {
     let json = agent_settings_json();
@@ -222,9 +222,9 @@ fn agent_settings_deny_the_network_and_grant_nothing() {
     for rule in AGENT_DENY_RULES {
         assert!(!rule.contains('"') && !rule.contains('\\'), "{rule} would break the JSON");
     }
-    // Nothing the agent is allowed may also be denied: a deny wins and the scan would fail.
-    for allowed in ALLOWED_TOOLS.split(' ') {
-        assert!(!AGENT_DENY_RULES.contains(&allowed), "{allowed} is both allowed and denied");
+    // Nothing a run is offered may also be denied: a deny wins and the scan would fail.
+    for offered in ONE_AGENT_TOOLS.iter().chain(SUB_AGENT_TOOLS) {
+        assert!(!AGENT_DENY_RULES.contains(offered), "{offered} is both offered and denied");
     }
 }
 
@@ -403,6 +403,13 @@ fn scan_told(stage: &Stage, job: &Job, minute: Duration, on_event: OnEvent<'_>) 
         Ok(report) => report,
         Err(error) => failed_report(&stage.work, error),
     }
+}
+
+const ALONE: &str = "Read,Glob,Grep,Skill,Write,Edit";
+const WITH_SUB_AGENTS: &str = "Read,Glob,Grep,Skill,Write,Edit,Agent";
+
+fn offered_to(args: &str) -> String {
+    args.split_once("--tools ").and_then(|(_, rest)| rest.split_whitespace().next()).unwrap_or_default().to_string()
 }
 
 fn lines_of(path: PathBuf) -> Vec<String> {
@@ -991,10 +998,8 @@ fn a_repair_run_fixes_what_the_validator_named_and_its_usage_is_summed_in() {
     assert!(calls[4].starts_with("3|phase=report"), "{}", calls[4]);
     assert!(stage.work.join("agent-repair.log").is_file());
     assert_eq!(lines_of(stage.work.join("validated.txt")).len(), 3, "the first validator failed, then both passed");
-    for run in lines_of(stage.work.join("args.txt")) {
-        assert!(run.contains(&format!("--allowedTools {ALLOWED_TOOLS} --")) && run.contains("--permission-mode acceptEdits"), "{run}");
-        assert!(!run.contains("dangerously") && !run.contains("--bare"), "{run}");
-    }
+    let offered: Vec<String> = lines_of(stage.work.join("args.txt")).iter().map(|run| offered_to(run)).collect();
+    assert_eq!(offered, [ALONE, WITH_SUB_AGENTS, WITH_SUB_AGENTS, ALONE, ALONE], "the repair run works alone");
     let sum = last_json(report.agent_log.as_deref().unwrap());
     assert_eq!(sum["total_cost_usd"], 10.0);
     assert_eq!(sum["num_turns"], 15);
@@ -1137,6 +1142,7 @@ fn a_job_with_only_the_single_prompt_runs_once() {
 
     assert_eq!(report.state, "succeeded", "{:?}", report.error);
     assert_eq!(lines_of(stage.work.join("calls.txt")), ["12|phase=all cost=2"]);
+    assert_eq!(offered_to(&lines_of(stage.work.join("args.txt"))[0]), WITH_SUB_AGENTS);
     assert_eq!(
         lines_of(stage.work.join("validated.txt")),
         ["validate-findings.cjs findings.json | report-present", "validate-coverage-ledger.cjs coverage-ledger.json | report-present"]
@@ -1145,22 +1151,13 @@ fn a_job_with_only_the_single_prompt_runs_once() {
     let _ = fs::remove_dir_all(&stage.root);
 }
 
-// The permission model is the one a single run has: deny rules, allowlist and accept-edits mode.
 #[cfg(unix)]
 #[test]
-fn every_phase_runs_under_the_runners_own_permissions() {
+fn a_scan_leaves_the_deny_rules_in_the_work_folder_for_its_runs() {
     let stage = stage("permissions");
 
     scan(&stage, &plain_job());
 
-    let runs = lines_of(stage.work.join("args.txt"));
-    assert_eq!(runs.len(), 4);
-    for run in runs {
-        assert!(run.contains(&format!("--allowedTools {ALLOWED_TOOLS} --")), "{run}");
-        assert!(run.contains("--permission-mode acceptEdits"), "{run}");
-        assert!(run.contains("--setting-sources project"), "{run}");
-        assert!(!run.contains("dangerously") && !run.contains("--bare"), "{run}");
-    }
     assert_eq!(fs::read_to_string(stage.work.join(".claude/settings.json")).unwrap(), agent_settings_json());
     let _ = fs::remove_dir_all(&stage.root);
 }
