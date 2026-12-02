@@ -1,4 +1,4 @@
-use elise_runner_core::ledger::{example_update, read_ledger, split_updates};
+use elise_runner_core::ledger::{apply_check_updates, example_update, read_ledger, split_updates};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -186,4 +186,76 @@ fn the_example_unit_in_the_hunter_prompt_is_one_the_reader_accepts() {
     let (good, refused) = split_updates(&example.to_string()).unwrap();
 
     assert_eq!((good.len(), refused.len()), (1, 0));
+}
+
+fn hunted_candidate() -> Vec<Value> {
+    let hunter = merged(check(), json!({"agent_id":"hunter-1"}));
+    vec![
+        json!({"coverage_id":"unit-a","wave":1,"status":"candidate","agent_id":"hunter-1","reviewed_paths":["src/upload.ts"],"local_checks":[hunter],"result_fingerprints":["fp-1"],"unresolved":[]}),
+    ]
+}
+
+fn verifier_check() -> Value {
+    merged(check(), json!({"agent_id":"verifier-1","reviewed_paths":["src/other.ts"]}))
+}
+
+#[test]
+fn a_verifiers_check_is_added_and_the_hunter_stays_the_owner() {
+    let mut ledger = hunted_candidate();
+    let update = json!({"coverage_id":"unit-a","status":"covered","local_checks":[verifier_check()],"result_fingerprints":[]});
+
+    let done = apply_check_updates(&mut ledger, vec![update]);
+
+    assert_eq!((done.applied, done.refused.len()), (1, 0));
+    assert_eq!(ledger[0]["agent_id"], "hunter-1");
+    assert_eq!(ledger[0]["local_checks"].as_array().unwrap().len(), 2);
+    assert_eq!(ledger[0]["reviewed_paths"], json!(["src/upload.ts", "src/other.ts"]));
+    assert_eq!(ledger[0]["status"], "covered");
+}
+
+#[test]
+fn a_hunter_check_listed_again_is_not_added_twice() {
+    let mut ledger = hunted_candidate();
+    let again = ledger[0]["local_checks"][0].clone();
+    let update = json!({"coverage_id":"unit-a","local_checks":[again, verifier_check()]});
+
+    apply_check_updates(&mut ledger, vec![update]);
+
+    assert_eq!(ledger[0]["local_checks"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_check_update_that_changes_the_owner_or_the_wave_is_refused_with_the_unit_named() {
+    for (field, value) in [("agent_id", json!("verifier-1")), ("wave", json!(2))] {
+        let mut ledger = hunted_candidate();
+        let before = ledger.clone();
+        let mut update = json!({"coverage_id":"unit-a","status":"covered","local_checks":[verifier_check()]});
+        update[field] = value;
+
+        let done = apply_check_updates(&mut ledger, vec![update]);
+
+        assert_eq!(done.applied, 0, "{field}");
+        assert_eq!(done.refused[0].0.as_deref(), Some("unit-a"), "{field}");
+        assert!(done.refused[0].1.contains(field), "{field}: {}", done.refused[0].1);
+        assert_eq!(ledger, before, "{field}: a refused update changes nothing");
+    }
+}
+
+#[test]
+fn a_check_update_that_repeats_the_owner_and_wave_unchanged_is_applied() {
+    let mut ledger = hunted_candidate();
+    let update = json!({"coverage_id":"unit-a","agent_id":"hunter-1","wave":1,"local_checks":[verifier_check()]});
+
+    let done = apply_check_updates(&mut ledger, vec![update]);
+
+    assert_eq!((done.applied, done.refused.len()), (1, 0));
+}
+
+#[test]
+fn an_update_for_a_unit_not_in_the_ledger_is_left_for_the_merge_script() {
+    let mut ledger = hunted_candidate();
+
+    let done = apply_check_updates(&mut ledger, vec![json!({"coverage_id":"unit-new"})]);
+
+    assert_eq!((done.applied, done.left.len()), (0, 1));
 }
