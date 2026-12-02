@@ -1,0 +1,163 @@
+use elise_runner_core::ledger::{example_update, read_ledger, split_updates};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const LIST: &str = r#"{"entries":[{"surface":"src/upload.ts#POST /upload","boundary":"src/upload.ts#checkType","subsystem":"packages/api","paths":["src/upload.ts"],"classes":["Resource and file handling"]}]}"#;
+
+#[derive(Debug, PartialEq)]
+enum Expect {
+    Valid,
+    ValidOnceFingerprintsAreCleared,
+    Invalid,
+}
+
+fn skill() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")
+}
+
+fn node(script: &str, args: &[&Path]) -> bool {
+    Command::new("node").arg(skill().join(script)).args(args).output().expect("node must be installed").status.success()
+}
+
+fn built_ledger(dir: &Path) -> Value {
+    let list = dir.join("list.json");
+    let ledger = dir.join("built.json");
+    std::fs::write(&list, LIST).unwrap();
+    assert!(Command::new("node")
+        .arg(skill().join("build-coverage-ledger.cjs"))
+        .args(["build"])
+        .arg(&list)
+        .arg(&ledger)
+        .arg("standard")
+        .output()
+        .unwrap()
+        .status
+        .success());
+    serde_json::from_str(&std::fs::read_to_string(ledger).unwrap()).unwrap()
+}
+
+fn check() -> Value {
+    json!({"agent_id":"hunter-1","reviewed_paths":["src/upload.ts"],"invariant":"only images are stored","method":"source","result":"the type is checked","artifact":null})
+}
+
+fn unit_with(base: &Value, changes: Value) -> Value {
+    let mut ledger = base.clone();
+    let unit = ledger[0].as_object_mut().unwrap();
+    for (key, value) in changes.as_object().unwrap() {
+        unit.insert(key.clone(), value.clone());
+    }
+    ledger
+}
+
+fn finished(status: &str) -> Value {
+    json!({"status":status,"agent_id":"hunter-1","reviewed_paths":["src/upload.ts"],"local_checks":[check()]})
+}
+
+fn merged(mut base: Value, extra: Value) -> Value {
+    let map = base.as_object_mut().unwrap();
+    for (key, value) in extra.as_object().unwrap() {
+        map.insert(key.clone(), value.clone());
+    }
+    base
+}
+
+#[test]
+fn the_typed_reader_and_the_skills_validator_agree_on_every_ledger_in_the_set() {
+    let dir = std::env::temp_dir().join(format!("eliselab-ledger-parity-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let base = built_ledger(&dir);
+    let covered = finished("covered");
+    let candidate = merged(finished("candidate"), json!({"result_fingerprints":["fp-1"]}));
+    let cases: Vec<(&str, Value, Expect)> = vec![
+        ("a planned unit as built", base.clone(), Expect::Valid),
+        ("a covered unit", unit_with(&base, covered.clone()), Expect::Valid),
+        ("a candidate with a fingerprint", unit_with(&base, candidate.clone()), Expect::Valid),
+        (
+            "thirteen covered units that kept their fingerprints (the Scan that failed on the ledger), cut down to one",
+            unit_with(&base, merged(covered.clone(), json!({"result_fingerprints":["fp-1"]}))),
+            Expect::ValidOnceFingerprintsAreCleared,
+        ),
+        (
+            "checks written as plain sentences (the Scan that failed in the hunt), cut down to one",
+            unit_with(&base, merged(covered.clone(), json!({"local_checks":["checked that only images are stored"]}))),
+            Expect::Invalid,
+        ),
+        ("a candidate with no fingerprint", unit_with(&base, finished("candidate")), Expect::Invalid),
+        ("a covered unit with no owner", unit_with(&base, merged(covered.clone(), json!({"agent_id":null}))), Expect::Invalid),
+        ("a planned unit with an owner", unit_with(&base, json!({"agent_id":"hunter-1"})), Expect::Invalid),
+        ("an in_progress unit with checks", unit_with(&base, finished("in_progress")), Expect::Invalid),
+        ("a deferred unit with no reason", unit_with(&base, json!({"status":"deferred"})), Expect::Invalid),
+        ("a blocked unit with no blocker", unit_with(&base, finished("blocked")), Expect::Invalid),
+        (
+            "a covered unit with something unresolved",
+            unit_with(&base, merged(covered.clone(), json!({"unresolved":["x"]}))),
+            Expect::Invalid,
+        ),
+        (
+            "a local check with no artifact",
+            unit_with(&base, merged(covered.clone(), json!({"local_checks":[merged(check(), json!({"method":"local"}))]}))),
+            Expect::Invalid,
+        ),
+        (
+            "a check with an unsafe agent id",
+            unit_with(&base, merged(covered.clone(), json!({"local_checks":[merged(check(), json!({"agent_id":"Hunter 1"}))]}))),
+            Expect::Invalid,
+        ),
+    ];
+
+    for (name, ledger, expect) in cases {
+        let text = ledger.to_string();
+        let original = dir.join("original.json");
+        std::fs::write(&original, &text).unwrap();
+        let validator_accepts_original = node("validate-coverage-ledger.cjs", &[&original]);
+        match (read_ledger(&text), &expect) {
+            (Ok(units), Expect::Valid) => {
+                assert!(units.iter().all(|unit| !unit.cleared_fingerprints), "{name}");
+                assert!(validator_accepts_original, "{name}: the reader accepts it and the validator does not");
+            }
+            (Ok(units), Expect::ValidOnceFingerprintsAreCleared) => {
+                assert!(units.iter().any(|unit| unit.cleared_fingerprints), "{name}");
+                assert!(!validator_accepts_original, "{name}: the validator should refuse the fingerprints");
+                let cleared = dir.join("cleared.json");
+                std::fs::write(&cleared, Value::Array(units.iter().map(|unit| unit.to_value()).collect()).to_string()).unwrap();
+                assert!(node("validate-coverage-ledger.cjs", &[&cleared]), "{name}: the cleared ledger must pass the validator");
+            }
+            (Err(_), Expect::Invalid) => assert!(!validator_accepts_original, "{name}: the reader refuses it and the validator does not"),
+            (read, expect) => panic!("{name}: expected {expect:?}, the reader said {:?}", read.map(|units| units.len())),
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_plain_text_check_in_a_hunters_update_is_refused_with_the_unit_named() {
+    let update = json!([{"coverage_id":"unit-a","status":"covered","agent_id":"hunter-1","local_checks":["looked at it"]},
+        {"coverage_id":"unit-b","status":"covered","agent_id":"hunter-1","reviewed_paths":["src/a.ts"],"local_checks":[check()]}]);
+
+    let (good, refused) = split_updates(&update.to_string()).unwrap();
+
+    assert_eq!(good.len(), 1);
+    assert_eq!(refused.len(), 1);
+    assert_eq!(refused[0].0.as_deref(), Some("unit-a"));
+    assert!(refused[0].1.contains("local_checks[0]"), "{}", refused[0].1);
+}
+
+#[test]
+fn an_unknown_field_in_an_update_is_refused() {
+    let update = json!([{"coverage_id":"unit-a","notes":"x"}]);
+
+    let (good, refused) = split_updates(&update.to_string()).unwrap();
+
+    assert!(good.is_empty());
+    assert!(refused[0].1.contains("notes"));
+}
+
+#[test]
+fn the_example_unit_in_the_hunter_prompt_is_one_the_reader_accepts() {
+    let example: Value = serde_json::from_str(&example_update()).unwrap();
+
+    let (good, refused) = split_updates(&example.to_string()).unwrap();
+
+    assert_eq!((good.len(), refused.len()), (1, 0));
+}

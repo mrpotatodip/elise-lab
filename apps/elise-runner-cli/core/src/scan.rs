@@ -38,6 +38,7 @@ const REPAIR: &str = "repair";
 const REPAIR_MINUTES: u64 = 5;
 const REHUNT: &str = "hunt-again";
 const REJECTED_UPDATES: &str = "ledger-updates.rejected.json";
+const REFUSED_UPDATES: &str = "ledger-updates.refused.json";
 const DEFERRED_REASON: &str =
     "The hunter's result for this unit was not in a shape the ledger accepts, and the second hunt run did not fix it or had no money left.";
 const TIMED_OUT: &str = "timed out";
@@ -712,6 +713,9 @@ async fn run_each_phase(
             return Err(Halt::Limit { limit: Limit::Budget { cap }, phase: phase.to_string(), message: phase_cap_message(phase, cap) });
         }
         let mut prompt = prompt.prompt.clone();
+        if phase == "hunt" || phase == VALIDATED_AFTER {
+            prompt.push_str(&crate::ledger::update_shape_note());
+        }
         if std::mem::take(&mut restarting) {
             prompt = restart_prompt(tools, work, phase, prompt, stop).await?;
             match phase {
@@ -730,6 +734,8 @@ async fn run_each_phase(
         }
         if phase == "hunt" {
             hunt_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+        } else {
+            take_rejected(work);
         }
         done.push(phase.to_string());
         write_checkpoint(work, job, &done, spent.used());
@@ -1057,6 +1063,7 @@ async fn apply_phase_files(tools: &Tools, job: &Job, work: &Path, phase: &str, s
         })
         .await?;
     } else if phase == "hunt" || phase == VALIDATED_AFTER {
+        refuse_bad_updates(work);
         let applied = format!("ledger-updates-{phase}.applied.json");
         changed = apply_ledger_file(tools, work, stop, "ledger-updates.json", &applied, "build-coverage-ledger.cjs", |updates| {
             vec![PathBuf::from("merge"), ledger.clone(), updates.to_path_buf()]
@@ -1232,10 +1239,27 @@ fn clear_covered_fingerprints(path: &Path) {
 }
 
 fn take_rejected(work: &Path) -> Vec<String> {
-    let file = work.join("out").join(REJECTED_UPDATES);
-    let ids = fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
-    let _ = fs::remove_file(file);
+    let mut ids: Vec<String> = Vec::new();
+    for name in [REJECTED_UPDATES, REFUSED_UPDATES] {
+        let file = work.join("out").join(name);
+        let more: Vec<String> = fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        ids.extend(more.into_iter().filter(|id| !ids.contains(id)).collect::<Vec<_>>());
+        let _ = fs::remove_file(file);
+    }
     ids
+}
+
+fn refuse_bad_updates(work: &Path) {
+    let file = work.join("out").join("ledger-updates.json");
+    let Some((good, refused)) = fs::read_to_string(&file).ok().and_then(|text| crate::ledger::split_updates(&text)) else {
+        return;
+    };
+    if refused.is_empty() {
+        return;
+    }
+    let ids: Vec<String> = refused.into_iter().filter_map(|(id, _)| id).collect();
+    let _ = fs::write(work.join("out").join(REFUSED_UPDATES), serde_json::json!(ids).to_string());
+    let _ = fs::write(&file, serde_json::json!(good).to_string());
 }
 
 fn rehunt_note(ids: &[String]) -> String {
@@ -1279,7 +1303,7 @@ async fn hunt_again(
     let cap = budget_for(job);
     let left = money(cap - spent.used());
     if left > 0.0 {
-        let again = format!("{prompt}\n\n{}", rehunt_note(&ids));
+        let again = format!("{prompt} {}", rehunt_note(&ids));
         on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
         let run = run_agent(tools, work, job, &again, left, Some(REHUNT), minute * (minutes as u32), stop).await?;
         settle_told(run, spent, REHUNT, cap, on_event)?;
@@ -2455,7 +2479,8 @@ for a in "$@"; do
   if [ "$prev" = "--max-budget-usd" ]; then budget="$a"; fi
   prev="$a"
 done
-printf '%s|%s\n' "$budget" "$prompt" >> calls.txt
+printf '%s|%s\n' "$budget" "$prompt" >> raw-calls.txt
+printf '%s|%s\n' "$budget" "$prompt" | sed 's/ A unit in ledger-updates.json looks like this: .* a candidate unit lists at least one\.//' >> calls.txt
 printf '%s\n' "$*" >> args.txt
 case "$prompt" in
   *"Fix only"*)
@@ -3589,6 +3614,19 @@ esac
 
         let sum = last_json(report.agent_log.as_deref().unwrap());
         assert_eq!(sum["total_cost_usd"], 4.0);
+        let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_hunt_and_check_prompts_show_the_shape_of_a_valid_unit_and_the_others_do_not() {
+        let stage = stage("shape");
+
+        scan(&stage, &plain_job());
+
+        let raw = fs::read_to_string(stage.work.join("raw-calls.txt")).unwrap();
+        let shown: Vec<bool> = raw.lines().map(|line| line.contains("A unit in ledger-updates.json looks like this")).collect();
+        assert_eq!(shown, [false, true, true, false], "{raw}");
         let _ = fs::remove_dir_all(&stage.root);
     }
 
