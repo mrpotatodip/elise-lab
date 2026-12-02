@@ -1,0 +1,26 @@
+// Running a scan on this computer. A loop asks Elise for work every few seconds. When a
+// scan was started on this runner, it clones the repository, runs `claude` with the
+// person's own login (their Claude subscription), and sends back what the agent wrote.
+
+mod agent;
+mod audit;
+mod checks;
+mod clone;
+mod control;
+mod files;
+mod job;
+mod limits;
+mod partial;
+mod phases;
+mod reruns;
+mod resume;
+mod spend;
+#[cfg(test)]
+mod tests;
+mod tools;
+
+pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
+pub use job::{claim, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
+pub use phases::run_label;
+pub use resume::{check_kept, kept_folders, refused, KeptFolder};
+pub use tools::Tools;
