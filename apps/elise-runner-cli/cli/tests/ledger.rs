@@ -305,6 +305,57 @@ fn a_verifier_that_writes_itself_as_owner_is_refused_and_the_unit_is_left_as_the
 }
 
 #[test]
+fn a_refused_verifier_update_gets_one_more_check_run_and_the_second_one_is_applied() {
+    let (engine, _runner, stubs) = run_with_hunt_and_check("scan_z", "update=candidate", "verify=overwrite-then-ok");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(stubs.reverify_prompt().contains("upload.ts"), "the second run names the unit");
+    let unit = upload_unit(result);
+    assert_eq!(unit["agent_id"], "hunter-1");
+    assert_eq!(unit["status"], "covered");
+    assert_eq!(unit["local_checks"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_unit_still_without_an_independent_check_after_the_second_run_stays_a_candidate() {
+    let (engine, _runner, stubs) = run_with_hunt_and_check("scan_u", "update=candidate", "verify=overwrite");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(!stubs.reverify_prompt().is_empty(), "the second run happened");
+    assert_eq!(upload_unit(result)["status"], "candidate");
+}
+
+#[test]
+fn with_no_money_left_a_candidate_without_an_independent_check_is_deferred_with_a_reason() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    let stubs = runner.stub_tools(&["claude", "real-node"]);
+    let mut job: serde_json::Value = serde_json::from_str(&job_with_profile(
+        "scan_t2",
+        "standard",
+        [
+            "phase=recon list=ok cost=1",
+            "phase=hunt update=candidate cost=1",
+            "phase=check real=1 verify=overwrite cost=1",
+            "phase=report cost=1",
+        ],
+    ))
+    .unwrap();
+    job["profileCapUsd"] = 3.into();
+    engine.queue_job(job.to_string());
+
+    runner.run(&["run", "--once"], "");
+
+    assert!(stubs.reverify_prompt().is_empty(), "no second run without money");
+    let (_, result) = &engine.results()[0];
+    let unit = upload_unit(result);
+    assert_eq!(unit["status"], "deferred", "{result}");
+    assert!(unit["unresolved"][0].as_str().unwrap().contains("no money was left"));
+}
+
+#[test]
 fn a_unit_whose_checks_are_plain_sentences_is_hunted_again_and_a_good_unit_is_kept() {
     let (engine, _runner, stubs) = run_with_hunt("scan_s", "update=stringchecks-fixed");
 

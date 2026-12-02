@@ -445,5 +445,37 @@ pub fn example_update() -> String {
 }
 
 pub fn update_shape_note() -> String {
-    format!(" A unit in ledger-updates.json looks like this: {}. Every entry of local_checks is an object like the one shown, never a sentence. A covered unit has an empty result_fingerprints; a candidate unit lists at least one.", example_update())
+    format!(" A unit in ledger-updates.json looks like this: {}. Every entry of local_checks is an object like the one shown, never a sentence. A verifier adds its own check and never writes agent_id or wave: the owner stays the hunter. A covered unit has an empty result_fingerprints; a candidate unit lists at least one.", example_update())
+}
+
+pub fn verify_note(ids: &[String]) -> String {
+    format!("This is a second run of the check, for these units only: {}. Each is a candidate with no check by an agent other than its owner, or its last update was refused. Verify only these units, each with a separate sub-agent. In ledger-updates.json write only them, and give each an entry whose local_checks holds only the verifier's own check as an object, never agent_id or wave: the owner stays the hunter.", ids.join(", "))
+}
+
+pub fn candidates_without_independent_check(ledger: &[Value]) -> Vec<String> {
+    ledger
+        .iter()
+        .filter(|unit| unit["status"] == "candidate")
+        .filter(|unit| {
+            unit["local_checks"].as_array().is_none_or(|checks| checks.iter().all(|check| check["agent_id"] == unit["agent_id"]))
+        })
+        .filter_map(|unit| unit["coverage_id"].as_str().map(str::to_string))
+        .collect()
+}
+
+pub fn defer_candidates(ledger: &mut [Value], ids: &[String], reason: &str) -> usize {
+    let mut deferred = 0;
+    for unit in ledger {
+        let listed = unit["coverage_id"].as_str().is_some_and(|id| ids.iter().any(|listed| listed == id));
+        if listed && unit["status"] == "candidate" {
+            unit["status"] = json!("deferred");
+            unit["agent_id"] = Value::Null;
+            unit["reviewed_paths"] = json!([]);
+            unit["local_checks"] = json!([]);
+            unit["result_fingerprints"] = json!([]);
+            unit["unresolved"] = json!([reason]);
+            deferred += 1;
+        }
+    }
+    deferred
 }

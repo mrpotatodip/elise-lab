@@ -37,6 +37,8 @@ const VALIDATED_AFTER: &str = "check";
 const REPAIR: &str = "repair";
 const REPAIR_MINUTES: u64 = 5;
 const REHUNT: &str = "hunt-again";
+const REVERIFY: &str = "check-again";
+const UNVERIFIED_REASON: &str = "No agent other than the unit's owner checked this candidate, and no money was left to check it again.";
 const REJECTED_UPDATES: &str = "ledger-updates.rejected.json";
 const REFUSED_UPDATES: &str = "ledger-updates.refused.json";
 const DEFERRED_REASON: &str =
@@ -734,6 +736,8 @@ async fn run_each_phase(
         }
         if phase == "hunt" {
             hunt_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+        } else if phase == VALIDATED_AFTER {
+            verify_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
         } else {
             take_rejected(work);
         }
@@ -1304,6 +1308,64 @@ fn apply_check_updates_typed(work: &Path) -> bool {
     done.applied > 0
 }
 
+fn ledger_values(work: &Path) -> Vec<serde_json::Value> {
+    fs::read_to_string(work.join("out").join("coverage-ledger.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn verify_again(
+    tools: &Tools,
+    job: &Job,
+    work: &Path,
+    spent: &mut Spent,
+    minute: Duration,
+    minutes: u64,
+    prompt: &str,
+    on_event: OnEvent<'_>,
+    stop: &Stop,
+) -> Result<(), Halt> {
+    let mut ids = take_rejected(work);
+    let lacking = crate::ledger::candidates_without_independent_check(&ledger_values(work));
+    for id in &lacking {
+        if !ids.contains(id) {
+            ids.push(id.clone());
+        }
+    }
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let cap = budget_for(job);
+    let left = money(cap - spent.used());
+    if left > 0.0 {
+        let again = format!("{prompt} {}", crate::ledger::verify_note(&ids));
+        on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
+        let run = run_agent(tools, work, job, &again, left, Some(REVERIFY), minute * (minutes as u32), stop).await?;
+        settle_told(run, spent, REVERIFY, cap, on_event)?;
+        match check_after(tools, job, work, VALIDATED_AFTER, stop, false).await {
+            Ok(()) => {}
+            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, VALIDATED_AFTER, &error, on_event, stop).await?,
+            Err(CheckFailure::Environment(error)) => return Err(error.into()),
+        }
+        take_rejected(work);
+        return Ok(());
+    }
+    let mut ledger = ledger_values(work);
+    if crate::ledger::defer_candidates(&mut ledger, &lacking, UNVERIFIED_REASON) == 0 {
+        return Ok(());
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+        let _ = fs::write(work.join("out").join("coverage-ledger.json"), format!("{text}\n"));
+    }
+    let path = work.join("out").join("coverage-ledger.json");
+    let failed = "coverage-ledger.json did not pass the audit skill's own check (validate-coverage-ledger.cjs) after units were deferred";
+    run_skill_script(tools, work, stop, "validate-coverage-ledger.cjs", std::slice::from_ref(&path), "coverage-ledger.json", failed)
+        .await
+        .map_err(|failure| Halt::from(failure.message()))
+}
+
 fn rehunt_note(ids: &[String]) -> String {
     format!("This is a second run of the hunt, for these units only: {}. The first run's results for them could not be merged into the ledger, because their local_checks were not objects. Hunt only these units. In ledger-updates.json write only them, and write each entry of local_checks as an object with agent_id, reviewed_paths (an array of repo paths) and method (\"source\" or \"local\"), as the skill describes.", ids.join(", "))
 }
@@ -1368,6 +1430,8 @@ async fn hunt_again(
 pub fn run_label(phase: &str) -> String {
     if phase == REHUNT {
         "the second hunt run".to_string()
+    } else if phase == REVERIFY {
+        "the second check run".to_string()
     } else if phase == REPAIR {
         "the repair run".to_string()
     } else {
