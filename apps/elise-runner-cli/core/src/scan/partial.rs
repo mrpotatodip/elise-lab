@@ -1,6 +1,8 @@
 use super::checks::{apply_phase_files, run_skill_script, skill_script_said};
 use super::control::Stop;
+use super::details::write_scan_details;
 use super::files::{out_files, sent_report, Report};
+use super::fixes::fix_findings;
 use super::job::Job;
 use super::phases::{Limit, PHASES};
 use super::tools::Tools;
@@ -87,6 +89,8 @@ async fn units_to_put_back(tools: &Tools, work: &Path, stop: &Stop, before: &str
 pub(super) async fn partial_scan(tools: &Tools, job: &Job, work: &Path, limit: Limit, phase: &str, stop: &Stop) -> Option<Report> {
     let before = fs::read_to_string(work.join("out").join("coverage-ledger.json")).ok();
     let merge_refused = apply_phase_files(tools, job, work, phase, stop).await.is_err();
+    fix_findings(work);
+    write_scan_details(job, work);
     let mut files = out_files(work).ok()?;
     let mut not_kept = 0;
     if !file_passes(tools, work, stop, "validate-coverage-ledger.cjs", "coverage-ledger.json").await {

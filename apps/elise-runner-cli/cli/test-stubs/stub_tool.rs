@@ -289,6 +289,21 @@ fn claude(record: &Path, args: &[String]) {
         fs::write("out/findings.json", "{\"findings\":[]}\n").unwrap();
         fs::write("out/coverage-ledger.json", "{\"units\":[]}\n").unwrap();
     }
+    if prompt.contains("phase=check") && prompt.contains("findings=unsorted") {
+        write_findings(&[("fp-b", "second"), ("fp-a", "first")]);
+    }
+    if prompt.contains("phase=check") && prompt.contains("findings=copied") {
+        write_findings(&[("fp-a", "first"), ("fp-b", "second"), ("fp-a", "first")]);
+    }
+    if prompt.contains("phase=check") && prompt.contains("findings=clashing") {
+        write_findings(&[("fp-b", "second"), ("fp-a", "first"), ("fp-a", "another claim")]);
+    }
+    if prompt.contains("phase=check") && prompt.contains("details=wrong") {
+        fs::write("out/run-metadata.json", WRONG_DETAILS).unwrap();
+    }
+    if prompt.contains("phase=check") && prompt.contains("details=broken") {
+        fs::write("out/run-metadata.json", "{\"run_status\": \"incomplete\",\n").unwrap();
+    }
     if prompt.contains("phase=check") {
         let live = Path::new("out/live-findings.jsonl");
         if prompt.contains("live=spread") {
@@ -323,6 +338,20 @@ fn claude(record: &Path, args: &[String]) {
     if limit {
         std::process::exit(1);
     }
+}
+
+const WRONG_DETAILS: &str = r#"{"source_ref":"main","commit":"made-up","profile":"quick","scope_paths":[],"run_status":"incomplete","incomplete_reason":"verification_unavailable","critic_passes":[{"wave":1,"accepted":0}],"final_verifiers":[{"fingerprint":"fp-a","agent_id":"verifier-2"}]}"#;
+
+fn write_findings(records: &[(&str, &str)]) {
+    let records: Vec<String> = records
+        .iter()
+        .map(|(fingerprint, title)| {
+            format!(
+                r#"{{"verdict":"rejected","fingerprint":"{fingerprint}","title":"{title}","description":"a claim","claimed_root_cause":"a cause","trace":[{{"kind":"sink","file":"src/upload.ts","line":3,"scope":"upload","description":"the write"}}],"evidence":[{{"file":"src/upload.ts","line":3,"description":"the check"}}],"reason":"the type is checked"}}"#
+            )
+        })
+        .collect();
+    fs::write("out/findings.json", format!("[{}]\n", records.join(","))).unwrap();
 }
 
 fn list(dir: &Path, prefix: &str, files: &mut Vec<String>) {
