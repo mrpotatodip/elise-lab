@@ -1539,6 +1539,14 @@ impl Stubs {
         std::fs::read_to_string(self.record.join("git-helper.txt")).unwrap_or_default()
     }
 
+    pub fn rehunt_prompt(&self) -> String {
+        std::fs::read_to_string(self.record.join("rehunt-prompt.txt")).unwrap_or_default()
+    }
+
+    pub fn reverify_prompt(&self) -> String {
+        std::fs::read_to_string(self.record.join("reverify-prompt.txt")).unwrap_or_default()
+    }
+
     pub fn repair_prompt(&self) -> String {
         std::fs::read_to_string(self.record.join("repair-prompt.txt")).unwrap_or_default()
     }

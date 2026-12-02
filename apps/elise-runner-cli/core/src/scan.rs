@@ -36,6 +36,13 @@ const VALIDATED_AFTER: &str = "check";
 // the validators it is outside the 90 minutes of the Phases.
 const REPAIR: &str = "repair";
 const REPAIR_MINUTES: u64 = 5;
+const REHUNT: &str = "hunt-again";
+const REVERIFY: &str = "check-again";
+const UNVERIFIED_REASON: &str = "No agent other than the unit's owner checked this candidate, and no money was left to check it again.";
+const REJECTED_UPDATES: &str = "ledger-updates.rejected.json";
+const REFUSED_UPDATES: &str = "ledger-updates.refused.json";
+const DEFERRED_REASON: &str =
+    "The hunter's result for this unit was not in a shape the ledger accepts, and the second hunt run did not fix it or had no money left.";
 const TIMED_OUT: &str = "timed out";
 const PARTIAL_LISTED: usize = 40;
 const VALIDATE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -708,6 +715,9 @@ async fn run_each_phase(
             return Err(Halt::Limit { limit: Limit::Budget { cap }, phase: phase.to_string(), message: phase_cap_message(phase, cap) });
         }
         let mut prompt = prompt.prompt.clone();
+        if phase == "hunt" || phase == VALIDATED_AFTER {
+            prompt.push_str(&crate::ledger::update_shape_note());
+        }
         if std::mem::take(&mut restarting) {
             prompt = restart_prompt(tools, work, phase, prompt, stop).await?;
             match phase {
@@ -723,6 +733,13 @@ async fn run_each_phase(
             Ok(()) => {}
             Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, phase, &error, on_event, stop).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
+        }
+        if phase == "hunt" {
+            hunt_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+        } else if phase == VALIDATED_AFTER {
+            verify_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+        } else {
+            take_rejected(work);
         }
         done.push(phase.to_string());
         write_checkpoint(work, job, &done, spent.used());
@@ -1026,6 +1043,7 @@ async fn check_after(tools: &Tools, job: &Job, work: &Path, phase: &str, stop: &
     let ledger = work.join("out").join("coverage-ledger.json");
     let changed = apply_phase_files(tools, job, work, phase, stop).await?;
     if phase == VALIDATED_AFTER {
+        clear_covered_fingerprints(&ledger);
         return validate_full(tools, work, stop).await;
     }
     if changed || (after_repair && ledger.is_file()) {
@@ -1049,11 +1067,14 @@ async fn apply_phase_files(tools: &Tools, job: &Job, work: &Path, phase: &str, s
         })
         .await?;
     } else if phase == "hunt" || phase == VALIDATED_AFTER {
+        refuse_bad_updates(work);
+        let typed = phase == VALIDATED_AFTER && apply_check_updates_typed(work);
         let applied = format!("ledger-updates-{phase}.applied.json");
         changed = apply_ledger_file(tools, work, stop, "ledger-updates.json", &applied, "build-coverage-ledger.cjs", |updates| {
             vec![PathBuf::from("merge"), ledger.clone(), updates.to_path_buf()]
         })
-        .await?;
+        .await?
+            || typed;
     }
     Ok(changed)
 }
@@ -1183,14 +1204,235 @@ async fn repair(
 }
 
 // The repair run's whole prompt: no skill, no earlier files to read, only what the validator said.
-// It is one paragraph, and the validator's words are the only part that is not ours.
+// It names the file to fix: a repair run given only the validator's words once edited another one.
 fn repair_prompt(error: &str) -> String {
-    format!("A check of the files you wrote in ./out failed. Fix only the errors it names, in the file or files it names, in ./out. Change nothing else, do not start any other work, and do not run the check or any node command: the app that started you runs it again when you stop. The check said: {}", error.split_whitespace().collect::<Vec<_>>().join(" "))
+    let files: Vec<String> = ["coverage-ledger.json", "findings.json"]
+        .into_iter()
+        .filter(|file| error.contains(file))
+        .map(|file| format!("./out/{file}"))
+        .collect();
+    let target =
+        if files.is_empty() { "the file or files it names, in ./out".to_string() } else { format!("only {}", files.join(" and ")) };
+    format!("A check of the files you wrote in ./out failed. Fix only the errors it names, in {target}: open that file, change the entries the errors name until they follow the rule the check states, and save it. Change nothing else, do not start any other work, and do not run the check or any node command: the app that started you runs it again when you stop. The check said: {}", error.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+fn clear_covered_in(ledger: &mut [serde_json::Value]) -> usize {
+    let mut cleared = 0;
+    for unit in ledger {
+        if unit["status"] != "covered" {
+            continue;
+        }
+        if let Some(fingerprints) = unit.get_mut("result_fingerprints") {
+            if fingerprints.as_array().is_some_and(|list| !list.is_empty()) {
+                *fingerprints = serde_json::json!([]);
+                cleared += 1;
+            }
+        }
+    }
+    cleared
+}
+
+fn clear_covered_fingerprints(path: &Path) {
+    let Some(mut ledger) = fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(&text).ok()) else {
+        return;
+    };
+    if clear_covered_in(&mut ledger) == 0 {
+        return;
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+        let _ = fs::write(path, format!("{text}\n"));
+    }
+}
+
+fn take_rejected(work: &Path) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    for name in [REJECTED_UPDATES, REFUSED_UPDATES] {
+        let file = work.join("out").join(name);
+        let more: Vec<String> = fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        ids.extend(more.into_iter().filter(|id| !ids.contains(id)).collect::<Vec<_>>());
+        let _ = fs::remove_file(file);
+    }
+    ids
+}
+
+fn refuse_bad_updates(work: &Path) {
+    let file = work.join("out").join("ledger-updates.json");
+    let Some((good, refused)) = fs::read_to_string(&file).ok().and_then(|text| crate::ledger::split_updates(&text)) else {
+        return;
+    };
+    if refused.is_empty() {
+        return;
+    }
+    let ids: Vec<String> = refused.into_iter().filter_map(|(id, _)| id).collect();
+    let _ = fs::write(work.join("out").join(REFUSED_UPDATES), serde_json::json!(ids).to_string());
+    let _ = fs::write(&file, serde_json::json!(good).to_string());
+}
+
+fn apply_check_updates_typed(work: &Path) -> bool {
+    let out = work.join("out");
+    let file = out.join("ledger-updates.json");
+    let Some(text) = fs::read_to_string(&file).ok() else {
+        return false;
+    };
+    let Some(updates) = serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|parsed| match parsed {
+        serde_json::Value::Array(list) => Some(list),
+        serde_json::Value::Object(map) => map.get("units").and_then(|units| units.as_array().cloned()),
+        _ => None,
+    }) else {
+        return false;
+    };
+    let ledger_file = out.join("coverage-ledger.json");
+    let Some(mut ledger) =
+        fs::read_to_string(&ledger_file).ok().and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(&text).ok())
+    else {
+        return false;
+    };
+    let done = crate::ledger::apply_check_updates(&mut ledger, updates);
+    if !done.refused.is_empty() {
+        let mut ids: Vec<String> =
+            fs::read_to_string(out.join(REFUSED_UPDATES)).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        ids.extend(done.refused.into_iter().filter_map(|(id, _)| id));
+        let _ = fs::write(out.join(REFUSED_UPDATES), serde_json::json!(ids).to_string());
+    }
+    if done.applied > 0 {
+        if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+            let _ = fs::write(&ledger_file, format!("{text}\n"));
+        }
+    }
+    let _ = fs::write(out.join("ledger-updates-check.typed.json"), &text);
+    if done.left.is_empty() {
+        let _ = fs::remove_file(&file);
+    } else {
+        let _ = fs::write(&file, serde_json::json!(done.left).to_string());
+    }
+    done.applied > 0
+}
+
+fn ledger_values(work: &Path) -> Vec<serde_json::Value> {
+    fs::read_to_string(work.join("out").join("coverage-ledger.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn verify_again(
+    tools: &Tools,
+    job: &Job,
+    work: &Path,
+    spent: &mut Spent,
+    minute: Duration,
+    minutes: u64,
+    prompt: &str,
+    on_event: OnEvent<'_>,
+    stop: &Stop,
+) -> Result<(), Halt> {
+    let mut ids = take_rejected(work);
+    let lacking = crate::ledger::candidates_without_independent_check(&ledger_values(work));
+    for id in &lacking {
+        if !ids.contains(id) {
+            ids.push(id.clone());
+        }
+    }
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let cap = budget_for(job);
+    let left = money(cap - spent.used());
+    if left > 0.0 {
+        let again = format!("{prompt} {}", crate::ledger::verify_note(&ids));
+        on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
+        let run = run_agent(tools, work, job, &again, left, Some(REVERIFY), minute * (minutes as u32), stop).await?;
+        settle_told(run, spent, REVERIFY, cap, on_event)?;
+        match check_after(tools, job, work, VALIDATED_AFTER, stop, false).await {
+            Ok(()) => {}
+            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, VALIDATED_AFTER, &error, on_event, stop).await?,
+            Err(CheckFailure::Environment(error)) => return Err(error.into()),
+        }
+        take_rejected(work);
+        return Ok(());
+    }
+    let mut ledger = ledger_values(work);
+    if crate::ledger::defer_candidates(&mut ledger, &lacking, UNVERIFIED_REASON) == 0 {
+        return Ok(());
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+        let _ = fs::write(work.join("out").join("coverage-ledger.json"), format!("{text}\n"));
+    }
+    let path = work.join("out").join("coverage-ledger.json");
+    let failed = "coverage-ledger.json did not pass the audit skill's own check (validate-coverage-ledger.cjs) after units were deferred";
+    run_skill_script(tools, work, stop, "validate-coverage-ledger.cjs", std::slice::from_ref(&path), "coverage-ledger.json", failed)
+        .await
+        .map_err(|failure| Halt::from(failure.message()))
+}
+
+fn rehunt_note(ids: &[String]) -> String {
+    format!("This is a second run of the hunt, for these units only: {}. The first run's results for them could not be merged into the ledger, because their local_checks were not objects. Hunt only these units. In ledger-updates.json write only them, and write each entry of local_checks as an object with agent_id, reviewed_paths (an array of repo paths) and method (\"source\" or \"local\"), as the skill describes.", ids.join(", "))
+}
+
+fn defer_units(work: &Path, ids: &[String]) {
+    let path = work.join("out").join("coverage-ledger.json");
+    let Some(mut ledger) = fs::read_to_string(&path).ok().and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(&text).ok())
+    else {
+        return;
+    };
+    for unit in &mut ledger {
+        let listed = unit["coverage_id"].as_str().is_some_and(|id| ids.iter().any(|listed| listed == id));
+        if listed && unit["status"] == "planned" {
+            unit["status"] = serde_json::json!("deferred");
+            unit["unresolved"] = serde_json::json!([DEFERRED_REASON]);
+        }
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+        let _ = fs::write(&path, format!("{text}\n"));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn hunt_again(
+    tools: &Tools,
+    job: &Job,
+    work: &Path,
+    spent: &mut Spent,
+    minute: Duration,
+    minutes: u64,
+    prompt: &str,
+    on_event: OnEvent<'_>,
+    stop: &Stop,
+) -> Result<(), Halt> {
+    let ids = take_rejected(work);
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let cap = budget_for(job);
+    let left = money(cap - spent.used());
+    if left > 0.0 {
+        let again = format!("{prompt} {}", rehunt_note(&ids));
+        on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
+        let run = run_agent(tools, work, job, &again, left, Some(REHUNT), minute * (minutes as u32), stop).await?;
+        settle_told(run, spent, REHUNT, cap, on_event)?;
+        match check_after(tools, job, work, "hunt", stop, false).await {
+            Ok(()) => {}
+            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, "hunt", &error, on_event, stop).await?,
+            Err(CheckFailure::Environment(error)) => return Err(error.into()),
+        }
+        take_rejected(work);
+    }
+    defer_units(work, &ids);
+    let ledger = work.join("out").join("coverage-ledger.json");
+    let failed = "coverage-ledger.json did not pass the audit skill's own check (validate-coverage-ledger.cjs) after units were deferred";
+    run_skill_script(tools, work, stop, "validate-coverage-ledger.cjs", std::slice::from_ref(&ledger), "coverage-ledger.json", failed)
+        .await
+        .map_err(|failure| Halt::from(failure.message()))
 }
 
 // The words for a run in an error: a Phase, or the repair run.
 pub fn run_label(phase: &str) -> String {
-    if phase == REPAIR {
+    if phase == REHUNT {
+        "the second hunt run".to_string()
+    } else if phase == REVERIFY {
+        "the second check run".to_string()
+    } else if phase == REPAIR {
         "the repair run".to_string()
     } else {
         format!("the {phase} phase")
@@ -2343,7 +2585,8 @@ for a in "$@"; do
   if [ "$prev" = "--max-budget-usd" ]; then budget="$a"; fi
   prev="$a"
 done
-printf '%s|%s\n' "$budget" "$prompt" >> calls.txt
+printf '%s|%s\n' "$budget" "$prompt" >> raw-calls.txt
+printf '%s|%s\n' "$budget" "$prompt" | sed 's/ A unit in ledger-updates.json looks like this: .* a candidate unit lists at least one\.//' >> calls.txt
 printf '%s\n' "$*" >> args.txt
 case "$prompt" in
   *"Fix only"*)
@@ -2702,6 +2945,29 @@ if grep -q INVALID "$2" 2>/dev/null; then echo "the file is not valid" >&2; exit
         assert_eq!(called[build + 1], "validate-coverage-ledger.cjs coverage-ledger.json |", "{called:?}");
         assert_eq!(called[build + 2], "build-coverage-ledger.cjs assign |", "{called:?}");
         let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[test]
+    fn covered_units_lose_their_fingerprints_and_candidates_keep_theirs() {
+        let mut ledger: Vec<serde_json::Value> = serde_json::from_str(
+            r#"[{"status":"covered","result_fingerprints":["a"]},{"status":"candidate","result_fingerprints":["b"]},{"status":"covered","result_fingerprints":[]}]"#,
+        )
+        .unwrap();
+
+        let cleared = clear_covered_in(&mut ledger);
+
+        assert_eq!(cleared, 1);
+        assert_eq!(ledger[0]["result_fingerprints"], serde_json::json!([]));
+        assert_eq!(ledger[1]["result_fingerprints"], serde_json::json!(["b"]));
+    }
+
+    #[test]
+    fn the_repair_prompt_names_the_file_the_check_flagged() {
+        let ledger = repair_prompt("coverage-ledger.json, built by this app, did not pass the audit skill's own check. units[3]: x");
+        let findings = repair_prompt("findings.json did not pass the audit skill's own check (validate-findings.cjs). y");
+
+        assert!(ledger.contains("only ./out/coverage-ledger.json") && !ledger.contains("./out/findings.json"), "{ledger}");
+        assert!(findings.contains("only ./out/findings.json") && !findings.contains("./out/coverage-ledger.json"), "{findings}");
     }
 
     #[cfg(unix)]
@@ -3454,6 +3720,19 @@ esac
 
         let sum = last_json(report.agent_log.as_deref().unwrap());
         assert_eq!(sum["total_cost_usd"], 4.0);
+        let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_hunt_and_check_prompts_show_the_shape_of_a_valid_unit_and_the_others_do_not() {
+        let stage = stage("shape");
+
+        scan(&stage, &plain_job());
+
+        let raw = fs::read_to_string(stage.work.join("raw-calls.txt")).unwrap();
+        let shown: Vec<bool> = raw.lines().map(|line| line.contains("A unit in ledger-updates.json looks like this")).collect();
+        assert_eq!(shown, [false, true, true, false], "{raw}");
         let _ = fs::remove_dir_all(&stage.root);
     }
 

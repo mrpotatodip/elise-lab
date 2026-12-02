@@ -151,6 +151,8 @@ Enforce this state table exactly:
 | `covered`                                    | canonical owner | both nonempty                        | empty                 | empty            |
 | `candidate`                                  | canonical owner | both nonempty                        | nonempty              | optional         |
 
+A verified unit ends in one of two states: `candidate` with its `result_fingerprints`, or `covered` with an empty `result_fingerprints`. `covered` with fingerprints is never allowed; the final record of a finding lives in `findings.json`.
+
 Canonical agent IDs match `^[a-z0-9][a-z0-9_-]{0,63}$` and are not Windows device names. Lowercase is mandatory, so one ledger cannot contain case-fold aliases. The unit `agent_id` records the assignment owner. Every check records its own `agent_id` and nonempty `reviewed_paths`; the unit-level `reviewed_paths` is exactly their union. A source-only check uses `artifact: null`. A local check requires a regular file promoted only by trusted parent-side code under exactly `agents/<check.agent_id>/artifacts/`. This lets hunter and verifier checks coexist in one unit. Scratch paths, output-root files, symlinks, special files, and another check owner's artifacts are not evidence.
 
 The ledger is the coverage claim. An architecture summary, agent count, or generic "auth reviewed" sentence is not coverage evidence. Phase 2 closes units only from the paths and checks in a hunter's structured result.

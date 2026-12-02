@@ -211,15 +211,16 @@ fn a_bad_short_list_goes_to_the_one_repair_run_in_the_validators_words() {
 }
 
 fn run_with_hunt(scan_id: &str, hunt: &str) -> (Engine, Runner, support::Stubs) {
+    run_with_hunt_and_check(scan_id, hunt, "")
+}
+
+fn run_with_hunt_and_check(scan_id: &str, hunt: &str, check: &str) -> (Engine, Runner, support::Stubs) {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     let hunt = format!("phase=hunt {hunt} cost=1");
-    engine.queue_job(job_with_profile(
-        scan_id,
-        "standard",
-        ["phase=recon list=ok cost=1", &hunt, "phase=check real=1 cost=1", "phase=report cost=1"],
-    ));
+    let check = format!("phase=check real=1 {check} cost=1");
+    engine.queue_job(job_with_profile(scan_id, "standard", ["phase=recon list=ok cost=1", &hunt, &check, "phase=report cost=1"]));
     runner.run(&["run", "--once"], "");
     (engine, runner, stubs)
 }
@@ -272,6 +273,110 @@ fn a_stopped_hunt_with_one_bad_unit_that_gives_one_error_line_keeps_the_good_uni
     let ledger = ledger_of(result);
     assert_eq!(ledger.iter().filter(|unit| unit["status"] == "covered").count(), 1, "{ledger:?}");
     assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("1 unit's update was not kept"));
+}
+
+fn upload_unit(result: &serde_json::Value) -> serde_json::Value {
+    ledger_of(result).into_iter().find(|unit| unit["surface"] == "src/upload.ts#POST /upload").unwrap()
+}
+
+#[test]
+fn a_verifiers_check_joins_the_hunters_and_the_hunter_stays_the_owner() {
+    let (engine, _runner, _stubs) = run_with_hunt_and_check("scan_x", "update=candidate", "verify=ok");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let unit = upload_unit(result);
+    assert_eq!(unit["agent_id"], "hunter-1");
+    assert_eq!(unit["status"], "covered");
+    let owners: Vec<_> = unit["local_checks"].as_array().unwrap().iter().map(|check| check["agent_id"].as_str().unwrap()).collect();
+    assert_eq!(owners, ["hunter-1", "verifier-1"]);
+}
+
+#[test]
+fn a_verifier_that_writes_itself_as_owner_is_refused_and_the_unit_is_left_as_the_hunter_wrote_it() {
+    let (engine, _runner, _stubs) = run_with_hunt_and_check("scan_y", "update=candidate", "verify=overwrite");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let unit = upload_unit(result);
+    assert_eq!(unit["agent_id"], "hunter-1");
+    assert_eq!(unit["status"], "candidate");
+    assert_eq!(unit["local_checks"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_refused_verifier_update_gets_one_more_check_run_and_the_second_one_is_applied() {
+    let (engine, _runner, stubs) = run_with_hunt_and_check("scan_z", "update=candidate", "verify=overwrite-then-ok");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(stubs.reverify_prompt().contains("upload.ts"), "the second run names the unit");
+    let unit = upload_unit(result);
+    assert_eq!(unit["agent_id"], "hunter-1");
+    assert_eq!(unit["status"], "covered");
+    assert_eq!(unit["local_checks"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_unit_still_without_an_independent_check_after_the_second_run_stays_a_candidate() {
+    let (engine, _runner, stubs) = run_with_hunt_and_check("scan_u", "update=candidate", "verify=overwrite");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(!stubs.reverify_prompt().is_empty(), "the second run happened");
+    assert_eq!(upload_unit(result)["status"], "candidate");
+}
+
+#[test]
+fn with_no_money_left_a_candidate_without_an_independent_check_is_deferred_with_a_reason() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    let stubs = runner.stub_tools(&["claude", "real-node"]);
+    let mut job: serde_json::Value = serde_json::from_str(&job_with_profile(
+        "scan_t2",
+        "standard",
+        [
+            "phase=recon list=ok cost=1",
+            "phase=hunt update=candidate cost=1",
+            "phase=check real=1 verify=overwrite cost=1",
+            "phase=report cost=1",
+        ],
+    ))
+    .unwrap();
+    job["profileCapUsd"] = 3.into();
+    engine.queue_job(job.to_string());
+
+    runner.run(&["run", "--once"], "");
+
+    assert!(stubs.reverify_prompt().is_empty(), "no second run without money");
+    let (_, result) = &engine.results()[0];
+    let unit = upload_unit(result);
+    assert_eq!(unit["status"], "deferred", "{result}");
+    assert!(unit["unresolved"][0].as_str().unwrap().contains("no money was left"));
+}
+
+#[test]
+fn a_unit_whose_checks_are_plain_sentences_is_hunted_again_and_a_good_unit_is_kept() {
+    let (engine, _runner, stubs) = run_with_hunt("scan_s", "update=stringchecks-fixed");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let ledger = ledger_of(result);
+    assert_eq!(ledger.iter().filter(|unit| unit["status"] == "covered").count(), 2, "{ledger:?}");
+    assert!(stubs.rehunt_prompt().contains("upload.ts"), "the rejected unit was hunted again");
+}
+
+#[test]
+fn a_unit_still_malformed_after_the_second_hunt_ends_deferred_with_a_reason() {
+    let (engine, _runner, _stubs) = run_with_hunt("scan_t", "update=stringchecks");
+
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let ledger = ledger_of(result);
+    let deferred: Vec<_> = ledger.iter().filter(|unit| unit["status"] == "deferred").collect();
+    assert_eq!(deferred.len(), 1, "{ledger:?}");
+    assert!(deferred[0]["unresolved"][0].as_str().unwrap().contains("second hunt run"));
+    assert_eq!(ledger.iter().filter(|unit| unit["status"] == "covered").count(), 1, "{ledger:?}");
 }
 
 #[test]

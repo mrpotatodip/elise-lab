@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader } from "#/components/ui/card";
 import { cn } from "#/lib/utils";
 
 function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("animate-pulse rounded-lg bg-muted", className)} {...props} />;
+  return <div data-slot="skeleton" className={cn("rounded-lg bg-muted", className)} {...props} />;
 }
 
 // -----
