@@ -80,7 +80,8 @@ pub fn main(args: &[String]) -> Exit {
             };
         }
         Parsed::Version => {
-            println!("elise {}", env!("CARGO_PKG_VERSION"));
+            let build = option_env!("ELISE_BUILD").map(|build| format!(" ({build})")).unwrap_or_default();
+            println!("elise {}{build}", env!("CARGO_PKG_VERSION"));
             return Exit::Ok;
         }
         Parsed::Usage(problem) => {

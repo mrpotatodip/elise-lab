@@ -7,6 +7,7 @@ EliseLAB: a pnpm workspace. A Worker clones a public GitHub repo into a Cloudfla
 - `apps/elise-engine-api` — the Worker (Hono, Effect, better-auth). Its `CLAUDE.md` loads when you work there
 - `apps/elise-frontend-web` — the dashboard (TanStack Start, port 3100). Its `CLAUDE.md` loads when you work there
 - `apps/elise-marketing-web` — the public marketing site (Astro, static, port 3200). Its `CLAUDE.md` loads when you work there
+- `apps/elise-runner-cli` — the Runner (Rust): the `elise` CLI, the desktop app and their shared core. Its `CLAUDE.md` loads when you work there
 - `packages/db-elise` — Drizzle schema, Neon client, migrations. Rules: `packages/db-elise/README.md`
 - `packages/contracts` — Zod schemas shared by API and frontend (`@repo/contracts/elise`)
 - `packages/chat-bot*` — chat-bot runtime, API, React UI and durable stream. Kept on purpose: `docs/adr/0001-keep-chat-bot-packages.md`
@@ -22,7 +23,7 @@ pnpm --filter elise-engine-api dev:log       # wrangler dev, output teed to apps
 pnpm dev:stop                                # free ports 8787 and 3100 from stale servers
 pnpm worktrees:prune                         # list .claude/worktrees with merged-PR state; `-- --remove` deletes only clean, merged ones
 node scripts/check-ratchets.mjs --update     # lock in lower comment and "GitHub" counts (scripts/ratchets.json); raising one needs a rule and a reviewer
-node scripts/check-changed.mjs               # the pre-commit check: only the projects with staged changes (`check:apps` runs all nine)
+node scripts/check-changed.mjs               # the pre-commit check: only the projects with staged changes (`check:apps` runs every project)
 pnpm --filter <app> run deploy               # live Worker: ask first. `pnpm deploy` is pnpm's own command. Ships the working tree, so it refuses uncommitted edits under the app or `packages/` (`ALLOW_DIRTY_DEPLOY=1` overrides)
 node scripts/deploy-clean.mjs apps/<app> [ref]  # live Worker: ask first. Deploys a committed ref from a temporary worktree, so the working tree never ships; `--dry` only builds the worktree. Prefer it to the override
 pnpm -s --filter @repo/db-elise db:query "..." [--table]  # read-only SQL on the live Neon database; `-s` leaves only the rows in the output, and `--table` prints one line per row instead of JSON (use it)
@@ -45,6 +46,7 @@ NEW_PASSWORD=... pnpm --filter @repo/db-elise db:set-password --email x   # live
 - `zod` is pinned to `4.4.3` in the root pnpm overrides, so every package shares one copy.
 - `#/*` maps to `./src/*` inside an app.
 - Branch names start with the project folder: `elise-engine-api/feat/...`; the hook checks them.
+- A PR from a worktree under `.claude/worktrees/`: `gh pr create --head <branch>` from that folder, then link it. T3's `pull_request_create` pushes the thread's own checkout and fails with "No commits between main and main".
 
 ## Agent skills
 
