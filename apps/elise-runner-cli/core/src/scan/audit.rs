@@ -8,7 +8,7 @@ use super::files::{collect, Report};
 use super::fixes::fix_findings;
 use super::job::{safe_handover_name, Job, Source};
 use super::limits::{install_skill, strip_untrusted, write_agent_settings, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
-use super::phases::{run_phases, MINUTE};
+use super::phases::{phase_minute, run_phases};
 use super::resume::{execute_resume, Resume};
 use super::spend::{budget_for, cap_reached_message, timed_out_message};
 use super::tools::Tools;
@@ -38,7 +38,7 @@ pub(super) async fn execute(
     if !job.scan_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The scan id is not one this runner will use.".into());
     }
-    check_claude(tools, stop).await?;
+    check_claude(tools, job.new_flow, stop).await?;
     if job.resume {
         skill_dir_of(job)?;
         return execute_resume(tools, job, work, on_event, stop).await;
@@ -77,7 +77,7 @@ pub(super) async fn execute(
             _ = stop.stopped() => return Err(STOPPED.to_string()),
         },
     }
-    audit(tools, job, work, MINUTE, on_event, stop).await
+    audit(tools, job, work, phase_minute(), on_event, stop).await
 }
 
 fn skill_dir_of(job: &Job) -> Result<&'static str, String> {

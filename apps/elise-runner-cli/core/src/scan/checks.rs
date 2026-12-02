@@ -1,4 +1,5 @@
 use super::agent::start_when_free;
+use super::candidates::keep_candidates;
 use super::control::{Stop, STOPPED};
 use super::details::write_scan_details;
 use super::files::tail;
@@ -32,6 +33,9 @@ pub(super) async fn check_after(
     after_repair: bool,
 ) -> Result<(), CheckFailure> {
     write_scan_details(job, work);
+    if job.new_flow && phase == "hunt" {
+        keep_candidates(work)?;
+    }
     let ledger = work.join("out").join("coverage-ledger.json");
     let changed = apply_phase_files(tools, job, work, phase, stop).await?;
     if phase == VALIDATED_AFTER {

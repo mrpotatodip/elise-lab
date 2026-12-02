@@ -5,7 +5,7 @@ use super::checks::{run_skill_script, validate_full, CheckFailure};
 use super::control::{OnEvent, Stop};
 use super::files::{copy_out, read_trimmed, Report};
 use super::job::{Job, Source};
-use super::phases::{Halt, MINUTE, PHASES, VALIDATED_AFTER};
+use super::phases::{phase_minute, Halt, PHASES, VALIDATED_AFTER};
 use super::spend::{cost_of, money};
 use super::tools::Tools;
 use serde::Deserialize;
@@ -223,7 +223,7 @@ pub(super) async fn execute_resume(tools: &Tools, job: &Job, work: &Path, on_eve
     let (resume, kept) = resume_plan(job, work)?;
     prepare(tools, job, &kept)?;
     take_over(job, &kept, work, &resume.earlier)?;
-    audit_prepared(tools, job, work, Some(resume), MINUTE, on_event, stop).await
+    audit_prepared(tools, job, work, Some(resume), phase_minute(), on_event, stop).await
 }
 
 fn take_over(job: &Job, kept: &Path, work: &Path, earlier: &str) -> Result<(), String> {
@@ -274,16 +274,20 @@ pub(super) async fn restart_prompt(tools: &Tools, work: &Path, phase: &str, prom
             });
         }
     }
+    restore_checkpoint(work)?;
+    if phase == "report" {
+        let _ = fs::remove_file(work.join("out").join("REPORT.md"));
+    }
+    Ok(prompt)
+}
+
+pub(super) fn restore_checkpoint(work: &Path) -> Result<(), String> {
     let out = work.join("out");
     let _ = fs::remove_dir_all(&out);
     let copy = work.join(CHECKPOINT_OUT);
     if copy.is_dir() {
-        copy_out(&copy, &out).map_err(|e| format!("Could not put the files of the last checkpoint back: {e}"))?;
+        copy_out(&copy, &out).map_err(|e| format!("Could not put the files of the last checkpoint back: {e}"))
     } else {
-        fs::create_dir_all(&out).map_err(|e| format!("Could not clear the Phase's files: {e}"))?;
+        fs::create_dir_all(&out).map_err(|e| format!("Could not clear the Phase's files: {e}"))
     }
-    if phase == "report" {
-        let _ = fs::remove_file(out.join("REPORT.md"));
-    }
-    Ok(prompt)
 }

@@ -166,7 +166,7 @@ pub(super) async fn run_agent(
 
 // What the agent itself said when it ended, from the `result` of its final JSON object: a refusal such as
 // "You've hit your 5-hour limit" is only there, never in stderr. Cut to a length a person can read.
-fn agent_words(log: &str) -> Option<String> {
+pub(super) fn agent_words(log: &str) -> Option<String> {
     let words = last_result(log)?["result"].as_str()?.trim().to_string();
     if words.is_empty() {
         return None;

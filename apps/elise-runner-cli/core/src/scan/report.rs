@@ -193,6 +193,8 @@ impl Records {
 
     fn unvalidated(&self) -> Vec<String> {
         let decided: Vec<&Value> = self.findings.iter().flatten().map(|record| &record["fingerprint"]).collect();
+        let loose =
+            list(&self.metadata["unchecked_candidates"]).iter().map(|fingerprint| format!("- {} on no unit", code(text(fingerprint))));
         self.units
             .iter()
             .filter(|unit| unit["status"] == "candidate")
@@ -202,6 +204,7 @@ impl Records {
                     .filter(|fingerprint| !decided.contains(fingerprint))
                     .map(|fingerprint| format!("- {} on unit {}", code(text(fingerprint)), code(text(&unit["coverage_id"]))))
             })
+            .chain(loose)
             .collect()
     }
 
@@ -432,15 +435,26 @@ impl Records {
                     parts.push("A required fresh verifier or critic could not run, so this run is incomplete.".to_string())
                 }
                 MONEY => parts.push("The money ran out, so this run is incomplete.".to_string()),
+                "area_not_checked" => parts.push(
+                    "A check got no usable answer, also after a second try, so this run is incomplete. The areas it belongs to are listed below."
+                        .to_string(),
+                ),
                 "" => parts.push("This run is incomplete.".to_string()),
                 other => parts.push(format!("This run is incomplete: {}.", code(other))),
             }
+        }
+        let unvalidated = self.unvalidated();
+        if !unvalidated.is_empty() && !self.money_ran_out() {
+            parts.push(format!("Candidates that were not validated:\n\n{}", capped(unvalidated, UNITS_MAX, "coverage-ledger.json")));
         }
         parts.push(self.critic());
         let missed: Vec<String> = self
             .units
             .iter()
-            .filter(|unit| matches!(text(&unit["status"]), "planned" | "in_progress" | "deferred" | "blocked" | "out_of_scope"))
+            .filter(|unit| {
+                matches!(text(&unit["status"]), "planned" | "in_progress" | "deferred" | "blocked" | "out_of_scope")
+                    || list(&unit["unresolved"]).iter().any(|why| text(why).starts_with("area_not_checked:"))
+            })
             .map(|unit| {
                 let why: Vec<String> = list(&unit["unresolved"]).iter().map(|why| inline(text(why))).collect();
                 let why = if why.is_empty() { String::new() } else { format!(": {}", why.join("; ")) };

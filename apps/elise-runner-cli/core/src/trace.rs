@@ -170,6 +170,13 @@ pub fn follow(log: &Path, phase: Option<&str>) -> Option<Follow> {
     Some(Follow { stop, task })
 }
 
+pub fn follow_within(log: &Path) -> Option<Follow> {
+    let sink = SINK.try_with(Clone::clone).ok()?;
+    let stop = Arc::new(Notify::new());
+    let task = tokio::spawn(read_loop(sink, log.to_path_buf(), false, stop.clone()));
+    Some(Follow { stop, task })
+}
+
 impl Follow {
     pub async fn finish(self) {
         self.stop.notify_one();

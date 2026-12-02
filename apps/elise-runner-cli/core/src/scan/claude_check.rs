@@ -7,6 +7,8 @@ use tokio::time::timeout;
 
 const NEEDED_OPTIONS: [&str; 5] = ["--tools", "--strict-mcp-config", "--setting-sources", "--permission-mode", "--no-chrome"];
 
+const NEW_FLOW_OPTIONS: [&str; 1] = ["--json-schema"];
+
 const OLDEST_CLAUDE_THAT_HOLDS_THE_TOOL_LIST: [u32; 3] = [2, 1, 295];
 
 const ASK_TIMEOUT: Duration = Duration::from_secs(30);
@@ -14,7 +16,7 @@ const ASK_TIMEOUT: Duration = Duration::from_secs(30);
 const UPDATE: &str =
     "Update it by running `claude update` (an npm install: `npm install -g @anthropic-ai/claude-code@latest`), then start the Scan again.";
 
-pub(super) async fn check_claude(tools: &Tools, stop: &Stop) -> Result<(), String> {
+pub(super) async fn check_claude(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
     let said = ask(tools, "--version", stop).await?;
     let found = said.split_whitespace().next().unwrap_or_default();
     let oldest = OLDEST_CLAUDE_THAT_HOLDS_THE_TOOL_LIST.map(|part| part.to_string()).join(".");
@@ -23,7 +25,8 @@ pub(super) async fn check_claude(tools: &Tools, stop: &Stop) -> Result<(), Strin
     }
     let help = ask(tools, "--help", stop).await?;
     let listed = defined_options(&help);
-    let lacking: Vec<&str> = NEEDED_OPTIONS.into_iter().filter(|option| !listed.contains(option)).collect();
+    let more: &[&str] = if new_flow { &NEW_FLOW_OPTIONS } else { &[] };
+    let lacking: Vec<&str> = NEEDED_OPTIONS.iter().chain(more).copied().filter(|option| !listed.contains(option)).collect();
     if lacking.is_empty() {
         Ok(())
     } else {

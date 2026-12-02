@@ -1476,7 +1476,7 @@ impl Running {
     }
 }
 
-fn until(mut done: impl FnMut() -> bool) -> bool {
+pub fn until(mut done: impl FnMut() -> bool) -> bool {
     for _ in 0..600 {
         if done() {
             return true;
@@ -1515,6 +1515,7 @@ impl Browser {
 pub struct AgentRunGiven {
     pub args: Vec<String>,
     pub claude_ai_connectors: String,
+    pub short_cache: String,
     pub prompt: String,
 }
 
@@ -1544,6 +1545,20 @@ impl Stubs {
         std::fs::write(self.record.join("claude-signed-out"), "").unwrap();
     }
 
+    pub fn script_hunt(&self, updates: &serde_json::Value, candidates: &serde_json::Value) {
+        std::fs::write(self.record.join("hunt-updates.json"), updates.to_string()).unwrap();
+        std::fs::write(self.record.join("hunt-candidates.json"), candidates.to_string()).unwrap();
+    }
+
+    pub fn script_agents(&self, rules: &[serde_json::Value]) {
+        std::fs::write(self.record.join("agent-script.json"), serde_json::Value::from(rules.to_vec()).to_string()).unwrap();
+    }
+
+    pub fn agent_events(&self) -> Vec<serde_json::Value> {
+        let text = std::fs::read_to_string(self.record.join("agent-events.jsonl")).unwrap_or_default();
+        text.lines().map(|line| serde_json::from_str(line).expect("a recorded event is JSON")).collect()
+    }
+
     pub fn claude_lacks(&self, option: &str) {
         std::fs::write(self.record.join("claude-lacks"), option).unwrap();
     }
@@ -1560,6 +1575,7 @@ impl Stubs {
                 AgentRunGiven {
                     args: run["args"].as_array().unwrap().iter().map(|arg| arg.as_str().unwrap().to_string()).collect(),
                     claude_ai_connectors: run["claudeAiConnectors"].as_str().unwrap().to_string(),
+                    short_cache: run["shortCache"].as_str().unwrap().to_string(),
                     prompt: run["prompt"].as_str().unwrap().to_string(),
                 }
             })

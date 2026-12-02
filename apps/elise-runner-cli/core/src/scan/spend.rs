@@ -97,14 +97,19 @@ pub(super) struct Spent {
     last: Option<serde_json::Value>,
     pub(super) repaired: bool,
     pub(super) before: f64,
+    held: f64,
 }
 
 impl Spent {
     pub(super) fn used(&self) -> f64 {
-        self.before + self.cost
+        self.before + self.cost + self.held
     }
 
-    fn add(&mut self, result: &serde_json::Value) {
+    pub(super) fn hold(&mut self, usd: f64) {
+        self.held += usd;
+    }
+
+    pub(super) fn add(&mut self, result: &serde_json::Value) {
         let count = |value: &serde_json::Value| value.as_u64().unwrap_or(0);
         self.cost += cost_of(result).unwrap_or(0.0);
         self.turns += count(&result["num_turns"]);

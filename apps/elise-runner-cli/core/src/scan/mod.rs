@@ -4,7 +4,11 @@
 
 mod agent;
 mod agent_runs;
+mod answer;
 mod audit;
+mod candidates;
+mod check;
+mod checker_prompt;
 mod checks;
 mod claude_check;
 mod clone;
@@ -20,6 +24,7 @@ mod phases;
 mod report;
 mod reruns;
 mod resume;
+mod runs;
 mod spend;
 #[cfg(test)]
 mod tests;

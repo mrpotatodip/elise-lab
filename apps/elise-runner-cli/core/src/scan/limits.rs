@@ -12,6 +12,8 @@ use std::path::Path;
 pub(super) const ONE_AGENT_TOOLS: &[&str] = &["Read", "Glob", "Grep", "Skill", "Write", "Edit"];
 pub(super) const SUB_AGENT_TOOLS: &[&str] = &["Read", "Glob", "Grep", "Skill", "Write", "Edit", "Agent"];
 
+pub(super) const READ_ONLY_TOOLS: &[&str] = &["Read", "Glob", "Grep"];
+
 // The only settings the agent reads. The person's own Claude Code settings would add their allow
 // rules (one for daily work could let a repository's README reach outside the work folder), so a
 // scan loads the project source only: the file this app writes into the work folder, with the
@@ -125,6 +127,21 @@ pub(super) fn write_agent_settings(work: &Path) -> Result<(), String> {
 // search without a shell on macOS and Linux.
 // -----
 pub(super) fn agent_args(job: &Job, offered: &[&str], prompt: &str, budget_usd: f64) -> Vec<String> {
+    let mut args = base_args(job, budget_usd);
+    args.extend(["--permission-mode".to_string(), "acceptEdits".to_string()]);
+    args.extend(["--tools".to_string(), offered.join(","), "--".to_string(), prompt.to_string()]);
+    args
+}
+
+pub(super) fn read_only_args(job: &Job, answer_schema: &str, budget_usd: f64) -> Vec<String> {
+    let mut args = base_args(job, budget_usd);
+    args.extend(["--permission-mode".to_string(), "dontAsk".to_string()]);
+    args.extend(["--json-schema".to_string(), answer_schema.to_string()]);
+    args.extend(["--tools".to_string(), READ_ONLY_TOOLS.join(",")]);
+    args
+}
+
+fn base_args(job: &Job, budget_usd: f64) -> Vec<String> {
     let mut args: Vec<String> = ["--print", "--output-format", "stream-json", "--verbose", "--no-session-persistence"]
         .into_iter()
         .chain(["--setting-sources", "project", "--strict-mcp-config", "--no-chrome"])
@@ -132,7 +149,5 @@ pub(super) fn agent_args(job: &Job, offered: &[&str], prompt: &str, budget_usd: 
         .collect();
     args.extend(["--model".to_string(), job.model.clone(), "--effort".to_string(), job.effort.clone()]);
     args.extend(["--max-budget-usd".to_string(), budget_usd.to_string()]);
-    args.extend(["--permission-mode".to_string(), "acceptEdits".to_string()]);
-    args.extend(["--tools".to_string(), offered.join(","), "--".to_string(), prompt.to_string()]);
     args
 }

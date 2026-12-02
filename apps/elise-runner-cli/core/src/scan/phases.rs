@@ -1,4 +1,6 @@
 use super::agent::run_agent;
+use super::candidates::HUNT_NOTE;
+use super::check::{check_phase, CheckPhase};
 use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
 use super::files::{append_to_log, collect, Report};
@@ -7,7 +9,7 @@ use super::limits::{ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::partial::partial_scan;
 use super::report::write_report;
 use super::reruns::{hunt_again, repair, verify_again};
-use super::resume::{restart_prompt, write_checkpoint, Resume};
+use super::resume::{restart_prompt, restore_checkpoint, write_checkpoint, Resume};
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use crate::hunt_packs::write_hunt_packs;
@@ -21,6 +23,13 @@ use std::time::Duration;
 pub(super) const PHASES: [(&str, u64); 4] = [("recon", 10), ("hunt", 45), ("check", 25), ("report", 10)];
 // What a minute of a Phase's slot is. A test shortens it to outrun a Phase without waiting.
 pub(super) const MINUTE: Duration = Duration::from_secs(60);
+pub(super) fn phase_minute() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(millis) = std::env::var("ELISE_PHASE_MINUTE_MS").ok().and_then(|text| text.parse().ok()) {
+        return Duration::from_millis(millis);
+    }
+    MINUTE
+}
 // The Phase after which the validators run.
 pub(super) const VALIDATED_AFTER: &str = "check";
 const REPORTED_BY_CODE: &str = "report";
@@ -137,6 +146,16 @@ async fn run_each_phase(
             write_checkpoint(work, job, &done, spent.used());
             continue;
         }
+        if job.new_flow && phase == VALIDATED_AFTER {
+            if std::mem::take(&mut restarting) {
+                restore_checkpoint(work)?;
+            }
+            let checking = CheckPhase { tools, job, work, minute, minutes, cap, stop, on_event };
+            check_phase(checking, spent).await?;
+            done.push(phase.to_string());
+            write_checkpoint(work, job, &done, spent.used());
+            continue;
+        }
         let left = money(cap - spent.used());
         if left <= 0.0 {
             return Err(Halt::Limit { limit: Limit::Budget { cap }, phase: phase.to_string(), message: phase_cap_message(phase, cap) });
@@ -144,6 +163,9 @@ async fn run_each_phase(
         let mut prompt = prompt.prompt.clone();
         if phase == "hunt" || phase == VALIDATED_AFTER {
             prompt.push_str(&crate::ledger::update_shape_note());
+        }
+        if job.new_flow && phase == "hunt" {
+            prompt.push_str(HUNT_NOTE);
         }
         if std::mem::take(&mut restarting) {
             prompt = restart_prompt(tools, work, phase, prompt, stop).await?;

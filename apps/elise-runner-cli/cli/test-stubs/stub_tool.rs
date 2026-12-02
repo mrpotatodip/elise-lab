@@ -1,5 +1,5 @@
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -71,18 +71,6 @@ fn verify_update(owner: &str) -> String {
     )
 }
 
-fn checked_candidate_update() -> String {
-    format!(
-        r#"[{{"coverage_id":"{UPLOAD_ID}","status":"candidate","result_fingerprints":["fp-1","fp-2"],"local_checks":[{{"agent_id":"verifier-1","reviewed_paths":["src/upload.ts"],"invariant":"only images are stored","method":"source","result":"the type is never checked","artifact":null}}]}}]"#
-    )
-}
-
-const TWO_RECORDS: &str = r#"[
-{"verdict":"confirmed","fingerprint":"fp-1","title":"Upload accepts any type","description":"Any file is stored.","root_cause":"No type check.","intended_behavior":"Only images are stored.","trace":[{"kind":"sink","file":"src/upload.ts","line":1,"scope":"upload","description":"the write"}],"evidence":[{"file":"src/upload.ts","line":1,"description":"no check"}],"conditions":[],"execution":{"attacker_perspective":"a signed-in user","payloads":["a text file"],"instructions":["Upload the file."],"observed_result":"The write has no type check."},"remediation":{"strategy":"Check the type before the write."},"severity":{"likelihood":{"score":"high","reason":"any user"},"impact":{"score":"high","reason":"stored content"},"overall_severity":"high"},"confidence":{"score":"medium","reason":"source only"}},
-{"verdict":"needs_validation","fingerprint":"fp-2","title":"Proxy may allow large bodies","description":"The size limit is not in the code.","claimed_root_cause":"No size limit.","trace":[{"kind":"sink","file":"src/upload.ts","line":1,"scope":"upload","description":"the write"}],"evidence":[{"file":"src/upload.ts","line":1,"description":"no limit"}],"blockers":["The proxy settings are not in the repository."],"validation_plan":{"deployment":"Ask the owner for the proxy's body limit."}}
-]
-"#;
-
 fn string_checks_update() -> String {
     let upload = format!(
         r#"{{"coverage_id":"{UPLOAD_ID}","status":"covered","agent_id":"hunter-1","wave":1,"reviewed_paths":["src/upload.ts"],"local_checks":["checked that only images are stored"]}}"#
@@ -121,7 +109,7 @@ fn list_of_units(count: usize) -> String {
 
 fn append(path: &Path, line: &str) {
     let mut file = OpenOptions::new().create(true).append(true).open(path).unwrap();
-    writeln!(file, "{line}").unwrap();
+    file.write_all(format!("{line}\n").as_bytes()).unwrap();
 }
 
 fn git(record: &Path, args: &[String]) {
@@ -183,8 +171,9 @@ fn ask_helper(helper: &str, host: &str) -> String {
     String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).into_owned()
 }
 
-const HELP_OPTIONS: [&str; 8] = [
+const HELP_OPTIONS: [&str; 9] = [
     "--allowedTools, --allowed-tools",
+    "--json-schema",
     "--max-budget-usd",
     "--no-chrome",
     "--permission-mode",
@@ -216,11 +205,25 @@ fn claude(record: &Path, args: &[String]) {
         }
         return;
     }
-    let prompt = args.last().map_or("", String::as_str);
+    let one_answer = args.iter().any(|arg| arg == "--json-schema");
+    let mut given = String::new();
+    if one_answer {
+        std::io::stdin().read_to_string(&mut given).unwrap();
+    }
+    let prompt = if one_answer { given.as_str() } else { args.last().map_or("", String::as_str) };
     let options = &args[..args.iter().position(|arg| arg == "--").unwrap_or(args.len())];
     let connectors = std::env::var("ENABLE_CLAUDEAI_MCP_SERVERS").unwrap_or_default();
-    let run = serde_json::json!({ "args": options, "claudeAiConnectors": connectors, "prompt": prompt });
+    let short_cache = std::env::var("FORCE_PROMPT_CACHING_5M").unwrap_or_default();
+    let run = serde_json::json!({ "args": options, "claudeAiConnectors": connectors, "shortCache": short_cache, "prompt": prompt });
     append(&record.join("claude-runs.jsonl"), &run.to_string());
+    if one_answer {
+        scripted(record, options, prompt);
+        return;
+    }
+    if prompt.contains("hunt=scripted") && prompt.contains("phase=hunt") {
+        fs::copy(record.join("hunt-updates.json"), "out/ledger-updates.json").unwrap();
+        fs::copy(record.join("hunt-candidates.json"), "out/candidates.json").unwrap();
+    }
     if prompt.contains("phase=recon") {
         let env: String = std::env::vars().map(|(name, value)| format!("{name}={value}\n")).collect();
         fs::write(record.join("env.txt"), env).unwrap();
@@ -338,10 +341,6 @@ fn claude(record: &Path, args: &[String]) {
     if prompt.contains("phase=check") && prompt.contains("findings=clashing") {
         write_findings(&[("fp-b", "second"), ("fp-a", "first"), ("fp-a", "another claim")]);
     }
-    if prompt.contains("phase=check") && prompt.contains("records=two") {
-        fs::write("out/ledger-updates.json", checked_candidate_update()).unwrap();
-        fs::write("out/findings.json", TWO_RECORDS).unwrap();
-    }
     if prompt.contains("phase=check") && prompt.contains("details=wrong") {
         fs::write("out/run-metadata.json", WRONG_DETAILS).unwrap();
     }
@@ -379,6 +378,52 @@ fn claude(record: &Path, args: &[String]) {
     println!(
         r#"{{"type":"result","subtype":"{subtype}","is_error":{limit},"total_cost_usd":{cost},"num_turns":1,"duration_ms":10,"usage":{{}}}}"#
     );
+    if limit {
+        std::process::exit(1);
+    }
+}
+
+fn scripted(record: &Path, options: &[String], prompt: &str) {
+    let script = fs::read_to_string(record.join("agent-script.json")).expect("the test gave a script");
+    let rules: Vec<serde_json::Value> = serde_json::from_str(&script).unwrap();
+    let rule = rules
+        .iter()
+        .find(|rule| rule["when"].as_array().unwrap().iter().all(|part| prompt.contains(part.as_str().unwrap())))
+        .expect("a rule of the script fits the prompt");
+    let budget = options.iter().position(|arg| arg == "--max-budget-usd").and_then(|at| options.get(at + 1)).unwrap();
+    let pid = std::process::id();
+    let events = record.join("agent-events.jsonl");
+    append(&events, &format!(r#"{{"event":"start","pid":{pid},"budget":{budget}}}"#));
+    if rule["wait"] == true {
+        append(&record.join("waiting-all.txt"), &pid.to_string());
+        std::thread::sleep(std::time::Duration::from_secs(600));
+        return;
+    }
+    if let Some(millis) = rule["sleepMs"].as_u64() {
+        std::thread::sleep(std::time::Duration::from_millis(millis));
+    }
+    append(&events, &format!(r#"{{"event":"end","pid":{pid},"budget":{budget}}}"#));
+    if let Some(words) = rule["crash"].as_str() {
+        eprintln!("{words}");
+        std::process::exit(2);
+    }
+    let limit = rule["subtype"] == "error_max_budget_usd";
+    let mut result = serde_json::json!({
+        "type": "result",
+        "subtype": rule["subtype"].as_str().unwrap_or("success"),
+        "is_error": limit,
+        "total_cost_usd": rule["cost"].as_f64().unwrap_or(0.0),
+        "num_turns": 1,
+        "duration_ms": 10,
+        "usage": {},
+    });
+    if !rule["answer"].is_null() {
+        result["structured_output"] = rule["answer"].clone();
+    }
+    if let Some(text) = rule["text"].as_str() {
+        result["result"] = text.into();
+    }
+    println!("{result}");
     if limit {
         std::process::exit(1);
     }
