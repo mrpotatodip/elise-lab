@@ -304,7 +304,11 @@ impl Unit {
                 if fingerprints.is_empty() {
                     return Err(fail("a candidate unit needs at least one fingerprint".into()));
                 }
-                State::Candidate { owner: need_owner(owner)?, evidence, fingerprints, unresolved }
+                let owner = need_owner(owner)?;
+                if evidence.checks.iter().all(|check| check.agent_id == owner) {
+                    return Err(fail("a candidate unit needs a check by an agent other than its owner".into()));
+                }
+                State::Candidate { owner, evidence, fingerprints, unresolved }
             }
             other => return Err(fail(format!("unknown status {other}"))),
         };

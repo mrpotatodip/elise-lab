@@ -68,7 +68,8 @@ fn the_typed_reader_and_the_skills_validator_agree_on_every_ledger_in_the_set() 
     std::fs::create_dir_all(&dir).unwrap();
     let base = built_ledger(&dir);
     let covered = finished("covered");
-    let candidate = merged(finished("candidate"), json!({"result_fingerprints":["fp-1"]}));
+    let verifier = merged(check(), json!({"agent_id":"verifier-1"}));
+    let candidate = merged(finished("candidate"), json!({"result_fingerprints":["fp-1"],"local_checks":[check(), verifier]}));
     let cases: Vec<(&str, Value, Expect)> = vec![
         ("a planned unit as built", base.clone(), Expect::Valid),
         ("a covered unit", unit_with(&base, covered.clone()), Expect::Valid),
@@ -151,6 +152,31 @@ fn an_unknown_field_in_an_update_is_refused() {
 
     assert!(good.is_empty());
     assert!(refused[0].1.contains("notes"));
+}
+
+#[test]
+fn the_reader_agrees_with_every_shared_profile_check_fixture() {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../packages/contracts/fixtures/profile-check");
+    let mut seen = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let name = fixture["name"].as_str().unwrap();
+        let read = read_ledger(&fixture["files"]["ledger"].to_string());
+        match (fixture["runner"].as_str().unwrap(), read) {
+            ("accepted", Ok(_)) => {}
+            ("refused", Err(why)) => {
+                let unit = fixture["refusedUnit"].as_str().unwrap();
+                assert!(why.contains(&format!("unit {unit}:")), "{name}: the refusal should name unit {unit}: {why}");
+            }
+            (expected, read) => panic!("{name}: the fixture says {expected}, the reader said {:?}", read.map(|units| units.len())),
+        }
+        seen += 1;
+    }
+    assert!(seen >= 5, "only {seen} fixtures were read");
 }
 
 #[test]

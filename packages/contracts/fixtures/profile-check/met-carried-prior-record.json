@@ -1,0 +1,129 @@
+{
+  "name": "met-carried-prior-record",
+  "asked": "quick",
+  "files": {
+    "ledger": [
+      {
+        "coverage_id": "a",
+        "canonical_refs": {
+          "surface": "a.ts",
+          "boundary": "boundary",
+          "subsystem": "profile/quick/all-in-scope-subsystems",
+          "attack_class": "ATTACK-CLASSES.md#Access control"
+        },
+        "surface": "a.ts",
+        "boundary": "boundary",
+        "subsystem": "All in-scope subsystems (quick profile)",
+        "attack_class": "Access control",
+        "starting_paths": [
+          "src/a.ts"
+        ],
+        "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+        "selected_companion_blocks": [],
+        "excluded_blocks": [],
+        "prior_status": "none",
+        "attempts": [],
+        "wave": 1,
+        "status": "covered",
+        "agent_id": "hunter-1",
+        "reviewed_paths": [
+          "src/a.ts"
+        ],
+        "local_checks": [
+          {
+            "agent_id": "hunter-1",
+            "reviewed_paths": [
+              "src/a.ts"
+            ],
+            "invariant": "The route checks the owner",
+            "method": "source",
+            "result": "src/a.ts checks the owner before the read",
+            "artifact": null
+          }
+        ],
+        "result_fingerprints": [],
+        "unresolved": []
+      },
+      {
+        "coverage_id": "b",
+        "canonical_refs": {
+          "surface": "b.ts",
+          "boundary": "boundary",
+          "subsystem": "profile/quick/all-in-scope-subsystems",
+          "attack_class": "ATTACK-CLASSES.md#Access control"
+        },
+        "surface": "b.ts",
+        "boundary": "boundary",
+        "subsystem": "All in-scope subsystems (quick profile)",
+        "attack_class": "Access control",
+        "starting_paths": [
+          "src/a.ts"
+        ],
+        "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+        "selected_companion_blocks": [],
+        "excluded_blocks": [],
+        "prior_status": "prior_confirmed_same_source",
+        "attempts": [],
+        "wave": 1,
+        "status": "candidate",
+        "agent_id": "verifier-1",
+        "reviewed_paths": [
+          "src/a.ts"
+        ],
+        "local_checks": [
+          {
+            "agent_id": "verifier-1",
+            "reviewed_paths": [
+              "src/a.ts"
+            ],
+            "invariant": "The route checks the owner",
+            "method": "source",
+            "result": "src/a.ts checks the owner before the read",
+            "artifact": null
+          },
+          {
+            "agent_id": "verifier-2",
+            "reviewed_paths": [
+              "src/a.ts"
+            ],
+            "invariant": "The route checks the owner",
+            "method": "source",
+            "result": "src/a.ts checks the owner before the read",
+            "artifact": null
+          }
+        ],
+        "result_fingerprints": [
+          "fp-b"
+        ],
+        "unresolved": []
+      }
+    ],
+    "metadata": {
+      "run_id": "run-1",
+      "repo": "example",
+      "profile": "quick",
+      "scope_paths": [
+        "."
+      ],
+      "execution_policy": "sandboxed-source-and-local-only",
+      "run_status": "complete",
+      "critic_passes": [
+        {
+          "wave": 1,
+          "accepted": 0
+        }
+      ]
+    },
+    "findings": [
+      {
+        "verdict": "confirmed",
+        "fingerprint": "fp-b",
+        "title": "A finding"
+      }
+    ]
+  },
+  "engine": {
+    "result": "met"
+  },
+  "runner": "accepted"
+}
