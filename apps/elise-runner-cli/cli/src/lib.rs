@@ -108,7 +108,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Resume { scan_id, json } => scans::resume(&store, &scan_id, json).await,
             Command::Scans { repo, json } => scans::scans(&store, repo.as_deref(), json).await,
             Command::ScanShow { scan_id, json } => scans::show(&store, &scan_id, json).await,
-            Command::Trace { scan_id, json } => scans::trace(&store, &scan_id, json).await,
+            Command::Trace { scan_id, summary, json } => scans::trace(&store, &scan_id, summary, json).await,
             Command::Stop { scan_id, json } => scans::stop(&store, &scan_id, json).await,
             Command::ArchivesAdd { app, file, json } => archives::add(&store, &app, &file, json).await,
             Command::ArchivesList { app, json } => archives::list(&store, &app, json).await,

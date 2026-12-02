@@ -386,7 +386,7 @@ async fn run_traced_job(token: &str, job: Job, tools: FindTools<'_>, settings: &
     let label = label_of(&job.repo);
     on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone() });
 
-    let work = std::env::temp_dir().join(format!("eliselab-runner-{}", job.scan_id));
+    let work = work_path(&job.scan_id);
     let _lock = FolderLock::hold(&work);
     let (job_stopper, job_stop) = Stopper::new();
     let unwanted = std::sync::Mutex::new(None);
@@ -857,7 +857,15 @@ pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
     if !safe_id(scan_id) {
         return Err(refused("that is not a Scan id."));
     }
-    check_folder(scan_id, &std::env::temp_dir().join(format!("eliselab-runner-{scan_id}"))).map(|resume| resume.done)
+    check_folder(scan_id, &work_path(scan_id)).map(|resume| resume.done)
+}
+
+pub fn work_folder(scan_id: &str) -> Option<PathBuf> {
+    Some(work_path(scan_id)).filter(|work| safe_id(scan_id) && work.is_dir())
+}
+
+fn work_path(scan_id: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("eliselab-runner-{scan_id}"))
 }
 
 fn lock_path(work: &Path) -> PathBuf {
