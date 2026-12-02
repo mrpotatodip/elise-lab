@@ -1026,6 +1026,7 @@ async fn check_after(tools: &Tools, job: &Job, work: &Path, phase: &str, stop: &
     let ledger = work.join("out").join("coverage-ledger.json");
     let changed = apply_phase_files(tools, job, work, phase, stop).await?;
     if phase == VALIDATED_AFTER {
+        clear_covered_fingerprints(&ledger);
         return validate_full(tools, work, stop).await;
     }
     if changed || (after_repair && ledger.is_file()) {
@@ -1183,9 +1184,44 @@ async fn repair(
 }
 
 // The repair run's whole prompt: no skill, no earlier files to read, only what the validator said.
-// It is one paragraph, and the validator's words are the only part that is not ours.
+// It names the file to fix: a repair run given only the validator's words once edited another one.
 fn repair_prompt(error: &str) -> String {
-    format!("A check of the files you wrote in ./out failed. Fix only the errors it names, in the file or files it names, in ./out. Change nothing else, do not start any other work, and do not run the check or any node command: the app that started you runs it again when you stop. The check said: {}", error.split_whitespace().collect::<Vec<_>>().join(" "))
+    let files: Vec<String> = ["coverage-ledger.json", "findings.json"]
+        .into_iter()
+        .filter(|file| error.contains(file))
+        .map(|file| format!("./out/{file}"))
+        .collect();
+    let target =
+        if files.is_empty() { "the file or files it names, in ./out".to_string() } else { format!("only {}", files.join(" and ")) };
+    format!("A check of the files you wrote in ./out failed. Fix only the errors it names, in {target}: open that file, change the entries the errors name until they follow the rule the check states, and save it. Change nothing else, do not start any other work, and do not run the check or any node command: the app that started you runs it again when you stop. The check said: {}", error.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+fn clear_covered_in(ledger: &mut [serde_json::Value]) -> usize {
+    let mut cleared = 0;
+    for unit in ledger {
+        if unit["status"] != "covered" {
+            continue;
+        }
+        if let Some(fingerprints) = unit.get_mut("result_fingerprints") {
+            if fingerprints.as_array().is_some_and(|list| !list.is_empty()) {
+                *fingerprints = serde_json::json!([]);
+                cleared += 1;
+            }
+        }
+    }
+    cleared
+}
+
+fn clear_covered_fingerprints(path: &Path) {
+    let Some(mut ledger) = fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(&text).ok()) else {
+        return;
+    };
+    if clear_covered_in(&mut ledger) == 0 {
+        return;
+    }
+    if let Ok(text) = serde_json::to_string_pretty(&ledger) {
+        let _ = fs::write(path, format!("{text}\n"));
+    }
 }
 
 // The words for a run in an error: a Phase, or the repair run.
@@ -2702,6 +2738,29 @@ if grep -q INVALID "$2" 2>/dev/null; then echo "the file is not valid" >&2; exit
         assert_eq!(called[build + 1], "validate-coverage-ledger.cjs coverage-ledger.json |", "{called:?}");
         assert_eq!(called[build + 2], "build-coverage-ledger.cjs assign |", "{called:?}");
         let _ = fs::remove_dir_all(&stage.root);
+    }
+
+    #[test]
+    fn covered_units_lose_their_fingerprints_and_candidates_keep_theirs() {
+        let mut ledger: Vec<serde_json::Value> = serde_json::from_str(
+            r#"[{"status":"covered","result_fingerprints":["a"]},{"status":"candidate","result_fingerprints":["b"]},{"status":"covered","result_fingerprints":[]}]"#,
+        )
+        .unwrap();
+
+        let cleared = clear_covered_in(&mut ledger);
+
+        assert_eq!(cleared, 1);
+        assert_eq!(ledger[0]["result_fingerprints"], serde_json::json!([]));
+        assert_eq!(ledger[1]["result_fingerprints"], serde_json::json!(["b"]));
+    }
+
+    #[test]
+    fn the_repair_prompt_names_the_file_the_check_flagged() {
+        let ledger = repair_prompt("coverage-ledger.json, built by this app, did not pass the audit skill's own check. units[3]: x");
+        let findings = repair_prompt("findings.json did not pass the audit skill's own check (validate-findings.cjs). y");
+
+        assert!(ledger.contains("only ./out/coverage-ledger.json") && !ledger.contains("./out/findings.json"), "{ledger}");
+        assert!(findings.contains("only ./out/findings.json") && !findings.contains("./out/coverage-ledger.json"), "{findings}");
     }
 
     #[cfg(unix)]
