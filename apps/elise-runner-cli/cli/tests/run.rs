@@ -81,6 +81,37 @@ fn run_once_with_a_failed_scan_reports_it_keeps_the_work_folder_and_exits_with_c
 }
 
 #[test]
+fn a_succeeded_and_a_failed_scan_send_what_each_agent_run_spent_grouped_by_phase() {
+    let cases = [
+        ("scan_u1", PLAIN, vec![("recon", 1.5), ("hunt", 4.0), ("check", 2.5), ("report", 1.0)]),
+        (
+            "scan_u2",
+            ["phase=recon cost=1", "phase=hunt stop=limit cost=2", "phase=check", "phase=report"],
+            vec![("recon", 1.0), ("hunt", 2.0)],
+        ),
+    ];
+    for (scan_id, prompts, spent) in cases {
+        let engine = Engine::start();
+        let mut runner = paired(&engine);
+        runner.stub_tools(&["claude", "node"]);
+        engine.queue_job(job(scan_id, prompts));
+
+        runner.run(&["run", "--once"], "");
+
+        let (_, result) = &engine.results()[0];
+        let sent: Vec<(&str, f64)> = result["usage"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{scan_id}: {result}"))
+            .iter()
+            .map(|phase| (phase["phase"].as_str().unwrap(), phase["agentRuns"][0]["costUsd"].as_f64().unwrap()))
+            .collect();
+        assert_eq!(sent, spent, "{scan_id}: {result}");
+        let first = &result["usage"][0]["agentRuns"][0];
+        assert_eq!((&first["turns"], &first["durationMs"], &first["inputTokens"]), (&1.into(), &10.into(), &0.into()), "{result}");
+    }
+}
+
+#[test]
 fn a_missing_claude_or_node_is_reported_as_a_failed_scan_naming_it() {
     for (present, missing) in [("node", "`claude`"), ("claude", "`node`")] {
         let engine = Engine::start();
@@ -462,8 +493,15 @@ fn a_scan_stopped_from_elise_among_parallel_scans_ends_only_that_one() {
     assert_eq!(output.code, 1, "{}{}", output.stdout, output.stderr);
     assert!(agents.iter().all(|agent| !alive(*agent)), "a stub claude is still running");
     let results = engine.results();
-    assert_eq!(results.len(), 1, "{results:?}");
-    assert_eq!(results[0].0, "scan_b");
+    let sent: Vec<&str> = results.iter().map(|(scan_id, _)| scan_id.as_str()).collect();
+    assert_eq!(sent, ["scan_a", "scan_b"]);
+    assert_only_what_it_spent(&results[0].1);
+}
+
+fn assert_only_what_it_spent(result: &serde_json::Value) {
+    assert_eq!(result["usage"][0]["agentRuns"][0]["costUsd"], 1.0, "{result}");
+    assert_eq!(result["files"], serde_json::json!({}), "{result}");
+    assert!(result["agentLog"].is_null() && result["error"].is_null() && result["checkout"].is_null(), "{result}");
 }
 
 #[test]
@@ -511,7 +549,7 @@ fn a_parallel_count_outside_1_to_3_or_on_another_command_is_a_usage_error() {
 }
 
 #[test]
-fn a_scan_stopped_from_elise_kills_the_agent_sends_nothing_keeps_the_folder_and_exits_with_code_7() {
+fn a_scan_stopped_from_elise_kills_the_agent_sends_only_what_it_spent_keeps_the_folder_and_exits_with_code_7() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     let stubs = runner.stub_tools(&["claude", "node"]);
@@ -524,7 +562,8 @@ fn a_scan_stopped_from_elise_kills_the_agent_sends_nothing_keeps_the_folder_and_
 
     assert_eq!(output.code, 7, "{}{}", output.stdout, output.stderr);
     assert!(!alive(agent), "the stub claude is still running");
-    assert!(engine.results().is_empty(), "{:?}", engine.results());
+    assert_eq!(engine.results().len(), 1, "{:?}", engine.results());
+    assert_only_what_it_spent(&engine.results()[0].1);
     let work = stubs.work_folder("scan_12");
     assert!(work.join("agent-hunt.log").is_file(), "the work folder is kept");
     let last = output.stdout.lines().last().unwrap();
@@ -550,8 +589,9 @@ fn run_goes_back_to_waiting_after_a_stop_from_elise() {
 
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let results = engine.results();
-    assert_eq!(results.len(), 1, "{results:?}");
-    assert_eq!(results[0].0, "scan_14");
+    let sent: Vec<&str> = results.iter().map(|(scan_id, _)| scan_id.as_str()).collect();
+    assert_eq!(sent, ["scan_13", "scan_14"]);
+    assert_only_what_it_spent(&results[0].1);
 }
 
 #[test]

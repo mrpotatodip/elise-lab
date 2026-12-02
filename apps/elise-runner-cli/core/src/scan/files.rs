@@ -1,3 +1,4 @@
+use super::agent_runs::{agent_runs_by_phase, PhaseRuns};
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use crate::repo_index::REPO_INDEX_FILE;
 use serde::Serialize;
@@ -25,6 +26,8 @@ pub(super) struct Report {
     pub(super) error: Option<String>,
     pub(super) checkout: Option<Checkout>,
     pub(super) agent_log: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) usage: Vec<PhaseRuns>,
     pub(super) files: BTreeMap<String, String>,
 }
 
@@ -114,6 +117,7 @@ pub(super) fn sent_report(work: &Path, files: BTreeMap<String, String>) -> Repor
             kind: read_trimmed(work.join("repo.kind")),
         }),
         agent_log: read_agent_log(work),
+        usage: agent_runs_by_phase(work),
         files,
     }
 }

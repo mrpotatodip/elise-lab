@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { RUNNER_JOB_PHASE_VALUES, type ScanPhaseUsage, type ScanUsage } from "@repo/contracts/elise";
+import {
+  RUNNER_JOB_PHASE_VALUES,
+  type RunnerPhaseAgentRuns,
+  type ScanPhaseUsage,
+  type ScanUsage,
+} from "@repo/contracts/elise";
 import { SCAN_PHASES_COST_TOLERANCE_USD } from "#/modules/scan-phases/constants";
 
 // -----
@@ -73,6 +78,16 @@ const addUsage = (a: ScanUsage, b: ScanUsage): ScanUsage => ({
   turns: sumOrNull([a.turns, b.turns]),
   durationMs: sumOrNull([a.durationMs, b.durationMs]),
 });
+
+export const usageOfAgentRuns = (reported: RunnerPhaseAgentRuns[]): ScanUsage | null => {
+  const phases = RUNNER_JOB_PHASE_VALUES.flatMap((phase) => {
+    const runs = reported.filter((entry) => entry.phase === phase).flatMap((entry) => entry.agentRuns);
+    return runs.length === 0 ? [] : [{ ...runs.reduce(addUsage), phase }];
+  });
+  if (phases.length === 0) return null;
+  const { phase: _, ...total } = phases.reduce((sum, own) => ({ ...addUsage(sum, own), phase: own.phase }));
+  return { ...total, phases };
+};
 
 export const parseAgentPhases = (log: string): ScanPhaseUsage[] | null => {
   const results = log

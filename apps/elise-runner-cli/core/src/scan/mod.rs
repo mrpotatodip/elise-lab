@@ -3,6 +3,7 @@
 // person's own login (their Claude subscription), and sends back what the agent wrote.
 
 mod agent;
+mod agent_runs;
 mod audit;
 mod checks;
 mod clone;

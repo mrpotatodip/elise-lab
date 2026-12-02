@@ -1001,6 +1001,7 @@ fn a_repair_run_fixes_what_the_validator_named_and_its_usage_is_summed_in() {
     assert_eq!(sum["duration_ms"], 5000);
     assert_eq!(sum["usage"]["input_tokens"], 50);
     assert_eq!(sum["usage"]["cache_creation_input_tokens"], 200);
+    assert_eq!(costs_of(&report)[2], ("check".to_string(), vec![2.5, 1.0]), "the repair counts in the Phase it repaired");
     let _ = fs::remove_dir_all(&stage.root);
 }
 
@@ -1378,7 +1379,20 @@ fn the_engine_reads_only_the_resumed_scans_own_usage_from_the_log() {
 
     let sum = last_json(report.agent_log.as_deref().unwrap());
     assert_eq!(sum["total_cost_usd"], 4.0);
+    assert_eq!(costs_of(&report), [("hunt".to_string(), vec![2.0]), ("check".into(), vec![1.0]), ("report".into(), vec![1.0])]);
     let _ = fs::remove_dir_all(&stage.root);
+}
+
+#[cfg(unix)]
+fn costs_of(report: &Report) -> Vec<(String, Vec<f64>)> {
+    let sent = serde_json::to_value(report).unwrap();
+    let cost = |run: &serde_json::Value| run["costUsd"].as_f64().unwrap();
+    sent["usage"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{sent}"))
+        .iter()
+        .map(|phase| (phase["phase"].as_str().unwrap().to_string(), phase["agentRuns"].as_array().unwrap().iter().map(cost).collect()))
+        .collect()
 }
 
 #[cfg(unix)]

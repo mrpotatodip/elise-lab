@@ -1,8 +1,10 @@
 use super::agent::{AgentEnd, AgentRun};
+use super::agent_runs::record_agent_run;
 use super::control::{Event, OnEvent};
 use super::files::tail;
 use super::job::Job;
 use super::phases::{capitalized, run_label, Halt, Limit};
+use std::path::Path;
 
 // Ceiling on what one scan may spend, whatever the server asks for. It is the same ceiling
 // the server holds a Runner scan's spend limit to (RUNNER_MAX_BUDGET_USD in the engine).
@@ -38,7 +40,19 @@ pub(super) fn timed_out_message(who: &str, minutes: u64) -> String {
     format!("{who} ran longer than {minutes} minutes, so this runner stopped it.")
 }
 
-pub(super) fn settle_told(run: AgentRun, spent: &mut Spent, phase: &str, cap: f64, on_event: OnEvent<'_>) -> Result<(), Halt> {
+#[allow(clippy::too_many_arguments)]
+pub(super) fn settle_told(
+    work: &Path,
+    run: AgentRun,
+    spent: &mut Spent,
+    phase: &str,
+    counts_in: &str,
+    cap: f64,
+    on_event: OnEvent<'_>,
+) -> Result<(), Halt> {
+    if let Some(result) = &run.result {
+        record_agent_run(work, counts_in, result);
+    }
     let cost_usd = run.result.as_ref().and_then(cost_of);
     for record in &run.findings {
         if let Some(fingerprint) = record["fingerprint"].as_str() {

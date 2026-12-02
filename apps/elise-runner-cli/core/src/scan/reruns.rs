@@ -48,7 +48,8 @@ pub(super) async fn repair(
     let run = run_agent(tools, work, job, &repair_prompt(error), left, Some(REPAIR), minute * (REPAIR_MINUTES as u32), stop)
         .await
         .map_err(|why| format!("{failed} The repair run did not start: {why}"))?;
-    settle_told(run, spent, REPAIR, cap, on_event).map_err(|halt| format!("{failed} The repair run did not fix it: {}", halt.message()))?;
+    settle_told(work, run, spent, REPAIR, phase, cap, on_event)
+        .map_err(|halt| format!("{failed} The repair run did not fix it: {}", halt.message()))?;
     check_after(tools, job, work, phase, stop, true).await.map_err(|again| {
         format!("The {phase} phase left files that did not pass the check, and a repair run did not fix them. {}", again.message())
     })
@@ -95,7 +96,7 @@ pub(super) async fn verify_again(
         let again = format!("{prompt} {}", crate::ledger::verify_note(&ids));
         on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
         let run = run_agent(tools, work, job, &again, left, Some(REVERIFY), minute * (minutes as u32), stop).await?;
-        settle_told(run, spent, REVERIFY, cap, on_event)?;
+        settle_told(work, run, spent, REVERIFY, VALIDATED_AFTER, cap, on_event)?;
         match check_after(tools, job, work, VALIDATED_AFTER, stop, false).await {
             Ok(()) => {}
             Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, VALIDATED_AFTER, &error, on_event, stop).await?,
@@ -162,7 +163,7 @@ pub(super) async fn hunt_again(
         let again = format!("{prompt} {}", rehunt_note(&ids));
         on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
         let run = run_agent(tools, work, job, &again, left, Some(REHUNT), minute * (minutes as u32), stop).await?;
-        settle_told(run, spent, REHUNT, cap, on_event)?;
+        settle_told(work, run, spent, REHUNT, "hunt", cap, on_event)?;
         match check_after(tools, job, work, "hunt", stop, false).await {
             Ok(()) => {}
             Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, "hunt", &error, on_event, stop).await?,

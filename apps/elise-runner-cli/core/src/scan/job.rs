@@ -1,3 +1,4 @@
+use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
 use super::control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
@@ -243,6 +244,9 @@ async fn run_traced_job(token: &str, job: Job, tools: FindTools<'_>, settings: &
         None => check_job(token, &job.scan_id).await,
     };
     if let Some(why) = unwanted {
+        if matches!(why, Unwanted::Cancelled) {
+            send_spent(token, &job.scan_id, &work).await;
+        }
         let kept = work.is_dir().then(|| work.clone());
         on_event(Event::StoppedFromElise { repo: label, kept });
         return match why {
@@ -287,8 +291,18 @@ pub(super) fn failed_report(work: &Path, error: String) -> Report {
         error: Some(tail(&error, ERROR_MAX)),
         checkout: None,
         agent_log: read_agent_log(work),
+        usage: agent_runs_by_phase(work),
         files: BTreeMap::new(),
     }
+}
+
+async fn send_spent(token: &str, scan_id: &str, work: &Path) {
+    let usage = agent_runs_by_phase(work);
+    if usage.is_empty() {
+        return;
+    }
+    let spent = Report { state: "failed", error: None, checkout: None, agent_log: None, usage, files: BTreeMap::new() };
+    send_report(token, scan_id, &spent).await;
 }
 
 // A finished scan cleans up after itself. A failed one keeps its folder, so the agent's own log and

@@ -1,4 +1,5 @@
 use super::agent::last_result;
+use super::agent_runs::AGENT_RUNS_FILE;
 use super::audit::{audit_prepared, prepare};
 use super::checks::{run_skill_script, validate_full, CheckFailure};
 use super::control::{OnEvent, Stop};
@@ -210,7 +211,7 @@ fn set_earlier_logs_aside(work: &Path, earlier: &str) -> Result<(), String> {
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let is_log = name.starts_with("agent") && (name.ends_with(".log") || name.ends_with(".err"));
-        if is_log {
+        if is_log || name == AGENT_RUNS_FILE {
             fs::rename(entry.path(), work.join(format!("{EARLIER}{earlier}-{name}")))
                 .map_err(|e| format!("Could not set the earlier Scan's log {name} aside: {e}"))?;
         }

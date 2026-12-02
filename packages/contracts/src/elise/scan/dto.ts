@@ -46,7 +46,7 @@ export const ScanOptionsSchema = z.object({
 // What a scan spent. Tokens come from the agent's own
 // report; costUsd is its estimate at the model's list price.
 // -----
-const ScanSpendSchema = z.object({
+export const ScanSpendSchema = z.object({
   inputTokens: z.number().int().min(0),
   outputTokens: z.number().int().min(0),
   cacheReadTokens: z.number().int().min(0),

@@ -13,7 +13,14 @@ import { ScanOptionsSchema } from "#/schemas";
 import { normalizeBranchName } from "#/modules/branches";
 import { handoverFilesSvc } from "#/modules/decided-problems";
 import { previousMapFilesSvc, type PreviousMapStore } from "#/modules/previous-map";
-import { SCAN_PHASES_ORDER, buildPhasePrompt, parseAgentPhases, parseAgentUsage } from "#/modules/scan-phases";
+import {
+  SCAN_PHASES_ORDER,
+  buildPhasePrompt,
+  parseAgentPhases,
+  parseAgentUsage,
+  usageOfAgentRuns,
+} from "#/modules/scan-phases";
+import { neonScanRepo } from "#/modules/scan-ledger";
 import {
   RUNNER_JOB_ARCHIVE_REMOVED,
   RUNNER_JOB_BAD_OPTIONS,
@@ -188,6 +195,12 @@ const branchOf = (ref: string | null, checkout: RunnerJobResultBody["checkout"])
   return normalizeBranchName(checkout?.headBranch ?? "");
 };
 
+const usageOfLog = (log: RunnerJobResultBody["agentLog"]) => {
+  if (!log) return null;
+  const total = parseAgentUsage(log);
+  return total === null ? null : { ...total, phases: parseAgentPhases(log) };
+};
+
 export const reportJobSvc = (
   db: DbConnectType,
   runnerId: string,
@@ -200,10 +213,16 @@ export const reportJobSvc = (
     if (job === null || job.runnerId !== runnerId)
       return yield* Effect.fail(new NotFound({ message: RUNNER_JOB_NOT_FOUND }));
 
+    const reported = usageOfAgentRuns(body.usage ?? []);
+    const jobOfEndedScan = job.state === "cancelled";
+    if (jobOfEndedScan && reported !== null) {
+      yield* neonScanRepo(db, masterKey).mark(job.tenantId, scanId, { usage: reported });
+      return { accepted: true as const };
+    }
+
     const files = keptFiles(body.files);
     const succeeded = body.state === "succeeded" && files["REPORT.md"] !== undefined;
-    const total = body.agentLog ? parseAgentUsage(body.agentLog) : null;
-    const usage = total === null || !body.agentLog ? total : { ...total, phases: parseAgentPhases(body.agentLog) };
+    const usage = reported ?? usageOfLog(body.agentLog);
     const archive = yield* scanArchiveOfEffect(db, scanId);
     const sealer = yield* sealerEffect(db, masterKey, job.tenantId);
     const sealed = yield* Effect.tryPromise({

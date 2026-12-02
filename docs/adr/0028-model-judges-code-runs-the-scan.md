@@ -18,6 +18,12 @@ A Runner Scan used one Agent to manage others in `hunt` and `check`, and another
 - **The same problem is checked once.** Exact copies are merged by code. One small Agent run judges the close ones, and keeps both when unsure.
 - **The route list is a floor.** Every route code finds must be in the Agent's map or have a reason. Code adds one the Agent forgot.
 
+## What each Agent run spent
+
+The Runner sends it in one optional result field, `usage`: a list of Phases, each with its Agent runs. A Phase with many runs sends many entries, so a new flow needs no new field. The engine sums them for each Phase and reads the log only when the field is absent. A Scan stopped from Elise sends the field alone, and the engine writes only the spend columns (ADR 0021). A run that was killed before it printed a result reports no cost.
+
+**Deploy order: the engine first, then the Runner release.** The field is optional (`docs/standards/contracts.md` section 5). An older engine drops it from a result and refuses the report of a stopped Scan, so that spend would be lost. No database migration.
+
 ## Considered options
 
 - **Tell the managing Agent to do better.** Rejected: the app has had to fix its bookkeeping before (ADR 0022), and a prompt cannot save work after that Agent stops.

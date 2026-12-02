@@ -62,6 +62,7 @@ export const RUNNER_LOGIN_SLOW_DOWN_STEP_S = 5;
 export const RUNNER_JOB_QUEUE_TIMEOUT_MS = 10 * 60 * 1000;
 export const RUNNER_JOB_ERROR_MAX = 4000;
 export const RUNNER_JOB_LOG_MAX = 200_000;
+export const RUNNER_JOB_PHASE_AGENT_RUNS_MAX = 2000;
 export const RUNNER_JOB_FILE_MAX = 2_000_000;
 export const RUNNER_JOB_SOURCES_MAX = 10;
 export const RUNNER_JOB_SOURCE_NAME_MAX = 40;
