@@ -386,7 +386,7 @@ async fn run_traced_job(token: &str, job: Job, tools: FindTools<'_>, settings: &
     let label = label_of(&job.repo);
     on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone() });
 
-    let work = std::env::temp_dir().join(format!("eliselab-runner-{}", job.scan_id));
+    let work = work_path(&job.scan_id);
     let _lock = FolderLock::hold(&work);
     let (job_stopper, job_stop) = Stopper::new();
     let unwanted = std::sync::Mutex::new(None);
@@ -845,11 +845,9 @@ fn resume_plan(job: &Job, work: &Path) -> Result<(Resume, PathBuf), String> {
         return Err(refused("the job carries no Phase prompts to continue with."));
     }
     let chain = std::iter::once(first).chain(job.earlier_scan_ids.iter().map(String::as_str)).filter(|id| safe_id(id));
-    let folders = chain.map(|id| (id, work.with_file_name(format!("eliselab-runner-{id}"))));
-    let (earlier, kept) = folders
-        .into_iter()
-        .find(|(_, folder)| folder.is_dir())
-        .unwrap_or_else(|| (first, work.with_file_name(format!("eliselab-runner-{first}"))));
+    let folders = chain.map(|id| (id, work.with_file_name(work_name(id))));
+    let (earlier, kept) =
+        folders.into_iter().find(|(_, folder)| folder.is_dir()).unwrap_or_else(|| (first, work.with_file_name(work_name(first))));
     check_folder(earlier, &kept).map(|resume| (resume, kept))
 }
 
@@ -857,7 +855,19 @@ pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
     if !safe_id(scan_id) {
         return Err(refused("that is not a Scan id."));
     }
-    check_folder(scan_id, &std::env::temp_dir().join(format!("eliselab-runner-{scan_id}"))).map(|resume| resume.done)
+    check_folder(scan_id, &work_path(scan_id)).map(|resume| resume.done)
+}
+
+pub fn work_folder(scan_id: &str) -> Option<PathBuf> {
+    Some(work_path(scan_id)).filter(|work| safe_id(scan_id) && work.is_dir())
+}
+
+fn work_path(scan_id: &str) -> PathBuf {
+    std::env::temp_dir().join(work_name(scan_id))
+}
+
+fn work_name(scan_id: &str) -> String {
+    format!("eliselab-runner-{scan_id}")
 }
 
 fn lock_path(work: &Path) -> PathBuf {

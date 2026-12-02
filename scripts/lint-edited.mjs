@@ -30,11 +30,42 @@ const dirty = () => {
   );
 };
 
-// The directories a command may run in: the hook's cwd, then each `cd` it makes, so a bare file
-// name after `cd apps/x &&` is looked up where the shell will find it.
-const workDirs = (command) => {
+const HEREDOC = /(?<!<)<<(?!<)(-?)\s*(\\?)(['"]?)([A-Za-z_]\w*)\3/g;
+const LONE_CAT = /^\s*(?:cd\s+(?:"[^"`]*"|'[^']*'|[^\s;&|()`'"]+)\s*&&\s*)?cat\b[^|;&#()`]*$/;
+
+const segments = (command) => {
+  const lines = command.split("\n");
+  const parts = [];
+  for (let i = 0; i < lines.length; i++) {
+    parts.push({ text: lines[i], body: false, data: false });
+    const opened = [...lines[i].matchAll(HEREDOC)];
+    const catOnly = opened.length === 1 && LONE_CAT.test(lines[i]);
+    for (const [, dash, backslash, quote, word] of opened) {
+      const end = lines.findIndex((line, at) => at > i && (dash ? line.replace(/^\t+/, "") : line) === word);
+      if (end === -1) continue;
+      const data = catOnly && Boolean(backslash || quote);
+      while (++i < end) parts.push({ text: lines[i], body: true, data });
+      parts.push({ text: lines[end], body: true, data: false });
+      i = end;
+    }
+  }
+  return parts;
+};
+
+const shellCode = (command) =>
+  segments(command)
+    .filter((part) => !part.data)
+    .map((part) => part.text)
+    .join("\n");
+
+const LEADING_CD = /^\s*cd\s+(['"]?)(\/[^\s;&|'"$`()]+)\1[ \t]*(?:&&|;|\n)/;
+const isDirectory = (dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
+
+const workDirs = (code) => {
+  const leading = LEADING_CD.exec(code);
+  if (leading && code.match(/\b(?:cd|pushd|popd)\b/g).length === 1 && isDirectory(leading[2])) return [leading[2]];
   const dirs = [root];
-  for (const match of command.matchAll(/\bcd\s+(['"]?)([^\s;&|'"]+)\1/g)) {
+  for (const match of code.matchAll(/\bcd\s+(['"]?)([^\s;&|'"]+)\1/g)) {
     dirs.push(path.resolve(dirs.at(-1), match[2].replace(/^~(?=\/|$)/, os.homedir())));
   }
   return dirs;
@@ -51,10 +82,13 @@ const isTracked = (target, dirs) =>
 // the user or another session made meanwhile is lost. New and untracked files are fine.
 // `-i` may carry a backup suffix (`-i.bak`, `-i''`), so anything may follow it.
 const rewritesTrackedFile = (command) => {
-  const inPlace = /\b(?:sed|perl)\b[^|;&\n]*\s(?:-[A-Za-z]*i\S*|--in-place)(?:\s|=|$)/.test(command);
-  const redirected = [...command.matchAll(/(?:>>?|\btee\s+(?:-a\s+)?)\s*([^\s|;&<>]+)/g)].map((match) => match[1]);
-  const words = command.split(/\s+/).map((word) => word.replace(/^['"]|['"]$/g, ""));
-  const dirs = workDirs(command);
+  const code = shellCode(command);
+  const inPlace = /\b(?:sed|perl)\b[^|;&\n]*\s(?:-[A-Za-z]*i\S*|--in-place)(?:\s|=|$)/.test(code);
+  const redirected = [...code.matchAll(/(?:>>?|\btee\s+(?:-a\s+)?)\s*([^\s|;&<>]+)/g)].map((match) =>
+    match[1].replace(/[)`]+$/, ""),
+  );
+  const words = code.split(/\s+/).map((word) => word.replace(/^['"]|['"]$/g, ""));
+  const dirs = workDirs(code);
   // An inline script (`python3 - <<EOF`, `node -e`) that opens a file for writing does the same.
   const scripted =
     /\b(?:python3?|node|ruby|perl|deno|bun)\b/.test(command) &&
@@ -68,22 +102,61 @@ const rewritesTrackedFile = (command) => {
 };
 
 // zsh stops on an unmatched glob such as `--include=*.tsx`; the shell must not see the `*`.
-const unquotedIncludeGlob = (command) => /--(?:include|exclude)=\*/.test(command);
+const EXTENSION_GLOB = /^(--(?:include|exclude)=)(\*\.[\w.*-]+)(?=$|[\s;&|<>])/;
+
+const quoteIncludeGlobs = (command) => {
+  let quote = "";
+  const quoteLine = (line) => {
+    let out = "";
+    for (let i = 0; i < line.length; i++) {
+      const glob = !quote && EXTENSION_GLOB.exec(line.slice(i));
+      if (glob) {
+        out += `${glob[1]}'${glob[2]}'`;
+        i += glob[0].length - 1;
+        continue;
+      }
+      if (line[i] === "\\" && quote !== "'") {
+        out += line.slice(i, i + 2);
+        i++;
+        continue;
+      }
+      if (line[i] === quote) quote = "";
+      else if (!quote && (line[i] === "'" || line[i] === '"')) quote = line[i];
+      else if (!quote && line[i] === "#" && /(^|\s)$/.test(out)) return out + line.slice(i);
+      out += line[i];
+    }
+    return out;
+  };
+  return segments(command)
+    .map((part) => (part.body ? part.text : quoteLine(part.text)))
+    .join("\n");
+};
+const bareBraceGlob = (command) => /(?:^|\s)--(?:include|exclude)=\*[^\s'"]*\{/.test(shellCode(command));
 
 if (input.hook_event_name === "PreToolUse") {
-  if (input.tool_name === "Bash" && rewritesTrackedFile(input.tool_input?.command ?? "")) {
+  if (input.tool_name !== "Bash") process.exit(0);
+  const command = input.tool_input?.command ?? "";
+  if (rewritesTrackedFile(command)) {
     console.error(
       "This command rewrites a tracked file. Use the Edit tool on existing files (sed -i, perl -i, >, >>, tee and an inline python or node script skip its stale-read check). New files may be written any way.",
     );
     process.exit(2);
   }
-  if (input.tool_name === "Bash" && unquotedIncludeGlob(input.tool_input?.command ?? "")) {
+  if (bareBraceGlob(command)) {
     console.error(
-      "Quote the glob: --include='*.tsx'. zsh stops on an unmatched `--include=*.tsx`. `rg -n pattern --glob '*.tsx'` avoids the problem.",
+      "Quote the glob, one --include per extension: --include='*.ts' --include='*.tsx'. `rg -n pattern --glob '*.{ts,tsx}'` avoids the problem.",
     );
     process.exit(2);
   }
-  if (input.tool_name === "Bash") fs.writeFileSync(snapshotPath, JSON.stringify(Object.fromEntries(dirty())));
+  fs.writeFileSync(snapshotPath, JSON.stringify(Object.fromEntries(dirty())));
+  const quoted = quoteIncludeGlobs(command);
+  if (quoted !== command) {
+    console.log(
+      JSON.stringify({
+        hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { ...input.tool_input, command: quoted } },
+      }),
+    );
+  }
   process.exit(0);
 }
 
@@ -139,11 +212,26 @@ for (const file of files) {
   if (broken) report.push(broken);
 }
 
+const mainBranchNotice = (file) => {
+  if (!fs.existsSync(file)) return null;
+  const git = (...args) => spawnSync("git", args, { cwd: path.dirname(file), encoding: "utf8" });
+  if (git("ls-files", "--error-unmatch", "--", path.basename(file)).status !== 0) return null;
+  if (git("branch", "--show-current").stdout.trim() !== "main") return null;
+  const top = git("rev-parse", "--show-toplevel").stdout.trim();
+  const marker = path.join(os.tmpdir(), `lint-edited-main-${input.session_id}-${top.replace(/\W+/g, "-")}`);
+  if (fs.existsSync(marker)) return null;
+  fs.writeFileSync(marker, "");
+  return `You edited a tracked file on \`main\` in ${top}. If this change is headed for a PR, move it to a worktree under .claude/worktrees/. Otherwise carry on; this is said once.`;
+};
+
+const notice = input.tool_name === "Bash" ? null : files.map(mainBranchNotice).find(Boolean);
+
 if (report.length) {
   const pending =
     input.tool_name === "Bash"
       ? ""
       : "\n(If more edits of this change are still to come, an error above may clear after them.)";
   console.error(report.join("\n").split("\n").slice(0, MAX_LINES).join("\n") + pending);
-  process.exit(2);
 }
+if (notice) console.error(notice);
+if (report.length || notice) process.exit(2);

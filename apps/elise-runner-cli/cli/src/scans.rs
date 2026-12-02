@@ -4,7 +4,7 @@ use crate::json;
 use crate::repos::{day, print_table};
 use crate::store::Store;
 use crate::Exit;
-use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary};
+use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary, TraceEntry};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan;
 use elise_runner_core::scan_ref::{self, ScanRow};
@@ -226,6 +226,7 @@ pub async fn show(store: &Store, text: &str, json: bool) -> Exit {
         let mut shown = detail_json(&scan);
         shown["partial"] = json!(partial.flag());
         shown["partialReason"] = json!(partial.reason());
+        shown["workFolder"] = json!(scan::work_folder(&scan.scan_id));
         let fields = json!({
             "scan": shown,
             "cost": scan.usage.as_ref().map(spend_json),
@@ -237,10 +238,75 @@ pub async fn show(store: &Store, text: &str, json: bool) -> Exit {
     if let Some(line) = partial.line() {
         println!("{line}");
     }
+    if let Some(work) = scan::work_folder(&scan.scan_id) {
+        println!("Work folder: {}", work.display());
+    }
     Exit::Ok
 }
 
-pub async fn trace(store: &Store, text: &str, json: bool) -> Exit {
+struct PhaseTotal<'a> {
+    phase: Option<&'a str>,
+    count: u64,
+    started_at: &'a str,
+    ended_at: &'a str,
+    labels: Vec<(&'a str, u64)>,
+}
+
+fn phase_totals(entries: &[TraceEntry]) -> Vec<PhaseTotal<'_>> {
+    let mut totals: Vec<PhaseTotal<'_>> = Vec::new();
+    for entry in entries {
+        let phase = entry.phase.as_deref();
+        let at = totals.iter().position(|total| total.phase == phase).unwrap_or_else(|| {
+            totals.push(PhaseTotal { phase, count: 0, started_at: &entry.started_at, ended_at: &entry.ended_at, labels: Vec::new() });
+            totals.len() - 1
+        });
+        let total = &mut totals[at];
+        total.count += entry.count;
+        total.started_at = total.started_at.min(entry.started_at.as_str());
+        total.ended_at = total.ended_at.max(entry.ended_at.as_str());
+        match total.labels.iter_mut().find(|(label, _)| *label == entry.label) {
+            Some((_, count)) => *count += entry.count,
+            None => total.labels.push((&entry.label, entry.count)),
+        }
+    }
+    totals
+}
+
+fn phase_json(total: &PhaseTotal<'_>) -> Value {
+    let labels: serde_json::Map<String, Value> = total.labels.iter().map(|(label, count)| (label.to_string(), json!(count))).collect();
+    json!({ "phase": total.phase, "count": total.count, "startedAt": total.started_at, "endedAt": total.ended_at, "labels": labels })
+}
+
+fn print_totals(entries: &[TraceEntry]) {
+    let mut rows = vec![["PHASE", "COUNT", "STARTED", "ENDED", "LABELS"].map(String::from).to_vec()];
+    for total in phase_totals(entries) {
+        let labels: Vec<String> = total.labels.iter().map(|(label, count)| format!("{label} {count}")).collect();
+        rows.push(vec![
+            total.phase.unwrap_or("-").to_string(),
+            total.count.to_string(),
+            total.started_at.to_string(),
+            total.ended_at.to_string(),
+            labels.join(", "),
+        ]);
+    }
+    print_table(&rows);
+}
+
+fn print_entries(entries: &[TraceEntry]) {
+    let mut rows = vec![["PHASE", "LABEL", "COUNT", "STARTED", "ENDED"].map(String::from).to_vec()];
+    for entry in entries {
+        rows.push(vec![
+            entry.phase.clone().unwrap_or_else(|| "-".to_string()),
+            entry.label.clone(),
+            entry.count.to_string(),
+            entry.started_at.clone(),
+            entry.ended_at.clone(),
+        ]);
+    }
+    print_table(&rows);
+}
+
+pub async fn trace(store: &Store, text: &str, summary: bool, json: bool) -> Exit {
     let client = match access::client(store, Scope::Read, json) {
         Ok(client) => client,
         Err(exit) => return exit,
@@ -268,24 +334,21 @@ pub async fn trace(store: &Store, text: &str, json: bool) -> Exit {
                 })
             })
             .collect();
-        let fields = json!({ "scanId": row.scan_id, "entries": entries, "candidateFindings": trace.candidate_findings });
+        let mut fields = json!({ "scanId": row.scan_id, "entries": entries, "candidateFindings": trace.candidate_findings });
+        if summary {
+            fields["phases"] = phase_totals(&trace.entries).iter().map(phase_json).collect();
+        }
         return json::emit(Exit::Ok, fields, None);
     }
     if trace.entries.is_empty() {
         println!("Scan {} has no Trace yet.", row.scan_id);
         return Exit::Ok;
     }
-    let mut rows = vec![["PHASE", "LABEL", "COUNT", "STARTED", "ENDED"].map(String::from).to_vec()];
-    for entry in &trace.entries {
-        rows.push(vec![
-            entry.phase.clone().unwrap_or_else(|| "-".to_string()),
-            entry.label.clone(),
-            entry.count.to_string(),
-            entry.started_at.clone(),
-            entry.ended_at.clone(),
-        ]);
+    if summary {
+        print_totals(&trace.entries);
+    } else {
+        print_entries(&trace.entries);
     }
-    print_table(&rows);
     if let Some(found) = trace.candidate_findings {
         println!("Candidate findings so far: {found}");
     }

@@ -14,6 +14,7 @@ The user's yes to the plan in step 1 covers every merge, migration, deploy and r
 Read only. Run `git fetch --prune`, then work out:
 
 - **Merge**: each PR, its merge state, and the order (stacks bottom-up).
+- **Review**: a PR that changes `apps/elise-runner-cli` or the `full` Skill needs a `/mattpocock-code-review` before it merges (`apps/elise-runner-cli/CLAUDE.md`). With none on record, say so in the plan.
 - **Hold**: whether a live app is kept off `main`. Read project memory and the open issues it names. A held app runs a deploy-only branch (`root/chore/deploy-*`), recorded in memory with the live commit.
 - **Migrate**: migrations in `packages/db-elise` that are not applied to the live database, proven with `pnpm --filter @repo/db-elise db:rehearse`.
 - **Deploy**: for each app, what changed since its **live commit** (recorded in memory) in its folder or in `packages/`. An unrecorded live commit counts as changed; say so. For a contracts change, take the order from `docs/standards/contracts.md` section 5.

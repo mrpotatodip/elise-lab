@@ -80,7 +80,8 @@ pub fn main(args: &[String]) -> Exit {
             };
         }
         Parsed::Version => {
-            println!("elise {}", env!("CARGO_PKG_VERSION"));
+            let build = option_env!("ELISE_BUILD").map(|build| format!(" ({build})")).unwrap_or_default();
+            println!("elise {}{build}", env!("CARGO_PKG_VERSION"));
             return Exit::Ok;
         }
         Parsed::Usage(problem) => {
@@ -107,7 +108,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Resume { scan_id, json } => scans::resume(&store, &scan_id, json).await,
             Command::Scans { repo, json } => scans::scans(&store, repo.as_deref(), json).await,
             Command::ScanShow { scan_id, json } => scans::show(&store, &scan_id, json).await,
-            Command::Trace { scan_id, json } => scans::trace(&store, &scan_id, json).await,
+            Command::Trace { scan_id, summary, json } => scans::trace(&store, &scan_id, summary, json).await,
             Command::Stop { scan_id, json } => scans::stop(&store, &scan_id, json).await,
             Command::ArchivesAdd { app, file, json } => archives::add(&store, &app, &file, json).await,
             Command::ArchivesList { app, json } => archives::list(&store, &app, json).await,
