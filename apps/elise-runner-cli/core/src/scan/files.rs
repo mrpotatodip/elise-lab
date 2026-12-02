@@ -2,6 +2,7 @@ use super::agent_runs::{agent_runs_by_phase, PhaseRuns};
 use super::candidates::{KEPT_FILE, WRITTEN_FILE};
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use crate::repo_index::REPO_INDEX_FILE;
+use crate::routes::ROUTE_LIST_FILE;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::fs;
@@ -48,7 +49,7 @@ pub(super) fn copy_out(from: &Path, to: &Path) -> std::io::Result<()> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         let name = entry.file_name();
-        if name == REPO_INDEX_FILE || name == HUNT_PACKS_DIR {
+        if name == REPO_INDEX_FILE || name == ROUTE_LIST_FILE || name == HUNT_PACKS_DIR {
             continue;
         }
         let target = to.join(&name);
@@ -131,6 +132,7 @@ pub(super) fn out_files(work: &Path) -> Result<BTreeMap<String, String>, String>
             && name != KEPT_FILE
             && name != WRITTEN_FILE
             && name != REPO_INDEX_FILE
+            && name != ROUTE_LIST_FILE
             && !name.is_empty()
             && name.len() <= 80
             && name.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));

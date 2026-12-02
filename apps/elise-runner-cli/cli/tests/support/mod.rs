@@ -1550,6 +1550,12 @@ impl Stubs {
         std::fs::write(self.record.join("hunt-candidates.json"), candidates.to_string()).unwrap();
     }
 
+    pub fn repo_file(&self, path: &str, text: &str) {
+        use std::io::Write;
+        let mut files = std::fs::OpenOptions::new().create(true).append(true).open(self.record.join("repo-files.jsonl")).unwrap();
+        writeln!(files, "{}", serde_json::json!({ "path": path, "text": text })).unwrap();
+    }
+
     pub fn script_agents(&self, rules: &[serde_json::Value]) {
         std::fs::write(self.record.join("agent-script.json"), serde_json::Value::from(rules.to_vec()).to_string()).unwrap();
     }

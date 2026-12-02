@@ -10,10 +10,12 @@ use super::partial::partial_scan;
 use super::report::write_report;
 use super::reruns::{hunt_again, repair, verify_again};
 use super::resume::{restart_prompt, restore_checkpoint, write_checkpoint, Resume};
+use super::route_map::route_note;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use crate::hunt_packs::write_hunt_packs;
 use crate::repo_index::write_repo_index;
+use crate::routes::write_route_list;
 use crate::trace;
 use std::path::Path;
 use std::time::Duration;
@@ -175,6 +177,9 @@ async fn run_each_phase(
                 _ => {}
             }
         }
+        if phase == "recon" {
+            prompt.push_str(route_note(job, work));
+        }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
         let run = run_agent(tools, work, job, tools_of(phase), &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
         settle_told(work, run, spent, phase, phase, cap, on_event)?;
@@ -209,7 +214,15 @@ async fn report_in_code(job: &Job, work: &Path, phase: &str, pool_left_usd: f64,
 
 async fn leave_repo_index(job: &Job, work: &Path, stop: &Stop) {
     let (repo, out, scope) = (work.join("repo"), work.join("out"), job.scope_paths.clone());
-    walk_apart(stop, move || write_repo_index(&repo, &out, &scope)).await;
+    let new_flow = job.new_flow;
+    walk_apart(stop, move || {
+        write_repo_index(&repo, &out, &scope)?;
+        if new_flow {
+            write_route_list(&repo, &out, &scope)?;
+        }
+        Ok(())
+    })
+    .await;
 }
 
 pub(super) async fn leave_hunt_packs(job: &Job, work: &Path, stop: &Stop) {

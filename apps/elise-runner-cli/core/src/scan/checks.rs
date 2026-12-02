@@ -6,6 +6,7 @@ use super::files::tail;
 use super::fixes::fix_findings;
 use super::job::Job;
 use super::phases::{leave_hunt_packs, VALIDATED_AFTER};
+use super::route_map::{add_routes_to_list, RECON_LIST_FILE};
 use super::tools::{validator_path, Tools};
 use std::fs;
 use std::path::Path;
@@ -58,7 +59,10 @@ pub(super) async fn apply_phase_files(tools: &Tools, job: &Job, work: &Path, pha
     let ledger = work.join("out").join("coverage-ledger.json");
     let mut changed = false;
     if phase == "recon" {
-        changed = apply_ledger_file(tools, work, stop, "recon-list.json", "recon-list.applied.json", "build-coverage-ledger.cjs", |list| {
+        if job.new_flow {
+            add_routes_to_list(job, work, stop).await?;
+        }
+        changed = apply_ledger_file(tools, work, stop, RECON_LIST_FILE, "recon-list.applied.json", "build-coverage-ledger.cjs", |list| {
             vec![PathBuf::from("build"), list.to_path_buf(), ledger.clone(), PathBuf::from(job.profile.as_deref().unwrap_or("standard"))]
         })
         .await?;

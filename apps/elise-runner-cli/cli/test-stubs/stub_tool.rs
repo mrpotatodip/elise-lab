@@ -148,6 +148,12 @@ fn git(record: &Path, args: &[String]) {
             fs::write(target.join("README"), "hello\n").unwrap();
             fs::create_dir_all(target.join("src")).unwrap();
             fs::write(target.join("src/upload.ts"), "export const upload = 1;\n").unwrap();
+            for line in fs::read_to_string(record.join("repo-files.jsonl")).unwrap_or_default().lines() {
+                let file: serde_json::Value = serde_json::from_str(line).unwrap();
+                let path = target.join(file["path"].as_str().unwrap());
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, file["text"].as_str().unwrap()).unwrap();
+            }
         }
         "-C" => match (args.get(2).map(String::as_str), args.get(3).map(String::as_str)) {
             (Some("rev-parse"), Some("HEAD")) => println!("0123456789abcdef0123456789abcdef01234567"),
@@ -252,6 +258,11 @@ fn claude(record: &Path, args: &[String]) {
     }
     if prompt.contains("phase=recon") && prompt.contains("list=ok") {
         fs::write("out/recon-list.json", SHORT_LIST).unwrap();
+    }
+    if prompt.contains("phase=recon") && prompt.contains("leftout=health") {
+        let mut list: serde_json::Value = serde_json::from_str(SHORT_LIST).unwrap();
+        list["routes_left_out"] = serde_json::json!([{ "surface": "src/upload.ts#GET /health", "reason": "answers with a fixed text" }]);
+        fs::write("out/recon-list.json", list.to_string()).unwrap();
     }
     if prompt.contains("phase=recon") && prompt.contains("list=big") {
         fs::write("out/recon-list.json", big_list()).unwrap();

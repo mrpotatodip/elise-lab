@@ -24,6 +24,7 @@ mod phases;
 mod report;
 mod reruns;
 mod resume;
+mod route_map;
 mod runs;
 mod spend;
 #[cfg(test)]
