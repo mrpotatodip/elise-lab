@@ -4,8 +4,6 @@
 resolver = "2"
 members = ["core", "src-tauri", "cli"]
 
-# Every worktree has its own `target/`. Line tables keep file and line in a panic's backtrace and
-# make a fresh one about a fifth smaller than full debug info does.
 [profile.dev]
 debug = "line-tables-only"
 

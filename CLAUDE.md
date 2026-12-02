@@ -46,7 +46,7 @@ NEW_PASSWORD=... pnpm --filter @repo/db-elise db:set-password --email x   # live
 - `zod` is pinned to `4.4.3` in the root pnpm overrides, so every package shares one copy.
 - `#/*` maps to `./src/*` inside an app.
 - Branch names start with the project folder: `elise-engine-api/feat/...`; the hook checks them.
-- A PR from a worktree under `.claude/worktrees/`: `gh pr create --head <branch>` from that folder, then link it. T3's `pull_request_create` pushes the thread's own checkout and fails with "No commits between main and main".
+- A PR from a worktree under `.claude/worktrees/`: push the branch, `gh pr create --head <branch>` from that folder, then link it. T3's `pull_request_create` pushes the thread's own checkout and fails with "No commits between main and main".
 
 ## Agent skills
 

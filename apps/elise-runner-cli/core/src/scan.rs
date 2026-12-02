@@ -845,11 +845,9 @@ fn resume_plan(job: &Job, work: &Path) -> Result<(Resume, PathBuf), String> {
         return Err(refused("the job carries no Phase prompts to continue with."));
     }
     let chain = std::iter::once(first).chain(job.earlier_scan_ids.iter().map(String::as_str)).filter(|id| safe_id(id));
-    let folders = chain.map(|id| (id, work.with_file_name(format!("eliselab-runner-{id}"))));
-    let (earlier, kept) = folders
-        .into_iter()
-        .find(|(_, folder)| folder.is_dir())
-        .unwrap_or_else(|| (first, work.with_file_name(format!("eliselab-runner-{first}"))));
+    let folders = chain.map(|id| (id, work.with_file_name(work_name(id))));
+    let (earlier, kept) =
+        folders.into_iter().find(|(_, folder)| folder.is_dir()).unwrap_or_else(|| (first, work.with_file_name(work_name(first))));
     check_folder(earlier, &kept).map(|resume| (resume, kept))
 }
 
@@ -865,7 +863,11 @@ pub fn work_folder(scan_id: &str) -> Option<PathBuf> {
 }
 
 fn work_path(scan_id: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("eliselab-runner-{scan_id}"))
+    std::env::temp_dir().join(work_name(scan_id))
+}
+
+fn work_name(scan_id: &str) -> String {
+    format!("eliselab-runner-{scan_id}")
 }
 
 fn lock_path(work: &Path) -> PathBuf {

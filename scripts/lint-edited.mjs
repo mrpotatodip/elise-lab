@@ -30,19 +30,22 @@ const dirty = () => {
   );
 };
 
-// A command split into runs of shell code and heredoc bodies. A body is data unless the line
-// that opens it starts a shell; a `<<WORD` with no closing line is not read as a heredoc.
+const HEREDOC = /(?<!<)<<(?!<)(-?)\s*(\\?)(['"]?)([A-Za-z_]\w*)\3/g;
+const LONE_CAT = /^\s*(?:cd\s+(?:"[^"`]*"|'[^']*'|[^\s;&|()`'"]+)\s*&&\s*)?cat\b[^|;&#()`]*$/;
+
 const segments = (command) => {
   const lines = command.split("\n");
   const parts = [];
   for (let i = 0; i < lines.length; i++) {
-    parts.push({ text: lines[i], data: false });
-    const opened = [...lines[i].matchAll(/(?<!<)<<(?!<)(-?)\s*(['"]?)([A-Za-z_]\w*)\2/g)];
-    const shell = /\b(?:bash|sh|zsh|eval|ssh)\b/.test(lines[i]);
-    for (const [, dash, , word] of opened) {
+    parts.push({ text: lines[i], body: false, data: false });
+    const opened = [...lines[i].matchAll(HEREDOC)];
+    const catOnly = opened.length === 1 && LONE_CAT.test(lines[i]);
+    for (const [, dash, backslash, quote, word] of opened) {
       const end = lines.findIndex((line, at) => at > i && (dash ? line.replace(/^\t+/, "") : line) === word);
       if (end === -1) continue;
-      while (++i <= end) parts.push({ text: lines[i], data: !shell && i < end });
+      const data = catOnly && Boolean(backslash || quote);
+      while (++i < end) parts.push({ text: lines[i], body: true, data });
+      parts.push({ text: lines[end], body: true, data: false });
       i = end;
     }
   }
@@ -55,36 +58,17 @@ const shellCode = (command) =>
     .map((part) => part.text)
     .join("\n");
 
-// `$NAME` filled in from the command's own literal assignments, then from the environment.
-const expander = (code) => {
-  const assigned = new Map(
-    [...code.matchAll(/(?:^|[;&\n])\s*([A-Za-z_]\w*)=(['"]?)([^\s;&|'"$`()]+)\2(?=\s|;|&|$)/g)].map((match) => [
-      match[1],
-      match[3],
-    ]),
-  );
-  return (word) =>
-    word
-      .replace(/\$\{?([A-Za-z_]\w*)\}?/g, (whole, name) => assigned.get(name) ?? process.env[name] ?? whole)
-      .replace(/^~(?=\/|$)/, os.homedir());
-};
+const LEADING_CD = /^\s*cd\s+(['"]?)(\/[^\s;&|'"$`()]+)\1[ \t]*(?:&&|;|\n)/;
+const isDirectory = (dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
 
-// The directories a bare file name at `end` may mean: the hook's cwd and each `cd` before it.
-// After a `cd` to a known absolute folder, outside any subshell, only the folder reached counts.
-const workDirs = (code, expand, end = code.length) => {
-  const before = code.slice(0, end);
+const workDirs = (code) => {
+  const leading = LEADING_CD.exec(code);
+  if (leading && code.match(/\b(?:cd|pushd|popd)\b/g).length === 1 && isDirectory(leading[2])) return [leading[2]];
   const dirs = [root];
-  let known = false;
-  for (const match of before.matchAll(/\bcd\s+(['"]?)([^\s;&|'"]+)\1/g)) {
-    const target = expand(match[2]);
-    if (/[$`]|^-$/.test(target)) {
-      known = false;
-      continue;
-    }
-    known ||= path.isAbsolute(target);
-    dirs.push(path.resolve(dirs.at(-1), target));
+  for (const match of code.matchAll(/\bcd\s+(['"]?)([^\s;&|'"]+)\1/g)) {
+    dirs.push(path.resolve(dirs.at(-1), match[2].replace(/^~(?=\/|$)/, os.homedir())));
   }
-  return known && !/\(\s*cd\b/.test(before) ? [dirs.at(-1)] : dirs;
+  return dirs;
 };
 
 const isTracked = (target, dirs) =>
@@ -99,12 +83,12 @@ const isTracked = (target, dirs) =>
 // `-i` may carry a backup suffix (`-i.bak`, `-i''`), so anything may follow it.
 const rewritesTrackedFile = (command) => {
   const code = shellCode(command);
-  const expand = expander(code);
-  const unquoted = (word) => expand(word.replace(/^['"]|['"]$/g, ""));
   const inPlace = /\b(?:sed|perl)\b[^|;&\n]*\s(?:-[A-Za-z]*i\S*|--in-place)(?:\s|=|$)/.test(code);
-  const redirected = [...code.matchAll(/(?:>>?|\btee\s+(?:-a\s+)?)\s*([^\s|;&<>]+)/g)];
-  const words = code.split(/\s+/).map(unquoted);
-  const dirs = workDirs(code, expand);
+  const redirected = [...code.matchAll(/(?:>>?|\btee\s+(?:-a\s+)?)\s*([^\s|;&<>]+)/g)].map((match) =>
+    match[1].replace(/[)`]+$/, ""),
+  );
+  const words = code.split(/\s+/).map((word) => word.replace(/^['"]|['"]$/g, ""));
+  const dirs = workDirs(code);
   // An inline script (`python3 - <<EOF`, `node -e`) that opens a file for writing does the same.
   const scripted =
     /\b(?:python3?|node|ruby|perl|deno|bun)\b/.test(command) &&
@@ -112,21 +96,21 @@ const rewritesTrackedFile = (command) => {
   const named = scripted ? (command.match(/[\w@./~-]+\.[A-Za-z]{1,5}\b/g) ?? []) : [];
   return (
     (inPlace && words.some((word) => isTracked(word, dirs))) ||
-    redirected.some((match) => isTracked(unquoted(match[1]), workDirs(code, expand, match.index))) ||
+    redirected.some((target) => isTracked(target, dirs)) ||
     named.some((target) => isTracked(target, dirs))
   );
 };
 
-// zsh stops on an unmatched glob such as `--include=*.tsx`, so the shell must not see the `*`.
-// This quotes each one that sits outside quotes. A brace glob is left as it is: quoted, grep
-// would take the braces literally and match nothing.
+// zsh stops on an unmatched glob such as `--include=*.tsx`; the shell must not see the `*`.
+const EXTENSION_GLOB = /^(--(?:include|exclude)=)(\*\.[\w.*-]+)(?=$|[\s;&|<>])/;
+
 const quoteIncludeGlobs = (command) => {
   let quote = "";
   const quoteLine = (line) => {
     let out = "";
     for (let i = 0; i < line.length; i++) {
-      const glob = !quote && /^(--(?:include|exclude)=)(\*[^\s;|&<>()'"\\]*)/.exec(line.slice(i));
-      if (glob && !glob[2].includes("{")) {
+      const glob = !quote && EXTENSION_GLOB.exec(line.slice(i));
+      if (glob) {
         out += `${glob[1]}'${glob[2]}'`;
         i += glob[0].length - 1;
         continue;
@@ -144,7 +128,7 @@ const quoteIncludeGlobs = (command) => {
     return out;
   };
   return segments(command)
-    .map((part) => (part.data ? part.text : quoteLine(part.text)))
+    .map((part) => (part.body ? part.text : quoteLine(part.text)))
     .join("\n");
 };
 const bareBraceGlob = (command) => /(?:^|\s)--(?:include|exclude)=\*[^\s'"]*\{/.test(shellCode(command));
@@ -228,7 +212,6 @@ for (const file of files) {
   if (broken) report.push(broken);
 }
 
-// The first edit of a session to a tracked file on `main` gets one reminder per checkout.
 const mainBranchNotice = (file) => {
   if (!fs.existsSync(file)) return null;
   const git = (...args) => spawnSync("git", args, { cwd: path.dirname(file), encoding: "utf8" });
