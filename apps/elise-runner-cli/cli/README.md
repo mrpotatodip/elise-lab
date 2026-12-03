@@ -650,7 +650,7 @@ Show a Scan's summary, counts by severity, Verdict and top findings.
 elise report <scan-id> [--full] [--json]
 ```
 
-The same figures the Scan page in Elise shows: the finding counts, what is new and carried over, the cost, the Verdict of the Scan's commit as Elise computes it, and the worst findings. A Scan that kept no database findings shows them through its findings.json. Name the Scan by its full ID, a prefix of 8 or more characters, or `latest`: run `elise help ids`.
+A Scan's summary: the finding counts, what is new and what an earlier Scan of the repo already held (on any branch; the Scan page's comparison is with its own branch), the cost, the Verdict of the Scan's commit as Elise computes it, and the worst findings. A Scan that kept no database findings shows them through its findings.json. Name the Scan by its full ID, a prefix of 8 or more characters, or `latest`: run `elise help ids`.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 
