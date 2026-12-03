@@ -308,7 +308,7 @@ pub async fn status(store: &Store, json: bool) -> Exit {
 }
 
 pub fn resume(scan_id: &str, json: bool) -> Exit {
-    match scan::check_kept(scan_id, &Settings::load(&settings_file())) {
+    match scan::check_kept(scan_id) {
         Ok(done) => {
             let held =
                 if done.is_empty() { "no finished Phase yet".to_string() } else { format!("the finished Phases {}", done.join(", ")) };
@@ -423,7 +423,7 @@ async fn git_installed() -> Result<String, String> {
     }
 }
 
-async fn claude_ready(new_flow: bool) -> Result<String, String> {
+async fn claude_ready() -> Result<String, String> {
     let Some(claude) = crate::tools::find_claude() else {
         return Err("`claude` (Claude Code) was not found on this computer. Install Claude Code, then run `claude auth login` as the user the Runner runs as.".to_string());
     };
@@ -432,7 +432,7 @@ async fn claude_ready(new_flow: bool) -> Result<String, String> {
     }
     let shown = format!("signed in ({})", claude.display());
     let tools = scan::Tools { claude: Some(claude), node: None, skills: Default::default() };
-    scan::check_claude(&tools, new_flow, &Stop::never()).await.map(|()| shown)
+    scan::check_claude(&tools, true, &Stop::never()).await.map(|()| shown)
 }
 
 async fn runner_paired(store: &Store) -> Result<String, String> {
@@ -485,7 +485,7 @@ pub async fn doctor(store: &Store, named: &[String], json: bool) -> Exit {
         checks.report("git for windows", find::git_for_windows_verdict(git_found, &find::WinEnv::from_process(), &|p| p.is_file()));
     }
     let settings = Settings::load(&settings_file());
-    checks.report("claude", claude_ready(settings.new_scan_flow).await);
+    checks.report("claude", claude_ready().await);
     #[cfg(windows)]
     checks.report(
         "node",

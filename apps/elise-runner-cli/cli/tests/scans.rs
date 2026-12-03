@@ -285,16 +285,34 @@ fn resume_starts_a_resume_of_a_failed_scan_and_says_the_local_folder_state() {
     assert_eq!(posts(&engine), [format!("POST /scans/{FAILED}/resume")]);
 }
 
-#[test]
-fn resume_still_says_which_phases_the_kept_work_folder_holds() {
+fn with_a_kept_folder() -> (support::Engine, support::Runner) {
     let (engine, mut runner) = seeded("start");
-    let kept = "0eeeeeeee-kept";
-    engine.add_scan(scan_json(kept, WIDGETS, "acme/widgets", "failed"));
+    engine.add_scan(scan_json(KEPT, WIDGETS, "acme/widgets", "failed"));
     let paired = runner.run(&["pair", support::CODE, "--yes"], "");
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
     runner.stub_tools(&["claude", "node"]);
-    engine.queue_job(support::job(kept, ["phase=recon cost=1.5", "phase=hunt stop=crash", "phase=check", "phase=report"]));
+    engine.queue_job(support::job(KEPT, ["phase=recon cost=1.5", "phase=hunt stop=crash", "phase=check", "phase=report"]));
     assert_eq!(runner.run(&["run", "--once"], "").code, 1);
+    (engine, runner)
+}
+
+const KEPT: &str = "0eeeeeeee-kept";
+
+#[test]
+fn resume_of_a_folder_saved_by_an_earlier_flow_queues_nothing_and_says_why() {
+    let (engine, mut runner) = with_a_kept_folder();
+    runner.new_flow();
+    let posted = posts(&engine).len();
+
+    let refused = runner.run(&["resume", KEPT], "");
+
+    assert!(refused.code == 1 && refused.stderr.contains("no longer runs"), "{}{}", refused.stdout, refused.stderr);
+    assert_eq!(posts(&engine).len(), posted);
+}
+
+#[test]
+fn resume_still_says_which_phases_the_kept_work_folder_holds() {
+    let (_engine, runner) = with_a_kept_folder();
 
     let output = runner.run(&["resume", "0eeeeeeee", "--json"], "");
 

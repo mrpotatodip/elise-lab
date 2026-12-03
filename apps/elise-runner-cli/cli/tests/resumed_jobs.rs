@@ -8,8 +8,6 @@ use support::{
 };
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
-const NEW_FLOW: &str = r#"{"newScanFlow":true}"#;
-const OLD_FLOW: &str = r#"{"newScanFlow":false}"#;
 const RECON: &str = "You are the reconnaissance run";
 const HUNTER: &str = "You are one hunter";
 const CHECKER: &str = "You are one checker";
@@ -31,7 +29,7 @@ fn paired(profile: &'static str) -> Scan {
     let mut runner = Runner::new(&engine);
     let paired = runner.run(&["pair", CODE, "--yes"], "");
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
-    std::fs::write(runner.home.join("settings.json"), NEW_FLOW).unwrap();
+    runner.new_flow();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     stubs.repo_file("src/api.ts", "export const users = 1;\n");
     stubs.repo_file("src/upload.ts", &numbered_lines());
@@ -426,44 +424,28 @@ fn a_resume_keeps_the_critic_and_the_second_hunt() {
 }
 
 #[test]
-fn a_saved_scan_of_the_new_flow_is_not_resumed_while_that_flow_is_off() {
-    let mut scan = stopped_in_check("standard");
-    std::fs::write(scan.runner.home.join("settings.json"), OLD_FLOW).unwrap();
-
-    let refused = scan.run(&[]);
-
-    assert_eq!(refused["state"], "failed", "{refused}");
-    let error = refused["error"].as_str().unwrap();
-    assert!(error.contains("newScanFlow") && error.ends_with("Start a new Scan instead."), "{error}");
-    assert!(scan.new_runs().is_empty());
-    let asked = scan.runner.run(&["resume", "scan_r1"], "");
-    let listed = scan.runner.run(&["status", "--json"], "");
-    assert!(asked.code == 1 && asked.stderr.contains("newScanFlow"), "{}{}", asked.stdout, asked.stderr);
-    assert!(!listed.stdout.contains(r#""resumable":true"#), "{}", listed.stdout);
-
-    std::fs::write(scan.runner.home.join("settings.json"), NEW_FLOW).unwrap();
-    let result = scan.run(&[rejected("fp-2")]);
-
-    assert_eq!(result["state"], "succeeded", "the saved work is still there: {result}");
-    assert_eq!(scan.started(), ["check fp-2"]);
-}
-
-#[test]
-fn a_saved_scan_of_the_old_flow_resumes_in_the_old_flow_when_the_new_one_is_on() {
+fn a_saved_scan_of_the_old_flow_is_refused_and_a_new_scan_is_offered() {
     let engine = Engine::start();
     let mut runner = Runner::new(&engine);
     runner.run(&["pair", CODE, "--yes"], "");
     let stubs = runner.stub_tools(&["claude", "node"]);
     engine.queue_job(support::job("scan_o1", ["phase=recon", "phase=hunt stop=crash", "phase=check", "phase=report"]));
     runner.run(&["run", "--once"], "");
-    std::fs::write(runner.home.join("settings.json"), NEW_FLOW).unwrap();
+    let before = stubs.agent_runs().len();
+    runner.new_flow();
+    let asked = runner.run(&["resume", "scan_o1"], "");
+    let listed = runner.run(&["status", "--json"], "");
     let mut job: Value = serde_json::from_str(&support::job("scan_o2", PHASES)).unwrap();
     job["resume"] = true.into();
     job["resumesScanId"] = "scan_o1".into();
     engine.queue_job(job.to_string());
 
-    let output = runner.run(&["run", "--once"], "");
+    runner.run(&["run", "--once"], "");
 
-    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
-    assert!(stubs.agent_runs().iter().all(|run| !run.has("--json-schema")));
+    let refused = engine.results().pop().unwrap().1;
+    let error = refused["error"].as_str().unwrap();
+    assert!(error.contains("no longer runs") && error.ends_with("Start a new Scan instead."), "{error}");
+    assert_eq!(stubs.agent_runs().len(), before);
+    assert!(asked.code == 1 && asked.stderr.contains("no longer runs"), "{}{}", asked.stdout, asked.stderr);
+    assert!(!listed.stdout.contains(r#""resumable":true"#), "{}", listed.stdout);
 }

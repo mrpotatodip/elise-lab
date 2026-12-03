@@ -1354,10 +1354,15 @@ impl Runner {
                 ("ELISE_LOGIN_CHECK_MS", "50".to_string()),
                 ("ELISE_JOB_CHECK_MS", "200".to_string()),
                 ("ELISE_SCAN_POLL_MS", "50".to_string()),
+                ("ELISE_OLD_FLOW", "1".to_string()),
             ],
             cwd: None,
             engine: engine.state.clone(),
         }
+    }
+
+    pub fn new_flow(&mut self) {
+        self.env.retain(|(name, _)| *name != "ELISE_OLD_FLOW");
     }
 
     pub fn run(&self, args: &[&str], stdin: &str) -> Output {

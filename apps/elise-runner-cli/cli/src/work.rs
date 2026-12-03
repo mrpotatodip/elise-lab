@@ -1,8 +1,6 @@
 use crate::commands::{confirm, fail};
 use crate::json;
-use crate::store::settings_file;
 use crate::Exit;
-use elise_runner_core::providers::Settings;
 use elise_runner_core::scan::{self, KeptFolder, NotRemoved, KEPT_DAYS};
 use serde_json::{json, Value};
 
@@ -18,7 +16,7 @@ pub fn state(folder: &KeptFolder) -> String {
 }
 
 pub fn kept() -> Vec<KeptFolder> {
-    scan::kept_folders(&Settings::load(&settings_file()))
+    scan::kept_folders()
 }
 
 pub fn list(json: bool) -> Exit {

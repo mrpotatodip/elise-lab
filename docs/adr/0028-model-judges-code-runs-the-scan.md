@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The model judges code, the Runner does the rest
 
-A Runner Scan used one Agent to manage others in `hunt` and `check`, and another to write the Report. In one measured Scan, about 60% of the time went to copying, sorting and waiting. When such a manager stopped, finished work could be lost. So the Runner starts each Agent run itself, saves each answer as it arrives, and writes the Report from the saved records. Terms: `apps/elise-engine-api/GLOSSARY.md` (Agent run, Phase, Pool, Profile check). It changes parts of ADR 0006 for Runner Scans once built. Cloud code is unchanged.
+A Runner Scan used one Agent to manage others in `hunt` and `check`, and another to write the Report. In one measured Scan, about 60% of the time went to copying, sorting and waiting. When such a manager stopped, finished work could be lost. So the Runner starts each Agent run itself, saves each answer as it arrives, and writes the Report from the saved records. Terms: `apps/elise-engine-api/GLOSSARY.md` (Agent run, Phase, Pool, Profile check). It changes parts of ADR 0006 for Runner Scans. Cloud code is unchanged.
 
 ## The rules
 
@@ -32,8 +32,8 @@ When the engine keeps only the spend of a report, because the Scan had been stop
 - **Write the Report on the server.** Rejected: the Runner already has the records and can write a full Report for a Partial Scan too. The price is that a fix needs a Runner release.
 - **Use a cheaper model for some runs.** Left for later, so one thing changes at a time.
 
-## How it becomes the default
+## How it became the default
 
-It stays behind an off-by-default Runner setting until it passes a test on two repos, three Scans each, before and after. Known problems must be found at least as often, every Scan must succeed and meet its Profile, wrong findings must not rise, and the average cost and time must drop by at least 25% and 30%. If it fails, the old flow stays. If it passes, the old flow is removed one release later. A Scan resumes only in the flow that started it.
+The plan was to keep it behind a setting until it passed a test on two repos, three Scans each, before and after. The owner decided on 2026-12-03 to make it the only flow in Runner 0.13.0 without that test, with no setting to turn it off. So its quality, cost and time against the old flow are measured only on one small test repo. The old flow's code stays in the Runner, reachable only in a debug build for its tests, until it is removed (#666). A Scan saved by the old flow is not resumed.
 
 Skipping unchanged code in a repeat Scan is not part of this. #469 decides it.

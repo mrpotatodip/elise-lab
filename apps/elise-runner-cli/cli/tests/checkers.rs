@@ -68,7 +68,7 @@ fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
     let mut runner = Runner::new(&engine);
     let paired = runner.run(&["pair", CODE, "--yes"], "");
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
-    std::fs::write(runner.home.join("settings.json"), r#"{"newScanFlow":true}"#).unwrap();
+    runner.new_flow();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     stubs.repo_file("src/api.ts", "export const users = 1;\n");
     stubs.repo_file("src/upload.ts", &numbered_lines());
