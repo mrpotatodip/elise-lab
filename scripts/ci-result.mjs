@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// The `check` job, the only one branch protection requires. It reads the results of the
-// other jobs. Windows may be skipped only when picking worked and left the Runner out.
 const { PICK, UBUNTU, WINDOWS, RUNNER } = process.env;
 
 const windowsNotNeeded = WINDOWS === "skipped" && PICK === "success" && RUNNER === "false";

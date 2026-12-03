@@ -34,17 +34,16 @@ const selectFromBase = (files, allProjects) => {
   return withDependents(changed, manifests, allProjects);
 };
 
-// A moved file is listed under both names, so the project it left is checked too.
-const NAMES = ["diff", "--name-only", "--no-renames"];
+const DIFF_BOTH_NAMES_OF_A_MOVE = ["diff", "--name-only", "--no-renames"];
 
 const changedSince = (base, extra = []) => {
   if (!base || base.startsWith("--")) return undefined;
-  const diff = spawnSync("git", [...NAMES, ...extra, `${base}...HEAD`], { encoding: "utf8" });
+  const diff = spawnSync("git", [...DIFF_BOTH_NAMES_OF_A_MOVE, ...extra, `${base}...HEAD`], { encoding: "utf8" });
   return diff.status === 0 ? diff.stdout.split("\n").filter(Boolean) : undefined;
 };
 
 const staged = (extra = []) =>
-  spawnSync("git", [...NAMES, "--cached", ...extra], { encoding: "utf8" })
+  spawnSync("git", [...DIFF_BOTH_NAMES_OF_A_MOVE, "--cached", ...extra], { encoding: "utf8" })
     .stdout.split("\n")
     .filter(Boolean);
 

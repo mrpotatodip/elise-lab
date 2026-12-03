@@ -27,8 +27,7 @@ const makeFixture = (projects, dependencies = {}, { reads = {}, files = {} } = {
   fs.mkdirSync(path.join(root, "scripts"));
   const parts = ["changed", "format", "output", "projects", "reads", "rules", "run"].map((part) => `check-${part}`);
   for (const name of [...parts, "pick-projects"]) {
-    if (fs.existsSync(path.join(scriptsDir, `${name}.mjs`)))
-      fs.copyFileSync(path.join(scriptsDir, `${name}.mjs`), path.join(root, `scripts/${name}.mjs`));
+    fs.copyFileSync(path.join(scriptsDir, `${name}.mjs`), path.join(root, `scripts/${name}.mjs`));
   }
   for (const [file, exportName] of Object.entries(STUBS)) {
     fs.writeFileSync(path.join(root, `scripts/${file}.mjs`), `export const ${exportName} = () => [];\n`);
@@ -415,6 +414,13 @@ describe("check-changed", () => {
       });
     }
 
+    it("a path declared with a leading ./ selects the reader", () => {
+      const written = { "apps/runner": ["./docs/guide.md"] };
+      const root = changedRepo(projects, dependencies, "docs/guide.md", { reads: written, files });
+      const { stdout } = run(root, { ci: true, args: ["--base", "main~1"] });
+      assert.deepEqual(ranProjects(stdout), ["apps/runner"]);
+    });
+
     const checkAll = (extra, options = {}) => {
       const root = changedRepo(projects, dependencies, "docs/guide.md", {
         ...options,
@@ -456,6 +462,18 @@ describe("check-changed", () => {
         { "apps/runner/src/a.ts": 'readFileSync("../../../docs/guide.md");\n' },
         "../../../docs/guide.md",
         "docs/guide.md",
+      ],
+      [
+        "a path with a wildcard",
+        { "apps/runner/src/a.json": '{ "include": ["../../engine/src/**/*.ts"] }\n' },
+        "../../engine/src/**/*.ts",
+        "apps/engine/src",
+      ],
+      [
+        "a path to the folder that holds every package",
+        { "apps/runner/src/a.mjs": 'readdirSync("../../../packages");\n' },
+        "../../../packages",
+        "packages",
       ],
     ]) {
       it(`an undeclared read fails and is named: ${name}`, () => {

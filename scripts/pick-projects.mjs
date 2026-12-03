@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// CI picks the projects once; the Ubuntu and Windows jobs both use this answer.
 import { selectProjects } from "./check-projects.mjs";
 
 const { projects } = selectProjects(process.argv.slice(2));

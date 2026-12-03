@@ -26,7 +26,7 @@ export const readManifests = (projects) =>
             .filter(([, range]) => String(range).startsWith("workspace:"))
             .map(([name]) => name),
         ),
-        reads: (manifest.externalReads ?? []).map((read) => read.replace(/\/+$/, "")),
+        reads: (manifest.externalReads ?? []).map((read) => path.posix.normalize(read).replace(/\/+$/, "")),
       };
     });
 
@@ -59,15 +59,24 @@ const basesOf = (file, tracked) => {
   return [...new Set([own, dir])];
 };
 
+const FOLDERS_OF_PROJECTS = ["apps", "packages"];
+const FROM_FIRST_WILDCARD = /\/[^/]*\*.*$/;
+const WILDCARD_RIGHT_AFTER_CLIMBING = /^\/?(?:\.\.?\/)+[^/]*\*/;
+
 const leavesProject = (target, own) => {
   const other = projectOf(`${target}/`);
-  return other ? other !== own : DOCS_ONLY.test(target);
+  if (other) return other !== own;
+  return FOLDERS_OF_PROJECTS.includes(target) || DOCS_ONLY.test(target);
 };
 
 const outsideReads = (file, tracked) => {
   const reads = new Map();
   for (const [, , written] of fs.readFileSync(file, "utf8").matchAll(WRITTEN_PATH)) {
-    const relative = written.replace(/[?#].*$/, "").replace(/^\//, "");
+    if (WILDCARD_RIGHT_AFTER_CLIMBING.test(written)) continue;
+    const relative = written
+      .replace(FROM_FIRST_WILDCARD, "")
+      .replace(/[?#].*$/, "")
+      .replace(/^\//, "");
     const target = basesOf(file, tracked)
       .map((base) => trackedTarget(path.posix.join(base, relative).replace(/\/$/, ""), tracked))
       .find(Boolean);
