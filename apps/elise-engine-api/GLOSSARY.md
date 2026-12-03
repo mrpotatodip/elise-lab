@@ -70,6 +70,10 @@ _Avoid_: Event, log line
 One of the four runs of a full Scan, in order: `recon`, `hunt`, `check` and `report`. In the cloud each is a Detached run; on a Runner each is a run of `claude` that the app starts. A Runner Scan has Phases too, on the Phase prompts the engine puts in its job (`phasePrompts`). They share the one Pool, and no Phase has a share of its own. Each has its own time slot (10, 45, 25 and 10 minutes). The one repair run that a Runner starts when the validators fail after `check` is not a Phase: it has a 5-minute slot of its own and spends from the same Pool. Only a full Scan has Phases; a lite Scan is one run, and so is a Runner Scan whose job carries no Phase prompts (an older engine). ADR 0006 holds the rules.
 _Avoid_: Step (that is cloning, auditing or saving), stage
 
+**Agent run**:
+One start of the Agent by a Runner, from its prompt to its answer. It belongs to one Phase, spends from the Pool and reports its own cost.
+_Avoid_: Phase (a part of the Scan, not one start of the Agent), session, worker
+
 **Scan phases**:
 The engine module (`src/modules/scan-phases`) that owns what a Phase is: the Phase order, the Phase prompts, the Phase files in the container and the reading of the agent's usage report. The Runner job, the cloud Sandbox and the Workflow take them from it. The Sandbox module keeps the container, the outbound guard and the meter.
 _Avoid_: putting Phase code in the Sandbox module (a Runner Scan has Phases and no Sandbox)
@@ -85,6 +89,10 @@ _Avoid_: Map (that is `architecture.md`), file list, manifest
 **Hunt pack**:
 The text of the files one hunter group starts from, put in one file by a Runner before `hunt`, so a hunter reads its group's code in one turn and opens other files only to follow a call. It holds whole files up to a line limit, only inside the scope, and lists the rest by path. A file in a pack counts as reviewed only when the hunter says it judged it. It is not a Scan file, and an older Runner makes none.
 _Avoid_: Bundle (an Archive is a zip), context, snapshot
+
+**Route list**:
+The routes a Runner finds in a Repo's code for Hono, Express, Next.js and TanStack Start (server routes and server functions), only inside the scope. It is a floor for `recon`: each route is in the agent's map or left out with a reason, and the Runner adds the others to the map, so each gets Coverage units. The new flow makes it, behind the Runner setting. It is not a Scan file, and a Repo of another framework has none.
+_Avoid_: Map (that is `architecture.md`), sitemap, endpoint inventory
 
 **Runner**:
 A program on a person's computer (`apps/elise-runner-cli`) that claims a Scan and runs it there: it clones the repo (or unpacks the Archive of an Upload app, which only a Runner that reports it can read), runs `claude` on the person's own login under its own permission rules, and sends back what the agent wrote. There are two: the desktop app (a window and a tray) and the headless Runner (the Elise CLI's `elise run`, a command line for a server or a terminal, on macOS, Linux and Windows x64). Both run Scans through one shared core (`elise-runner-core`), so a Runner Scan behaves the same whichever runs it. To Elise a headless Runner is a Runner like any other: it shows in the Runners list and is picked in the dashboard the same way. A Runner gets its Runner token one of three ways: a Runner login (the Elise CLI's `elise login`, approved on the dashboard), a pairing code (`pair <code>`, and the desktop app's Add a Runner), or `ELISE_RUNNER_TOKEN` set from outside, for CI and containers. On one computer the two are two Runners, each holding its own token (separate keychain entries), and neither reads or changes the other's. A Runner Scan takes no credit. It has no server meter: the Runner holds the Pool itself, through the agent's own `--max-budget-usd`. ADR 0006 holds the rules.

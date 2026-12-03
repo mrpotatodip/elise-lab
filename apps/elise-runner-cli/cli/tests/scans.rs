@@ -146,13 +146,9 @@ fn scan_show_prints_the_run_in_words() {
 
 #[test]
 fn scan_show_names_the_work_folder_this_computer_has() {
-    let (_engine, mut runner) = seeded("read");
-    let tmp = runner.home.join("tmp");
-    let work = tmp.join(format!("eliselab-runner-{DONE}"));
+    let (_engine, runner) = seeded("read");
+    let work = runner.work_root().join(format!("eliselab-runner-{DONE}"));
     std::fs::create_dir_all(&work).unwrap();
-    for name in ["TMPDIR", "TEMP", "TMP"] {
-        runner.env.push((name, tmp.display().to_string()));
-    }
 
     let output = runner.run(&["scan", "show", DONE], "");
 

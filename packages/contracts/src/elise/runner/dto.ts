@@ -6,6 +6,7 @@ import {
   RUNNER_JOB_ERROR_MAX,
   RUNNER_JOB_FILE_MAX,
   RUNNER_JOB_LOG_MAX,
+  RUNNER_JOB_PHASE_AGENT_RUNS_MAX,
   RUNNER_JOB_SOURCE_NAME_MAX,
   RUNNER_JOB_SOURCES_MAX,
   RUNNER_LOGIN_DEVICE_CODE_MAX,
@@ -16,7 +17,7 @@ import {
 } from "../constants";
 import { CliAccessGrantableScopeSchema, CliAccessGrantSchema } from "../cli-access";
 import { RUNNER_JOB_PHASE_VALUES, RUNNER_JOB_STATE_VALUES, type RunnerJobSourceValue } from "../enums";
-import { SCAN_PROFILES } from "../scan/dto";
+import { SCAN_PROFILES, ScanSpendSchema } from "../scan/dto";
 import { SCAN_SCOPE_PATHS_MAX } from "../scan/scope-paths";
 
 export const RunnerIdSchema = z.uuid();
@@ -179,12 +180,20 @@ export const RunnerJobSchema = z.object({
   earlierScanIds: z.array(z.string()).optional(),
 });
 
+export const RunnerPhaseAgentRunsSchema = z.object({
+  phase: z.enum(RUNNER_JOB_PHASE_VALUES),
+  agentRuns: z.array(ScanSpendSchema).max(RUNNER_JOB_PHASE_AGENT_RUNS_MAX),
+});
+
 // -----
 // What the Runner reports when the agent ends. checkout is what git
 // said about the clone: the commit, the branch HEAD was on, and
 // whether the ref was fetched as a branch or as something else.
 // files holds the deliverables by name; agentLog is the agent's
-// own final JSON report, which carries the usage.
+// own final JSON report. usage is what each Agent run spent; the
+// engine reads it before the log, which an older Runner sends
+// alone. A report for an Ended Scan may carry usage, and nothing
+// else of it is kept (ADR 0021).
 // -----
 export const RunnerJobResultBodySchema = z.object({
   state: z.enum(["succeeded", "failed"]),
@@ -198,6 +207,7 @@ export const RunnerJobResultBodySchema = z.object({
     .nullable()
     .optional(),
   agentLog: z.string().max(RUNNER_JOB_LOG_MAX).nullable().optional(),
+  usage: z.array(RunnerPhaseAgentRunsSchema).max(RUNNER_JOB_PHASE_VALUES.length).optional(),
   files: z.record(z.string().regex(/^[\w.-]{1,80}$/), z.string().max(RUNNER_JOB_FILE_MAX)).optional(),
 });
 
@@ -207,6 +217,7 @@ export const RunnerJobParamSchema = z.object({
 
 export const RunnerJobReportedSchema = z.object({
   accepted: z.literal(true),
+  spendOnly: z.literal(true).optional(),
 });
 
 export const RunnerJobStateSchema = z.object({
@@ -313,12 +324,14 @@ export type RunnerState = z.infer<typeof RunnerStateSchema>;
 export type Runner = z.infer<typeof RunnerSchema>;
 export type Runners = z.infer<typeof RunnersSchema>;
 export type RunnerPhasePrompt = z.infer<typeof RunnerPhasePromptSchema>;
+export type RunnerPhaseAgentRuns = z.infer<typeof RunnerPhaseAgentRunsSchema>;
 export type RunnerJobSource = z.infer<typeof RunnerJobSourceSchema>;
 export type RunnerJob = z.infer<typeof RunnerJobSchema>;
 export type HandoverFile = z.infer<typeof HandoverFileSchema>;
 export type RunnerClaimBody = z.infer<typeof RunnerClaimBodySchema>;
 export type RunnerJobState = z.infer<typeof RunnerJobStateSchema>;
 export type RunnerJobResultBody = z.infer<typeof RunnerJobResultBodySchema>;
+export type RunnerJobReported = z.infer<typeof RunnerJobReportedSchema>;
 export type StartRunnerLoginBody = z.infer<typeof StartRunnerLoginBodySchema>;
 export type StartedRunnerLogin = z.infer<typeof StartedRunnerLoginSchema>;
 export type ApproveRunnerLoginBody = z.infer<typeof ApproveRunnerLoginBodySchema>;

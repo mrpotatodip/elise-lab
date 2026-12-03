@@ -28,6 +28,7 @@ pub struct State {
     archive_downloads: Vec<String>,
     results: Vec<(String, String)>,
     remove_after_result: bool,
+    spend_only: bool,
     findings: Vec<(String, String)>,
     findings_answer: Option<u16>,
     findings_failures: usize,
@@ -386,6 +387,10 @@ impl Engine {
         assert!(asked, "the Runner never asked for the job state");
     }
 
+    pub fn keep_only_spend(&self) {
+        self.state.lock().unwrap().spend_only = true;
+    }
+
     pub fn remove_runners_after_the_next_result(&self) {
         self.state.lock().unwrap().remove_after_result = true;
     }
@@ -422,6 +427,35 @@ pub fn job_at(scan_id: &str, repo: &str, phase_prompts: [&str; 4]) -> String {
         "priorsJson": "",
     })
     .to_string()
+}
+
+pub fn recon_entry(surface: &str, file: &str, class: &str) -> serde_json::Value {
+    serde_json::json!({ "surface": surface, "boundary": format!("{file}#guard"), "subsystem": "packages/api", "paths": [file], "classes": [class] })
+}
+
+pub fn recon_rule(entries: &[serde_json::Value]) -> serde_json::Value {
+    serde_json::json!({ "when": ["You are the reconnaissance run"], "answer": { "architecture": "An API with uploads.", "entries": entries } })
+}
+
+pub const MERGE: &str = "You judge which candidates";
+
+pub fn merge_rule(groups: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({ "when": [MERGE], "answer": { "groups": groups } })
+}
+
+pub const CRITIC: &str = "You are the coverage critic";
+
+pub fn clean_critic() -> serde_json::Value {
+    serde_json::json!({ "when": [CRITIC], "answer": { "missing_units": [], "reassign_ids": [] } })
+}
+
+pub fn hunted_unit(id: &str, file: &str, fingerprints: &[&str]) -> serde_json::Value {
+    let disposition = if fingerprints.is_empty() { "covered" } else { "candidate" };
+    serde_json::json!({
+        "coverage_id": id, "disposition": disposition, "reviewed_paths": [file],
+        "checks": [{ "agent_id": "hunter", "reviewed_paths": [file], "invariant": "only images are stored", "method": "source", "result": "read", "artifact": null }],
+        "candidate_fingerprints": fingerprints, "unresolved": []
+    })
 }
 
 // An upload Scan's job: the app's name as its repo, and an archive source.
@@ -731,6 +765,9 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             state.results.push((scan_id, request.body.clone()));
             if state.remove_after_result {
                 state.live.clear();
+            }
+            if state.spend_only {
+                return (200, r#"{"data":{"accepted":true,"spendOnly":true},"error":null}"#.to_string());
             }
             (200, r#"{"data":{"ok":true},"error":null}"#.to_string())
         }
@@ -1380,7 +1417,11 @@ impl Runner {
     }
 
     pub fn home_files(&self) -> Vec<PathBuf> {
-        std::fs::read_dir(&self.home).unwrap().map(|entry| entry.unwrap().path()).collect()
+        std::fs::read_dir(&self.home).unwrap().map(|entry| entry.unwrap().path()).filter(|path| *path != self.work_root()).collect()
+    }
+
+    pub fn work_root(&self) -> PathBuf {
+        self.home.join("work")
     }
 
     pub fn stub_browser(&mut self) -> Browser {
@@ -1425,7 +1466,8 @@ impl Runner {
         for name in ["TMPDIR", "TEMP", "TMP"] {
             self.env.push((name, tmp.display().to_string()));
         }
-        Stubs { record, tmp }
+        self.env.push(("ELISE_RUNNER_OLD_WORK", tmp.display().to_string()));
+        Stubs { record, tmp, work: self.work_root() }
     }
 }
 
@@ -1453,6 +1495,11 @@ impl Running {
         assert!(sent.success(), "kill -s {name} failed");
     }
 
+    pub fn kill(mut self) {
+        self.child.kill().expect("the program can be killed");
+        self.child.wait().expect("the killed program ends");
+    }
+
     pub fn finish(mut self) -> Output {
         let mut status = None;
         until(|| {
@@ -1476,7 +1523,7 @@ impl Running {
     }
 }
 
-fn until(mut done: impl FnMut() -> bool) -> bool {
+pub fn until(mut done: impl FnMut() -> bool) -> bool {
     for _ in 0..600 {
         if done() {
             return true;
@@ -1512,9 +1559,28 @@ impl Browser {
     }
 }
 
+pub struct AgentRunGiven {
+    pub args: Vec<String>,
+    pub claude_ai_connectors: String,
+    pub short_cache: String,
+    pub prompt: String,
+}
+
+impl AgentRunGiven {
+    pub fn value_of(&self, option: &str) -> Option<&str> {
+        let at = self.args.iter().position(|arg| arg == option)?;
+        self.args.get(at + 1).map(String::as_str)
+    }
+
+    pub fn has(&self, option: &str) -> bool {
+        self.args.iter().any(|arg| arg == option)
+    }
+}
+
 pub struct Stubs {
     pub record: PathBuf,
     pub tmp: PathBuf,
+    work: PathBuf,
 }
 
 impl Stubs {
@@ -1525,6 +1591,49 @@ impl Stubs {
 
     pub fn sign_claude_out(&self) {
         std::fs::write(self.record.join("claude-signed-out"), "").unwrap();
+    }
+
+    pub fn script_hunt(&self, updates: &serde_json::Value, candidates: &serde_json::Value) {
+        std::fs::write(self.record.join("hunt-updates.json"), updates.to_string()).unwrap();
+        std::fs::write(self.record.join("hunt-candidates.json"), candidates.to_string()).unwrap();
+    }
+
+    pub fn repo_file(&self, path: &str, text: &str) {
+        use std::io::Write;
+        let mut files = std::fs::OpenOptions::new().create(true).append(true).open(self.record.join("repo-files.jsonl")).unwrap();
+        writeln!(files, "{}", serde_json::json!({ "path": path, "text": text })).unwrap();
+    }
+
+    pub fn script_agents(&self, rules: &[serde_json::Value]) {
+        std::fs::write(self.record.join("agent-script.json"), serde_json::Value::from(rules.to_vec()).to_string()).unwrap();
+    }
+
+    pub fn agent_events(&self) -> Vec<serde_json::Value> {
+        let text = std::fs::read_to_string(self.record.join("agent-events.jsonl")).unwrap_or_default();
+        text.lines().map(|line| serde_json::from_str(line).expect("a recorded event is JSON")).collect()
+    }
+
+    pub fn claude_lacks(&self, option: &str) {
+        std::fs::write(self.record.join("claude-lacks"), option).unwrap();
+    }
+
+    pub fn claude_version(&self, version: &str) {
+        std::fs::write(self.record.join("claude-version"), version).unwrap();
+    }
+
+    pub fn agent_runs(&self) -> Vec<AgentRunGiven> {
+        let text = std::fs::read_to_string(self.record.join("claude-runs.jsonl")).unwrap_or_default();
+        text.lines()
+            .map(|line| {
+                let run: serde_json::Value = serde_json::from_str(line).expect("a recorded run is JSON");
+                AgentRunGiven {
+                    args: run["args"].as_array().unwrap().iter().map(|arg| arg.as_str().unwrap().to_string()).collect(),
+                    claude_ai_connectors: run["claudeAiConnectors"].as_str().unwrap().to_string(),
+                    short_cache: run["shortCache"].as_str().unwrap().to_string(),
+                    prompt: run["prompt"].as_str().unwrap().to_string(),
+                }
+            })
+            .collect()
     }
 
     pub fn fail_branch_list(&self, stderr: &str) {
@@ -1552,7 +1661,7 @@ impl Stubs {
     }
 
     pub fn work_folder(&self, scan_id: &str) -> PathBuf {
-        self.tmp.join(format!("eliselab-runner-{scan_id}"))
+        self.work.join(format!("eliselab-runner-{scan_id}"))
     }
 
     pub fn waiting_agents(&self, count: usize) -> Vec<u32> {

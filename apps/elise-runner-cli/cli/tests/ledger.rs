@@ -208,6 +208,12 @@ fn a_bad_short_list_goes_to_the_one_repair_run_in_the_validators_words() {
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(ledger_of(result).len(), 3);
+    assert_eq!(agent_runs(result), [("recon", 2), ("hunt", 1), ("check", 1), ("report", 1)]);
+}
+
+fn agent_runs(result: &serde_json::Value) -> Vec<(&str, usize)> {
+    let phases = result["usage"].as_array().unwrap_or_else(|| panic!("{result}"));
+    phases.iter().map(|phase| (phase["phase"].as_str().unwrap(), phase["agentRuns"].as_array().unwrap().len())).collect()
 }
 
 fn run_with_hunt(scan_id: &str, hunt: &str) -> (Engine, Runner, support::Stubs) {
@@ -292,6 +298,12 @@ fn a_verifiers_check_joins_the_hunters_and_the_hunter_stays_the_owner() {
     assert_eq!(owners, ["hunter-1", "verifier-1"]);
 }
 
+fn tools_offered_to(stubs: &support::Stubs, prompt_holds: &str) -> String {
+    let runs = stubs.agent_runs();
+    let run = runs.iter().find(|run| run.prompt.contains(prompt_holds)).expect("the run started");
+    run.value_of("--tools").unwrap_or_default().to_string()
+}
+
 #[test]
 fn a_verifier_that_writes_itself_as_owner_is_refused_and_the_unit_is_left_as_the_hunter_wrote_it() {
     let (engine, _runner, _stubs) = run_with_hunt_and_check("scan_y", "update=candidate", "verify=overwrite");
@@ -311,6 +323,8 @@ fn a_refused_verifier_update_gets_one_more_check_run_and_the_second_one_is_appli
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
     assert!(stubs.reverify_prompt().contains("upload.ts"), "the second run names the unit");
+    assert_eq!(tools_offered_to(&stubs, "second run of the check"), "Read,Glob,Grep,Skill,Write,Edit,Agent");
+    assert_eq!(agent_runs(result), [("recon", 1), ("hunt", 1), ("check", 2), ("report", 1)]);
     let unit = upload_unit(result);
     assert_eq!(unit["agent_id"], "hunter-1");
     assert_eq!(unit["status"], "covered");
@@ -364,6 +378,8 @@ fn a_unit_whose_checks_are_plain_sentences_is_hunted_again_and_a_good_unit_is_ke
     let ledger = ledger_of(result);
     assert_eq!(ledger.iter().filter(|unit| unit["status"] == "covered").count(), 2, "{ledger:?}");
     assert!(stubs.rehunt_prompt().contains("upload.ts"), "the rejected unit was hunted again");
+    assert_eq!(tools_offered_to(&stubs, "second run of the hunt"), "Read,Glob,Grep,Skill,Write,Edit,Agent");
+    assert_eq!(agent_runs(result), [("recon", 1), ("hunt", 2), ("check", 1), ("report", 1)]);
 }
 
 #[test]

@@ -42,6 +42,16 @@ const OPTIONS: ScanOptions = {
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 
+const agentRun = (costUsd: number) => ({
+  inputTokens: 10,
+  outputTokens: 20,
+  cacheReadTokens: 30,
+  cacheWriteTokens: 40,
+  costUsd,
+  turns: 2,
+  durationMs: 1000,
+});
+
 const pair = async (label: string) => {
   const created = await run(
     createRunnerEffect(test.http, {
@@ -429,6 +439,80 @@ describe("reporting a job", () => {
 
     expect([second._tag, late._tag]).toEqual(["NotFound", "NotFound"]);
     expect((await jobOf(cancelledId)).state).toBe("cancelled");
+  });
+
+  const USAGE = [
+    { phase: "hunt" as const, agentRuns: [agentRun(2), agentRun(0.5)] },
+    { phase: "recon" as const, agentRuns: [agentRun(1)] },
+  ];
+  const SUMMED = {
+    inputTokens: 30,
+    outputTokens: 60,
+    cacheReadTokens: 90,
+    cacheWriteTokens: 120,
+    costUsd: 3.5,
+    turns: 6,
+    durationMs: 3000,
+    phases: [
+      { phase: "recon", costUsd: 1, turns: 2 },
+      { phase: "hunt", costUsd: 2.5, turns: 4, inputTokens: 20, durationMs: 2000 },
+    ],
+  };
+
+  it.each(["succeeded", "failed"] as const)(
+    "stores the sum of each Phase's Agent runs from a %s report, over what the log says",
+    async (state) => {
+      const scanId = await claimed();
+      await report(scanId, { state, agentLog: AGENT_LOG, usage: USAGE, files: FILES });
+
+      expect(JSON.parse((await jobOf(scanId)).usageJson ?? "{}")).toMatchObject(SUMMED);
+    },
+  );
+
+  it("reads the log when the usage field holds no Agent run", async () => {
+    const scanId = await claimed();
+    await report(scanId, { state: "failed", agentLog: AGENT_LOG, usage: [] });
+
+    expect(JSON.parse((await jobOf(scanId)).usageJson ?? "{}")).toMatchObject({ costUsd: 1.5, turns: 4 });
+  });
+
+  const scanRow = async (scanId: string) => (await test.raw.select().from(scans).where(eq(scans.id, scanId)))[0];
+
+  it.each(["stopped", "failed"] as const)(
+    "writes only what was spent when the report comes after the Scan ended as %s",
+    async (status) => {
+      const scanId = await claimed();
+      await test.raw.update(scans).set({ status, finishedAt: NOW }).where(eq(scans.id, scanId));
+      await runnerSandbox(test.http, paramsFor(scanId), runnerId, () => NOW).destroy();
+      const before = await scanRow(scanId);
+
+      const answer = await report(scanId, { state: "succeeded", usage: USAGE, files: FILES, checkout: null });
+
+      expect(answer).toEqual({ accepted: true, spendOnly: true });
+      expect(await scanRow(scanId)).toEqual({
+        ...before,
+        inputTokens: 30,
+        outputTokens: 60,
+        cacheReadTokens: 90,
+        cacheWriteTokens: 120,
+        costUsd: "3.5000",
+        turns: 6,
+        durationMs: 3000,
+        phaseUsage: [expect.objectContaining(SUMMED.phases[0]), expect.objectContaining(SUMMED.phases[1])],
+      });
+      expect(await jobOf(scanId)).toMatchObject({ state: "cancelled", filesJson: null, usageJson: null });
+    },
+  );
+
+  it("refuses another Runner's usage for a stopped Scan", async () => {
+    const scanId = await claimed();
+    await test.raw.update(scans).set({ status: "stopped", finishedAt: NOW }).where(eq(scans.id, scanId));
+    await runnerSandbox(test.http, paramsFor(scanId), runnerId, () => NOW).destroy();
+    const failure = await Effect.runPromise(
+      Effect.flip(reportJobSvc(test.http, otherRunnerId, scanId, { state: "failed", usage: USAGE })),
+    );
+
+    expect([failure._tag, (await scanRow(scanId)).costUsd]).toEqual(["NotFound", null]);
   });
 });
 

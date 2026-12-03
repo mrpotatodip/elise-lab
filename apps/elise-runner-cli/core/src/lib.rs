@@ -21,6 +21,7 @@ pub mod providers;
 pub mod repo_files;
 mod repo_index;
 pub mod repo_name;
+mod routes;
 pub mod scan;
 pub mod scan_ref;
 pub mod scan_start;

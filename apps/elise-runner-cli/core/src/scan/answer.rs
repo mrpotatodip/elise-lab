@@ -1,0 +1,110 @@
+use super::checks::{run_skill_script, CheckFailure};
+use super::control::Stop;
+use super::tools::Tools;
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const CHECKING_DIR: &str = "answer-check";
+const READ_MAX: u64 = 8_000_000;
+
+pub(super) enum Refused {
+    Answer(String),
+    Environment(String),
+}
+
+pub(super) struct Refusals {
+    keep_the_rest: bool,
+    pub(super) list: Vec<String>,
+}
+
+impl Refusals {
+    pub(super) fn new(keep_the_rest: bool) -> Refusals {
+        Refusals { keep_the_rest, list: Vec::new() }
+    }
+
+    pub(super) fn refuse(&mut self, why: String) -> Result<(), String> {
+        if !self.keep_the_rest {
+            return Err(why);
+        }
+        self.list.push(why);
+        Ok(())
+    }
+}
+
+pub(super) fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {
+    let mut kept: Vec<String> = Vec::new();
+    for item in items {
+        if !item.is_empty() && !kept.contains(&item) {
+            kept.push(item);
+        }
+    }
+    kept
+}
+
+pub(super) fn from_the_root(path: &str) -> &str {
+    path.trim_start_matches("./").trim_end_matches('/')
+}
+
+async fn passes_script(
+    tools: &Tools,
+    work: &Path,
+    stop: &Stop,
+    script: &str,
+    name: &str,
+    value: &Value,
+    failed: &str,
+) -> Result<(), Refused> {
+    let folder = work.join(CHECKING_DIR);
+    let path = folder.join(format!("{name}.json"));
+    fs::create_dir_all(&folder)
+        .and_then(|()| fs::write(&path, value.to_string()))
+        .map_err(|e| Refused::Environment(format!("Could not write an answer to check it: {e}")))?;
+    let checked = run_skill_script(tools, work, stop, script, std::slice::from_ref(&path), "an answer", failed).await;
+    let _ = fs::remove_file(&path);
+    checked.map_err(|failure| match failure {
+        CheckFailure::Content(why) => Refused::Answer(why),
+        CheckFailure::Environment(why) => Refused::Environment(why),
+    })
+}
+
+pub(super) async fn check_record(tools: &Tools, work: &Path, stop: &Stop, name: &str, record: &Value) -> Result<(), Refused> {
+    let failed = "the record did not pass the audit skill's own check (validate-findings.cjs)";
+    passes_script(tools, work, stop, "validate-findings.cjs", name, &Value::Array(vec![record.clone()]), failed).await?;
+    check_places(&work.join("repo"), record).map_err(Refused::Answer)
+}
+
+pub(super) async fn check_ledger(tools: &Tools, work: &Path, stop: &Stop, name: &str, ledger: &[Value]) -> Result<(), Refused> {
+    let failed = "the ledger built from the answer did not pass the audit skill's own check (validate-coverage-ledger.cjs)";
+    passes_script(tools, work, stop, "validate-coverage-ledger.cjs", name, &Value::Array(ledger.to_vec()), failed).await
+}
+
+pub(super) fn places_of(record: &Value) -> impl Iterator<Item = &Value> {
+    ["trace", "evidence"].into_iter().flat_map(|list| record[list].as_array().into_iter().flatten())
+}
+
+pub(super) fn in_repo(repo: &Path, path: &str) -> Option<PathBuf> {
+    let relative = !Path::new(path).is_absolute() && !path.split('/').any(|part| part.is_empty() || part == "." || part == "..");
+    let root = fs::canonicalize(repo).ok()?;
+    fs::canonicalize(root.join(path)).ok().filter(|found| relative && found.starts_with(&root))
+}
+
+pub(super) fn check_places(repo: &Path, record: &Value) -> Result<(), String> {
+    for place in places_of(record) {
+        let file = place["file"].as_str().unwrap_or_default();
+        let Some(found) = in_repo(repo, file).filter(|found| found.is_file()) else {
+            return Err(format!("{file} is not a file of the repository. Write paths from the repository's root."));
+        };
+        let line = place["line"].as_u64().unwrap_or(0);
+        if fs::metadata(&found).is_ok_and(|found| found.len() > READ_MAX) {
+            continue;
+        }
+        let bytes = fs::read(&found).map_err(|e| format!("{file} could not be read: {e}"))?;
+        let newlines = bytes.iter().filter(|byte| **byte == b'\n').count() as u64;
+        let lines = newlines + u64::from(bytes.last().is_some_and(|byte| *byte != b'\n'));
+        if line == 0 || line > lines {
+            return Err(format!("{file} has {lines} lines, so it has no line {line}."));
+        }
+    }
+    Ok(())
+}

@@ -1,0 +1,80 @@
+{
+  "name": "met-standard-reopened-unit",
+  "asked": "standard",
+  "files": {
+    "ledger": [
+      {
+        "coverage_id": "a",
+        "canonical_refs": { "surface": "a.ts", "boundary": "boundary", "subsystem": "packages/api", "attack_class": "ATTACK-CLASSES.md#Access control" },
+        "surface": "a.ts",
+        "boundary": "boundary",
+        "subsystem": "packages/api",
+        "attack_class": "Access control",
+        "starting_paths": ["src/a.ts"],
+        "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+        "selected_companion_blocks": [],
+        "excluded_blocks": [],
+        "prior_status": "none",
+        "attempts": [
+          {
+            "wave": 1,
+            "status": "covered",
+            "agent_id": "hunter-1",
+            "reviewed_paths": ["src/a.ts"],
+            "local_checks": [{ "agent_id": "hunter-1", "reviewed_paths": ["src/a.ts"], "invariant": "The route checks the owner", "method": "source", "result": "src/a.ts checks the owner before the read", "artifact": null }],
+            "result_fingerprints": [],
+            "unresolved": [],
+            "reassignment_reason": "The delete path was not read"
+          }
+        ],
+        "wave": 2,
+        "status": "covered",
+        "agent_id": "hunter-3",
+        "reviewed_paths": ["src/a.ts"],
+        "local_checks": [{ "agent_id": "hunter-3", "reviewed_paths": ["src/a.ts"], "invariant": "The delete path checks the owner", "method": "source", "result": "src/a.ts checks the owner before the delete", "artifact": null }],
+        "result_fingerprints": [],
+        "unresolved": []
+      },
+      {
+        "coverage_id": "b",
+        "canonical_refs": { "surface": "b.ts", "boundary": "boundary", "subsystem": "packages/api", "attack_class": "ATTACK-CLASSES.md#Access control" },
+        "surface": "b.ts",
+        "boundary": "boundary",
+        "subsystem": "packages/api",
+        "attack_class": "Access control",
+        "starting_paths": ["src/b.ts"],
+        "ordinary_attack_class_block": "ATTACK-CLASSES.md#Access control",
+        "selected_companion_blocks": [],
+        "excluded_blocks": [],
+        "prior_status": "none",
+        "attempts": [],
+        "wave": 1,
+        "status": "candidate",
+        "agent_id": "hunter-2",
+        "reviewed_paths": ["src/b.ts"],
+        "local_checks": [
+          { "agent_id": "hunter-2", "reviewed_paths": ["src/b.ts"], "invariant": "The route checks the owner", "method": "source", "result": "src/b.ts reads without a check", "artifact": null },
+          { "agent_id": "checker-1", "reviewed_paths": ["src/b.ts"], "invariant": "The route checks the owner", "method": "source", "result": "confirmed from src/b.ts", "artifact": null }
+        ],
+        "result_fingerprints": ["fp-b"],
+        "unresolved": []
+      }
+    ],
+    "metadata": {
+      "run_id": "run-1",
+      "repo": "example",
+      "profile": "standard",
+      "scope_paths": [],
+      "execution_policy": "sandboxed-source-and-local-only",
+      "run_status": "complete",
+      "critic_passes": [
+        { "wave": 1, "accepted": 1 },
+        { "wave": 2, "accepted": 0 }
+      ],
+      "final_verifiers": [{ "fingerprint": "fp-b", "agent_id": "checker-1" }]
+    },
+    "findings": [{ "verdict": "confirmed", "fingerprint": "fp-b", "title": "A finding" }]
+  },
+  "engine": { "result": "met" },
+  "runner": "accepted"
+}

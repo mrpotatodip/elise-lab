@@ -1,0 +1,396 @@
+use super::agent_runs::agent_runs_by_phase;
+use super::audit::execute;
+use super::control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
+use super::files::{read_agent_log, tail, Report};
+use super::resume::made_by_the_old_flow;
+use super::saved::{remove_expired_now_and_then, FolderLock, Places};
+use super::tools::Tools;
+use crate::engine::client;
+use crate::engine::engine_url;
+use crate::engine::Envelope;
+use crate::live;
+use crate::providers::label_of;
+use crate::providers::Settings;
+use crate::providers::JOB_SOURCES;
+use crate::store::TokenStore;
+use crate::trace;
+use reqwest::StatusCode;
+use serde::Deserialize;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
+use std::time::Duration;
+use tokio::time::sleep;
+
+pub const POLL_EVERY: Duration = Duration::from_secs(5);
+
+const REPORT_TRIES: u32 = 3;
+const ERROR_MAX: usize = 3800;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Job {
+    pub(super) scan_id: String,
+    // The repository's address for a git job; an upload app's name for an archive job.
+    pub(super) repo: String,
+    // What the job reads. An older engine sends none: a git clone.
+    #[serde(default)]
+    pub(super) source: Source,
+    #[serde(rename = "ref")]
+    pub(super) git_ref: Option<String>,
+    pub(super) skill: String,
+    pub(super) model: String,
+    pub(super) effort: String,
+    // The cap the server gives the Scan's profile. An older Worker sends none.
+    #[serde(default)]
+    pub(super) profile_cap_usd: Option<f64>,
+    // The profile's name (quick, standard or deep): it sets the granularity of the ledger this app builds.
+    #[serde(default)]
+    pub(super) profile: Option<String>,
+    pub(super) max_budget_usd: f64,
+    // The folders of the repository the Scan is limited to, empty for a Scan of everything. An older engine sends none.
+    #[serde(default)]
+    pub(super) scope_paths: Vec<String>,
+    pub(super) prompt: String,
+    // The four Phase prompts in order, when the engine builds them. An older engine sends none and
+    // the Scan is one run on `prompt`.
+    #[serde(default)]
+    pub(super) phase_prompts: Vec<PhasePrompt>,
+    #[serde(default)]
+    pub(super) resume: bool,
+    #[serde(default)]
+    pub(super) resumes_scan_id: Option<String>,
+    #[serde(default)]
+    pub(super) earlier_scan_ids: Vec<String>,
+    #[serde(default)]
+    pub(super) handover_files: Vec<HandoverFile>,
+    pub(super) priors_json: String,
+    #[serde(skip)]
+    pub(super) new_flow: bool,
+}
+
+#[derive(Deserialize)]
+pub(super) struct HandoverFile {
+    pub(super) name: String,
+    pub(super) content: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Profile {
+    Quick,
+    Standard,
+    Deep,
+}
+
+impl Profile {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Profile::Quick => "quick",
+            Profile::Standard => "standard",
+            Profile::Deep => "deep",
+        }
+    }
+}
+
+impl Job {
+    pub(super) fn profile(&self) -> Profile {
+        match self.profile.as_deref() {
+            Some("quick") => Profile::Quick,
+            Some("deep") => Profile::Deep,
+            _ => Profile::Standard,
+        }
+    }
+}
+
+pub(super) fn safe_handover_name(name: &str) -> bool {
+    name.ends_with(".json")
+        && name.len() <= 66
+        && name.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+        && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.')
+        && name.matches('.').count() == 1
+}
+
+// git: clone `repo`. archive: download the zip of an upload Scan from Elise, which serves it only to
+// the Runner that claimed the job, so the zip's id is not needed to ask for it.
+#[derive(Deserialize, Default, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub(super) enum Source {
+    #[default]
+    Git,
+    Archive {},
+}
+
+#[derive(Deserialize)]
+pub(super) struct PhasePrompt {
+    pub(super) phase: String,
+    pub(super) prompt: String,
+}
+
+pub enum Claimed {
+    Job(Box<Job>),
+    Nothing,
+    Offline,
+    Removed,
+}
+
+// The settings file is read again for every job, so a host added to it counts from the next Scan.
+pub async fn work_loop(store: &dyn TokenStore, tools: FindTools<'_>, settings_file: &Path, on_event: OnScanEvent<'_>) {
+    let never = Stop::never();
+    loop {
+        remove_expired_now_and_then();
+        if let Some(token) = store.token() {
+            match claim(&token).await {
+                Claimed::Job(job) => {
+                    if run_job(&token, *job, tools, &Settings::load(settings_file), on_event, &never).await == JobEnd::Removed {
+                        store.forget();
+                    }
+                    continue;
+                }
+                Claimed::Removed => store.forget(),
+                Claimed::Nothing | Claimed::Offline => {}
+            }
+        }
+        sleep(POLL_EVERY).await;
+    }
+}
+
+pub type FindTools<'a> = &'a (dyn Fn() -> Result<Tools, String> + Send + Sync);
+
+pub async fn claim(token: &str) -> Claimed {
+    remove_expired_now_and_then();
+    let answer = client()
+        .post(format!("{}/runners/claim", engine_url()))
+        .bearer_auth(token)
+        .json(&serde_json::json!({ "sources": JOB_SOURCES }))
+        .send()
+        .await;
+    let Ok(response) = answer else {
+        return Claimed::Offline;
+    };
+    match response.status() {
+        StatusCode::OK => match response.json::<Envelope<Option<Job>>>().await {
+            Ok(Envelope { data: Some(job) }) => Claimed::Job(Box::new(job)),
+            Ok(Envelope { data: None }) => Claimed::Nothing,
+            Err(_) => Claimed::Offline,
+        },
+        StatusCode::UNAUTHORIZED => Claimed::Removed,
+        _ => Claimed::Offline,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobEnd {
+    Ended,
+    StoppedFromElise,
+    Removed,
+}
+
+#[derive(Clone, Copy)]
+enum Unwanted {
+    Cancelled,
+    Removed,
+}
+
+fn check_every() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(millis) = std::env::var("ELISE_JOB_CHECK_MS").ok().and_then(|text| text.parse().ok()) {
+        return Duration::from_millis(millis);
+    }
+    POLL_EVERY
+}
+
+async fn check_job(token: &str, scan_id: &str) -> Option<Unwanted> {
+    #[derive(Deserialize)]
+    struct JobState {
+        state: String,
+    }
+    let response = client().get(format!("{}/runners/jobs/{scan_id}", engine_url())).bearer_auth(token).send().await.ok()?;
+    match response.status() {
+        StatusCode::UNAUTHORIZED => Some(Unwanted::Removed),
+        StatusCode::NOT_FOUND => Some(Unwanted::Cancelled),
+        StatusCode::OK => match response.json::<Envelope<JobState>>().await {
+            Ok(Envelope { data: JobState { state } }) if state == "cancelled" => Some(Unwanted::Cancelled),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+async fn watch_job(token: &str, scan_id: &str) -> Unwanted {
+    loop {
+        sleep(check_every()).await;
+        if let Some(why) = check_job(token, scan_id).await {
+            return why;
+        }
+    }
+}
+
+pub async fn run_job(
+    token: &str,
+    job: Job,
+    tools: FindTools<'_>,
+    settings: &Settings,
+    on_scan_event: OnScanEvent<'_>,
+    stop: &Stop,
+) -> JobEnd {
+    let scan_id = job.scan_id.clone();
+    let on_event = |event: Event| on_scan_event(&scan_id, event);
+    let on_event: OnEvent<'_> = &on_event;
+    let sink = trace::TraceSink::new(token, &job.scan_id);
+    let live = live::LiveSink::new(token, &job.scan_id);
+    trace::scope(sink, live::scope(live, run_traced_job(token, job, tools, settings, on_event, stop))).await
+}
+
+async fn run_traced_job(
+    token: &str,
+    mut job: Job,
+    tools: FindTools<'_>,
+    settings: &Settings,
+    on_event: OnEvent<'_>,
+    stop: &Stop,
+) -> JobEnd {
+    job.new_flow = settings.new_scan_flow;
+    let label = label_of(&job.repo);
+    on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone() });
+
+    let places = Places::of_this_computer();
+    let private = places.make_private();
+    if job.resume && made_by_the_old_flow(&job, &places) {
+        job.new_flow = false;
+    }
+    let work = places.new_folder(&job.scan_id);
+    let _lock = FolderLock::hold(&work);
+    let (job_stopper, job_stop) = Stopper::new();
+    let unwanted = std::sync::Mutex::new(None);
+    let ended = {
+        let running = async {
+            match private.and_then(|()| tools()) {
+                Ok(tools) => execute(token, &tools, &job, settings, &places, on_event, &job_stop).await,
+                Err(error) => Err(error),
+            }
+        };
+        let watching = async {
+            tokio::select! {
+                _ = stop.stopped() => {}
+                why = watch_job(token, &job.scan_id) => *unwanted.lock().expect("the flag is not poisoned") = Some(why),
+            }
+            job_stopper.stop();
+            std::future::pending::<()>().await
+        };
+        tokio::select! {
+            ended = running => ended,
+            _ = watching => unreachable!("the watch never ends"),
+        }
+    };
+    let unwanted = unwanted.into_inner().expect("the flag is not poisoned");
+    let unwanted = match unwanted {
+        Some(why) => Some(why),
+        None => check_job(token, &job.scan_id).await,
+    };
+    if let Some(why) = unwanted {
+        if matches!(why, Unwanted::Cancelled) {
+            send_spent(token, &job.scan_id, &work).await;
+        }
+        let kept = work.is_dir().then(|| work.clone());
+        on_event(Event::StoppedFromElise { repo: label, kept });
+        return match why {
+            Unwanted::Cancelled => JobEnd::StoppedFromElise,
+            Unwanted::Removed => JobEnd::Removed,
+        };
+    }
+    let ended = ended.map_err(|error| blame_the_stop_for_any_failure_after_it(stop, error));
+    let report = ended.unwrap_or_else(|error| failed_report(&work, error));
+    let ok = report.state == "succeeded";
+    let message = report.error.clone().unwrap_or_default();
+    let sent = send_report(token, &job.scan_id, &report).await;
+    on_event(Event::ResultSent { sent: sent != Sent::No });
+    let kept = tidy(&work, &report, sent == Sent::Whole);
+
+    on_event(Event::Ended {
+        ok: ok && sent == Sent::Whole,
+        repo: label,
+        message: match (ok, sent) {
+            (_, Sent::No) => "The result could not be sent to Elise.".to_string(),
+            (_, Sent::SpendOnly) => "Elise had already ended this Scan, so only what it spent was kept there.".to_string(),
+            (true, Sent::Whole) => "The report was sent to Elise.".to_string(),
+            (false, Sent::Whole) => message,
+        },
+        kept,
+    });
+    JobEnd::Ended
+}
+
+fn blame_the_stop_for_any_failure_after_it(stop: &Stop, error: String) -> String {
+    if stop.is_stopped() {
+        STOPPED.to_string()
+    } else {
+        error
+    }
+}
+
+// What a scan that ended in an error sends: the error, and the agent's log, which carries what the
+// Phases that ran cost.
+pub(super) fn failed_report(work: &Path, error: String) -> Report {
+    Report {
+        state: "failed",
+        error: Some(tail(&error, ERROR_MAX)),
+        checkout: None,
+        agent_log: read_agent_log(work),
+        usage: agent_runs_by_phase(work),
+        files: BTreeMap::new(),
+    }
+}
+
+async fn send_spent(token: &str, scan_id: &str, work: &Path) {
+    let usage = agent_runs_by_phase(work);
+    if usage.is_empty() {
+        return;
+    }
+    let spent = Report { state: "failed", error: None, checkout: None, agent_log: None, usage, files: BTreeMap::new() };
+    send_report(token, scan_id, &spent).await;
+}
+
+// A finished scan cleans up after itself. A failed one keeps its folder, so the agent's own log and
+// the files of the Phases that finished can be read.
+pub(super) fn tidy(work: &Path, report: &Report, sent: bool) -> Option<PathBuf> {
+    if report.state == "succeeded" && sent {
+        let _ = fs::remove_dir_all(work);
+    }
+    work.is_dir().then(|| work.to_path_buf())
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Sent {
+    No,
+    Whole,
+    SpendOnly,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Reported {
+    #[serde(default)]
+    spend_only: bool,
+}
+
+async fn send_report(token: &str, scan_id: &str, report: &Report) -> Sent {
+    for attempt in 1..=REPORT_TRIES {
+        let answer =
+            client().post(format!("{}/runners/jobs/{}/result", engine_url(), scan_id)).bearer_auth(token).json(report).send().await;
+        if let Ok(response) = answer {
+            // 404 means the scan ended before this report (it timed out): sending again cannot help.
+            if response.status() == StatusCode::NOT_FOUND {
+                return Sent::No;
+            }
+            if response.status().is_success() {
+                let said = response.json::<Envelope<Reported>>().await;
+                return if said.is_ok_and(|said| said.data.spend_only) { Sent::SpendOnly } else { Sent::Whole };
+            }
+        }
+        if attempt < REPORT_TRIES {
+            sleep(POLL_EVERY).await;
+        }
+    }
+    Sent::No
+}

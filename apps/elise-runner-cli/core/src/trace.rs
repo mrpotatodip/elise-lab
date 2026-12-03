@@ -170,6 +170,13 @@ pub fn follow(log: &Path, phase: Option<&str>) -> Option<Follow> {
     Some(Follow { stop, task })
 }
 
+pub fn follow_within(log: &Path) -> Option<Follow> {
+    let sink = SINK.try_with(Clone::clone).ok()?;
+    let stop = Arc::new(Notify::new());
+    let task = tokio::spawn(read_loop(sink, log.to_path_buf(), false, stop.clone()));
+    Some(Follow { stop, task })
+}
+
 impl Follow {
     pub async fn finish(self) {
         self.stop.notify_one();
@@ -235,7 +242,10 @@ fn read_new(log: &Path, offset: &mut u64, pending: &mut Vec<u8>, last: bool, sin
 }
 
 pub fn now_iso() -> String {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    iso_of(SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default())
+}
+
+pub fn iso_of(since: Duration) -> String {
     let (days, rest) = ((since.as_secs() / 86_400) as i64, since.as_secs() % 86_400);
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

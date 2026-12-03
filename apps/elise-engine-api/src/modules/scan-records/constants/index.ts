@@ -68,9 +68,9 @@ export const SCAN_RECORDS_PROFILE_CHECK_ROWS: readonly ProfileCheckRow[] = [
   {
     id: "not-declared-incomplete",
     profile: "quick",
-    requirement: "The run does not say its verification was unavailable",
+    requirement: "The run does not say it is incomplete",
     file: "run-metadata.json",
-    field: "run_status is not incomplete (incomplete_reason verification_unavailable)",
+    field: "run_status is not incomplete (incomplete_reason says why when it is)",
     needsSkillChange: true,
   },
   {

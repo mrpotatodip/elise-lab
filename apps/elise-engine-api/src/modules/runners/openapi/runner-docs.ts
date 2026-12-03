@@ -210,9 +210,9 @@ export const reportJobDoc = describeRoute({
       "The Runner sends what its agent wrote and what git said about the clone. The Scan then moves on as if the container had finished: the files are saved, the findings recorded, the History updated. A Scan on a Runner costs EliseLAB nothing, so its cost is recorded as zero.",
     steps: [
       "The Worker reads the bearer token and finds the Runner.",
-      "The Worker checks the Scan was claimed by this Runner and has not ended. A Scan that timed out is refused with 404.",
+      "The Worker checks the Scan was claimed by this Runner. A Scan that has ended (stopped, or timed out) takes only what the report's `usage` field says it spent; with no such field it is refused with 404.",
       "The Worker keeps only the file names a Scan may have. A succeeded report with no `REPORT.md` is a failure.",
-      "The Worker reads the usage from the agent's own report and saves the files and the commit with the job.",
+      "The Worker takes the usage from the `usage` field, summed for each Phase, or reads it from the agent's own report when there is none, and saves it with the files and the commit on the job.",
     ],
     example: [
       "Report success:",

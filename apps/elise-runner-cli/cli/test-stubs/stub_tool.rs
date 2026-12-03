@@ -1,5 +1,5 @@
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -109,7 +109,7 @@ fn list_of_units(count: usize) -> String {
 
 fn append(path: &Path, line: &str) {
     let mut file = OpenOptions::new().create(true).append(true).open(path).unwrap();
-    writeln!(file, "{line}").unwrap();
+    file.write_all(format!("{line}\n").as_bytes()).unwrap();
 }
 
 fn git(record: &Path, args: &[String]) {
@@ -148,6 +148,12 @@ fn git(record: &Path, args: &[String]) {
             fs::write(target.join("README"), "hello\n").unwrap();
             fs::create_dir_all(target.join("src")).unwrap();
             fs::write(target.join("src/upload.ts"), "export const upload = 1;\n").unwrap();
+            for line in fs::read_to_string(record.join("repo-files.jsonl")).unwrap_or_default().lines() {
+                let file: serde_json::Value = serde_json::from_str(line).unwrap();
+                let path = target.join(file["path"].as_str().unwrap());
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, file["text"].as_str().unwrap()).unwrap();
+            }
         }
         "-C" => match (args.get(2).map(String::as_str), args.get(3).map(String::as_str)) {
             (Some("rev-parse"), Some("HEAD")) => println!("0123456789abcdef0123456789abcdef01234567"),
@@ -171,6 +177,18 @@ fn ask_helper(helper: &str, host: &str) -> String {
     String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).into_owned()
 }
 
+const HELP_OPTIONS: [&str; 9] = [
+    "--allowedTools, --allowed-tools",
+    "--json-schema",
+    "--max-budget-usd",
+    "--no-chrome",
+    "--permission-mode",
+    "--print",
+    "--setting-sources",
+    "--strict-mcp-config",
+    "--tools",
+];
+
 fn claude(record: &Path, args: &[String]) {
     if args.len() >= 2 && args[0] == "auth" && args[1] == "status" {
         if record.join("claude-signed-out").exists() {
@@ -180,7 +198,38 @@ fn claude(record: &Path, args: &[String]) {
         println!("Logged in");
         return;
     }
-    let prompt = args.last().map_or("", String::as_str);
+    if args == ["--version"] {
+        let version = fs::read_to_string(record.join("claude-version")).unwrap_or_else(|_| "2.1.330".to_string());
+        println!("{version} (Claude Code)");
+        return;
+    }
+    if args == ["--help"] {
+        let lacks = fs::read_to_string(record.join("claude-lacks")).unwrap_or_default();
+        println!("Usage: claude [options] [command] [prompt]\n\nOptions:");
+        for option in HELP_OPTIONS.iter().filter(|option| **option != lacks) {
+            println!("  {option} <value>  Does what it says\n                                        (see also {lacks})");
+        }
+        return;
+    }
+    let one_answer = args.iter().any(|arg| arg == "--json-schema");
+    let mut given = String::new();
+    if one_answer {
+        std::io::stdin().read_to_string(&mut given).unwrap();
+    }
+    let prompt = if one_answer { given.as_str() } else { args.last().map_or("", String::as_str) };
+    let options = &args[..args.iter().position(|arg| arg == "--").unwrap_or(args.len())];
+    let connectors = std::env::var("ENABLE_CLAUDEAI_MCP_SERVERS").unwrap_or_default();
+    let short_cache = std::env::var("FORCE_PROMPT_CACHING_5M").unwrap_or_default();
+    let run = serde_json::json!({ "args": options, "claudeAiConnectors": connectors, "shortCache": short_cache, "prompt": prompt });
+    append(&record.join("claude-runs.jsonl"), &run.to_string());
+    if one_answer {
+        scripted(record, options, prompt);
+        return;
+    }
+    if prompt.contains("hunt=scripted") && prompt.contains("phase=hunt") {
+        fs::copy(record.join("hunt-updates.json"), "out/ledger-updates.json").unwrap();
+        fs::copy(record.join("hunt-candidates.json"), "out/candidates.json").unwrap();
+    }
     if prompt.contains("phase=recon") {
         let env: String = std::env::vars().map(|(name, value)| format!("{name}={value}\n")).collect();
         fs::write(record.join("env.txt"), env).unwrap();
@@ -209,6 +258,11 @@ fn claude(record: &Path, args: &[String]) {
     }
     if prompt.contains("phase=recon") && prompt.contains("list=ok") {
         fs::write("out/recon-list.json", SHORT_LIST).unwrap();
+    }
+    if prompt.contains("phase=recon") && prompt.contains("leftout=health") {
+        let mut list: serde_json::Value = serde_json::from_str(SHORT_LIST).unwrap();
+        list["routes_left_out"] = serde_json::json!([{ "surface": "src/upload.ts#GET /health", "reason": "answers with a fixed text" }]);
+        fs::write("out/recon-list.json", list.to_string()).unwrap();
     }
     if prompt.contains("phase=recon") && prompt.contains("list=big") {
         fs::write("out/recon-list.json", big_list()).unwrap();
@@ -289,6 +343,21 @@ fn claude(record: &Path, args: &[String]) {
         fs::write("out/findings.json", "{\"findings\":[]}\n").unwrap();
         fs::write("out/coverage-ledger.json", "{\"units\":[]}\n").unwrap();
     }
+    if prompt.contains("phase=check") && prompt.contains("findings=unsorted") {
+        write_findings(&[("fp-b", "second"), ("fp-a", "first")]);
+    }
+    if prompt.contains("phase=check") && prompt.contains("findings=copied") {
+        write_findings(&[("fp-a", "first"), ("fp-b", "second"), ("fp-a", "first")]);
+    }
+    if prompt.contains("phase=check") && prompt.contains("findings=clashing") {
+        write_findings(&[("fp-b", "second"), ("fp-a", "first"), ("fp-a", "another claim")]);
+    }
+    if prompt.contains("phase=check") && prompt.contains("details=wrong") {
+        fs::write("out/run-metadata.json", WRONG_DETAILS).unwrap();
+    }
+    if prompt.contains("phase=check") && prompt.contains("details=broken") {
+        fs::write("out/run-metadata.json", "{\"run_status\": \"incomplete\",\n").unwrap();
+    }
     if prompt.contains("phase=check") {
         let live = Path::new("out/live-findings.jsonl");
         if prompt.contains("live=spread") {
@@ -323,6 +392,82 @@ fn claude(record: &Path, args: &[String]) {
     if limit {
         std::process::exit(1);
     }
+}
+
+fn scripted(record: &Path, options: &[String], prompt: &str) {
+    let script = fs::read_to_string(record.join("agent-script.json")).expect("the test gave a script");
+    let rules: Vec<serde_json::Value> = serde_json::from_str(&script).unwrap();
+    let events = record.join("agent-events.jsonl");
+    let used = |at: usize| {
+        let mark = format!(r#""rule":{at},"#);
+        fs::read_to_string(&events).unwrap_or_default().lines().filter(|line| line.contains(&mark)).count() as u64
+    };
+    let (at, rule) = rules
+        .iter()
+        .enumerate()
+        .filter(|(at, rule)| rule["times"].as_u64().is_none_or(|times| used(*at) < times))
+        .find(|(_, rule)| rule["when"].as_array().unwrap().iter().all(|part| prompt.contains(part.as_str().unwrap())))
+        .expect("a rule of the script fits the prompt");
+    let budget = options.iter().position(|arg| arg == "--max-budget-usd").and_then(|at| options.get(at + 1)).unwrap();
+    let pid = std::process::id();
+    let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+    append(&events, &format!(r#"{{"event":"start","rule":{at},"pid":{pid},"budget":{budget},"at":{}}}"#, now()));
+    if rule["wait"] == true {
+        append(&record.join("waiting-all.txt"), &pid.to_string());
+        std::thread::sleep(std::time::Duration::from_secs(600));
+        return;
+    }
+    if let Some(millis) = rule["sleepMs"].as_u64() {
+        std::thread::sleep(std::time::Duration::from_millis(millis));
+    }
+    let cost = rule["cost"].as_f64().unwrap_or(0.0);
+    append(&events, &format!(r#"{{"event":"end","pid":{pid},"budget":{budget},"cost":{cost},"at":{}}}"#, now()));
+    for line in rule["before"].as_array().into_iter().flatten() {
+        println!("{line}");
+    }
+    if let Some(words) = rule["crash"].as_str() {
+        eprintln!("{words}");
+        std::process::exit(2);
+    }
+    let limit = rule["subtype"] == "error_max_budget_usd";
+    let mut result = serde_json::json!({
+        "type": "result",
+        "subtype": rule["subtype"].as_str().unwrap_or("success"),
+        "is_error": limit,
+        "total_cost_usd": cost,
+        "num_turns": 1,
+        "duration_ms": 10,
+        "usage": {},
+    });
+    if !rule["answer"].is_null() {
+        result["structured_output"] = rule["answer"].clone();
+    }
+    if let Some(text) = rule["text"].as_str() {
+        result["result"] = text.into();
+    }
+    let fails = rule["fails"].as_object();
+    for (name, value) in fails.into_iter().flatten() {
+        result["is_error"] = true.into();
+        result[name] = value.clone();
+    }
+    println!("{result}");
+    if limit || fails.is_some() {
+        std::process::exit(1);
+    }
+}
+
+const WRONG_DETAILS: &str = r#"{"source_ref":"main","commit":"made-up","profile":"quick","scope_paths":[],"run_status":"incomplete","incomplete_reason":"verification_unavailable","critic_passes":[{"wave":1,"accepted":0}],"final_verifiers":[{"fingerprint":"fp-a","agent_id":"verifier-2"}]}"#;
+
+fn write_findings(records: &[(&str, &str)]) {
+    let records: Vec<String> = records
+        .iter()
+        .map(|(fingerprint, title)| {
+            format!(
+                r#"{{"verdict":"rejected","fingerprint":"{fingerprint}","title":"{title}","description":"a claim","claimed_root_cause":"a cause","trace":[{{"kind":"sink","file":"src/upload.ts","line":3,"scope":"upload","description":"the write"}}],"evidence":[{{"file":"src/upload.ts","line":3,"description":"the check"}}],"reason":"the type is checked"}}"#
+            )
+        })
+        .collect();
+    fs::write("out/findings.json", format!("[{}]\n", records.join(","))).unwrap();
 }
 
 fn list(dir: &Path, prefix: &str, files: &mut Vec<String>) {

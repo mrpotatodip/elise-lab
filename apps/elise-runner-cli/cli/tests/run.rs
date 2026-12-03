@@ -81,6 +81,37 @@ fn run_once_with_a_failed_scan_reports_it_keeps_the_work_folder_and_exits_with_c
 }
 
 #[test]
+fn a_succeeded_and_a_failed_scan_send_what_each_agent_run_spent_grouped_by_phase() {
+    let cases = [
+        ("scan_u1", PLAIN, vec![("recon", 1.5), ("hunt", 4.0), ("check", 2.5), ("report", 1.0)]),
+        (
+            "scan_u2",
+            ["phase=recon cost=1", "phase=hunt stop=limit cost=2", "phase=check", "phase=report"],
+            vec![("recon", 1.0), ("hunt", 2.0)],
+        ),
+    ];
+    for (scan_id, prompts, spent) in cases {
+        let engine = Engine::start();
+        let mut runner = paired(&engine);
+        runner.stub_tools(&["claude", "node"]);
+        engine.queue_job(job(scan_id, prompts));
+
+        runner.run(&["run", "--once"], "");
+
+        let (_, result) = &engine.results()[0];
+        let sent: Vec<(&str, f64)> = result["usage"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{scan_id}: {result}"))
+            .iter()
+            .map(|phase| (phase["phase"].as_str().unwrap(), phase["agentRuns"][0]["costUsd"].as_f64().unwrap()))
+            .collect();
+        assert_eq!(sent, spent, "{scan_id}: {result}");
+        let first = &result["usage"][0]["agentRuns"][0];
+        assert_eq!((&first["turns"], &first["durationMs"], &first["inputTokens"]), (&1.into(), &10.into(), &0.into()), "{result}");
+    }
+}
+
+#[test]
 fn a_missing_claude_or_node_is_reported_as_a_failed_scan_naming_it() {
     for (present, missing) in [("node", "`claude`"), ("claude", "`node`")] {
         let engine = Engine::start();
@@ -95,6 +126,70 @@ fn a_missing_claude_or_node_is_reported_as_a_failed_scan_naming_it() {
         assert_eq!(result["state"], "failed", "{missing}: {result}");
         assert!(result["error"].as_str().unwrap().contains(missing), "{missing}: {result}");
         assert!(output.stdout.contains(missing), "{missing}: {}", output.stdout);
+    }
+}
+
+#[test]
+fn each_agent_run_of_a_scan_is_offered_only_the_tools_its_phase_needs_and_no_connected_apps() {
+    const ALONE: &str = "Read,Glob,Grep,Skill,Write,Edit";
+    const WITH_SUB_AGENTS: &str = "Read,Glob,Grep,Skill,Write,Edit,Agent";
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    let stubs = runner.stub_tools(&["claude", "node"]);
+    engine.queue_job(job("scan_t1", PLAIN));
+
+    let output = runner.run(&["run", "--once"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let runs = stubs.agent_runs();
+    let offered: Vec<(&str, Option<&str>)> =
+        runs.iter().map(|run| (run.prompt.split_whitespace().next().unwrap(), run.value_of("--tools"))).collect();
+    assert_eq!(
+        offered,
+        [
+            ("phase=recon", Some(ALONE)),
+            ("phase=hunt", Some(WITH_SUB_AGENTS)),
+            ("phase=check", Some(WITH_SUB_AGENTS)),
+            ("phase=report", Some(ALONE)),
+        ]
+    );
+    for run in &runs {
+        assert_eq!(run.value_of("--setting-sources"), Some("project"), "{:?}", run.args);
+        assert_eq!(run.value_of("--permission-mode"), Some("acceptEdits"), "{:?}", run.args);
+        assert!(run.has("--strict-mcp-config") && run.has("--no-chrome"), "{:?}", run.args);
+        assert_eq!(run.claude_ai_connectors, "false");
+        for widening in ["--allowedTools", "--allowed-tools", "--mcp-config", "--add-dir", "--dangerously-skip-permissions", "--bare"] {
+            assert!(!run.has(widening), "{widening}: {:?}", run.args);
+        }
+    }
+}
+
+#[test]
+fn a_claude_code_that_cannot_hold_the_limits_fails_the_scan_before_any_agent_run_and_says_how_to_update() {
+    for (lacks, version) in [
+        ("--tools", "2.1.330"),
+        ("--strict-mcp-config", "2.1.330"),
+        ("--setting-sources", "2.1.330"),
+        ("--permission-mode", "2.1.330"),
+        ("--no-chrome", "2.1.330"),
+        ("2.1.295", "2.1.294"),
+    ] {
+        let engine = Engine::start();
+        let mut runner = paired(&engine);
+        let stubs = runner.stub_tools(&["claude", "node"]);
+        stubs.claude_lacks(lacks);
+        stubs.claude_version(version);
+        engine.queue_job(job("scan_t2", PLAIN));
+
+        let output = runner.run(&["run", "--once"], "");
+
+        assert_eq!(output.code, 1, "{lacks}: {}{}", output.stdout, output.stderr);
+        let (_, result) = &engine.results()[0];
+        assert_eq!(result["state"], "failed", "{lacks}: {result}");
+        let said = result["error"].as_str().unwrap();
+        assert!(said.contains("too old") && said.contains(lacks) && said.contains("claude update"), "{lacks}: {said}");
+        assert!(stubs.agent_runs().is_empty(), "{lacks}");
+        assert!(!stubs.git_calls().contains("clone"), "{lacks}: {}", stubs.git_calls());
     }
 }
 
@@ -462,8 +557,15 @@ fn a_scan_stopped_from_elise_among_parallel_scans_ends_only_that_one() {
     assert_eq!(output.code, 1, "{}{}", output.stdout, output.stderr);
     assert!(agents.iter().all(|agent| !alive(*agent)), "a stub claude is still running");
     let results = engine.results();
-    assert_eq!(results.len(), 1, "{results:?}");
-    assert_eq!(results[0].0, "scan_b");
+    let sent: Vec<&str> = results.iter().map(|(scan_id, _)| scan_id.as_str()).collect();
+    assert_eq!(sent, ["scan_a", "scan_b"]);
+    assert_only_what_it_spent(&results[0].1);
+}
+
+fn assert_only_what_it_spent(result: &serde_json::Value) {
+    assert_eq!(result["usage"][0]["agentRuns"][0]["costUsd"], 1.0, "{result}");
+    assert_eq!(result["files"], serde_json::json!({}), "{result}");
+    assert!(result["agentLog"].is_null() && result["error"].is_null() && result["checkout"].is_null(), "{result}");
 }
 
 #[test]
@@ -511,7 +613,7 @@ fn a_parallel_count_outside_1_to_3_or_on_another_command_is_a_usage_error() {
 }
 
 #[test]
-fn a_scan_stopped_from_elise_kills_the_agent_sends_nothing_keeps_the_folder_and_exits_with_code_7() {
+fn a_scan_stopped_from_elise_kills_the_agent_sends_only_what_it_spent_keeps_the_folder_and_exits_with_code_7() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     let stubs = runner.stub_tools(&["claude", "node"]);
@@ -524,7 +626,8 @@ fn a_scan_stopped_from_elise_kills_the_agent_sends_nothing_keeps_the_folder_and_
 
     assert_eq!(output.code, 7, "{}{}", output.stdout, output.stderr);
     assert!(!alive(agent), "the stub claude is still running");
-    assert!(engine.results().is_empty(), "{:?}", engine.results());
+    assert_eq!(engine.results().len(), 1, "{:?}", engine.results());
+    assert_only_what_it_spent(&engine.results()[0].1);
     let work = stubs.work_folder("scan_12");
     assert!(work.join("agent-hunt.log").is_file(), "the work folder is kept");
     let last = output.stdout.lines().last().unwrap();
@@ -550,8 +653,9 @@ fn run_goes_back_to_waiting_after_a_stop_from_elise() {
 
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let results = engine.results();
-    assert_eq!(results.len(), 1, "{results:?}");
-    assert_eq!(results[0].0, "scan_14");
+    let sent: Vec<&str> = results.iter().map(|(scan_id, _)| scan_id.as_str()).collect();
+    assert_eq!(sent, ["scan_13", "scan_14"]);
+    assert_only_what_it_spent(&results[0].1);
 }
 
 #[test]
@@ -642,9 +746,8 @@ fn a_git_token_reaches_the_clone_for_the_jobs_host_only_and_is_left_nowhere() {
             let left: Vec<_> = files_under(folder).into_iter().filter(|(_, text)| text.contains(GIT_TOKEN)).map(|(path, _)| path).collect();
             assert!(left.is_empty(), "{repo}: the token is left in {left:?}");
         }
-        let in_tmp: Vec<_> = std::fs::read_dir(&stubs.tmp).unwrap().map(|entry| entry.unwrap().file_name()).collect();
-        let expected = if git_fails { vec![std::ffi::OsString::from("eliselab-runner-scan_17")] } else { vec![] };
-        assert_eq!(in_tmp, expected, "{repo}: the helper is left in the temporary folder");
+        assert_eq!(std::fs::read_dir(&stubs.tmp).unwrap().count(), 0, "{repo}: the helper is left in the temporary folder");
+        assert_eq!(stubs.work_folder("scan_17").exists(), git_fails, "{repo}");
         if !git_fails {
             let env = std::fs::read_to_string(stubs.record.join("env.txt")).unwrap();
             assert!(!env.contains("ELISE_GIT_TOKEN") && !env.contains(GIT_TOKEN), "{env}");

@@ -18,6 +18,7 @@ pub use address::Address;
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Settings {
     pub gitlab_hosts: Vec<String>,
+    pub new_scan_flow: bool,
     // The file the settings came from, named in a refusal so the person knows what to edit.
     pub file: Option<PathBuf>,
     // Why the file could not be read, when it could not: named in a refusal too.
@@ -29,6 +30,8 @@ pub struct Settings {
 struct SettingsFile {
     #[serde(default)]
     gitlab_hosts: Vec<String>,
+    #[serde(default)]
+    new_scan_flow: bool,
 }
 
 impl Settings {
@@ -48,6 +51,7 @@ impl Settings {
                     .map(|host| host.trim().to_ascii_lowercase())
                     .filter(|host| !host.is_empty())
                     .collect(),
+                new_scan_flow: read.new_scan_flow,
                 ..settings
             },
             Err(error) => Settings { problem: Some(format!("it is not valid: {error}")), ..settings },

@@ -9,7 +9,7 @@ It supports macOS, Linux and Windows (x64). Windows is new: it needs Git for Win
 ## What you need
 
 - A Rust toolchain to build it: `cargo build -p elise-runner-cli --release` in `apps/elise-runner-cli` (the binary is `target/release/elise`). The `full` Skill is built into the binary, so that one file is all you install.
-- Claude Code (`claude`) installed and signed in, as the user the Runner runs as. The Runner uses that login.
+- Claude Code (`claude`) 2.1.295 or newer, installed and signed in as the user the Runner runs as. The Runner uses that login. With an older one a Scan fails before it starts and says to run `claude update`.
 - Node.js (`node`). The Skill's validators run on it.
 - A way to connect: `elise login` (approve in the browser), or a pairing code. Add a Runner in Elise to get a code. A code works once and expires after 10 minutes.
 
@@ -231,6 +231,46 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without 
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise work-list`
+
+List the work this computer saved from unfinished Scans.
+
+```
+elise work list [--json]
+```
+
+A failed or stopped Scan keeps its work folder (the cloned code, the agent's logs and the finished Phases) in Elise's private data folder, so it can be resumed. A folder unused for 14 days is removed. One line per folder with its Scan, whether it can be resumed, the days left and its path. Folders an earlier version left in the temporary folder are listed too. Reads this computer only.
+
+Needs: Nothing: no token and no connection.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 2. JSON shape: schemaVersion, ok, exitCode, keptDays, folders (scanId, path, resumable, phases, inUse: a running Scan holds it, daysLeft: days until it is removed). Failure codes: usage
+
+#### `elise work-remove`
+
+Delete the saved work of an unfinished Scan.
+
+```
+elise work remove <scan-id>|--all [--yes] [--json]
+```
+
+Name the Scan by its full ID or a prefix of at least 8 characters, as `elise work list` shows it, or take everything with `--all`. The folder is deleted for good, with the cloned code in it, and that Scan can then not be resumed. A folder a running Scan holds is never removed: naming it exits 1, and `--all` leaves it and says so. In a terminal it asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, deleting nothing. Reads and deletes on this computer only.
+
+Needs: Nothing: no token and no connection.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--all` | off | No saved Scan can be resumed afterwards. | Delete the saved work of every Scan that is not running. |
+| `--yes`, `-y` | off | Deletes without asking. | Do not ask. Needed when there is no terminal. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, removed ([{scanId, path}]), inUse ([{scanId, path}]: left alone by --all). Failure codes: needs_yes (exit 2, nothing deleted), declined, folder_not_found, ambiguous_folder (exit 2), in_use, remove_failed, usage
 
 #### `elise usage`
 
@@ -897,7 +937,7 @@ Check this computer's setup, one line per check.
 elise doctor [host...]
 ```
 
-Checks that git is installed, `claude` is signed in, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix.
+Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix.
 
 Needs: Nothing. It works unpaired, and reports that.
 
@@ -1008,7 +1048,7 @@ Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, path, snippet. Fai
 - `login` connects this Runner with no code. It starts a login with Elise (sending this computer's name, its OS and CPU, and the program's version, nothing else), prints a link and a code, and opens the link in the browser when the computer has a desktop session: `open` on macOS, `xdg-open` on Linux only when `DISPLAY` or `WAYLAND_DISPLAY` is set, never when `SSH_CONNECTION` is set or with `--no-browser`. A browser that fails to open is not an error. The link is the dashboard's `/device` page: a signed-in member sees this computer's name, OS, CPU, the program's version and the IP that asked, picks the Account, sets the Runner's name, and approves or denies. It then checks every 5 seconds, until the expiry Elise named for the code (10 minutes), until you approve the login in Elise, and saves the token. A login that gave this computer a Runner token ends with "Now run `elise run` and keep it open." (on standard error with `--json`); it starts nothing, and a login that only gave CLI access does not say it. If Elise answers "slow down" it keeps the longer interval Elise names. A denied login ends with "The request was denied in Elise." and an expired one with "The code expired; run `elise login` again.", each with exit 1. Approving in the browser is the confirmation, so it does not ask `y/N`. Ctrl-C cancels the wait and exits with 1. If this Runner already holds a token, it says that logging in replaces that Runner, and revokes the old token after the new one is saved, as `pair` does. With `ELISE_RUNNER_TOKEN` set it refuses, as `pair` does. Against an Elise without the login routes it says to use `pair <code>` and exits with 1.
 - `pair <code>` is the way for CI, scripts and a box with no browser: you get the code first in Elise (Add a Runner), then give it here. It shows the Account name and the Runner name the code belongs to and asks `y/N`. On yes it saves the token. On no it revokes the token Elise issued, so none is left. `--yes` accepts without asking, for a script. If this Runner already holds a token, the new one is saved first and then the old one is revoked; if that revoke cannot reach Elise, the program says so and names the old Runner, so an admin can remove it in Elise.
 - `pair <code> --print-token` enrolls and confirms as usual, then prints the token once on standard output and saves nothing. See "In a container".
-- `doctor [host...]` checks that git is installed, `claude` is signed in, this Runner is paired and git can read from each host you name or list in settings (`github.com` and `gitlab.com` when there are none), one `pass` or `FAIL` line each with the fix beside a failure. A host git cannot reach (a timeout, DNS, no route) fails with the tail of git's message. It exits 1 when any check fails.
+- `doctor [host...]` checks that git is installed, `claude` is signed in and has the version and options a Scan needs, this Runner is paired and git can read from each host you name or list in settings (`github.com` and `gitlab.com` when there are none), one `pass` or `FAIL` line each with the fix beside a failure. A host git cannot reach (a timeout, DNS, no route) fails with the tail of git's message. It exits 1 when any check fails.
 - `status` says whether this Runner is unpaired, connected (with its name and Account), revoked or offline, and names the token store in use.
 - `run` claims and runs Scans until you stop it. It runs one Scan at a time unless you give `--parallel N`.
 - `run --parallel N` runs up to N Scans at once, N from 1 to 3 (1 is the default; anything else is a usage error, exit 2). Elise allows 3 live Runner Scans for an Account, shared by all its Runners, so a Scan that would be the fourth is refused when it is started in Elise, not here. Parallel Scans are on different Repos, because an Account has one active Scan per Repo. Each Scan has its own work folder and its own Pool, so one that fails or runs out of money leaves the others running. Every log line starts with `[repo scan_id]`, so interleaved lines can be told apart. One Ctrl-C (or a stop signal) stops every running Scan, each reports as it does for a single Scan, and the program exits after the last report is sent. Running N `claude` runs at once uses N times the CPU, memory and Claude usage.
@@ -1037,6 +1077,18 @@ In this order:
 
 `run` runs a Scan as the desktop app does: clone, the four Phases on one Pool, the validators, one repair run if they fail, and upload. It logs one plain line per step on standard output, each starting `[owner/name scanId]`: claimed, each Phase started and ended with what it spent and what is left of the Pool, repair started, result sent or not, and how the Scan ended. The lines are plain so that systemd, Docker or a CI log can capture them.
 
+A new flow, where the Runner runs the Scan and the agent only judges the code (ADR 0028), is off by default while it is tested. `{"newScanFlow": true}` in `settings.json` (see below) turns it on, for the desktop app too. In it:
+
+- Each Agent run may only read and search, and may not read what other runs wrote. The Runner checks each answer and saves it. A bad answer gets one retry; if items are still bad, the good ones are kept and the rest is named in the Report.
+- `recon` is one run. The Runner lists the routes in the code, adds any the map left out and builds the coverage ledger.
+- `hunt` starts one hunter for each group of areas, then a critic that looks for missed areas, as often as the Profile asks. It leaves 30% of the Pool for `check`.
+- `check` merges copies of one problem, starts one checker for each candidate (`deep` adds a second one for each final finding) and gives the open problems of earlier audits short checks.
+- `report` starts no agent and costs nothing: the Runner writes `REPORT.md`, `FINDINGS-DETAIL.md` and `NEEDS-VALIDATION.md` from the saved findings and coverage ledger. A Partial Scan keeps its `PARTIAL:` first line and gets the same full Report below it.
+- A Claude outage is waited out, and the third in a row ends the Scan. A usage limit, a refused login or account, and runs that keep crashing end it too. A Scan ended that way is failed, keeps its finished work and can be resumed.
+- An area or open problem that could not be checked makes the run `incomplete`, so the Scan does not meet its Profile.
+
+An older Runner does not know the key and ignores the whole file, its `gitlabHosts` included.
+
 ## Where a Scan may clone from
 
 The Runner clones only `https://` addresses, with your own git login and no terminal prompt. It checks the address before git runs, with the rules of the address's provider (`docs/adr/0008-git-providers.md`):
@@ -1053,11 +1105,13 @@ A headless Runner with no keychain (CI, a container) can take one git token in `
 
 An upload Scan reads a zip instead of a clone. Each claim tells Elise this Runner reads zips (`{"sources":["git","archive"]}`); an older Runner says nothing, and Elise refuses to start an upload Scan on it, asking to update it. The Runner downloads the zip of the job it claimed (Elise serves it to no other Runner) and unpacks it in the work folder: a path with `..` or an absolute path refuses the whole zip, links are skipped, and the limits are 50 MB of zip, 250 MB unpacked, 20,000 files and 20 path levels. When everything sits in one top folder, that folder is removed, so `app-1.2/src/a.rs` and `app-1.3/src/a.rs` are both `src/a.rs`. The same clean-up as after a clone follows. A zip removed while its Scan waited fails the Scan with that reason.
 
-A Scan uses your Claude login but not your Claude Code settings. It runs under its own settings and tool allowlist and never reads or changes your `~/.claude` folder. The agent does not get `ELISE_RUNNER_TOKEN`, and on Linux its settings deny reading `/proc`, so a hostile repository cannot make it copy the token into a report.
+A Scan uses your Claude login but not your Claude Code settings. It runs under its own settings and never reads or changes your `~/.claude` folder. The agent can read, search and write files in the Scan's work folder and start sub-agents where the audit needs them. It gets no shell, no web and none of your connected apps. The agent does not get `ELISE_RUNNER_TOKEN`, and on Linux its settings deny reading `/proc`, so a hostile repository cannot make it copy the token into a report.
 
-A succeeded Scan's work folder is removed once its result is sent. A failed Scan's is kept and its path is printed on the last line, with the agent's log and the files of the Phases that finished.
+Work folders live in Elise's private data folder, which only you can read: `~/Library/Application Support/elise-runner/work` on macOS, `~/.local/share/elise-runner/work` on Linux (or under `XDG_DATA_HOME`) and `%LOCALAPPDATA%\elise-runner\work` on Windows (default folder access rules). Both Runners use it. A succeeded Scan's work folder is removed once its result is sent. A failed or stopped Scan's is kept and its path is printed on the last line, with the agent's log and the files of the Phases that finished. A folder unused for 14 days is removed, when a Runner looks for work (at most once an hour) and when `status` or `work list` reads the folders; a folder a running Scan holds is never removed. `work remove` deletes one sooner. Folders an earlier version left in the temporary folder are listed, removed after the same 14 days, and can still be resumed, which moves them into the private folder.
 
-A kept folder can be resumed (ADR 0016). After the clone and after every Phase that ends cleanly the Runner writes `checkpoint.json` in the folder (Scan id, Phases done, money spent, the commit) and a copy of `out` (`checkpoint-out`). A job that carries `resume: true` and `resumesScanId` (an older Runner ignores both) reuses the folder of that Scan, renamed to the new Scan's id. Nothing is cloned or fetched. The Scan fails with a sentence that ends `Start a new Scan instead.`, and starts no agent, when the checkpoint is missing or unreadable, names another Scan, the `repo` folder is at another commit or has been edited since the checkpoint, or the job is for an upload Scan. The money already spent is the sum of the Phases' own results in the folder's logs, and the Pool is the Budget cap less that; the earlier logs are renamed `earlier-<scan id>-…`, so the engine reads only the new Scan's usage. The Phases that ended are skipped. `recon` and `report` start from the top with their files put back as the checkpoint had them. `hunt` and `check` run the skill's coverage-ledger validator on the kept ledger: when it passes, the Phase prompt gets one added paragraph (keep final units, put `in_progress` units back to `planned`, work only the rest), and after `check` the validators' own words when they failed; when it fails or the ledger is missing, the Phase's files are put back and it runs whole. `resume <scan-id>` says whether a kept folder can be resumed and which Phases it holds; `status` lists the kept folders.
+A kept folder can be resumed (ADR 0016). After the clone and after every Phase that ends cleanly the Runner writes `checkpoint.json` in the folder (Scan id, Phases done, money spent, the commit) and a copy of `out` (`checkpoint-out` or `checkpoint-out-b`, in turn, so a kill during a write leaves the earlier one whole). A job that carries `resume: true` and `resumesScanId` (an older Runner ignores both) reuses the folder of that Scan, renamed to the new Scan's id. Nothing is cloned or fetched. The Scan fails with a sentence that ends `Start a new Scan instead.`, and starts no agent, when the checkpoint is missing or unreadable, names another Scan, the `repo` folder is at another commit or has been edited since the checkpoint, or the job is for an upload Scan. The money already spent is the sum of the Phases' own results in the folder's logs, and the Pool is the Budget cap less that; the earlier logs are renamed `earlier-<scan id>-…`, so the engine reads only the new Scan's usage. The Phases that ended are skipped. `recon` and `report` start from the top with their files put back as the checkpoint had them. `hunt` and `check` run the skill's coverage-ledger validator on the kept ledger: when it passes, the Phase prompt gets one added paragraph (keep final units, put `in_progress` units back to `planned`, work only the rest), and after `check` the validators' own words when they failed; when it fails or the ledger is missing, the Phase's files are put back and it runs whole. `resume <scan-id>` says whether a kept folder can be resumed and which Phases it holds; `status` lists the kept folders.
+
+The checkpoint also records which flow made the Scan, and it resumes only in that flow. A Scan of the old flow resumes in the old flow even with `newScanFlow` on. A Scan of the new flow is refused while the setting is off, with the usual `Start a new Scan instead.` sentence, and its folder stays, so turning the setting on lets a later Resume continue it. In the new flow an unfinished Phase starts again from the last checkpoint, but each Agent run that already answered is not started again: the Runner reads its saved answer from `answers/`, checks it exactly as a fresh one (format, paths, line numbers, the skill's validators) and uses it only for the same job. An answer that is damaged, fails the check or belongs to a different job is asked for again. A run that was cut short starts over, and any cost it reported stays spent from the Pool.
 
 Ctrl-C (`SIGINT`) or `SIGTERM` with no Scan running exits at once with 0. During a Scan it stops the running `claude`, reports the Scan to Elise as failed with a reason that says the Runner was stopped, keeps the work folder and exits with 1. A stop that comes after the Scan already succeeded changes nothing: the result is sent and the program exits with 0. Signals after the first are ignored until the result is sent.
 
@@ -1080,7 +1134,7 @@ The token is a credential that lasts until the Runner is removed in Elise. Copie
 
 ## Developing
 
-A debug build reads `ELISE_RUNNER_HOME` (the token file goes in that folder, the keychain is never touched, and `claude` and `node` are looked for on PATH only), `ELISE_ENGINE_URL` and `ELISE_LOGIN_CHECK_MS` (how often `login` checks, in milliseconds, so tests need not wait 5 seconds). A release build ignores all three and talks only to the production API.
+A debug build reads `ELISE_RUNNER_HOME` (the token file goes in that folder, the keychain is never touched, `claude` and `node` are looked for on PATH only, and work folders go in `work` inside it), `ELISE_RUNNER_OLD_WORK` (the folder read as the old temporary folder when `ELISE_RUNNER_HOME` is set; `old-work` inside it otherwise), `ELISE_ENGINE_URL` and `ELISE_LOGIN_CHECK_MS` (how often `login` checks, in milliseconds, so tests need not wait 5 seconds). A release build ignores all of them and talks only to the production API.
 
 | Path | What it is |
 | --- | --- |

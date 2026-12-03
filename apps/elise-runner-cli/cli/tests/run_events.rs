@@ -116,7 +116,12 @@ fn a_scan_stopped_from_elise_ends_its_events_with_stopped_and_exits_with_code_7(
     );
     let work = stubs.work_folder("scan_3");
     assert_eq!(events.last().unwrap()["workFolder"], work.display().to_string());
-    assert!(engine.results().is_empty());
+    let results = engine.results();
+    assert_eq!(results.len(), 1, "what the stopped Scan spent is sent");
+    let sent = results[0].1.as_object().unwrap();
+    assert_eq!((sent["state"].as_str(), sent["usage"][0]["phase"].as_str()), (Some("failed"), Some("recon")), "{sent:?}");
+    assert_eq!(sent["usage"][0]["agentRuns"][0]["costUsd"], 1.0, "{sent:?}");
+    assert!(sent["files"].as_object().unwrap().is_empty() && sent["agentLog"].is_null() && sent["checkout"].is_null(), "{sent:?}");
 }
 
 #[test]

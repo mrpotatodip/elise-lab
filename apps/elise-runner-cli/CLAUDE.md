@@ -11,7 +11,7 @@ pnpm --filter elise-runner-cli runner:install-local   # build this checkout's `e
 ```
 
 - Install a test build with `runner:install-local` only: copying over the installed binary on macOS gets it killed (exit 137).
-- A Scan's work folder is `$TMPDIR/eliselab-runner-<scan id>`: `out/` holds the ledger and findings, `agent*.log` the agent's output. A failed Scan keeps it; a succeeded and sent one deletes it. `elise scan show <id>` prints its path while it is there.
+- A Scan's work folder is `elise-runner/work/eliselab-runner-<scan id>` in the person's local data folder: `out/` holds the ledger and findings, `agent*.log` the agent's output. A failed Scan keeps it for 14 days (`elise work`); a succeeded and sent one deletes it. `elise scan show <id>` prints its path while it is there.
 - Totals per Phase of a Scan: `elise trace <id> --summary`.
 - Each worktree keeps its own `target/`. Pointing two checkouts at one `CARGO_TARGET_DIR` makes Cargo treat the other checkout's build as fresh and run its code.
 
