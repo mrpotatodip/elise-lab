@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { dbConnect } from "#/lib/db-connection";
-import { writeScanRecordEffect } from "#/modules/scan-records/queries";
+import { findFingerprintsSeenBeforeEffect, writeScanRecordEffect } from "#/modules/scan-records/queries";
 import type { ScanRecord } from "#/modules/scan-records/types";
 
 const ACCOUNT = "0b8c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
@@ -23,6 +23,16 @@ const record: ScanRecord = {
   },
   findings: [],
 };
+
+describe("findFingerprintsSeenBeforeEffect", () => {
+  it("fails with DbError when the database cannot be reached", async () => {
+    const db = dbConnect("postgresql://user:pass@127.0.0.1:1/none");
+    const looked = findFingerprintsSeenBeforeEffect(db, ACCOUNT, record.scan.repoId, "scan-1", ["a".repeat(64)]);
+    const error = await Effect.runPromise(Effect.flip(looked));
+
+    expect(error._tag).toBe("DbError");
+  });
+});
 
 describe("writeScanRecordEffect", () => {
   it("fails with DbError when the database cannot be reached", async () => {

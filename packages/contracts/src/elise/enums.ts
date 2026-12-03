@@ -52,8 +52,8 @@ export const SCAN_STATE_VALUES = ["queued", "running", "succeeded", "failed", "s
 export const FINDING_STATUS_VALUES = ["confirmed", "needs_validation"] as const;
 export const FINDING_SEVERITY_VALUES = ["critical", "high", "medium", "low", "informational"] as const;
 // -----
-// A finding in a scan is new there, or carried from an
-// earlier scan after the agent re-checked it.
+// A finding in a scan is new there, or carried: an
+// earlier scan of the repo already held it.
 // -----
 export const FINDING_ORIGIN_VALUES = ["new", "carried"] as const;
 export const REPO_FINDING_STATE_VALUES = ["open", "fixed_by_code", "regressed"] as const;

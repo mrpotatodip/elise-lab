@@ -264,8 +264,26 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     const [row] = await rawFindings("handed-back");
     const shown = (await listAs(acme)).find((finding) => finding.title === "Found again under its fingerprint");
 
-    expect([row.fingerprint, row.fingerprintHmac]).toEqual([fingerprint, fingerprint]);
+    expect([row.fingerprint, row.fingerprintHmac, row.origin]).toEqual([fingerprint, fingerprint, "carried"]);
     expect([shown?.findingId, shown?.triage?.status]).toEqual(["SQLI-1", "false_positive"]);
+  });
+
+  it("is new when only a Scan that started later holds it", async () => {
+    const fingerprint = await hmacOf("STARTED-LATER");
+    await test.raw.insert(scans).values(scanValues(acme, repoId, "later", "2027-01-01T00:00:00Z", { skill: "full" }));
+    await test.raw.insert(scanFindings).values({
+      tenantId: acme,
+      scanId: "later",
+      findingId: "STARTED-LATER",
+      fingerprint,
+      status: "confirmed",
+      severity: "high",
+      title: "From a later Scan",
+      class: "injection",
+    });
+    await recordScan("started-first", [confirmed("STARTED-LATER", "Found by the Scan that started first")]);
+
+    expect((await rawFindings("started-first")).map((row) => row.origin)).toEqual(["new"]);
   });
 
   it("is saved once when the same Scan also reports it under its id", async () => {
@@ -281,7 +299,7 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     const [row] = await rawFindings("moved");
     const shown = (await listAs(acme)).find((finding) => finding.title === "Another file's problem");
 
-    expect([row.fingerprint, shown?.triage]).toEqual([await hmacOf(fingerprint), null]);
+    expect([row.fingerprint, shown?.triage, row.origin]).toEqual([await hmacOf(fingerprint), null, "new"]);
   });
 
   it("keeps an open one's fingerprint when it is now in another file", async () => {
@@ -311,7 +329,9 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     const second = await seedRepo(test, acme, "https://github.com/octocat/Second");
     await recordScan("second-repo", [confirmed(fingerprint, "From the first Repo")], { repo: second });
 
-    expect((await rawFindings("second-repo")).map((row) => row.fingerprint)).toEqual([await hmacOf(fingerprint)]);
+    expect((await rawFindings("second-repo")).map((row) => [row.fingerprint, row.origin])).toEqual([
+      [await hmacOf(fingerprint), "new"],
+    ]);
   });
 
   it("is not taken over from another Account's Repo", async () => {
