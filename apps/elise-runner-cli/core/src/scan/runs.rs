@@ -1,12 +1,13 @@
 use super::agent::{claude_command, last_result, start_when_free};
 use super::agent_runs::record_agent_run;
-use super::claude_failure::{failure_of, limit_message, outage_message, Failure};
+use super::claude_failure::{account_message, crashes_message, failure_of, limit_message, outage_message, Failure};
 use super::control::{Stop, STOPPED};
 use super::files::{append_to_log, tail};
 use super::job::Job;
 use super::kept_answers::{drop_answer, keep_answer, KeptAnswers};
 use super::limits::read_only_args;
 use super::phases::{Halt, Limit};
+use super::runner_phase::{MONEY, NOT_CHECKED};
 use super::spend::{cost_of, money, Spent};
 use super::tools::Tools;
 use crate::trace;
@@ -23,6 +24,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::time::{sleep_until, timeout, Instant};
 
 pub(super) const AT_ONCE: usize = 6;
+pub(super) const HELD_EXTENSION: &str = "held";
 const OUTAGES_IN_A_ROW: u32 = 3;
 const LEAST_USD: f64 = 0.5;
 const SHORT_CACHE_VARIABLE: &str = "FORCE_PROMPT_CACHING_5M";
@@ -60,6 +62,15 @@ pub(super) enum GaveUp {
     NoMoney,
 }
 
+impl GaveUp {
+    pub(super) fn gap(&self) -> &'static str {
+        match self {
+            GaveUp::NoMoney => MONEY,
+            GaveUp::Unusable(_) => NOT_CHECKED,
+        }
+    }
+}
+
 pub(super) enum Turn {
     Answered(Reply),
     GaveUp { key: String, why: GaveUp },
@@ -87,6 +98,7 @@ struct Finished {
     end: RunEnd,
     log: String,
     errors: String,
+    held_file: PathBuf,
 }
 
 type Running<'a> = Pin<Box<dyn Future<Output = Finished> + Send + 'a>>;
@@ -113,6 +125,7 @@ pub(super) struct AgentRuns<'a> {
     spare_shares: usize,
     held_until: Option<Instant>,
     ending: Option<String>,
+    suspected: Vec<(String, String)>,
 }
 
 impl<'a> AgentRuns<'a> {
@@ -131,6 +144,7 @@ impl<'a> AgentRuns<'a> {
             spare_shares: 1,
             held_until: None,
             ending: None,
+            suspected: Vec::new(),
         }
     }
 
@@ -164,7 +178,7 @@ impl<'a> AgentRuns<'a> {
             if let Some(turn) = self.ready.pop_front() {
                 return Ok(Some(turn));
             }
-            if self.ending.is_none() {
+            if !self.is_closing() {
                 self.start_waiting(spent)?;
             }
             if !self.ready.is_empty() {
@@ -174,6 +188,9 @@ impl<'a> AgentRuns<'a> {
             if self.running.is_empty() && pause.is_none() {
                 if let Some(why) = self.ending.take() {
                     return Err(Halt::Failed(why));
+                }
+                if let Some((_, said)) = self.suspected.last() {
+                    return Err(Halt::Failed(crashes_message(self.limits.phase, said)));
                 }
                 return if self.out_of_time { Err(self.time_limit()) } else { Ok(None) };
             }
@@ -188,8 +205,12 @@ impl<'a> AgentRuns<'a> {
         }
     }
 
+    fn is_closing(&self) -> bool {
+        self.ending.is_some() || !self.suspected.is_empty()
+    }
+
     fn pause(&self) -> Option<Instant> {
-        let wanted = self.ending.is_none() && !self.out_of_time && !self.waiting.is_empty();
+        let wanted = !self.is_closing() && !self.out_of_time && !self.waiting.is_empty();
         self.held_until.filter(|_| wanted).map(|until| until.min(self.deadline))
     }
 
@@ -237,7 +258,13 @@ impl<'a> AgentRuns<'a> {
                 return Ok(());
             }
             let startable = (AT_ONCE - self.running.len()).min(self.waiting.len());
-            let mut take = (free / (startable + self.spare_shares) as f64).max(LEAST_USD.min(free));
+            let share = if alone && self.waiting.len() == 1 {
+                let for_a_retry = if capped_at.is_some() { 0.0 } else { self.spare_shares as f64 * LEAST_USD };
+                free - for_a_retry
+            } else {
+                free / (startable + self.spare_shares) as f64
+            };
+            let mut take = share.max(LEAST_USD.min(free));
             if let Some(before) = capped_at {
                 take = take.max(free.min(2.0 * before));
             }
@@ -280,13 +307,20 @@ impl<'a> AgentRuns<'a> {
         self.reserved = money(self.reserved - finished.reserved).max(0.0);
         append_to_log(self.place.work, &finished.log);
         let result = last_result(&finished.log);
-        match result.as_ref().filter(|result| cost_of(result).is_some()) {
+        let held = match result.as_ref().filter(|result| cost_of(result).is_some()) {
             Some(result) => {
                 record_agent_run(self.place.work, self.limits.phase, result);
                 spent.add(result);
+                false
             }
-            None if matches!(finished.end, RunEnd::Exited { success: false, .. }) && !the_model_answered(&finished.log) => {}
-            None => spent.hold(finished.reserved),
+            None if matches!(finished.end, RunEnd::Exited { success: false, .. }) && !the_model_answered(&finished.log) => false,
+            None => {
+                spent.hold(finished.reserved);
+                true
+            }
+        };
+        if !held {
+            let _ = fs::remove_file(&finished.held_file);
         }
         result
     }
@@ -297,9 +331,19 @@ impl<'a> AgentRuns<'a> {
         }
     }
 
-    fn failed(&mut self, mut waiting: Waiting, failure: Failure) {
+    fn answered(&mut self, spent: &mut Spent) {
+        spent.crashed_out = false;
+        for (key, said) in self.suspected.drain(..) {
+            self.ready.push_back(Turn::GaveUp { key, why: GaveUp::Unusable(said) });
+        }
+    }
+
+    fn failed(&mut self, mut waiting: Waiting, failure: Failure, spent: &mut Spent) {
         let phase = self.limits.phase;
         match failure {
+            Failure::Account(said) => {
+                self.ending.get_or_insert_with(|| account_message(phase, &said));
+            }
             Failure::UsageLimit { said, resets_at } => {
                 self.ending.get_or_insert_with(|| limit_message(phase, &said, resets_at.as_deref()));
             }
@@ -315,7 +359,11 @@ impl<'a> AgentRuns<'a> {
             Failure::Crash(said) => {
                 waiting.outages = 0;
                 if waiting.crashed.is_some() {
-                    self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::Unusable(said) });
+                    if std::mem::replace(&mut spent.crashed_out, true) {
+                        self.suspected.push((waiting.ask.key, said));
+                    } else {
+                        self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::Unusable(said) });
+                    }
                 } else {
                     waiting.crashed = Some(said);
                     self.waiting.push_front(waiting);
@@ -326,7 +374,7 @@ impl<'a> AgentRuns<'a> {
 
     fn finished(&mut self, finished: Finished, spent: &mut Spent) -> Result<Option<Turn>, Halt> {
         let result = self.account(&finished, spent);
-        let Finished { mut waiting, reserved, end, log, errors } = finished;
+        let Finished { mut waiting, reserved, end, log, errors, held_file: _ } = finished;
         let phase = self.limits.phase;
         match end {
             RunEnd::Stopped => Ok(None),
@@ -343,7 +391,13 @@ impl<'a> AgentRuns<'a> {
             }
             RunEnd::Exited { success, code } => {
                 let ended = result.as_ref().and_then(|result| result["subtype"].as_str()).unwrap_or_default();
-                if ended == "error_max_budget_usd" {
+                let capped = ended == "error_max_budget_usd";
+                let no_answer = NO_ANSWER_ENDS.contains(&ended);
+                let failed = !capped && !no_answer && (!success || result.as_ref().is_some_and(|result| result["is_error"] == true));
+                if !failed {
+                    self.answered(spent);
+                }
+                if capped {
                     if waiting.capped_at.is_some() {
                         self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
                     } else {
@@ -352,13 +406,13 @@ impl<'a> AgentRuns<'a> {
                     }
                     return Ok(None);
                 }
-                if NO_ANSWER_ENDS.contains(&ended) {
+                if no_answer {
                     waiting.outages = 0;
                     self.refuse_waiting(waiting, "the run ended without an answer in the asked shape".to_string());
                     return Ok(None);
                 }
-                if !success || result.as_ref().is_some_and(|result| result["is_error"] == true) {
-                    self.failed(waiting, failure_of(code, result.as_ref(), &log, &errors));
+                if failed {
+                    self.failed(waiting, failure_of(code, result.as_ref(), &log, &errors), spent);
                     return Ok(None);
                 }
                 waiting.outages = 0;
@@ -412,14 +466,19 @@ fn prompt_of(waiting: &Waiting) -> String {
 async fn run_once(place: Place<'_>, waiting: Waiting, name: String, reserved: f64, limit: Duration, phase_was_over: bool) -> Finished {
     let log_path = place.work.join(format!("{name}.log"));
     let err_path = place.work.join(format!("{name}.err"));
-    let end = match spawn_and_wait(place, &waiting, &log_path, &err_path, reserved, limit).await {
+    let held_file = place.work.join(format!("{name}.{HELD_EXTENSION}"));
+    let ran = match fs::write(&held_file, reserved.to_string()) {
+        Ok(()) => spawn_and_wait(place, &waiting, &log_path, &err_path, reserved, limit).await,
+        Err(e) => Err(format!("Could not save the money held for an Agent run: {e}")),
+    };
+    let end = match ran {
         Ok(Waited::Exited { success, code }) => RunEnd::Exited { success, code },
         Ok(Waited::TimedOut) => RunEnd::TimedOut { phase_was_over },
         Ok(Waited::Stopped) => RunEnd::Stopped,
         Err(why) => RunEnd::Broken(why),
     };
     let read = |path: &PathBuf| fs::read_to_string(path).unwrap_or_default();
-    Finished { waiting, reserved, end, log: read(&log_path), errors: read(&err_path) }
+    Finished { waiting, reserved, end, log: read(&log_path), errors: read(&err_path), held_file }
 }
 
 enum Waited {

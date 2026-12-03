@@ -203,6 +203,15 @@ fn hunting_leaves_thirty_percent_of_the_pool_for_the_check() {
 }
 
 #[test]
+fn a_hunter_that_is_alone_may_spend_the_hunt_money_but_for_the_least_a_retry_needs() {
+    let mut scan = staged(&[two_areas(0.0), hunter(&[], covered(&["u1", "u2"]))]);
+
+    scan.run();
+
+    assert_eq!(scan.hunters()[0].value_of("--max-budget-usd"), Some("7.9"), "of the $8.40 hunting may use");
+}
+
+#[test]
 fn a_hunt_with_only_the_kept_money_left_starts_no_hunter_and_says_the_money_ran_out() {
     let mut scan = staged(&[two_areas(9.0)]);
 

@@ -124,6 +124,20 @@ fn a_failing_check_prints_its_fix_the_others_still_run_and_the_exit_is_1() {
 }
 
 #[test]
+fn a_claude_code_too_old_for_a_scan_fails_the_claude_check() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    let stubs = runner.stub_tools(&["claude", "node"]);
+    stubs.claude_version("2.0.14");
+
+    let output = runner.run(&["doctor", "github.com"], "");
+
+    assert_eq!(output.code, 1, "{}{}", output.stdout, output.stderr);
+    let failed = output.stdout.lines().find(|line| line.starts_with("FAIL")).unwrap_or_default();
+    assert!(failed.contains("claude") && failed.contains("2.0.14") && failed.contains("claude update"), "{}", output.stdout);
+}
+
+#[test]
 fn a_saved_login_a_host_rejects_is_named_as_rejected() {
     let engine = Engine::start();
     let mut runner = paired(&engine);

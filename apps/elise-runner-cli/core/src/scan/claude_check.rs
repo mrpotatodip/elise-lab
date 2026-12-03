@@ -16,7 +16,7 @@ const ASK_TIMEOUT: Duration = Duration::from_secs(30);
 const UPDATE: &str =
     "Update it by running `claude update` (an npm install: `npm install -g @anthropic-ai/claude-code@latest`), then start the Scan again.";
 
-pub(super) async fn check_claude(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
+pub async fn check_claude(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
     let said = ask(tools, "--version", stop).await?;
     let found = said.split_whitespace().next().unwrap_or_default();
     let oldest = OLDEST_CLAUDE_THAT_HOLDS_THE_TOOL_LIST.map(|part| part.to_string()).join(".");

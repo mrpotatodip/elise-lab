@@ -98,6 +98,7 @@ pub(super) struct Spent {
     pub(super) repaired: bool,
     pub(super) before: f64,
     held: f64,
+    pub(super) crashed_out: bool,
 }
 
 impl Spent {

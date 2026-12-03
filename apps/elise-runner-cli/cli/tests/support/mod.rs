@@ -28,6 +28,7 @@ pub struct State {
     archive_downloads: Vec<String>,
     results: Vec<(String, String)>,
     remove_after_result: bool,
+    spend_only: bool,
     findings: Vec<(String, String)>,
     findings_answer: Option<u16>,
     findings_failures: usize,
@@ -384,6 +385,10 @@ impl Engine {
     pub fn wait_for_a_job_check(&self) {
         let asked = until(|| !self.state.lock().unwrap().job_checks.is_empty());
         assert!(asked, "the Runner never asked for the job state");
+    }
+
+    pub fn keep_only_spend(&self) {
+        self.state.lock().unwrap().spend_only = true;
     }
 
     pub fn remove_runners_after_the_next_result(&self) {
@@ -760,6 +765,9 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             state.results.push((scan_id, request.body.clone()));
             if state.remove_after_result {
                 state.live.clear();
+            }
+            if state.spend_only {
+                return (200, r#"{"data":{"accepted":true,"spendOnly":true},"error":null}"#.to_string());
             }
             (200, r#"{"data":{"ok":true},"error":null}"#.to_string())
         }

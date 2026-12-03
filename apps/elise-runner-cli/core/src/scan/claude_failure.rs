@@ -16,8 +16,21 @@ const OUTAGE_WORDS: [&str; 7] = [
     "request timed out",
 ];
 
+const ACCOUNT_ERRORS: [&str; 3] = ["authentication_failed", "oauth_org_not_allowed", "billing_error"];
+const ACCOUNT_WORDS: [&str; 8] = [
+    "please run /login",
+    "not logged in",
+    "invalid api key",
+    "authentication_error",
+    "oauth token has expired",
+    "oauth token revoked",
+    "credit balance is too low",
+    "organization has been disabled",
+];
+
 #[derive(Debug, PartialEq)]
 pub(super) enum Failure {
+    Account(String),
     Outage(String),
     UsageLimit { said: String, resets_at: Option<String> },
     Crash(String),
@@ -39,6 +52,10 @@ pub(super) fn failure_of(code: i32, result: Option<&Value>, log: &str, errors: &
     if kind == "usage_limit_reached" || names_a_limit(&text) || refused.is_some() {
         let resets_at = refused.flatten().map(|seconds| iso_of(Duration::from_secs(seconds)));
         return Failure::UsageLimit { said, resets_at };
+    }
+    let refused_status = status.or_else(|| status_named(&text)).is_some_and(|status| matches!(status, 401..=403));
+    if refused_status || ACCOUNT_ERRORS.contains(&kind) || ACCOUNT_WORDS.iter().any(|words| text.contains(words)) {
+        return Failure::Account(said);
     }
     let outage = match status {
         Some(status) => is_outage_status(status),
@@ -71,8 +88,11 @@ fn names_an_outage(text: &str) -> bool {
     if text.contains("certificate") {
         return false;
     }
-    let status = text.split("api error: ").nth(1).and_then(|rest| rest.get(..3)).and_then(|digits| digits.parse().ok());
-    status.is_some_and(is_outage_status) || OUTAGE_WORDS.iter().any(|words| text.contains(words))
+    status_named(text).is_some_and(is_outage_status) || OUTAGE_WORDS.iter().any(|words| text.contains(words))
+}
+
+fn status_named(text: &str) -> Option<u64> {
+    text.split("api error: ").nth(1).and_then(|rest| rest.get(..3)).and_then(|digits| digits.parse().ok())
 }
 
 pub(super) fn limit_message(phase: &str, said: &str, resets_at: Option<&str>) -> String {
@@ -81,6 +101,14 @@ pub(super) fn limit_message(phase: &str, said: &str, resets_at: Option<&str>) ->
         None => String::new(),
     };
     format!("Claude usage limit reached during the {phase} phase, so no more runs were started. {said}.{reset} Resume this Scan after the limit resets: finished work is kept.")
+}
+
+pub(super) fn account_message(phase: &str, said: &str) -> String {
+    format!("Claude refused this computer's login or account during the {phase} phase, so no more runs were started. {said}. Sign in again with `claude auth login`, or fix the account. Resume this Scan after that: finished work is kept.")
+}
+
+pub(super) fn crashes_message(phase: &str, said: &str) -> String {
+    format!("Claude Code kept crashing during the {phase} phase, in more than one job with no answer between, so the Scan stopped. The last: {said}. Resume this Scan to continue: finished work is kept.")
 }
 
 pub(super) fn outage_message(phase: &str, times: u32, said: &str) -> String {
@@ -103,6 +131,7 @@ mod tests {
 
     fn kind(result: Option<Value>, log: &str, errors: &str) -> &'static str {
         match failure_of(1, result.as_ref(), log, errors) {
+            Failure::Account(_) => "account",
             Failure::Outage(_) => "outage",
             Failure::UsageLimit { .. } => "limit",
             Failure::Crash(_) => "crash",
@@ -121,7 +150,10 @@ mod tests {
             ("outage", json!({"result": "API Error: 500 Internal server error"})),
             ("outage", json!({"api_error": "connection_failed", "result": "No route"})),
             ("outage", json!({"result": "Request timed out"})),
-            ("crash", json!({"result": "Invalid API key · Please run /login", "api_error_status": 401})),
+            ("account", json!({"result": "Invalid API key · Please run /login", "api_error_status": 401})),
+            ("account", json!({"result": "Credit balance is too low", "api_error_status": 400})),
+            ("account", json!({"api_error": "authentication_failed", "result": "No"})),
+            ("account", json!({"result": "API Error: 403 Forbidden"})),
             ("crash", json!({"result": "Unable to connect to API: SSL certificate has expired"})),
             ("crash", json!({"result": "API Error: 400 the request is invalid"})),
         ];

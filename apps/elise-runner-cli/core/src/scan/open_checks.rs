@@ -32,6 +32,7 @@ fn answer_of_verdict(record: &Value) -> &'static str {
 pub(super) struct OpenProblems {
     listed: Vec<(String, Value)>,
     looked: BTreeMap<String, &'static str>,
+    pub(super) unanswered: BTreeMap<String, &'static str>,
 }
 
 impl OpenProblems {
@@ -45,7 +46,7 @@ impl OpenProblems {
                 listed.push((fingerprint, problem));
             }
         }
-        OpenProblems { listed, looked: BTreeMap::new() }
+        OpenProblems { listed, ..OpenProblems::default() }
     }
 
     pub(super) fn get(&self, fingerprint: &str) -> Option<&Value> {
@@ -116,7 +117,15 @@ pub(super) async fn look_again(
         runs.ask(Ask { key, job, prompt, schema: LOOK_ANSWER });
     }
     while let Some(turn) = runs.next(spent).await? {
-        let Turn::Answered(reply) = turn else { continue };
+        let reply = match turn {
+            Turn::Answered(reply) => reply,
+            Turn::GaveUp { key, why } => {
+                if let Some(fingerprint) = asked.get(&key) {
+                    open.unanswered.insert(fingerprint.clone(), why.gap());
+                }
+                continue;
+            }
+        };
         let Some(fingerprint) = asked.get(reply.key()) else { continue };
         let answer = ANSWERS.into_iter().find(|known| reply.answer["answer"] == *known);
         match answer.filter(|_| reply.answer["fingerprint"] == fingerprint.as_str()) {

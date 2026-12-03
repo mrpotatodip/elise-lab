@@ -34,6 +34,20 @@ fn a_failed_scan_is_saved_in_the_private_folder_and_not_in_the_temp_folder() {
     assert!(env.lines().any(|line| line == "CLAUDE_CODE_DISABLE_CLAUDE_MDS=1"), "{env}");
 }
 
+#[test]
+fn a_report_elise_kept_only_the_spend_of_leaves_the_work_folder() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    runner.stub_tools(&["claude", "node"]);
+    engine.keep_only_spend();
+    engine.queue_job(job("scan_41", PLAIN));
+
+    let output = runner.run(&["run", "--once"], "");
+
+    assert!(runner.work_root().join("eliselab-runner-scan_41").is_dir(), "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains("only what it spent"), "{}{}", output.stdout, output.stderr);
+}
+
 #[cfg(unix)]
 mod on_unix {
     use super::*;

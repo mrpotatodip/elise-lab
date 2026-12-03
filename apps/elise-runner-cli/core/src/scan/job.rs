@@ -277,16 +277,17 @@ async fn run_traced_job(
     let ok = report.state == "succeeded";
     let message = report.error.clone().unwrap_or_default();
     let sent = send_report(token, &job.scan_id, &report).await;
-    on_event(Event::ResultSent { sent });
-    let kept = tidy(&work, &report, sent);
+    on_event(Event::ResultSent { sent: sent != Sent::No });
+    let kept = tidy(&work, &report, sent == Sent::Whole);
 
     on_event(Event::Ended {
-        ok: ok && sent,
+        ok: ok && sent == Sent::Whole,
         repo: label,
         message: match (ok, sent) {
-            (_, false) => "The result could not be sent to Elise.".to_string(),
-            (true, true) => "The report was sent to Elise.".to_string(),
-            (false, true) => message,
+            (_, Sent::No) => "The result could not be sent to Elise.".to_string(),
+            (_, Sent::SpendOnly) => "Elise had already ended this Scan, so only what it spent was kept there.".to_string(),
+            (true, Sent::Whole) => "The report was sent to Elise.".to_string(),
+            (false, Sent::Whole) => message,
         },
         kept,
     });
@@ -332,19 +333,37 @@ pub(super) fn tidy(work: &Path, report: &Report, sent: bool) -> Option<PathBuf> 
     work.is_dir().then(|| work.to_path_buf())
 }
 
-async fn send_report(token: &str, scan_id: &str, report: &Report) -> bool {
+#[derive(Clone, Copy, PartialEq)]
+enum Sent {
+    No,
+    Whole,
+    SpendOnly,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Reported {
+    #[serde(default)]
+    spend_only: bool,
+}
+
+async fn send_report(token: &str, scan_id: &str, report: &Report) -> Sent {
     for attempt in 1..=REPORT_TRIES {
         let answer =
             client().post(format!("{}/runners/jobs/{}/result", engine_url(), scan_id)).bearer_auth(token).json(report).send().await;
         if let Ok(response) = answer {
             // 404 means the scan ended before this report (it timed out): sending again cannot help.
-            if response.status().is_success() || response.status() == StatusCode::NOT_FOUND {
-                return response.status().is_success();
+            if response.status() == StatusCode::NOT_FOUND {
+                return Sent::No;
+            }
+            if response.status().is_success() {
+                let said = response.json::<Envelope<Reported>>().await;
+                return if said.is_ok_and(|said| said.data.spend_only) { Sent::SpendOnly } else { Sent::Whole };
             }
         }
         if attempt < REPORT_TRIES {
             sleep(POLL_EVERY).await;
         }
     }
-    false
+    Sent::No
 }

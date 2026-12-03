@@ -447,6 +447,14 @@ impl Records {
         if !unvalidated.is_empty() && !self.money_ran_out() {
             parts.push(format!("Candidates that were not validated:\n\n{}", capped(unvalidated, UNITS_MAX, "coverage-ledger.json")));
         }
+        let unlooked: Vec<String> =
+            list(&self.metadata["unchecked_open_problems"]).iter().map(|print| format!("- open problem {}", code(text(print)))).collect();
+        if !unlooked.is_empty() {
+            parts.push(format!(
+                "Open problems of earlier audits that were not checked. Do not read them as fixed:\n\n{}",
+                capped(unlooked, UNITS_MAX, "run-metadata.json")
+            ));
+        }
         parts.push(self.critic());
         let missed: Vec<String> = self
             .units

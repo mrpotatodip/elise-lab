@@ -266,7 +266,7 @@ pub async fn status(store: &Store, json: bool) -> Exit {
     }
     json::say(json, &connection.line);
     json::say(json, &access_line);
-    let kept: Vec<_> = scan::kept_folders().into_iter().filter(|folder| !folder.in_use).collect();
+    let kept: Vec<_> = work::kept().into_iter().filter(|folder| !folder.in_use).collect();
     if !kept.is_empty() {
         let heading = format!(
             "Kept work folders (a failed or stopped Scan leaves one for {} days; `elise work remove <scan-id>` deletes it sooner):",
@@ -308,7 +308,7 @@ pub async fn status(store: &Store, json: bool) -> Exit {
 }
 
 pub fn resume(scan_id: &str, json: bool) -> Exit {
-    match scan::check_kept(scan_id) {
+    match scan::check_kept(scan_id, &Settings::load(&settings_file())) {
         Ok(done) => {
             let held =
                 if done.is_empty() { "no finished Phase yet".to_string() } else { format!("the finished Phases {}", done.join(", ")) };
@@ -423,14 +423,16 @@ async fn git_installed() -> Result<String, String> {
     }
 }
 
-async fn claude_signed_in() -> Result<String, String> {
+async fn claude_ready(new_flow: bool) -> Result<String, String> {
     let Some(claude) = crate::tools::find_claude() else {
         return Err("`claude` (Claude Code) was not found on this computer. Install Claude Code, then run `claude auth login` as the user the Runner runs as.".to_string());
     };
-    match tool_output(&claude, &["auth", "status"]).await {
-        Some(output) if output.status.success() => Ok(format!("signed in ({})", claude.display())),
-        _ => Err("`claude` is not signed in. Run `claude auth login` as the user the Runner runs as.".to_string()),
+    if !tool_output(&claude, &["auth", "status"]).await.is_some_and(|output| output.status.success()) {
+        return Err("`claude` is not signed in. Run `claude auth login` as the user the Runner runs as.".to_string());
     }
+    let shown = format!("signed in ({})", claude.display());
+    let tools = scan::Tools { claude: Some(claude), node: None, skills: Default::default() };
+    scan::check_claude(&tools, new_flow, &Stop::never()).await.map(|()| shown)
 }
 
 async fn runner_paired(store: &Store) -> Result<String, String> {
@@ -482,7 +484,8 @@ pub async fn doctor(store: &Store, named: &[String], json: bool) -> Exit {
         use elise_runner_core::find;
         checks.report("git for windows", find::git_for_windows_verdict(git_found, &find::WinEnv::from_process(), &|p| p.is_file()));
     }
-    checks.report("claude", claude_signed_in().await);
+    let settings = Settings::load(&settings_file());
+    checks.report("claude", claude_ready(settings.new_scan_flow).await);
     #[cfg(windows)]
     checks.report(
         "node",
@@ -492,7 +495,6 @@ pub async fn doctor(store: &Store, named: &[String], json: bool) -> Exit {
     );
     checks.report("paired", runner_paired(store).await);
 
-    let settings = Settings::load(&settings_file());
     if let Some(problem) = &settings.problem {
         checks.report("settings", Err(format!("the Runner's settings file was not used: {problem}.")));
     }

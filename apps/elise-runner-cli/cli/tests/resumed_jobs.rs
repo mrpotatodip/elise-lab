@@ -210,9 +210,44 @@ fn a_resume_runs_only_the_checker_that_gave_no_answer_and_counts_what_was_spent(
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.started(), ["check fp-2"]);
-    assert_eq!(scan.new_runs()[0].value_of("--max-budget-usd"), Some("3"), "of $12, $6 was spent and half of the rest is held back");
+    assert_eq!(scan.new_runs()[0].value_of("--max-budget-usd"), Some("5.5"), "of $12, $6 was spent and $0.50 is held back for a retry");
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected"), ("fp-2", "rejected")]));
     assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
+}
+
+#[test]
+fn a_login_claude_refuses_ends_the_scan_at_once_and_resume_keeps_the_finished_work() {
+    let mut scan = paired("standard");
+    let mut signed_out = rejected("fp-2");
+    signed_out["fails"] = json!({"api_error_status": 401, "result": "Invalid API key · Please run /login"});
+
+    let first = scan.run(&[recon(0.0), two_candidates(0.0), clean_critic(), rejected("fp-1"), signed_out]);
+
+    assert_eq!(first["state"], "failed", "{first}");
+    let error = first["error"].as_str().unwrap();
+    assert!(error.contains("Please run /login") && error.contains("claude auth login") && error.contains("Resume"), "{error}");
+    assert_eq!(scan.started().iter().filter(|run| *run == "check fp-2").count(), 1, "no retry: {:?}", scan.started());
+
+    let result = scan.run(&[rejected("fp-2")]);
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.started(), ["check fp-2"]);
+}
+
+#[test]
+#[cfg(unix)]
+fn money_held_for_a_run_that_never_reported_is_still_held_after_a_resume() {
+    let mut scan = paired("standard");
+    scan.killed_while_waiting(
+        &[recon(0.0), two_candidates(5.0), clean_critic(), costing(rejected("fp-1"), 1.0), waits(rejected("fp-2"))],
+        &["checker-1"],
+    );
+
+    let result = scan.run(&[rejected("fp-2")]);
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let budget: f64 = scan.new_runs()[0].value_of("--max-budget-usd").unwrap().parse().unwrap();
+    assert!(budget < 3.7, "of $12, $6 was spent and over $2 is held for the killed run: {budget}");
 }
 
 #[test]
@@ -404,6 +439,10 @@ fn a_saved_scan_of_the_new_flow_is_not_resumed_while_that_flow_is_off() {
     let error = refused["error"].as_str().unwrap();
     assert!(error.contains("newScanFlow") && error.ends_with("Start a new Scan instead."), "{error}");
     assert!(scan.new_runs().is_empty());
+    let asked = scan.runner.run(&["resume", "scan_r1"], "");
+    let listed = scan.runner.run(&["status", "--json"], "");
+    assert!(asked.code == 1 && asked.stderr.contains("newScanFlow"), "{}{}", asked.stdout, asked.stderr);
+    assert!(!listed.stdout.contains(r#""resumable":true"#), "{}", listed.stdout);
 
     std::fs::write(scan.runner.home.join("settings.json"), NEW_FLOW).unwrap();
     let result = scan.run(&[rejected("fp-2")]);

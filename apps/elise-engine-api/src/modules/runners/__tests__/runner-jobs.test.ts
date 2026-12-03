@@ -486,8 +486,9 @@ describe("reporting a job", () => {
       await runnerSandbox(test.http, paramsFor(scanId), runnerId, () => NOW).destroy();
       const before = await scanRow(scanId);
 
-      await report(scanId, { state: "succeeded", usage: USAGE, files: FILES, checkout: null });
+      const answer = await report(scanId, { state: "succeeded", usage: USAGE, files: FILES, checkout: null });
 
+      expect(answer).toEqual({ accepted: true, spendOnly: true });
       expect(await scanRow(scanId)).toEqual({
         ...before,
         inputTokens: 30,

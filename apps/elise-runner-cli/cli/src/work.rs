@@ -1,6 +1,8 @@
 use crate::commands::{confirm, fail};
 use crate::json;
+use crate::store::settings_file;
 use crate::Exit;
+use elise_runner_core::providers::Settings;
 use elise_runner_core::scan::{self, KeptFolder, NotRemoved, KEPT_DAYS};
 use serde_json::{json, Value};
 
@@ -15,8 +17,12 @@ pub fn state(folder: &KeptFolder) -> String {
     }
 }
 
+pub fn kept() -> Vec<KeptFolder> {
+    scan::kept_folders(&Settings::load(&settings_file()))
+}
+
 pub fn list(json: bool) -> Exit {
-    let folders = scan::kept_folders();
+    let folders = kept();
     if folders.is_empty() {
         json::say(json, "No saved work on this computer.");
     }
@@ -70,7 +76,7 @@ pub fn remove(scan_id: Option<&str>, yes: bool, interactive: bool, json: bool) -
         let message = "`work remove` asks before it deletes saved work, and no question can be asked here. Add `--yes` to delete it.";
         return fail(json, Exit::Usage, "needs_yes", message, "elise work remove --yes");
     }
-    let folders = scan::kept_folders();
+    let folders = kept();
     let chosen = match scan_id {
         None => folders,
         Some(wanted) => match named(folders, wanted) {

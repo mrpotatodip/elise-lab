@@ -252,6 +252,9 @@ fn an_open_problem_is_checked_once_whether_or_not_a_hunter_found_it_again() {
         pairs(&[("fp-1", "still_there"), ("fp-2", "gone"), ("fp-old", "still_there"), ("fp-fixed", "gone"), ("fp-lost", "not_reached")])
     );
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "rejected")]), "a short check adds no finding");
+    let details = json_file(&result, "run-metadata.json");
+    assert_eq!((details["run_status"].as_str(), details["incomplete_reason"].as_str()), (Some("incomplete"), Some("area_not_checked")));
+    assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("open problem `fp-lost`"), "{result}");
 }
 
 #[test]
@@ -423,6 +426,26 @@ fn a_final_checker_that_changes_the_claim_is_checked_by_another() {
     assert_eq!(scan.checker_runs().len(), 3);
     assert_eq!(verdicts(&result), [("fp-1".into(), "rejected".into())]);
     assert_eq!(unit(&result, UPLOAD)["status"], "covered");
+}
+
+#[test]
+fn a_second_material_replacement_goes_to_another_fresh_verifier() {
+    let replace = |by: &str, record: Value| json!({"when": [about("fp-1"), "verify this final record", by], "answer": {"decision": "replace", "reason": "differs", "record": record}});
+    let agreed = json!({"when": [about("fp-1"), "verify this final record", "tie-checker-2"], "answer": {"decision": "verified", "fingerprint": "fp-1"}});
+    let rules = [
+        agreed,
+        replace("tie-checker-1", confirmed("fp-1", 1)),
+        replace("final-checker-1", rejected("fp-1")),
+        checked("fp-1", confirmed("fp-1", 1)),
+    ];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &rules);
+
+    let result = scan.run("deep");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 4);
+    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
+    assert_eq!(json_file(&result, "run-metadata.json")["final_verifiers"], json!([{"fingerprint": "fp-1", "agent_id": "tie-checker-2"}]));
 }
 
 #[test]

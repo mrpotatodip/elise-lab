@@ -44,6 +44,7 @@ mod spend;
 mod tests;
 mod tools;
 
+pub use claude_check::check_claude;
 pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 pub use job::{claim, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;

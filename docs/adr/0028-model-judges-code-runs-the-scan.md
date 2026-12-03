@@ -22,7 +22,9 @@ A Runner Scan used one Agent to manage others in `hunt` and `check`, and another
 
 The Runner sends it in one optional result field, `usage`: a list of Phases, each with its Agent runs. A Phase with many runs sends many entries, so a new flow needs no new field. The engine sums them for each Phase and reads the log only when the field is absent. A Scan stopped from Elise sends the field alone, and the engine writes only the spend columns (ADR 0021). A run that was killed before it printed a result reports no cost.
 
-**Deploy order: the engine first, then the Runner release.** The field is optional (`docs/standards/contracts.md` section 5). An older engine drops it from a result and refuses the report of a stopped Scan, so that spend would be lost. No database migration.
+When the engine keeps only the spend of a report, because the Scan had been stopped, it answers `spendOnly: true`. The Runner then keeps the work folder, since nothing else of that report was saved.
+
+**Deploy order: the engine first, then the Runner release.** `usage` and `spendOnly` are optional (`docs/standards/contracts.md` section 5), and an older Runner ignores `spendOnly`. An older engine drops `usage` from a result and refuses the report of a stopped Scan, so that spend would be lost. No database migration.
 
 ## Considered options
 

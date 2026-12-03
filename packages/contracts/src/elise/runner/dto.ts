@@ -222,6 +222,7 @@ export const RunnerJobParamSchema = z.object({
 
 export const RunnerJobReportedSchema = z.object({
   accepted: z.literal(true),
+  spendOnly: z.literal(true).optional(),
 });
 
 export const RunnerJobStateSchema = z.object({
@@ -335,6 +336,7 @@ export type HandoverFile = z.infer<typeof HandoverFileSchema>;
 export type RunnerClaimBody = z.infer<typeof RunnerClaimBodySchema>;
 export type RunnerJobState = z.infer<typeof RunnerJobStateSchema>;
 export type RunnerJobResultBody = z.infer<typeof RunnerJobResultBodySchema>;
+export type RunnerJobReported = z.infer<typeof RunnerJobReportedSchema>;
 export type StartRunnerLoginBody = z.infer<typeof StartRunnerLoginBodySchema>;
 export type StartedRunnerLogin = z.infer<typeof StartedRunnerLoginSchema>;
 export type ApproveRunnerLoginBody = z.infer<typeof ApproveRunnerLoginBodySchema>;

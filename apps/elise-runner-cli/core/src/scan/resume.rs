@@ -6,9 +6,11 @@ use super::control::{OnEvent, Stop};
 use super::files::{copy_out, read_trimmed, Report};
 use super::job::{Job, Source};
 use super::phases::{phase_minute, Halt, PHASES, VALIDATED_AFTER};
+use super::runs::HELD_EXTENSION;
 use super::saved::{folder_name, is_real_folder, move_folder, only_for_the_person, safe_id, FolderLock, Moved, Places};
 use super::spend::{cost_of, money};
 use super::tools::Tools;
+use crate::providers::Settings;
 use serde::Deserialize;
 use serde::Serialize;
 use std::fs;
@@ -147,14 +149,22 @@ fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, F
     Ok((resume, kept, lock))
 }
 
-pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
+pub fn check_kept(scan_id: &str, settings: &Settings) -> Result<Vec<String>, String> {
     if !safe_id(scan_id) {
         return Err(refused("that is not a Scan id."));
     }
     let Some(folder) = Places::of_this_computer().find(scan_id) else {
         return Err(refused(NO_CHECKPOINT));
     };
-    check_folder(scan_id, &folder).map(|resume| resume.done)
+    resumable_phases(scan_id, &folder, settings)
+}
+
+pub(super) fn resumable_phases(scan_id: &str, folder: &Path, settings: &Settings) -> Result<Vec<String>, String> {
+    let resume = check_folder(scan_id, folder)?;
+    if resume.new_flow && !settings.new_scan_flow {
+        return Err(refused(NEW_FLOW_IS_OFF));
+    }
+    Ok(resume.done)
 }
 
 pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String> {
@@ -188,14 +198,20 @@ fn logged_spend(work: &Path) -> f64 {
     let Ok(entries) = fs::read_dir(work) else {
         return 0.0;
     };
+    let reported = |log: &Path| cost_of(&last_result(&fs::read_to_string(log).ok()?)?);
     let cost: f64 = entries
         .flatten()
-        .filter(|entry| {
-            let name = entry.file_name().to_string_lossy().to_string();
-            name.ends_with(".log") && name.contains("agent-")
+        .filter(|entry| entry.file_name().to_string_lossy().contains("agent-"))
+        .filter_map(|entry| {
+            let path = entry.path();
+            match path.extension()?.to_str()? {
+                "log" => reported(&path),
+                HELD_EXTENSION if reported(&path.with_extension("log")).is_none() => {
+                    fs::read_to_string(&path).ok()?.parse().ok().filter(|usd: &f64| usd.is_finite() && *usd > 0.0)
+                }
+                _ => None,
+            }
         })
-        .filter_map(|entry| last_result(&fs::read_to_string(entry.path()).ok()?))
-        .filter_map(|result| cost_of(&result))
         .sum();
     money(cost)
 }
@@ -204,7 +220,7 @@ fn set_earlier_logs_aside(work: &Path, earlier: &str) -> Result<(), String> {
     let entries = fs::read_dir(work).map_err(|e| format!("Could not read the work folder: {e}"))?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        let is_log = name.starts_with("agent") && (name.ends_with(".log") || name.ends_with(".err"));
+        let is_log = name.starts_with("agent") && [".log", ".err", ".held"].iter().any(|end| name.ends_with(end));
         if is_log || name == AGENT_RUNS_FILE {
             fs::rename(entry.path(), work.join(format!("{EARLIER}{earlier}-{name}")))
                 .map_err(|e| format!("Could not set the earlier Scan's log {name} aside: {e}"))?;

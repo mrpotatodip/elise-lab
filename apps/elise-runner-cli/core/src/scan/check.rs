@@ -294,7 +294,12 @@ impl Findings {
             verifiers.extend(self.final_verifiers.iter().cloned());
             metadata.insert("final_verifiers".to_string(), verifiers.into());
         }
-        note_gaps(&mut metadata, &self.gaps, finished);
+        let mut gaps = self.gaps.clone();
+        gaps.extend(self.open.unanswered.values().copied());
+        note_gaps(&mut metadata, &gaps, finished);
+        if !self.open.unanswered.is_empty() {
+            metadata.insert("unchecked_open_problems".to_string(), json!(self.open.unanswered.keys().collect::<Vec<_>>()));
+        }
         let unnamed: Vec<&String> = loose.iter().filter(|fingerprint| !self.records.contains_key(*fingerprint)).collect();
         if !unnamed.is_empty() {
             metadata.insert("unchecked_candidates".to_string(), json!(unnamed));
@@ -442,6 +447,17 @@ async fn run_checkers(
                         }
                         tell(phase.on_event, &replacement);
                         found.decide(work, replacement)?;
+                    }
+                    (Stage::Tie { replacement }, Read::Replaced(record)) => {
+                        if changes_the_claim(&replacement, &record) {
+                            ask(runs, &mut asked, ids, &fingerprint, Stage::Tie { replacement: record }, None);
+                        } else {
+                            if is_final(&record) {
+                                found.final_verifiers.push(verified(&agent_id));
+                            }
+                            tell(phase.on_event, &record);
+                            found.decide(work, record)?;
+                        }
                     }
                     _ => found.dispute(work, &fingerprint, NO_INDEPENDENCE)?,
                 }

@@ -118,6 +118,19 @@ fn a_recon_run_that_crashes_twice_fails_the_scan_with_what_claude_said() {
 }
 
 #[test]
+fn runs_that_keep_crashing_with_no_answer_between_end_the_scan_as_resumable() {
+    let critic = crashes(json!({ "when": [support::CRITIC] }));
+    let mut scan = staged(&[recon(), crashes(hunter(covered(1, 2))), critic]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "failed", "{result}");
+    let error = result["error"].as_str().unwrap();
+    assert!(error.contains("kept crashing") && error.contains("boom") && error.contains("Resume"), "{error}");
+    assert!(scan.stubs.work_folder("scan_out").is_dir(), "the work is kept");
+}
+
+#[test]
 fn a_hunter_that_crashes_twice_defers_its_areas_and_keeps_the_other_results() {
     let entries: Vec<Value> = (100..120).map(|n| recon_entry(&format!("src/api.ts#GET /r{n}"), "src/api.ts", "Access control")).collect();
     let one = json!({ "when": [HUNTER, "\"coverage_id\":\"u1\","], "answer": covered(1, 10) });

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import {
   RUNNER_JOB_SOURCE_VALUES,
   type RunnerJob,
+  type RunnerJobReported,
   type RunnerJobResultBody,
   type RunnerJobState,
 } from "@repo/contracts/elise";
@@ -207,7 +208,7 @@ export const reportJobSvc = (
   scanId: string,
   body: RunnerJobResultBody,
   masterKey?: string,
-): Effect.Effect<{ accepted: true }, NotFound | ExternalError | DbError> =>
+): Effect.Effect<RunnerJobReported, NotFound | ExternalError | DbError> =>
   Effect.gen(function* () {
     const job = yield* readRunnerJobEffect(db, scanId);
     if (job === null || job.runnerId !== runnerId)
@@ -217,7 +218,7 @@ export const reportJobSvc = (
     const jobOfEndedScan = job.state === "cancelled";
     if (jobOfEndedScan && reported !== null) {
       yield* neonScanRepo(db, masterKey).mark(job.tenantId, scanId, { usage: reported });
-      return { accepted: true as const };
+      return { accepted: true as const, spendOnly: true as const };
     }
 
     const files = keptFiles(body.files);
