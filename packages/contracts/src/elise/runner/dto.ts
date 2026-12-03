@@ -180,11 +180,6 @@ export const RunnerJobSchema = z.object({
   earlierScanIds: z.array(z.string()).optional(),
 });
 
-// -----
-// The Agent runs of one Phase, each with what its own result said
-// it spent. A Phase may have any number of them, a re-hunt, a
-// re-check and a repair included.
-// -----
 export const RunnerPhaseAgentRunsSchema = z.object({
   phase: z.enum(RUNNER_JOB_PHASE_VALUES),
   agentRuns: z.array(ScanSpendSchema).max(RUNNER_JOB_PHASE_AGENT_RUNS_MAX),

@@ -55,6 +55,10 @@ impl Reply {
     pub(super) fn key(&self) -> &str {
         &self.waiting.ask.key
     }
+
+    pub(super) fn may_keep_part(&self) -> bool {
+        self.waiting.refused.is_some() || self.waiting.kept_in_part
+    }
 }
 
 pub(super) enum GaveUp {
@@ -81,6 +85,7 @@ struct Waiting {
     refused: Option<String>,
     capped_at: Option<f64>,
     from_an_earlier_scan: bool,
+    kept_in_part: bool,
     crashed: Option<String>,
     outages: u32,
 }
@@ -162,9 +167,11 @@ impl<'a> AgentRuns<'a> {
 
     pub(super) fn ask(&mut self, ask: Ask) {
         let kept = self.kept.take(&ask.key, &ask.job);
-        let waiting = Waiting { ask, refused: None, capped_at: None, from_an_earlier_scan: kept.is_some(), crashed: None, outages: 0 };
+        let kept_in_part = kept.as_ref().is_some_and(|(_, in_part)| *in_part);
+        let waiting =
+            Waiting { ask, refused: None, capped_at: None, from_an_earlier_scan: kept.is_some(), kept_in_part, crashed: None, outages: 0 };
         match kept {
-            Some(answer) => self.ready.push_back(Turn::Answered(Reply { answer, waiting })),
+            Some((answer, _)) => self.ready.push_back(Turn::Answered(Reply { answer, waiting })),
             None => self.waiting.push_back(waiting),
         }
     }
@@ -215,7 +222,7 @@ impl<'a> AgentRuns<'a> {
     }
 
     pub(super) fn keep(&self, reply: &Reply) -> Result<(), String> {
-        keep_answer(self.place.work, reply.key(), &reply.waiting.ask.job, &reply.answer)
+        keep_answer(self.place.work, reply.key(), &reply.waiting.ask.job, &reply.answer, reply.may_keep_part())
     }
 
     pub(super) fn refuse(&mut self, reply: Reply, why: String) {
@@ -223,6 +230,7 @@ impl<'a> AgentRuns<'a> {
         if waiting.from_an_earlier_scan {
             drop_answer(self.place.work, &waiting.ask.key);
             waiting.from_an_earlier_scan = false;
+            waiting.kept_in_part = false;
             self.waiting.push_front(waiting);
         } else {
             self.refuse_waiting(waiting, why);

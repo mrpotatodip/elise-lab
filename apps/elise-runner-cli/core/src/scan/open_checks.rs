@@ -1,9 +1,9 @@
-use super::fixes::agent_text;
+use super::files::agent_text;
 use super::job::Job;
 use super::phases::Halt;
 use super::runner_phase::{write_out, Ids, RunnerPhase};
 use super::runs::{AgentRuns, Ask, Turn};
-use super::skill_text::{between, part, read_file, RUNNER_RULES};
+use super::skill_text::{core_principles, read_file, RUNNER_RULES};
 use super::spend::Spent;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -88,7 +88,7 @@ fn prompt(skill: &Path, job: &Job, work: &Path, fingerprint: &str, problem: &Val
             job.scope_paths.join(", ")
         ));
     }
-    parts.push(part(between(&main, "## Core principles", "## Full audit workflow"), "core principles")?);
+    parts.push(core_principles(&main)?);
     if let Some(architecture) = agent_text(&work.join("out").join("architecture.md")) {
         parts.push(format!("The architecture notes of this audit:\n{}", architecture.trim()));
     }

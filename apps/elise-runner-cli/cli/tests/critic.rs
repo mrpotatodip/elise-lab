@@ -131,6 +131,21 @@ fn quick_runs_one_critic_after_its_one_hunt_and_defers_the_gaps_it_found() {
 }
 
 #[test]
+fn a_critic_gap_that_stays_bad_is_named_and_the_good_ones_are_kept() {
+    let mut nowhere = missing("src/gone.ts#GET /gone");
+    nowhere["starting_paths"] = json!(["src/gone.ts"]);
+    let mut scan = staged("quick", &[recon(0.0), first_hunter(), critic_after(1, found(&[nowhere, missing(ADMIN)], &[]))]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.runs_of(CRITIC).len(), 2, "one retry");
+    assert_eq!(unit(&result, ADMIN)["status"], "deferred");
+    assert_eq!(json_file(&result, "run-metadata.json")["incomplete_reason"], "area_not_checked");
+    assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("missing\\_units\\[0\\]"), "{result}");
+}
+
+#[test]
 fn standard_hunts_the_critics_gaps_once_and_a_last_critic_defers_what_is_left() {
     let mut scan = staged(
         "standard",

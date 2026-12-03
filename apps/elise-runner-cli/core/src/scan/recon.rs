@@ -1,13 +1,14 @@
-use super::answer::{in_repo, Refused};
+use super::answer::{distinct, from_the_root, in_repo, Refusals, Refused};
 use super::checks::{check_after, CheckFailure};
 use super::files::read_trimmed;
 use super::phases::{leave_repo_index, phase_cap_halt, Halt};
 use super::recon_prompt::{recon_prompt, RECON_ANSWER};
 use super::route_map::RECON_LIST_FILE;
-use super::runner_phase::{write_metadata, RunnerPhase};
+use super::runner_phase::{note_refused, write_metadata, RunnerPhase};
 use super::runs::{Ask, GaveUp, Turn};
 use super::spend::Spent;
 use crate::providers::label_of;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
@@ -31,7 +32,7 @@ async fn map_repo(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt
     runs.ask(Ask { key: RECON.to_string(), job: json!({ "kind": RECON }), prompt, schema: RECON_ANSWER });
     while let Some(turn) = runs.next(spent).await? {
         match turn {
-            Turn::Answered(reply) => match take(phase, &reply.answer).await {
+            Turn::Answered(reply) => match take(phase, &reply.answer, Refusals::new(reply.may_keep_part())).await {
                 Ok(()) => {
                     runs.keep(&reply)?;
                     return Ok(());
@@ -48,34 +49,80 @@ async fn map_repo(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt
     Err(Halt::Failed("The recon phase ended without an answer.".to_string()))
 }
 
-fn entries_of(repo: &Path, answer: &Value) -> Result<Vec<Value>, String> {
-    let mut entries =
-        answer["entries"].as_array().filter(|list| !list.is_empty()).ok_or("entries must be a list with at least one entry")?.clone();
-    for (at, entry) in entries.iter_mut().enumerate() {
-        let named: Vec<&str> = entry["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        let found: Vec<Value> = named
-            .iter()
-            .map(|path| path.trim_start_matches("./").trim_end_matches('/'))
-            .filter(|path| in_repo(repo, path).is_some())
-            .map(Value::from)
-            .collect();
-        if found.is_empty() {
-            return Err(format!(
-                "entries[{at}].paths names no file or folder of the repository: {}. Write paths from the repository's root.",
-                named.join(", ")
-            ));
-        }
-        entry["paths"] = Value::Array(found);
-    }
-    Ok(entries)
+#[derive(Deserialize, Serialize)]
+struct Entry {
+    surface: String,
+    boundary: String,
+    subsystem: String,
+    paths: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    classes: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    companions: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lifecycles: Option<Vec<String>>,
 }
 
-async fn take(phase: &RunnerPhase<'_>, answer: &Value) -> Result<(), Refused> {
+fn is_reference(text: &str) -> bool {
+    !text.is_empty() && text.trim() == text && !text.chars().any(char::is_control)
+}
+
+fn references(field: &str, list: Option<Vec<String>>) -> Result<Option<Vec<String>>, String> {
+    let Some(list) = list else {
+        return Ok(None);
+    };
+    if !list.iter().all(|text| is_reference(text)) {
+        return Err(format!(".{field} must hold names with no empty text, line break or space at either end"));
+    }
+    Ok(Some(distinct(list.into_iter())))
+}
+
+fn entry_of(repo: &Path, entry: &Value) -> Result<Value, String> {
+    let mut entry = serde_json::from_value::<Entry>(entry.clone()).map_err(|e| format!(": {e}"))?;
+    for (field, text) in [("surface", &entry.surface), ("boundary", &entry.boundary), ("subsystem", &entry.subsystem)] {
+        if !is_reference(text) {
+            return Err(format!(".{field} must be one line of text with no space at either end"));
+        }
+    }
+    let found =
+        distinct(entry.paths.iter().map(|path| from_the_root(path)).filter(|path| in_repo(repo, path).is_some()).map(str::to_string));
+    if found.is_empty() {
+        return Err(format!(
+            ".paths names no file or folder of the repository: {}. Write paths from the repository's root.",
+            entry.paths.join(", ")
+        ));
+    }
+    entry.paths = found;
+    entry.classes = references("classes", entry.classes)?;
+    if entry.classes.as_ref().is_some_and(Vec::is_empty) {
+        return Err(".classes needs at least one attack class, or leave it out".to_string());
+    }
+    entry.companions = references("companions", entry.companions)?;
+    entry.lifecycles = references("lifecycles", entry.lifecycles)?;
+    serde_json::to_value(entry).map_err(|e| format!(": {e}"))
+}
+
+fn entries_of(repo: &Path, answer: &Value, refusals: &mut Refusals) -> Result<Vec<Value>, String> {
+    let list = answer["entries"].as_array().filter(|list| !list.is_empty()).ok_or("entries must be a list with at least one entry")?;
+    let mut kept = Vec::new();
+    for (at, entry) in list.iter().enumerate() {
+        match entry_of(repo, entry) {
+            Ok(entry) => kept.push(entry),
+            Err(why) => refusals.refuse(format!("entries[{at}]{why}"))?,
+        }
+    }
+    if kept.is_empty() {
+        return Err(refusals.list.join(" "));
+    }
+    Ok(kept)
+}
+
+async fn take(phase: &RunnerPhase<'_>, answer: &Value, mut refusals: Refusals) -> Result<(), Refused> {
     let (job, work) = (phase.job, phase.work);
     let out = work.join("out");
     let architecture = answer["architecture"].as_str().map(str::trim).filter(|text| !text.is_empty());
     let architecture = architecture.ok_or_else(|| Refused::Answer("architecture must be the text of the notes".to_string()))?;
-    let entries = entries_of(&work.join("repo"), answer).map_err(Refused::Answer)?;
+    let entries = entries_of(&work.join("repo"), answer, &mut refusals).map_err(Refused::Answer)?;
     let list = json!({ "entries": entries, "routes_left_out": answer["routes_left_out"].as_array().cloned().unwrap_or_default() });
     let write = |name: &str, text: String| {
         let path = out.join(name);
@@ -98,5 +145,6 @@ async fn take(phase: &RunnerPhase<'_>, answer: &Value) -> Result<(), Refused> {
     check_after(phase.tools, job, work, RECON, phase.stop, false).await.map_err(|failure| match failure {
         CheckFailure::Content(why) => Refused::Answer(why),
         CheckFailure::Environment(why) => Refused::Environment(why),
-    })
+    })?;
+    note_refused(work, refusals.list).map_err(Refused::Environment)
 }

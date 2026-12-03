@@ -1110,7 +1110,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Check",
         summary: "Check this computer's setup, one line per check.",
         usage: "elise doctor [host...]",
-        about: "Checks that git is installed, `claude` is signed in, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix.",
+        about: "Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix.",
         flags: ONLY_JSON,
         needs: "Nothing. It works unpaired, and reports that.",
         env: &[],

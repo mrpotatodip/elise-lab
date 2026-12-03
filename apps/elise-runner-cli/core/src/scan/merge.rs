@@ -112,7 +112,7 @@ fn fold_new_into_one(same: &[String], open: &OpenProblems, decided: &BTreeSet<St
 }
 
 fn keep_all_for_a_resume(work: &Path, key: &str, job: &Value) -> Result<(), String> {
-    keep_answer(work, key, job, &json!({ "groups": [] }))
+    keep_answer(work, key, job, &json!({ "groups": [] }), false)
 }
 
 pub(super) async fn merge_close(

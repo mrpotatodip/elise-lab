@@ -1,5 +1,5 @@
 use super::control::{Event, OnEvent, Stop};
-use super::fixes::agent_text;
+use super::files::agent_text;
 use super::job::Job;
 use super::runs::{AgentRuns, Limits};
 use super::spend::{money, Spent};
@@ -118,6 +118,18 @@ pub(super) fn metadata_of(work: &Path) -> Map<String, Value> {
 
 pub(super) fn write_metadata(work: &Path, metadata: Map<String, Value>) -> Result<(), String> {
     write_out(work, METADATA, &Value::Object(metadata))
+}
+
+pub(super) fn note_refused(work: &Path, items: Vec<String>) -> Result<(), String> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let mut metadata = metadata_of(work);
+    let mut refused = metadata.get("refused_items").and_then(Value::as_array).cloned().unwrap_or_default();
+    refused.extend(items.iter().map(|item| Value::from(short(item))));
+    metadata.insert("refused_items".to_string(), refused.into());
+    note_gaps(&mut metadata, &BTreeSet::from([NOT_CHECKED]), false);
+    write_metadata(work, metadata)
 }
 
 pub(super) fn note_gaps(metadata: &mut Map<String, Value>, gaps: &BTreeSet<&'static str>, finished: bool) {

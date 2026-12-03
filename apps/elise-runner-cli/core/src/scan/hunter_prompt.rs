@@ -1,6 +1,6 @@
-use super::fixes::agent_text;
+use super::files::agent_text;
 use super::job::Job;
-use super::skill_text::{between, blocks_text, fenced_after, part, read_file, RUNNER_RULES};
+use super::skill_text::{between, blocks_text, core_principles, fenced_after, part, read_file, RUNNER_RULES};
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -37,7 +37,7 @@ impl HunterSkill {
         let (main, hunting, schema) =
             (read_file(folder, "SKILL.md")?, read_file(folder, "HUNTING.md")?, read_file(folder, "report-schema.json")?);
         Ok(HunterSkill {
-            principles: part(between(&main, "## Core principles", "## Full audit workflow"), "core principles")?,
+            principles: core_principles(&main)?,
             method: part(fenced_after(&hunting, "#### Core hunting method"), "core hunting method")?,
             validation: part(fenced_after(&hunting, "#### Core validation rules"), "hunters' validation rules")?,
             result: part(between(&hunting, "## Structured hunter result", "## Parent consolidation"), "structured hunter result")?,

@@ -76,6 +76,33 @@ pub(super) struct HandoverFile {
     pub(super) content: String,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Profile {
+    Quick,
+    Standard,
+    Deep,
+}
+
+impl Profile {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Profile::Quick => "quick",
+            Profile::Standard => "standard",
+            Profile::Deep => "deep",
+        }
+    }
+}
+
+impl Job {
+    pub(super) fn profile(&self) -> Profile {
+        match self.profile.as_deref() {
+            Some("quick") => Profile::Quick,
+            Some("deep") => Profile::Deep,
+            _ => Profile::Standard,
+        }
+    }
+}
+
 pub(super) fn safe_handover_name(name: &str) -> bool {
     name.ends_with(".json")
         && name.len() <= 66

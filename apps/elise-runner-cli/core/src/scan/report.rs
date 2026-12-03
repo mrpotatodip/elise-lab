@@ -1,8 +1,10 @@
+use super::critic::QUICK_FINAL_CRITIC;
 use super::details::write_scan_details;
+use super::files::agent_text;
 use super::files::read_trimmed;
-use super::fixes::agent_text;
 use super::job::Job;
 use super::markdown::{cell_code, code, fenced, inline};
+use super::runner_phase::{MONEY, NOT_CHECKED, NO_INDEPENDENCE};
 use crate::providers::label_of;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -20,8 +22,6 @@ const CONTROLS_MAX: usize = 40;
 const SECTIONS_MAX_BYTES: usize = 500_000;
 const LIST_MAX_BYTES: usize = 250_000;
 const NOT_COVERED: [&str; 3] = ["planned", "in_progress", "deferred"];
-const MONEY: &str = "money_exhausted";
-const FOCUSED_CRITIC: &str = "quick_profile_final_critic";
 
 pub(super) struct Records {
     repo: String,
@@ -407,7 +407,7 @@ impl Records {
             };
         }
         let deferred_by_it =
-            self.units.iter().any(|unit| list(&unit["unresolved"]).iter().any(|why| text(why).starts_with(FOCUSED_CRITIC)));
+            self.units.iter().any(|unit| list(&unit["unresolved"]).iter().any(|why| text(why).starts_with(QUICK_FINAL_CRITIC)));
         if deferred_by_it {
             "The final coverage critic ran. The gaps it found are listed as deferred.".to_string()
         } else {
@@ -431,11 +431,11 @@ impl Records {
         )];
         if self.metadata["run_status"] == "incomplete" {
             match text(&self.metadata["incomplete_reason"]) {
-                "verification_unavailable" => {
+                NO_INDEPENDENCE => {
                     parts.push("A required fresh verifier or critic could not run, so this run is incomplete.".to_string())
                 }
                 MONEY => parts.push("The money ran out, so this run is incomplete.".to_string()),
-                "area_not_checked" => parts.push(
+                NOT_CHECKED => parts.push(
                     "An Agent run gave no usable answer, also after a second try, so this run is incomplete. The areas it belongs to are listed below."
                         .to_string(),
                 ),
@@ -455,13 +455,22 @@ impl Records {
                 capped(unlooked, UNITS_MAX, "run-metadata.json")
             ));
         }
+        let refused: Vec<String> = list(&self.metadata["refused_items"]).iter().map(|item| format!("- {}", inline(text(item)))).collect();
+        if !refused.is_empty() {
+            parts.push(format!(
+                "Items an Agent run gave that could not be used, also after a second try:\n\n{}",
+                capped(refused, UNITS_MAX, "run-metadata.json")
+            ));
+        }
         parts.push(self.critic());
         let missed: Vec<String> = self
             .units
             .iter()
             .filter(|unit| {
                 matches!(text(&unit["status"]), "planned" | "in_progress" | "deferred" | "blocked" | "out_of_scope")
-                    || list(&unit["unresolved"]).iter().any(|why| text(why).starts_with("area_not_checked:"))
+                    || list(&unit["unresolved"])
+                        .iter()
+                        .any(|why| text(why).strip_prefix(NOT_CHECKED).is_some_and(|rest| rest.starts_with(':')))
             })
             .map(|unit| {
                 let why: Vec<String> = list(&unit["unresolved"]).iter().map(|why| inline(text(why))).collect();

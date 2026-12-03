@@ -23,6 +23,10 @@ pub(super) fn part(found: Option<&str>, what: &str) -> Result<String, String> {
     found.map(str::to_string).ok_or_else(|| format!("The audit skill has no {what} this app knows. Update the Elise Runner app."))
 }
 
+pub(super) fn core_principles(main: &str) -> Result<String, String> {
+    part(between(main, "## Core principles", "## Full audit workflow"), "core principles")
+}
+
 pub(super) fn between<'a>(text: &'a str, from: &str, to: &str) -> Option<&'a str> {
     let rest = &text[text.find(from)?..];
     let end = rest[from.len()..].find(to)? + from.len();

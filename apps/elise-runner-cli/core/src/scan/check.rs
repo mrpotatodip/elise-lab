@@ -4,8 +4,9 @@ use super::checker_prompt::{About, Skill, CHECK_ANSWER, FINAL_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
 use super::control::{Event, OnEvent};
 use super::critic::is_critic_gap;
+use super::files::agent_text;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
-use super::fixes::agent_text;
+use super::job::Profile;
 use super::merge::merge_close;
 use super::open_checks::{look_again, OpenProblems};
 use super::phases::{Halt, VALIDATED_AFTER};
@@ -424,7 +425,7 @@ async fn run_checkers(
                     (Stage::Check, Read::Decided(record)) => {
                         found.add_check(&agent_id, &record);
                         tell(phase.on_event, &record);
-                        let deep = job.profile.as_deref() == Some("deep");
+                        let deep = job.profile() == Profile::Deep;
                         if is_final(&record) && deep {
                             ask(runs, &mut asked, ids, &fingerprint, Stage::Final, Some(&record));
                         } else if is_final(&record) {

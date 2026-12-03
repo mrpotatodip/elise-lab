@@ -33,6 +33,11 @@ pub(super) struct Report {
     pub(super) files: BTreeMap<String, String>,
 }
 
+pub(super) fn agent_text(path: &Path) -> Option<String> {
+    path.symlink_metadata().ok().filter(|found| found.is_file())?;
+    fs::read_to_string(path).ok()
+}
+
 pub(super) fn append_to_log(work: &Path, text: &str) {
     use std::io::Write;
     let Ok(mut log) = fs::OpenOptions::new().create(true).append(true).open(work.join("agent.log")) else {

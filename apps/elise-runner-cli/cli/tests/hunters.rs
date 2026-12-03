@@ -295,4 +295,48 @@ fn a_recon_that_gives_no_usable_answer_twice_fails_the_scan() {
     assert_eq!(result["state"], "failed", "{result}");
     assert_eq!(scan.stubs.agent_runs().len(), 2);
     assert!(result["error"].as_str().unwrap().contains("src/gone.ts"), "{result}");
+    let settings = std::fs::read_to_string(scan.stubs.work_folder("scan_h").join(".claude/settings.json")).unwrap();
+    for rule in ["Read(./out/**)", "Read(./answers/**)", "Read(./*.log)"] {
+        assert!(settings.contains(rule), "an Agent run may read other agents' work: {settings}");
+    }
+}
+
+#[test]
+fn a_recon_entry_that_stays_bad_is_left_out_and_named_while_the_rest_is_hunted() {
+    let recon = recon_rule(&[
+        recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
+        recon_entry("src/gone.ts#GET /", "src/gone.ts", "Injection"),
+    ]);
+    let mut scan = staged(&[recon, hunter(&[], covered(&["u1"]))]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(statuses(&result), ["covered"]);
+    assert_eq!(json_file(&result, "run-metadata.json")["incomplete_reason"], "area_not_checked");
+    assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("src/gone.ts"), "{result}");
+}
+
+#[test]
+fn a_bad_item_that_comes_back_costs_only_itself() {
+    let candidate = |print: &str, line: u64| json!({"fingerprint": print, "proposed_verdict": "confirmed", "title": "t", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line, "scope": "upload", "description": "d"}]});
+    let units = json!([hunted_unit("u1", "src/api.ts", &["fp-bad"]), hunted_unit("u2", "src/upload.ts", &["fp-good"])]);
+    let answer =
+        json!({"units": units, "candidates": [candidate("fp-bad", 40), candidate("fp-good", 1)], "uncovered": [{"area": "no surface"}]});
+    let checker = json!({"when": ["You are one checker"], "text": "no"});
+    let mut scan = staged(&[two_areas(0.0), hunter(&[], answer), checker]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.hunters().len(), 2, "one retry");
+    assert!(scan.hunters()[1].prompt.contains("was refused"));
+    let mut found = statuses(&result);
+    found.sort();
+    assert_eq!(found.iter().filter(|status| *status == "deferred").count(), 2, "{found:?}");
+    let checked: Vec<String> =
+        scan.stubs.agent_runs().into_iter().map(|run| run.prompt).filter(|prompt| prompt.starts_with("You are one checker")).collect();
+    assert!(checked.iter().all(|prompt| prompt.contains("fp-good")) && !checked.is_empty(), "{checked:?}");
+    let report = result["files"]["REPORT.md"].as_str().unwrap();
+    assert!(report.contains("fp-bad") && report.contains("uncovered\\[0\\]"), "{report}");
 }

@@ -1,6 +1,6 @@
-use super::fixes::agent_text;
+use super::files::agent_text;
 use super::job::Job;
-use super::skill_text::{between, companion_list, part, read_file, RUNNER_RULES};
+use super::skill_text::{between, companion_list, core_principles, part, read_file, RUNNER_RULES};
 use crate::repo_index::REPO_INDEX_FILE;
 use crate::routes::ROUTE_LIST_FILE;
 use serde_json::Value;
@@ -39,7 +39,7 @@ fn previous_map(work: &Path) -> Option<String> {
 pub(super) fn recon_prompt(skill: &Path, job: &Job, work: &Path, commit: &str) -> Result<String, String> {
     let (main, recon, classes) =
         (read_file(skill, "SKILL.md")?, read_file(skill, "RECONNAISSANCE.md")?, read_file(skill, "ATTACK-CLASSES.md")?);
-    let profile = job.profile.as_deref().unwrap_or("standard");
+    let profile = job.profile().name();
     let mut parts = vec![
         format!("You are the reconnaissance run of a security audit. Map what needs protecting in the target and return one structured answer.\nProfile: {profile}\nCommit: {commit}"),
         RUNNER_RULES.to_string(),
@@ -54,7 +54,7 @@ pub(super) fn recon_prompt(skill: &Path, job: &Job, work: &Path, commit: &str) -
         parts
             .push("This is a deep run: give each entry its \"lifecycles\" (such as create, update, delete) where they matter.".to_string());
     }
-    parts.push(part(between(&main, "## Core principles", "## Full audit workflow"), "core principles")?);
+    parts.push(core_principles(&main)?);
     parts.push(part(between(&recon, "### Phase 1:", "## Prior-run input"), "reconnaissance passes")?);
     parts.push(part(
         between(&recon, "## Architecture summary and companion selection", "## Deterministic coverage ledger"),

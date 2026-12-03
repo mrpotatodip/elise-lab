@@ -1,13 +1,13 @@
-use super::answer::{check_ledger, Refused};
+use super::answer::{check_ledger, Refusals, Refused};
 use super::candidates::keep_candidates;
 use super::checks::{ledger_values, write_hunter_assignments, CheckFailure, HUNTER_ASSIGNMENTS_FILE};
 use super::critic::{deferral, Critic, CriticSkill, Review, CRITIC_ANSWER};
-use super::fixes::agent_text;
+use super::files::agent_text;
 use super::hunt_answer::read_hunt_answer;
 use super::hunter_prompt::{Hunt, HunterSkill, HUNT_ANSWER};
 use super::phases::{leave_hunt_packs, Halt};
 use super::runner_phase::{
-    listed, metadata_of, note_gaps, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
+    listed, metadata_of, note_gaps, note_refused, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
 };
 use super::runs::{AgentRuns, Ask, GaveUp, Turn};
 use super::spend::{money, Spent};
@@ -38,7 +38,7 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let mut earlier_passes = 0;
     loop {
         let wave = hunt_wave(phase, &skill, &mut runs, &mut ids, &why_open, spent).await?;
-        let deferral = if wave.out_of_money { Some(MONEY) } else { deferral(phase.job.profile.as_deref(), earlier_passes) };
+        let deferral = if wave.out_of_money { Some(MONEY) } else { deferral(phase.job.profile(), earlier_passes) };
         why_open = critic_pass(phase, &critic, &mut runs, &mut ids, &wave.uncovered, deferral, spent).await?;
         if why_open.is_empty() {
             return Ok(());
@@ -69,20 +69,16 @@ async fn critic_pass(
     while let Some(turn) = runs.next(spent).await? {
         match turn {
             Turn::Answered(reply) => {
-                let reviewed = match review.read(&ledger, &reply.answer) {
+                let reviewed = match review.read(&ledger, &reply.answer, Refusals::new(reply.may_keep_part())) {
                     Ok(reviewed) => reviewed,
                     Err(why) => {
                         runs.refuse(reply, why);
                         continue;
                     }
                 };
-                match check_ledger(phase.tools, work, phase.stop, &key, &reviewed.ledger).await {
-                    Ok(()) => {}
-                    Err(Refused::Answer(why)) => {
-                        runs.refuse(reply, why);
-                        continue;
-                    }
-                    Err(Refused::Environment(why)) => return Err(Halt::Failed(why)),
+                if let Some(why) = ledger_refusal(phase, &key, &reviewed.ledger).await? {
+                    runs.refuse(reply, why);
+                    continue;
                 }
                 runs.keep(&reply)?;
                 write_out(work, LEDGER, &Value::Array(reviewed.ledger))?;
@@ -94,6 +90,7 @@ async fn critic_pass(
                     note_gaps(&mut metadata, &BTreeSet::from([MONEY]), false);
                 }
                 write_metadata(work, metadata)?;
+                note_refused(work, reviewed.refused)?;
                 return Ok(reviewed.queued);
             }
             Turn::GaveUp { why, .. } => {
@@ -106,6 +103,14 @@ async fn critic_pass(
         }
     }
     Ok(HashMap::new())
+}
+
+async fn ledger_refusal(phase: &RunnerPhase<'_>, key: &str, ledger: &[Value]) -> Result<Option<String>, Halt> {
+    match check_ledger(phase.tools, phase.work, phase.stop, key, ledger).await {
+        Ok(()) => Ok(None),
+        Err(Refused::Answer(why)) => Ok(Some(why)),
+        Err(Refused::Environment(why)) => Err(Halt::Failed(why)),
+    }
 }
 
 fn note_gap(work: &Path, gap: &'static str) -> Result<(), String> {
@@ -166,26 +171,24 @@ pub(super) async fn hunt_wave(
         match turn {
             Turn::Answered(reply) => {
                 let Some(units) = asked.get(reply.key()) else { continue };
-                let hunted = match read_hunt_answer(&work.join("repo"), reply.key(), units, &ledger, &reply.answer) {
+                let refusals = Refusals::new(reply.may_keep_part());
+                let hunted = match read_hunt_answer(&work.join("repo"), reply.key(), units, &ledger, &reply.answer, refusals) {
                     Ok(hunted) => hunted,
                     Err(why) => {
                         runs.refuse(reply, why);
                         continue;
                     }
                 };
-                match check_ledger(phase.tools, work, phase.stop, reply.key(), &hunted.ledger).await {
-                    Ok(()) => {}
-                    Err(Refused::Answer(why)) => {
-                        runs.refuse(reply, why);
-                        continue;
-                    }
-                    Err(Refused::Environment(why)) => return Err(Halt::Failed(why)),
+                if let Some(why) = ledger_refusal(phase, reply.key(), &hunted.ledger).await? {
+                    runs.refuse(reply, why);
+                    continue;
                 }
                 runs.keep(&reply)?;
-                wave.uncovered.extend(reply.answer["uncovered"].as_array().into_iter().flatten().cloned());
+                wave.uncovered.extend(hunted.uncovered);
                 keep_candidates(work, hunted.candidates).map_err(Halt::Failed)?;
                 ledger = hunted.ledger;
                 write_out(work, LEDGER, &Value::Array(ledger.clone()))?;
+                note_refused(work, hunted.refused)?;
             }
             Turn::GaveUp { key, why } => {
                 let Some(units) = asked.get(&key) else { continue };

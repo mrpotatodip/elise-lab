@@ -1,7 +1,8 @@
-use super::answer::{check_places, in_repo};
+use super::answer::{check_places, distinct, from_the_root, in_repo, Refusals};
 use super::candidates::usable;
-use super::runner_phase::{listed, short};
-use crate::ledger::{Check, Evidence, Method};
+use super::runner_phase::{listed, short, NOT_CHECKED};
+use crate::ledger::{defer_planned, Check, Evidence, Method};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -10,36 +11,76 @@ const HARDENING_MAX: usize = 20;
 pub(super) struct Hunted {
     pub(super) ledger: Vec<Value>,
     pub(super) candidates: Vec<Value>,
+    pub(super) uncovered: Vec<Value>,
+    pub(super) refused: Vec<String>,
 }
 
-fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {
-    let mut kept: Vec<String> = Vec::new();
-    for item in items {
-        if !item.is_empty() && !kept.contains(&item) {
-            kept.push(item);
-        }
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Uncovered {
+    surface: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    boundary: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    subsystem: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    attack_class: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lifecycle: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    starting_paths: Vec<String>,
+    reason: String,
+}
+
+fn candidate_of(repo: &Path, record: &Value) -> Result<(), String> {
+    let fingerprint = record["fingerprint"].as_str().filter(|print| usable(print));
+    let fingerprint = fingerprint.ok_or("every candidate needs a fingerprint of letters, digits and ._:/@+- only")?;
+    if !matches!(record["proposed_verdict"].as_str(), Some("confirmed" | "needs_validation")) {
+        return Err(format!("candidate {fingerprint}: proposed_verdict must be confirmed or needs_validation"));
     }
-    kept
+    if record["trace"].as_array().is_none_or(Vec::is_empty) {
+        return Err(format!("candidate {fingerprint} needs a trace of repository files and lines"));
+    }
+    check_places(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))
 }
 
-fn candidates_of(repo: &Path, answer: &Value) -> Result<Vec<Value>, String> {
+fn candidates_of(repo: &Path, answer: &Value, refusals: &mut Refusals) -> Result<(Vec<Value>, Vec<String>), String> {
     let list = answer["candidates"].as_array().ok_or("candidates must be a list, empty when there is none")?;
+    let (mut good, mut bad) = (Vec::new(), Vec::new());
     for record in list {
-        let fingerprint = record["fingerprint"].as_str().filter(|print| usable(print));
-        let fingerprint = fingerprint.ok_or("every candidate needs a fingerprint of letters, digits and ._:/@+- only")?;
-        if !matches!(record["proposed_verdict"].as_str(), Some("confirmed" | "needs_validation")) {
-            return Err(format!("candidate {fingerprint}: proposed_verdict must be confirmed or needs_validation"));
+        match candidate_of(repo, record) {
+            Ok(()) => good.push(record.clone()),
+            Err(why) => {
+                refusals.refuse(why)?;
+                bad.extend(record["fingerprint"].as_str().map(str::to_string));
+            }
         }
-        if record["trace"].as_array().is_none_or(Vec::is_empty) {
-            return Err(format!("candidate {fingerprint} needs a trace of repository files and lines"));
-        }
-        check_places(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))?;
     }
-    Ok(list.clone())
+    bad.retain(|print| !good.iter().any(|record| record["fingerprint"] == print.as_str()));
+    Ok((good, bad))
+}
+
+fn uncovered_of(answer: &Value, refusals: &mut Refusals) -> Result<Vec<Value>, String> {
+    let list = match &answer["uncovered"] {
+        Value::Null => return Ok(Vec::new()),
+        Value::Array(list) => list,
+        _ => return refusals.refuse("uncovered must be a list".to_string()).map(|()| Vec::new()),
+    };
+    let mut kept = Vec::new();
+    for (at, entry) in list.iter().enumerate() {
+        let parsed = serde_json::from_value::<Uncovered>(entry.clone())
+            .map_err(|e| e.to_string())
+            .and_then(|parsed| serde_json::to_value(parsed).map_err(|e| e.to_string()));
+        match parsed {
+            Ok(parsed) => kept.push(parsed),
+            Err(why) => refusals.refuse(format!("uncovered[{at}]: {why}"))?,
+        }
+    }
+    Ok(kept)
 }
 
 fn check_of(repo: &Path, owner: &str, check: &Value) -> Result<Check, String> {
-    let paths = distinct(listed(check, "reviewed_paths").map(|path| path.trim_start_matches("./").trim_end_matches('/').to_string()));
+    let paths = distinct(listed(check, "reviewed_paths").map(|path| from_the_root(path).to_string()));
     if paths.is_empty() {
         return Err("every check needs reviewed_paths".to_string());
     }
@@ -53,15 +94,16 @@ fn check_of(repo: &Path, owner: &str, check: &Value) -> Result<Check, String> {
     Ok(Check { agent_id: owner.to_string(), reviewed_paths: paths, invariant, method: Method::Source, result, artifact: None })
 }
 
-fn fill(repo: &Path, owner: &str, entry: &Value, candidates: &[Value], unit: &mut Value) -> Result<(), String> {
+fn fill(repo: &Path, owner: &str, entry: &Value, lost: &[String], candidates: &[Value], unit: &mut Value) -> Result<(), String> {
     let checks = entry["checks"].as_array().filter(|list| !list.is_empty()).ok_or("it needs at least one check")?;
     let evidence = Evidence { checks: checks.iter().map(|check| check_of(repo, owner, check)).collect::<Result<_, _>>()? };
-    let fingerprints = distinct(listed(entry, "candidate_fingerprints").map(str::to_string));
-    let unresolved = distinct(listed(entry, "unresolved").map(short));
+    let named = distinct(listed(entry, "candidate_fingerprints").map(str::to_string));
+    let (dropped, fingerprints): (Vec<String>, Vec<String>) = named.into_iter().partition(|print| lost.contains(print));
+    let mut unresolved = distinct(listed(entry, "unresolved").map(short));
     let status = match entry["disposition"].as_str() {
-        Some("covered") if fingerprints.is_empty() && unresolved.is_empty() => "covered",
+        Some("covered") if fingerprints.is_empty() && dropped.is_empty() && unresolved.is_empty() => "covered",
         Some("covered") => return Err("a covered unit has no candidate_fingerprints and nothing unresolved".to_string()),
-        Some("blocked") if fingerprints.is_empty() && !unresolved.is_empty() => "blocked",
+        Some("blocked") if fingerprints.is_empty() && dropped.is_empty() && !unresolved.is_empty() => "blocked",
         Some("blocked") => return Err("a blocked unit names what is unresolved and has no candidate_fingerprints".to_string()),
         Some("candidate") if !fingerprints.is_empty() => "candidate",
         Some("candidate") => return Err("a candidate unit lists its candidate_fingerprints".to_string()),
@@ -70,6 +112,7 @@ fn fill(repo: &Path, owner: &str, entry: &Value, candidates: &[Value], unit: &mu
     if let Some(print) = fingerprints.iter().find(|print| !candidates.iter().any(|record| record["fingerprint"] == print.as_str())) {
         return Err(format!("fingerprint {print} has no record in candidates"));
     }
+    unresolved.extend(dropped.iter().map(|print| short(&format!("{NOT_CHECKED}: candidate {print} was refused"))));
     unit["status"] = json!(status);
     unit["agent_id"] = json!(owner);
     unit["reviewed_paths"] = json!(evidence.reviewed_paths());
@@ -85,6 +128,7 @@ pub(super) fn read_hunt_answer(
     asked: &[(String, String)],
     ledger: &[Value],
     answer: &Value,
+    mut refusals: Refusals,
 ) -> Result<Hunted, String> {
     let entries = answer["units"].as_array().ok_or("units must be a list")?;
     let ids: Vec<&str> = asked.iter().map(|(short, _)| short.as_str()).collect();
@@ -92,31 +136,32 @@ pub(super) fn read_hunt_answer(
     for entry in entries {
         let id = entry["coverage_id"].as_str().unwrap_or_default();
         if !ids.contains(&id) {
-            return Err(format!("\"{id}\" is not one of your coverage IDs, which are {}", ids.join(", ")));
-        }
-        if seen.contains(&id) {
-            return Err(format!("{id} has two entries in units"));
+            refusals.refuse(format!("\"{id}\" is not one of your coverage IDs, which are {}", ids.join(", ")))?;
+        } else if seen.contains(&id) {
+            refusals.refuse(format!("{id} has two entries in units"))?;
         }
         seen.push(id);
     }
-    if let Some(missing) = ids.iter().find(|id| !seen.contains(id)) {
-        return Err(format!("units has no entry for {missing}"));
-    }
-    let candidates = candidates_of(repo, answer)?;
+    let (candidates, lost) = candidates_of(repo, answer, &mut refusals)?;
+    let uncovered = uncovered_of(answer, &mut refusals)?;
     let mut ledger = ledger.to_vec();
     let hardening = distinct(listed(answer, "hardening").map(short));
     for (at, (short_id, coverage_id)) in asked.iter().enumerate() {
         let Some(unit) = ledger.iter_mut().find(|unit| unit["coverage_id"] == coverage_id.as_str()) else {
             continue;
         };
-        let Some(entry) = entries.iter().find(|entry| entry["coverage_id"] == short_id.as_str()) else {
-            continue;
+        let filled = match entries.iter().find(|entry| entry["coverage_id"] == short_id.as_str()) {
+            Some(entry) => fill(repo, owner, entry, &lost, &candidates, unit).map_err(|why| format!("unit {short_id}: {why}")),
+            None => Err(format!("units has no entry for {short_id}")),
         };
-        fill(repo, owner, entry, &candidates, unit).map_err(|why| format!("unit {short_id}: {why}"))?;
-        if at == 0 && !hardening.is_empty() {
+        if let Err(why) = filled {
+            refusals.refuse(why.clone())?;
+            let reason = short(&format!("{NOT_CHECKED}: two tries gave no usable entry. The last: {why}"));
+            defer_planned(std::slice::from_mut(unit), std::slice::from_ref(coverage_id), &reason);
+        } else if at == 0 && !hardening.is_empty() {
             let notes = distinct(listed(unit, "hardening").map(str::to_string).chain(hardening.iter().take(HARDENING_MAX).cloned()));
             unit["hardening"] = json!(notes);
         }
     }
-    Ok(Hunted { ledger, candidates })
+    Ok(Hunted { ledger, candidates, uncovered, refused: refusals.list })
 }

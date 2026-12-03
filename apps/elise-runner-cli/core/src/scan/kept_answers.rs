@@ -1,4 +1,4 @@
-use super::fixes::agent_text;
+use super::files::agent_text;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -12,6 +12,8 @@ struct Kept {
     key: String,
     job: Value,
     answer: Value,
+    #[serde(default)]
+    in_part: bool,
 }
 
 fn is_key_of(key: &str, job: &Value) -> bool {
@@ -43,18 +45,18 @@ impl KeptAnswers {
         self.0.values().filter(|kept| &kept.job == job).map(|kept| kept.key.clone()).min()
     }
 
-    pub(super) fn take(&mut self, key: &str, job: &Value) -> Option<Value> {
+    pub(super) fn take(&mut self, key: &str, job: &Value) -> Option<(Value, bool)> {
         if &self.0.get(key)?.job != job {
             return None;
         }
-        self.0.remove(key).map(|kept| kept.answer)
+        self.0.remove(key).map(|kept| (kept.answer, kept.in_part))
     }
 }
 
-pub(super) fn keep_answer(work: &Path, key: &str, job: &Value, answer: &Value) -> Result<(), String> {
+pub(super) fn keep_answer(work: &Path, key: &str, job: &Value, answer: &Value, in_part: bool) -> Result<(), String> {
     let folder = work.join(ANSWERS_DIR);
     let partial = folder.join(format!("{key}.tmp"));
-    let kept = Kept { key: key.to_string(), job: job.clone(), answer: answer.clone() };
+    let kept = Kept { key: key.to_string(), job: job.clone(), answer: answer.clone(), in_part };
     let failed = |e: String| format!("Could not save the answer of an Agent run: {e}");
     let text = serde_json::to_string(&kept).map_err(|e| failed(e.to_string()))?;
     fs::create_dir_all(&folder)

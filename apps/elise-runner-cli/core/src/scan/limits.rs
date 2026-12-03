@@ -57,6 +57,15 @@ pub(super) const AGENT_DENY_RULES: [&str; 34] = [
     "Edit(.claude/**)",
     "Write(.claude/**)",
 ];
+pub(super) const OTHER_AGENTS_WORK: [&str; 7] = [
+    "Read(./out/**)",
+    "Read(./answers/**)",
+    "Read(./checkpoint-out/**)",
+    "Read(./checkpoint-out-b/**)",
+    "Read(./*.log)",
+    "Read(./*.err)",
+    "Read(./*.jsonl)",
+];
 const AGENT_SETTINGS_FILE: &str = ".claude/settings.json";
 
 // Files a repository may carry that change how Claude Code behaves or reach outside the clone.
@@ -107,15 +116,16 @@ pub(super) fn install_skill(tools: &Tools, skill_dir: &str, work: &Path) -> Resu
 // The settings file the agent loads in place of the person's own: deny rules only (see
 // AGENT_DENY_RULES). The rules hold no quote or backslash, so they are joined without escaping.
 // -----
-pub(super) fn agent_settings_json() -> String {
-    let rules: Vec<String> = AGENT_DENY_RULES.iter().map(|rule| format!("\"{rule}\"")).collect();
+pub(super) fn agent_settings_json(read_only_runs: bool) -> String {
+    let others: &[&str] = if read_only_runs { &OTHER_AGENTS_WORK } else { &[] };
+    let rules: Vec<String> = AGENT_DENY_RULES.iter().chain(others).map(|rule| format!("\"{rule}\"")).collect();
     format!("{{\"permissions\":{{\"deny\":[{}]}}}}\n", rules.join(","))
 }
 
-pub(super) fn write_agent_settings(work: &Path) -> Result<(), String> {
+pub(super) fn write_agent_settings(work: &Path, read_only_runs: bool) -> Result<(), String> {
     let path = work.join(AGENT_SETTINGS_FILE);
     fs::create_dir_all(path.parent().unwrap_or(work)).map_err(|e| format!("Could not make the agent's settings folder: {e}"))?;
-    fs::write(&path, agent_settings_json()).map_err(|e| format!("Could not write the agent's settings: {e}"))
+    fs::write(&path, agent_settings_json(read_only_runs)).map_err(|e| format!("Could not write the agent's settings: {e}"))
 }
 
 // -----

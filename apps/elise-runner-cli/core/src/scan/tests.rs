@@ -207,7 +207,7 @@ fn a_run_is_offered_its_own_list_and_nothing_is_approved_in_advance() {
 // The settings file only denies, and it must stop a rule the person has on `curl` from mattering.
 #[test]
 fn agent_settings_deny_the_network_and_grant_nothing() {
-    let json = agent_settings_json();
+    let json = agent_settings_json(false);
     assert!(!json.contains("\"allow\""), "the settings file must not grant anything");
     assert!(!json.contains("\"ask\""));
     for rule in [
@@ -236,8 +236,8 @@ fn agent_settings_are_written_into_the_work_folder() {
     let root = std::env::temp_dir().join(format!("eliselab-settings-test-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    write_agent_settings(&root).unwrap();
-    assert_eq!(fs::read_to_string(root.join(".claude/settings.json")).unwrap(), agent_settings_json());
+    write_agent_settings(&root, false).unwrap();
+    assert_eq!(fs::read_to_string(root.join(".claude/settings.json")).unwrap(), agent_settings_json(false));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -1175,7 +1175,7 @@ fn a_scan_leaves_the_deny_rules_in_the_work_folder_for_its_runs() {
 
     scan(&stage, &plain_job());
 
-    assert_eq!(fs::read_to_string(stage.work.join(".claude/settings.json")).unwrap(), agent_settings_json());
+    assert_eq!(fs::read_to_string(stage.work.join(".claude/settings.json")).unwrap(), agent_settings_json(false));
     let _ = fs::remove_dir_all(&stage.root);
 }
 

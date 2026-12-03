@@ -1,6 +1,6 @@
 use super::checks::CheckFailure;
 use super::control::{Stop, STOPPED};
-use super::fixes::agent_text;
+use super::files::agent_text;
 use super::job::Job;
 use crate::routes::{add_forgotten_routes, list_routes};
 use serde_json::Value;

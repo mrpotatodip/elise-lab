@@ -1,5 +1,4 @@
-use super::files::read_trimmed;
-use super::fixes::agent_text;
+use super::files::{agent_text, read_trimmed};
 use super::job::Job;
 use serde_json::{Map, Value};
 use std::fs;

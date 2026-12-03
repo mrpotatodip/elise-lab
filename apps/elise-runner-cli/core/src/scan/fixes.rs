@@ -1,11 +1,7 @@
+use super::files::agent_text;
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
-
-pub(super) fn agent_text(path: &Path) -> Option<String> {
-    path.symlink_metadata().ok().filter(|found| found.is_file())?;
-    fs::read_to_string(path).ok()
-}
 
 pub(super) fn fix_findings(work: &Path) {
     let path = work.join("out").join("findings.json");

@@ -112,7 +112,7 @@ pub(super) fn prepare(tools: &Tools, job: &Job, work: &Path) -> Result<(), Strin
     strip_untrusted(&work.join("repo")).map_err(|e| format!("Could not clean the cloned repository: {e}"))?;
     check_scope(&work.join("repo"), &job.scope_paths)?;
     install_skill(tools, skill_dir_of(job)?, work)?;
-    write_agent_settings(work)
+    write_agent_settings(work, job.new_flow && job.skill == "full" && !job.phase_prompts.is_empty())
 }
 
 pub(super) async fn audit_prepared(

@@ -1,4 +1,4 @@
-use super::skill_text::{between, fenced_after, part, read_file, RUNNER_RULES};
+use super::skill_text::{between, core_principles, fenced_after, part, read_file, RUNNER_RULES};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
@@ -32,7 +32,7 @@ impl Skill {
                 "final record checks",
             )?,
             final_checks: part(between(&reporting, "### Phase 5:", "### Phase 6:"), "final verification rules")?,
-            principles: part(between(&skill, "## Core principles", "## Full audit workflow"), "core principles")?,
+            principles: core_principles(&skill)?,
             schema: part(serde_json::from_str::<Value>(&schema).ok().map(|schema| schema.to_string()).as_deref(), "report schema")?,
             folder: folder.to_path_buf(),
         })

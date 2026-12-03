@@ -1,16 +1,16 @@
-use super::answer::in_repo;
+use super::answer::{distinct, from_the_root, in_repo, Refusals};
 use super::candidates::candidates;
-use super::fixes::agent_text;
-use super::job::Job;
-use super::runner_phase::{listed, short, MONEY};
-use super::skill_text::{between, companion_list, part, read_file, RUNNER_RULES};
+use super::files::agent_text;
+use super::job::{Job, Profile};
+use super::runner_phase::{listed, short};
+use super::skill_text::{between, companion_list, core_principles, part, read_file, RUNNER_RULES};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub(super) const CRITIC_ANSWER: &str = r#"{"type":"object","properties":{"missing_units":{"type":"array","items":{"type":"object"}},"reassign_ids":{"type":"array","items":{"type":"string"}},"reassign_reasons":{"type":"object"},"resolved_prior_leads":{"type":"array","items":{"type":"string"}},"stop":{"type":"boolean"}},"required":["missing_units","reassign_ids"]}"#;
 
-const QUICK_FINAL_CRITIC: &str = "quick_profile_final_critic";
+pub(super) const QUICK_FINAL_CRITIC: &str = "quick_profile_final_critic";
 const STANDARD_LAST_CRITIC: &str = "standard_profile_last_critic";
 const CRITIC_GAP: &str = "coverage_critic_gap";
 const QUICK_SUBSYSTEM: &str = "profile/quick/all-in-scope-subsystems";
@@ -39,11 +39,11 @@ pub(super) fn is_critic_gap(unresolved: &str) -> bool {
     unresolved.starts_with(CRITIC_GAP)
 }
 
-pub(super) fn deferral(profile: Option<&str>, earlier_passes: usize) -> Option<&'static str> {
+pub(super) fn deferral(profile: Profile, earlier_passes: usize) -> Option<&'static str> {
     match profile {
-        Some("quick") => Some(QUICK_FINAL_CRITIC),
-        Some("deep") => None,
-        _ => (earlier_passes > 0).then_some(STANDARD_LAST_CRITIC),
+        Profile::Quick => Some(QUICK_FINAL_CRITIC),
+        Profile::Deep => None,
+        Profile::Standard => (earlier_passes > 0).then_some(STANDARD_LAST_CRITIC),
     }
 }
 
@@ -58,7 +58,7 @@ impl CriticSkill {
     pub(super) fn read(folder: &Path) -> Result<CriticSkill, String> {
         let (main, hunting) = (read_file(folder, "SKILL.md")?, read_file(folder, "HUNTING.md")?);
         Ok(CriticSkill {
-            principles: part(between(&main, "## Core principles", "## Full audit workflow"), "core principles")?,
+            principles: core_principles(&main)?,
             rules: part(between(&hunting, "## Coverage-critic waves", "The parent rejects proposed units"), "coverage critic rules")?,
             classes: read_file(folder, "ATTACK-CLASSES.md")?.trim().to_string(),
             folder: folder.to_path_buf(),
@@ -101,7 +101,7 @@ fn lines(values: impl Iterator<Item = String>) -> String {
 impl Critic<'_> {
     pub(super) fn prompt(&self) -> String {
         let (skill, out) = (self.skill, self.work.join("out"));
-        let profile = self.job.profile.as_deref().unwrap_or("standard");
+        let profile = self.job.profile().name();
         let mut parts = vec![format!(
             "You are the coverage critic of a security audit, run after hunter wave {}.\nProfile: {profile}\nYou are a fresh agent: you neither mapped nor hunted this repository. You propose coverage, not findings.",
             self.wave
@@ -148,6 +148,7 @@ pub(super) struct Reviewed {
     pub(super) ledger: Vec<Value>,
     pub(super) accepted: usize,
     pub(super) queued: HashMap<String, String>,
+    pub(super) refused: Vec<String>,
 }
 
 pub(super) struct Review<'a> {
@@ -155,14 +156,6 @@ pub(super) struct Review<'a> {
     pub(super) repo: &'a Path,
     pub(super) wave: u64,
     pub(super) deferral: Option<&'static str>,
-}
-
-fn deferred_for(deferral: &str, why: &str) -> Value {
-    if deferral == MONEY {
-        json!([MONEY, why])
-    } else {
-        json!([deferral, why])
-    }
 }
 
 fn encoded(reference: &str) -> String {
@@ -175,42 +168,40 @@ fn encoded(reference: &str) -> String {
         .collect()
 }
 
-fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {
-    let mut kept: Vec<String> = Vec::new();
-    for item in items {
-        if !item.is_empty() && !kept.contains(&item) {
-            kept.push(item);
-        }
-    }
-    kept
-}
-
 fn inside(path: &str, folders: &[String]) -> bool {
     folders.iter().any(|folder| {
-        let folder = folder.trim_start_matches("./").trim_end_matches('/');
+        let folder = from_the_root(folder);
         folder == "." || path.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     })
 }
 
 impl Review<'_> {
-    pub(super) fn read(&self, ledger: &[Value], answer: &Value) -> Result<Reviewed, String> {
-        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, queued: HashMap::new() };
+    pub(super) fn read(&self, ledger: &[Value], answer: &Value, mut refusals: Refusals) -> Result<Reviewed, String> {
+        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, queued: HashMap::new(), refused: Vec::new() };
         let reassigned = answer["reassign_ids"].as_array().ok_or("reassign_ids must be a list, empty when there is none")?;
         let missing = answer["missing_units"].as_array().ok_or("missing_units must be a list, empty when there is none")?;
-        let ids = reassigned.iter().map(|id| id.as_str().map(str::to_string).ok_or("reassign_ids must hold coverage_id texts"));
-        for id in distinct(ids.collect::<Result<Vec<_>, _>>()?.into_iter()) {
-            let at = (0..ledger.len()).find(|at| short_id(*at) == id);
-            let at = at.ok_or_else(|| format!("{id} is no coverage_id of the ledger you were given"))?;
-            let why = short(answer["reassign_reasons"][&id].as_str().unwrap_or_default());
-            if why.is_empty() {
-                return Err(format!("reassign_reasons needs a source-backed reason for {id}"));
+        let mut ids = Vec::new();
+        for id in reassigned {
+            match id.as_str() {
+                Some(id) => ids.push(id.to_string()),
+                None => refusals.refuse("reassign_ids must hold coverage_id texts".to_string())?,
             }
-            self.reopen(&mut reviewed, at, why);
+        }
+        for id in distinct(ids.into_iter()) {
+            let why = short(answer["reassign_reasons"][&id].as_str().unwrap_or_default());
+            match (0..ledger.len()).find(|at| short_id(*at) == id) {
+                None => refusals.refuse(format!("{id} is no coverage_id of the ledger you were given"))?,
+                Some(_) if why.is_empty() => refusals.refuse(format!("reassign_reasons needs a source-backed reason for {id}"))?,
+                Some(at) => self.reopen(&mut reviewed, at, why),
+            }
         }
         for (at, proposed) in missing.iter().enumerate() {
-            self.add(&mut reviewed, proposed).map_err(|why| format!("missing_units[{at}]: {why}"))?;
+            if let Err(why) = self.add(&mut reviewed, proposed) {
+                refusals.refuse(format!("missing_units[{at}]: {why}"))?;
+            }
         }
         reviewed.ledger.sort_by(|a, b| a["coverage_id"].as_str().cmp(&b["coverage_id"].as_str()));
+        reviewed.refused = refusals.list;
         Ok(reviewed)
     }
 
@@ -243,7 +234,7 @@ impl Review<'_> {
         match self.deferral {
             Some(deferral) => {
                 unit["status"] = json!("deferred");
-                unit["unresolved"] = deferred_for(deferral, &why);
+                unit["unresolved"] = json!([deferral, why]);
             }
             None => {
                 unit["status"] = json!("planned");
@@ -262,8 +253,8 @@ impl Review<'_> {
                 .ok_or_else(|| format!("{field} must be text"))
         };
         let (surface, boundary, why) = (said("surface")?, said("boundary")?, said("reason")?);
-        let subsystem = match self.job.profile.as_deref() {
-            Some("quick") => QUICK_SUBSYSTEM.to_string(),
+        let subsystem = match self.job.profile() {
+            Profile::Quick => QUICK_SUBSYSTEM.to_string(),
             _ => said("subsystem")?,
         };
         let mut class = said("attack_class")?;
@@ -271,10 +262,7 @@ impl Review<'_> {
             class = format!("{CLASS_PREFIX}{class}");
         }
         let paths = distinct(
-            listed(proposed, "starting_paths")
-                .map(|path| path.trim_start_matches("./").trim_end_matches('/'))
-                .filter(|path| in_repo(self.repo, path).is_some())
-                .map(str::to_string),
+            listed(proposed, "starting_paths").map(from_the_root).filter(|path| in_repo(self.repo, path).is_some()).map(str::to_string),
         );
         if paths.is_empty() {
             return Err("starting_paths names no file or folder of the repository. Write paths from the repository's root.".to_string());
@@ -298,7 +286,7 @@ impl Review<'_> {
         }
         let mut refs = json!({ "surface": surface, "boundary": boundary, "subsystem": subsystem, "attack_class": class });
         let mut order = vec![&surface, &boundary, &subsystem, &class];
-        let deep = self.job.profile.as_deref() == Some("deep");
+        let deep = self.job.profile() == Profile::Deep;
         let lifecycle = Some(short(proposed["lifecycle"].as_str().unwrap_or_default())).filter(|text| deep && !text.is_empty());
         if let Some(lifecycle) = &lifecycle {
             refs["lifecycle"] = json!(lifecycle);
@@ -311,7 +299,7 @@ impl Review<'_> {
         let outside = !self.job.scope_paths.is_empty() && !paths.iter().any(|path| inside(path, &self.job.scope_paths));
         let (status, unresolved) = match (outside, self.deferral) {
             (true, _) => ("out_of_scope", json!([why])),
-            (false, Some(deferral)) => ("deferred", deferred_for(deferral, &why)),
+            (false, Some(deferral)) => ("deferred", json!([deferral, why])),
             (false, None) => ("planned", json!([])),
         };
         let mut unit = json!({

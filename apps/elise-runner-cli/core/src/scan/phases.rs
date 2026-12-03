@@ -43,15 +43,13 @@ pub(super) const REHUNT: &str = "hunt-again";
 pub(super) const REVERIFY: &str = "check-again";
 
 // -----
-// The four Phases, one run of the agent each, in order, on the prompt the engine built for it. They
-// spend one pool: the cap, less what the Phases before reported in their own results. A Runner has no
-// server meter and the agent is told nothing about money, so the limit alone stops it, and what it
-// had not reached is never recorded in its ledger. A Phase with no money left does not start, and a
-// Phase the limit or its time slot stops ends the Scan as a Partial Scan (`partial_scan`) when there
-// is a ledger to send, as a failed one when there is not.
-// The validators run after the check Phase, and when they report errors about the agent's files the
-// agent gets one repair run (`repair`); a failure of the environment ends the Scan without one.
-// The files of the Phases that ended stay in the work folder when a later one fails.
+// The four Phases, in order, on one pool: the cap, less what the
+// Phases before spent. A Phase the limit or its time slot stops ends
+// the Scan as a Partial Scan (`partial_scan`) when there is a ledger
+// to send, as a failed one when there is not. In the old flow each
+// Phase is one agent run on the engine's prompt, and files that fail
+// the validators get one repair run (`repair`). In the new flow the
+// Runner starts the Agent runs of each Phase itself.
 // -----
 pub(super) async fn run_phases(
     tools: &Tools,

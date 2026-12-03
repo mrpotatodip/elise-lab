@@ -13,6 +13,39 @@ pub(super) enum Refused {
     Environment(String),
 }
 
+pub(super) struct Refusals {
+    keep_the_rest: bool,
+    pub(super) list: Vec<String>,
+}
+
+impl Refusals {
+    pub(super) fn new(keep_the_rest: bool) -> Refusals {
+        Refusals { keep_the_rest, list: Vec::new() }
+    }
+
+    pub(super) fn refuse(&mut self, why: String) -> Result<(), String> {
+        if !self.keep_the_rest {
+            return Err(why);
+        }
+        self.list.push(why);
+        Ok(())
+    }
+}
+
+pub(super) fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {
+    let mut kept: Vec<String> = Vec::new();
+    for item in items {
+        if !item.is_empty() && !kept.contains(&item) {
+            kept.push(item);
+        }
+    }
+    kept
+}
+
+pub(super) fn from_the_root(path: &str) -> &str {
+    path.trim_start_matches("./").trim_end_matches('/')
+}
+
 async fn passes_script(
     tools: &Tools,
     work: &Path,
