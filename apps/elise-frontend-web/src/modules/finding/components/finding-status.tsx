@@ -14,7 +14,7 @@ type FindingStatusProps = {
 const whoOf = (triage: FindingTriage | null) => triage?.decidedBy ?? "a team member";
 
 const isExpired = (triage: FindingTriage | null) =>
-  triage?.status === "accepted_risk" && triage.acceptedUntil !== null && new Date(triage.acceptedUntil) < new Date();
+  triage?.status === "accepted_risk" && triage.acceptedUntil !== null && new Date(triage.acceptedUntil) <= new Date();
 
 export function FindingStatusBadge({ state, triage }: Pick<FindingStatusProps, "state" | "triage">) {
   const badge = FINDING_STATUS_BADGE[findingStatusKey(state, triage)];
