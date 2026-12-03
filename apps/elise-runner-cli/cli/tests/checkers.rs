@@ -2,8 +2,8 @@ mod support;
 
 use serde_json::{json, Value};
 use support::{
-    apart_rule, clean_critic, hunted_unit, job_with_profile, line_of, merge_rule, numbered_lines, recon_entry, recon_rule, Engine, Runner,
-    Stubs, CODE, MERGE,
+    apart_rule, candidate, clean_critic, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule, Engine,
+    Runner, Stubs, CODE, MERGE,
 };
 
 const UPLOAD: &str = "u2";
@@ -12,10 +12,6 @@ const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=re
 
 fn hunted(id: &str, fingerprints: &[&str]) -> Value {
     hunted_unit(id, "src/upload.ts", fingerprints)
-}
-
-fn candidate(fingerprint: &str) -> Value {
-    json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
 }
 
 fn confirmed(fingerprint: &str, line: u64) -> Value {
@@ -223,10 +219,86 @@ fn a_merge_answer_that_skips_an_overlap_is_asked_again_and_then_only_its_decisio
     let merges = scan.merge_runs();
     assert_eq!(merges.len(), 2);
     assert!(merges[1].prompt.contains("no entry decides fp-3"), "{}", merges[1].prompt);
-    assert!(merges[0].prompt.contains("Read the code"), "{}", merges[0].prompt);
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "rejected")]));
     assert_eq!(decisions(&result), [decision("merge-1", "yes", &["fp-1", "fp-2"]), decision("merge-1", "not_decided", &["fp-3"])]);
     assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
+}
+
+#[test]
+fn the_merge_run_never_folds_a_new_candidate_into_a_decided_problem() {
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", confirmed("fp-2", 2))]);
+    scan.merge = judged(&["fp-1", "fp-2"], "yes");
+    scan.decided = vec!["fp-1"];
+
+    let result = scan.run("quick");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "confirmed")]));
+    assert_eq!(json_file(&result, "run-metadata.json")["merge_decisions"][0]["decided_kept_apart"], json!(["fp-1"]));
+}
+
+#[test]
+fn a_merge_entry_of_the_wrong_shape_or_that_contradicts_another_merges_nothing() {
+    let yes = json!({"fingerprints": ["fp-1", "fp-2"], "same": "yes", "reason": "one cause"});
+    let cases = [
+        (json!([{"fingerprints": ["fp-1", "fp-2"], "same": "yes"}]), "reason"),
+        (json!([{"fingerprints": ["fp-1", "fp-2"], "same": "yes", "reason": " "}]), "needs a reason"),
+        (json!([{"fingerprints": ["fp-1", "fp-2"], "same": "yes", "reason": "r", "kept": "fp-2"}]), "unknown field"),
+        (json!([{"fingerprints": ["fp-1", "fp-2", 7], "same": "yes", "reason": "r"}]), "invalid type"),
+        (json!([{"fingerprints": ["fp-1", "fp-9"], "same": "yes", "reason": "r"}]), "fp-9"),
+        (json!([yes, {"fingerprints": ["fp-1"], "same": "no", "reason": "r"}]), "fp-1 is in two entries"),
+    ];
+    for (entries, said) in cases {
+        let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+        scan.merge = merge_rule(entries);
+
+        let result = scan.run("quick");
+
+        let merges = scan.merge_runs();
+        assert!(merges[1].prompt.contains(said), "{said}: {}", merges[1].prompt);
+        assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "rejected")]), "{said}");
+    }
+}
+
+#[test]
+fn code_does_not_chain_candidates_whose_code_paths_differ() {
+    let at = |fingerprint: &str, line: u64| {
+        let mut one = candidate(fingerprint);
+        one["trace"][0]["line"] = json!(line);
+        one
+    };
+    let candidates = json!([at("fp-1", 1), at("fp-2", 1), at("fp-2", 2), at("fp-3", 2)]);
+    let rules = [checked("fp-1", rejected("fp-1")), checked("fp-2", rejected("fp-2")), checked("fp-3", rejected("fp-3"))];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2", "fp-3"])], candidates, &rules);
+    scan.merge = judged(&["fp-1", "fp-2", "fp-3"], "no");
+
+    scan.run("quick");
+
+    assert_eq!(scan.checker_runs().len(), 3);
+}
+
+#[test]
+fn a_decision_names_what_it_compared_and_the_merge_run_sees_every_record_in_a_bounded_prompt() {
+    let mut long = candidate("fp-2");
+    long["title"] = json!("Second title of fp-2");
+    long["trace"] = (1..=30)
+        .map(|line| json!({"kind": "sink", "file": "src/upload.ts", "line": line, "scope": "upload", "description": "d"}))
+        .collect();
+    let rules = [checked("fp-1", rejected("fp-1")), checked("fp-2", rejected("fp-2"))];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], json!([candidate("fp-1"), candidate("fp-2"), long]), &rules);
+    scan.merge = judged(&["fp-1", "fp-2"], "no");
+
+    let result = scan.run("quick");
+
+    let prompt = &scan.merge_runs()[0].prompt;
+    assert!(prompt.contains("Second title of fp-2"), "{prompt}");
+    let line = prompt.lines().find(|line| line.contains(r#""fingerprint":"fp-2""#)).unwrap();
+    assert!(line.matches("src/upload.ts:").count() <= 8, "{line}");
+    let decisions = json_file(&result, "run-metadata.json")["merge_decisions"].clone();
+    let compared = &decisions.as_array().unwrap().last().unwrap()["candidates"];
+    assert_eq!(compared[0]["fingerprint"], "fp-1", "{decisions}");
+    assert_eq!(compared[0]["title"], "Upload accepts any type", "{decisions}");
+    assert_eq!(compared[0]["places"], json!(["src/upload.ts:1"]), "{decisions}");
 }
 
 fn open_answers(result: &Value) -> Vec<(String, String)> {

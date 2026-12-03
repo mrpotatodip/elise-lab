@@ -3,7 +3,7 @@ mod support;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use support::{
-    apart_rule, clean_critic, hunted_unit, job_with_profile, line_of, merge_rule, numbered_lines, recon_entry, recon_rule, AgentRunGiven,
+    apart_rule, candidate, clean_critic, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule, AgentRunGiven,
     Engine, Runner, Stubs, CODE, CRITIC, MERGE,
 };
 
@@ -121,10 +121,6 @@ fn recon(cost: f64) -> Value {
     ]);
     rule["cost"] = json!(cost);
     rule
-}
-
-fn candidate(fingerprint: &str) -> Value {
-    json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
 }
 
 fn two_candidates(cost: f64) -> Value {

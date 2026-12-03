@@ -455,6 +455,10 @@ pub fn line_of(fingerprint: &str) -> u64 {
     fingerprint.rsplit('-').next().and_then(|number| number.parse().ok()).unwrap_or(1)
 }
 
+pub fn candidate(fingerprint: &str) -> serde_json::Value {
+    serde_json::json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
+}
+
 pub const CRITIC: &str = "You are the coverage critic";
 
 pub fn clean_critic() -> serde_json::Value {
