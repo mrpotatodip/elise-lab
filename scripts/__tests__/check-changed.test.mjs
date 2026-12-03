@@ -25,8 +25,10 @@ const makeFixture = (projects, dependencies = {}, { reads = {}, files = {} } = {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-changed-"));
   fixtures.push(root);
   fs.mkdirSync(path.join(root, "scripts"));
-  for (const part of ["changed", "format", "output", "projects", "reads", "rules", "run"]) {
-    fs.copyFileSync(path.join(scriptsDir, `check-${part}.mjs`), path.join(root, `scripts/check-${part}.mjs`));
+  const parts = ["changed", "format", "output", "projects", "reads", "rules", "run"].map((part) => `check-${part}`);
+  for (const name of [...parts, "pick-projects"]) {
+    if (fs.existsSync(path.join(scriptsDir, `${name}.mjs`)))
+      fs.copyFileSync(path.join(scriptsDir, `${name}.mjs`), path.join(root, `scripts/${name}.mjs`));
   }
   for (const [file, exportName] of Object.entries(STUBS)) {
     fs.writeFileSync(path.join(root, `scripts/${file}.mjs`), `export const ${exportName} = () => [];\n`);
@@ -248,6 +250,98 @@ describe("check-changed", () => {
       "apps/elise-runner-cli",
       "packages/zzz",
     ]);
+  });
+
+  describe("a moved file", () => {
+    const projects = { "apps/from": "node -e 0", "apps/reader": "node -e 0", "apps/to": "node -e 0" };
+    const files = { "apps/from/shared/case.json": "{}\n" };
+    const reads = { "apps/reader": ["apps/from/shared"] };
+    const move = (root) => {
+      fs.mkdirSync(path.join(root, "apps/to"), { recursive: true });
+      spawnSync("git", ["mv", "apps/from/shared/case.json", "apps/to/case.json"], { cwd: root });
+      writeFiles(root, { "apps/from/shared/other.json": "[]\n" });
+    };
+
+    it("on a PR selects the project it left and that project's readers", () => {
+      const root = changedRepo(projects, {}, "docs/guide.md", { files, reads });
+      move(root);
+      fs.rmSync(path.join(root, "apps/from/shared/other.json"));
+      commitAll(root, "move");
+      const { status, stdout, stderr } = run(root, { ci: true, args: ["--base", "main~1"] });
+      assert.deepEqual(ranProjects(stdout), ["apps/from", "apps/reader", "apps/to"], stderr + status);
+    });
+
+    it("in the hook selects the project it left", () => {
+      const root = changedRepo(projects, {}, "docs/guide.md", { files });
+      fs.mkdirSync(path.join(root, "apps/to"), { recursive: true });
+      spawnSync("git", ["mv", "apps/from/shared/case.json", "apps/to/case.json"], { cwd: root });
+      const { stdout } = run(root, { ci: true });
+      assert.deepEqual(ranProjects(stdout), ["apps/from", "apps/to"]);
+    });
+  });
+
+  describe("CI jobs", () => {
+    const projects = { "apps/elise-runner-cli": "node -e 0", "apps/web": 'node -e "process.exit(1)"' };
+    const reads = { "apps/elise-runner-cli": ["docs/guide.md"] };
+    const script = (root, name, { args = [], env = {} } = {}) =>
+      spawnSync("node", [`scripts/${name}.mjs`, ...args], {
+        cwd: root,
+        env: { ...process.env, ...env },
+        encoding: "utf8",
+      });
+
+    for (const [name, file, picked, runner] of [
+      ["a Runner change", "apps/elise-runner-cli/a.rs", ["apps/elise-runner-cli"], true],
+      ["a change to a file the Runner reads", "docs/guide.md", ["apps/elise-runner-cli"], true],
+      ["a change elsewhere", "apps/web/a.ts", ["apps/web"], false],
+    ]) {
+      it(`picking projects says whether Windows runs: ${name}`, () => {
+        const root = changedRepo(projects, {}, file, { reads });
+        const { status, stdout } = script(root, "pick-projects", { args: ["--base", "main~1"] });
+        assert.equal(status, 0);
+        assert.equal(stdout, `projects=${JSON.stringify(picked)}\nrunner=${runner}\n`);
+      });
+    }
+
+    it("the check runs the projects picked earlier instead of picking again", () => {
+      const root = changedRepo(projects, {}, "apps/web/a.ts", { reads });
+      const args = ["--base", "main~1", "--projects", '["apps/elise-runner-cli"]'];
+      const { status, stdout, stderr } = run(root, { ci: true, args });
+      assert.equal(status, 0, stderr);
+      assert.deepEqual(ranProjects(stdout), ["apps/elise-runner-cli"]);
+    });
+
+    for (const [name, value] of [
+      ["nothing", ""],
+      ["text that is not a list", "apps/web"],
+      ["an unknown project", '["apps/gone"]'],
+    ]) {
+      it(`the check fails when the picked projects are ${name}`, () => {
+        const root = changedRepo(projects, {}, "docs/guide.md");
+        const { status, stdout } = run(root, { ci: false, args: ["--base", "main~1", "--projects", value] });
+        assert.notEqual(status, 0);
+        assert.doesNotMatch(stdout, /check ok/);
+      });
+    }
+
+    const result = (PICK, UBUNTU, WINDOWS, RUNNER) =>
+      script(scriptsDir + "/..", "ci-result", { env: { PICK, UBUNTU, WINDOWS, RUNNER } }).status;
+
+    for (const [jobs, status] of [
+      [["success", "success", "success", "true"], 0],
+      [["success", "success", "skipped", "false"], 0],
+      [["success", "success", "skipped", "true"], 1],
+      [["success", "success", "skipped", ""], 1],
+      [["success", "success", "failure", "true"], 1],
+      [["success", "success", "cancelled", "true"], 1],
+      [["success", "failure", "success", "true"], 1],
+      [["success", "skipped", "skipped", "false"], 1],
+      [["failure", "success", "skipped", "false"], 1],
+    ]) {
+      it(`the final job ${status ? "fails" : "passes"} for pick, ubuntu, windows, runner: ${jobs.join(" ")}`, () => {
+        assert.equal(result(...jobs), status);
+      });
+    }
   });
 
   describe("repo rules", () => {

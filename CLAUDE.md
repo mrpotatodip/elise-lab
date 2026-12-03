@@ -46,6 +46,7 @@ NEW_PASSWORD=... pnpm --filter @repo/db-elise db:set-password --email x   # live
 - `zod` is pinned to `4.4.3` in the root pnpm overrides, so every package shares one copy.
 - `#/*` maps to `./src/*` inside an app.
 - A project that reads a file in another project (or under `docs/`) without a workspace dependency lists it in `externalReads` in its `package.json`, as a path from the repo root; CI picks the projects to check from those lists, and the pre-commit check fails on an unlisted or missing path.
+- CI (`.github/workflows/check.yml`): `pick` chooses the projects, `ubuntu` checks them, `runner-windows` runs only when the Runner is picked, and `check`, the job `main` requires, fails unless the others passed.
 - Branch names start with the project folder: `elise-engine-api/feat/...`; the hook checks them.
 - A PR from a worktree under `.claude/worktrees/`: push the branch, `gh pr create --head <branch>` from that folder, then link it. T3's `pull_request_create` pushes the thread's own checkout and fails with "No commits between main and main".
 

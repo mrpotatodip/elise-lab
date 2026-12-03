@@ -34,37 +34,52 @@ const selectFromBase = (files, allProjects) => {
   return withDependents(changed, manifests, allProjects);
 };
 
+// A moved file is listed under both names, so the project it left is checked too.
+const NAMES = ["diff", "--name-only", "--no-renames"];
+
 const changedSince = (base, extra = []) => {
   if (!base || base.startsWith("--")) return undefined;
-  const diff = spawnSync("git", ["diff", "--name-only", ...extra, `${base}...HEAD`], { encoding: "utf8" });
+  const diff = spawnSync("git", [...NAMES, ...extra, `${base}...HEAD`], { encoding: "utf8" });
   return diff.status === 0 ? diff.stdout.split("\n").filter(Boolean) : undefined;
 };
 
 const staged = (extra = []) =>
-  spawnSync("git", ["diff", "--cached", "--name-only", ...extra], { encoding: "utf8" })
+  spawnSync("git", [...NAMES, "--cached", ...extra], { encoding: "utf8" })
     .stdout.split("\n")
     .filter(Boolean);
 
 const STILL_PRESENT = ["--diff-filter=ACMR"];
 
-export const selectProjects = (args) => {
-  const baseFlag = args.indexOf("--base");
-  const base = baseFlag === -1 ? undefined : args[baseFlag + 1];
-  const baseFiles = baseFlag === -1 ? undefined : changedSince(base);
-  const all = args.includes("--all") || (baseFlag !== -1 && baseFiles === undefined);
-  const allProjects = [...folders("apps"), ...folders("packages")];
+const flagValue = (args, name) => {
+  const flag = args.indexOf(name);
+  return flag === -1 ? undefined : (args[flag + 1] ?? "");
+};
 
-  if (all) return { allProjects, projects: allProjects, changedFiles: undefined };
-  if (baseFiles) {
-    return {
-      allProjects,
-      projects: selectFromBase(baseFiles, allProjects),
-      changedFiles: changedSince(base, STILL_PRESENT),
-    };
-  }
+const pickedProjects = (value, allProjects) => {
+  const picked = JSON.parse(value);
+  if (!Array.isArray(picked) || !picked.every((dir) => allProjects.includes(dir)))
+    throw new Error(`--projects must be a JSON list of project folders, got: ${value}`);
+  return picked;
+};
+
+const selectFromChanges = (args, allProjects) => {
+  const base = flagValue(args, "--base");
+  const baseFiles = base === undefined ? undefined : changedSince(base);
+  const all = args.includes("--all") || (base !== undefined && baseFiles === undefined);
+
+  if (all) return { projects: allProjects, changedFiles: undefined };
+  if (baseFiles)
+    return { projects: selectFromBase(baseFiles, allProjects), changedFiles: changedSince(base, STILL_PRESENT) };
   return {
-    allProjects,
     projects: [...new Set(staged().map(projectOf).filter(Boolean))],
     changedFiles: staged(STILL_PRESENT),
   };
+};
+
+export const selectProjects = (args) => {
+  const allProjects = [...folders("apps"), ...folders("packages")];
+  const selection = selectFromChanges(args, allProjects);
+  const picked = flagValue(args, "--projects");
+  const projects = picked === undefined ? selection.projects : pickedProjects(picked, allProjects);
+  return { ...selection, allProjects, projects };
 };
