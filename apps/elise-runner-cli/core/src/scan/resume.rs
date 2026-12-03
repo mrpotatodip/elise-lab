@@ -6,6 +6,7 @@ use super::control::{OnEvent, Stop};
 use super::files::{copy_out, read_trimmed, Report};
 use super::job::{Job, Source};
 use super::phases::{phase_minute, Halt, PHASES, VALIDATED_AFTER};
+use super::saved::{folder_name, is_real_folder, move_folder, only_for_the_person, safe_id, FolderLock, Moved, Places};
 use super::spend::{cost_of, money};
 use super::tools::Tools;
 use serde::Deserialize;
@@ -17,6 +18,8 @@ use std::path::PathBuf;
 const CHECKPOINT_FILE: &str = "checkpoint.json";
 const CHECKPOINT_OUT: &str = "checkpoint-out";
 const EARLIER: &str = "earlier-";
+const NO_CHECKPOINT: &str =
+    "the work folder has no checkpoint this Runner can read (it was removed, or the Scan ended before its first one).";
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,11 +82,7 @@ fn read_checkpoint(work: &Path) -> Option<Checkpoint> {
     serde_json::from_str(&fs::read_to_string(work.join(CHECKPOINT_FILE)).ok()?).ok()
 }
 
-fn safe_id(id: &str) -> bool {
-    !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-}
-
-fn resume_plan(job: &Job, work: &Path) -> Result<(Resume, PathBuf), String> {
+fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, FolderLock), String> {
     let Some(first) = job.resumes_scan_id.as_deref().filter(|id| safe_id(id)) else {
         return Err(refused("the job does not name the earlier Scan."));
     };
@@ -94,81 +93,32 @@ fn resume_plan(job: &Job, work: &Path) -> Result<(Resume, PathBuf), String> {
         return Err(refused("the job carries no Phase prompts to continue with."));
     }
     let chain = std::iter::once(first).chain(job.earlier_scan_ids.iter().map(String::as_str)).filter(|id| safe_id(id));
-    let folders = chain.map(|id| (id, work.with_file_name(format!("eliselab-runner-{id}"))));
-    let (earlier, kept) = folders
-        .into_iter()
-        .find(|(_, folder)| folder.is_dir())
-        .unwrap_or_else(|| (first, work.with_file_name(format!("eliselab-runner-{first}"))));
-    check_folder(earlier, &kept).map(|resume| (resume, kept))
+    let places = chain.flat_map(|id| {
+        let name = folder_name(id);
+        [(id, work.with_file_name(&name)), (id, old.join(name))]
+    });
+    let (earlier, kept) =
+        places.into_iter().find(|(_, folder)| is_real_folder(folder)).unwrap_or_else(|| (first, work.with_file_name(folder_name(first))));
+    if !is_real_folder(&kept) {
+        return Err(refused(NO_CHECKPOINT));
+    }
+    let lock = FolderLock::hold(&kept).ok_or_else(|| refused("its work folder is in use by another process."))?;
+    check_folder(earlier, &kept).map(|resume| (resume, kept, lock))
 }
 
 pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
     if !safe_id(scan_id) {
         return Err(refused("that is not a Scan id."));
     }
-    check_folder(scan_id, &std::env::temp_dir().join(format!("eliselab-runner-{scan_id}"))).map(|resume| resume.done)
-}
-
-fn lock_path(work: &Path) -> PathBuf {
-    let name = work.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
-    work.with_file_name(format!("{name}.lock"))
-}
-
-pub(super) struct FolderLock {
-    _file: fs::File,
-    path: PathBuf,
-}
-
-impl FolderLock {
-    pub(super) fn hold(work: &Path) -> Option<FolderLock> {
-        let path = lock_path(work);
-        let file = fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).ok()?;
-        file.try_lock().ok()?;
-        Some(FolderLock { _file: file, path })
-    }
-}
-
-impl Drop for FolderLock {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
-    }
-}
-
-fn in_use(work: &Path) -> bool {
-    let Ok(file) = fs::OpenOptions::new().write(true).open(lock_path(work)) else {
-        return false;
+    let Some(folder) = Places::of_this_computer().find(scan_id) else {
+        return Err(refused(NO_CHECKPOINT));
     };
-    matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+    check_folder(scan_id, &folder).map(|resume| resume.done)
 }
 
-pub struct KeptFolder {
-    pub scan_id: String,
-    pub path: PathBuf,
-    pub done: Option<Vec<String>>,
-}
-
-pub fn kept_folders() -> Vec<KeptFolder> {
-    let Ok(entries) = fs::read_dir(std::env::temp_dir()) else {
-        return Vec::new();
-    };
-    let mut folders: Vec<KeptFolder> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().to_string();
-            let scan_id = name.strip_prefix("eliselab-runner-").filter(|id| safe_id(id))?.to_string();
-            let path = entry.path();
-            (path.is_dir() && !in_use(&path)).then(|| KeptFolder { done: check_kept(&scan_id).ok(), scan_id, path })
-        })
-        .collect();
-    folders.sort_by(|a, b| a.scan_id.cmp(&b.scan_id));
-    folders
-}
-
-fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String> {
+pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String> {
     let Some(checkpoint) = read_checkpoint(work) else {
-        return Err(refused(
-            "the work folder has no checkpoint this Runner can read (it was removed, or the Scan ended before its first one).",
-        ));
+        return Err(refused(NO_CHECKPOINT));
     };
     if checkpoint.scan_id != earlier {
         return Err(refused(&format!("the work folder's checkpoint belongs to Scan {}, not Scan {earlier}.", checkpoint.scan_id)));
@@ -219,21 +169,40 @@ fn set_earlier_logs_aside(work: &Path, earlier: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) async fn execute_resume(tools: &Tools, job: &Job, work: &Path, on_event: OnEvent<'_>, stop: &Stop) -> Result<Report, String> {
-    let (resume, kept) = resume_plan(job, work)?;
+pub(super) async fn execute_resume(
+    tools: &Tools,
+    job: &Job,
+    work: &Path,
+    old: &Path,
+    on_event: OnEvent<'_>,
+    stop: &Stop,
+) -> Result<Report, String> {
+    let (resume, kept, lock) = resume_plan(job, work, old)?;
     prepare(tools, job, &kept)?;
     take_over(job, &kept, work, &resume.earlier)?;
+    drop(lock);
     audit_prepared(tools, job, work, Some(resume), phase_minute(), on_event, stop).await
 }
 
 fn take_over(job: &Job, kept: &Path, work: &Path, earlier: &str) -> Result<(), String> {
     let _ = fs::remove_dir_all(work);
-    fs::rename(kept, work).map_err(|e| format!("Could not take over the earlier Scan's work folder: {e}"))?;
-    let taken = rename_checkpoint(work, &job.scan_id).and_then(|()| set_earlier_logs_aside(work, earlier));
+    let failed = |e: std::io::Error| format!("Could not take over the earlier Scan's work folder: {e}");
+    let moved = move_folder(kept, work).map_err(failed)?;
+    let taken = only_for_the_person(work)
+        .map_err(failed)
+        .and_then(|()| rename_checkpoint(work, &job.scan_id))
+        .and_then(|()| set_earlier_logs_aside(work, earlier));
     if let Err(error) = taken {
-        let _ = rename_checkpoint(work, earlier);
-        let _ = fs::rename(work, kept);
+        if moved == Moved::Copied {
+            let _ = fs::remove_dir_all(work);
+        } else {
+            let _ = rename_checkpoint(work, earlier);
+            let _ = fs::rename(work, kept);
+        }
         return Err(error);
+    }
+    if moved == Moved::Copied {
+        let _ = fs::remove_dir_all(kept);
     }
     Ok(())
 }

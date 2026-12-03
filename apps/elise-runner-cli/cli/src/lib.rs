@@ -23,6 +23,7 @@ pub mod tools;
 pub mod triage;
 pub mod usage;
 pub mod usage_args;
+pub mod work;
 
 use args::{Command, Parsed};
 use std::io::IsTerminal;
@@ -116,6 +117,8 @@ pub fn main(args: &[String]) -> Exit {
             Command::Repo { repo, json } => repos::repo(&store, &repo, json).await,
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,
             Command::SkillInstall { dir, json } => skill::install(dir.as_deref(), json),
+            Command::WorkList { json } => work::list(json),
+            Command::WorkRemove { scan_id, yes, json } => work::remove(scan_id.as_deref(), yes, interactive, json),
             Command::Results(request) => results::run(&store, request).await,
             Command::Comments(request) => comments::run(&store, request, interactive).await,
             Command::Manage(request) => manage::run(&store, request, interactive).await,

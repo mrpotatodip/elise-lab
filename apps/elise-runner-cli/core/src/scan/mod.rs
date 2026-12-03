@@ -33,6 +33,7 @@ mod resume;
 mod route_map;
 mod runner_phase;
 mod runs;
+mod saved;
 mod skill_text;
 mod spend;
 #[cfg(test)]
@@ -42,5 +43,6 @@ mod tools;
 pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 pub use job::{claim, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;
-pub use resume::{check_kept, kept_folders, refused, KeptFolder};
+pub use resume::{check_kept, refused};
+pub use saved::{kept_folders, remove_kept, KeptFolder, NotRemoved, KEPT_DAYS};
 pub use tools::Tools;

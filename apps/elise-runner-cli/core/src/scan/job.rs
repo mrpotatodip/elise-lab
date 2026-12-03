@@ -2,7 +2,7 @@ use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
 use super::control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
-use super::resume::FolderLock;
+use super::saved::{remove_expired_now_and_then, FolderLock, Places};
 use super::tools::Tools;
 use crate::engine::client;
 use crate::engine::engine_url;
@@ -110,6 +110,7 @@ pub enum Claimed {
 pub async fn work_loop(store: &dyn TokenStore, tools: FindTools<'_>, settings_file: &Path, on_event: OnScanEvent<'_>) {
     let never = Stop::never();
     loop {
+        remove_expired_now_and_then();
         if let Some(token) = store.token() {
             match claim(&token).await {
                 Claimed::Job(job) => {
@@ -129,6 +130,7 @@ pub async fn work_loop(store: &dyn TokenStore, tools: FindTools<'_>, settings_fi
 pub type FindTools<'a> = &'a (dyn Fn() -> Result<Tools, String> + Send + Sync);
 
 pub async fn claim(token: &str) -> Claimed {
+    remove_expired_now_and_then();
     let answer = client()
         .post(format!("{}/runners/claim", engine_url()))
         .bearer_auth(token)
@@ -224,14 +226,16 @@ async fn run_traced_job(
     let label = label_of(&job.repo);
     on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone() });
 
-    let work = std::env::temp_dir().join(format!("eliselab-runner-{}", job.scan_id));
+    let places = Places::of_this_computer();
+    let private = places.make_private();
+    let work = places.new_folder(&job.scan_id);
     let _lock = FolderLock::hold(&work);
     let (job_stopper, job_stop) = Stopper::new();
     let unwanted = std::sync::Mutex::new(None);
     let ended = {
         let running = async {
-            match tools() {
-                Ok(tools) => execute(token, &tools, &job, settings, &work, on_event, &job_stop).await,
+            match private.and_then(|()| tools()) {
+                Ok(tools) => execute(token, &tools, &job, settings, &places, on_event, &job_stop).await,
                 Err(error) => Err(error),
             }
         };

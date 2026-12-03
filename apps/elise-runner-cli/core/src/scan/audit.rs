@@ -10,6 +10,7 @@ use super::job::{safe_handover_name, Job, Source};
 use super::limits::{install_skill, strip_untrusted, write_agent_settings, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::phases::{phase_minute, run_phases};
 use super::resume::{execute_resume, Resume};
+use super::saved::{only_for_the_person, Places};
 use super::spend::{budget_for, cap_reached_message, timed_out_message};
 use super::tools::Tools;
 use crate::git_access;
@@ -31,7 +32,7 @@ pub(super) async fn execute(
     tools: &Tools,
     job: &Job,
     settings: &Settings,
-    work: &Path,
+    places: &Places,
     on_event: OnEvent<'_>,
     stop: &Stop,
 ) -> Result<Report, String> {
@@ -39,9 +40,10 @@ pub(super) async fn execute(
         return Err("The scan id is not one this runner will use.".into());
     }
     check_claude(tools, job.new_flow, stop).await?;
+    let work = &places.new_folder(&job.scan_id);
     if job.resume {
         skill_dir_of(job)?;
-        return execute_resume(tools, job, work, on_event, stop).await;
+        return execute_resume(tools, job, work, &places.old, on_event, stop).await;
     }
     let clone = match job.source {
         Source::Git => {
@@ -62,7 +64,9 @@ pub(super) async fn execute(
     skill_dir_of(job)?;
 
     let _ = fs::remove_dir_all(work);
-    fs::create_dir_all(work.join("out")).map_err(|e| format!("Could not make a work folder: {e}"))?;
+    fs::create_dir_all(work.join("out"))
+        .and_then(|()| only_for_the_person(work))
+        .map_err(|e| format!("Could not make a work folder: {e}"))?;
     if !job.priors_json.is_empty() {
         fs::write(work.join("prior-findings.json"), &job.priors_json).map_err(|e| format!("Could not save the earlier findings: {e}"))?;
     }

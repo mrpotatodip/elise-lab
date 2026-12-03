@@ -61,7 +61,8 @@ pub(super) fn claude_command(tools: &Tools) -> Result<Command, String> {
         .env_remove("ANTHROPIC_AUTH_TOKEN")
         .env_remove(TOKEN_VARIABLE)
         .env_remove(git_token::VARIABLE)
-        .env("ENABLE_CLAUDEAI_MCP_SERVERS", "false");
+        .env("ENABLE_CLAUDEAI_MCP_SERVERS", "false")
+        .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
     Ok(command)
 }
 

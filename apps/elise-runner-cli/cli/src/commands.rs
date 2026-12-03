@@ -2,6 +2,7 @@ use crate::browser;
 use crate::json;
 use crate::store::{settings_file, Store, CLI_ACCESS_VARIABLE, TOKEN_VARIABLE};
 use crate::tools::Skill;
+use crate::work;
 use crate::Exit;
 use elise_runner_core::cli_access::{self, AccessStatus};
 use elise_runner_core::git_access;
@@ -265,16 +266,15 @@ pub async fn status(store: &Store, json: bool) -> Exit {
     }
     json::say(json, &connection.line);
     json::say(json, &access_line);
-    let kept = scan::kept_folders();
+    let kept: Vec<_> = scan::kept_folders().into_iter().filter(|folder| !folder.in_use).collect();
     if !kept.is_empty() {
-        json::say(json, "Kept work folders (a failed or stopped Scan leaves one; delete a folder you no longer need):");
+        let heading = format!(
+            "Kept work folders (a failed or stopped Scan leaves one for {} days; `elise work remove <scan-id>` deletes it sooner):",
+            scan::KEPT_DAYS
+        );
+        json::say(json, &heading);
         for folder in &kept {
-            let state = match &folder.done {
-                Some(done) if done.is_empty() => "can be resumed from the start".to_string(),
-                Some(done) => format!("can be resumed after {}", done.join(", ")),
-                None => "cannot be resumed (`elise resume` says why)".to_string(),
-            };
-            json::say(json, &format!("  Scan {}: {state}\n    {}", folder.scan_id, folder.path.display()));
+            json::say(json, &format!("  Scan {}: {}\n    {}", folder.scan_id, work::state(folder), folder.path.display()));
         }
     }
     if json {

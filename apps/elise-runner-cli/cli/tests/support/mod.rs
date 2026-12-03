@@ -1403,7 +1403,11 @@ impl Runner {
     }
 
     pub fn home_files(&self) -> Vec<PathBuf> {
-        std::fs::read_dir(&self.home).unwrap().map(|entry| entry.unwrap().path()).collect()
+        std::fs::read_dir(&self.home).unwrap().map(|entry| entry.unwrap().path()).filter(|path| *path != self.work_root()).collect()
+    }
+
+    pub fn work_root(&self) -> PathBuf {
+        self.home.join("work")
     }
 
     pub fn stub_browser(&mut self) -> Browser {
@@ -1448,7 +1452,8 @@ impl Runner {
         for name in ["TMPDIR", "TEMP", "TMP"] {
             self.env.push((name, tmp.display().to_string()));
         }
-        Stubs { record, tmp }
+        self.env.push(("ELISE_RUNNER_OLD_WORK", tmp.display().to_string()));
+        Stubs { record, tmp, work: self.work_root() }
     }
 }
 
@@ -1556,6 +1561,7 @@ impl AgentRunGiven {
 pub struct Stubs {
     pub record: PathBuf,
     pub tmp: PathBuf,
+    work: PathBuf,
 }
 
 impl Stubs {
@@ -1636,7 +1642,7 @@ impl Stubs {
     }
 
     pub fn work_folder(&self, scan_id: &str) -> PathBuf {
-        self.tmp.join(format!("eliselab-runner-{scan_id}"))
+        self.work.join(format!("eliselab-runner-{scan_id}"))
     }
 
     pub fn waiting_agents(&self, count: usize) -> Vec<u32> {

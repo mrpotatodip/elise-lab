@@ -21,6 +21,8 @@ pub enum Command {
     ArchivesList { app: String, json: bool },
     ArchivesRemove { app: String, archive: String, yes: bool, json: bool },
     SkillInstall { dir: Option<String>, json: bool },
+    WorkList { json: bool },
+    WorkRemove { scan_id: Option<String>, yes: bool, json: bool },
     Results(crate::results_args::Request),
     Comments(crate::comments_args::Request),
     Manage(crate::manage_args::Request),
@@ -261,6 +263,14 @@ pub fn parse(args: &[String]) -> Parsed {
         ("archives-remove", _) => {
             Parsed::Usage("`archives remove` needs an upload app and a zip: `elise archives remove <app> <label or ID>`".to_string())
         }
+        ("work-list", []) => Parsed::Command(Command::WorkList { json: has("--json") }),
+        ("work-remove", [scan_id]) if !has("--all") => {
+            Parsed::Command(Command::WorkRemove { scan_id: Some(scan_id.to_string()), yes: has("--yes") || has("-y"), json: has("--json") })
+        }
+        ("work-remove", []) if has("--all") => {
+            Parsed::Command(Command::WorkRemove { scan_id: None, yes: has("--yes") || has("-y"), json: has("--json") })
+        }
+        ("work-remove", _) => Parsed::Usage("`work remove` needs one Scan ID, or `--all`: `elise work remove <scan-id>`".to_string()),
         ("help", []) => Parsed::Help,
         ("help", [wanted]) => help_for(wanted),
         ("completions", [shell]) => Parsed::Completions(shell.to_string()),

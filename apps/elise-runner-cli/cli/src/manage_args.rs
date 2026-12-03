@@ -26,8 +26,12 @@ pub const COMMANDS: [&str; 9] = [
     "projects-delete",
 ];
 
-const SUBCOMMANDS: [(&str, &[&str]); 3] =
-    [("repos", &["add", "remove", "restore", "move"]), ("branches", &["add"]), ("projects", &["list", "create", "rename", "delete"])];
+const SUBCOMMANDS: [(&str, &[&str]); 4] = [
+    ("repos", &["add", "remove", "restore", "move"]),
+    ("branches", &["add"]),
+    ("projects", &["list", "create", "rename", "delete"]),
+    ("work", &["list", "remove"]),
+];
 
 pub fn before_table(args: &[String]) -> Option<Parsed> {
     let first = args.first()?;

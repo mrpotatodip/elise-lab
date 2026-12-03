@@ -746,9 +746,8 @@ fn a_git_token_reaches_the_clone_for_the_jobs_host_only_and_is_left_nowhere() {
             let left: Vec<_> = files_under(folder).into_iter().filter(|(_, text)| text.contains(GIT_TOKEN)).map(|(path, _)| path).collect();
             assert!(left.is_empty(), "{repo}: the token is left in {left:?}");
         }
-        let in_tmp: Vec<_> = std::fs::read_dir(&stubs.tmp).unwrap().map(|entry| entry.unwrap().file_name()).collect();
-        let expected = if git_fails { vec![std::ffi::OsString::from("eliselab-runner-scan_17")] } else { vec![] };
-        assert_eq!(in_tmp, expected, "{repo}: the helper is left in the temporary folder");
+        assert_eq!(std::fs::read_dir(&stubs.tmp).unwrap().count(), 0, "{repo}: the helper is left in the temporary folder");
+        assert_eq!(stubs.work_folder("scan_17").exists(), git_fails, "{repo}");
         if !git_fails {
             let env = std::fs::read_to_string(stubs.record.join("env.txt")).unwrap();
             assert!(!env.contains("ELISE_GIT_TOKEN") && !env.contains(GIT_TOKEN), "{env}");

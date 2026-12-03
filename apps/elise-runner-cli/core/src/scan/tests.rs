@@ -10,6 +10,8 @@ use super::limits::{
 use super::phases::{MINUTE, PHASES, REPAIR_MINUTES};
 use super::reruns::repair_prompt;
 use super::resume::execute_resume;
+#[cfg(unix)]
+use super::saved::copy_without_following_links;
 use super::spend::{budget_for, budget_of, cap_reached_message, cost_of, BUDGET_CAP_USD};
 use super::tools::Tools;
 use crate::hunt_packs::HUNT_PACKS_DIR;
@@ -396,7 +398,7 @@ fn scan_told(stage: &Stage, job: &Job, minute: Duration, on_event: OnEvent<'_>) 
         }
     }
     let ran = if job.resume {
-        runtime.block_on(execute_resume(&stage.tools, job, &stage.work, on_event, &Stop::never()))
+        runtime.block_on(execute_resume(&stage.tools, job, &stage.work, &stage.root, on_event, &Stop::never()))
     } else {
         runtime.block_on(audit(&stage.tools, job, &stage.work, minute, on_event, &Stop::never()))
     };
@@ -945,6 +947,20 @@ fn a_cap_is_read_from_the_result_object_and_not_from_echoed_text() {
         assert_eq!(agent_end(false, &format!("{noise}\n{fine}"), true), Err(()), "{noise}");
     }
     assert_eq!(agent_end(false, &format!("{echoed}\n{capped}"), true), Ok(AgentEnd::CapReached));
+}
+
+#[cfg(unix)]
+#[test]
+fn copying_a_work_folder_across_disks_copies_a_link_as_a_link() {
+    let stage = stage("copy-link");
+    fs::write(stage.root.join("outside.txt"), "outside").unwrap();
+    std::os::unix::fs::symlink(stage.root.join("outside.txt"), stage.work.join("repo/link")).unwrap();
+    let copy = stage.root.join("copy");
+
+    copy_without_following_links(&stage.work, &copy).unwrap();
+
+    assert!(copy.join("repo/link").is_symlink());
+    let _ = fs::remove_dir_all(&stage.root);
 }
 
 #[cfg(unix)]
