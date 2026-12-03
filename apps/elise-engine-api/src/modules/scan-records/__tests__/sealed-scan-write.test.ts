@@ -237,6 +237,33 @@ describe("a second Scan of the same Branch", () => {
   });
 });
 
+describe("a Finding reported under a fingerprint the Repo holds", () => {
+  it("keeps that fingerprint and its first id, so the decision on it still applies", async () => {
+    const fingerprint = await hmacOf("SQLI-1");
+    await recordScan("handed-back", [confirmed(fingerprint, "Found again under its fingerprint")]);
+    const [row] = await rawFindings("handed-back");
+    const shown = (await listAs(acme)).find((finding) => finding.title === "Found again under its fingerprint");
+
+    expect([row.fingerprint, row.fingerprintHmac]).toEqual([fingerprint, fingerprint]);
+    expect([shown?.findingId, shown?.triage?.status]).toEqual(["SQLI-1", "false_positive"]);
+  });
+
+  it("is saved once when the same Scan also reports it under its id", async () => {
+    const fingerprint = await hmacOf("SQLI-1");
+    await recordScan("both", [confirmed("SQLI-1", "By its id"), confirmed(fingerprint, "By its fingerprint")]);
+
+    expect((await rawFindings("both")).map((row) => row.fingerprint)).toEqual([fingerprint]);
+  });
+
+  it("is not taken over from another Account's Repo", async () => {
+    const [theirs] = await rawFindings("theirs-2");
+    await recordScan("foreign", [confirmed(theirs.fingerprint, "Their fingerprint")]);
+    const [row] = await rawFindings("foreign");
+
+    expect(row.fingerprint).toBe(await hmacOf(theirs.fingerprint));
+  });
+});
+
 describe("a Repo that already holds a Finding by its old fingerprint", () => {
   it("keeps that fingerprint on the new Scan's row, so the decision and the History still meet it", async () => {
     const oldFingerprint = await sha256Hex("LEGACY-1");
