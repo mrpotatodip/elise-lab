@@ -8,6 +8,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { findContractCopies } from "./check-contract-copies.mjs";
 import { findRatchetBreaks } from "./check-ratchets.mjs";
 import { findAdrProblems } from "./check-adr.mjs";
+import { DOCS_ONLY, findReadProblems, projectOf, readManifests, readersOf } from "./check-reads.mjs";
 
 const git = (args) => spawnSync("git", args, { encoding: "utf8" }).stdout.trim();
 const baseFlag = process.argv.indexOf("--base");
@@ -30,33 +31,15 @@ const folders = (root) =>
         .map((e) => `${root}/${e.name}`)
     : [];
 const allProjects = [...folders("apps"), ...folders("packages")];
-const projectOf = (file) => file.match(/^((?:apps|packages)\/[^/]+)\//)?.[1];
-const DOCS_ONLY = /^docs\/|\.md$/;
-
-const withDependents = (changed) => {
-  const names = new Map();
-  const dependencies = new Map();
-  for (const dir of allProjects) {
-    const file = `${dir}/package.json`;
-    if (!fs.existsSync(file)) continue;
-    const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
-    names.set(manifest.name, dir);
-    dependencies.set(
-      dir,
-      ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"].flatMap((field) =>
-        Object.entries(manifest[field] ?? {})
-          .filter(([, range]) => String(range).startsWith("workspace:"))
-          .map(([name]) => name),
-      ),
-    );
-  }
+const withDependents = (changed, manifests) => {
+  const names = new Map(manifests.map(({ name, dir }) => [name, dir]));
   const selected = new Set(changed);
   let grew = true;
   while (grew) {
     grew = false;
-    for (const [dir, deps] of dependencies) {
+    for (const { dir, dependencies } of manifests) {
       if (selected.has(dir)) continue;
-      if (deps.some((name) => selected.has(names.get(name)))) {
+      if (dependencies.some((name) => selected.has(names.get(name)))) {
         selected.add(dir);
         grew = true;
       }
@@ -65,15 +48,10 @@ const withDependents = (changed) => {
   return allProjects.filter((dir) => selected.has(dir));
 };
 
-const FILE_READERS = [
-  ["packages/contracts/fixtures/trace-classifier/", "apps/elise-runner-cli"],
-  ["apps/elise-engine-api/skills/security-audit/", "apps/elise-runner-cli"],
-];
-
 const selectFromBase = (files) => {
   if (files.some((f) => !projectOf(f) && !DOCS_ONLY.test(f))) return allProjects;
-  const readers = FILE_READERS.filter(([prefix]) => files.some((f) => f.startsWith(prefix))).map(([, dir]) => dir);
-  return withDependents(new Set([...files.map(projectOf).filter(Boolean), ...readers]));
+  const manifests = readManifests(allProjects);
+  return withDependents([...files.map(projectOf).filter(Boolean), ...readersOf(manifests, files)], manifests);
 };
 
 const projects = all
@@ -96,7 +74,12 @@ const jsonc = (text) =>
   );
 const LOCAL_ADDRESS = /localhost|127\.0\.0\.1|0\.0\.0\.0/;
 
-const failures = [...findContractCopies(), ...findRatchetBreaks(), ...findAdrProblems()];
+const failures = [
+  ...findContractCopies(),
+  ...findRatchetBreaks(),
+  ...findAdrProblems(),
+  ...findReadProblems(readManifests(allProjects)),
+];
 if (git(["config", "--bool", "core.bare"]) === "true")
   failures.push(
     "git config: core.bare is true, which is wrong in a checkout with files. Fix: git config core.bare false",

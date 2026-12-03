@@ -45,6 +45,7 @@ NEW_PASSWORD=... pnpm --filter @repo/db-elise db:set-password --email x   # live
 - Is a field or route deployed? Run `pnpm engine:probe <path>`; the dashboard working once proves nothing. Contract changes follow the deploy order in `docs/standards/contracts.md` section 5; read it before any deploy that touches `packages/contracts`.
 - `zod` is pinned to `4.4.3` in the root pnpm overrides, so every package shares one copy.
 - `#/*` maps to `./src/*` inside an app.
+- A project that reads a file in another project (or under `docs/`) without a workspace dependency lists it in `externalReads` in its `package.json`, as a path from the repo root; CI picks the projects to check from those lists, and the pre-commit check fails on an unlisted or missing path.
 - Branch names start with the project folder: `elise-engine-api/feat/...`; the hook checks them.
 - A PR from a worktree under `.claude/worktrees/`: push the branch, `gh pr create --head <branch>` from that folder, then link it. T3's `pull_request_create` pushes the thread's own checkout and fails with "No commits between main and main".
 

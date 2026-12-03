@@ -15,6 +15,9 @@
     "seal:backfill": "node tools/seal-backfill.mjs",
     "check": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit && oxlint src && vitest run"
   },
+  "externalReads": [
+    "apps/elise-runner-cli/core/src/scan/checks.rs"
+  ],
   "dependencies": {
     "@cloudflare/sandbox": "^1.0.3",
     "@repo/contracts": "workspace:*",
