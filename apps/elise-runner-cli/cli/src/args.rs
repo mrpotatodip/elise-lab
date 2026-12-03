@@ -15,7 +15,7 @@ pub enum Command {
     Scan(ScanArgs),
     Scans { repo: Option<String>, json: bool },
     ScanShow { scan_id: String, json: bool },
-    Trace { scan_id: String, json: bool },
+    Trace { scan_id: String, summary: bool, json: bool },
     Stop { scan_id: String, json: bool },
     ArchivesAdd { app: String, file: String, json: bool },
     ArchivesList { app: String, json: bool },
@@ -242,7 +242,9 @@ pub fn parse(args: &[String]) -> Parsed {
         ("scan-show", []) => {
             Parsed::Usage("`scan show` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`".to_string())
         }
-        ("trace", [scan_id]) => Parsed::Command(Command::Trace { scan_id: scan_id.to_string(), json: has("--json") }),
+        ("trace", [scan_id]) => {
+            Parsed::Command(Command::Trace { scan_id: scan_id.to_string(), summary: has("--summary"), json: has("--json") })
+        }
         ("trace", []) => Parsed::Usage("`trace` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`".to_string()),
         ("stop", [scan_id]) => Parsed::Command(Command::Stop { scan_id: scan_id.to_string(), json: has("--json") }),
         ("stop", []) => Parsed::Usage("`stop` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`".to_string()),

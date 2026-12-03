@@ -117,7 +117,7 @@ fn scan_show_gives_status_run_details_cost_and_counts_by_prefix_or_latest() {
             "createdAt": "2026-11-20T10:00:00.000Z", "updatedAt": "2026-11-20T10:05:00.000Z",
             "finishedAt": "2026-11-20T10:05:00.000Z", "error": null, "failureCode": null,
             "runner": { "id": "c1111111-1111-4111-8111-111111111111", "name": "build-box" },
-            "resumes": null, "resumedBy": null, "partial": false, "partialReason": null,
+            "resumes": null, "resumedBy": null, "partial": false, "partialReason": null, "workFolder": null,
         })
     );
     assert_eq!(by_prefix["cost"]["costUsd"], 1.5);
@@ -142,6 +142,17 @@ fn scan_show_prints_the_run_in_words() {
     ] {
         assert!(output.stdout.contains(&line), "{line}\n{}", output.stdout);
     }
+}
+
+#[test]
+fn scan_show_names_the_work_folder_this_computer_has() {
+    let (_engine, runner) = seeded("read");
+    let work = runner.work_root().join(format!("eliselab-runner-{DONE}"));
+    std::fs::create_dir_all(&work).unwrap();
+
+    let output = runner.run(&["scan", "show", DONE], "");
+
+    assert!(output.stdout.contains(&format!("Work folder: {}", work.display())), "{}{}", output.stdout, output.stderr);
 }
 
 #[test]
@@ -182,6 +193,23 @@ fn trace_lists_the_phases_and_labels() {
     assert_eq!(shown["entries"][1]["phase"], Value::Null);
     assert!(text.stdout.contains("recon  reading    3"), "{}", text.stdout);
     assert!(text.stdout.contains("Candidate findings so far: 4"), "{}", text.stdout);
+}
+
+#[test]
+fn trace_summary_totals_each_phase() {
+    let (engine, runner) = seeded("read");
+    let entry = |label: &str, from: u8, to: u8, count: u8| json!({ "id": format!("{label}{from}"), "label": label, "phase": "hunt", "startedAt": format!("2026-11-20T10:00:0{from}.000Z"), "endedAt": format!("2026-11-20T10:00:0{to}.000Z"), "count": count });
+    engine.set_trace(
+        DONE,
+        json!({ "entries": [entry("reading", 1, 2, 3), entry("searching", 2, 3, 1), entry("reading", 3, 5, 4)], "candidateFindings": null }),
+    );
+
+    let shown = json_of(&runner.run(&["trace", DONE, "--summary", "--json"], ""));
+
+    assert_eq!(
+        shown["phases"],
+        json!([{ "phase": "hunt", "count": 8, "startedAt": "2026-11-20T10:00:01.000Z", "endedAt": "2026-11-20T10:00:05.000Z", "labels": { "reading": 7, "searching": 1 } }])
+    );
 }
 
 #[test]

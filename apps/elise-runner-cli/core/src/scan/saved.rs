@@ -199,6 +199,10 @@ pub struct KeptFolder {
     pub days_left: u64,
 }
 
+pub fn work_folder(scan_id: &str) -> Option<PathBuf> {
+    Places::of_this_computer().find(scan_id).filter(|_| safe_id(scan_id))
+}
+
 pub fn kept_folders() -> Vec<KeptFolder> {
     let places = Places::of_this_computer();
     remove_expired(&places);

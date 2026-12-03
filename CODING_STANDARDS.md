@@ -13,6 +13,7 @@ Reviewers read [General](docs/standards/general.md) and the scope files that mat
 | [Contracts](docs/standards/contracts.md) | The shared contracts package: Zod schemas shared across apps |
 | [Shared packages](docs/standards/shared-packages.md) | `packages/*` libraries with runtime code that apps import (not contracts, not database packages) |
 | [Effect](docs/standards/effect.md) | Code written with the `effect` library: effects, typed errors, and the boundary where they run |
+| [Runner](docs/standards/runner.md) | The Runner's Rust code in `apps/elise-runner-cli`: files the agent writes, tests, crate boundaries |
 | [Database](docs/standards/database.md) | `packages/db-elise`: table names, schema and migrations |
 | [Agents development](docs/standards/agents-development.md) | A backend's chat-bot agents and the tools they call: `{module}/agents/` and `{module}/agent-tools/` |
 

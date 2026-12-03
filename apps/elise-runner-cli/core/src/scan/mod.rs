@@ -48,5 +48,5 @@ pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 pub use job::{claim, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;
 pub use resume::{check_kept, refused};
-pub use saved::{kept_folders, remove_kept, KeptFolder, NotRemoved, KEPT_DAYS};
+pub use saved::{kept_folders, remove_kept, work_folder, KeptFolder, NotRemoved, KEPT_DAYS};
 pub use tools::Tools;
