@@ -62,6 +62,26 @@ const confirmed = (id: string, title: string) => ({
   remediation: { strategy: "add the tenant filter" },
 });
 
+const inFile = (finding: ReturnType<typeof confirmed>, file: string) => ({
+  ...finding,
+  evidence: [{ ...finding.evidence[0], file }],
+});
+
+const lowSeverity = (id: string, title: string) => ({
+  ...confirmed(id, title),
+  severity: { overall_severity: "low" },
+});
+
+const unvalidated = (id: string, title: string) => ({
+  verdict: "needs_validation",
+  fingerprint: id,
+  title,
+  class: "injection",
+  description: "unclear",
+  evidence: [{ file: "src/orders.ts", line: 1, description: "maybe" }],
+  validation_plan: { local: "run it" },
+});
+
 const recordScan = async (
   scanId: string,
   findings: unknown[],
@@ -255,12 +275,81 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     expect((await rawFindings("both")).map((row) => row.fingerprint)).toEqual([fingerprint]);
   });
 
+  it("is saved as new when it was dismissed and is now in another file", async () => {
+    const fingerprint = await hmacOf("SQLI-1");
+    await recordScan("moved", [inFile(confirmed(fingerprint, "Another file's problem"), "src/other.ts")]);
+    const [row] = await rawFindings("moved");
+    const shown = (await listAs(acme)).find((finding) => finding.title === "Another file's problem");
+
+    expect([row.fingerprint, shown?.triage]).toEqual([await hmacOf(fingerprint), null]);
+  });
+
+  it("keeps an open one's fingerprint when it is now in another file", async () => {
+    const fingerprint = await hmacOf("SQLI-9");
+    await recordScan("open-moved", [inFile(confirmed(fingerprint, "Open, moved"), "src/other.ts")]);
+
+    expect((await rawFindings("open-moved")).map((row) => row.fingerprint)).toEqual([fingerprint]);
+  });
+
+  it.each([
+    ["the confirmed record over one that needs validation", unvalidated, confirmed, "confirmed", "high"],
+    ["the more severe of two confirmed records", lowSeverity, confirmed, "confirmed", "high"],
+  ])("keeps %s, whichever comes first", async (name, weaker, stronger, status, severity) => {
+    const fingerprint = await hmacOf("SQLI-9");
+    const first = await recordScan(`${name} 1`, [weaker("SQLI-9", "Weaker"), stronger(fingerprint, "Stronger")]);
+    const last = await recordScan(`${name} 2`, [stronger("SQLI-9", "Stronger"), weaker(fingerprint, "Weaker")]);
+    const rows = [...(await rawFindings(first)), ...(await rawFindings(last))];
+
+    expect(rows.map((row) => [row.status, row.severity])).toEqual([
+      [status, severity],
+      [status, severity],
+    ]);
+  });
+
+  it("is not taken over from another Repo of the Account", async () => {
+    const fingerprint = await hmacOf("SQLI-9");
+    const second = await seedRepo(test, acme, "https://github.com/octocat/Second");
+    await recordScan("second-repo", [confirmed(fingerprint, "From the first Repo")], { repo: second });
+
+    expect((await rawFindings("second-repo")).map((row) => row.fingerprint)).toEqual([await hmacOf(fingerprint)]);
+  });
+
   it("is not taken over from another Account's Repo", async () => {
     const [theirs] = await rawFindings("theirs-2");
     await recordScan("foreign", [confirmed(theirs.fingerprint, "Their fingerprint")]);
     const [row] = await rawFindings("foreign");
 
     expect(row.fingerprint).toBe(await hmacOf(theirs.fingerprint));
+  });
+
+  it("takes the first id that opens, and writes no hash of an id when none does", async () => {
+    const held = async (scanId: string, minute: string, fingerprint: string, findingId: string) => {
+      await test.raw
+        .insert(scans)
+        .values(scanValues(acme, repoId, scanId, `2026-09-01T00:${minute}:00Z`, { skill: "full" }));
+      await test.raw.insert(scanFindings).values({
+        tenantId: acme,
+        scanId,
+        findingId,
+        fingerprint,
+        status: "confirmed",
+        severity: "high",
+        title: "Held",
+        class: "injection",
+        createdAt: new Date(`2026-09-01T00:${minute}:00Z`),
+      });
+    };
+    const [readable, unreadable] = ["a".repeat(64), "b".repeat(64)];
+    await held("held-1", "01", readable, "sealed:v1:AAAA.BBBB");
+    await held("held-2", "02", readable, "FIRST-READABLE");
+    await held("held-3", "03", readable, "LATER-NAME");
+    await held("held-4", "04", unreadable, "sealed:v1:AAAA.BBBB");
+
+    await recordScan("reread", [confirmed(readable, "Readable"), confirmed(unreadable, "Unreadable")]);
+    const rows = await rawFindings("reread");
+    const hashOf = (fingerprint: string) => rows.find((row) => row.fingerprint === fingerprint)?.fingerprintHmac;
+
+    expect([hashOf(readable), hashOf(unreadable)]).toEqual([await hmacOf("FIRST-READABLE"), null]);
   });
 });
 

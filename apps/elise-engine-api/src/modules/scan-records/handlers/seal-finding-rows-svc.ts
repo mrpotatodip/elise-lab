@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type { AppDbType } from "#/lib/db-connection";
 import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
-import { heldFindingsEffect, legacyFingerprintsEffect } from "#/modules/scan-records/queries";
+import { heldFindingsEffect } from "#/modules/scan-records/queries";
 import type { NewFindingRow } from "#/modules/scan-records/types";
 import { identifiedRowsOf } from "#/modules/scan-records/utils";
 import { sealFindingText, type Sealer } from "#/modules/sealed-data";
@@ -18,17 +18,11 @@ export const sealFindingRowsSvc = (
       db,
       tenantId,
       repoId,
-      rows.map((row) => row.findingId),
-    );
-    const legacy = yield* legacyFingerprintsEffect(
-      db,
-      tenantId,
-      repoId,
-      rows.map((row) => row.fingerprint),
+      rows.flatMap((row) => [row.findingId, row.fingerprint]),
     );
     return yield* Effect.tryPromise({
       try: async () => {
-        const identified = await identifiedRowsOf(sealer, rows, held, legacy);
+        const identified = await identifiedRowsOf(sealer, rows, held);
         return Promise.all(identified.map((row) => sealFindingText(sealer, row)));
       },
       catch: toExternalError,

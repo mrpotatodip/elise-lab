@@ -142,6 +142,26 @@ describe("POST /runners/jobs/:scanId/findings", () => {
     ]);
   });
 
+  it("keeps a fingerprint the Repo holds, with the id it first had", async () => {
+    const { scanId, repoId } = await runnerScan();
+    const fingerprint = "c".repeat(64);
+    await test.raw.insert(scans).values(scanValues(tenantId, repoId, `${scanId}-earlier`, NOW, { skill: "full" }));
+    await test.raw.insert(scanFindings).values({
+      tenantId,
+      scanId: `${scanId}-earlier`,
+      findingId: "EARLIER",
+      fingerprint,
+      status: "confirmed",
+      severity: "high",
+      title: "Seen before",
+      class: "injection",
+    });
+
+    await post(scanId, { findings: [confirmed(fingerprint)] });
+
+    expect((await rowsOf(scanId)).map((row) => [row.findingId, row.fingerprint])).toEqual([["EARLIER", fingerprint]]);
+  });
+
   it("stores the id and the text sealed, and a repeated record replaces the sealed row it opens to", async () => {
     const { scanId } = await runnerScan();
     await post(scanId, { findings: [confirmed("A")] });
