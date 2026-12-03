@@ -385,6 +385,11 @@ pub async fn resume(store: &Store, text: &str, json: bool) -> Exit {
         Ok(row) => row,
         Err(exit) => return exit,
     };
+    if scan::work_folder(&row.scan_id).is_some() {
+        if let Err(why) = scan::check_kept(&row.scan_id) {
+            return commands::fail(json, Exit::Error, "not_resumable", &why, "elise scan");
+        }
+    }
     let queued = match cli_scans::resume(&client, &row.scan_id).await {
         Ok(queued) => queued,
         Err(why) => return access::denied(json, why),

@@ -1134,7 +1134,7 @@ The token is a credential that lasts until the Runner is removed in Elise. Copie
 
 ## Developing
 
-A debug build reads `ELISE_RUNNER_HOME` (the token file goes in that folder, the keychain is never touched, `claude` and `node` are looked for on PATH only, and work folders go in `work` inside it), `ELISE_RUNNER_OLD_WORK` (the folder read as the old temporary folder when `ELISE_RUNNER_HOME` is set; `old-work` inside it otherwise), `ELISE_ENGINE_URL` and `ELISE_LOGIN_CHECK_MS` (how often `login` checks, in milliseconds, so tests need not wait 5 seconds). A release build ignores all of them and talks only to the production API.
+A debug build reads `ELISE_RUNNER_HOME` (the token file goes in that folder, the keychain is never touched, `claude` and `node` are looked for on PATH only, and work folders go in `work` inside it), `ELISE_RUNNER_OLD_WORK` (the folder read as the old temporary folder when `ELISE_RUNNER_HOME` is set; `old-work` inside it otherwise), `ELISE_ENGINE_URL`, `ELISE_OLD_FLOW` (set: run the old Scan flow, for the tests of its code until #666 removes it) and `ELISE_LOGIN_CHECK_MS` (how often `login` checks, in milliseconds, so tests need not wait 5 seconds). A release build ignores all of them and talks only to the production API.
 
 | Path | What it is |
 | --- | --- |
