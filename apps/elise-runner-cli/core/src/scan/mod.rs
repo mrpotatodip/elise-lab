@@ -21,6 +21,7 @@ mod hunt;
 mod hunt_answer;
 mod hunter_prompt;
 mod job;
+mod kept_answers;
 mod limits;
 mod markdown;
 mod partial;

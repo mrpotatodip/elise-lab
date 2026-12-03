@@ -35,7 +35,6 @@ pub(super) fn phase_minute() -> Duration {
 }
 // The Phase after which the validators run.
 pub(super) const VALIDATED_AFTER: &str = "check";
-const REPORTED_BY_CODE: &str = "report";
 // The one repair run a failed validation may start, and its time slot in minutes. Like the clone and
 // the validators it is outside the 90 minutes of the Phases.
 pub(super) const REPAIR: &str = "repair";
@@ -148,7 +147,7 @@ async fn run_each_phase(
             continue;
         }
         if job.new_flow {
-            if std::mem::take(&mut restarting) && phase != REPORTED_BY_CODE {
+            if std::mem::take(&mut restarting) {
                 restore_checkpoint(work)?;
             }
             let step = RunnerPhase { tools, job, work, minute, minutes, cap, stop, on_event };

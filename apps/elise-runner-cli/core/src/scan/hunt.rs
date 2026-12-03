@@ -33,6 +33,7 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let critic = CriticSkill::read(&phase.tools.skills.join("security-audit"))?;
     let mut runs = phase.runs(HUNT, money(phase.cap * (1.0 - SHARE_KEPT_FOR_CHECK)), HUNTER_MINUTES);
     let mut ids = Ids::unused_in(&ledger_values(phase.work));
+    ids.reserve(runs.kept_keys());
     let mut why_open = HashMap::new();
     let mut earlier_passes = 0;
     loop {
@@ -58,9 +59,12 @@ async fn critic_pass(
     let work = phase.work;
     let ledger = ledger_values(work);
     let wave = ledger.iter().filter_map(|unit| unit["wave"].as_u64()).max().unwrap_or(1);
-    let key = ids.take("critic");
+    let judged: Vec<Value> =
+        ledger.iter().map(|unit| json!([unit["coverage_id"], unit["status"], unit["agent_id"], unit["result_fingerprints"]])).collect();
+    let asked = json!({ "kind": "critic", "wave": wave, "ledger": judged });
+    let key = runs.kept_key(&asked).unwrap_or_else(|| ids.take("critic"));
     let prompt = Critic { skill, job: phase.job, work, wave, ledger: &ledger, uncovered }.prompt();
-    runs.ask(Ask { key: key.clone(), prompt, schema: CRITIC_ANSWER });
+    runs.ask(Ask { key: key.clone(), job: asked, prompt, schema: CRITIC_ANSWER });
     let review = Review { job: phase.job, repo: &work.join("repo"), wave, deferral };
     while let Some(turn) = runs.next(spent).await? {
         match turn {
@@ -149,11 +153,13 @@ pub(super) async fn hunt_wave(
                 (format!("u{numbered}"), unit.clone())
             })
             .collect();
-        let agent_id = ids.take("hunter");
+        let hunted: Vec<Value> = units.iter().map(|(_, unit)| json!([unit["coverage_id"], unit["wave"]])).collect();
+        let job = json!({ "kind": "hunter", "units": hunted });
+        let agent_id = runs.kept_key(&job).unwrap_or_else(|| ids.take("hunter"));
         let prompt = Hunt { skill, job: phase.job, work, agent_id: &agent_id, group: at + 1, units: &units, why_open }.prompt();
         let named = units.iter().map(|(short, unit)| (short.clone(), unit["coverage_id"].as_str().unwrap_or_default().to_string()));
         asked.insert(agent_id.clone(), named.collect());
-        runs.ask(Ask { key: agent_id, prompt, schema: HUNT_ANSWER });
+        runs.ask(Ask { key: agent_id, job, prompt, schema: HUNT_ANSWER });
     }
 
     while let Some(turn) = runs.next(spent).await? {

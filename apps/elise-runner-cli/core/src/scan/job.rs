@@ -2,6 +2,7 @@ use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
 use super::control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
+use super::resume::made_by_the_old_flow;
 use super::saved::{remove_expired_now_and_then, FolderLock, Places};
 use super::tools::Tools;
 use crate::engine::client;
@@ -228,6 +229,9 @@ async fn run_traced_job(
 
     let places = Places::of_this_computer();
     let private = places.make_private();
+    if job.resume && made_by_the_old_flow(&job, &places) {
+        job.new_flow = false;
+    }
     let work = places.new_folder(&job.scan_id);
     let _lock = FolderLock::hold(&work);
     let (job_stopper, job_stop) = Stopper::new();

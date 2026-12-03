@@ -28,7 +28,7 @@ async fn map_repo(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt
     let prompt = recon_prompt(&phase.tools.skills.join("security-audit"), job, work, &commit)?;
     let mut runs = phase.runs(RECON, phase.cap, phase.minutes);
     runs.hold_nothing_back();
-    runs.ask(Ask { key: RECON.to_string(), prompt, schema: RECON_ANSWER });
+    runs.ask(Ask { key: RECON.to_string(), job: json!({ "kind": RECON }), prompt, schema: RECON_ANSWER });
     while let Some(turn) = runs.next(spent).await? {
         match turn {
             Turn::Answered(reply) => match take(phase, &reply.answer).await {

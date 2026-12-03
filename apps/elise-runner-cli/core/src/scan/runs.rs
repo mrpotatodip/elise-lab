@@ -3,13 +3,14 @@ use super::agent_runs::record_agent_run;
 use super::control::{Stop, STOPPED};
 use super::files::{append_to_log, tail};
 use super::job::Job;
+use super::kept_answers::{drop_answer, keep_answer, KeptAnswers};
 use super::limits::read_only_args;
 use super::phases::{Halt, Limit};
 use super::spend::{cost_of, money, Spent};
 use super::tools::Tools;
 use crate::trace;
 use futures_util::stream::{FuturesUnordered, StreamExt};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::future::Future;
@@ -21,7 +22,6 @@ use tokio::io::AsyncWriteExt;
 use tokio::time::{timeout, Instant};
 
 pub(super) const AT_ONCE: usize = 6;
-pub(super) const ANSWERS_DIR: &str = "answers";
 const LEAST_USD: f64 = 0.5;
 const SHORT_CACHE_VARIABLE: &str = "FORCE_PROMPT_CACHING_5M";
 const LONG_CACHE_VARIABLE: &str = "ENABLE_PROMPT_CACHING_1H";
@@ -29,6 +29,7 @@ const NO_ANSWER_ENDS: [&str; 2] = ["error_max_structured_output_retries", "error
 
 pub(super) struct Ask {
     pub(super) key: String,
+    pub(super) job: Value,
     pub(super) prompt: String,
     pub(super) schema: &'static str,
 }
@@ -66,6 +67,7 @@ struct Waiting {
     ask: Ask,
     refused: Option<String>,
     capped_at: Option<f64>,
+    from_an_earlier_scan: bool,
 }
 
 enum RunEnd {
@@ -99,7 +101,8 @@ pub(super) struct AgentRuns<'a> {
     deadline: Instant,
     waiting: VecDeque<Waiting>,
     running: FuturesUnordered<Running<'a>>,
-    given_up: VecDeque<Turn>,
+    ready: VecDeque<Turn>,
+    kept: KeptAnswers,
     started: HashMap<String, u32>,
     reserved: f64,
     out_of_time: bool,
@@ -114,7 +117,8 @@ impl<'a> AgentRuns<'a> {
             limits,
             waiting: VecDeque::new(),
             running: FuturesUnordered::new(),
-            given_up: VecDeque::new(),
+            ready: VecDeque::new(),
+            kept: KeptAnswers::read(work),
             started: HashMap::new(),
             reserved: 0.0,
             out_of_time: false,
@@ -126,8 +130,21 @@ impl<'a> AgentRuns<'a> {
         self.spare_shares = 0;
     }
 
+    pub(super) fn kept_keys(&self) -> impl Iterator<Item = &str> {
+        self.kept.keys()
+    }
+
+    pub(super) fn kept_key(&self, job: &Value) -> Option<String> {
+        self.kept.key_of(job)
+    }
+
     pub(super) fn ask(&mut self, ask: Ask) {
-        self.waiting.push_back(Waiting { ask, refused: None, capped_at: None });
+        let kept = self.kept.take(&ask.key, &ask.job);
+        let waiting = Waiting { ask, refused: None, capped_at: None, from_an_earlier_scan: kept.is_some() };
+        match kept {
+            Some(answer) => self.ready.push_back(Turn::Answered(Reply { answer, waiting })),
+            None => self.waiting.push_back(waiting),
+        }
     }
 
     pub(super) async fn next(&mut self, spent: &mut Spent) -> Result<Option<Turn>, Halt> {
@@ -136,11 +153,11 @@ impl<'a> AgentRuns<'a> {
                 self.drain(spent).await;
                 return Err(Halt::Failed(STOPPED.to_string()));
             }
-            if let Some(turn) = self.given_up.pop_front() {
+            if let Some(turn) = self.ready.pop_front() {
                 return Ok(Some(turn));
             }
             self.start_waiting(spent)?;
-            if !self.given_up.is_empty() {
+            if !self.ready.is_empty() {
                 continue;
             }
             let Some(finished) = self.running.next().await else {
@@ -153,23 +170,23 @@ impl<'a> AgentRuns<'a> {
     }
 
     pub(super) fn keep(&self, reply: &Reply) -> Result<(), String> {
-        let folder = self.place.work.join(ANSWERS_DIR);
-        let path = folder.join(format!("{}.json", reply.key()));
-        let partial = folder.join(format!("{}.tmp", reply.key()));
-        let text = json!({ "key": reply.key(), "answer": reply.answer }).to_string();
-        fs::create_dir_all(&folder)
-            .and_then(|()| fs::write(&partial, text))
-            .and_then(|()| fs::rename(&partial, &path))
-            .map_err(|e| format!("Could not save the answer of an Agent run: {e}"))
+        keep_answer(self.place.work, reply.key(), &reply.waiting.ask.job, &reply.answer)
     }
 
     pub(super) fn refuse(&mut self, reply: Reply, why: String) {
-        self.refuse_waiting(reply.waiting, why);
+        let mut waiting = reply.waiting;
+        if waiting.from_an_earlier_scan {
+            drop_answer(self.place.work, &waiting.ask.key);
+            waiting.from_an_earlier_scan = false;
+            self.waiting.push_front(waiting);
+        } else {
+            self.refuse_waiting(waiting, why);
+        }
     }
 
     fn refuse_waiting(&mut self, mut waiting: Waiting, why: String) {
         if waiting.refused.is_some() {
-            self.given_up.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::Unusable(why) });
+            self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::Unusable(why) });
         } else {
             waiting.refused = Some(why);
             self.waiting.push_front(waiting);
@@ -202,7 +219,7 @@ impl<'a> AgentRuns<'a> {
                     return Ok(());
                 }
                 if let Some(waiting) = self.waiting.pop_front() {
-                    self.given_up.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
+                    self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
                 }
                 continue;
             }
@@ -270,7 +287,7 @@ impl<'a> AgentRuns<'a> {
                 let ended = result.as_ref().and_then(|result| result["subtype"].as_str()).unwrap_or_default();
                 if ended == "error_max_budget_usd" {
                     if waiting.capped_at.is_some() {
-                        self.given_up.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
+                        self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
                     } else {
                         waiting.capped_at = Some(reserved);
                         self.waiting.push_front(waiting);

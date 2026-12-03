@@ -1363,9 +1363,10 @@ fn a_resume_that_starts_at_hunt_rebuilds_the_hunt_packs_from_the_kept_clone_and_
 fn a_checkpoint_does_not_keep_the_repo_index_or_the_hunt_packs() {
     let stage = kept("checkpoint-no-index", FAILS_IN_HUNT);
 
-    assert!(stage.work.join("checkpoint-out").is_dir());
-    assert!(!stage.work.join("checkpoint-out").join(REPO_INDEX_FILE).exists());
-    assert!(!stage.work.join("checkpoint-out").join(HUNT_PACKS_DIR).exists());
+    let copy = stage.work.join("checkpoint-out-b");
+    assert!(copy.is_dir() && !stage.work.join("checkpoint-out").exists(), "only the last checkpoint's copy is kept");
+    assert!(!copy.join(REPO_INDEX_FILE).exists());
+    assert!(!copy.join(HUNT_PACKS_DIR).exists());
     let _ = fs::remove_dir_all(&stage.root);
 }
 

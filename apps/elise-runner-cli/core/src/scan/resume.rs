@@ -16,7 +16,9 @@ use std::path::Path;
 use std::path::PathBuf;
 
 const CHECKPOINT_FILE: &str = "checkpoint.json";
-const CHECKPOINT_OUT: &str = "checkpoint-out";
+const CHECKPOINT_COPIES: [&str; 2] = ["checkpoint-out", "checkpoint-out-b"];
+const NEW_FLOW_IS_OFF: &str =
+    "it was made by the new Scan flow and resumes only in it, and \"newScanFlow\" is off in this Runner's settings (turning it on lets this Scan resume).";
 const EARLIER: &str = "earlier-";
 const NO_CHECKPOINT: &str =
     "the work folder has no checkpoint this Runner can read (it was removed, or the Scan ended before its first one).";
@@ -29,12 +31,23 @@ struct Checkpoint {
     spent_usd: f64,
     commit: String,
     repo_status: String,
+    #[serde(default)]
+    new_flow: bool,
+    #[serde(default = "first_copy")]
+    files: String,
+    #[serde(default)]
+    taken_from: Option<String>,
+}
+
+fn first_copy() -> String {
+    CHECKPOINT_COPIES[0].to_string()
 }
 
 pub(super) struct Resume {
     pub(super) earlier: String,
     pub(super) done: Vec<String>,
     pub(super) before_usd: f64,
+    new_flow: bool,
 }
 
 pub fn refused(why: &str) -> String {
@@ -62,48 +75,76 @@ pub(super) fn write_checkpoint(work: &Path, job: &Job, done: &[String], spent_us
     let Some(repo_status) = repo_status(work) else {
         return;
     };
-    let copy = work.join(CHECKPOINT_OUT);
+    let previous = read_checkpoint(work).map(|checkpoint| checkpoint.files);
+    let [first, second] = CHECKPOINT_COPIES;
+    let files = if previous.as_deref() == Some(first) { second } else { first };
+    let copy = work.join(files);
     let _ = fs::remove_dir_all(&copy);
     if copy_out(&work.join("out"), &copy).is_err() {
         return;
     }
-    let checkpoint =
-        Checkpoint { scan_id: job.scan_id.clone(), phases_done: done.to_vec(), spent_usd: money(spent_usd), commit, repo_status };
-    let Ok(text) = serde_json::to_string(&checkpoint) else {
-        return;
+    let checkpoint = Checkpoint {
+        scan_id: job.scan_id.clone(),
+        phases_done: done.to_vec(),
+        spent_usd: money(spent_usd),
+        commit,
+        repo_status,
+        new_flow: job.new_flow,
+        files: files.to_string(),
+        taken_from: None,
     };
-    let partial = work.join(format!("{CHECKPOINT_FILE}.tmp"));
-    if fs::write(&partial, text).is_ok() {
-        let _ = fs::rename(partial, work.join(CHECKPOINT_FILE));
+    if save_checkpoint(work, &checkpoint).is_ok() {
+        if let Some(previous) = previous.filter(|previous| previous != files && CHECKPOINT_COPIES.contains(&previous.as_str())) {
+            let _ = fs::remove_dir_all(work.join(previous));
+        }
     }
+}
+
+fn save_checkpoint(work: &Path, checkpoint: &Checkpoint) -> Result<(), String> {
+    let failed = |e: String| format!("Could not write the folder's checkpoint: {e}");
+    let text = serde_json::to_string(checkpoint).map_err(|e| failed(e.to_string()))?;
+    let partial = work.join(format!("{CHECKPOINT_FILE}.tmp"));
+    fs::write(&partial, text).and_then(|()| fs::rename(partial, work.join(CHECKPOINT_FILE))).map_err(|e| failed(e.to_string()))
 }
 
 fn read_checkpoint(work: &Path) -> Option<Checkpoint> {
     serde_json::from_str(&fs::read_to_string(work.join(CHECKPOINT_FILE)).ok()?).ok()
 }
 
+fn kept_folder_of<'a>(job: &'a Job, work: &Path, old: &Path) -> Option<(&'a str, PathBuf)> {
+    let first = job.resumes_scan_id.as_deref();
+    let chain = first.into_iter().chain(job.earlier_scan_ids.iter().map(String::as_str)).filter(|id| safe_id(id));
+    let mut places = chain.flat_map(|id| {
+        let name = folder_name(id);
+        [(id, work.with_file_name(&name)), (id, old.join(name))]
+    });
+    places.find(|(_, folder)| is_real_folder(folder))
+}
+
+pub(super) fn made_by_the_old_flow(job: &Job, places: &Places) -> bool {
+    let kept = kept_folder_of(job, &places.new_folder(&job.scan_id), &places.old);
+    kept.and_then(|(_, folder)| read_checkpoint(&folder)).is_some_and(|checkpoint| !checkpoint.new_flow)
+}
+
 fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, FolderLock), String> {
-    let Some(first) = job.resumes_scan_id.as_deref().filter(|id| safe_id(id)) else {
+    if job.resumes_scan_id.as_deref().filter(|id| safe_id(id)).is_none() {
         return Err(refused("the job does not name the earlier Scan."));
-    };
+    }
     if job.source != Source::Git {
         return Err(refused("only a Scan of a git repository can be resumed."));
     }
     if job.skill != "full" || job.phase_prompts.is_empty() {
         return Err(refused("the job carries no Phase prompts to continue with."));
     }
-    let chain = std::iter::once(first).chain(job.earlier_scan_ids.iter().map(String::as_str)).filter(|id| safe_id(id));
-    let places = chain.flat_map(|id| {
-        let name = folder_name(id);
-        [(id, work.with_file_name(&name)), (id, old.join(name))]
-    });
-    let (earlier, kept) =
-        places.into_iter().find(|(_, folder)| is_real_folder(folder)).unwrap_or_else(|| (first, work.with_file_name(folder_name(first))));
-    if !is_real_folder(&kept) {
+    let Some((earlier, kept)) = kept_folder_of(job, work, old) else {
         return Err(refused(NO_CHECKPOINT));
-    }
+    };
     let lock = FolderLock::hold(&kept).ok_or_else(|| refused("its work folder is in use by another process."))?;
-    check_folder(earlier, &kept).map(|resume| (resume, kept, lock))
+    let resume = check_folder(earlier, &kept)?;
+    if resume.new_flow != job.new_flow {
+        return Err(refused(NEW_FLOW_IS_OFF));
+    }
+    Ok((resume, kept, lock))
 }
 
 pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
@@ -120,7 +161,7 @@ pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String>
     let Some(checkpoint) = read_checkpoint(work) else {
         return Err(refused(NO_CHECKPOINT));
     };
-    if checkpoint.scan_id != earlier {
+    if checkpoint.scan_id != earlier && checkpoint.taken_from.as_deref() != Some(earlier) {
         return Err(refused(&format!("the work folder's checkpoint belongs to Scan {}, not Scan {earlier}.", checkpoint.scan_id)));
     }
     let in_order =
@@ -136,8 +177,11 @@ pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String>
     if repo_status(work).as_deref() != Some(checkpoint.repo_status.as_str()) {
         return Err(refused("the repository in the work folder has been edited since the earlier Scan's last Phase."));
     }
+    if !CHECKPOINT_COPIES.contains(&checkpoint.files.as_str()) || !is_real_folder(&work.join(&checkpoint.files)) {
+        return Err(refused("the files of the work folder's last checkpoint are gone."));
+    }
     let done = checkpoint.phases_done.into_iter().filter(|phase| phase != "report").collect();
-    Ok(Resume { earlier: earlier.to_string(), done, before_usd: logged_spend(work) })
+    Ok(Resume { earlier: earlier.to_string(), done, before_usd: logged_spend(work), new_flow: checkpoint.new_flow })
 }
 
 fn logged_spend(work: &Path) -> f64 {
@@ -187,16 +231,21 @@ pub(super) async fn execute_resume(
 fn take_over(job: &Job, kept: &Path, work: &Path, earlier: &str) -> Result<(), String> {
     let _ = fs::remove_dir_all(work);
     let failed = |e: std::io::Error| format!("Could not take over the earlier Scan's work folder: {e}");
-    let moved = move_folder(kept, work).map_err(failed)?;
-    let taken = only_for_the_person(work)
-        .map_err(failed)
-        .and_then(|()| rename_checkpoint(work, &job.scan_id))
-        .and_then(|()| set_earlier_logs_aside(work, earlier));
+    rename_checkpoint(kept, &job.scan_id, Some(earlier))?;
+    let moved = match move_folder(kept, work) {
+        Ok(moved) => moved,
+        Err(error) => {
+            let _ = rename_checkpoint(kept, earlier, None);
+            return Err(failed(error));
+        }
+    };
+    let taken = only_for_the_person(work).map_err(failed).and_then(|()| set_earlier_logs_aside(work, earlier));
     if let Err(error) = taken {
         if moved == Moved::Copied {
             let _ = fs::remove_dir_all(work);
+            let _ = rename_checkpoint(kept, earlier, None);
         } else {
-            let _ = rename_checkpoint(work, earlier);
+            let _ = rename_checkpoint(work, earlier, None);
             let _ = fs::rename(work, kept);
         }
         return Err(error);
@@ -207,11 +256,11 @@ fn take_over(job: &Job, kept: &Path, work: &Path, earlier: &str) -> Result<(), S
     Ok(())
 }
 
-fn rename_checkpoint(work: &Path, scan_id: &str) -> Result<(), String> {
+fn rename_checkpoint(work: &Path, scan_id: &str, taken_from: Option<&str>) -> Result<(), String> {
     let mut checkpoint = read_checkpoint(work).ok_or_else(|| "Could not read the folder's checkpoint.".to_string())?;
     checkpoint.scan_id = scan_id.to_string();
-    let text = serde_json::to_string(&checkpoint).map_err(|e| format!("Could not write the folder's checkpoint: {e}"))?;
-    fs::write(work.join(CHECKPOINT_FILE), text).map_err(|e| format!("Could not write the folder's checkpoint: {e}"))
+    checkpoint.taken_from = taken_from.map(str::to_string);
+    save_checkpoint(work, &checkpoint)
 }
 
 const RESUME_NOTE: &str = "This run carries on from an earlier attempt at this audit that ended before it finished, and its files are in ./out. Keep every unit of ./out/coverage-ledger.json whose status is final exactly as it is. Put each unit whose status is in_progress back to planned. Work only the units that are not final, and continue at the wave the ledger and run-metadata.json record. Do not redo finished work.";
@@ -253,7 +302,7 @@ pub(super) async fn restart_prompt(tools: &Tools, work: &Path, phase: &str, prom
 pub(super) fn restore_checkpoint(work: &Path) -> Result<(), String> {
     let out = work.join("out");
     let _ = fs::remove_dir_all(&out);
-    let copy = work.join(CHECKPOINT_OUT);
+    let copy = work.join(read_checkpoint(work).map_or_else(first_copy, |checkpoint| checkpoint.files));
     if copy.is_dir() {
         copy_out(&copy, &out).map_err(|e| format!("Could not put the files of the last checkpoint back: {e}"))
     } else {

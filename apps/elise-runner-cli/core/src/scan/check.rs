@@ -10,7 +10,7 @@ use super::phases::{Halt, VALIDATED_AFTER};
 use super::runner_phase::{
     listed, metadata_of, note_gaps, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
 };
-use super::runs::{AgentRuns, Ask, GaveUp, Reply, Turn, ANSWERS_DIR};
+use super::runs::{AgentRuns, Ask, GaveUp, Reply, Turn};
 use super::spend::Spent;
 use crate::ledger::{apply_check_updates, defer_candidates, Check, Method};
 use crate::live;
@@ -21,7 +21,6 @@ use std::io::Write;
 use std::path::Path;
 
 const CHECKER_MINUTES: u64 = 8;
-const CHECKER_KINDS: [&str; 3] = ["checker", "final-checker", "tie-checker"];
 
 #[derive(Clone)]
 enum Stage {
@@ -300,15 +299,6 @@ impl Findings {
     }
 }
 
-fn forget_checker_answers(work: &Path) {
-    for entry in fs::read_dir(work.join(ANSWERS_DIR)).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if CHECKER_KINDS.iter().any(|kind| name.strip_prefix(kind).is_some_and(|rest| rest.starts_with('-'))) {
-            let _ = fs::remove_file(entry.path());
-        }
-    }
-}
-
 async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let work = phase.work;
     let mut found = Findings { ledger: ledger_values(work), ..Findings::default() };
@@ -322,7 +312,6 @@ async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<
     let loose: Vec<String> =
         candidates.keys().filter(|fingerprint| !found.ledger.iter().any(|unit| holds(unit, fingerprint))).cloned().collect();
     found.write(work)?;
-    forget_checker_answers(work);
 
     let ran = run_checkers(phase, spent, &candidates, &mut found).await;
     if ran.is_ok() {
@@ -369,6 +358,7 @@ async fn run_checkers(
 
     let mut ids = Ids::unused_in(&found.ledger);
     let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
+    ids.reserve(runs.kept_keys());
     let mut asked: HashMap<String, Asked> = HashMap::new();
     let ask = |runs: &mut AgentRuns<'_>,
                asked: &mut HashMap<String, Asked>,
@@ -381,8 +371,14 @@ async fn run_checkers(
             Stage::Final => ("final-checker", FINAL_ANSWER),
             Stage::Tie { .. } => ("tie-checker", FINAL_ANSWER),
         };
-        let key = ids.take(kind);
-        runs.ask(Ask { key: key.clone(), prompt: prompt(&key, fingerprint, &stage, record), schema });
+        let judged = match &stage {
+            Stage::Check => json!(candidates.get(fingerprint)),
+            Stage::Final => json!(record),
+            Stage::Tie { replacement } => replacement.clone(),
+        };
+        let job = json!({ "kind": kind, "fingerprint": fingerprint, "judged": judged });
+        let key = runs.kept_key(&job).unwrap_or_else(|| ids.take(kind));
+        runs.ask(Ask { key: key.clone(), job, prompt: prompt(&key, fingerprint, &stage, record), schema });
         asked.insert(key, Asked { fingerprint: fingerprint.to_string(), stage });
     };
     for fingerprint in candidates.keys() {

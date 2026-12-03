@@ -1481,6 +1481,11 @@ impl Running {
         assert!(sent.success(), "kill -s {name} failed");
     }
 
+    pub fn kill(mut self) {
+        self.child.kill().expect("the program can be killed");
+        self.child.wait().expect("the killed program ends");
+    }
+
     pub fn finish(mut self) -> Output {
         let mut status = None;
         until(|| {

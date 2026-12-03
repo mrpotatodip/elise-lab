@@ -88,6 +88,10 @@ impl Ids {
         Ids { taken: agent_ids(ledger), next: HashMap::new() }
     }
 
+    pub(super) fn reserve<'k>(&mut self, keys: impl Iterator<Item = &'k str>) {
+        self.taken.extend(keys.map(str::to_string));
+    }
+
     pub(super) fn take(&mut self, kind: &'static str) -> String {
         loop {
             let number = self.next.entry(kind).or_default();
