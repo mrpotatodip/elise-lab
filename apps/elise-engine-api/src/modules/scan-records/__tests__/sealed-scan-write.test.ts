@@ -264,19 +264,26 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     const [row] = await rawFindings("handed-back");
     const shown = (await listAs(acme)).find((finding) => finding.title === "Found again under its fingerprint");
 
-    expect([row.fingerprint, row.fingerprintHmac]).toEqual([fingerprint, fingerprint]);
+    expect([row.fingerprint, row.fingerprintHmac, row.origin]).toEqual([fingerprint, fingerprint, "carried"]);
     expect([shown?.findingId, shown?.triage?.status]).toEqual(["SQLI-1", "false_positive"]);
   });
 
-  it("is stored as seen again, and one the Repo never held as new", async () => {
-    await recordScan("again", [confirmed("SQLI-1", "Known"), confirmed("NEVER-HELD", "Unknown")]);
-    const rows = await rawFindings("again");
-    const originOf = async (id: string) => {
-      const fingerprint = await hmacOf(id);
-      return rows.find((row) => row.fingerprint === fingerprint)?.origin;
-    };
+  it("is new when only a Scan that started later holds it", async () => {
+    const fingerprint = await hmacOf("STARTED-LATER");
+    await test.raw.insert(scans).values(scanValues(acme, repoId, "later", "2027-01-01T00:00:00Z", { skill: "full" }));
+    await test.raw.insert(scanFindings).values({
+      tenantId: acme,
+      scanId: "later",
+      findingId: "STARTED-LATER",
+      fingerprint,
+      status: "confirmed",
+      severity: "high",
+      title: "From a later Scan",
+      class: "injection",
+    });
+    await recordScan("started-first", [confirmed("STARTED-LATER", "Found by the Scan that started first")]);
 
-    expect([await originOf("SQLI-1"), await originOf("NEVER-HELD")]).toEqual(["carried", "new"]);
+    expect((await rawFindings("started-first")).map((row) => row.origin)).toEqual(["new"]);
   });
 
   it("is saved once when the same Scan also reports it under its id", async () => {

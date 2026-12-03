@@ -44,7 +44,7 @@ export const saveLiveFindingsSvc = (
       catch: toExternalError,
     });
     const unique = [...new Map(rows.map((row) => [row.findingId, row])).values()];
-    const sealedAll = yield* sealFindingRowsSvc(db, sealer, runner.accountId, scan.repoId, unique);
+    const sealedAll = yield* sealFindingRowsSvc(db, sealer, runner.accountId, scan.repoId, scanId, unique);
     const stored = yield* liveFindingIdsEffect(db, scanId);
     const rowOf = new Map(stored.map((row) => [row.fingerprint, row.id]));
     const room = Math.max(0, LIVE_FINDINGS_PER_SCAN_MAX - stored.length);

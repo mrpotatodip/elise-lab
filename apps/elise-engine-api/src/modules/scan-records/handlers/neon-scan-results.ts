@@ -31,7 +31,8 @@ export const sealScanResultsSvc = (
   Effect.gen(function* () {
     const sealer = yield* sealerEffect(db, env.DATA_MASTER_KEY, params.accountId);
     const profile = yield* readScanResultsSvc(env.REPORTS, params, status, sealer.open);
-    const findings = yield* sealFindingRowsSvc(db, sealer, params.accountId, repoId, profile?.findings ?? []);
+    const rows = profile?.findings ?? [];
+    const findings = yield* sealFindingRowsSvc(db, sealer, params.accountId, repoId, params.scanId, rows);
     const sealedError = yield* Effect.tryPromise({
       try: () => sealer.textOrNull(error),
       catch: toExternalError,

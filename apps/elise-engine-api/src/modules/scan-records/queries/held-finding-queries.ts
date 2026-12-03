@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { Effect } from "effect";
 import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
@@ -6,7 +6,13 @@ import { toDbError, type DbError } from "#/lib/effect-query";
 import { DECIDED_PROBLEMS_STATUSES } from "#/modules/decided-problems/constants";
 import type { HeldFinding } from "#/modules/scan-records/types";
 
-export const fingerprintsOfEarlierScansEffect = (
+const startOf = (db: AppDbType, tenantId: string, scanId: string) =>
+  db
+    .select({ createdAt: scans.createdAt })
+    .from(scans)
+    .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId)));
+
+export const findFingerprintsSeenBeforeEffect = (
   db: AppDbType,
   tenantId: string,
   repoId: string,
@@ -26,7 +32,7 @@ export const fingerprintsOfEarlierScansEffect = (
                 eq(scanFindings.tenantId, tenantId),
                 eq(scans.repoId, repoId),
                 eq(scans.status, "succeeded"),
-                ne(scans.id, scanId),
+                lt(scans.createdAt, startOf(db, tenantId, scanId)),
                 inArray(scanFindings.fingerprint, [...fingerprints]),
               ),
             )
