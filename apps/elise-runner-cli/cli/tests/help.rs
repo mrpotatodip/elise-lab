@@ -1,5 +1,7 @@
 mod support;
 
+use elise_runner_cli::args::{self, Parsed};
+use elise_runner_cli::help;
 use serde_json::Value;
 use support::{Engine, Runner};
 
@@ -69,8 +71,7 @@ fn every_command_page_has_what_a_caller_needs() {
 
 #[test]
 fn the_parser_accepts_exactly_the_flags_the_table_lists() {
-    let runner = offline_runner();
-    let table = table(&runner);
+    let table = help::commands_json(None);
     let commands = table["commands"].as_array().unwrap();
     let mut every_flag: Vec<&str> = vec!["--zz-undocumented", "--parallel", "--yes", "--once", "--json"];
     for command in commands {
@@ -94,11 +95,25 @@ fn the_parser_accepts_exactly_the_flags_the_table_lists() {
             if *flag == "--parallel" {
                 args.push("2");
             }
-            let output = runner.run(&args, "");
-            let refused = output.code == 2 && output.stderr.contains("does not take");
-            assert_eq!(!refused, listed.contains(flag), "{name} {flag}: exit {} {}", output.code, output.stderr);
+            let args: Vec<String> = args.into_iter().map(String::from).collect();
+            let problem = match args::parse(&args) {
+                Parsed::Usage(problem) => problem,
+                _ => String::new(),
+            };
+            let refused = problem.contains("does not take");
+            assert_eq!(!refused, listed.contains(flag), "{name} {flag}: {problem}");
         }
     }
+}
+
+#[test]
+fn a_flag_the_command_does_not_list_exits_2() {
+    let runner = offline_runner();
+
+    let output = runner.run(&["status", "--zz-undocumented"], "");
+
+    assert_eq!(output.code, 2);
+    assert!(output.stderr.contains("`status` does not take `--zz-undocumented`"), "{}", output.stderr);
 }
 
 #[test]
