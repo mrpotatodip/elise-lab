@@ -9,8 +9,30 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  SELECTION: ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '--all' }}
+
 jobs:
-  check:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.pick.outputs.projects }}
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: pick
+        run: |
+          node scripts/pick-projects.mjs $SELECTION > picked.txt
+          cat picked.txt
+          cat picked.txt >> "$GITHUB_OUTPUT"
+
+  ubuntu:
+    needs: pick
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,9 +50,13 @@ jobs:
           key: ${{ hashFiles('apps/elise-runner-cli/rust-toolchain.toml') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:scripts
-      - run: node scripts/check-changed.mjs ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '--all' }}
+      - run: node scripts/check-changed.mjs $SELECTION --projects "$PICKED"
+        env:
+          PICKED: ${{ needs.pick.outputs.projects }}
 
   runner-windows:
+    needs: pick
+    if: needs.pick.outputs.runner == 'true'
     runs-on: windows-latest
     defaults:
       run:
@@ -44,3 +70,16 @@ jobs:
           key: ${{ hashFiles('apps/elise-runner-cli/rust-toolchain.toml') }}
       - run: cargo build --locked -p elise-runner-cli
       - run: cargo test --locked -p elise-runner-cli
+
+  check:
+    needs: [pick, ubuntu, runner-windows]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/ci-result.mjs
+        env:
+          PICK: ${{ needs.pick.result }}
+          UBUNTU: ${{ needs.ubuntu.result }}
+          WINDOWS: ${{ needs.runner-windows.result }}
+          RUNNER: ${{ needs.pick.outputs.runner }}

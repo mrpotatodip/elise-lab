@@ -1,22 +1,19 @@
 #!/usr/bin/env node
 // Lists the files oxfmt would change, counted per project. Writes nothing; exits 1 when any file differs.
-import { spawnSync } from "node:child_process";
+import { listUnformatted } from "./check-format.mjs";
 
-const result = spawnSync("pnpm", ["exec", "oxfmt", "--list-different", "**/*.{ts,tsx,js,mjs,css}"], {
-  encoding: "utf8",
-});
-if (result.error) {
-  console.error(`format: could not run oxfmt: ${result.error.message}`);
+const { files, status, stdout, stderr, error } = listUnformatted();
+if (error) {
+  console.error(error);
   process.exit(1);
 }
-const files = result.stdout.split("\n").filter(Boolean);
-if (files.length === 0 && result.status === 0) {
+if (files.length === 0 && status === 0) {
   console.log("format: every file is formatted");
   process.exit(0);
 }
 if (files.length === 0) {
-  console.error(result.stderr || result.stdout);
-  process.exit(result.status ?? 1);
+  console.error(stderr || stdout);
+  process.exit(status ?? 1);
 }
 
 const projectOf = (file) => {

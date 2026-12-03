@@ -14,11 +14,21 @@ const STUBS = {
 };
 const fixtures = [];
 
-const makeFixture = (projects, dependencies = {}) => {
+const writeFiles = (root, files) => {
+  for (const [file, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), content);
+  }
+};
+
+const makeFixture = (projects, dependencies = {}, { reads = {}, files = {} } = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-changed-"));
   fixtures.push(root);
   fs.mkdirSync(path.join(root, "scripts"));
-  fs.copyFileSync(path.join(scriptsDir, "check-changed.mjs"), path.join(root, "scripts/check-changed.mjs"));
+  const parts = ["changed", "format", "output", "projects", "reads", "rules", "run"].map((part) => `check-${part}`);
+  for (const name of [...parts, "pick-projects"]) {
+    fs.copyFileSync(path.join(scriptsDir, `${name}.mjs`), path.join(root, `scripts/${name}.mjs`));
+  }
   for (const [file, exportName] of Object.entries(STUBS)) {
     fs.writeFileSync(path.join(root, `scripts/${file}.mjs`), `export const ${exportName} = () => [];\n`);
   }
@@ -30,9 +40,11 @@ const makeFixture = (projects, dependencies = {}) => {
         name: dir.replace("/", "-"),
         scripts: { check },
         dependencies: Object.fromEntries((dependencies[dir] ?? []).map((d) => [d.replace("/", "-"), "workspace:*"])),
+        externalReads: reads[dir],
       }),
     );
   }
+  writeFiles(root, files);
   spawnSync("git", ["init", "-q"], { cwd: root });
   spawnSync("git", ["add", "apps", "packages"], { cwd: root });
   return root;
@@ -52,14 +64,14 @@ const commitAll = (root, message) => {
   git("commit", "-q", "-m", message);
 };
 
-const changedRepo = (projects, dependencies, changedFile) => {
-  const root = makeFixture(projects, dependencies);
+const changedRepo = (projects, dependencies, changedFile, options) => {
+  const root = makeFixture(projects, dependencies, options);
   for (const file of ["pnpm-lock.yaml", "README.md"]) fs.writeFileSync(path.join(root, file), "a\n");
   fs.writeFileSync(path.join(root, "package.json"), "{}\n");
   fs.mkdirSync(path.join(root, "node_modules/.bin"), { recursive: true });
   fs.writeFileSync(path.join(root, "node_modules/.bin/oxfmt"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   fs.writeFileSync(path.join(root, ".gitignore"), "node_modules\n");
-  fs.mkdirSync(path.join(root, "docs"));
+  fs.mkdirSync(path.join(root, "docs"), { recursive: true });
   fs.mkdirSync(path.join(root, ".github/workflows"), { recursive: true });
   fs.writeFileSync(path.join(root, "docs/guide.md"), "a\n");
   fs.writeFileSync(path.join(root, ".github/workflows/check.yml"), "a\n");
@@ -239,31 +251,288 @@ describe("check-changed", () => {
     ]);
   });
 
-  describe("--base cross-project file reads", () => {
+  describe("a moved file", () => {
+    const projects = { "apps/from": "node -e 0", "apps/reader": "node -e 0", "apps/to": "node -e 0" };
+    const files = { "apps/from/shared/case.json": "{}\n" };
+    const reads = { "apps/reader": ["apps/from/shared"] };
+    const move = (root) => {
+      fs.mkdirSync(path.join(root, "apps/to"), { recursive: true });
+      spawnSync("git", ["mv", "apps/from/shared/case.json", "apps/to/case.json"], { cwd: root });
+      writeFiles(root, { "apps/from/shared/other.json": "[]\n" });
+    };
+
+    it("on a PR selects the project it left and that project's readers", () => {
+      const root = changedRepo(projects, {}, "docs/guide.md", { files, reads });
+      move(root);
+      fs.rmSync(path.join(root, "apps/from/shared/other.json"));
+      commitAll(root, "move");
+      const { status, stdout, stderr } = run(root, { ci: true, args: ["--base", "main~1"] });
+      assert.deepEqual(ranProjects(stdout), ["apps/from", "apps/reader", "apps/to"], stderr + status);
+    });
+
+    it("in the hook selects the project it left", () => {
+      const root = changedRepo(projects, {}, "docs/guide.md", { files });
+      fs.mkdirSync(path.join(root, "apps/to"), { recursive: true });
+      spawnSync("git", ["mv", "apps/from/shared/case.json", "apps/to/case.json"], { cwd: root });
+      const { stdout } = run(root, { ci: true });
+      assert.deepEqual(ranProjects(stdout), ["apps/from", "apps/to"]);
+    });
+  });
+
+  describe("CI jobs", () => {
+    const projects = { "apps/elise-runner-cli": "node -e 0", "apps/web": 'node -e "process.exit(1)"' };
+    const reads = { "apps/elise-runner-cli": ["docs/guide.md"] };
+    const script = (root, name, { args = [], env = {} } = {}) =>
+      spawnSync("node", [`scripts/${name}.mjs`, ...args], {
+        cwd: root,
+        env: { ...process.env, ...env },
+        encoding: "utf8",
+      });
+
+    for (const [name, file, picked, runner] of [
+      ["a Runner change", "apps/elise-runner-cli/a.rs", ["apps/elise-runner-cli"], true],
+      ["a change to a file the Runner reads", "docs/guide.md", ["apps/elise-runner-cli"], true],
+      ["a change elsewhere", "apps/web/a.ts", ["apps/web"], false],
+    ]) {
+      it(`picking projects says whether Windows runs: ${name}`, () => {
+        const root = changedRepo(projects, {}, file, { reads });
+        const { status, stdout } = script(root, "pick-projects", { args: ["--base", "main~1"] });
+        assert.equal(status, 0);
+        assert.equal(stdout, `projects=${JSON.stringify(picked)}\nrunner=${runner}\n`);
+      });
+    }
+
+    it("the check runs the projects picked earlier instead of picking again", () => {
+      const root = changedRepo(projects, {}, "apps/web/a.ts", { reads });
+      const args = ["--base", "main~1", "--projects", '["apps/elise-runner-cli"]'];
+      const { status, stdout, stderr } = run(root, { ci: true, args });
+      assert.equal(status, 0, stderr);
+      assert.deepEqual(ranProjects(stdout), ["apps/elise-runner-cli"]);
+    });
+
+    for (const [name, value] of [
+      ["nothing", ""],
+      ["text that is not a list", "apps/web"],
+      ["an unknown project", '["apps/gone"]'],
+    ]) {
+      it(`the check fails when the picked projects are ${name}`, () => {
+        const root = changedRepo(projects, {}, "docs/guide.md");
+        const { status, stdout } = run(root, { ci: false, args: ["--base", "main~1", "--projects", value] });
+        assert.notEqual(status, 0);
+        assert.doesNotMatch(stdout, /check ok/);
+      });
+    }
+
+    const result = (PICK, UBUNTU, WINDOWS, RUNNER) =>
+      script(scriptsDir + "/..", "ci-result", { env: { PICK, UBUNTU, WINDOWS, RUNNER } }).status;
+
+    for (const [jobs, status] of [
+      [["success", "success", "success", "true"], 0],
+      [["success", "success", "skipped", "false"], 0],
+      [["success", "success", "skipped", "true"], 1],
+      [["success", "success", "skipped", ""], 1],
+      [["success", "success", "failure", "true"], 1],
+      [["success", "success", "cancelled", "true"], 1],
+      [["success", "failure", "success", "true"], 1],
+      [["success", "skipped", "skipped", "false"], 1],
+      [["failure", "success", "skipped", "false"], 1],
+    ]) {
+      it(`the final job ${status ? "fails" : "passes"} for pick, ubuntu, windows, runner: ${jobs.join(" ")}`, () => {
+        assert.equal(result(...jobs), status);
+      });
+    }
+  });
+
+  describe("repo rules", () => {
+    const checkAll = (files, { oxfmt } = {}) => {
+      const root = changedRepo({ "apps/engine": "node -e 0" }, {}, "docs/guide.md", { files });
+      if (oxfmt) fs.writeFileSync(path.join(root, "node_modules/.bin/oxfmt"), `#!/bin/sh\nexec "${oxfmt}" "$@"\n`);
+      return run(root, { ci: false, args: ["--all"] });
+    };
+
+    for (const [name, config, where] of [
+      ["a top-level variable", { vars: { APP_URL: "http://localhost:3100" } }, "vars.APP_URL"],
+      ["an environment variable", { env: { dev: { vars: { API: "http://127.0.0.1:8787" } } } }, "env.dev.vars.API"],
+    ]) {
+      it(`a wrangler variable that holds only a local address fails: ${name}`, () => {
+        const { status, stderr } = checkAll({ "apps/engine/wrangler.jsonc": JSON.stringify(config) });
+        assert.notEqual(status, 0);
+        assert.ok(stderr.includes(`apps/engine/wrangler.jsonc: ${where} is`), stderr);
+      });
+    }
+
+    it("a wrangler variable that lists real addresses beside a local one passes", () => {
+      const { status, stderr } = checkAll({
+        "apps/engine/wrangler.jsonc":
+          '{\n  // origins\n  "vars": { "ORIGINS": "https://example.com,http://localhost:3100", },\n}\n',
+      });
+      assert.equal(status, 0, stderr);
+    });
+
+    it("an unformatted file fails and is named", () => {
+      const oxfmt = path.join(scriptsDir, "../node_modules/.bin/oxfmt");
+      const files = { ".oxfmtrc.json": '{ "ignorePatterns": ["scripts/**"] }\n', "apps/engine/src/a.ts": "let  a\n" };
+      const { status, stderr } = checkAll(files, { oxfmt });
+      assert.notEqual(status, 0);
+      assert.match(stderr, /format: 1 file\(s\) not formatted[\s\S]*apps\/engine\/src\/a\.ts/);
+    });
+  });
+
+  describe("declared reads", () => {
     const projects = {
-      "apps/elise-runner-cli": "node -e 0",
-      "apps/elise-engine-api": "node -e 0",
-      "apps/elise-marketing-web": "node -e 0",
+      "apps/engine": "node -e 0",
+      "apps/marketing": "node -e 0",
+      "apps/runner": "node -e 0",
       "packages/contracts": "node -e 0",
     };
+    const dependencies = { "apps/engine": ["packages/contracts"] };
+    const reads = {
+      "apps/engine": ["apps/runner/src/checks.rs"],
+      "apps/runner": ["packages/contracts/fixtures/", "docs/guide.md"],
+    };
+    const files = { "apps/runner/src/checks.rs": "a\n", "packages/contracts/fixtures/case.json": "{}\n" };
+
     for (const [name, file, expected] of [
       [
-        "a contracts fixture diff selects the runner",
-        "packages/contracts/fixtures/trace-classifier/case.json",
-        ["apps/elise-runner-cli", "packages/contracts"],
+        "a file under a declared folder selects its project, the dependents and the reader",
+        "packages/contracts/fixtures/case.json",
+        ["apps/engine", "apps/runner", "packages/contracts"],
       ],
       [
-        "a security-audit skill diff selects the runner",
-        "apps/elise-engine-api/skills/security-audit/SKILL.md",
-        ["apps/elise-engine-api", "apps/elise-runner-cli"],
+        "a declared file selects its project and the reader",
+        "apps/runner/src/checks.rs",
+        ["apps/engine", "apps/runner"],
       ],
+      ["a file beside a declared one does not select the reader", "apps/runner/src/other.rs", ["apps/runner"]],
+      ["a declared document outside every project selects the reader", "docs/guide.md", ["apps/runner"]],
     ]) {
       it(name, () => {
-        const root = changedRepo(projects, {}, file);
+        const root = changedRepo(projects, dependencies, file, { reads, files });
         const { status, stdout } = run(root, { ci: true, args: ["--base", "main~1"] });
         assert.equal(status, 0);
         assert.deepEqual(ranProjects(stdout), expected);
       });
     }
+
+    it("a path declared with a leading ./ selects the reader", () => {
+      const written = { "apps/runner": ["./docs/guide.md"] };
+      const root = changedRepo(projects, dependencies, "docs/guide.md", { reads: written, files });
+      const { stdout } = run(root, { ci: true, args: ["--base", "main~1"] });
+      assert.deepEqual(ranProjects(stdout), ["apps/runner"]);
+    });
+
+    const checkAll = (extra, options = {}) => {
+      const root = changedRepo(projects, dependencies, "docs/guide.md", {
+        ...options,
+        files: { "apps/engine/src/limits.ts": "export const limit = 6;\n", ...extra },
+      });
+      return run(root, { ci: false, args: ["--all"] });
+    };
+
+    for (const [name, files, written, target] of [
+      [
+        "a path to a file",
+        { "apps/runner/src/a.ts": 'new URL("../../engine/src/limits.ts", import.meta.url);\n' },
+        "../../engine/src/limits.ts",
+        "apps/engine/src/limits.ts",
+      ],
+      [
+        "an import without an extension",
+        { "apps/runner/src/a.ts": "import { limit } from '../../engine/src/limits';\n" },
+        "../../engine/src/limits",
+        "apps/engine/src/limits.ts",
+      ],
+      [
+        "a path to a folder",
+        { "apps/runner/src/a.mjs": "readdirSync(`../../engine/src`);\n" },
+        "../../engine/src",
+        "apps/engine/src",
+      ],
+      [
+        "a Rust path from the crate folder",
+        {
+          "apps/runner/core/Cargo.toml": "[package]\n",
+          "apps/runner/core/tests/a.rs": 'concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine/src/limits.ts");\n',
+        },
+        "/../../engine/src/limits.ts",
+        "apps/engine/src/limits.ts",
+      ],
+      [
+        "a path to a document outside every project",
+        { "apps/runner/src/a.ts": 'readFileSync("../../../docs/guide.md");\n' },
+        "../../../docs/guide.md",
+        "docs/guide.md",
+      ],
+      [
+        "a path with a wildcard",
+        { "apps/runner/src/a.json": '{ "include": ["../../engine/src/**/*.ts"] }\n' },
+        "../../engine/src/**/*.ts",
+        "apps/engine/src",
+      ],
+      [
+        "a path to the folder that holds every package",
+        { "apps/runner/src/a.mjs": 'readdirSync("../../../packages");\n' },
+        "../../../packages",
+        "packages",
+      ],
+    ]) {
+      it(`an undeclared read fails and is named: ${name}`, () => {
+        const { status, stderr } = checkAll(files);
+        const file = Object.keys(files).at(-1);
+        assert.notEqual(status, 0);
+        assert.ok(stderr.includes(`${file} reads "${written}" (${target})`), stderr);
+      });
+    }
+
+    it("the hook checks only projects with staged changes, not the readers of a staged file", () => {
+      const root = changedRepo(projects, dependencies, "docs/guide.md", { reads, files });
+      writeFiles(root, { "apps/runner/src/checks.rs": "b\n" });
+      spawnSync("git", ["add", "-A"], { cwd: root });
+      const { status, stdout } = run(root, { ci: true });
+      assert.equal(status, 0);
+      assert.deepEqual(ranProjects(stdout), ["apps/runner"]);
+    });
+
+    it("a declared path that does not exist fails and is named", () => {
+      const { status, stderr } = checkAll({}, { reads: { "apps/runner": ["apps/engine/src/gone.ts"] } });
+      assert.notEqual(status, 0);
+      assert.match(stderr, /apps\/runner\/package\.json.*apps\/engine\/src\/gone\.ts.*does not exist/);
+    });
+
+    it("a read covered by a workspace dependency, direct or transitive, passes", () => {
+      const root = changedRepo(
+        { ...projects, "packages/db": "node -e 0" },
+        { "apps/engine": ["packages/db"], "packages/db": ["packages/contracts"] },
+        "docs/guide.md",
+        {
+          files: {
+            "packages/db/schema.ts": "export {};\n",
+            "packages/contracts/limits.ts": "export {};\n",
+            "apps/engine/src/a.ts":
+              'import "../../../packages/db/schema";\nimport "../../../packages/contracts/limits";\n',
+          },
+        },
+      );
+      const { status, stderr } = run(root, { ci: false, args: ["--all"] });
+      assert.equal(status, 0, stderr);
+    });
+
+    it("a path that stays inside the project from its own folder passes", () => {
+      const { status, stderr } = checkAll({
+        "apps/runner/src/engine/types.ts": "export {};\n",
+        "apps/engine/types.ts": "export {};\n",
+        "apps/runner/src/run/a.ts": 'import "../engine/types";\n',
+      });
+      assert.equal(status, 0, stderr);
+    });
+
+    it("a read of a local file that Git does not track passes", () => {
+      const { status, stderr } = checkAll({
+        "apps/engine/.gitignore": ".env\n",
+        "apps/engine/.env": "A=1\n",
+        "apps/runner/src/a.mjs": 'readFileSync("../../engine/.env");\n',
+      });
+      assert.equal(status, 0, stderr);
+    });
   });
 });

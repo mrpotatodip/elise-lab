@@ -8,7 +8,7 @@
     "build": "astro build",
     "preview": "astro preview --port 3200",
     "lint": "oxlint src",
-    "deploy": "node ../../scripts/deploy-guard.mjs apps/elise-marketing-web && astro build && wrangler deploy",
+    "deploy": "node ../../scripts/deploy-app.mjs apps/elise-marketing-web",
     "check": "astro check && oxlint src && node scripts/check-copy.mjs"
   },
   "dependencies": {
