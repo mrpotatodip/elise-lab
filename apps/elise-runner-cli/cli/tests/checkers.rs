@@ -1,7 +1,7 @@
 mod support;
 
 use serde_json::{json, Value};
-use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
+use support::{clean_critic, hunted_unit, job_with_profile, merge_rule, recon_entry, recon_rule, Engine, Runner, Stubs, CODE, MERGE};
 
 const UPLOAD: &str = "u2";
 const ACCESS: &str = "u1";
@@ -59,6 +59,8 @@ struct Scan {
     stubs: Stubs,
     answer: Value,
     rules: Vec<Value>,
+    merge: Value,
+    open: Vec<&'static str>,
 }
 
 fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
@@ -74,7 +76,7 @@ fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
         units.push(hunted_unit(ACCESS, "src/api.ts", &[]));
     }
     let answer = json!({ "units": units, "candidates": candidates });
-    Scan { engine, runner, stubs, answer, rules: rules.to_vec() }
+    Scan { engine, runner, stubs, answer, rules: rules.to_vec(), merge: merge_rule(json!([])), open: Vec::new() }
 }
 
 fn two_candidates(rules: &[Value]) -> Scan {
@@ -99,9 +101,14 @@ impl Scan {
         ]);
         recon["cost"] = json!(recon_cost);
         let hunter = json!({ "when": ["You are one hunter"], "answer": self.answer, "cost": hunt_cost });
-        let rules: Vec<Value> = [recon, hunter, clean_critic()].into_iter().chain(self.rules.iter().cloned()).collect();
+        let rules: Vec<Value> = [recon, hunter, clean_critic(), self.merge.clone()].into_iter().chain(self.rules.iter().cloned()).collect();
         self.stubs.script_agents(&rules);
-        self.engine.queue_job(job_with_profile("scan_c", profile, PHASES));
+        let mut job: Value = serde_json::from_str(&job_with_profile("scan_c", profile, PHASES)).unwrap();
+        if !self.open.is_empty() {
+            let problems: Vec<Value> = self.open.iter().map(|print| open_problem(print)).collect();
+            job["handoverFiles"] = json!([{"name": "open-problems.json", "content": json!({"problems": problems}).to_string()}]);
+        }
+        self.engine.queue_job(job.to_string());
     }
 
     fn run_spending(&mut self, profile: &str, recon_cost: f64, hunt_cost: f64) -> Value {
@@ -111,8 +118,165 @@ impl Scan {
     }
 
     fn checker_runs(&self) -> Vec<support::AgentRunGiven> {
-        self.stubs.agent_runs().into_iter().filter(|run| run.prompt.starts_with("You are one checker")).collect()
+        self.runs_starting("You are one checker")
     }
+
+    fn merge_runs(&self) -> Vec<support::AgentRunGiven> {
+        self.runs_starting(MERGE)
+    }
+
+    fn open_runs(&self) -> Vec<support::AgentRunGiven> {
+        self.runs_starting(LOOK_AGAIN)
+    }
+
+    fn runs_starting(&self, with: &str) -> Vec<support::AgentRunGiven> {
+        self.stubs.agent_runs().into_iter().filter(|run| run.prompt.starts_with(with)).collect()
+    }
+}
+
+const LOOK_AGAIN: &str = "You look again at one open problem";
+
+fn open_problem(fingerprint: &str) -> Value {
+    json!({"fingerprint": fingerprint, "title": format!("Earlier problem {fingerprint}"), "class": "x", "file": "src/upload.ts", "severity": "high"})
+}
+
+fn looked(fingerprint: &str, answer: &str) -> Value {
+    json!({"when": [LOOK_AGAIN, format!("Open problem fingerprint: {fingerprint}\n")], "answer": {"fingerprint": fingerprint, "answer": answer}})
+}
+
+fn judged(fingerprints: &[&str], same: &str) -> Value {
+    merge_rule(json!([{"fingerprints": fingerprints, "same": same}]))
+}
+
+fn open_answers(result: &Value) -> Vec<(String, String)> {
+    let text = |value: &Value| value.as_str().unwrap().to_string();
+    let checks = json_file(result, "open-problem-checks.json");
+    checks["checks"].as_array().unwrap().iter().map(|check| (text(&check["fingerprint"]), text(&check["answer"]))).collect()
+}
+
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+}
+
+#[test]
+fn exact_copies_are_one_candidate_and_need_no_run_to_say_so() {
+    let mut scan =
+        staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1"), candidate("fp-1")]), &[checked("fp-1", confirmed("fp-1", 1))]);
+
+    let result = scan.run("quick");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(scan.merge_runs().is_empty());
+    assert_eq!(scan.checker_runs().len(), 1);
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed")]));
+}
+
+#[test]
+fn candidates_that_share_a_file_are_judged_by_one_run_and_the_same_problem_is_checked_once() {
+    let mut apart = candidate("fp-3");
+    apart["trace"][0]["file"] = json!("elsewhere.ts");
+    let mut scan = staged(
+        vec![hunted(UPLOAD, &["fp-1", "fp-3"]), hunted(ACCESS, &["fp-2"])],
+        json!([candidate("fp-1"), candidate("fp-2"), apart]),
+        &[checked("fp-1", confirmed("fp-1", 1)), checked("fp-3", rejected("fp-3"))],
+    );
+    scan.merge = judged(&["fp-1", "fp-2"], "yes");
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let merges = scan.merge_runs();
+    assert_eq!(merges.len(), 1);
+    assert_eq!(merges[0].value_of("--tools"), Some("Read,Glob,Grep"));
+    assert!(merges[0].prompt.contains("fp-1") && merges[0].prompt.contains("fp-2"), "{}", merges[0].prompt);
+    assert!(!merges[0].prompt.contains("fp-3"), "it shares no file: {}", merges[0].prompt);
+    assert!(merges[0].prompt.contains("Related but independent missing controls use separate fingerprints"), "{}", merges[0].prompt);
+    let checkers = scan.checker_runs();
+    assert_eq!(checkers.len(), 2);
+    let kept = checkers.iter().find(|run| run.prompt.contains(&about("fp-1"))).unwrap();
+    assert!(kept.prompt.contains(r#""fingerprint":"fp-2""#), "the checker is given every copy: {}", kept.prompt);
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "rejected")]));
+    assert_eq!(unit(&result, ACCESS)["result_fingerprints"], json!(["fp-1"]));
+    assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
+}
+
+#[test]
+fn candidates_the_merge_run_is_not_sure_of_are_both_kept() {
+    for said in ["unsure", "no"] {
+        let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+        scan.merge = judged(&["fp-1", "fp-2"], said);
+
+        let result = scan.run("standard");
+
+        assert_eq!(scan.checker_runs().len(), 2, "{said}");
+        assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "rejected")]), "{said}");
+    }
+}
+
+#[test]
+fn a_merge_run_that_fails_twice_keeps_every_candidate() {
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+    scan.merge = judged(&["fp-1", "fp-9"], "yes");
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.merge_runs().len(), 2, "one retry");
+    assert!(scan.merge_runs()[1].prompt.contains("was refused"));
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "rejected")]));
+    assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete", "no area was lost");
+}
+
+#[test]
+fn an_open_problem_is_checked_once_whether_or_not_a_hunter_found_it_again() {
+    let mut scan = two_candidates(&[
+        checked("fp-1", confirmed("fp-1", 1)),
+        checked("fp-2", rejected("fp-2")),
+        looked("fp-old", "still_there"),
+        looked("fp-fixed", "gone"),
+        json!({"when": [LOOK_AGAIN, "Open problem fingerprint: fp-lost\n"], "text": "no"}),
+    ]);
+    scan.open = vec!["fp-1", "fp-2", "fp-old", "fp-fixed", "fp-lost"];
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 2);
+    let again = scan.open_runs();
+    assert_eq!(again.len(), 4, "one each for the two not found again, and one retry for the third");
+    assert!(again.iter().all(|run| !run.prompt.contains("fingerprint: fp-1\n") && !run.prompt.contains("fingerprint: fp-2\n")));
+    assert_eq!(again[0].value_of("--tools"), Some("Read,Glob,Grep"));
+    assert!(again.iter().any(|run| run.prompt.contains("Earlier problem fp-old")));
+    assert_eq!(
+        open_answers(&result),
+        pairs(&[("fp-1", "still_there"), ("fp-2", "gone"), ("fp-old", "still_there"), ("fp-fixed", "gone"), ("fp-lost", "not_reached")])
+    );
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "rejected")]), "a short check adds no finding");
+}
+
+#[test]
+fn a_copy_of_an_open_problem_is_merged_into_it_and_never_the_other_way() {
+    let mut scan = two_candidates(&[checked("fp-2", confirmed("fp-2", 1))]);
+    scan.merge = judged(&["fp-1", "fp-2"], "yes");
+    scan.open = vec!["fp-2"];
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(verdicts(&result), pairs(&[("fp-2", "confirmed")]));
+    assert!(scan.open_runs().is_empty());
+    assert_eq!(open_answers(&result), pairs(&[("fp-2", "still_there")]));
+}
+
+#[test]
+fn an_open_problem_whose_candidate_got_no_checker_answer_is_not_reached() {
+    let mut scan = two_candidates(&[json!({"when": [about("fp-1")], "text": "no"}), checked("fp-2", rejected("fp-2"))]);
+    scan.open = vec!["fp-1"];
+
+    let result = scan.run("quick");
+
+    assert!(scan.open_runs().is_empty());
+    assert_eq!(open_answers(&result), pairs(&[("fp-1", "not_reached")]));
 }
 
 fn json_file(result: &Value, name: &str) -> Value {
@@ -176,7 +340,7 @@ fn each_candidate_gets_its_own_read_only_run_and_no_run_manages_the_check() {
     assert_eq!(live.len(), 1, "only the finding that stands is sent early: {live:?}");
     assert_eq!(live[0]["fingerprint"], "fp-1");
     let check_spend = result["usage"].as_array().unwrap().iter().find(|phase| phase["phase"] == "check").unwrap();
-    assert_eq!(check_spend["agentRuns"].as_array().unwrap().len(), 2, "{check_spend}");
+    assert_eq!(check_spend["agentRuns"].as_array().unwrap().len(), 3, "one merge run and two checkers: {check_spend}");
     assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("read from the code only. It was not run."));
     assert!(result["files"]["hunt-candidates.json"].is_null(), "unchecked candidates are not sent");
 }

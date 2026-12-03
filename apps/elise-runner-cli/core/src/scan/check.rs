@@ -6,6 +6,8 @@ use super::control::{Event, OnEvent};
 use super::critic::is_critic_gap;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
 use super::fixes::agent_text;
+use super::merge::merge_close;
+use super::open_checks::{look_again, OpenProblems};
 use super::phases::{Halt, VALIDATED_AFTER};
 use super::runner_phase::{
     listed, metadata_of, note_gaps, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
@@ -47,6 +49,7 @@ struct Findings {
     final_verifiers: Vec<Value>,
     gaps: BTreeSet<&'static str>,
     unchecked: BTreeSet<String>,
+    open: OpenProblems,
 }
 
 pub(super) async fn check_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
@@ -174,7 +177,8 @@ async fn read_answer(phase: &RunnerPhase<'_>, asked: &Asked, reply: &Reply) -> R
 impl Findings {
     fn write(&self, work: &Path) -> Result<(), String> {
         write_out(work, "findings.json", &Value::Array(self.records.values().cloned().collect()))?;
-        write_out(work, "coverage-ledger.json", &Value::Array(self.ledger.clone()))
+        write_out(work, "coverage-ledger.json", &Value::Array(self.ledger.clone()))?;
+        self.open.write(work, &self.records)
     }
 
     fn add_check(&mut self, agent_id: &str, record: &Value) {
@@ -301,11 +305,18 @@ impl Findings {
 
 async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let work = phase.work;
-    let mut found = Findings { ledger: ledger_values(work), ..Findings::default() };
+    let mut found = Findings { ledger: ledger_values(work), open: OpenProblems::read(work), ..Findings::default() };
     if found.ledger.is_empty() {
         return Err(Halt::Failed("The check phase has no coverage ledger to work from.".to_string()));
     }
-    let candidates = candidates(work, &found.ledger);
+    let mut candidates = candidates(work, &found.ledger);
+    found.write(work)?;
+
+    let mut ids = Ids::unused_in(&found.ledger);
+    let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
+    ids.reserve(runs.kept_keys());
+    let merged = merge_close(phase, &mut runs, &mut ids, spent, &found.open, &mut candidates, &mut found.ledger).await;
+
     for (fingerprint, candidate) in &candidates {
         link(&mut found.ledger, fingerprint, candidate);
     }
@@ -313,9 +324,13 @@ async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<
         candidates.keys().filter(|fingerprint| !found.ledger.iter().any(|unit| holds(unit, fingerprint))).cloned().collect();
     found.write(work)?;
 
-    let ran = run_checkers(phase, spent, &candidates, &mut found).await;
+    let mut ran = match merged {
+        Ok(()) => run_checkers(phase, &mut runs, &mut ids, spent, &candidates, &mut found).await,
+        Err(halt) => Err(halt),
+    };
     if ran.is_ok() {
         found.defer_unchecked(work)?;
+        ran = look_again(phase, &mut runs, &mut ids, spent, &mut found.open, &candidates, &found.records).await;
     }
     found.record_in_metadata(work, &loose, ran.is_ok())?;
     ran?;
@@ -327,6 +342,8 @@ async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<
 
 async fn run_checkers(
     phase: &RunnerPhase<'_>,
+    runs: &mut AgentRuns<'_>,
+    ids: &mut Ids,
     spent: &mut Spent,
     candidates: &BTreeMap<String, Vec<Value>>,
     found: &mut Findings,
@@ -337,6 +354,7 @@ async fn run_checkers(
     let architecture = agent_text(&work.join("out").join("architecture.md")).unwrap_or_default();
     let commit = read_trimmed(work.join("repo.sha")).unwrap_or_default();
     let architecture = format!("Commit: {commit}\n{architecture}");
+    let open: HashMap<&str, Value> = candidates.keys().filter_map(|print| Some((print.as_str(), found.open.get(print)?.clone()))).collect();
     let prompt = |agent_id: &str, fingerprint: &str, stage: &Stage, record: Option<&Value>| {
         let units: Vec<Value> = hunted.iter().filter(|unit| holds(unit, fingerprint)).cloned().collect();
         let prior = prior_records(work, fingerprint);
@@ -347,6 +365,7 @@ async fn run_checkers(
             units: &units,
             architecture: &architecture,
             prior: &prior,
+            open: open.get(fingerprint),
             scope: &job.scope_paths,
         };
         match (stage, record) {
@@ -356,9 +375,6 @@ async fn run_checkers(
         }
     };
 
-    let mut ids = Ids::unused_in(&found.ledger);
-    let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
-    ids.reserve(runs.kept_keys());
     let mut asked: HashMap<String, Asked> = HashMap::new();
     let ask = |runs: &mut AgentRuns<'_>,
                asked: &mut HashMap<String, Asked>,
@@ -382,7 +398,7 @@ async fn run_checkers(
         asked.insert(key, Asked { fingerprint: fingerprint.to_string(), stage });
     };
     for fingerprint in candidates.keys() {
-        ask(&mut runs, &mut asked, &mut ids, fingerprint, Stage::Check, None);
+        ask(runs, &mut asked, ids, fingerprint, Stage::Check, None);
     }
 
     while let Some(turn) = runs.next(spent).await? {
@@ -405,7 +421,7 @@ async fn run_checkers(
                         tell(phase.on_event, &record);
                         let deep = job.profile.as_deref() == Some("deep");
                         if is_final(&record) && deep {
-                            ask(&mut runs, &mut asked, &mut ids, &fingerprint, Stage::Final, Some(&record));
+                            ask(runs, &mut asked, ids, &fingerprint, Stage::Final, Some(&record));
                         } else if is_final(&record) {
                             found.final_verifiers.push(verified(&agent_id));
                         }
@@ -414,7 +430,7 @@ async fn run_checkers(
                     (Stage::Final, Read::Verified) => found.final_verifiers.push(verified(&agent_id)),
                     (Stage::Final, Read::Replaced(record)) => {
                         if found.records.get(&fingerprint).is_some_and(|before| changes_the_claim(before, &record)) {
-                            ask(&mut runs, &mut asked, &mut ids, &fingerprint, Stage::Tie { replacement: record }, None);
+                            ask(runs, &mut asked, ids, &fingerprint, Stage::Tie { replacement: record }, None);
                         } else {
                             found.final_verifiers.push(verified(&agent_id));
                             found.decide(work, record)?;

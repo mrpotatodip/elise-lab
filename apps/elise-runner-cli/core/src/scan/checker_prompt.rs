@@ -66,6 +66,7 @@ pub(super) struct About<'a> {
     pub(super) units: &'a [Value],
     pub(super) architecture: &'a str,
     pub(super) prior: &'a [Value],
+    pub(super) open: Option<&'a Value>,
     pub(super) scope: &'a [String],
 }
 
@@ -106,6 +107,11 @@ impl About<'_> {
         let rules = self.skill.companion_rules(self.units);
         if !rules.is_empty() {
             parts.push(rules.join("\n\n"));
+        }
+        if let Some(open) = self.open {
+            parts.push(format!(
+                "An earlier audit of this branch reported this fingerprint and it is still open. Decide from the current source, not from that report:\n{open}"
+            ));
         }
         if !self.prior.is_empty() {
             parts.push(format!("Records of earlier scans with the same fingerprint:\n{}", Value::Array(self.prior.to_vec())));

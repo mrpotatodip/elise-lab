@@ -2,7 +2,10 @@ mod support;
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, AgentRunGiven, Engine, Runner, Stubs, CODE, CRITIC};
+use support::{
+    clean_critic, hunted_unit, job_with_profile, merge_rule, recon_entry, recon_rule, AgentRunGiven, Engine, Runner, Stubs, CODE, CRITIC,
+    MERGE,
+};
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
 const NEW_FLOW: &str = r#"{"newScanFlow":true}"#;
@@ -11,6 +14,7 @@ const RECON: &str = "You are the reconnaissance run";
 const HUNTER: &str = "You are one hunter";
 const CHECKER: &str = "You are one checker";
 const FINAL: &str = "verify this final record";
+const LOOK_AGAIN: &str = "You look again at one open problem";
 
 struct Scan {
     engine: Engine,
@@ -19,6 +23,7 @@ struct Scan {
     profile: &'static str,
     earlier: Vec<String>,
     seen: usize,
+    open: Vec<&'static str>,
 }
 
 fn paired(profile: &'static str) -> Scan {
@@ -29,14 +34,20 @@ fn paired(profile: &'static str) -> Scan {
     std::fs::write(runner.home.join("settings.json"), NEW_FLOW).unwrap();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     stubs.repo_file("src/api.ts", "export const users = 1;\n");
-    Scan { engine, runner, stubs, profile, earlier: Vec::new(), seen: 0 }
+    Scan { engine, runner, stubs, profile, earlier: Vec::new(), seen: 0, open: Vec::new() }
 }
 
 impl Scan {
     fn queue(&mut self, rules: &[Value]) -> String {
-        self.stubs.script_agents(rules);
+        let rules: Vec<Value> = rules.iter().cloned().chain([merge_rule(json!([]))]).collect();
+        self.stubs.script_agents(&rules);
         let scan_id = format!("scan_r{}", self.earlier.len() + 1);
         let mut job: Value = serde_json::from_str(&job_with_profile(&scan_id, self.profile, PHASES)).unwrap();
+        if !self.open.is_empty() {
+            let problems: Vec<Value> =
+                self.open.iter().map(|print| json!({"fingerprint": print, "title": "Earlier", "class": "x"})).collect();
+            job["handoverFiles"] = json!([{"name": "open-problems.json", "content": json!({"problems": problems}).to_string()}]);
+        }
         if let Some(last) = self.earlier.last() {
             job["resume"] = true.into();
             job["resumesScanId"] = last.as_str().into();
@@ -89,6 +100,10 @@ fn what(prompt: &str) -> String {
         after("Your agent ID is ").to_string()
     } else if prompt.starts_with(CRITIC) {
         "critic".to_string()
+    } else if prompt.starts_with(MERGE) {
+        "merge".to_string()
+    } else if prompt.starts_with(LOOK_AGAIN) {
+        format!("look {}", after("Open problem fingerprint: "))
     } else if prompt.contains(FINAL) {
         format!("final {}", after("Candidate fingerprint: "))
     } else if prompt.starts_with(CHECKER) {
@@ -270,6 +285,39 @@ fn a_damaged_or_untrue_saved_answer_is_asked_for_again() {
         assert_eq!(scan.started(), ["check fp-1", "check fp-2"], "{damage}");
         assert!(scan.new_runs().iter().all(|run| !run.prompt.contains("was refused")), "{damage}: it still has its retry");
         assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected"), ("fp-2", "rejected")]), "{damage}");
+    }
+}
+
+#[test]
+fn a_resume_repeats_neither_the_merge_run_nor_a_short_check_that_answered() {
+    let same = merge_rule(json!([{"fingerprints": ["fp-1", "fp-2"], "same": "yes"}]));
+    let unusable = json!({"when": [MERGE], "text": "no"});
+    for (merge, kept) in [(same, vec!["fp-1"]), (unusable, vec!["fp-1", "fp-2"])] {
+        let looked = |print: &str, answer: &str| json!({"when": [LOOK_AGAIN, format!("Open problem fingerprint: {print}\n")], "answer": {"fingerprint": print, "answer": answer}});
+        let mut scan = paired("standard");
+        scan.open = vec!["fp-old", "fp-older"];
+        let first = scan.run(&[
+            recon(0.0),
+            two_candidates(0.0),
+            clean_critic(),
+            merge,
+            rejected("fp-1"),
+            rejected("fp-2"),
+            looked("fp-old", "gone"),
+            at_the_usage_limit(looked("fp-older", "gone")),
+        ]);
+        assert_eq!(first["state"], "failed", "{first}");
+
+        let result = scan.run(&[looked("fp-older", "still_there")]);
+
+        assert_eq!(result["state"], "succeeded", "{result}");
+        assert_eq!(scan.started(), ["look fp-older"]);
+        let checked: Vec<String> = verdicts(&result).into_iter().map(|(print, _)| print).collect();
+        assert_eq!(checked, kept);
+        assert_eq!(
+            json_file(&result, "open-problem-checks.json"),
+            json!({"checks": [{"fingerprint": "fp-old", "answer": "gone"}, {"fingerprint": "fp-older", "answer": "still_there"}]})
+        );
     }
 }
 

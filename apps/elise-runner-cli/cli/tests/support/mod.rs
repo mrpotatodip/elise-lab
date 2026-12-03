@@ -432,6 +432,12 @@ pub fn recon_rule(entries: &[serde_json::Value]) -> serde_json::Value {
     serde_json::json!({ "when": ["You are the reconnaissance run"], "answer": { "architecture": "An API with uploads.", "entries": entries } })
 }
 
+pub const MERGE: &str = "You judge which candidates";
+
+pub fn merge_rule(groups: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({ "when": [MERGE], "answer": { "groups": groups } })
+}
+
 pub const CRITIC: &str = "You are the coverage critic";
 
 pub fn clean_critic() -> serde_json::Value {

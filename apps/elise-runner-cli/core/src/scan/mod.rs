@@ -25,6 +25,8 @@ mod job;
 mod kept_answers;
 mod limits;
 mod markdown;
+mod merge;
+mod open_checks;
 mod partial;
 mod phases;
 mod recon;
