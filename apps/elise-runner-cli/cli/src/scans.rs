@@ -2,11 +2,10 @@ use crate::access;
 use crate::commands;
 use crate::json;
 use crate::repos::{day, print_table};
-use crate::store::{settings_file, Store};
+use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary, TraceEntry};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
-use elise_runner_core::providers::Settings;
 use elise_runner_core::scan;
 use elise_runner_core::scan_ref::{self, ScanRow};
 use elise_runner_core::scan_start::{self, Partial};
@@ -390,7 +389,7 @@ pub async fn resume(store: &Store, text: &str, json: bool) -> Exit {
         Ok(queued) => queued,
         Err(why) => return access::denied(json, why),
     };
-    let kept = scan::check_kept(&row.scan_id, &Settings::load(&settings_file()));
+    let kept = scan::check_kept(&row.scan_id);
     let (resumable, phases) = match &kept {
         Ok(done) => (true, done.clone()),
         Err(_) => (false, Vec::new()),

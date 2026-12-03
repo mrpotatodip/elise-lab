@@ -3,8 +3,6 @@ mod support;
 use serde_json::{json, Value};
 use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
 
-const NEW_FLOW: &str = r#"{"newScanFlow":true}"#;
-
 fn scripted(recon_cost: f64, mut hunter: Value) -> [Value; 3] {
     let mut recon = recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
@@ -15,13 +13,10 @@ fn scripted(recon_cost: f64, mut hunter: Value) -> [Value; 3] {
     [recon, hunter, clean_critic()]
 }
 
-fn scan(settings: Option<&str>, phases: [&str; 4]) -> (Engine, Runner, Stubs) {
-    scan_scripted(settings, phases, &[])
-}
-
 fn scan_scripted(settings: Option<&str>, phases: [&str; 4], rules: &[Value]) -> (Engine, Runner, Stubs) {
     let engine = Engine::start();
     let mut runner = Runner::new(&engine);
+    runner.new_flow();
     let paired = runner.run(&["pair", CODE, "--yes"], "");
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
     if let Some(settings) = settings {
@@ -43,19 +38,15 @@ fn file<'a>(result: &'a serde_json::Value, name: &str) -> &'a str {
     result["files"][name].as_str().unwrap_or_else(|| panic!("no {name}: {result}"))
 }
 
-fn phases_run(stubs: &Stubs) -> Vec<String> {
-    stubs.agent_runs().iter().map(|run| run.prompt.split_whitespace().next().unwrap().to_string()).collect()
-}
-
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
 
 #[test]
-fn with_the_new_flow_on_the_report_is_written_with_no_agent_run_and_no_money_left() {
+fn the_report_is_written_with_no_agent_run_and_no_money_left() {
     let mut blocked = hunted_unit("u1", "src/api.ts", &[]);
     blocked["disposition"] = json!("blocked");
     blocked["unresolved"] = json!(["The proxy settings are not in the repository."]);
     let answer = json!({"units": [blocked, hunted_unit("u2", "src/upload.ts", &[])], "candidates": []});
-    let (engine, _runner, stubs) = scan_scripted(Some(NEW_FLOW), PHASES, &scripted(6.0, json!({"answer": answer, "cost": 6})));
+    let (engine, _runner, stubs) = scan_scripted(None, PHASES, &scripted(6.0, json!({"answer": answer, "cost": 6})));
 
     let result = result_of(&engine);
     assert_eq!(result["state"], "succeeded", "{result}");
@@ -73,19 +64,24 @@ fn with_the_new_flow_on_the_report_is_written_with_no_agent_run_and_no_money_lef
 }
 
 #[test]
-fn without_the_setting_the_report_is_still_an_agent_run() {
-    for settings in [None, Some(r#"{"newScanFlow":false}"#), Some(r#"{"gitlabHosts":[]}"#)] {
-        let (engine, _runner, stubs) = scan(settings, ["phase=recon list=ok", "phase=hunt", "phase=check real=1", "phase=report"]);
+fn a_settings_file_that_still_holds_the_old_switch_is_valid_and_changes_nothing() {
+    for settings in [r#"{"newScanFlow":false}"#, r#"{"newScanFlow":true,"gitlabHosts":[]}"#] {
+        let answer = json!({"units": [hunted_unit("u1", "src/api.ts", &[]), hunted_unit("u2", "src/upload.ts", &[])], "candidates": []});
+        let (engine, runner, stubs) = scan_scripted(Some(settings), PHASES, &scripted(1.0, json!({"answer": answer})));
 
-        assert_eq!(phases_run(&stubs), ["phase=recon", "phase=hunt", "phase=check", "phase=report"], "{settings:?}");
-        assert_eq!(file(&result_of(&engine), "REPORT.md"), "# Report\n", "{settings:?}");
+        let result = result_of(&engine);
+        assert_eq!(result["state"], "succeeded", "{settings}: {result}");
+        assert!(stubs.agent_runs().iter().all(|run| run.has("--json-schema")), "{settings}");
+        assert!(file(&result, "REPORT.md").contains("# Security audit report"), "{settings}");
+        let doctor = runner.run(&["doctor"], "");
+        assert!(!doctor.stdout.contains("it is not valid"), "{}", doctor.stdout);
     }
 }
 
 #[test]
 fn a_partial_scan_in_the_new_flow_keeps_its_first_line_and_has_all_three_report_files() {
     let capped = json!({"subtype": "error_max_budget_usd", "cost": 11});
-    let (engine, _runner, _stubs) = scan_scripted(Some(NEW_FLOW), PHASES, &scripted(1.0, capped));
+    let (engine, _runner, _stubs) = scan_scripted(None, PHASES, &scripted(1.0, capped));
 
     let result = result_of(&engine);
     assert_eq!(result["state"], "succeeded", "{result}");

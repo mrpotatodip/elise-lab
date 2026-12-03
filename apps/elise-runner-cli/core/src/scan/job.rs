@@ -2,7 +2,6 @@ use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
 use super::control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
-use super::resume::made_by_the_old_flow;
 use super::saved::{remove_expired_now_and_then, FolderLock, Places};
 use super::tools::Tools;
 use crate::engine::client;
@@ -68,6 +67,14 @@ pub struct Job {
     pub(super) priors_json: String,
     #[serde(skip)]
     pub(super) new_flow: bool,
+}
+
+pub(super) fn runs_new_flow() -> bool {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("ELISE_OLD_FLOW").is_some() {
+        return false;
+    }
+    true
 }
 
 #[derive(Deserialize)]
@@ -250,15 +257,12 @@ async fn run_traced_job(
     on_event: OnEvent<'_>,
     stop: &Stop,
 ) -> JobEnd {
-    job.new_flow = settings.new_scan_flow;
+    job.new_flow = runs_new_flow();
     let label = label_of(&job.repo);
     on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone() });
 
     let places = Places::of_this_computer();
     let private = places.make_private();
-    if job.resume && made_by_the_old_flow(&job, &places) {
-        job.new_flow = false;
-    }
     let work = places.new_folder(&job.scan_id);
     let _lock = FolderLock::hold(&work);
     let (job_stopper, job_stop) = Stopper::new();

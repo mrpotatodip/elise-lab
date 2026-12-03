@@ -4,13 +4,12 @@ use super::audit::{audit_prepared, prepare};
 use super::checks::{run_skill_script, validate_full, CheckFailure};
 use super::control::{OnEvent, Stop};
 use super::files::{copy_out, read_trimmed, Report};
-use super::job::{Job, Source};
+use super::job::{runs_new_flow, Job, Source};
 use super::phases::{phase_minute, Halt, PHASES, VALIDATED_AFTER};
 use super::runs::HELD_EXTENSION;
 use super::saved::{folder_name, is_real_folder, move_folder, only_for_the_person, safe_id, FolderLock, Moved, Places};
 use super::spend::{cost_of, money};
 use super::tools::Tools;
-use crate::providers::Settings;
 use serde::Deserialize;
 use serde::Serialize;
 use std::fs;
@@ -19,8 +18,7 @@ use std::path::PathBuf;
 
 const CHECKPOINT_FILE: &str = "checkpoint.json";
 const CHECKPOINT_COPIES: [&str; 2] = ["checkpoint-out", "checkpoint-out-b"];
-const NEW_FLOW_IS_OFF: &str =
-    "it was made by the new Scan flow and resumes only in it, and \"newScanFlow\" is off in this Runner's settings (turning it on lets this Scan resume).";
+const ANOTHER_FLOW: &str = "it was made by an earlier Scan flow that this Runner no longer runs.";
 const EARLIER: &str = "earlier-";
 const NO_CHECKPOINT: &str =
     "the work folder has no checkpoint this Runner can read (it was removed, or the Scan ended before its first one).";
@@ -123,11 +121,6 @@ fn kept_folder_of<'a>(job: &'a Job, work: &Path, old: &Path) -> Option<(&'a str,
     places.find(|(_, folder)| is_real_folder(folder))
 }
 
-pub(super) fn made_by_the_old_flow(job: &Job, places: &Places) -> bool {
-    let kept = kept_folder_of(job, &places.new_folder(&job.scan_id), &places.old);
-    kept.and_then(|(_, folder)| read_checkpoint(&folder)).is_some_and(|checkpoint| !checkpoint.new_flow)
-}
-
 fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, FolderLock), String> {
     if job.resumes_scan_id.as_deref().filter(|id| safe_id(id)).is_none() {
         return Err(refused("the job does not name the earlier Scan."));
@@ -144,25 +137,25 @@ fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, F
     let lock = FolderLock::hold(&kept).ok_or_else(|| refused("its work folder is in use by another process."))?;
     let resume = check_folder(earlier, &kept)?;
     if resume.new_flow != job.new_flow {
-        return Err(refused(NEW_FLOW_IS_OFF));
+        return Err(refused(ANOTHER_FLOW));
     }
     Ok((resume, kept, lock))
 }
 
-pub fn check_kept(scan_id: &str, settings: &Settings) -> Result<Vec<String>, String> {
+pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
     if !safe_id(scan_id) {
         return Err(refused("that is not a Scan id."));
     }
     let Some(folder) = Places::of_this_computer().find(scan_id) else {
         return Err(refused(NO_CHECKPOINT));
     };
-    resumable_phases(scan_id, &folder, settings)
+    resumable_phases(scan_id, &folder)
 }
 
-pub(super) fn resumable_phases(scan_id: &str, folder: &Path, settings: &Settings) -> Result<Vec<String>, String> {
+pub(super) fn resumable_phases(scan_id: &str, folder: &Path) -> Result<Vec<String>, String> {
     let resume = check_folder(scan_id, folder)?;
-    if resume.new_flow && !settings.new_scan_flow {
-        return Err(refused(NEW_FLOW_IS_OFF));
+    if resume.new_flow != runs_new_flow() {
+        return Err(refused(ANOTHER_FLOW));
     }
     Ok(resume.done)
 }

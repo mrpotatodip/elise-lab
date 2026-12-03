@@ -1,5 +1,4 @@
 use super::resume::resumable_phases;
-use crate::providers::Settings;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -204,7 +203,7 @@ pub fn work_folder(scan_id: &str) -> Option<PathBuf> {
     Places::of_this_computer().find(scan_id).filter(|_| safe_id(scan_id))
 }
 
-pub fn kept_folders(settings: &Settings) -> Vec<KeptFolder> {
+pub fn kept_folders() -> Vec<KeptFolder> {
     let places = Places::of_this_computer();
     remove_expired(&places);
     let mut folders: Vec<KeptFolder> = places
@@ -213,7 +212,7 @@ pub fn kept_folders(settings: &Settings) -> Vec<KeptFolder> {
         .map(|(scan_id, path)| {
             let left = KEPT_FOR.saturating_sub(age(&path).unwrap_or_default());
             KeptFolder {
-                done: resumable_phases(&scan_id, &path, settings).ok(),
+                done: resumable_phases(&scan_id, &path).ok(),
                 in_use: in_use(&path),
                 days_left: left.as_secs().div_ceil(DAY),
                 scan_id,
