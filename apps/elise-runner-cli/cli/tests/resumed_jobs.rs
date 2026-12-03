@@ -3,8 +3,8 @@ mod support;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use support::{
-    clean_critic, hunted_unit, job_with_profile, merge_rule, recon_entry, recon_rule, AgentRunGiven, Engine, Runner, Stubs, CODE, CRITIC,
-    MERGE,
+    apart_rule, candidate, clean_critic, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule, AgentRunGiven,
+    Engine, Runner, Stubs, CODE, CRITIC, MERGE,
 };
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
@@ -34,12 +34,13 @@ fn paired(profile: &'static str) -> Scan {
     std::fs::write(runner.home.join("settings.json"), NEW_FLOW).unwrap();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     stubs.repo_file("src/api.ts", "export const users = 1;\n");
+    stubs.repo_file("src/upload.ts", &numbered_lines());
     Scan { engine, runner, stubs, profile, earlier: Vec::new(), seen: 0, open: Vec::new() }
 }
 
 impl Scan {
     fn queue(&mut self, rules: &[Value]) -> String {
-        let rules: Vec<Value> = rules.iter().cloned().chain([merge_rule(json!([]))]).collect();
+        let rules: Vec<Value> = rules.iter().cloned().chain([apart_rule(&["fp-1", "fp-2"])]).collect();
         self.stubs.script_agents(&rules);
         let scan_id = format!("scan_r{}", self.earlier.len() + 1);
         let mut job: Value = serde_json::from_str(&job_with_profile(&scan_id, self.profile, PHASES)).unwrap();
@@ -120,10 +121,6 @@ fn recon(cost: f64) -> Value {
     ]);
     rule["cost"] = json!(cost);
     rule
-}
-
-fn candidate(fingerprint: &str) -> Value {
-    json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]})
 }
 
 fn two_candidates(cost: f64) -> Value {
@@ -259,7 +256,7 @@ fn a_usage_limit_starts_no_more_runs_saves_those_still_working_and_resume_runs_t
     let hunter = json!({ "when": [HUNTER], "answer": { "units": units, "candidates": candidates } });
     let mut limited = at_the_usage_limit(rejected("fp-10"));
     limited["sleepMs"] = json!(0);
-    let mut rules = vec![recon(0.0), hunter, clean_critic(), limited];
+    let mut rules = vec![recon(0.0), hunter, clean_critic(), apart_rule(&held), limited];
     rules.extend(held[1..].iter().map(|name| {
         let mut rule = rejected(name);
         rule["sleepMs"] = json!(1500);
@@ -325,7 +322,7 @@ fn a_damaged_or_untrue_saved_answer_is_asked_for_again() {
 
 #[test]
 fn a_resume_repeats_neither_the_merge_run_nor_a_short_check_that_answered() {
-    let same = merge_rule(json!([{"fingerprints": ["fp-1", "fp-2"], "same": "yes"}]));
+    let same = merge_rule(json!([{"fingerprints": ["fp-1", "fp-2"], "same": "yes", "reason": "one cause"}]));
     let unusable = json!({"when": [MERGE], "text": "no"});
     for (merge, kept) in [(same, vec!["fp-1"]), (unusable, vec!["fp-1", "fp-2"])] {
         let looked = |print: &str, answer: &str| json!({"when": [LOOK_AGAIN, format!("Open problem fingerprint: {print}\n")], "answer": {"fingerprint": print, "answer": answer}});

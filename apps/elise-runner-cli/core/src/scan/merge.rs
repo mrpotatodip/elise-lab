@@ -1,25 +1,62 @@
-use super::answer::places_of;
+use super::answer::{distinct, places_of, Refusals};
 use super::kept_answers::keep_answer;
 use super::open_checks::{problems_in, OpenProblems};
 use super::phases::Halt;
-use super::runner_phase::{listed, Ids, RunnerPhase};
+use super::runner_phase::{listed, short, Ids, RunnerPhase};
 use super::runs::{AgentRuns, Ask, GaveUp, Turn};
-use super::skill_text::{between, part, read_file, RUNNER_RULES};
+use super::skill_text::{consolidation_rule, read_file, RUNNER_RULES};
 use super::spend::Spent;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-const MERGE_ANSWER: &str = r#"{"type":"object","properties":{"groups":{"type":"array","items":{"type":"object","properties":{"fingerprints":{"type":"array","items":{"type":"string"}},"same":{"type":"string","enum":["yes","no","unsure"]},"reason":{"type":"string"}},"required":["fingerprints","same"]}}},"required":["groups"]}"#;
+const MERGE_ANSWER: &str = r#"{"type":"object","properties":{"groups":{"type":"array","items":{"type":"object","properties":{"fingerprints":{"type":"array","items":{"type":"string"}},"same":{"type":"string","enum":["yes","no","unsure"]},"reason":{"type":"string"}},"required":["fingerprints","same","reason"]}}},"required":["groups"]}"#;
+const ANSWER_RULES: &str = "Read the code each candidate points at before you answer. Answer with {\"groups\": [{\"fingerprints\": [\"...\"], \"same\": \"yes|no|unsure\", \"reason\": \"...\"}]}. Name every fingerprint of every group above in exactly one entry, and give each entry its reason. \"yes\": two or more candidates of one group have the same root cause, so that one fix closes them all. \"no\": each candidate the entry names is its own problem. \"unsure\": you cannot tell, so they are all kept and checked.";
+const NO_ANSWER: &str = "no_usable_answer";
+const PROMPT_TEXT: usize = 120_000;
+const LEAST_TEXT: usize = 120;
+const PLACES_SHOWN: usize = 8;
+const PLACES_RECORDED: usize = 5;
+const TITLE_RECORDED: usize = 160;
+const DECISIONS_MAX: usize = 400_000;
 
 type Candidates = BTreeMap<String, Vec<Value>>;
 
-fn files_of(records: &[Value]) -> BTreeSet<&str> {
-    records.iter().flat_map(places_of).filter_map(|place| place["file"].as_str()).collect()
+#[derive(Clone, Copy)]
+pub(super) struct Known<'a> {
+    open: &'a OpenProblems,
+    decided: &'a BTreeSet<String>,
 }
 
-fn close(candidates: &Candidates) -> Vec<Vec<String>> {
-    let mut groups: Vec<(BTreeSet<&str>, Vec<String>)> = Vec::new();
+impl Known<'_> {
+    fn has(self, fingerprint: &str) -> bool {
+        self.open.has(fingerprint) || self.decided.contains(fingerprint)
+    }
+
+    fn only_decided(self, fingerprint: &str) -> bool {
+        self.decided.contains(fingerprint) && !self.open.has(fingerprint)
+    }
+}
+
+#[derive(Clone, Copy, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Same {
+    Yes,
+    No,
+    Unsure,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    fingerprints: Vec<String>,
+    same: Same,
+    reason: String,
+}
+
+fn connected(candidates: &Candidates) -> Vec<Vec<String>> {
+    let mut groups: Vec<(BTreeSet<String>, Vec<String>)> = Vec::new();
     for (fingerprint, records) in candidates {
         let mut files = files_of(records);
         let mut members = vec![fingerprint.clone()];
@@ -32,53 +69,31 @@ fn close(candidates: &Candidates) -> Vec<Vec<String>> {
         apart.push((files, members));
         groups = apart;
     }
-    let mut close: Vec<Vec<String>> = groups.into_iter().map(|(_, members)| members).filter(|members| members.len() > 1).collect();
-    close.sort();
-    close
+    let mut connected: Vec<Vec<String>> = groups.into_iter().map(|(_, members)| members).filter(|members| members.len() > 1).collect();
+    connected.sort();
+    connected
 }
 
-fn consolidation_rule(skill: &Path) -> Result<String, String> {
-    let hunting = read_file(skill, "HUNTING.md")?;
-    part(between(&hunting, "Consolidate candidate entries", "\n\n"), "rule for consolidating candidates")
+fn files_of(records: &[Value]) -> BTreeSet<String> {
+    records.iter().flat_map(places_of).filter_map(|place| place["file"].as_str()).map(str::to_string).collect()
 }
 
-fn prompt(skill: &Path, close: &[Vec<String>], candidates: &Candidates) -> Result<String, String> {
-    let mut parts = vec![
-        "You judge which candidates of a security audit are the same problem. None of them is checked yet, and you do not check them."
-            .to_string(),
-        RUNNER_RULES.to_string(),
-        consolidation_rule(skill)?,
-    ];
-    for (at, group) in close.iter().enumerate() {
-        let lines: Vec<String> = group
-            .iter()
-            .map(|fingerprint| json!({ "fingerprint": fingerprint, "records": candidates.get(fingerprint) }).to_string())
-            .collect();
-        parts.push(format!("Group {} shares files. One candidate on each line:\n{}", at + 1, lines.join("\n")));
+fn path_of(record: &Value) -> Option<String> {
+    let steps = record["trace"].as_array().filter(|steps| !steps.is_empty())?;
+    let places: Vec<Value> = steps.iter().map(|step| json!([step["file"], step["line"]])).collect();
+    Some(json!([record["proposed_verdict"], places]).to_string())
+}
+
+fn with_the_same_paths(candidates: &Candidates) -> Vec<Vec<String>> {
+    let mut groups: BTreeMap<BTreeSet<String>, Vec<String>> = BTreeMap::new();
+    for (fingerprint, records) in candidates {
+        if let Some(paths) = records.iter().map(path_of).collect::<Option<BTreeSet<String>>>() {
+            groups.entry(paths).or_default().push(fingerprint.clone());
+        }
     }
-    parts.push("Answer with {\"groups\": [{\"fingerprints\": [\"...\", \"...\"], \"same\": \"yes|no|unsure\", \"reason\": \"...\"}]}. Say \"yes\" only for candidates of one group above that have the same root cause, so that one fix closes them all, and name each in at most one such entry. When you are not sure, say \"unsure\": all of them are then kept and checked. An empty list keeps every candidate.".to_string());
-    Ok(parts.join("\n\n"))
-}
-
-fn same_ones(answer: &Value, close: &[Vec<String>]) -> Result<Vec<Vec<String>>, String> {
-    let entries = answer["groups"].as_array().ok_or("groups must be a list, empty when no candidates are the same")?;
-    let mut same: Vec<Vec<String>> = Vec::new();
-    for entry in entries {
-        match entry["same"].as_str() {
-            Some("yes") => {}
-            Some("no" | "unsure") => continue,
-            _ => return Err("every entry of groups needs \"same\": yes, no or unsure".to_string()),
-        }
-        let named: BTreeSet<&str> = listed(entry, "fingerprints").collect();
-        if named.len() < 2 || !close.iter().any(|group| named.iter().all(|print| group.iter().any(|known| known == print))) {
-            return Err("a \"yes\" entry names two or more fingerprints of one group of the prompt".to_string());
-        }
-        if same.iter().flatten().any(|print| named.contains(print.as_str())) {
-            return Err("a fingerprint is in two \"yes\" entries".to_string());
-        }
-        same.push(named.into_iter().map(str::to_string).collect());
-    }
-    Ok(same)
+    let mut same: Vec<Vec<String>> = groups.into_values().filter(|members| members.len() > 1).collect();
+    same.sort();
+    same
 }
 
 fn rename(ledger: &mut [Value], from: &str, to: &str) {
@@ -99,22 +114,196 @@ fn rename(ledger: &mut [Value], from: &str, to: &str) {
     }
 }
 
-fn fold_new_into_one(same: &[String], open: &OpenProblems, decided: &BTreeSet<String>, candidates: &mut Candidates, ledger: &mut [Value]) {
-    let known = |print: &String| open.has(print) || decided.contains(print);
-    let Some(kept) = same.iter().find(|print| open.has(print)).or_else(|| same.iter().find(|print| !known(print))) else {
-        return;
-    };
-    for copy in same.iter().filter(|print| *print != kept && !known(print)) {
-        let records = candidates.remove(copy).unwrap_or_default();
+struct Folded {
+    kept: String,
+    members: Vec<String>,
+}
+
+fn fold_new_into_one(same: &[&String], known: Known<'_>, candidates: &mut Candidates, ledger: &mut [Value]) -> Option<Folded> {
+    let kept = same
+        .iter()
+        .find(|print| known.open.has(print))
+        .or_else(|| same.iter().find(|print| known.decided.contains(**print)))
+        .or_else(|| same.first())?;
+    let kept = (*kept).clone();
+    let mut members = vec![kept.clone()];
+    for copy in same.iter().filter(|print| ***print != kept && !known.has(print)) {
+        let records = candidates.remove(*copy).unwrap_or_default();
         candidates.entry(kept.clone()).or_default().extend(records);
-        rename(ledger, copy, kept);
+        rename(ledger, copy, &kept);
+        members.push((*copy).clone());
+    }
+    members.sort();
+    (members.len() > 1).then_some(Folded { kept, members })
+}
+
+fn records_of<'a>(candidates: &'a Candidates, fingerprint: &str) -> &'a [Value] {
+    candidates.get(fingerprint).map(Vec::as_slice).unwrap_or_default()
+}
+
+fn texts_of(records: &[Value], fields: [&str; 2], max: usize) -> String {
+    let texts = records.iter().filter_map(|record| record[fields[0]].as_str().or(record[fields[1]].as_str()));
+    cut(&distinct(texts.map(short)).join(" | "), max)
+}
+
+fn cut(text: &str, max: usize) -> String {
+    short(text).chars().take(max).collect()
+}
+
+fn places_in(records: &[Value], max: usize) -> Vec<String> {
+    let places = records.iter().flat_map(places_of);
+    let mut places = distinct(places.map(|place| format!("{}:{}", place["file"].as_str().unwrap_or_default(), place["line"])));
+    places.truncate(max);
+    places
+}
+
+fn compared(fingerprints: &[String], candidates: &Candidates) -> Vec<Value> {
+    fingerprints
+        .iter()
+        .map(|print| {
+            let records = records_of(candidates, print);
+            json!({
+                "fingerprint": print,
+                "title": texts_of(records, ["title", "title"], TITLE_RECORDED),
+                "proposed_verdict": records.first().map(|record| record["proposed_verdict"].clone()),
+                "places": places_in(records, PLACES_RECORDED),
+            })
+        })
+        .collect()
+}
+
+fn decision(by: &str, fingerprints: &[String], same: impl Serialize, reason: &str, candidates: &Candidates) -> Value {
+    json!({ "by": by, "fingerprints": fingerprints, "same": same, "reason": reason, "candidates": compared(fingerprints, candidates) })
+}
+
+fn merge_same_paths(known: Known<'_>, candidates: &mut Candidates, ledger: &mut [Value], decisions: &mut Vec<Value>) {
+    for (fingerprint, _) in candidates.iter().filter(|(_, records)| records.len() > 1) {
+        let mut entry = decision("code", std::slice::from_ref(fingerprint), Same::Yes, "several records under one ID", candidates);
+        entry["kept"] = json!(fingerprint);
+        decisions.push(entry);
+    }
+    for group in with_the_same_paths(candidates) {
+        let mut entry = decision("code", &group, Same::Yes, "same code path and proposed verdict", candidates);
+        if let Some(folded) = fold_new_into_one(&group.iter().collect::<Vec<_>>(), known, candidates, ledger) {
+            entry["candidates"] = json!(listed_in(&entry["candidates"], &folded.members));
+            entry["fingerprints"] = json!(folded.members);
+            entry["kept"] = json!(folded.kept);
+            decisions.push(entry);
+        }
     }
 }
 
-fn keep_all_for_a_resume(work: &Path, key: &str, job: &Value) -> Result<(), String> {
-    keep_answer(work, key, job, &json!({ "groups": [] }), false)
+fn listed_in(compared: &Value, members: &[String]) -> Vec<Value> {
+    let all = compared.as_array().into_iter().flatten();
+    all.filter(|one| members.iter().any(|member| one["fingerprint"] == member.as_str())).cloned().collect()
 }
 
+fn shown(fingerprint: &str, records: &[Value], text_max: usize) -> String {
+    json!({
+        "fingerprint": fingerprint,
+        "title": texts_of(records, ["title", "title"], text_max),
+        "proposed_verdict": records.first().map(|record| record["proposed_verdict"].clone()),
+        "root_cause": texts_of(records, ["root_cause", "claimed_root_cause"], text_max),
+        "places": places_in(records, PLACES_SHOWN),
+    })
+    .to_string()
+}
+
+fn prompt(skill: &Path, close: &[Vec<String>], candidates: &Candidates) -> Result<String, String> {
+    let mut parts = vec![
+        "You judge which candidates of a security audit are the same problem. None of them is checked yet, and you do not check them."
+            .to_string(),
+        RUNNER_RULES.to_string(),
+        consolidation_rule(&read_file(skill, "HUNTING.md")?)?,
+    ];
+    let count = close.iter().map(Vec::len).sum::<usize>().max(1);
+    let text_max = (PROMPT_TEXT / count / 2).max(LEAST_TEXT);
+    for (at, group) in close.iter().enumerate() {
+        let lines: Vec<String> = group.iter().map(|print| shown(print, records_of(candidates, print), text_max)).collect();
+        parts.push(format!("Group {} shares files. One candidate on each line:\n{}", at + 1, lines.join("\n")));
+    }
+    parts.push(ANSWER_RULES.to_string());
+    Ok(parts.join("\n\n"))
+}
+
+fn judgement(entry: &Value, close: &[Vec<String>]) -> Result<Entry, String> {
+    let mut read = serde_json::from_value::<Entry>(entry.clone()).map_err(|e| e.to_string())?;
+    read.fingerprints.sort();
+    read.fingerprints.dedup();
+    let named = &read.fingerprints;
+    let least = if read.same == Same::Yes { 2 } else { 1 };
+    if named.len() < least || !close.iter().any(|group| named.iter().all(|print| group.contains(print))) {
+        return Err("an entry names fingerprints of one group of the prompt, and a \"yes\" entry two or more".to_string());
+    }
+    read.reason = short(&read.reason);
+    if read.reason.is_empty() {
+        return Err("every entry of groups needs a reason".to_string());
+    }
+    Ok(read)
+}
+
+fn named_twice(entries: &[Value]) -> BTreeSet<&str> {
+    let mut seen = BTreeSet::new();
+    let each = entries.iter().flat_map(|entry| listed(entry, "fingerprints").collect::<BTreeSet<_>>());
+    each.filter(|print| !seen.insert(*print)).collect()
+}
+
+fn read_answer(answer: &Value, close: &[Vec<String>], mut refusals: Refusals) -> Result<(Vec<Entry>, Vec<String>), String> {
+    let entries = answer["groups"].as_array().ok_or("groups must be a list")?;
+    let mut judged = Vec::new();
+    for (at, entry) in entries.iter().enumerate() {
+        match judgement(entry, close) {
+            Ok(found) => judged.push(found),
+            Err(why) => {
+                let named: Vec<&str> = listed(entry, "fingerprints").collect();
+                refusals.refuse(format!("groups[{at}] ({}): {why}", named.join(", ")))?;
+            }
+        }
+    }
+    let twice = named_twice(entries);
+    if !twice.is_empty() {
+        for print in &twice {
+            refusals.refuse(format!("{print} is in two entries"))?;
+        }
+        judged.retain(|entry| !entry.fingerprints.iter().any(|print| twice.contains(print.as_str())));
+    }
+    let undecided: Vec<String> =
+        close.iter().flatten().filter(|print| !judged.iter().any(|found| found.fingerprints.contains(print))).cloned().collect();
+    if !undecided.is_empty() {
+        refusals.refuse(format!("no entry decides {}", undecided.join(", ")))?;
+    }
+    Ok((judged, undecided))
+}
+
+fn unjudged(by: &str, close: &[Vec<String>], outcome: &str, reason: &str, candidates: &Candidates) -> Vec<Value> {
+    close.iter().map(|group| decision(by, group, outcome, reason, candidates)).collect()
+}
+
+fn apply(by: &str, entry: Entry, known: Known<'_>, candidates: &mut Candidates, ledger: &mut [Value]) -> Value {
+    let mut record = decision(by, &entry.fingerprints, entry.same, &entry.reason, candidates);
+    if entry.same == Same::Yes {
+        let (apart, joinable): (Vec<&String>, Vec<&String>) = entry.fingerprints.iter().partition(|print| known.only_decided(print));
+        if !apart.is_empty() {
+            record["decided_kept_apart"] = json!(apart);
+        }
+        if let Some(folded) = fold_new_into_one(&joinable, known, candidates, ledger) {
+            record["kept"] = json!(folded.kept);
+        }
+    }
+    record
+}
+
+fn keep_within_the_file(decisions: &mut [Value]) {
+    if json!(decisions).to_string().len() <= DECISIONS_MAX {
+        return;
+    }
+    for entry in decisions.iter_mut().filter_map(Value::as_object_mut) {
+        entry.remove("candidates");
+        entry.remove("reason");
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn merge_close(
     phase: &RunnerPhase<'_>,
     runs: &mut AgentRuns<'_>,
@@ -123,33 +312,47 @@ pub(super) async fn merge_close(
     open: &OpenProblems,
     candidates: &mut Candidates,
     ledger: &mut [Value],
+    decisions: &mut Vec<Value>,
 ) -> Result<(), Halt> {
-    let close = close(candidates);
+    let decided = problems_in(phase.work, "decided-problems.json");
+    let decided: BTreeSet<String> = decided.iter().filter_map(|problem| problem["fingerprint"].as_str()).map(str::to_string).collect();
+    let known = Known { open, decided: &decided };
+    merge_same_paths(known, candidates, ledger, decisions);
+    let close = connected(candidates);
     if close.is_empty() {
+        keep_within_the_file(decisions);
         return Ok(());
     }
-    let judged: Vec<Value> = close.iter().flatten().map(|print| json!([print, candidates.get(print)])).collect();
-    let job = json!({ "kind": "merge", "candidates": judged });
+    let asked_about: Vec<Value> = close.iter().flatten().map(|print| json!([print, candidates.get(print)])).collect();
+    let job = json!({ "kind": "merge", "candidates": asked_about });
     let key = runs.kept_key(&job).unwrap_or_else(|| ids.take("merge"));
     let prompt = prompt(&phase.tools.skills.join("security-audit"), &close, candidates)?;
     runs.ask(Ask { key: key.clone(), job: job.clone(), prompt, schema: MERGE_ANSWER });
     while let Some(turn) = runs.next(spent).await? {
         match turn {
-            Turn::Answered(reply) => match same_ones(&reply.answer, &close) {
-                Ok(same) => {
+            Turn::Answered(reply) if reply.is_saved() && reply.answer[NO_ANSWER] == true => {
+                decisions.extend(unjudged(&key, &close, NO_ANSWER, "no run gave an answer that could be used", candidates));
+            }
+            Turn::Answered(reply) => match read_answer(&reply.answer, &close, Refusals::new(reply.may_keep_part())) {
+                Ok((found, undecided)) => {
                     runs.keep(&reply)?;
-                    let decided = problems_in(phase.work, "decided-problems.json");
-                    let decided: BTreeSet<String> =
-                        decided.iter().filter_map(|problem| problem["fingerprint"].as_str()).map(str::to_string).collect();
-                    for group in same {
-                        fold_new_into_one(&group, open, &decided, candidates, ledger);
-                    }
+                    let left: Vec<Vec<String>> = Some(undecided).filter(|prints| !prints.is_empty()).into_iter().collect();
+                    let reason = "the answer did not decide these, so they are kept apart";
+                    let kept_apart = unjudged(&key, &left, "not_decided", reason, candidates);
+                    decisions.extend(found.into_iter().map(|entry| apply(&key, entry, known, candidates, ledger)));
+                    decisions.extend(kept_apart);
                 }
                 Err(why) => runs.refuse(reply, why),
             },
-            Turn::GaveUp { why: GaveUp::Unusable(_), .. } => keep_all_for_a_resume(phase.work, &key, &job)?,
-            Turn::GaveUp { why: GaveUp::NoMoney, .. } => {}
+            Turn::GaveUp { why: GaveUp::Unusable(why), .. } => {
+                keep_answer(phase.work, &key, &job, &json!({ "groups": [], NO_ANSWER: true }), false)?;
+                decisions.extend(unjudged(&key, &close, NO_ANSWER, &short(&why), candidates));
+            }
+            Turn::GaveUp { why: GaveUp::NoMoney, .. } => {
+                decisions.extend(unjudged(&key, &close, "money_exhausted", "no money was left for the merge run", candidates));
+            }
         }
     }
+    keep_within_the_file(decisions);
     Ok(())
 }

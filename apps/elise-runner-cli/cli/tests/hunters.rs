@@ -149,6 +149,8 @@ fn a_hunter_is_given_the_skills_rules_its_areas_their_code_and_the_earlier_probl
         "export const upload = 1;",
         "A person accepted this one",
         "This one is still open",
+        "One root cause that exposes several entry paths or effects is one candidate",
+        "list its fingerprint on each of those units",
     ] {
         assert!(prompt.contains(part), "no {part:?} in the hunter's prompt: {prompt}");
     }

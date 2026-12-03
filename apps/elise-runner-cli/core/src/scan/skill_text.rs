@@ -23,6 +23,10 @@ pub(super) fn part(found: Option<&str>, what: &str) -> Result<String, String> {
     found.map(str::to_string).ok_or_else(|| format!("The audit skill has no {what} this app knows. Update the Elise Runner app."))
 }
 
+pub(super) fn consolidation_rule(hunting: &str) -> Result<String, String> {
+    part(between(hunting, "Consolidate candidate entries", "\n\n"), "rule for consolidating candidates")
+}
+
 pub(super) fn core_principles(main: &str) -> Result<String, String> {
     part(between(main, "## Core principles", "## Full audit workflow"), "core principles")
 }
