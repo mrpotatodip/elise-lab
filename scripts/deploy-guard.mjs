@@ -12,9 +12,12 @@ if (!app) {
   process.exit(2);
 }
 
-const status = spawnSync("git", ["status", "--porcelain", "--", app, "packages"], { encoding: "utf8" })
-  .stdout.split("\n")
-  .filter(Boolean);
+const git = spawnSync("git", ["status", "--porcelain", "--", `:/${app}`, ":/packages"], { encoding: "utf8" });
+if (git.status !== 0) {
+  console.error(`deploy-guard: git status failed: ${git.stderr?.trim() ?? git.error?.message}`);
+  process.exit(2);
+}
+const status = git.stdout.split("\n").filter(Boolean);
 if (status.length === 0) process.exit(0);
 
 const list = status.slice(0, 20).join("\n");

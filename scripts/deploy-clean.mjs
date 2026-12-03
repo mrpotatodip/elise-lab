@@ -2,35 +2,25 @@
 // node scripts/deploy-clean.mjs apps/<app> [ref] [--dry]
 // Deploys a COMMITTED ref (default HEAD) from a temporary git worktree, so uncommitted
 // edits in your working tree never ship, and the live Worker matches a commit you can
-// return to. The deploy guard (scripts/deploy-guard.mjs) is the other way: it refuses a dirty
-// tree. --dry makes the worktree, says what it would run, and removes it.
+// return to. The normal deploy (scripts/deploy-app.mjs) runs the same steps in the working
+// tree. --dry makes the worktree, prints the steps, and removes it.
 // Live Worker: ask first.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEPLOY_APPS, DEPLOY_STEPS, describeSteps, runSteps } from "./deploy-steps.mjs";
 
 const args = process.argv.slice(2);
 const dry = args.includes("--dry");
-const [app, ref = "HEAD"] = args.filter((arg) => arg !== "--dry");
+const [app, ref = "HEAD", ...extra] = args.filter((arg) => arg !== "--dry");
 
-const STEPS = {
-  "apps/elise-engine-api": [["pnpm", ["exec", "wrangler", "deploy"]]],
-  "apps/elise-frontend-web": [
-    ["pnpm", ["exec", "vite", "build"]],
-    ["pnpm", ["exec", "wrangler", "deploy"]],
-  ],
-};
-
-if (!app || !(app in STEPS)) {
-  console.error(`Usage: node scripts/deploy-clean.mjs ${Object.keys(STEPS).join("|")} [ref] [--dry]`);
+if (!DEPLOY_APPS.includes(app) || ref.startsWith("-") || extra.length > 0) {
+  console.error(`Usage: node scripts/deploy-clean.mjs ${DEPLOY_APPS.join("|")} [ref] [--dry]`);
   process.exit(2);
 }
 
-const run = (command, commandArgs, cwd) => {
-  const result = spawnSync(command, commandArgs, { cwd, stdio: "inherit" });
-  if (result.status !== 0) throw new Error(`${command} ${commandArgs.join(" ")} exited with ${result.status}`);
-};
+const INSTALL = ["install", "--frozen-lockfile"];
 const git = (...gitArgs) => {
   const result = spawnSync("git", gitArgs, { encoding: "utf8" });
   if (result.status !== 0) throw new Error(`git ${gitArgs.join(" ")}: ${result.stderr.trim()}`);
@@ -53,11 +43,11 @@ try {
   console.log(`deploy-clean: ${app} from commit ${sha.slice(0, 7)} (${git("log", "-1", "--format=%s", sha)})`);
   if (dry) {
     console.log(
-      `deploy-clean: --dry, would run pnpm install --frozen-lockfile, then ${STEPS[app].map(([c, a]) => `${c} ${a.join(" ")}`).join(", then ")} in ${join(dir, app)}`,
+      `deploy-clean: --dry, would run in ${dir}\n${describeSteps([INSTALL])}\nthen in ${join(dir, app)}\n${describeSteps(DEPLOY_STEPS[app])}`,
     );
   } else {
-    run("pnpm", ["install", "--frozen-lockfile"], dir);
-    for (const [command, commandArgs] of STEPS[app]) run(command, commandArgs, join(dir, app));
+    runSteps([INSTALL], dir);
+    runSteps(DEPLOY_STEPS[app], join(dir, app));
     console.log(`deploy-clean: deployed commit ${sha.slice(0, 7)}`);
   }
 } finally {
