@@ -143,9 +143,16 @@ fn verified(fingerprint: &str) -> Value {
     json!({ "when": [format!("Candidate fingerprint: {fingerprint}\n"), FINAL], "answer": {"decision": "verified", "fingerprint": fingerprint} })
 }
 
-fn crashes(mut rule: Value) -> Value {
-    rule["crash"] = json!("boom");
+const LIMIT_WORDS: &str = "You've hit your 5-hour limit · resets 5:40pm (Pacific/Auckland)";
+
+fn at_the_usage_limit(mut rule: Value) -> Value {
+    rule["fails"] = json!({"api_error_status": 429, "result": LIMIT_WORDS});
     rule["sleepMs"] = json!(1500);
+    rule
+}
+
+fn overloaded(mut rule: Value) -> Value {
+    rule["fails"] = json!({"api_error_status": 529, "result": "API Error: Repeated 529 Overloaded errors"});
     rule
 }
 
@@ -174,7 +181,8 @@ fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
 
 fn stopped_in_check(profile: &'static str) -> Scan {
     let mut scan = paired(profile);
-    let result = scan.run(&[recon(2.0), two_candidates(3.0), clean_critic(), costing(rejected("fp-1"), 1.0), crashes(rejected("fp-2"))]);
+    let result =
+        scan.run(&[recon(2.0), two_candidates(3.0), clean_critic(), costing(rejected("fp-1"), 1.0), at_the_usage_limit(rejected("fp-2"))]);
     assert_eq!(result["state"], "failed", "{result}");
     scan
 }
@@ -190,6 +198,54 @@ fn a_resume_runs_only_the_checker_that_gave_no_answer_and_counts_what_was_spent(
     assert_eq!(scan.new_runs()[0].value_of("--max-budget-usd"), Some("3"), "of $12, $6 was spent and half of the rest is held back");
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected"), ("fp-2", "rejected")]));
     assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
+}
+
+#[test]
+fn a_usage_limit_starts_no_more_runs_saves_those_still_working_and_resume_runs_the_rest() {
+    let names: Vec<String> = (10..18).map(|n| format!("fp-{n}")).collect();
+    let held: Vec<&str> = names.iter().map(String::as_str).collect();
+    let units = [hunted_unit("u1", "src/api.ts", &[]), hunted_unit("u2", "src/upload.ts", &held)];
+    let candidates: Vec<Value> = held.iter().map(|name| candidate(name)).collect();
+    let hunter = json!({ "when": [HUNTER], "answer": { "units": units, "candidates": candidates } });
+    let mut limited = at_the_usage_limit(rejected("fp-10"));
+    limited["sleepMs"] = json!(0);
+    let mut rules = vec![recon(0.0), hunter, clean_critic(), limited];
+    rules.extend(held[1..].iter().map(|name| {
+        let mut rule = rejected(name);
+        rule["sleepMs"] = json!(1500);
+        rule
+    }));
+    let mut scan = paired("standard");
+
+    let first = scan.run(&rules);
+
+    assert_eq!(first["state"], "failed", "{first}");
+    let error = first["error"].as_str().unwrap();
+    assert!(error.contains("usage limit reached") && error.contains(LIMIT_WORDS), "{error}");
+    assert_eq!(scan.started().iter().filter(|run| run.starts_with("check ")).count(), 6, "no run after the limit: {:?}", scan.started());
+
+    let result = scan.run(&held.iter().map(|name| rejected(name)).collect::<Vec<_>>());
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.started(), ["check fp-10", "check fp-16", "check fp-17"]);
+}
+
+#[test]
+fn three_outages_in_a_row_end_the_scan_and_resume_keeps_the_finished_work() {
+    let mut scan = paired("standard");
+    scan.runner.env.push(("ELISE_OUTAGE_WAIT_MS", "300".to_string()));
+
+    let first = scan.run(&[recon(0.0), two_candidates(0.0), clean_critic(), rejected("fp-1"), overloaded(rejected("fp-2"))]);
+
+    assert_eq!(first["state"], "failed", "{first}");
+    let error = first["error"].as_str().unwrap();
+    assert!(error.contains("three times in a row") && error.contains("529 Overloaded") && error.contains("Resume"), "{error}");
+    assert_eq!(scan.started().iter().filter(|run| *run == "check fp-2").count(), 3);
+
+    let result = scan.run(&[rejected("fp-2")]);
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.started(), ["check fp-2"]);
 }
 
 #[test]
@@ -225,7 +281,7 @@ fn a_resume_in_deep_keeps_the_checks_and_runs_only_the_missing_final_verificatio
         two_candidates(0.0),
         clean_critic(),
         verified("fp-1"),
-        crashes(verified("fp-2")),
+        at_the_usage_limit(verified("fp-2")),
         confirmed("fp-1"),
         confirmed("fp-2"),
     ]);
@@ -279,7 +335,7 @@ fn a_resume_keeps_the_critic_and_the_second_hunt() {
     let second_hunter = json!({ "when": [HUNTER, "Your agent ID is hunter-2."], "answer": { "units": [hunted_unit("u1", "src/api.ts", &[])], "candidates": [] } });
     let last_critic = json!({ "when": [CRITIC, "after hunter wave 2."], "answer": { "missing_units": [], "reassign_ids": [] } });
     let mut scan = paired("standard");
-    let first = scan.run(&[recon(0.0), first_hunter, first_critic, second_hunter, crashes(last_critic.clone())]);
+    let first = scan.run(&[recon(0.0), first_hunter, first_critic, second_hunter, at_the_usage_limit(last_critic.clone())]);
     assert_eq!(first["state"], "failed", "{first}");
 
     let result = scan.run(&[last_critic]);

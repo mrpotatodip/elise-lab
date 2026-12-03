@@ -242,7 +242,10 @@ fn read_new(log: &Path, offset: &mut u64, pending: &mut Vec<u8>, last: bool, sin
 }
 
 pub fn now_iso() -> String {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    iso_of(SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default())
+}
+
+pub fn iso_of(since: Duration) -> String {
     let (days, rest) = ((since.as_secs() / 86_400) as i64, since.as_secs() % 86_400);
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

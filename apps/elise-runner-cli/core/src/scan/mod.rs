@@ -11,6 +11,7 @@ mod check;
 mod checker_prompt;
 mod checks;
 mod claude_check;
+mod claude_failure;
 mod clone;
 mod control;
 mod critic;

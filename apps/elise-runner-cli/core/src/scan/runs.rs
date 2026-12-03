@@ -1,5 +1,6 @@
-use super::agent::{agent_words, claude_command, last_result, start_when_free};
+use super::agent::{claude_command, last_result, start_when_free};
 use super::agent_runs::record_agent_run;
+use super::claude_failure::{failure_of, limit_message, outage_message, Failure};
 use super::control::{Stop, STOPPED};
 use super::files::{append_to_log, tail};
 use super::job::Job;
@@ -19,9 +20,10 @@ use std::pin::Pin;
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
-use tokio::time::{timeout, Instant};
+use tokio::time::{sleep_until, timeout, Instant};
 
 pub(super) const AT_ONCE: usize = 6;
+const OUTAGES_IN_A_ROW: u32 = 3;
 const LEAST_USD: f64 = 0.5;
 const SHORT_CACHE_VARIABLE: &str = "FORCE_PROMPT_CACHING_5M";
 const LONG_CACHE_VARIABLE: &str = "ENABLE_PROMPT_CACHING_1H";
@@ -68,6 +70,8 @@ struct Waiting {
     refused: Option<String>,
     capped_at: Option<f64>,
     from_an_earlier_scan: bool,
+    crashed: Option<String>,
+    outages: u32,
 }
 
 enum RunEnd {
@@ -107,6 +111,8 @@ pub(super) struct AgentRuns<'a> {
     reserved: f64,
     out_of_time: bool,
     spare_shares: usize,
+    held_until: Option<Instant>,
+    ending: Option<String>,
 }
 
 impl<'a> AgentRuns<'a> {
@@ -123,6 +129,8 @@ impl<'a> AgentRuns<'a> {
             reserved: 0.0,
             out_of_time: false,
             spare_shares: 1,
+            held_until: None,
+            ending: None,
         }
     }
 
@@ -140,7 +148,7 @@ impl<'a> AgentRuns<'a> {
 
     pub(super) fn ask(&mut self, ask: Ask) {
         let kept = self.kept.take(&ask.key, &ask.job);
-        let waiting = Waiting { ask, refused: None, capped_at: None, from_an_earlier_scan: kept.is_some() };
+        let waiting = Waiting { ask, refused: None, capped_at: None, from_an_earlier_scan: kept.is_some(), crashed: None, outages: 0 };
         match kept {
             Some(answer) => self.ready.push_back(Turn::Answered(Reply { answer, waiting })),
             None => self.waiting.push_back(waiting),
@@ -156,17 +164,33 @@ impl<'a> AgentRuns<'a> {
             if let Some(turn) = self.ready.pop_front() {
                 return Ok(Some(turn));
             }
-            self.start_waiting(spent)?;
+            if self.ending.is_none() {
+                self.start_waiting(spent)?;
+            }
             if !self.ready.is_empty() {
                 continue;
             }
-            let Some(finished) = self.running.next().await else {
+            let pause = self.pause();
+            if self.running.is_empty() && pause.is_none() {
+                if let Some(why) = self.ending.take() {
+                    return Err(Halt::Failed(why));
+                }
                 return if self.out_of_time { Err(self.time_limit()) } else { Ok(None) };
+            }
+            let finished = tokio::select! {
+                Some(finished) = self.running.next() => finished,
+                _ = sleep_until(pause.unwrap_or(self.deadline)), if pause.is_some() => continue,
+                _ = self.place.stop.stopped() => continue,
             };
             if let Some(turn) = self.finished(finished, spent)? {
                 return Ok(Some(turn));
             }
         }
+    }
+
+    fn pause(&self) -> Option<Instant> {
+        let wanted = self.ending.is_none() && !self.out_of_time && !self.waiting.is_empty();
+        self.held_until.filter(|_| wanted).map(|until| until.min(self.deadline))
     }
 
     pub(super) fn keep(&self, reply: &Reply) -> Result<(), String> {
@@ -203,6 +227,10 @@ impl<'a> AgentRuns<'a> {
                 self.out_of_time = true;
                 return Ok(());
             }
+            if self.held_until.is_some_and(|until| until > Instant::now()) {
+                return Ok(());
+            }
+            self.held_until = None;
             let free = money(self.limits.pool_usd - spent.used() - self.reserved);
             let alone = self.running.is_empty();
             if free > 0.0 && free < LEAST_USD && !alone {
@@ -219,7 +247,8 @@ impl<'a> AgentRuns<'a> {
                     return Ok(());
                 }
                 if let Some(waiting) = self.waiting.pop_front() {
-                    self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
+                    let why = waiting.crashed.map_or(GaveUp::NoMoney, GaveUp::Unusable);
+                    self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why });
                 }
                 continue;
             }
@@ -256,6 +285,7 @@ impl<'a> AgentRuns<'a> {
                 record_agent_run(self.place.work, self.limits.phase, result);
                 spent.add(result);
             }
+            None if matches!(finished.end, RunEnd::Exited { success: false, .. }) && !the_model_answered(&finished.log) => {}
             None => spent.hold(finished.reserved),
         }
         result
@@ -264,6 +294,33 @@ impl<'a> AgentRuns<'a> {
     async fn drain(&mut self, spent: &mut Spent) {
         while let Some(finished) = self.running.next().await {
             self.account(&finished, spent);
+        }
+    }
+
+    fn failed(&mut self, mut waiting: Waiting, failure: Failure) {
+        let phase = self.limits.phase;
+        match failure {
+            Failure::UsageLimit { said, resets_at } => {
+                self.ending.get_or_insert_with(|| limit_message(phase, &said, resets_at.as_deref()));
+            }
+            Failure::Outage(said) => {
+                waiting.outages += 1;
+                if waiting.outages >= OUTAGES_IN_A_ROW {
+                    self.ending.get_or_insert_with(|| outage_message(phase, waiting.outages, &said));
+                } else {
+                    self.held_until = Some(Instant::now() + outage_wait(self.limits.minute) * waiting.outages);
+                    self.waiting.push_front(waiting);
+                }
+            }
+            Failure::Crash(said) => {
+                waiting.outages = 0;
+                if waiting.crashed.is_some() {
+                    self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::Unusable(said) });
+                } else {
+                    waiting.crashed = Some(said);
+                    self.waiting.push_front(waiting);
+                }
+            }
         }
     }
 
@@ -279,6 +336,7 @@ impl<'a> AgentRuns<'a> {
                 Ok(None)
             }
             RunEnd::TimedOut { phase_was_over: false } => {
+                waiting.outages = 0;
                 let why = format!("the run was stopped after {} minutes without an answer", self.limits.run_minutes);
                 self.refuse_waiting(waiting, why);
                 Ok(None)
@@ -295,13 +353,15 @@ impl<'a> AgentRuns<'a> {
                     return Ok(None);
                 }
                 if NO_ANSWER_ENDS.contains(&ended) {
+                    waiting.outages = 0;
                     self.refuse_waiting(waiting, "the run ended without an answer in the asked shape".to_string());
                     return Ok(None);
                 }
-                if !success {
-                    let said = agent_words(&log).unwrap_or_else(|| format!("{} {}", tail(errors.trim(), 1500), tail(log.trim(), 600)));
-                    return Err(Halt::Failed(format!("A run of the {phase} phase failed: claude exited {code}: {said}")));
+                if !success || result.as_ref().is_some_and(|result| result["is_error"] == true) {
+                    self.failed(waiting, failure_of(code, result.as_ref(), &log, &errors));
+                    return Ok(None);
                 }
+                waiting.outages = 0;
                 let Some(result) = result.filter(|result| cost_of(result).is_some()) else {
                     return Err(Halt::Failed(format!("A run of the {phase} phase reported no usable total_cost_usd, so this runner cannot tell what is left of the Budget cap and stopped the audit. Agent output: {}", tail(log.trim(), 1500))));
                 };
@@ -315,6 +375,20 @@ impl<'a> AgentRuns<'a> {
             }
         }
     }
+}
+
+fn the_model_answered(log: &str) -> bool {
+    log.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .any(|line| line["type"] == "assistant" && line["message"]["model"] != "<synthetic>")
+}
+
+fn outage_wait(minute: Duration) -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(millis) = std::env::var("ELISE_OUTAGE_WAIT_MS").ok().and_then(|text| text.parse().ok()) {
+        return Duration::from_millis(millis);
+    }
+    minute / 2
 }
 
 fn answer_of(result: &Value) -> Option<Value> {

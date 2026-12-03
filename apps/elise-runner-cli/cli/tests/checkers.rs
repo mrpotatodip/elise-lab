@@ -359,13 +359,14 @@ fn the_check_phase_keeps_its_own_time_limit() {
 }
 
 #[test]
-fn a_checker_that_cannot_run_fails_the_scan() {
-    let mut scan = two_candidates(&[json!({"when": [], "crash": "the agent said: boom"})]);
+fn a_checker_that_crashes_twice_leaves_its_candidate_unchecked_and_the_scan_misses_its_profile() {
+    let mut scan = two_candidates(&[json!({"when": [about("fp-1")], "crash": "the agent said: boom"}), checked("fp-2", rejected("fp-2"))]);
 
     let result = scan.run("quick");
 
-    assert_eq!(result["state"], "failed", "{result}");
-    assert!(result["error"].as_str().unwrap().contains("boom"), "{result}");
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(verdicts(&result), [("fp-2".to_string(), "rejected".to_string())]);
+    assert_eq!(json_file(&result, "run-metadata.json")["incomplete_reason"], "area_not_checked");
 }
 
 #[cfg(unix)]

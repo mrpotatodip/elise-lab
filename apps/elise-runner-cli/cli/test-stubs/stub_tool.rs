@@ -397,14 +397,21 @@ fn claude(record: &Path, args: &[String]) {
 fn scripted(record: &Path, options: &[String], prompt: &str) {
     let script = fs::read_to_string(record.join("agent-script.json")).expect("the test gave a script");
     let rules: Vec<serde_json::Value> = serde_json::from_str(&script).unwrap();
-    let rule = rules
+    let events = record.join("agent-events.jsonl");
+    let used = |at: usize| {
+        let mark = format!(r#""rule":{at},"#);
+        fs::read_to_string(&events).unwrap_or_default().lines().filter(|line| line.contains(&mark)).count() as u64
+    };
+    let (at, rule) = rules
         .iter()
-        .find(|rule| rule["when"].as_array().unwrap().iter().all(|part| prompt.contains(part.as_str().unwrap())))
+        .enumerate()
+        .filter(|(at, rule)| rule["times"].as_u64().is_none_or(|times| used(*at) < times))
+        .find(|(_, rule)| rule["when"].as_array().unwrap().iter().all(|part| prompt.contains(part.as_str().unwrap())))
         .expect("a rule of the script fits the prompt");
     let budget = options.iter().position(|arg| arg == "--max-budget-usd").and_then(|at| options.get(at + 1)).unwrap();
     let pid = std::process::id();
-    let events = record.join("agent-events.jsonl");
-    append(&events, &format!(r#"{{"event":"start","pid":{pid},"budget":{budget}}}"#));
+    let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+    append(&events, &format!(r#"{{"event":"start","rule":{at},"pid":{pid},"budget":{budget},"at":{}}}"#, now()));
     if rule["wait"] == true {
         append(&record.join("waiting-all.txt"), &pid.to_string());
         std::thread::sleep(std::time::Duration::from_secs(600));
@@ -414,7 +421,10 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
         std::thread::sleep(std::time::Duration::from_millis(millis));
     }
     let cost = rule["cost"].as_f64().unwrap_or(0.0);
-    append(&events, &format!(r#"{{"event":"end","pid":{pid},"budget":{budget},"cost":{cost}}}"#));
+    append(&events, &format!(r#"{{"event":"end","pid":{pid},"budget":{budget},"cost":{cost},"at":{}}}"#, now()));
+    for line in rule["before"].as_array().into_iter().flatten() {
+        println!("{line}");
+    }
     if let Some(words) = rule["crash"].as_str() {
         eprintln!("{words}");
         std::process::exit(2);
@@ -435,8 +445,13 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
     if let Some(text) = rule["text"].as_str() {
         result["result"] = text.into();
     }
+    let fails = rule["fails"].as_object();
+    for (name, value) in fails.into_iter().flatten() {
+        result["is_error"] = true.into();
+        result[name] = value.clone();
+    }
     println!("{result}");
-    if limit {
+    if limit || fails.is_some() {
         std::process::exit(1);
     }
 }
