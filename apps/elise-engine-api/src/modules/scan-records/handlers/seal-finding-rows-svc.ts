@@ -1,8 +1,9 @@
 import { Effect } from "effect";
 import type { AppDbType } from "#/lib/db-connection";
 import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
-import { legacyFingerprintsEffect } from "#/modules/scan-records/queries";
+import { heldFindingsEffect } from "#/modules/scan-records/queries";
 import type { NewFindingRow } from "#/modules/scan-records/types";
+import { identifiedRowsOf } from "#/modules/scan-records/utils";
 import { sealFindingText, type Sealer } from "#/modules/sealed-data";
 
 export const sealFindingRowsSvc = (
@@ -13,24 +14,17 @@ export const sealFindingRowsSvc = (
   rows: readonly NewFindingRow[],
 ): Effect.Effect<NewFindingRow[], DbError | ExternalError> =>
   Effect.gen(function* () {
-    const legacy = yield* legacyFingerprintsEffect(
+    const held = yield* heldFindingsEffect(
       db,
       tenantId,
       repoId,
-      rows.map((row) => row.fingerprint),
+      rows.flatMap((row) => [row.findingId, row.fingerprint]),
     );
     return yield* Effect.tryPromise({
-      try: () =>
-        Promise.all(
-          rows.map(async (row) => {
-            const hmac = await sealer.fingerprint(row.findingId);
-            return sealFindingText(sealer, {
-              ...row,
-              fingerprint: legacy.has(row.fingerprint) ? row.fingerprint : hmac,
-              fingerprintHmac: hmac,
-            });
-          }),
-        ),
+      try: async () => {
+        const identified = await identifiedRowsOf(sealer, rows, held);
+        return Promise.all(identified.map((row) => sealFindingText(sealer, row)));
+      },
       catch: toExternalError,
     });
   });
