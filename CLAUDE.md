@@ -24,8 +24,8 @@ pnpm dev:stop                                # free ports 8787 and 3100 from sta
 pnpm worktrees:prune                         # list .claude/worktrees with merged-PR state; `-- --remove` deletes only clean, merged ones
 node scripts/check-ratchets.mjs --update     # lock in lower comment and "GitHub" counts (scripts/ratchets.json); raising one needs a rule and a reviewer
 node scripts/check-changed.mjs               # the pre-commit check: only the projects with staged changes (`check:apps` runs every project)
-pnpm --filter <app> run deploy               # live Worker: ask first. `pnpm deploy` is pnpm's own command. Ships the working tree, so it refuses uncommitted edits under the app or `packages/` (`ALLOW_DIRTY_DEPLOY=1` overrides)
-node scripts/deploy-clean.mjs apps/<app> [ref]  # live Worker: ask first. Deploys a committed ref from a temporary worktree, so the working tree never ships; `--dry` only builds the worktree. Prefer it to the override
+pnpm --filter <app> run deploy               # live Worker: ask first. `pnpm deploy` is pnpm's own command. Ships the working tree, so it refuses uncommitted edits under the app or `packages/` (`ALLOW_DIRTY_DEPLOY=1` overrides); `--dry` after `deploy` runs that check and prints the steps
+node scripts/deploy-clean.mjs apps/<app> [ref]  # live Worker: ask first. Deploys a committed ref from a temporary worktree, so the working tree never ships; `--dry` prints the steps and removes the worktree. All three apps; both deploy commands take their steps from `scripts/deploy-steps.mjs`. Prefer it to the override
 pnpm -s --filter @repo/db-elise db:query "..." [--table]  # read-only SQL on the live Neon database; `-s` leaves only the rows in the output, and `--table` prints one line per row instead of JSON (use it)
 pnpm -s --filter elise-engine-api live:get /repos <accountId>   # GET one route of the app in-process against the live database: read only, no token
 pnpm engine:probe /repos                     # the raw JSON the DEPLOYED Worker sends (`--local` for port 8787); needs its SCAN_API_TOKEN secret in the env

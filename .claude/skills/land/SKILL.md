@@ -47,8 +47,7 @@ A dependent migration and deploy (a changed key, a new NOT NULL column): read th
 
 Deploy a committed ref, and name it: the main checkout is often behind and dirty, so the default `HEAD` ships the wrong code.
 
-- Engine, dashboard: `node scripts/deploy-clean.mjs apps/<app> origin/main`.
-- Marketing: `deploy-clean` has no entry for it. Add a detached worktree of the ref under `.claude/worktrees/`, `pnpm install --frozen-lockfile`, `pnpm --filter elise-marketing-web run deploy`.
+- Engine, dashboard, marketing: `node scripts/deploy-clean.mjs apps/<app> origin/main`.
 - Held app: in a worktree on a new `root/chore/deploy-<app>-<topic>` branch cut from its live commit, cherry-pick the merged squash commits, run `pnpm check:apps`, and deploy that commit. A cherry-pick that drags the held change along stops the deploy of that app.
 
 The engine deploy needs Docker running; its failures are in `docs/ops.md`.
