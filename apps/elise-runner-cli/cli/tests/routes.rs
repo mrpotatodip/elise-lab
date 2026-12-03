@@ -22,7 +22,7 @@ fn scan(settings: Option<&str>) -> (Value, Stubs) {
         recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
     ]);
     recon["answer"]["routes_left_out"] = json!([{ "surface": "src/upload.ts#GET /health", "reason": "answers with a fixed text" }]);
-    stubs.script_agents(&[recon, json!({ "when": ["You are one hunter"], "text": "no answer" })]);
+    stubs.script_agents(&[recon, json!({ "when": ["You are one hunter"], "text": "no answer" }), support::clean_critic()]);
     engine.queue_job(job_with_profile(
         "scan_routes",
         "standard",

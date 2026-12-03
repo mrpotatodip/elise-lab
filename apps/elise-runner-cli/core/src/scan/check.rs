@@ -3,6 +3,7 @@ use super::candidates::candidates;
 use super::checker_prompt::{About, Skill, CHECK_ANSWER, FINAL_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
 use super::control::{Event, OnEvent};
+use super::critic::is_critic_gap;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
 use super::fixes::agent_text;
 use super::phases::{Halt, VALIDATED_AFTER};
@@ -80,9 +81,14 @@ fn link(ledger: &mut [Value], fingerprint: &str, candidate: &[Value]) {
     }
     let files: Vec<&str> = candidate.iter().flat_map(places_of).filter_map(|place| place["file"].as_str()).collect();
     let hunted = |unit: &Value| matches!(unit["status"].as_str(), Some("covered" | "candidate"));
-    let found = ["reviewed_paths", "starting_paths"]
-        .iter()
-        .find_map(|field| files.iter().rev().find_map(|file| ledger.iter().position(|unit| hunted(unit) && covers(unit, field, file))));
+    let held_before = |unit: &Value| {
+        unit["attempts"].as_array().into_iter().flatten().any(|attempt| listed(attempt, "result_fingerprints").any(|v| v == fingerprint))
+    };
+    let found = ledger.iter().position(|unit| hunted(unit) && held_before(unit)).or_else(|| {
+        ["reviewed_paths", "starting_paths"]
+            .iter()
+            .find_map(|field| files.iter().rev().find_map(|file| ledger.iter().position(|unit| hunted(unit) && covers(unit, field, file))))
+    });
     if let Some(at) = found {
         name_in(&mut ledger[at], fingerprint);
     }
@@ -212,8 +218,9 @@ impl Findings {
             }
             let left: Vec<String> = listed(unit, "result_fingerprints").filter(|held| *held != fingerprint).map(str::to_string).collect();
             if left.is_empty() && unit["status"] == "candidate" {
-                unit["status"] = json!("covered");
-                unit["unresolved"] = json!([]);
+                let gaps: Vec<String> = listed(unit, "unresolved").filter(|why| is_critic_gap(why)).map(str::to_string).collect();
+                unit["status"] = json!(if gaps.is_empty() { "covered" } else { "blocked" });
+                unit["unresolved"] = json!(gaps);
             }
             unit["result_fingerprints"] = json!(left);
         }
@@ -267,7 +274,7 @@ impl Findings {
                 continue;
             };
             let mut reasons: Vec<String> = listed(unit, "unresolved")
-                .filter(|why| *why == MONEY || [MONEY, NOT_CHECKED, NO_INDEPENDENCE].iter().any(|gap| why.starts_with(gap)))
+                .filter(|why| is_critic_gap(why) || [MONEY, NOT_CHECKED, NO_INDEPENDENCE].iter().any(|gap| why.starts_with(gap)))
                 .map(str::to_string)
                 .collect();
             reasons.sort_by_key(|why| why != MONEY);

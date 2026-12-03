@@ -13,6 +13,7 @@ mod checks;
 mod claude_check;
 mod clone;
 mod control;
+mod critic;
 mod details;
 mod files;
 mod fixes;

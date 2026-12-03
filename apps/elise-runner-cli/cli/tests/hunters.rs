@@ -1,7 +1,7 @@
 mod support;
 
 use serde_json::{json, Value};
-use support::{hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
+use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
 const HUNTER: &str = "You are one hunter";
@@ -21,7 +21,7 @@ fn staged(rules: &[Value]) -> Scan {
     std::fs::write(runner.home.join("settings.json"), r#"{"newScanFlow":true}"#).unwrap();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     stubs.repo_file("src/api.ts", "export const users = 1;\n");
-    stubs.script_agents(rules);
+    stubs.script_agents(&[rules, &[clean_critic()]].concat());
     let job = serde_json::from_str(&job_with_profile("scan_h", "standard", PHASES)).unwrap();
     Scan { engine, runner, stubs, job }
 }
@@ -102,7 +102,7 @@ fn recon_and_each_hunter_are_read_only_runs_and_the_runner_builds_the_ledger_fro
 
     assert_eq!(result["state"], "succeeded", "{result}");
     let runs = scan.stubs.agent_runs();
-    assert_eq!(runs.len(), 2, "one recon and one hunter, nothing to check");
+    assert_eq!(runs.len(), 3, "one recon, one hunter and one critic, nothing to check");
     for run in &runs {
         assert_eq!(run.value_of("--tools"), Some("Read,Glob,Grep"), "{:?}", run.args);
         assert_eq!(run.value_of("--permission-mode"), Some("dontAsk"), "{:?}", run.args);

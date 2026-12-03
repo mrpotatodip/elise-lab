@@ -1,18 +1,18 @@
 mod support;
 
 use serde_json::{json, Value};
-use support::{hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
+use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
 
 const NEW_FLOW: &str = r#"{"newScanFlow":true}"#;
 
-fn scripted(recon_cost: f64, mut hunter: Value) -> [Value; 2] {
+fn scripted(recon_cost: f64, mut hunter: Value) -> [Value; 3] {
     let mut recon = recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
         recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
     ]);
     recon["cost"] = json!(recon_cost);
     hunter["when"] = json!(["You are one hunter"]);
-    [recon, hunter]
+    [recon, hunter, clean_critic()]
 }
 
 fn scan(settings: Option<&str>, phases: [&str; 4]) -> (Engine, Runner, Stubs) {
@@ -59,9 +59,10 @@ fn with_the_new_flow_on_the_report_is_written_with_no_agent_run_and_no_money_lef
 
     let result = result_of(&engine);
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(stubs.agent_runs().len(), 2, "recon and one hunter: with no candidate there is nothing to check, and no report run");
+    assert_eq!(stubs.agent_runs().len(), 2, "recon and one hunter: no money for a critic, nothing to check, and no report run");
     let report = file(&result, "REPORT.md");
-    assert!(report.starts_with("# Security audit report\n"), "{report}");
+    assert!(report.starts_with("PARTIAL: money ran out; 0 units were not covered.\n\n# Security audit report\n"), "{report}");
+    assert!(report.contains("No coverage critic pass is recorded"), "{report}");
     assert!(report.contains("No problem was confirmed"), "{report}");
     assert!(report.contains("0123456789abcdef0123456789abcdef01234567"), "{report}");
     assert!(report.contains("src/api.ts#POST /users"), "the areas not covered are named: {report}");

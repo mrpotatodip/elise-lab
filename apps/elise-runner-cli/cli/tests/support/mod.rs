@@ -432,6 +432,12 @@ pub fn recon_rule(entries: &[serde_json::Value]) -> serde_json::Value {
     serde_json::json!({ "when": ["You are the reconnaissance run"], "answer": { "architecture": "An API with uploads.", "entries": entries } })
 }
 
+pub const CRITIC: &str = "You are the coverage critic";
+
+pub fn clean_critic() -> serde_json::Value {
+    serde_json::json!({ "when": [CRITIC], "answer": { "missing_units": [], "reassign_ids": [] } })
+}
+
 pub fn hunted_unit(id: &str, file: &str, fingerprints: &[&str]) -> serde_json::Value {
     let disposition = if fingerprints.is_empty() { "covered" } else { "candidate" };
     serde_json::json!({

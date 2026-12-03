@@ -3,6 +3,7 @@ use super::job::Job;
 use super::skill_text::{between, blocks_text, fenced_after, part, read_file, RUNNER_RULES};
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub(super) const HUNT_ANSWER: &str = r#"{"type":"object","properties":{"units":{"type":"array","items":{"type":"object"}},"candidates":{"type":"array","items":{"type":"object"}},"hardening":{"type":"array","items":{"type":"string"}},"uncovered":{"type":"array","items":{"type":"object"}}},"required":["units","candidates"]}"#;
@@ -75,6 +76,7 @@ pub(super) struct Hunt<'a> {
     pub(super) agent_id: &'a str,
     pub(super) group: usize,
     pub(super) units: &'a [(String, Value)],
+    pub(super) why_open: &'a HashMap<String, String>,
 }
 
 impl Hunt<'_> {
@@ -102,6 +104,9 @@ impl Hunt<'_> {
                 let mut shown = json!({ "coverage_id": short });
                 for field in UNIT_FIELDS.into_iter().filter(|field| !unit[*field].is_null()) {
                     shown[field] = unit[field].clone();
+                }
+                if let Some(why) = unit["coverage_id"].as_str().and_then(|id| self.why_open.get(id)) {
+                    shown["why_the_coverage_critic_opened_it"] = json!(why);
                 }
                 shown.to_string()
             })

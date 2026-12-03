@@ -1,7 +1,7 @@
 mod support;
 
 use serde_json::{json, Value};
-use support::{hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
+use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, Stubs, CODE};
 
 const UPLOAD: &str = "u2";
 const ACCESS: &str = "u1";
@@ -99,7 +99,7 @@ impl Scan {
         ]);
         recon["cost"] = json!(recon_cost);
         let hunter = json!({ "when": ["You are one hunter"], "answer": self.answer, "cost": hunt_cost });
-        let rules: Vec<Value> = [recon, hunter].into_iter().chain(self.rules.iter().cloned()).collect();
+        let rules: Vec<Value> = [recon, hunter, clean_critic()].into_iter().chain(self.rules.iter().cloned()).collect();
         self.stubs.script_agents(&rules);
         self.engine.queue_job(job_with_profile("scan_c", profile, PHASES));
     }
