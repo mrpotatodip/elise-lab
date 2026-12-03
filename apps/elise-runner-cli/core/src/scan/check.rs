@@ -51,6 +51,7 @@ struct Findings {
     gaps: BTreeSet<&'static str>,
     unchecked: BTreeSet<String>,
     open: OpenProblems,
+    merges: Vec<Value>,
 }
 
 pub(super) async fn check_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
@@ -295,6 +296,9 @@ impl Findings {
             verifiers.extend(self.final_verifiers.iter().cloned());
             metadata.insert("final_verifiers".to_string(), verifiers.into());
         }
+        if !self.merges.is_empty() {
+            metadata.insert("merge_decisions".to_string(), json!(self.merges));
+        }
         let mut gaps = self.gaps.clone();
         gaps.extend(self.open.unanswered.values().copied());
         note_gaps(&mut metadata, &gaps, finished);
@@ -321,7 +325,7 @@ async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<
     let mut ids = Ids::unused_in(&found.ledger);
     let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
     ids.reserve(runs.kept_keys());
-    let merged = merge_close(phase, &mut runs, &mut ids, spent, &found.open, &mut candidates, &mut found.ledger).await;
+    let merged = merge_close(phase, &mut runs, &mut ids, spent, &found.open, &mut candidates, &mut found.ledger, &mut found.merges).await;
 
     for (fingerprint, candidate) in &candidates {
         link(&mut found.ledger, fingerprint, candidate);

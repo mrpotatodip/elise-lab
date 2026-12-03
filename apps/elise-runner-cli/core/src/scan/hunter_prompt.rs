@@ -1,6 +1,6 @@
 use super::files::agent_text;
 use super::job::Job;
-use super::skill_text::{between, blocks_text, core_principles, fenced_after, part, read_file, RUNNER_RULES};
+use super::skill_text::{between, blocks_text, consolidation_rule, core_principles, fenced_after, part, read_file, RUNNER_RULES};
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -28,6 +28,7 @@ pub(super) struct HunterSkill {
     method: String,
     validation: String,
     result: String,
+    consolidation: String,
     schema: String,
     folder: PathBuf,
 }
@@ -41,6 +42,7 @@ impl HunterSkill {
             method: part(fenced_after(&hunting, "#### Core hunting method"), "core hunting method")?,
             validation: part(fenced_after(&hunting, "#### Core validation rules"), "hunters' validation rules")?,
             result: part(between(&hunting, "## Structured hunter result", "## Parent consolidation"), "structured hunter result")?,
+            consolidation: consolidation_rule(&hunting)?,
             schema: part(serde_json::from_str::<Value>(&schema).ok().map(|schema| schema.to_string()).as_deref(), "report schema")?,
             folder: folder.to_path_buf(),
         })
@@ -134,6 +136,8 @@ impl Hunt<'_> {
             ));
         }
         parts.push(skill.result.clone());
+        parts.push(skill.consolidation.clone());
+        parts.push("When one root cause affects several of your units, return one candidate for it and list its fingerprint on each of those units.".to_string());
         parts.push(format!("report-schema.json, whose confirmed and needs_validation branches a candidate follows:\n{}", skill.schema));
         parts.push(format!(
             "Name each unit by its short coverage_id above, and give every one of them exactly one entry in \"units\". Every check's agent_id is {}, its method is \"source\" and its artifact is null.",

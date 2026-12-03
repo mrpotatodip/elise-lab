@@ -1,7 +1,10 @@
 mod support;
 
 use serde_json::{json, Value};
-use support::{clean_critic, hunted_unit, job_with_profile, merge_rule, recon_entry, recon_rule, Engine, Runner, Stubs, CODE, MERGE};
+use support::{
+    apart_rule, clean_critic, hunted_unit, job_with_profile, line_of, merge_rule, numbered_lines, recon_entry, recon_rule, Engine, Runner,
+    Stubs, CODE, MERGE,
+};
 
 const UPLOAD: &str = "u2";
 const ACCESS: &str = "u1";
@@ -12,7 +15,7 @@ fn hunted(id: &str, fingerprints: &[&str]) -> Value {
 }
 
 fn candidate(fingerprint: &str) -> Value {
-    json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]})
+    json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
 }
 
 fn confirmed(fingerprint: &str, line: u64) -> Value {
@@ -61,6 +64,7 @@ struct Scan {
     rules: Vec<Value>,
     merge: Value,
     open: Vec<&'static str>,
+    decided: Vec<&'static str>,
 }
 
 fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
@@ -71,12 +75,15 @@ fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
     std::fs::write(runner.home.join("settings.json"), r#"{"newScanFlow":true}"#).unwrap();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     stubs.repo_file("src/api.ts", "export const users = 1;\n");
-    stubs.repo_file("elsewhere.ts", "export const other = 1;\n");
+    stubs.repo_file("src/upload.ts", &numbered_lines());
+    stubs.repo_file("elsewhere.ts", &numbered_lines());
     if !units.iter().any(|unit| unit["coverage_id"] == ACCESS) {
         units.push(hunted_unit(ACCESS, "src/api.ts", &[]));
     }
+    let named: Vec<&str> = candidates.as_array().unwrap().iter().filter_map(|record| record["fingerprint"].as_str()).collect();
+    let merge = apart_rule(&named);
     let answer = json!({ "units": units, "candidates": candidates });
-    Scan { engine, runner, stubs, answer, rules: rules.to_vec(), merge: merge_rule(json!([])), open: Vec::new() }
+    Scan { engine, runner, stubs, answer, rules: rules.to_vec(), merge, open: Vec::new(), decided: Vec::new() }
 }
 
 fn two_candidates(rules: &[Value]) -> Scan {
@@ -104,10 +111,16 @@ impl Scan {
         let rules: Vec<Value> = [recon, hunter, clean_critic(), self.merge.clone()].into_iter().chain(self.rules.iter().cloned()).collect();
         self.stubs.script_agents(&rules);
         let mut job: Value = serde_json::from_str(&job_with_profile("scan_c", profile, PHASES)).unwrap();
-        if !self.open.is_empty() {
-            let problems: Vec<Value> = self.open.iter().map(|print| open_problem(print)).collect();
-            job["handoverFiles"] = json!([{"name": "open-problems.json", "content": json!({"problems": problems}).to_string()}]);
-        }
+        let handed = [("open-problems.json", &self.open), ("decided-problems.json", &self.decided)];
+        let files: Vec<Value> = handed
+            .into_iter()
+            .filter(|(_, prints)| !prints.is_empty())
+            .map(|(name, prints)| {
+                let problems: Vec<Value> = prints.iter().map(|print| open_problem(print)).collect();
+                json!({"name": name, "content": json!({"problems": problems}).to_string()})
+            })
+            .collect();
+        job["handoverFiles"] = json!(files);
         self.engine.queue_job(job.to_string());
     }
 
@@ -145,7 +158,75 @@ fn looked(fingerprint: &str, answer: &str) -> Value {
 }
 
 fn judged(fingerprints: &[&str], same: &str) -> Value {
-    merge_rule(json!([{"fingerprints": fingerprints, "same": same}]))
+    merge_rule(json!([{"fingerprints": fingerprints, "same": same, "reason": "read both"}]))
+}
+
+fn at_one_place(fingerprint: &str, verdict: &str) -> Value {
+    let mut copy = candidate(fingerprint);
+    copy["trace"][0]["line"] = json!(1);
+    copy["proposed_verdict"] = json!(verdict);
+    copy
+}
+
+fn decisions(result: &Value) -> Vec<(String, String, Vec<String>)> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+    let named = |value: &Value| value.as_array().unwrap().iter().map(text).collect();
+    let recorded = json_file(result, "run-metadata.json")["merge_decisions"].clone();
+    recorded.as_array().unwrap().iter().map(|entry| (text(&entry["by"]), text(&entry["same"]), named(&entry["fingerprints"]))).collect()
+}
+
+fn decision(by: &str, same: &str, fingerprints: &[&str]) -> (String, String, Vec<String>) {
+    (by.to_string(), same.to_string(), fingerprints.iter().map(|print| print.to_string()).collect())
+}
+
+#[test]
+fn candidates_on_the_same_code_path_are_checked_once_and_the_scan_records_it() {
+    let candidates =
+        json!([at_one_place("fp-1", "confirmed"), at_one_place("fp-2", "confirmed"), at_one_place("fp-3", "needs_validation")]);
+    let rules = [checked("fp-1", confirmed("fp-1", 1)), checked("fp-3", rejected("fp-3"))];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-3"]), hunted(ACCESS, &["fp-2"])], candidates, &rules);
+    scan.merge = judged(&["fp-1", "fp-3"], "no");
+
+    let result = scan.run("quick");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 2, "another proposed verdict is left to the merge run");
+    assert_eq!(unit(&result, ACCESS)["result_fingerprints"], json!(["fp-1"]));
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "rejected")]));
+    assert_eq!(decisions(&result), [decision("code", "yes", &["fp-1", "fp-2"]), decision("merge-1", "no", &["fp-1", "fp-3"])]);
+    assert_eq!(json_file(&result, "run-metadata.json")["merge_decisions"][1]["reason"], "read both");
+}
+
+#[test]
+fn a_copy_of_a_decided_problem_takes_its_id() {
+    let candidates = json!([at_one_place("fp-1", "confirmed"), at_one_place("fp-2", "confirmed")]);
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], candidates, &[checked("fp-2", confirmed("fp-2", 1))]);
+    scan.decided = vec!["fp-2"];
+
+    let result = scan.run("quick");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 1);
+    assert_eq!(verdicts(&result), pairs(&[("fp-2", "confirmed")]));
+}
+
+#[test]
+fn a_merge_answer_that_skips_an_overlap_is_asked_again_and_then_only_its_decisions_apply() {
+    let rules = [checked("fp-1", confirmed("fp-1", 1)), checked("fp-3", rejected("fp-3"))];
+    let candidates = json!([candidate("fp-1"), candidate("fp-2"), candidate("fp-3")]);
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2", "fp-3"])], candidates, &rules);
+    scan.merge = judged(&["fp-1", "fp-2"], "yes");
+
+    let result = scan.run("quick");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let merges = scan.merge_runs();
+    assert_eq!(merges.len(), 2);
+    assert!(merges[1].prompt.contains("no entry decides fp-3"), "{}", merges[1].prompt);
+    assert!(merges[0].prompt.contains("Read the code"), "{}", merges[0].prompt);
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "rejected")]));
+    assert_eq!(decisions(&result), [decision("merge-1", "yes", &["fp-1", "fp-2"]), decision("merge-1", "not_decided", &["fp-3"])]);
+    assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
 }
 
 fn open_answers(result: &Value) -> Vec<(String, String)> {
@@ -216,7 +297,7 @@ fn candidates_the_merge_run_is_not_sure_of_are_both_kept() {
 #[test]
 fn a_merge_run_that_fails_twice_keeps_every_candidate() {
     let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
-    scan.merge = judged(&["fp-1", "fp-9"], "yes");
+    scan.merge = json!({"when": [MERGE], "text": "no"});
 
     let result = scan.run("standard");
 
@@ -224,6 +305,7 @@ fn a_merge_run_that_fails_twice_keeps_every_candidate() {
     assert_eq!(scan.merge_runs().len(), 2, "one retry");
     assert!(scan.merge_runs()[1].prompt.contains("was refused"));
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "rejected")]));
+    assert_eq!(decisions(&result), [decision("merge-1", "no_usable_answer", &["fp-1", "fp-2"])]);
     assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete", "no area was lost");
 }
 

@@ -56,6 +56,10 @@ impl Reply {
         &self.waiting.ask.key
     }
 
+    pub(super) fn is_saved(&self) -> bool {
+        self.waiting.from_an_earlier_scan
+    }
+
     pub(super) fn may_keep_part(&self) -> bool {
         self.waiting.refused.is_some() || self.waiting.kept_in_part
     }

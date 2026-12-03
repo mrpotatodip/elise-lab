@@ -443,6 +443,18 @@ pub fn merge_rule(groups: serde_json::Value) -> serde_json::Value {
     serde_json::json!({ "when": [MERGE], "answer": { "groups": groups } })
 }
 
+pub fn apart_rule(fingerprints: &[&str]) -> serde_json::Value {
+    merge_rule(serde_json::json!([{ "fingerprints": fingerprints, "same": "no", "reason": "different causes" }]))
+}
+
+pub fn numbered_lines() -> String {
+    (1..=60).map(|n| format!("export const line{n} = {n};\n")).collect()
+}
+
+pub fn line_of(fingerprint: &str) -> u64 {
+    fingerprint.rsplit('-').next().and_then(|number| number.parse().ok()).unwrap_or(1)
+}
+
 pub const CRITIC: &str = "You are the coverage critic";
 
 pub fn clean_critic() -> serde_json::Value {
