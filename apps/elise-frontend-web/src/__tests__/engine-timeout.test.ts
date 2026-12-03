@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { READ_TIMEOUT_MESSAGE, retryRead, WRITE_TIMEOUT_MESSAGE, writeProblem } from "#/lib/engine-timeout";
+import { EngineFailure, UNREADABLE_MESSAGE } from "#/lib/engine-failure";
+import { isTimeout, READ_TIMEOUT_MESSAGE, retryRead, WRITE_TIMEOUT_MESSAGE, writeProblem } from "#/lib/engine-timeout";
 
 describe("writeProblem", () => {
   it.each([
@@ -18,5 +19,27 @@ describe("retryRead", () => {
     ["stops after three retries", 3, "Engine error 500", false],
   ])("%s", (_name, failureCount, message, again) => {
     expect(retryRead(failureCount, new Error(message))).toBe(again);
+  });
+});
+
+describe("retryRead with a failure kind", () => {
+  it.each([
+    ["NotSignedIn", new EngineFailure("NotSignedIn", "Not signed in"), false],
+    ["a 404 refusal", new EngineFailure("EngineRefused", "Not found", { status: 404 }), false],
+    ["a 503 refusal", new EngineFailure("EngineRefused", "Down", { status: 503 }), true],
+    ["a timeout", new EngineFailure("EngineTimeout", READ_TIMEOUT_MESSAGE), false],
+    ["an unreachable engine", new EngineFailure("EngineUnreachable", "No connection"), true],
+    ["a broken contract", new EngineFailure("ContractBroken", "Wrong shape", { status: 502 }), false],
+    ["an unreadable failure", new EngineFailure("Unreadable", UNREADABLE_MESSAGE), false],
+  ])("for %s, asks again: %s", (_name, error, again) => {
+    expect(retryRead(0, error)).toBe(again);
+  });
+
+  it("stops after three retries even for a failure that can pass", () => {
+    expect(retryRead(3, new EngineFailure("EngineUnreachable", "No connection"))).toBe(false);
+  });
+
+  it("treats a timeout kind as a timeout whatever its message says", () => {
+    expect(isTimeout(new EngineFailure("EngineTimeout", "Reworded"))).toBe(true);
   });
 });

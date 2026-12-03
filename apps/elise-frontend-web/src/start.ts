@@ -1,5 +1,6 @@
 import { createMiddleware, createStart } from "@tanstack/react-start";
 import { setResponseHeaders } from "@tanstack/react-start/server";
+import { engineFailureAdapter } from "#/lib/engine-failure";
 
 // -----
 // Headers for every response the dashboard sends.
@@ -23,4 +24,5 @@ const securityHeaders = createMiddleware().server(({ next }) => {
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [securityHeaders],
+  serializationAdapters: [engineFailureAdapter],
 }));

@@ -2,6 +2,7 @@ import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-route
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button, buttonVariants } from "#/components/ui/button";
+import { failureKind } from "#/lib/engine-failure";
 import { SkeletonCard, SkeletonStatStrip } from "#/components/ui/skeleton";
 import { ShellPageHeaderSkeleton } from "./shell-page-header-skeleton";
 
@@ -30,9 +31,15 @@ export function ShellRouteError({ error }: ErrorComponentProps) {
       <div className="grid gap-3">
         <AlertDescription className="font-medium">This page could not load.</AlertDescription>
         <AlertDescription>{error instanceof Error ? error.message : "Something went wrong."}</AlertDescription>
-        <Button variant="outline" size="sm" className="w-fit" onClick={() => void router.invalidate()}>
-          Try again
-        </Button>
+        {error instanceof Error && failureKind(error) === "Unreadable" ? (
+          <Button variant="outline" size="sm" className="w-fit" onClick={() => window.location.reload()}>
+            Reload the page
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" className="w-fit" onClick={() => void router.invalidate()}>
+            Try again
+          </Button>
+        )}
       </div>
     </Alert>
   );
