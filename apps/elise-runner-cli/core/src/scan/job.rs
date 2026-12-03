@@ -70,11 +70,7 @@ pub struct Job {
 }
 
 pub(super) fn runs_new_flow() -> bool {
-    #[cfg(debug_assertions)]
-    if std::env::var_os("ELISE_OLD_FLOW").is_some() {
-        return false;
-    }
-    true
+    !(cfg!(debug_assertions) && std::env::var_os("ELISE_OLD_FLOW").is_some())
 }
 
 #[derive(Deserialize)]
