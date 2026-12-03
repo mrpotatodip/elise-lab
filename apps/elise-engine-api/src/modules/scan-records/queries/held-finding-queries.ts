@@ -1,10 +1,38 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { Effect } from "effect";
 import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { DECIDED_PROBLEMS_STATUSES } from "#/modules/decided-problems/constants";
 import type { HeldFinding } from "#/modules/scan-records/types";
+
+export const fingerprintsOfEarlierScansEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repoId: string,
+  scanId: string,
+  fingerprints: readonly string[],
+): Effect.Effect<Set<string>, DbError> =>
+  fingerprints.length === 0
+    ? Effect.succeed(new Set<string>())
+    : Effect.tryPromise({
+        try: () =>
+          db
+            .selectDistinct({ fingerprint: scanFindings.fingerprint })
+            .from(scanFindings)
+            .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+            .where(
+              and(
+                eq(scanFindings.tenantId, tenantId),
+                eq(scans.repoId, repoId),
+                eq(scans.status, "succeeded"),
+                ne(scans.id, scanId),
+                inArray(scanFindings.fingerprint, [...fingerprints]),
+              ),
+            )
+            .then((rows) => new Set(rows.map((row) => row.fingerprint))),
+        catch: toDbError,
+      });
 
 export const heldFindingsEffect = (
   db: AppDbType,

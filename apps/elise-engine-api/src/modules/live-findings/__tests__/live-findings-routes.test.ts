@@ -157,9 +157,13 @@ describe("POST /runners/jobs/:scanId/findings", () => {
       class: "injection",
     });
 
-    await post(scanId, { findings: [confirmed(fingerprint)] });
+    await post(scanId, { findings: [confirmed(fingerprint), confirmed("FIRST-TIME")] });
+    await post(scanId, { findings: [confirmed("FIRST-TIME")] });
 
-    expect((await rowsOf(scanId)).map((row) => [row.findingId, row.fingerprint])).toEqual([["EARLIER", fingerprint]]);
+    expect((await rowsOf(scanId)).map((row) => [row.findingId, row.origin])).toEqual([
+      ["EARLIER", "carried"],
+      ["FIRST-TIME", "new"],
+    ]);
   });
 
   it("stores the id and the text sealed, and a repeated record replaces the sealed row it opens to", async () => {

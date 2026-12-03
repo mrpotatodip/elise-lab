@@ -37,6 +37,11 @@ const identify = async (sealer: Sealer, row: NewFindingRow, heldBy: ReadonlyMap<
 const weaknessOf = (row: NewFindingRow) =>
   row.severity ? FINDING_SEVERITY_VALUES.indexOf(row.severity) : FINDING_SEVERITY_VALUES.length;
 
+export const withOrigin = (row: NewFindingRow, seen: ReadonlySet<string>): NewFindingRow => ({
+  ...row,
+  origin: seen.has(row.fingerprint) ? "carried" : "new",
+});
+
 export const identifiedRowsOf = async (
   sealer: Sealer,
   rows: readonly NewFindingRow[],

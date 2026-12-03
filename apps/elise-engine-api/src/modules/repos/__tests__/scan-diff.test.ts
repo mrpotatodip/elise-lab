@@ -148,7 +148,7 @@ describe("scanDiffEffect", () => {
         found("f2", "d", "low"),
         found("f2", "e", "low"),
         found("f3", "a", "high"),
-        found("f3", "c", "critical"),
+        found("f3", "c", "critical", "carried"),
       ]);
 
     const diff = await run(scanDiffEffect(test.http, tenantId, "f3"));

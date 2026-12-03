@@ -268,6 +268,17 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     expect([shown?.findingId, shown?.triage?.status]).toEqual(["SQLI-1", "false_positive"]);
   });
 
+  it("is stored as seen again, and one the Repo never held as new", async () => {
+    await recordScan("again", [confirmed("SQLI-1", "Known"), confirmed("NEVER-HELD", "Unknown")]);
+    const rows = await rawFindings("again");
+    const originOf = async (id: string) => {
+      const fingerprint = await hmacOf(id);
+      return rows.find((row) => row.fingerprint === fingerprint)?.origin;
+    };
+
+    expect([await originOf("SQLI-1"), await originOf("NEVER-HELD")]).toEqual(["carried", "new"]);
+  });
+
   it("is saved once when the same Scan also reports it under its id", async () => {
     const fingerprint = await hmacOf("SQLI-1");
     await recordScan("both", [confirmed("SQLI-1", "By its id"), confirmed(fingerprint, "By its fingerprint")]);
@@ -281,7 +292,7 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     const [row] = await rawFindings("moved");
     const shown = (await listAs(acme)).find((finding) => finding.title === "Another file's problem");
 
-    expect([row.fingerprint, shown?.triage]).toEqual([await hmacOf(fingerprint), null]);
+    expect([row.fingerprint, shown?.triage, row.origin]).toEqual([await hmacOf(fingerprint), null, "new"]);
   });
 
   it("keeps an open one's fingerprint when it is now in another file", async () => {
@@ -311,7 +322,9 @@ describe("a Finding reported under a fingerprint the Repo holds", () => {
     const second = await seedRepo(test, acme, "https://github.com/octocat/Second");
     await recordScan("second-repo", [confirmed(fingerprint, "From the first Repo")], { repo: second });
 
-    expect((await rawFindings("second-repo")).map((row) => row.fingerprint)).toEqual([await hmacOf(fingerprint)]);
+    expect((await rawFindings("second-repo")).map((row) => [row.fingerprint, row.origin])).toEqual([
+      [await hmacOf(fingerprint), "new"],
+    ]);
   });
 
   it("is not taken over from another Account's Repo", async () => {
