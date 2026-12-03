@@ -25,9 +25,8 @@ const makeFixture = (projects, dependencies = {}, { reads = {}, files = {} } = {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-changed-"));
   fixtures.push(root);
   fs.mkdirSync(path.join(root, "scripts"));
-  for (const file of ["check-changed.mjs", "check-reads.mjs"]) {
-    if (fs.existsSync(path.join(scriptsDir, file)))
-      fs.copyFileSync(path.join(scriptsDir, file), path.join(root, "scripts", file));
+  for (const part of ["changed", "format", "output", "projects", "reads", "rules", "run"]) {
+    fs.copyFileSync(path.join(scriptsDir, `check-${part}.mjs`), path.join(root, `scripts/check-${part}.mjs`));
   }
   for (const [file, exportName] of Object.entries(STUBS)) {
     fs.writeFileSync(path.join(root, `scripts/${file}.mjs`), `export const ${exportName} = () => [];\n`);
@@ -249,6 +248,41 @@ describe("check-changed", () => {
       "apps/elise-runner-cli",
       "packages/zzz",
     ]);
+  });
+
+  describe("repo rules", () => {
+    const checkAll = (files, { oxfmt } = {}) => {
+      const root = changedRepo({ "apps/engine": "node -e 0" }, {}, "docs/guide.md", { files });
+      if (oxfmt) fs.writeFileSync(path.join(root, "node_modules/.bin/oxfmt"), `#!/bin/sh\nexec "${oxfmt}" "$@"\n`);
+      return run(root, { ci: false, args: ["--all"] });
+    };
+
+    for (const [name, config, where] of [
+      ["a top-level variable", { vars: { APP_URL: "http://localhost:3100" } }, "vars.APP_URL"],
+      ["an environment variable", { env: { dev: { vars: { API: "http://127.0.0.1:8787" } } } }, "env.dev.vars.API"],
+    ]) {
+      it(`a wrangler variable that holds only a local address fails: ${name}`, () => {
+        const { status, stderr } = checkAll({ "apps/engine/wrangler.jsonc": JSON.stringify(config) });
+        assert.notEqual(status, 0);
+        assert.ok(stderr.includes(`apps/engine/wrangler.jsonc: ${where} is`), stderr);
+      });
+    }
+
+    it("a wrangler variable that lists real addresses beside a local one passes", () => {
+      const { status, stderr } = checkAll({
+        "apps/engine/wrangler.jsonc":
+          '{\n  // origins\n  "vars": { "ORIGINS": "https://example.com,http://localhost:3100", },\n}\n',
+      });
+      assert.equal(status, 0, stderr);
+    });
+
+    it("an unformatted file fails and is named", () => {
+      const oxfmt = path.join(scriptsDir, "../node_modules/.bin/oxfmt");
+      const files = { ".oxfmtrc.json": '{ "ignorePatterns": ["scripts/**"] }\n', "apps/engine/src/a.ts": "let  a\n" };
+      const { status, stderr } = checkAll(files, { oxfmt });
+      assert.notEqual(status, 0);
+      assert.match(stderr, /format: 1 file\(s\) not formatted[\s\S]*apps\/engine\/src\/a\.ts/);
+    });
   });
 
   describe("declared reads", () => {
