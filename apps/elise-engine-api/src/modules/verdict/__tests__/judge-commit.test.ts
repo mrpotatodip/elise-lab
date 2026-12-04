@@ -209,10 +209,13 @@ describe("judgeCommit: decisions by a person", () => {
     });
 
     expect(verdict).toMatchObject({
-      verdict: "fail",
-      counts: { high: 1 },
-      open: [expect.objectContaining({ title: "problem a" })],
-      dismissed: [expect.objectContaining({ title: "problem b" })],
+      verdict: "pass",
+      counts: { high: 0 },
+      open: [],
+      dismissed: [
+        expect.objectContaining({ title: "problem a", duplicateOf: "b".repeat(64) }),
+        expect.objectContaining({ title: "problem b" }),
+      ],
     });
   });
 
@@ -220,7 +223,7 @@ describe("judgeCommit: decisions by a person", () => {
     [
       "under an accepted risk that is still running",
       triage("b", { status: "accepted_risk", note: "x", acceptedUntil: new Date("2026-12-01T00:00:00Z") }),
-      1,
+      0,
     ],
     [
       "under an accepted risk that expired",
