@@ -85,9 +85,9 @@ export const ScanArtifactSchema = z.object({
 
 // -----
 // What a finished scan found, so a list needs no extra fetch.
-// carried are problems from earlier scans that the agent
-// re-checked and still saw. Null for a scan that has no
-// recorded findings (running, failed, or the full skill).
+// carried are findings an earlier scan of the repo, on
+// any branch, already held; new are the rest. Null for a
+// scan that has no recorded findings.
 // -----
 export const SeverityCountsSchema = z.object({
   critical: z.number().int().min(0),

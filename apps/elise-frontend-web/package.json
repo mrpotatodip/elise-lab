@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint src",
-    "deploy": "node ../../scripts/deploy-guard.mjs apps/elise-frontend-web && vite build && wrangler deploy",
+    "deploy": "node ../../scripts/deploy-app.mjs apps/elise-frontend-web",
     "cf-typegen": "wrangler types",
     "dev:log": "vite dev --port 3100 --strictPort > .dev.log 2>&1",
     "check": "tsc --noEmit && oxlint src && vitest run",

@@ -26,10 +26,10 @@ How `GET /repos/:repoId/verdict?commit=<sha>` decides in `apps/elise-engine-api`
 ## Decisions by a person
 
 - **Accepted risk** needs a signed-in login whose Role holds `company:findings:accepted_risk:update` (`tenant_admin` and `workspace_admin`; the service token is refused), a reason and 1 to 90 days. The triage row and its Audit trail row are saved in one transaction. A database check forbids `accepted_until` on any other status, and forbids an accepted risk with no reason. `PUT /findings/triage` with any other status cannot set it.
-- **Expiry blocks again.** The Verdict lists an expired acceptance as open, with the time it ended.
+- **Expiry blocks again.** The Verdict lists an expired acceptance as open, with the time it ended. It blocks at the exact end time, not after it (decided 2026-12-04).
 - **Every decision is audited.** `PUT /findings/triage` with any status saves the decision and an Audit trail row in one transaction (`finding.triage.set`, or `finding.risk.accepted`). The row holds the new decision and the one it replaced. The actor is the signed-in person, or no one when the service token set it.
 - **A false positive is dismissed, shown and audited.** It is listed under `dismissed`, so a Verdict is never silent about what a person removed. Today any caller with scan access can mark one, so a `pass` can be reached that way; the list and the Audit trail make it visible. Restricting it to admins is open.
-- **A duplicate counts once.** A Finding marked a duplicate is dismissed while the Finding it points to is open in this Verdict, because that one carries the problem. When that Finding is not open here (not found on this commit, dismissed or accepted), the duplicate counts as open again.
+- **A duplicate counts once.** A Finding marked a duplicate is dismissed while the Finding it points to is open in this Verdict, because that one carries the problem. It is also dismissed when that Finding is found on this commit and is a false positive, or an accepted risk before its end time, because the two are one problem (decided 2026-12-04). When the acceptance ends, the Finding it points to blocks again and the duplicate stays dismissed. When that Finding is not found on this commit, or is itself a duplicate, the duplicate counts as open again.
 - **A manual `fixed` is ignored.** A Scan of this commit found the problem here, and the Verdict is about this commit.
 
 ## Not built

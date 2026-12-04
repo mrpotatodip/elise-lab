@@ -108,12 +108,8 @@ export const judgeCommit = ({ commit, scans, findings, triage, now }: JudgeInput
 
   const union = unionOf(findings, newestFirst);
   const present = new Set(union.map((finding) => finding.fingerprint));
-  const keptOpen = (fingerprint: string): boolean => {
-    const kept = decisions.get(fingerprint);
-    if (!present.has(fingerprint)) return false;
-    if (kept?.status === "false_positive" || kept?.status === "duplicate") return false;
-    return !(kept?.status === "accepted_risk" && kept.acceptedUntil && kept.acceptedUntil.getTime() > now.getTime());
-  };
+  const keptCarries = (fingerprint: string): boolean =>
+    present.has(fingerprint) && decisions.get(fingerprint)?.status !== "duplicate";
 
   for (const finding of union) {
     const decision = decisions.get(finding.fingerprint);
@@ -121,7 +117,7 @@ export const judgeCommit = ({ commit, scans, findings, triage, now }: JudgeInput
       dismissed.push(detail(finding));
       continue;
     }
-    if (decision?.status === "duplicate" && decision.duplicateOf && keptOpen(decision.duplicateOf)) {
+    if (decision?.status === "duplicate" && decision.duplicateOf && keptCarries(decision.duplicateOf)) {
       dismissed.push({ ...detail(finding), duplicateOf: decision.duplicateOf });
       continue;
     }

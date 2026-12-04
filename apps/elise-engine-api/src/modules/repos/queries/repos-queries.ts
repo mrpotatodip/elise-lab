@@ -603,7 +603,7 @@ export const scanDiffEffect = (
       notRechecked: [],
     };
     for (const row of current) {
-      if (row.origin === "carried" || beforeIds.has(row.fingerprint) || seenIds.has(row.fingerprint))
+      if ((!full && row.origin === "carried") || beforeIds.has(row.fingerprint) || seenIds.has(row.fingerprint))
         diff.stillOpen.push(entryOf(row));
       else if (full || historyOf.get(row.fingerprint)?.firstSeenScanId === scanId) diff.new.push(entryOf(row));
       else diff.regressed.push(entryOf(row));

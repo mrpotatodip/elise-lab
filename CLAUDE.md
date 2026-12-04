@@ -24,8 +24,8 @@ pnpm dev:stop                                # free ports 8787 and 3100 from sta
 pnpm worktrees:prune                         # list .claude/worktrees with merged-PR state; `-- --remove` deletes only clean, merged ones
 node scripts/check-ratchets.mjs --update     # lock in lower comment and "GitHub" counts (scripts/ratchets.json); raising one needs a rule and a reviewer
 node scripts/check-changed.mjs               # the pre-commit check: only the projects with staged changes (`check:apps` runs every project)
-pnpm --filter <app> run deploy               # live Worker: ask first. `pnpm deploy` is pnpm's own command. Ships the working tree, so it refuses uncommitted edits under the app or `packages/` (`ALLOW_DIRTY_DEPLOY=1` overrides)
-node scripts/deploy-clean.mjs apps/<app> [ref]  # live Worker: ask first. Deploys a committed ref from a temporary worktree, so the working tree never ships; `--dry` only builds the worktree. Prefer it to the override
+pnpm --filter <app> run deploy               # live Worker: ask first. `pnpm deploy` is pnpm's own command. Ships the working tree, so it refuses uncommitted edits under the app or `packages/` (`ALLOW_DIRTY_DEPLOY=1` overrides); `--dry` after `deploy` runs that check and prints the steps
+node scripts/deploy-clean.mjs apps/<app> [ref]  # live Worker: ask first. Deploys a committed ref from a temporary worktree, so the working tree never ships; `--dry` prints the steps and removes the worktree. All three apps; both deploy commands take their steps from `scripts/deploy-steps.mjs`. Prefer it to the override
 pnpm -s --filter @repo/db-elise db:query "..." [--table]  # read-only SQL on the live Neon database; `-s` leaves only the rows in the output, and `--table` prints one line per row instead of JSON (use it)
 pnpm -s --filter elise-engine-api live:get /repos <accountId>   # GET one route of the app in-process against the live database: read only, no token
 pnpm engine:probe /repos                     # the raw JSON the DEPLOYED Worker sends (`--local` for port 8787); needs its SCAN_API_TOKEN secret in the env
@@ -45,6 +45,8 @@ NEW_PASSWORD=... pnpm --filter @repo/db-elise db:set-password --email x   # live
 - Is a field or route deployed? Run `pnpm engine:probe <path>`; the dashboard working once proves nothing. Contract changes follow the deploy order in `docs/standards/contracts.md` section 5; read it before any deploy that touches `packages/contracts`.
 - `zod` is pinned to `4.4.3` in the root pnpm overrides, so every package shares one copy.
 - `#/*` maps to `./src/*` inside an app.
+- A project that reads a file in another project (or under `docs/`) without a workspace dependency lists it in `externalReads` in its `package.json`, as a path from the repo root; CI picks the projects to check from those lists, and the pre-commit check fails on an unlisted or missing path.
+- CI (`.github/workflows/check.yml`): `pick` chooses the projects, `ubuntu` checks them, `runner-windows` runs only when the Runner is picked, and `check`, the job `main` requires, fails unless the others passed.
 - Branch names start with the project folder: `elise-engine-api/feat/...`; the hook checks them.
 - A PR from a worktree under `.claude/worktrees/`: push the branch, `gh pr create --head <branch>` from that folder, then link it. T3's `pull_request_create` pushes the thread's own checkout and fails with "No commits between main and main".
 
