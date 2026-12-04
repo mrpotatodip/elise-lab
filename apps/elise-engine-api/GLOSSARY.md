@@ -320,6 +320,14 @@ _Avoid_: Lifetime plan, lifetime deal, forever
 Agreed 2026-11-30: 7 days of Solo with no card, one per Account, starting at its first Scan request. When it ends, no new Scan starts and earlier results stay readable. It is not a Subscription: it is `tenants.trial_ends_at`, set once, and only an Account with no `tenant_subscriptions` row has one, so any Subscription replaces it. The first Scan request that starts it is a Runner Scan (a hosted one cannot run on it). While it runs, no invite goes past 1 person; people and invites already there stay.
 _Avoid_: Demo, free plan, free tier
 
+**Free**:
+Agreed 2026-12-04, not built yet: the Plan of an Account that is not paying and has no grant. It costs nothing, does not expire and replaces the Trial. It holds 1 member, 1 Repo and 1 Runner, and runs 3 succeeded Scans a month (reset on the 1st, UTC), at any Profile, with every Finding, fix and Report shown. A live Scan holds a place; a failed or Stopped Scan uses none. An Account whose paid Subscription has ended is on Free and loses no data: its people still read everything, and only its admins start Scans, on the one Repo and Runner an admin picks.
+_Avoid_: Free tier, Trial
+
+**Starter**:
+Agreed 2026-12-04, not built yet: the new label of the Plan whose key is `solo`, which then holds 3 members at the same $6 a month or $60 a year. It is not the older Plan whose key is `starter`, which gets another label. It has no Lifetime.
+_Avoid_: Solo (once built), Team
+
 **Business**:
 The label (agreed 2026-11-30) of the Plan whose key is `runner`, which holds 20 members. The Runner program keeps its name. Starter is no longer offered.
 _Avoid_: Team (the Team is the people in an Account)
