@@ -15,6 +15,7 @@ pub mod comments;
 pub const CODE: &str = "PAIR-CODE-1";
 pub const RUNNER_NAME: &str = "build-box";
 pub const ACCOUNT_NAME: &str = "Acme Security";
+pub const IDLE_WAIT_HEADER: &str = "x-elise-idle-wait-seconds";
 
 #[derive(Default)]
 pub struct State {
@@ -24,6 +25,8 @@ pub struct State {
     revokes_fail: bool,
     jobs: VecDeque<String>,
     claims: Vec<String>,
+    claim_times: Vec<std::time::Instant>,
+    idle_wait: Option<String>,
     archives: BTreeMap<String, Vec<u8>>,
     archive_downloads: Vec<String>,
     results: Vec<(String, String)>,
@@ -159,6 +162,14 @@ impl Engine {
             .iter()
             .map(|body| if body.is_empty() { serde_json::Value::Null } else { serde_json::from_str(body).expect("a claim is JSON") })
             .collect()
+    }
+
+    pub fn send_idle_wait(&self, value: &str) {
+        self.state.lock().unwrap().idle_wait = Some(value.to_string());
+    }
+
+    pub fn claim_times(&self) -> Vec<std::time::Instant> {
+        self.state.lock().unwrap().claim_times.clone()
     }
 
     pub fn archive_downloads(&self) -> Vec<String> {
@@ -598,9 +609,12 @@ fn serve(mut stream: TcpStream, state: &Mutex<State>) {
         return;
     }
     let reason = if status == 200 { "OK" } else { "Error" };
+    let idle = request.path == "/runners/claim" && body.starts_with(r#"{"data":null"#) && status == 200;
+    let idle_wait = state.lock().unwrap().idle_wait.clone().filter(|_| idle);
+    let idle_wait = idle_wait.map(|value| format!("{IDLE_WAIT_HEADER}: {value}\r\n")).unwrap_or_default();
     let _ = write!(
         stream,
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status} {reason}\r\n{idle_wait}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
 }
@@ -675,6 +689,7 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
     let live = request.bearer.as_ref().is_some_and(|token| state.live.contains(token));
     if live && request.path == "/runners/claim" {
         state.claims.push(request.body.clone());
+        state.claim_times.push(std::time::Instant::now());
     }
     if state.no_login_routes && request.path.starts_with("/runners/login/") {
         return (404, r#"{"data":null,"error":{"code":"not_found"}}"#.to_string());

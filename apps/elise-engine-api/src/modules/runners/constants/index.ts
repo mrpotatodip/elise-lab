@@ -25,6 +25,8 @@ export const RUNNER_TOKEN_PREFIX = "elr_";
 // -----
 export const RUNNER_MAX_BUDGET_USD = RUNNER_SPEND_LIMIT_MAX_USD;
 
+export const RUNNER_IDLE_WAIT_SECONDS = 15;
+
 export const RUNNER_AGENTS_AT_ONCE = 6;
 
 export const RUNNER_PROMPT_PLACE = {
