@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { environmentManager } from "@tanstack/react-query";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EngineFailure } from "#/lib/engine-failure";
 import { isMissingScanFile, retryScanFile } from "#/modules/scan/utils/scan-file";
+
+beforeAll(() => environmentManager.setIsServer(() => false));
+afterAll(() => environmentManager.setIsServer(() => true));
 
 describe("retryScanFile", () => {
   it.each([
@@ -18,7 +22,7 @@ describe("isMissingScanFile", () => {
     ["a 403 refusal", new EngineFailure("EngineRefused", "Forbidden", { status: 403 }), false],
     ["a timeout", new EngineFailure("EngineTimeout", "Slow"), false],
     ["an old error with the message", new Error("File not found"), true],
-  ])("for %s: %s", (_name, error, missing) => {
+  ])("decides on %s", (_name, error, missing) => {
     expect(isMissingScanFile(error)).toBe(missing);
   });
 });

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, CircleCheck, CircleDashed, CircleX } from "lucide-react";
+import { refreshProblem } from "#/lib/engine-failure";
 import { retryRead } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
 import { Badge } from "#/components/ui/badge";
@@ -272,7 +273,7 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
     return (
       <div className="grid content-start gap-3 p-6">
         {label}
-        <p className="text-sm text-destructive">We could not load the answer: {error.message}. Refresh to try again.</p>
+        <p className="text-sm text-destructive">We could not load the answer: {refreshProblem(error)}</p>
       </div>
     );
   }

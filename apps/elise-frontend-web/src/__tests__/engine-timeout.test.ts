@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { environmentManager } from "@tanstack/react-query";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EngineFailure, UNREADABLE_MESSAGE } from "#/lib/engine-failure";
 import { isTimeout, READ_TIMEOUT_MESSAGE, retryRead, WRITE_TIMEOUT_MESSAGE, writeProblem } from "#/lib/engine-timeout";
 
@@ -12,7 +13,17 @@ describe("writeProblem", () => {
   });
 });
 
+beforeAll(() => environmentManager.setIsServer(() => false));
+afterAll(() => environmentManager.setIsServer(() => true));
+
 describe("retryRead", () => {
+  it("never retries during server rendering", () => {
+    environmentManager.setIsServer(() => true);
+    const again = retryRead(0, new EngineFailure("EngineUnreachable", "No connection"));
+    environmentManager.setIsServer(() => false);
+    expect(again).toBe(false);
+  });
+
   it.each([
     ["never retries a read that timed out", 0, READ_TIMEOUT_MESSAGE, false],
     ["retries another failure a third time", 2, "Engine error 500", true],
@@ -31,7 +42,7 @@ describe("retryRead with a failure kind", () => {
     ["an unreachable engine", new EngineFailure("EngineUnreachable", "No connection"), true],
     ["a broken contract", new EngineFailure("ContractBroken", "Wrong shape", { status: 502 }), false],
     ["an unreadable failure", new EngineFailure("Unreadable", UNREADABLE_MESSAGE), false],
-  ])("for %s, asks again: %s", (_name, error, again) => {
+  ])("decides on %s", (_name, error, again) => {
     expect(retryRead(0, error)).toBe(again);
   });
 

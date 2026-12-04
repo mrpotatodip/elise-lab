@@ -1,18 +1,21 @@
 import { createDefaultSerovalPlugins, makeSerovalPlugin } from "@tanstack/router-core/ssr/client";
 import { fromCrossJSON, toCrossJSONAsync } from "seroval";
 import { describe, expect, it } from "vitest";
-import { EngineFailure, engineFailureAdapter, isForbidden, UNREADABLE_MESSAGE } from "#/lib/engine-failure";
+import {
+  EngineFailure,
+  engineFailureAdapter,
+  isForbidden,
+  refreshProblem,
+  UNREADABLE_MESSAGE,
+} from "#/lib/engine-failure";
+import { asReadable } from "#/lib/unreadable-response";
 
-// -----
-// The same plugin list Start builds: its serializationAdapters first, then the router's own.
-// Start's server function handler writes `{ error }` with toCrossJSONAsync, and the client
-// reads it with fromCrossJSON.
-// -----
-const plugins = [makeSerovalPlugin(engineFailureAdapter), ...createDefaultSerovalPlugins()];
+const routerPlugins = createDefaultSerovalPlugins();
+const startPlugins = [makeSerovalPlugin(engineFailureAdapter), ...routerPlugins];
 
-const trip = async (error: Error): Promise<Error> => {
-  const wire = JSON.parse(JSON.stringify(await toCrossJSONAsync({ error }, { refs: new Map(), plugins })));
-  const received: { error: Error } = fromCrossJSON(wire, { plugins });
+const trip = async (error: Error, browserPlugins = startPlugins): Promise<Error> => {
+  const sent = await toCrossJSONAsync({ error }, { refs: new Map(), plugins: startPlugins });
+  const received: { error: Error } = fromCrossJSON(JSON.parse(JSON.stringify(sent)), { plugins: browserPlugins });
   return received.error;
 };
 
@@ -22,8 +25,17 @@ describe("isForbidden", () => {
     ["a 404 refusal that says Forbidden", new EngineFailure("EngineRefused", "Forbidden", { status: 404 }), false],
     ["an old error with the message", new Error("Forbidden"), true],
     ["an old error with another message", new Error("Nope"), false],
-  ])("for %s: %s", (_name, error, forbidden) => {
+  ])("decides on %s", (_name, error, forbidden) => {
     expect(isForbidden(error)).toBe(forbidden);
+  });
+});
+
+describe("refreshProblem", () => {
+  it.each([
+    ["an ordinary failure", new Error("Engine error 500"), "Engine error 500. Refresh to try again."],
+    ["an unreadable failure", new EngineFailure("Unreadable", UNREADABLE_MESSAGE), UNREADABLE_MESSAGE],
+  ])("gives one instruction for %s", (_name, error, shown) => {
+    expect(refreshProblem(error)).toBe(shown);
   });
 });
 
@@ -45,6 +57,16 @@ describe("an engine failure on its way to the browser", () => {
     const newer = new EngineFailure("Teapot" as "EngineTimeout", "I am a teapot", { status: 418 });
     const received = await trip(newer);
     expect(received).toMatchObject({ kind: "Unreadable", message: UNREADABLE_MESSAGE });
+  });
+
+  it("asks for a reload when the browser has no adapter for what was sent", async () => {
+    const received = await trip(new EngineFailure("NotSignedIn", "Not signed in"), routerPlugins).catch(asReadable);
+    expect(received).toMatchObject({ kind: "Unreadable", message: UNREADABLE_MESSAGE });
+  });
+
+  it("leaves an ordinary rejection as it is", () => {
+    const error = new Error("Failed to fetch");
+    expect(asReadable(error)).toBe(error);
   });
 
   it("leaves an ordinary Error as it is today", async () => {

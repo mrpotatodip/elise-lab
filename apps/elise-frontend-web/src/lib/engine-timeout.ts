@@ -1,4 +1,5 @@
-import { canRetryFailure, EngineFailure, failureKind } from "#/lib/engine-failure";
+import { environmentManager } from "@tanstack/react-query";
+import { canRetryFailure, EngineFailure } from "#/lib/engine-failure";
 
 export const READ_TIMEOUT_MESSAGE = "Elise did not answer in time. Try again.";
 export const WRITE_TIMEOUT_MESSAGE =
@@ -7,15 +8,15 @@ export const WRITE_TIMEOUT_MESSAGE =
 const READ_RETRIES = 3;
 
 export const isTimeout = (error: Error): boolean =>
-  failureKind(error) === "EngineTimeout" ||
-  (!(error instanceof EngineFailure) &&
-    (error.message === READ_TIMEOUT_MESSAGE || error.message === WRITE_TIMEOUT_MESSAGE));
+  error instanceof EngineFailure
+    ? error.kind === "EngineTimeout"
+    : error.message === READ_TIMEOUT_MESSAGE || error.message === WRITE_TIMEOUT_MESSAGE;
 
 export const writeProblem = (intro: string, error: Error): string =>
   isTimeout(error) ? error.message : `${intro} ${error.message}`;
 
 export const retryRead = (failureCount: number, error: Error): boolean => {
-  if (failureCount >= READ_RETRIES) return false;
+  if (environmentManager.isServer() || failureCount >= READ_RETRIES) return false;
   if (error instanceof EngineFailure) return canRetryFailure(error);
   return !isTimeout(error);
 };
