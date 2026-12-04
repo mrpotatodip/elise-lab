@@ -6,7 +6,7 @@ import { z } from "zod";
 import { sha256Hex } from "@repo/db-elise";
 import { scanFindings, scanFindingTriage, scanRepoBranches, scans } from "@repo/db-elise/schema";
 import { sealFindingRowsSvc } from "#/modules/scan-records/handlers";
-import type { NewFindingRow } from "#/modules/scan-records/types";
+import type { ReportedFindingRow } from "#/modules/scan-records/types";
 import type { Sealer } from "#/modules/sealed-data";
 import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { testSealer } from "#/__tests__/sealed-test-helpers";
@@ -27,7 +27,7 @@ type Held = {
   storedHmac: boolean;
   scan: "main" | "other" | "failed" | "later";
 };
-type Report = { by: "fingerprint" | "id"; file: File | null; severity: Severity | null };
+type Report = { by: "fingerprint" | "id"; files: File[]; severity: Severity | null };
 type Problem = {
   form: "old" | "sealed";
   held: Held[];
@@ -82,7 +82,6 @@ const normalized = (problem: Problem): Problem => {
   ];
   const decision = held.length === 0 ? "none" : problem.decision;
   const dismissed = isDismissal(decision);
-  const file = held[0]?.file ?? "a.ts";
   const reachable = held.length > 0 || problem.abroad;
   return {
     form: problem.form,
@@ -90,7 +89,6 @@ const normalized = (problem: Problem): Problem => {
     abroad: problem.abroad,
     held: held.map((record) => ({
       ...record,
-      file: dismissed ? file : record.file,
       storedHmac: problem.form === "sealed" ? true : record.storedHmac,
     })),
     reports: problem.reports.map((report) => ({
@@ -103,7 +101,6 @@ const normalized = (problem: Problem): Problem => {
           : report.by === "fingerprint" && !reachable
             ? "id"
             : report.by,
-      file: dismissed ? (report.file ?? "a.ts") : report.file,
     })),
   };
 };
@@ -127,7 +124,7 @@ const arbitrary: fc.Arbitrary<History> = fc.record({
       reports: fc.array(
         fc.record({
           by: fc.constantFrom<Report["by"]>("fingerprint", "id"),
-          file: fc.constantFrom<File | null>(...FILES, null),
+          files: fc.uniqueArray(fc.constantFrom<File>(...FILES), { maxLength: 2 }),
           severity: fc.constantFrom<Severity | null>(...WORST_FIRST, null),
         }),
         { minLength: 1, maxLength: 3 },
@@ -146,7 +143,17 @@ const heldRecord = (over: Partial<Held> = {}): Held => ({
   ...over,
 });
 
-const report = (over: Partial<Report> = {}): Report => ({ by: "fingerprint", file: "a.ts", severity: "high", ...over });
+const report = (over: Partial<Report> = {}): Report => ({
+  by: "fingerprint",
+  files: ["a.ts"],
+  severity: "high",
+  ...over,
+});
+
+const keepsDecision = (found: Problem, one: Report) => {
+  const heldFiles = found.held.flatMap(({ file }) => (file === null ? [] : [file]));
+  return (heldFiles.length === 0 && one.files.length === 0) || one.files.some((file) => heldFiles.includes(file));
+};
 
 const problem = (over: Partial<Problem> = {}): Problem =>
   normalized({ form: "old", held: [heldRecord()], decision: "none", abroad: false, reports: [report()], ...over });
@@ -168,7 +175,7 @@ const savedBy = (found: Problem, index: number, one: Report) => {
     const fingerprint = found.form === "old" && found.held.length > 0 ? sha(idOf(index)) : hmac(idOf(index));
     return { fingerprint, id: idOf(index), hmac: hmac(idOf(index)), seen };
   }
-  if (found.held.length > 0 && !(dismissed && one.file !== found.held[0].file)) {
+  if (found.held.length > 0 && !(dismissed && !keepsDecision(found, one))) {
     return {
       fingerprint: heldFingerprint,
       id: firstId ?? heldFingerprint,
@@ -312,7 +319,7 @@ const driveFindings = async ({ problems }: History) => {
   if (triageRows.length > 0) await test.raw.insert(scanFindingTriage).values(triageRows);
 
   const rows = problems.flatMap((found, index) =>
-    found.reports.map(async (one): Promise<NewFindingRow> => {
+    found.reports.map(async (one): Promise<ReportedFindingRow> => {
       const findingId = one.by === "id" ? idOf(index) : heldFingerprintOf(found, index);
       return {
         tenantId,
@@ -323,7 +330,8 @@ const driveFindings = async ({ problems }: History) => {
         severity: one.severity,
         title: "t",
         class: "c",
-        file: one.file,
+        file: one.files[0] ?? null,
+        evidenceFiles: one.files,
       };
     }),
   );
@@ -370,21 +378,65 @@ const fixedHistories = [
   { name: "dismissed in the same file", history: only(problem({ decision: "false_positive" })) },
   {
     name: "dismissed in another file",
-    history: only(problem({ decision: "false_positive", reports: [report({ file: "b.ts" })] })),
+    history: only(problem({ decision: "false_positive", reports: [report({ files: ["b.ts"] })] })),
   },
   {
     name: "accepted risk in another file",
-    history: only(problem({ decision: "accepted_risk", reports: [report({ file: "b.ts" })] })),
+    history: only(problem({ decision: "accepted_risk", reports: [report({ files: ["b.ts"] })] })),
   },
   {
     name: "duplicate in another file",
-    history: only(problem({ decision: "duplicate", reports: [report({ file: "b.ts" })] })),
+    history: only(problem({ decision: "duplicate", reports: [report({ files: ["b.ts"] })] })),
   },
   {
     name: "fixed by hand in another file keeps its fingerprint",
-    history: only(problem({ decision: "fixed", reports: [report({ file: "b.ts" })] })),
+    history: only(problem({ decision: "fixed", reports: [report({ files: ["b.ts"] })] })),
   },
-  { name: "undecided in another file", history: only(problem({ reports: [report({ file: "b.ts" })] })) },
+  {
+    name: "dismissed, no file in the held records or the report",
+    history: only(
+      problem({ decision: "false_positive", held: [heldRecord({ file: null })], reports: [report({ files: [] })] }),
+    ),
+  },
+  {
+    name: "dismissed, a file in the held records but none in the report",
+    history: only(problem({ decision: "false_positive", reports: [report({ files: [] })] })),
+  },
+  {
+    name: "dismissed, no file in the held records but one in the report",
+    history: only(
+      problem({
+        decision: "accepted_risk",
+        held: [heldRecord({ file: null })],
+        reports: [report({ files: ["a.ts"] })],
+      }),
+    ),
+  },
+  {
+    name: "dismissed, the evidence listed in another order with a shared file",
+    history: only(problem({ decision: "false_positive", reports: [report({ files: ["b.ts", "a.ts"] })] })),
+  },
+  {
+    name: "dismissed, a file shared with the second held record only",
+    history: only(
+      problem({
+        decision: "duplicate",
+        held: [heldRecord({ file: "a.ts", variant: 1 }), heldRecord({ file: "b.ts", variant: 2 })],
+        reports: [report({ files: ["b.ts"] })],
+      }),
+    ),
+  },
+  {
+    name: "dismissed, no shared file among several",
+    history: only(
+      problem({
+        decision: "false_positive",
+        held: [heldRecord({ file: "a.ts" })],
+        reports: [report({ files: ["b.ts"] })],
+      }),
+    ),
+  },
+  { name: "undecided in another file", history: only(problem({ reports: [report({ files: ["b.ts"] })] })) },
   {
     name: "confirmed beats a more severe unconfirmed record",
     history: only(problem({ reports: [report({ severity: null }), report({ severity: "low" })] })),
@@ -432,7 +484,7 @@ const fixedHistories = [
   },
   {
     name: "a dismissal in another Repo does not reach this one",
-    history: only(problem({ abroad: true, reports: [report({ file: "b.ts" })] })),
+    history: only(problem({ abroad: true, reports: [report({ files: ["b.ts"] })] })),
   },
 ];
 
@@ -440,11 +492,11 @@ oracleProperty<History, Expected[]>({
   id: "finding-identity",
   law: {
     statement:
-      "A Finding a Scan reports under a fingerprint the Repo holds keeps that fingerprint and takes the first readable finding ID the Repo had for it, unless a decision of false positive, accepted risk or duplicate was made on it and the Finding is now in another file: then it is saved as new, under the Account's keyed hash of what was reported. A Finding reported by its own ID is saved under the Repo's held fingerprint, old or keyed, so old and sealed fingerprints mean one Finding. Two records of one problem are saved once: the confirmed one first, then the more severe, and a tie may keep either. A saved Finding is seen again, `carried`, when an earlier succeeded Scan of the same Repo, on any Branch, holds its fingerprint; otherwise it is new. Another Repo's rows and decisions change nothing.",
+      "A Finding a Scan reports under a fingerprint the Repo holds keeps that fingerprint and takes the first readable finding ID the Repo had for it, unless a decision of false positive, accepted risk or duplicate was made on it and the Finding shares no file with the Repo's records of it: then it is saved as new, under the Account's keyed hash of what was reported. A Finding shares a file when any file of its evidence, in any order, is the file of any held record; a Finding with no file and held records with no file count as the same file. A Finding reported by its own ID is saved under the Repo's held fingerprint, old or keyed, so old and sealed fingerprints mean one Finding. Two records of one problem are saved once: the confirmed one first, then the more severe, and a tie may keep either. A saved Finding is seen again, `carried`, when an earlier succeeded Scan of the same Repo, on any Branch, holds its fingerprint; otherwise it is new. Another Repo's rows and decisions change nothing.",
     authority:
       "docs/adr/0018-sealed-account-data.md: Fingerprints, While the backfill runs; issue #676 (a finding found again keeps its fingerprint); issue #699 (seen again)",
     limits:
-      "A held row's finding ID is plain, sealed by the Account or sealed by another Account. A dismissed problem has one file and a file on every report. No finding without a file is dismissed, no accepted risk has ended, and a dismissed problem is never reported by its own ID: the sources are silent on those. One Account. No evidence order: the first file only.",
+      "A held row's finding ID is plain, sealed by the Account or sealed by another Account. A report lists up to two files and a held record has one file or none. No accepted risk has ended, and a dismissed problem is never reported by its own ID: the sources are silent on those. One Account.",
   },
   owns: [
     "src/modules/scan-records/utils/identify-finding-rows.ts#identifiedRowsOf",

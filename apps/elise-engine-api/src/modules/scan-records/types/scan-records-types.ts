@@ -20,6 +20,7 @@ import type { Bindings } from "#/types/variables";
 // -----
 export type NewScanRow = typeof scans.$inferInsert;
 export type NewFindingRow = typeof scanFindings.$inferInsert;
+export type ReportedFindingRow = NewFindingRow & { evidenceFiles?: readonly string[] };
 export type HeldFinding = Pick<
   typeof scanFindings.$inferSelect,
   "fingerprint" | "fingerprintHmac" | "findingId" | "file"
@@ -27,7 +28,7 @@ export type HeldFinding = Pick<
 export type ScanBranch = { id: string | null; name: string | null; reason: string | null };
 export type ScanRecord = { scan: NewScanRow; findings: NewFindingRow[] };
 export type ScanResults = {
-  findings: NewFindingRow[];
+  findings: ReportedFindingRow[];
   partial: boolean;
   profileMet: ProfileMetValue | null;
   openProblemChecks: OpenProblemCheck[] | null;
