@@ -5,8 +5,13 @@ import {
   reportJobSvc as reportJob,
 } from "#/modules/runners/handlers";
 import { runnerSandbox as sandbox } from "#/modules/runners/lib";
+import type { RunnerMailboxOf } from "#/modules/runners/types";
 import { neonScanRepo as neonRepo } from "#/modules/scan-ledger";
-import { TEST_DATA_MASTER_KEY } from "./fake-bindings";
+import { fakeBindings, TEST_DATA_MASTER_KEY } from "./fake-bindings";
+import { memoryRunnerMailboxes } from "./memory-runner-mailbox";
+
+const mailboxes = memoryRunnerMailboxes();
+const mailboxOf: RunnerMailboxOf = (tokenHash) => mailboxes.mailbox(fakeBindings().env, tokenHash);
 
 export const neonScanRepo = (db: DbConnectType) => neonRepo(db, TEST_DATA_MASTER_KEY);
 
@@ -15,14 +20,14 @@ export const runnerSandbox = (
   params: Parameters<typeof sandbox>[1],
   runnerId: string,
   now?: () => Date,
-) => sandbox(db, params, runnerId, now, TEST_DATA_MASTER_KEY);
+) => sandbox(db, params, runnerId, mailboxOf, now, TEST_DATA_MASTER_KEY);
 
 export const claimJobSvc = (
   db: DbConnectType,
   runnerId: string,
   reported?: readonly string[],
-  previousMaps?: Parameters<typeof claimJob>[3],
-) => claimJob(db, runnerId, reported, previousMaps, TEST_DATA_MASTER_KEY);
+  previousMaps?: Parameters<typeof claimJob>[4],
+) => claimJob(db, mailboxOf(runnerId), runnerId, reported, previousMaps, TEST_DATA_MASTER_KEY);
 
 export const reportJobSvc = (
   db: DbConnectType,

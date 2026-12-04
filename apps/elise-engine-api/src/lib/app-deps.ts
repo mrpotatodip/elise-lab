@@ -52,6 +52,7 @@ export const realAppDeps: AppDeps = {
   sessionUserId,
   runnerIdentity: (c, token) => runEffect(runnerIdentitySvc(dbConnect(c.env.DATABASE_URL), token)),
   runnerMailbox: durableRunnerMailbox,
+  runnerDb: (env) => dbConnect(env.DATABASE_URL),
   cliAccess: (c, token, needed) => runEffect(cliAccessIdentitySvc(dbConnect(c.env.DATABASE_URL), token, needed)),
   userHasAccount: (c, userId, accountId) =>
     runEffect(userHasAccountEffect(dbConnect(c.env.DATABASE_URL), userId, accountId)),

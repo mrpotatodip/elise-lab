@@ -5,8 +5,15 @@ import type { DbConnectType } from "#/lib/db-connection";
 import { runEffect } from "#/lib/effect-query";
 import type { ScanFiles } from "#/lib/scan-file-types";
 import type { ScanParams } from "#/schemas";
-import { RUNNER_JOB_NO_REPORT, RUNNER_JOB_NOT_PICKED_UP, RUNNER_PROMPT_PLACE } from "#/modules/runners/constants";
+import {
+  RUNNER_JOB_NO_REPORT,
+  RUNNER_JOB_NOT_PICKED_UP,
+  RUNNER_JOB_NOT_TOLD,
+  RUNNER_PROMPT_PLACE,
+} from "#/modules/runners/constants";
+import { tellRunnerOfJobSvc } from "#/modules/runners/handlers";
 import { cancelRunnerJobEffect, insertRunnerJobEffect, readRunnerJobEffect } from "#/modules/runners/queries";
+import type { RunnerMailboxOf } from "#/modules/runners/types";
 import { buildAgentPrompt } from "#/modules/scan-phases";
 import { openJobText, sealerEffect, unsealerEffect } from "#/modules/sealed-data";
 import type { SandboxPort } from "#/modules/scan-workflow/types";
@@ -17,6 +24,7 @@ export const runnerSandbox = (
   db: DbConnectType,
   params: ScanParams,
   runnerId: string,
+  mailboxOf: RunnerMailboxOf,
   now: () => Date = () => new Date(),
   masterKey?: string,
 ): SandboxPort => {
@@ -43,6 +51,12 @@ export const runnerSandbox = (
           optionsJson: await sealer.text(JSON.stringify(options)),
           priorsJson: await sealer.text(""),
           resumesScanId: params.resumesScanId ?? null,
+        }),
+      );
+      await runEffect(
+        tellRunnerOfJobSvc(db, mailboxOf, params.accountId, runnerId, {
+          scanId: params.scanId,
+          untoldError: await sealer.text(RUNNER_JOB_NOT_TOLD),
         }),
       );
     },

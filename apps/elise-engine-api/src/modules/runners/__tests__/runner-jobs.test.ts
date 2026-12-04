@@ -11,6 +11,7 @@ import { claimJobSvc, jobArchiveSvc, neonScanRepo, reportJobSvc, runnerSandbox }
 import { buildScanRecordSvc, writeScanRecordEffect } from "#/modules/scan-records";
 import { saveScanFilesEffect } from "#/modules/scan-store";
 import { fakeBindings, TEST_DATA_MASTER_KEY } from "#/__tests__/fake-bindings";
+import { memoryRunnerMailboxes } from "#/__tests__/memory-runner-mailbox";
 import { openJobText, sealerEffect } from "#/modules/sealed-data";
 import { SCAN_PHASES_ORDER, buildAgentPrompt, buildPhasePrompt } from "#/modules/scan-phases";
 import { monthSpendEffect } from "#/modules/usage";
@@ -120,13 +121,17 @@ afterAll(async () => {
 });
 
 describe("claiming a job with no usable master key", () => {
-  it("fails and leaves the job queued for the next poll", async () => {
+  it("fails, leaves the job queued for the next poll and puts a note again", async () => {
     const scanId = await queue(await newScan());
+    const mailbox = memoryRunnerMailboxes().mailbox(fakeBindings().env, "requeued");
+    await mailbox.noteRead(0, ["git"]);
 
-    const failed = await Effect.runPromiseExit(claimJobUnkeyed(test.http, runnerId));
+    const failed = await Effect.runPromiseExit(claimJobUnkeyed(test.http, mailbox, runnerId));
+    const note = await mailbox.waitingNote(["git"]);
     const claimed = await run(claimJobSvc(test.http, runnerId));
 
     expect(failed._tag).toBe("Failure");
+    expect(note).not.toBeNull();
     expect(claimed?.scanId).toBe(scanId);
   });
 });

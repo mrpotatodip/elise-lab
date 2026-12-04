@@ -91,6 +91,21 @@ export const releaseRunnerJobEffect = (db: DbConnectType, scanId: string): Effec
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
+export const failQueuedRunnerJobEffect = (
+  db: DbConnectType,
+  scanId: string,
+  error: string,
+  now: Date,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(scanRunnerJobs)
+        .set({ state: "failed", error, finishedAt: now })
+        .where(and(eq(scanRunnerJobs.scanId, scanId), eq(scanRunnerJobs.state, "queued"))),
+    catch: toDbError,
+  }).pipe(Effect.asVoid);
+
 export const reportRunnerJobEffect = (db: DbConnectType, report: JobReport): Effect.Effect<boolean, DbError> =>
   Effect.tryPromise({
     try: () =>
