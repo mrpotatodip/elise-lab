@@ -89,7 +89,15 @@ export type TwoFactorRequirementEmail = {
   link: string;
 };
 
+export type FreeAccountsAlertEmail = {
+  kind: "free-accounts-alert";
+  to: string;
+  accounts: number;
+  link: string;
+};
+
 export type QueuedEmail =
+  | FreeAccountsAlertEmail
   | TeamInviteEmail
   | VerifyEmail
   | PasswordResetEmail

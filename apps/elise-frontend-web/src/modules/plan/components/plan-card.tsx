@@ -136,20 +136,21 @@ function NoPlanView({
   const now = useNow();
   const trial = planTrialView(data, now);
   const { free } = data;
+  const onFree = free !== undefined && free.paused !== true;
 
   return (
     <>
       <ShellPageHeader
         title="Plan and billing"
         description={
-          free !== undefined
+          onFree
             ? "This account is on Free. It costs nothing and does not expire."
             : trial === null
               ? "No plan yet. Scans start once this account has a plan."
               : planTrialSentence(trial)
         }
         badges={
-          free !== undefined ? (
+          onFree ? (
             <Badge variant="neutral">Free</Badge>
           ) : trial === null || trial.state === "notStarted" ? undefined : (
             <Badge variant={trial.state === "active" ? "success" : "warning"}>

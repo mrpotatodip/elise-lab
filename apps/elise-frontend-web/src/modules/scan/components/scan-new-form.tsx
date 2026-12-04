@@ -608,6 +608,7 @@ export function ScanNewForm({
               selected.running ||
               noRunner ||
               credit?.free?.scansLeft === 0 ||
+              credit?.free?.paused === true ||
               spendLimit.problem !== null ||
               scope.problem !== null
             }

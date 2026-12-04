@@ -27,13 +27,16 @@ export const ScanProfileCapSchema = z.object({
 // -----
 // The Scans of an Account on Free: how many a UTC month takes, how
 // many are left (a live Scan holds one) and when the count starts
-// again. Both reads below leave `free` out for an Account that is
-// not on Free.
+// again. paused is true, and else left out, while new Free Accounts
+// are paused and this one has not finished a Scan: it needs a paid
+// plan first. Both reads below leave `free` out for an Account that
+// is not on Free.
 // -----
 export const FreeScansSchema = z.object({
   scanLimit: z.number().int().min(1),
   scansLeft: z.number().int().min(0),
   resetsAt: z.string(),
+  paused: z.boolean().optional(),
 });
 
 // -----
