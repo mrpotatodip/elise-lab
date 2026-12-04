@@ -327,6 +327,10 @@ const FIXED: { name: string; history: History }[] = [
     history: [step("create"), step("create", 0, 1), wait(31), step("create"), step("create", 0, 1)],
   },
   {
+    name: "a stop of an ended Scan leaves the live Scan of its Account",
+    history: [step("create"), step("fail"), step("create"), step("stop"), step("stop", 1)],
+  },
+  {
     name: "a stop of a Runner Scan leaves the job and Findings of another Account",
     history: [
       step("create"),
