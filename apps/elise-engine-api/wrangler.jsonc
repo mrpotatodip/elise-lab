@@ -16,12 +16,17 @@
     },
   ],
   "durable_objects": {
-    "bindings": [{ "class_name": "FullScanSandbox", "name": "SANDBOX_FULL" }],
+    "bindings": [
+      { "class_name": "FullScanSandbox", "name": "SANDBOX_FULL" },
+      // One mailbox for each Runner, found by the hash of its token: when it was last seen, outside the database.
+      { "class_name": "RunnerMailboxObject", "name": "RUNNER_MAILBOX" },
+    ],
   },
   // ScanSandbox was the lite Sandbox class: its "deleted" entry retires it, and a lite Scan that is still running loses its Sandbox and its Workflow (elise-scan-workflow is no longer bound). Deploy this only when no lite Scan is queued or running. Keep the entry until the next deploy has gone out; it is harmless after that.
   "exports": {
     "ScanSandbox": { "type": "durable-object", "state": "deleted" },
     "FullScanSandbox": { "type": "durable-object", "storage": "sqlite" },
+    "RunnerMailboxObject": { "type": "durable-object", "storage": "sqlite" },
   },
   "workflows": [
     { "name": "elise-full-scan-workflow", "binding": "SCAN_WORKFLOW_FULL", "class_name": "FullScanWorkflow" },

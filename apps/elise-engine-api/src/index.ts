@@ -37,6 +37,7 @@ import type { AppEnv, AppDeps, Bindings } from "#/types/variables";
 
 export { FullScanSandbox, Outbound } from "#/modules/scan-sandbox";
 export { FullScanWorkflow } from "#/modules/scan-workflow";
+export { RunnerMailboxObject } from "#/modules/runners/lib";
 
 export const buildApp = (deps: AppDeps = realAppDeps) => {
   const app = new Hono<AppEnv>();

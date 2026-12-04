@@ -1,4 +1,6 @@
-import type { CliAccessGrantableScope } from "@repo/contracts/elise";
+import type { CliAccessGrantableScope, Runner } from "@repo/contracts/elise";
+
+export type ListedRunner = { runner: Runner; tokenHash: string | null };
 
 export type NewRunner = {
   tenantId: string;

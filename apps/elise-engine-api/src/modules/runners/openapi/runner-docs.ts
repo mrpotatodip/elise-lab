@@ -113,7 +113,7 @@ export const disconnectRunnerDoc = describeRoute({
       "A paired Runner removes itself, for example when the person presses Disconnect in the app. Its token stops working at once. Pairing again needs a new code.",
     steps: [
       "The Worker reads the bearer token and finds a Runner whose token hash matches and that is not revoked.",
-      "The Worker marks the Runner revoked. If none matches, the answer is 401, so a repeat call is safe.",
+      "The Worker closes the Runner's mailbox, then marks the Runner revoked. If none matches, the answer is 401, so a repeat call is safe. A mailbox that cannot close is 502, and the Runner stays paired.",
     ],
     example: [
       "Disconnect:",
@@ -241,6 +241,7 @@ export const listRunnersDoc = describeRoute({
     steps: [
       "The Worker checks the session and that the login holds a Role in the account named by `x-account-id`.",
       "The Worker reads the account's Runners that are not removed, newest first.",
+      "The Worker reads when each was last seen from the Runner's mailbox, which saves it at most once a minute. A mailbox that has no time yet leaves the one on record.",
       "A Runner with a token is `connected`. One with an unexpired pairing code is `waiting`. Any other is `expired`.",
     ],
     example: [
@@ -264,6 +265,7 @@ export const removeRunnerDoc = describeRoute({
       "A member removes a Runner of the account. A connected computer stops working at once, and its app shows that it was removed. A pairing code that was not used stops working.",
     steps: [
       "The Worker checks the session and that the login holds a Role in the account named by `x-account-id`.",
+      "The Worker closes the Runner's mailbox first. If that fails, the answer is 502, the Runner stays, and the same request can be sent again.",
       "The Worker marks the Runner removed and clears its pairing code, but only if it belongs to the account and is not already removed.",
       "A Runner of another account, or one already removed, is 404.",
     ],

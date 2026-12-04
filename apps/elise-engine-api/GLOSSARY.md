@@ -104,6 +104,10 @@ A Runner that holds a Runner token for an Account. Says nothing about whether th
 **Connected Runner**:
 A Paired Runner that is running: it has asked Elise for work in the last 5 minutes. Logging in or pairing alone does not make it Connected. In the code and the contract, `connected` (a Runner's state, the connected Runner list) means Paired, not this.
 
+**Runner mailbox**:
+One Runner's own small store, outside the database: a Durable Object found by the hash of the Runner token (`AppDeps.runnerMailbox`; the rules are in `runnerMailboxOn`, which the in-memory fake runs too). It keeps when the Runner was last seen, saved at most once a minute, and the Runners list reads that time from it; `tenant_runners.last_seen_at` is no longer written and shows only until the mailbox has a time. Removing or disconnecting a Runner closes its mailbox first, and a closed mailbox keeps nothing. Claims still use the database. ADR 0030 holds the reason.
+_Avoid_: queue (that is the email queue), inbox
+
 **Elise CLI**:
 The command-line program `elise` (`apps/elise-runner-cli`), for people and for agents. Its `run` mode is the headless Runner. With `--json` every command prints one object with a `schemaVersion` on standard output and prose on standard error, `run --json` prints one event per line, and it never prompts when no terminal is attached or with `--no-input`. Its `--json` output, its events and its exit codes are a contract that agents rely on, so they change only by addition. ADR 0017 holds the rule.
 _Avoid_: elise-runner (the old command name), headless Runner for the whole program (that is only its `run` mode)
