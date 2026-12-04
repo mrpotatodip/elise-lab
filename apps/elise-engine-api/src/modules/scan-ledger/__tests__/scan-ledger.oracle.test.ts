@@ -754,7 +754,7 @@ oracleProperty<History, { rows: Row[][]; outcomes: Outcome[]; active: number[][]
 const stateCount = (trace: ReadonlyArray<Observation>) =>
   trace.filter(({ checkpoint }) => checkpoint === "rows").length;
 
-function mapStates(trace: ReadonlyArray<Observation>, change: (rows: Row[], at: number) => Row[]) {
+const mapStates = (trace: ReadonlyArray<Observation>, change: (rows: Row[], at: number) => Row[]) => {
   let at = -1;
   return trace.map((seen) => {
     if (seen.checkpoint !== "rows" || !Array.isArray(seen.value)) return seen;
@@ -762,22 +762,21 @@ function mapStates(trace: ReadonlyArray<Observation>, change: (rows: Row[], at: 
     // SAFETY: the driver observes "rows" only as the Row[] that readRows returns.
     return { ...seen, value: change(seen.value as Row[], at) };
   });
-}
+};
 
-function withRowsFrom(trace: ReadonlyArray<Observation>, from: number, change: (row: Row) => Row) {
-  return mapStates(trace, (rows, at) => (at >= from ? rows.map(change) : rows));
-}
+const withRowsFrom = (trace: ReadonlyArray<Observation>, from: number, change: (row: Row) => Row) =>
+  mapStates(trace, (rows, at) => (at >= from ? rows.map(change) : rows));
 
 const isLiveRow = ({ status }: Row) => status === "queued" || status === "running";
 
-function oneLivePerRepo(states: Row[][]) {
+const oneLivePerRepo = (states: Row[][]) => {
   for (const rows of states)
     for (const account of [0, 1])
       if (rows.filter((row) => row.account === account && isLiveRow(row)).length > 1)
         return violation("rows", "a Repo has two live Scans", "a Repo has at most one live Scan");
-}
+};
 
-function endedStayEnded(states: Row[][]) {
+const endedStayEnded = (states: Row[][]) => {
   for (let at = 1; at < states.length; at++) {
     const changed = states[at - 1].findIndex((before, index) => {
       const after = states[at][index];
@@ -797,9 +796,9 @@ function endedStayEnded(states: Row[][]) {
         },
       );
   }
-}
+};
 
-function otherAccountsUntouched(actions: Action[], states: Row[][]) {
+const otherAccountsUntouched = (actions: Action[], states: Row[][]) => {
   for (let at = 0; at < actions.length; at++) {
     const action = actions[at];
     if (action.kind === "wait" || action.kind === "create") continue;
@@ -814,4 +813,4 @@ function otherAccountsUntouched(actions: Action[], states: Row[][]) {
         "an action never reaches another Account",
       );
   }
-}
+};

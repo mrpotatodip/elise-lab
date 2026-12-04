@@ -532,7 +532,7 @@ oracleProperty<History, Expected[]>({
     authority:
       "docs/adr/0018-sealed-account-data.md: Fingerprints, While the backfill runs; issue #676 (a finding found again keeps its fingerprint); issue #699 (seen again)",
     limits:
-      "A held row's finding ID is plain, sealed by the Account or sealed by another Account. A report and a held record list up to two files each; a record kept before every file was stored holds its first file only. No accepted risk has ended, and a dismissed problem is never reported by its own ID: the sources are silent on those. One Account.",
+      "A held row's finding ID is plain, sealed by the Account or sealed by another Account. A report and a held record list up to two files each; a record kept before every file was stored holds its first file only. No accepted risk has ended, and a dismissed problem is never reported by its own ID: the sources are silent on those. One Account. The severity list is written out here on purpose: an oracle states its model on its own.",
   },
   owns: [
     "src/modules/scan-records/utils/identify-finding-rows.ts#identifiedRowsOf",
