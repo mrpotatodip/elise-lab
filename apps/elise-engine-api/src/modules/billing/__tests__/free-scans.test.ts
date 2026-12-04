@@ -36,10 +36,10 @@ const accountWith = async (slug: string, seeded: Seeded[] = []) => {
   return tenantId;
 };
 
-const start = async (tenantId: string, name = "one", env: { FREE_PLAN: string } = FREE_ON) => {
+const start = async (tenantId: string, env: { FREE_PLAN: string } = FREE_ON) => {
   const res = await callAs(app, tenantId, "/scans", {
     method: "POST",
-    body: { repo: `https://github.com/octocat/${name}`, runner_id: RUNNER_ID },
+    body: { repo: "https://github.com/octocat/Hello-World", runner_id: RUNNER_ID },
     env,
   });
   return { status: res.status, error: AnswerSchema.parse(await res.json()).error };
@@ -102,7 +102,7 @@ describe("who is on Free", () => {
   it("is nobody while the switch is off: the first Scan starts the Trial", async () => {
     const tenantId = await accountWith("off", THREE_USED);
 
-    expect((await start(tenantId, "one", { FREE_PLAN: "false" })).status).toBe(201);
+    expect((await start(tenantId, { FREE_PLAN: "false" })).status).toBe(201);
     const [account] = await test.raw.select().from(tenants).where(eq(tenants.id, tenantId));
     expect(account.trialEndsAt).not.toBeNull();
   });
@@ -140,7 +140,7 @@ describe("Free runs 3 succeeded Scans a month", () => {
   it("lets only one of two starts at once take the last place", async () => {
     const tenantId = await accountWith("race", [succeeded, succeeded]);
 
-    const answers = await Promise.all([start(tenantId, "left"), start(tenantId, "right")]);
+    const answers = await Promise.all([start(tenantId), start(tenantId)]);
 
     expect(answers.map((res) => res.status).toSorted()).toEqual([201, 429]);
   });
@@ -149,8 +149,8 @@ describe("Free runs 3 succeeded Scans a month", () => {
     const nine = Array.from({ length: 9 }, (): Seeded => ({ status: "failed" }));
     const tenantId = await accountWith("busy", nine);
 
-    expect((await start(tenantId, "tenth")).status).toBe(201);
-    const eleventh = await start(tenantId, "eleventh");
+    expect((await start(tenantId)).status).toBe(201);
+    const eleventh = await start(tenantId);
 
     expect([eleventh.status, eleventh.error?.code]).toEqual([429, "FREE_DAILY_START_LIMIT"]);
   });

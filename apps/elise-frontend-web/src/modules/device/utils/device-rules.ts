@@ -1,6 +1,6 @@
 import { CLI_ADMIN_POWERS, hasAccessPower, type MeAccount } from "@repo/contracts/elise";
 import { DEVICE_DASHBOARD_POWER, DEVICE_RUNNER_POWER, DEVICE_SUMMARY_POWER } from "../constants";
-import type { DeviceAccount, DeviceChoices } from "../schemas";
+import type { DeviceAccount, DeviceChoices, DevicePlans } from "../schemas";
 
 const CLI_RANK = { none: 0, read: 1, start: 2, admin: 3 } satisfies Record<DeviceAccount["maxCli"], number>;
 
@@ -24,6 +24,16 @@ export const deviceAccounts = (accounts: readonly MeAccount[]): DeviceAccount[] 
       maxCli: maxCliOf(powers ?? []),
     }))
     .filter((account) => account.runScans || account.maxCli !== "none");
+
+export const devicePlans = (accounts: readonly MeAccount[]): DevicePlans => ({
+  sessionAccountId: accounts[0]?.id ?? null,
+  planAdminOf: accounts.filter(({ powers }) => hasAccessPower(powers ?? [], "company:plan:manage")).map(({ id }) => id),
+});
+
+export const deviceLimitNext = (plans: DevicePlans, accountId: string) => {
+  if (!plans.planAdminOf.includes(accountId)) return "askAdmin" as const;
+  return accountId === plans.sessionAccountId ? ("upgrade" as const) : ("none" as const);
+};
 
 export const clampChoices = (
   limits: Pick<DeviceAccount, "runScans" | "maxCli">,

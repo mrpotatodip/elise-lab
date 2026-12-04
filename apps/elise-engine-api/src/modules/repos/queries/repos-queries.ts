@@ -1,13 +1,6 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
-import {
-  REPO_LIMIT_PER_TENANT,
-  type DiffEntry,
-  type Repo,
-  type RepoBranch,
-  type RepoFinding,
-  type ScanDiff,
-} from "@repo/contracts/elise";
+import { type DiffEntry, type Repo, type RepoBranch, type RepoFinding, type ScanDiff } from "@repo/contracts/elise";
 import {
   partyPersons,
   scanFindings,
@@ -24,8 +17,9 @@ import { triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
   displayRepoUrlOf,
-  REPO_LIMIT_MESSAGE,
+  listedRepoCount,
   repoIdentityOf,
+  repoPlacesOf,
   restoreRemovedRepo,
   sameRepoIdentity,
 } from "#/modules/scan-ledger";
@@ -367,6 +361,7 @@ export const restoreRepoEffect = (
   tenantId: string,
   repoId: string,
   userId: string,
+  places = repoPlacesOf(false),
 ): Effect.Effect<void, NotFound | Conflict | DbError> =>
   Effect.gen(function* () {
     const [row] = yield* Effect.tryPromise({
@@ -379,10 +374,10 @@ export const restoreRepoEffect = (
     });
     if (!row?.removedAt) return yield* new NotFound({ message: "Removed repo not found" });
     const restored = yield* Effect.tryPromise({
-      try: () => restoreRemovedRepo(db, tenantId, eq(scanRepos.id, repoId)),
+      try: () => restoreRemovedRepo(db, tenantId, eq(scanRepos.id, repoId), places),
       catch: toDbError,
     });
-    if (!restored) return yield* new Conflict({ message: REPO_LIMIT_MESSAGE });
+    if (!restored) return yield* new Conflict(places.refusal);
     yield* Effect.tryPromise({
       try: async () => {
         const actorPartyId = await actorPartyOf(db, userId);
@@ -623,6 +618,7 @@ export const addRepoEffect = (
   url: string,
   branches: string[],
   provider?: SourceProviderId,
+  places = repoPlacesOf(false),
 ): Effect.Effect<string, Conflict | NotFound | DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -633,14 +629,10 @@ export const addRepoEffect = (
           .from(scanRepos)
           .where(sameRepoIdentity(tenantId, identity));
         let repoId = existing?.id;
-        if (existing?.removedAt && !(await restoreRemovedRepo(tx, tenantId, eq(scanRepos.id, existing.id))))
-          throw new Conflict({ message: REPO_LIMIT_MESSAGE });
+        if (existing?.removedAt && !(await restoreRemovedRepo(tx, tenantId, eq(scanRepos.id, existing.id), places)))
+          throw new Conflict(places.refusal);
         if (!repoId) {
-          const [{ total }] = await tx
-            .select({ total: count() })
-            .from(scanRepos)
-            .where(and(eq(scanRepos.tenantId, tenantId), isNull(scanRepos.removedAt)));
-          if (total >= REPO_LIMIT_PER_TENANT) throw new Conflict({ message: REPO_LIMIT_MESSAGE });
+          if ((await listedRepoCount(tx, tenantId)) >= places.limit) throw new Conflict(places.refusal);
           const [created] = await tx
             .insert(scanRepos)
             .values({

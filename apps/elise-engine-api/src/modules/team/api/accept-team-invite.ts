@@ -24,7 +24,7 @@ app.post(
     const data = await withPool(
       c.env.DATABASE_URL,
       (promise) => c.executionCtx.waitUntil(promise),
-      (db) => runEffect(acceptInviteSvc(db, token, body, signedInUserId)),
+      (db) => runEffect(acceptInviteSvc(c.env, db, token, body, signedInUserId)),
     );
     return c.json({ data, error: null });
   },

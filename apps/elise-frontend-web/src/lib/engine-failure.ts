@@ -1,4 +1,5 @@
 import { createSerializationAdapter } from "@tanstack/react-router";
+import { FREE_LIMIT_CODES } from "@repo/contracts/elise";
 import { z } from "zod";
 
 const WireSchema = z.object({
@@ -39,6 +40,13 @@ export const engineFailureAdapter = createSerializationAdapter({
     return new EngineFailure(kind, message, detail);
   },
 });
+
+const FREE_LIMITS: ReadonlySet<string> = new Set(Object.values(FREE_LIMIT_CODES));
+
+export const isFreeLimitCode = (code: string | undefined): boolean => code !== undefined && FREE_LIMITS.has(code);
+
+export const freeLimitOf = (error: Error | null): string | null =>
+  error instanceof EngineFailure && isFreeLimitCode(error.code) ? error.message : null;
 
 export const isUnreadable = (error: Error): boolean => error instanceof EngineFailure && error.kind === "Unreadable";
 

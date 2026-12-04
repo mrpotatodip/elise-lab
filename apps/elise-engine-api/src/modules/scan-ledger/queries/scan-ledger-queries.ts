@@ -15,15 +15,16 @@ import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { freeUseEffect } from "#/modules/billing/queries";
+import { freeUseEffect, lockFreePlacesEffect } from "#/modules/billing/queries";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
-  REPO_LIMIT_MESSAGE,
+  listedRepoCount,
   repoIdentityOf,
+  repoPlacesOf,
   restoreRemovedRepo,
   sameRepoIdentity,
   scanRowToStatus,
@@ -357,13 +358,23 @@ const endedScanWriteEffect = (
       );
   });
 
-const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" | "lockActiveScans"> => ({
+const scanWrites = (
+  db: AppDbType,
+  masterKey?: string,
+): Omit<ScanRepo, "create" | "lockActiveScans" | "lockFreePlaces"> => ({
   ...scanReads(db, masterKey),
 
-  ensureRepo: (accountId, url, provider) =>
+  ensureRepo: (accountId, url, provider, places) =>
     Effect.tryPromise({
       try: async () => {
         const identity = repoIdentityOf(url, provider);
+        if (places) {
+          const [existing] = await db
+            .select({ id: scanRepos.id })
+            .from(scanRepos)
+            .where(sameRepoIdentity(accountId, identity));
+          if (!existing && (await listedRepoCount(db, accountId)) >= places.limit) throw new Conflict(places.refusal);
+        }
         await db
           .insert(scanRepos)
           .values({ tenantId: accountId, ...identity, url: displayRepoUrlOf(url, provider) })
@@ -375,10 +386,10 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
           .for("update");
         return row;
       },
-      catch: toDbError,
+      catch: (cause) => (cause instanceof Conflict ? cause : toDbError(cause)),
     }),
 
-  restoreRepo: (accountId, repoId, userId) =>
+  restoreRepo: (accountId, repoId, userId, places = repoPlacesOf(false)) =>
     Effect.tryPromise({
       try: async () => {
         const [row] = await db
@@ -386,8 +397,8 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
           .from(scanRepos)
           .where(and(eq(scanRepos.tenantId, accountId), eq(scanRepos.id, repoId)));
         if (!row?.removedAt) return;
-        if (!(await restoreRemovedRepo(db, accountId, eq(scanRepos.id, repoId))))
-          throw new Conflict({ message: REPO_LIMIT_MESSAGE });
+        if (!(await restoreRemovedRepo(db, accountId, eq(scanRepos.id, repoId), places)))
+          throw new Conflict(places.refusal);
         if (userId === undefined) return;
         await insertAuditEntry(db, {
           actorPartyId: await actorPartyOf(db, userId),
@@ -568,6 +579,7 @@ export const stoppedUsageEffect = (
 export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
   lockActiveScans: () => Effect.void,
+  lockFreePlaces: () => Effect.void,
   create: (params, repoId, nowMs) =>
     Effect.tryPromise({ try: () => db.batch(createStatements(db, params, repoId, nowMs)), catch: createErrorOf }).pipe(
       Effect.catchTag("Conflict", activeConflictOf(db, repoId)),
@@ -582,6 +594,7 @@ export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, 
       try: () => db.execute(sql`select pg_advisory_xact_lock(hashtext(${`active-scans:${accountId}`}))`),
       catch: toDbError,
     }).pipe(Effect.asVoid),
+  lockFreePlaces: (accountId) => lockFreePlacesEffect(db, accountId),
   create: (params, repoId, nowMs) =>
     Effect.tryPromise({
       try: () =>

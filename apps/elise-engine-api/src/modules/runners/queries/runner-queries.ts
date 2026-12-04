@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, gt, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { Effect } from "effect";
 import { partyPersons, scanFindings, scanRunnerJobs, scans, tenantRunners, tenants } from "@repo/db-elise";
 import type { Runner, RunnerIdentity } from "@repo/contracts/elise";
@@ -54,6 +54,22 @@ export const createRunnerEffect = (
       created ? Effect.succeed(created) : Effect.fail(new Forbidden({ message: "Forbidden" })),
     ),
   );
+
+export const takenRunnerPlacesEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<number, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ taken: count() })
+        .from(tenantRunners)
+        .where(
+          and(
+            eq(tenantRunners.tenantId, tenantId),
+            isNull(tenantRunners.revokedAt),
+            or(isNotNull(tenantRunners.tokenHash), gt(tenantRunners.pairingExpiresAt, now)),
+          ),
+        ),
+    catch: toDbError,
+  }).pipe(Effect.map(([row]) => row.taken));
 
 export const claimPairingEffect = (
   db: DbConnectType,

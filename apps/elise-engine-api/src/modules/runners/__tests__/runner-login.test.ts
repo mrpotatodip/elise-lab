@@ -26,7 +26,12 @@ const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
 const start = () => run(startRunnerLoginSvc(test.http, START, { ip: "203.0.113.7", dashboardUrl: DASHBOARD }));
 const approveEffect = (userCode: string, name: string) =>
   asTenantEffect(test, tenantId, (db) =>
-    approveRunnerLoginSvc(db, tenantId, userId, "198.51.100.9", { userCode, name, runScans: true, cliScope: null }),
+    approveRunnerLoginSvc({ FREE_PLAN: "false" }, db, tenantId, userId, "198.51.100.9", {
+      userCode,
+      name,
+      runScans: true,
+      cliScope: null,
+    }),
   );
 const approve = async (userCode: string, name = "Build box") => {
   const approved = await run(approveEffect(userCode, name));

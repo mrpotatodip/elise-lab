@@ -24,6 +24,7 @@ export const createScanDoc = describeRoute({
       "The Worker finds or makes the repo's record for the account. `Octocat/Hello-World.git` and `octocat/hello-world` are one repo.",
       "The Worker refuses the request if the account already has too many active scans, or if this repo already has an active scan (409, naming the running scan).",
       "An account on Free answers 429 with `FREE_SCAN_LIMIT` when this month's Scans are used or still running, and with `FREE_DAILY_START_LIMIT` after 10 starts in a UTC day.",
+      "An account on Free holds 1 repo: a scan that would add a second one, or bring back a removed one beside it, gets a 409 with `FREE_REPO_LIMIT`.",
       "The Worker saves the status `queued` and starts the Workflow. The scan reads the default branch, or the `ref` (a branch, tag or commit) if one is given, and records the commit it read.",
       "The Worker returns the scan ID. Read the status with GET /scans/{scanId}.",
     ],

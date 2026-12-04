@@ -27,6 +27,7 @@ export class NotFound extends Data.TaggedError("NotFound")<{
 }> {}
 export class Conflict extends Data.TaggedError("Conflict")<{
   message: string;
+  code?: string;
 }> {}
 export class Forbidden extends Data.TaggedError("Forbidden")<{
   message: string;
@@ -54,7 +55,7 @@ export function toAppError(failure: AppFailure): AppError {
     case "NotFound":
       return new NotFoundError(failure.message);
     case "Conflict":
-      return new ConflictError(failure.message);
+      return new ConflictError(failure.message, failure.code);
     case "Forbidden":
       return new ForbiddenError(failure.message);
     case "Invalid":

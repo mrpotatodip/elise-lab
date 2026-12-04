@@ -35,6 +35,7 @@ export const createRunnerDoc = describeRoute({
       "A member of the account adds a computer that will run Scans. The answer holds a pairing code, shown once. The person runs `elise pair` with it on that computer, within 10 minutes.",
     steps: [
       "The Worker checks the session and that the login holds a Role in the account named by `x-account-id`.",
+      "An account on Free that already has a Runner, or a pairing code still waiting, gets a 409 with `FREE_RUNNER_LIMIT`.",
       "The Worker makes a pairing code and saves only its hash, with the name and an expiry 10 minutes away.",
       "The Worker returns the code once. It cannot be read again.",
     ],
@@ -54,7 +55,7 @@ export const createRunnerDoc = describeRoute({
   }),
   responses: {
     201: jsonResponse("The new Runner and its pairing code.", envelope(CreatedRunnerSchema)),
-    ...errorResponses(400, 401, 403),
+    ...errorResponses(400, 401, 403, 409),
   },
 });
 

@@ -1,3 +1,5 @@
+import { FREE_MEMBERS_MAX } from "@repo/contracts/elise";
+
 // -----
 // Messages
 // -----
@@ -13,6 +15,8 @@ export const teamPlanFullMessage = (maxMembers: number, larger: { label: string;
   `This plan holds ${peopleOf(maxMembers)}, counting invites that are still waiting. ${larger ? `${larger.label} holds up to ${peopleOf(larger.maxMembers)}.` : "Change the plan to invite more."}`;
 export const teamTrialFullMessage = (maxMembers: number) =>
   `This account's free trial holds ${peopleOf(maxMembers)}. Ask an account admin to subscribe, then open this invite again.`;
+export const TEAM_FREE_INVITE = `Free holds ${peopleOf(FREE_MEMBERS_MAX)}, so you can't invite anyone.`;
+export const TEAM_FREE_JOIN = `This account is on Free, which holds ${peopleOf(FREE_MEMBERS_MAX)}. Ask an account admin to upgrade, then open this invite again.`;
 export const TEAM_INVITE_RACE = "Another invite for this email was just made. Try again.";
 export const TEAM_INVITE_NOT_FOUND = "Invite not found";
 export const TEAM_EMAIL_TAKEN = "A login with this email already exists";

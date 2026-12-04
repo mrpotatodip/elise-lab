@@ -1,10 +1,11 @@
-import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
+import { FREE_RUNNERS_MAX, RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 
 // -----
 // Messages
 // -----
 export const RUNNER_PAIRING_INVALID = "This pairing code is invalid or has expired";
 export const RUNNER_NOT_FOUND = "Runner not found";
+export const RUNNER_FREE_LIMIT = `Free holds ${FREE_RUNNERS_MAX} Runner, and a pairing code that is still waiting counts. Remove the one you have to add another.`;
 export const RUNNER_LOGIN_INVALID = "This login code is invalid or has expired";
 export const RUNNER_LOGIN_LIMITED = "Too many login requests; try again in a minute";
 export const RUNNER_LOGIN_CLEANUP_BATCH = 100;

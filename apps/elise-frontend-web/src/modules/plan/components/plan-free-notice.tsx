@@ -23,18 +23,33 @@ function UpgradeButton() {
   );
 }
 
+type NextStep = "upgrade" | "askAdmin" | "none";
+
+export function PlanLimitAlert({ sentence, next }: { sentence: string; next: NextStep }) {
+  return (
+    <Alert variant="warning">
+      <AlertDescription className="grid justify-items-start gap-3 text-left">
+        <span>
+          {sentence}
+          {next === "askAdmin" && ` ${PLAN_ASK_UPGRADE_LINE}`}
+        </span>
+        {next === "upgrade" && <UpgradeButton />}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+export function PlanLimitNotice({ sentence }: { sentence: string }) {
+  return <PlanLimitAlert sentence={sentence} next={useCanManagePlan() ? "upgrade" : "askAdmin"} />;
+}
+
 export function PlanFreeNotice({ free }: { free: NonNullable<PlanDetails["free"]> }) {
   const view = planFreeView(free, useCanManagePlan());
+  if (view.next !== "none") return <PlanLimitAlert sentence={view.sentence} next={view.next} />;
 
   return (
-    <Alert variant={view.next === "none" ? "info" : "warning"}>
-      <AlertDescription className="grid justify-items-start gap-3">
-        <span>
-          {view.sentence}
-          {view.next === "askAdmin" && ` ${PLAN_ASK_UPGRADE_LINE}`}
-        </span>
-        {view.next === "upgrade" && <UpgradeButton />}
-      </AlertDescription>
+    <Alert variant="info">
+      <AlertDescription>{view.sentence}</AlertDescription>
     </Alert>
   );
 }

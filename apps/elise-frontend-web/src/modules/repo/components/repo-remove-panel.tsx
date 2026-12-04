@@ -14,7 +14,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/components/ui/dialog";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
+import { PlanLimitNotice } from "#/modules/plan";
 import { removeRepo } from "../api";
 import { useRestoreRepo } from "../hooks";
 import { canRemoveRepos, repoRemoveCopy } from "../utils";
@@ -37,6 +39,7 @@ export function RepoRemovePanel({ repoId, name, isArchive, removedAt }: RepoRemo
     onError: (error) => toast.error(writeProblem(`We couldn't remove ${name}.`, error)),
   });
   const restore = useRestoreRepo(repoId, name);
+  const limit = freeLimitOf(restore.error);
   const copy = repoRemoveCopy(name, isArchive, Boolean(removedAt));
 
   if (!canRemoveRepos(user?.powers ?? [])) return null;
@@ -68,6 +71,11 @@ export function RepoRemovePanel({ repoId, name, isArchive, removedAt }: RepoRemo
               </DialogFooter>
             </DialogContent>
           </Dialog>
+        )}
+        {limit !== null && (
+          <div className="basis-full">
+            <PlanLimitNotice sentence={limit} />
+          </div>
         )}
       </CardContent>
     </Card>

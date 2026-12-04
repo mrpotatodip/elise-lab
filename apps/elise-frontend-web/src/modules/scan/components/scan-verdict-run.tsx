@@ -3,7 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
+import { PlanLimitNotice } from "#/modules/plan";
 import { usageQuery } from "#/modules/usage";
 import { createScan } from "../api";
 import { isScanActive, scanKeys, scansQuery } from "../hooks";
@@ -32,8 +34,11 @@ export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRun
       await queryClient.invalidateQueries({ queryKey: scanKeys.all });
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
-    onError: (error) => toast.error(writeProblem("We couldn't start the scan.", error)),
+    onError: (error) => {
+      if (freeLimitOf(error) === null) toast.error(writeProblem("We couldn't start the scan.", error));
+    },
   });
+  const limit = freeLimitOf(start.error);
 
   const reason = running
     ? "A scan of this repository is already running."
@@ -61,6 +66,7 @@ export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRun
         {start.isPending ? "Starting…" : "Run the missing scan"}
       </Button>
       {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
+      {limit !== null && <PlanLimitNotice sentence={limit} />}
     </div>
   );
 }

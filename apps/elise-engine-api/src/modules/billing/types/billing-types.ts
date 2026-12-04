@@ -1,4 +1,5 @@
 import type { ScanKeySourceValue, SubscriptionStatusValue } from "@repo/contracts/elise";
+import type { Bindings } from "#/types/variables";
 
 export type PlanState = {
   trialEndsAt?: Date;
@@ -15,6 +16,8 @@ export type PlanState = {
 };
 
 export type ScanBlock = { code: "NO_ACTIVE_PLAN" | "PAYMENT_FAILED"; message: string };
+
+export type FreeSwitch = Pick<Bindings, "FREE_PLAN">;
 
 export type FreeUse = { monthScans: number; startsToday: number };
 

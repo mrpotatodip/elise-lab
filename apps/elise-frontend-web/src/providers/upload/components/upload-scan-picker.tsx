@@ -6,7 +6,9 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { retryRead } from "#/lib/engine-timeout";
+import { PlanLimitNotice } from "#/modules/plan";
 import type { SourceArchivePickerProps } from "#/providers/port";
 import { createUploadApp } from "#/providers/upload/api";
 import { uploadAppsQuery } from "#/providers/upload/hooks";
@@ -38,8 +40,9 @@ export function UploadScanPicker({ startRepoId, onPick }: SourceArchivePickerPro
       setName("");
       setZip(null);
     },
-    onError: (error) => setNameProblem(error.message),
+    onError: (error) => setNameProblem(freeLimitOf(error) === null ? error.message : null),
   });
+  const limit = freeLimitOf(create.error);
 
   const submitName = () => {
     const parsed = CreateUploadAppInputSchema.safeParse({ name });
@@ -121,6 +124,7 @@ export function UploadScanPicker({ startRepoId, onPick }: SourceArchivePickerPro
           ) : (
             <FieldError id="upload-app-name" message={nameProblem} />
           )}
+          {limit !== null && <PlanLimitNotice sentence={limit} />}
         </div>
       ) : (
         current !== undefined && (
