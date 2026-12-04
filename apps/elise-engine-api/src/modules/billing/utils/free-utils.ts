@@ -1,4 +1,5 @@
 import {
+  FREE_LIMIT_CODES,
   FREE_REPOS_MAX,
   FREE_RUNNERS_MAX,
   FREE_START_CODES,
@@ -23,6 +24,11 @@ export const isOnFree = (
 ): boolean =>
   env.FREE_PLAN === "true" &&
   (plan === null || plan.trialEndsAt !== undefined || plan.status === "canceled" || plan.status === "incomplete");
+
+export const effectivePlanOf = (env: Pick<Bindings, "FREE_PLAN">, plan: PlanState | null) => {
+  const onFree = isOnFree(env, plan);
+  return { onFree, plan: onFree ? null : plan };
+};
 
 export const freeWindowOf = (now: Date) => {
   const year = now.getUTCFullYear();
@@ -61,10 +67,10 @@ export const freeScansOf = (use: FreeUse, now: Date, keep: FreeKeep = {}): FreeS
 });
 
 export const freeBlockOf = (use: FreeUse): FreeBlock | null => {
-  if (use.heldByPause) return { code: "FREE_PLAN_PAUSED", message: BILLING_FREE_PAUSED_MESSAGE };
+  if (use.heldByPause) return { code: FREE_LIMIT_CODES.paused, message: BILLING_FREE_PAUSED_MESSAGE };
   if (use.monthScans >= BILLING_FREE_SCANS_A_MONTH)
-    return { code: "FREE_SCAN_LIMIT", message: BILLING_FREE_SCAN_LIMIT_MESSAGE };
+    return { code: FREE_LIMIT_CODES.scan, message: BILLING_FREE_SCAN_LIMIT_MESSAGE };
   if (use.startsToday >= BILLING_FREE_STARTS_A_DAY)
-    return { code: "FREE_DAILY_START_LIMIT", message: BILLING_FREE_DAILY_START_LIMIT_MESSAGE };
+    return { code: FREE_LIMIT_CODES.dailyStart, message: BILLING_FREE_DAILY_START_LIMIT_MESSAGE };
   return null;
 };

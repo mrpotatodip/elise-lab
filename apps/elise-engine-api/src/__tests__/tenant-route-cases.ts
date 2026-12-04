@@ -178,7 +178,7 @@ export const CROSS_ACCOUNT_CASES = {
   "POST /usage/plan/change": serviceTest("modules/plan/__tests__/plan-change.test.ts"),
   "POST /usage/plan/checkout": serviceTest("modules/plan/__tests__/plan-checkout.test.ts"),
   "POST /usage/plan/portal": serviceTest("modules/plan/__tests__/plan-checkout.test.ts"),
-  "PUT /usage/plan/keep": serviceTest("modules/billing/__tests__/free-ended.test.ts"),
+  "PUT /usage/plan/free-selection": serviceTest("modules/billing/__tests__/free-ended.test.ts"),
   "PATCH /usage/budget": {
     kind: "run",
     path: "/usage/budget",

@@ -1,15 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
+import { RUNNER_MAILBOX_RECORD_KEY } from "#/modules/runners/constants";
 import type { RunnerMailbox, RunnerMailboxRecord } from "#/modules/runners/types";
 import { runnerMailboxOn } from "#/modules/runners/utils";
 import type { Bindings } from "#/types/variables";
 
-const RECORD_KEY = "mailbox";
-
 export class RunnerMailboxObject extends DurableObject<Bindings> {
   private mailbox(): RunnerMailbox {
     return runnerMailboxOn({
-      read: () => this.ctx.storage.get<RunnerMailboxRecord>(RECORD_KEY),
-      write: (record) => this.ctx.storage.put(RECORD_KEY, record),
+      read: () => this.ctx.storage.get<RunnerMailboxRecord>(RUNNER_MAILBOX_RECORD_KEY),
+      write: (record) => this.ctx.storage.put(RUNNER_MAILBOX_RECORD_KEY, record),
     });
   }
 
@@ -21,8 +20,8 @@ export class RunnerMailboxObject extends DurableObject<Bindings> {
     return this.mailbox().lastSeenAt();
   }
 
-  putNote(scanId: string) {
-    return this.mailbox().putNote(scanId);
+  putNote(scanId: string, requeued?: boolean) {
+    return this.mailbox().putNote(scanId, requeued);
   }
 
   isQueued(scanId: string) {
@@ -44,6 +43,10 @@ export class RunnerMailboxObject extends DurableObject<Bindings> {
   close() {
     return this.mailbox().close();
   }
+
+  reopen() {
+    return this.mailbox().reopen();
+  }
 }
 
 export const durableRunnerMailbox = (env: Bindings, tokenHash: string): RunnerMailbox => {
@@ -51,11 +54,12 @@ export const durableRunnerMailbox = (env: Bindings, tokenHash: string): RunnerMa
   return {
     seen: (nowMs) => stub().seen(nowMs),
     lastSeenAt: () => stub().lastSeenAt(),
-    putNote: (scanId) => stub().putNote(scanId),
+    putNote: (scanId, requeued) => stub().putNote(scanId, requeued),
     isQueued: (scanId) => stub().isQueued(scanId),
     taken: (scanId) => stub().taken(scanId),
     waitingNote: (sources) => stub().waitingNote(sources),
     noteRead: (note, sources) => stub().noteRead(note, sources),
     close: () => stub().close(),
+    reopen: () => stub().reopen(),
   };
 };

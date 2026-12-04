@@ -1,5 +1,6 @@
 import type { CreditEntry, PlanDetails, PlanOffer } from "@repo/contracts/elise";
 import { usageUsd } from "#/modules/usage";
+import { PLAN_UPGRADE_KEY } from "../constants";
 
 type StatusView = { label: string; variant: "success" | "warning" | "destructive" | "neutral"; note: string | null };
 
@@ -212,6 +213,17 @@ export const planFreeStartView = (free: NonNullable<PlanDetails["free"]>, isAdmi
     pick: keep,
   };
 };
+
+export const planUpgradeOffer = (offers: PlanOffer[], seats: PlanDetails["seats"] | undefined) => {
+  const used = seats === undefined ? 0 : seats.members + seats.pendingInvites;
+  const fits = offers
+    .filter((offer) => offer.maxMembers >= used)
+    .toSorted((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd);
+  return fits.find((offer) => offer.key === PLAN_UPGRADE_KEY) ?? fits[0] ?? null;
+};
+
+export const planUpgradeLabel = (offer: Pick<PlanOffer, "label" | "monthlyPriceUsd">) =>
+  `Upgrade to ${offer.label}, $${offer.monthlyPriceUsd} a month`;
 
 export const planMemberCap = (maxMembers: number) => (maxMembers === 1 ? "1 member" : `Up to ${maxMembers} members`);
 

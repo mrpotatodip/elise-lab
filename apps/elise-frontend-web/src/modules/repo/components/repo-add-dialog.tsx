@@ -207,7 +207,7 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
         )}
 
         {limit !== null ? (
-          <PlanLimitNotice sentence={limit} />
+          <PlanLimitNotice error={add.error} />
         ) : (
           add.error && (
             <p role="alert" className="text-sm text-destructive">

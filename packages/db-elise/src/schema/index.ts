@@ -23,6 +23,7 @@ export * from "./scan-runner-jobs";
 export * from "./tenant-groups";
 export * from "./tenant-projects";
 export * from "./scans";
+export * from "./finished-scan";
 export * from "./scan-finding-comments";
 export * from "./scan-signals";
 export * from "./scan-trace-entries";

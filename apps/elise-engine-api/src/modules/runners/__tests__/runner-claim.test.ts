@@ -8,7 +8,8 @@ import { fakeBindings, TEST_DATA_MASTER_KEY, testExecutionContext } from "#/__te
 import { memoryRunnerMailboxes } from "#/__tests__/memory-runner-mailbox";
 import { noRunnerDb } from "#/__tests__/no-tenant-db";
 import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
-import { tenantRouteApp } from "#/__tests__/tenant-route-harness";
+import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
+import type { RunnerMailbox } from "#/modules/runners/types";
 import { RUNNER_IDLE_WAIT_SECONDS, RUNNER_JOB_NOT_TOLD } from "#/modules/runners/constants";
 import { runnerIdentitySvc } from "#/modules/runners/handlers";
 import { runnerSandbox } from "#/modules/runners/lib";
@@ -33,11 +34,21 @@ let repoId: string;
 let mailboxes = memoryRunnerMailboxes();
 let databaseFails = false;
 let beforeNoteRead: () => Promise<void> = async () => undefined;
+let beforePutNote: () => Promise<void> = async () => undefined;
 let counter = 0;
 
 const database = () => (databaseFails ? noRunnerDb(fakeBindings().env) : test.http);
 
-const mailboxOf = (tokenHash: string) => mailboxes.mailbox(fakeBindings().env, tokenHash);
+const mailboxOf = (tokenHash: string): RunnerMailbox => {
+  const mailbox = mailboxes.mailbox(fakeBindings().env, tokenHash);
+  return {
+    ...mailbox,
+    putNote: async (scanId, requeued) => {
+      await beforePutNote();
+      await mailbox.putNote(scanId, requeued);
+    },
+  };
+};
 
 const app = tenantRouteApp(() => test, {
   runnerDb: database,
@@ -117,6 +128,7 @@ beforeEach(() => {
   mailboxes = memoryRunnerMailboxes();
   databaseFails = false;
   beforeNoteRead = async () => undefined;
+  beforePutNote = async () => undefined;
 });
 
 describe("a claim with no note", () => {
@@ -244,6 +256,33 @@ describe("a Scan that waits for its Runner", () => {
 
     expect(await stillQueued(params, waitsAt, 1000)).toBe(false);
     expect(await stillQueued(next.params, waitsAt, 1000)).toBe(true);
+  });
+
+  it("goes back to the database when the Runner takes it before its note lands", async () => {
+    const runner = await pairedRunner();
+    let taken: string | undefined;
+    beforePutNote = async () => {
+      beforePutNote = async () => undefined;
+      taken = await claimedScan(runner.token);
+    };
+
+    const { scanId, params, launched } = await startScan(runner.id);
+
+    expect(taken).toBe(scanId);
+    expect(await stillQueued(params, launched?.mailbox ?? "", 1000)).toBe(false);
+  });
+
+  it("goes back to the database once it is stopped", async () => {
+    const { params, waitsAt } = await queuedScan();
+    await test.raw
+      .update(scans)
+      .set({ status: "queued", finishedAt: null, updatedAt: new Date() })
+      .where(eq(scans.id, params.scanId));
+
+    const res = await callAs(app, tenantId, `/scans/${params.scanId}/stop`, { method: "POST" });
+
+    expect(res.status).toBe(200);
+    expect(await stillQueued(params, waitsAt, 1000)).toBe(false);
   });
 
   it("goes back to the database when its mailbox cannot be read", async () => {

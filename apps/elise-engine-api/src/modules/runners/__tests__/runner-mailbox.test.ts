@@ -6,7 +6,7 @@ import { authUser, tenantRunners } from "@repo/db-elise";
 import { RunnersSchema } from "@repo/contracts/elise";
 import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
 import { memoryRunnerMailboxes } from "#/__tests__/memory-runner-mailbox";
-import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { asTenant, openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { runnerIdentitySvc } from "#/modules/runners/handlers";
 import { hashRunnerToken } from "#/modules/runners/utils";
@@ -22,11 +22,18 @@ let otherTenantId: string;
 let partyId: string;
 let mailboxes = memoryRunnerMailboxes();
 let counter = 0;
+let tenantTurns = 0;
+let beforeTenantTurn: (turn: number) => Promise<void> = async () => undefined;
 
 const app = tenantRouteApp(() => test, {
   sessionUserId: async () => ACTOR,
   runnerIdentity: (_c, token) => Effect.runPromise(runnerIdentitySvc(test.http, token)),
   runnerMailbox: (env, tokenHash) => mailboxes.mailbox(env, tokenHash),
+  withTenant: async (_c, accountId, run) => {
+    tenantTurns += 1;
+    await beforeTenantTurn(tenantTurns);
+    return asTenant(test, accountId, run);
+  },
 });
 
 const pairedRunner = async (over: { lastSeenAt?: Date } = {}) => {
@@ -76,6 +83,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   mailboxes = memoryRunnerMailboxes();
+  tenantTurns = 0;
+  beforeTenantTurn = async () => undefined;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
 });
@@ -154,6 +163,43 @@ describe("removing a Runner", () => {
 
     expect([failed.status, stillThere?.state, retried.status]).toEqual([502, "connected", 200]);
     expect(await listed(runner.id)).toBeUndefined();
+  });
+
+  it("closes the mailbox of a Runner that finished pairing while it was being removed", async () => {
+    const [pairing] = await test.raw
+      .insert(tenantRunners)
+      .values({
+        tenantId,
+        name: "pairing-box",
+        createdBy: partyId,
+        pairingCodeHash: "pairing-code",
+        pairingExpiresAt: new Date(NOW + 60_000),
+      })
+      .returning();
+    const tokenHash = await hashRunnerToken("elr_late");
+    beforeTenantTurn = async (turn) => {
+      if (turn !== 2) return;
+      await test.raw.update(tenantRunners).set({ tokenHash }).where(eq(tenantRunners.id, pairing.id));
+      await mailboxes.mailbox(fakeBindings().env, tokenHash).noteRead(0, ["git"]);
+    };
+
+    const res = await remove(pairing.id);
+
+    expect([res.status, mailboxes.isClosed(tokenHash)]).toEqual([200, true]);
+  });
+
+  it("leaves the Runner online when the database cannot remove it", async () => {
+    const runner = await pairedRunner();
+    beforeTenantTurn = async (turn) => {
+      if (turn === 2) throw new Error("database unreachable");
+    };
+
+    const res = await remove(runner.id);
+    await sendsTraceForNoScan(runner.token);
+
+    expect(res.status).toBe(500);
+    expect(mailboxes.isClosed(runner.tokenHash)).toBe(false);
+    expect(await mailboxes.mailbox(fakeBindings().env, runner.tokenHash).lastSeenAt()).toBe(NOW);
   });
 
   it("leaves the mailbox of another account's Runner open", async () => {

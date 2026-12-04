@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { FREE_MEMBERS_MAX } from "@repo/contracts/elise";
 import { buttonVariants } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
@@ -8,7 +9,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { retryRead } from "#/lib/engine-timeout";
 import { planQuery, useCanManagePlan } from "#/modules/plan";
 import { groupsQuery, teamQuery, teamRolesQuery } from "../hooks";
-import { teamRoleLabel } from "../utils";
+import { teamPeopleCap, teamRoleLabel } from "../utils";
 import { TeamInviteDialog } from "./team-invite-dialog";
 
 const ACTION = buttonVariants({ variant: "outline", size: "sm" });
@@ -27,6 +28,28 @@ function Column({ label, footer, children }: ColumnProps) {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
+const PLAN_LINK =
+  "inline-flex min-h-6 items-center rounded-sm underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function FreePeopleNote({ canManagePlan }: { canManagePlan: boolean }) {
+  return (
+    <>
+      Free holds {FREE_MEMBERS_MAX} person.{" "}
+      {canManagePlan ? (
+        <>
+          To invite others,{" "}
+          <Link to="/settings/plan" className={PLAN_LINK}>
+            upgrade the plan
+          </Link>
+          .
+        </>
+      ) : (
+        "To invite others, an account admin has to upgrade the plan."
+      )}
+    </>
+  );
+}
+
 export function TeamSummary() {
   const { data: team } = useSuspenseQuery(teamQuery());
   const { data: groups } = useSuspenseQuery(groupsQuery());
@@ -36,7 +59,7 @@ export function TeamSummary() {
 
   const waiting = team.invites.length;
   const people = team.members.length + waiting;
-  const maxMembers = plan?.plan?.maxMembers ?? null;
+  const { max: maxMembers, onFree } = teamPeopleCap(plan);
   const percent = maxMembers !== null && maxMembers > 0 ? Math.min(100, Math.round((people / maxMembers) * 100)) : 0;
   const grouped = team.members.filter((member) =>
     groups.some((group) => group.memberIds.includes(member.partyId)),
@@ -56,9 +79,11 @@ export function TeamSummary() {
         <Column
           label="People"
           footer={
-            <Suspense fallback={<Skeleton className="h-8 w-full" />}>
-              <TeamInviteDialog />
-            </Suspense>
+            !onFree && (
+              <Suspense fallback={<Skeleton className="h-8 w-full" />}>
+                <TeamInviteDialog />
+              </Suspense>
+            )
           }
         >
           <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
@@ -76,15 +101,14 @@ export function TeamSummary() {
           )}
           <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
             {waiting > 0 ? `${plural(waiting, "invite is", "invites are")} still waiting to be accepted. ` : ""}
-            {maxMembers === null || people < maxMembers ? (
+            {onFree ? (
+              <FreePeopleNote canManagePlan={canManagePlan} />
+            ) : maxMembers === null || people < maxMembers ? (
               "Everyone here shares the same reports and findings."
             ) : canManagePlan ? (
               <>
                 The plan is full: remove someone, or{" "}
-                <Link
-                  to="/settings/plan"
-                  className="inline-flex min-h-6 items-center rounded-sm underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
+                <Link to="/settings/plan" className={PLAN_LINK}>
                   switch to a bigger plan
                 </Link>
                 .

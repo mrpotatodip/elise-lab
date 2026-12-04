@@ -18,7 +18,6 @@
   "durable_objects": {
     "bindings": [
       { "class_name": "FullScanSandbox", "name": "SANDBOX_FULL" },
-      // One mailbox for each Runner, found by the hash of its token: when it was last seen, outside the database.
       { "class_name": "RunnerMailboxObject", "name": "RUNNER_MAILBOX" },
     ],
   },
@@ -46,8 +45,7 @@
     { "name": "VERIFICATION_RESEND_ADDRESS_LIMITER", "namespace_id": "1012", "simple": { "limit": 3, "period": 60 } },
   ],
   "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "repo-scan-reports" }],
-  // Upload retention (docs/adr/0008-git-providers.md): once a day the scheduled handler deletes zips no Scan has read 30 days after upload, and upload objects with no row. It also checks the operator's email about Free Accounts (OPERATOR_EMAIL below).
-  "triggers": { "crons": ["17 3 * * *"] },
+  // Upload retention (docs/adr/0008-git-providers.md): once a day the scheduled handler deletes zips no Scan has read 30 days after upload, and upload objects with no row.  "triggers": { "crons": ["17 3 * * *"] },
   // Tenant-scoped routes connect as the elise_app role (no BYPASSRLS) and set app.tenant_id per transaction. Caching must stay off on this config: Hyperdrive caches SELECT results by query text, so a cached answer would cross accounts.
   "hyperdrive": [{ "binding": "HYPERDRIVE_TENANT", "id": "c40dce1918af46b2bdf7be08609ba654" }],
   // Emails: the Worker queues one message per email (src/modules/email), the consumer below sends it, and the dead-letter consumer logs what ran out of retries. The queues must exist before a deploy (wrangler queues create). The code calls the binding EMAIL_QUEUE, but the Cloudflare queues keep their first names (elise-invite-emails, elise-invite-emails-dlq): a queue cannot be renamed, only replaced by a second queue with a drain window, for a name only the operator sees. The binding may send only from the one sender address.
@@ -86,8 +84,6 @@
   // MONTHLY_BUDGET_USD is the default monthly spend per account with no plan (a plan's included credit is the default instead; tenants.monthly_scan_budget_usd overrides both).
   // BUDGET_ALLOWANCE_USD is the most an admin may set as the monthly budget (tenants.monthly_scan_budget_allowance_usd overrides it for one account).
   // BILLING_ENFORCED: "true" refuses new scans from an account with no plan row; "false" does not refuse an own-key or Runner scan for it. A scan on the platform's key needs a plan whatever this says (NO_ACTIVE_PLAN, #135); an account with its own key and no plan runs on its key. Accounts that have a plan row follow it either way.
-  // FREE_PLAN: "true" turns Free on (ADR 0030): an Account with no running Subscription or grant is on Free and no Trial starts; "false" keeps the Trial. Deploy the dashboard that reads Free before turning it on.
-  // OPERATOR_EMAIL (secret, optional, never a var: the repo is public): the daily cron sends one email there once 100 Accounts on Free have finished a Scan. Without it nothing is sent, and the email goes out after it is set. New Free Accounts are paused with a database row, not a deploy: packages/db-elise/README.md "Pause new Free Accounts".
   // Every new scan runs the full Skill and is stored skill full, a scan on a Runner included. A scan on a Runner takes no credit and stops at the Scan's spend limit (its profile's cap unless the request set one), at most RUNNER_MAX_BUDGET_USD.
   // MAX_BUDGET_FULL_USD (at least 50) guards the default cap of each profile (SCAN_PROFILE_CAPS_USD), on either key: a profile whose cap is above it refuses its scans, and a request may lower the cap, never raise it. Changing it is a deploy.
   // MAX_ACTIVE_FULL_SCANS is how many scans in our cloud one account may have live at once. MAX_ACTIVE_SCANS is the same count for scans on a Runner only.

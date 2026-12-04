@@ -8,8 +8,8 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
-import { freeLimitOf } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
+import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitNotice } from "#/modules/plan";
 import { createTeamInvite, resetMemberTwoFactor, revokeTeamInvite } from "../api";
 import { groupsQuery, teamKeys, teamQuery } from "../hooks";
@@ -187,11 +187,8 @@ export function TeamMembersCard({ email }: { email: string }) {
       toast.success(`We emailed a new invite to ${created.invite.email}. The earlier link no longer works.`);
       await queryClient.invalidateQueries({ queryKey: teamKeys.members() });
     },
-    onError: (error) => {
-      if (freeLimitOf(error) === null) toast.error(writeProblem("We couldn't send the invite again.", error));
-    },
+    onError: (error) => toastWriteProblem("We couldn't send the invite again.", error),
   });
-  const limit = freeLimitOf(resend.error);
 
   const rows: PersonRow[] = [
     ...data.members.map((member) => ({
@@ -247,7 +244,7 @@ export function TeamMembersCard({ email }: { email: string }) {
         <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
           Everyone on this account and any invite still waiting. A role sets what each person can do.
         </p>
-        {limit !== null && <PlanLimitNotice sentence={limit} />}
+        <PlanLimitNotice error={resend.error} />
       </CardHeader>
       <CardContent className="overflow-hidden p-0">
         <DataTable table={table} />

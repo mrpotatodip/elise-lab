@@ -1,4 +1,4 @@
 import { and, eq } from "drizzle-orm";
-import { scans } from "@repo/db-elise/schema";
+import { scans } from "./scans";
 
 export const finishedScanSql = () => and(eq(scans.status, "succeeded"), eq(scans.isDemo, false));

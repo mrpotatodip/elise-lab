@@ -49,14 +49,19 @@ describe("engineFetch", () => {
     await expect(engineFetch("/scans")).rejects.toMatchObject({ status: 403, code: "FORBIDDEN", message: "No role" });
   });
 
-  it.each(["FREE_MEMBER_LIMIT", "FREE_REPO_LIMIT", "FREE_RUNNER_LIMIT", "FREE_ZIP_LIMIT"])(
-    "throws %s in the form whose code reaches the browser",
-    async (code) => {
-      answer(JSON.stringify({ data: null, error: { code, message: "Free holds 1" } }), 409);
-      await expect(engineFetch("/repos")).rejects.toBeInstanceOf(EngineFailure);
-      await expect(engineFetch("/repos")).rejects.toMatchObject({ kind: "EngineRefused", status: 409, code });
-    },
-  );
+  it.each([
+    "FREE_MEMBER_LIMIT",
+    "FREE_REPO_LIMIT",
+    "FREE_RUNNER_LIMIT",
+    "FREE_ZIP_LIMIT",
+    "FREE_SCAN_LIMIT",
+    "FREE_DAILY_START_LIMIT",
+    "FREE_PLAN_PAUSED",
+  ])("throws %s in the form whose code reaches the browser", async (code) => {
+    answer(JSON.stringify({ data: null, error: { code, message: "Free holds 1" } }), 409);
+    await expect(engineFetch("/repos")).rejects.toBeInstanceOf(EngineFailure);
+    await expect(engineFetch("/repos")).rejects.toMatchObject({ kind: "EngineRefused", status: 409, code });
+  });
 
   it("replaces the engine's generic text on an outside-service failure", async () => {
     answer(

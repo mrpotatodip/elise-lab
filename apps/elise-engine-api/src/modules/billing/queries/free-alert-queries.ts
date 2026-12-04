@@ -1,10 +1,9 @@
 import { eq, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 import type { SubscriptionStatusValue } from "@repo/contracts/elise";
-import { platformFreeSettings, scans, tenantSubscriptions } from "@repo/db-elise/schema";
+import { finishedScanSql, platformFreeSettings, scans, tenantSubscriptions } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-import { finishedScanSql } from "./finished-scan-sql";
 
 export const freeAlertSentAtEffect = (db: AppDbType): Effect.Effect<Date | null, DbError> =>
   Effect.tryPromise({

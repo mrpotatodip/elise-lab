@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openTestDb, scanValues, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { addBranchesEffect, findBranchEffect, normalizeBranchName, resolveScanBranchEffect } from "#/modules/branches";
 import { addRepoEffect } from "#/modules/repos/queries";
+import { repoPlacesOf } from "#/modules/scan-ledger";
 
 let test: TestDb;
 let tenantId: string;
@@ -288,21 +289,22 @@ describe("addBranchesEffect", () => {
   });
 });
 
+const addRepo = (db: TestDb["pool"], tenant: string, url: string, branches: string[]) =>
+  addRepoEffect(db, tenant, url, branches, undefined, repoPlacesOf(false));
+
 describe("addRepoEffect", () => {
   const URL = "https://github.com/octocat/Hello-World";
 
   it("adds a repo with its branches, and the same repo in another spelling is the repo already there", async () => {
-    const id = await run(addRepoEffect(test.pool, tenantId, URL, ["main", "release"]));
-    const again = await run(
-      addRepoEffect(test.pool, tenantId, "https://github.com/OCTOCAT/hello-world.git/", ["develop"]),
-    );
+    const id = await run(addRepo(test.pool, tenantId, URL, ["main", "release"]));
+    const again = await run(addRepo(test.pool, tenantId, "https://github.com/OCTOCAT/hello-world.git/", ["develop"]));
 
     expect(again).toBe(id);
     expect(await namesOf(id)).toEqual(["develop", "main", "release"]);
   });
 
   it("adds a repo with no branches", async () => {
-    const id = await run(addRepoEffect(test.pool, tenantId, "https://github.com/octocat/Spoon-Knife", []));
+    const id = await run(addRepo(test.pool, tenantId, "https://github.com/octocat/Spoon-Knife", []));
 
     expect(await namesOf(id)).toEqual([]);
     expect((await test.raw.select().from(scanRepos).where(eq(scanRepos.id, id)))[0].defaultBranch).toBeNull();
@@ -312,7 +314,7 @@ describe("addRepoEffect", () => {
     const before = (await test.raw.select().from(scanRepos).where(eq(scanRepos.tenantId, tenantId))).length;
 
     const error = await fail(
-      addRepoEffect(test.pool, tenantId, "https://github.com/octocat/refused", filler(REPO_BRANCH_LIMIT + 1)),
+      addRepo(test.pool, tenantId, "https://github.com/octocat/refused", filler(REPO_BRANCH_LIMIT + 1)),
     );
 
     expect(error).toMatchObject({ _tag: "Conflict" });
@@ -329,8 +331,8 @@ describe("addRepoEffect", () => {
       })),
     );
 
-    const refused = await fail(addRepoEffect(test.pool, full, "https://github.com/octo/one-too-many", []));
-    const existing = await run(addRepoEffect(test.pool, full, "https://github.com/octo/full-0", ["main"]));
+    const refused = await fail(addRepo(test.pool, full, "https://github.com/octo/one-too-many", []));
+    const existing = await run(addRepo(test.pool, full, "https://github.com/octo/full-0", ["main"]));
 
     expect(refused).toMatchObject({ _tag: "Conflict" });
     expect(await namesOf(existing)).toEqual(["main"]);

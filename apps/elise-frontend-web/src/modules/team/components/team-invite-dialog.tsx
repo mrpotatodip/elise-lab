@@ -18,9 +18,8 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { freeLimitOf } from "#/lib/engine-failure";
-import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitNotice } from "#/modules/plan";
 import { createTeamInvite } from "../api";
 import { teamKeys, teamRolesQuery } from "../hooks";
@@ -43,11 +42,8 @@ export function TeamInviteDialog() {
       setSent({ email: input.email.trim(), link: inviteLink(created.token) });
       await queryClient.invalidateQueries({ queryKey: teamKeys.members() });
     },
-    onError: (error) => {
-      if (freeLimitOf(error) === null) toast.error(writeProblem("We couldn't create the invite.", error));
-    },
+    onError: (error) => toastWriteProblem("We couldn't create the invite.", error),
   });
-  const limit = freeLimitOf(invite.error);
 
   const form = useForm({
     defaultValues: { email: "", role: "" },
@@ -163,7 +159,7 @@ export function TeamInviteDialog() {
                   </div>
                 )}
               </form.Field>
-              {limit !== null && <PlanLimitNotice sentence={limit} />}
+              <PlanLimitNotice error={invite.error} />
             </DialogBody>
             <DialogFooter>
               <form.Subscribe selector={(state) => state.values}>

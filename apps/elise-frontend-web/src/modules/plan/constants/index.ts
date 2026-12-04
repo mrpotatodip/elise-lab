@@ -34,8 +34,8 @@ export const PLAN_YEARLY_BACK_LINE =
 // "solo"; people read it as Starter.
 // -----
 export const PLAN_UPGRADE_KEY = "solo";
-export const PLAN_UPGRADE_LABEL = "Upgrade to Starter, $6 a month";
-export const PLAN_ASK_UPGRADE_LINE = "Ask an account admin to upgrade to Starter.";
+export const PLAN_ASK_UPGRADE_LINE = "Ask an account admin to upgrade the plan.";
+export const PLAN_PAGE_LABEL = "See plans";
 
 export const PLAN_POINTS = [
   "A flat price, with no Elise charge per scan.",

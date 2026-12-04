@@ -42,7 +42,6 @@ export function UploadScanPicker({ startRepoId, onPick }: SourceArchivePickerPro
     },
     onError: (error) => setNameProblem(freeLimitOf(error) === null ? error.message : null),
   });
-  const limit = freeLimitOf(create.error);
 
   const submitName = () => {
     const parsed = CreateUploadAppInputSchema.safeParse({ name });
@@ -124,7 +123,7 @@ export function UploadScanPicker({ startRepoId, onPick }: SourceArchivePickerPro
           ) : (
             <FieldError id="upload-app-name" message={nameProblem} />
           )}
-          {limit !== null && <PlanLimitNotice sentence={limit} />}
+          <PlanLimitNotice error={create.error} />
         </div>
       ) : (
         current !== undefined && (

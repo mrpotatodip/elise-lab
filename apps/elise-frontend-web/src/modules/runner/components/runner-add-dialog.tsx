@@ -17,9 +17,8 @@ import {
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { freeLimitOf } from "#/lib/engine-failure";
-import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitNotice } from "#/modules/plan";
 import { CopyCommand } from "#/modules/shared";
 import { createRunner } from "../api";
@@ -42,11 +41,8 @@ export function RunnerAddDialog() {
       setCreated(runner);
       await queryClient.invalidateQueries({ queryKey: runnerKeys.list() });
     },
-    onError: (error) => {
-      if (freeLimitOf(error) === null) toast.error(writeProblem("We couldn't make the code.", error));
-    },
+    onError: (error) => toastWriteProblem("We couldn't make the code.", error),
   });
-  const limit = freeLimitOf(add.error);
 
   const form = useForm({
     defaultValues: { name: "" },
@@ -153,7 +149,7 @@ export function RunnerAddDialog() {
                   </div>
                 )}
               </form.Field>
-              {limit !== null && <PlanLimitNotice sentence={limit} />}
+              <PlanLimitNotice error={add.error} />
             </DialogBody>
             <DialogFooter>
               <form.Subscribe selector={(state) => state.values.name}>

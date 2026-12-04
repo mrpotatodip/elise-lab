@@ -29,9 +29,8 @@ export function ScanResumeButton({
 
   if (state.kind === "hidden") return null;
   const reasonId = `resume-note-${scan.scanId}`;
-  const limit = freeLimitOf(resume.error);
-  const note =
-    state.kind === "disabled" ? state.reason : resume.isError && limit === null ? resume.error.message : null;
+  const refused = resume.isError && freeLimitOf(resume.error) === null;
+  const note = state.kind === "disabled" ? state.reason : refused ? resume.error.message : null;
 
   return (
     <div className="grid justify-items-end gap-1">
@@ -53,11 +52,7 @@ export function ScanResumeButton({
           {note}
         </p>
       )}
-      {limit !== null && (
-        <div className="max-w-xs">
-          <PlanLimitNotice sentence={limit} />
-        </div>
-      )}
+      <PlanLimitNotice error={resume.error} className="max-w-xs" />
     </div>
   );
 }

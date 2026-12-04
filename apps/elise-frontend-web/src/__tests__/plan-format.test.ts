@@ -18,9 +18,32 @@ import {
   planSwitchOffers,
   planSwitchPending,
   planTrialView,
+  planUpgradeLabel,
+  planUpgradeOffer,
 } from "#/modules/plan/utils/plan-format";
 
 const free = (scansLeft: number) => ({ scanLimit: 3, scansLeft, resetsAt: "2027-01-01T00:00:00.000Z" });
+
+const OFFERS = [
+  { key: "runner", label: "Business", monthlyPriceUsd: 35, includedCreditUsd: 0, maxMembers: 20 },
+  { key: "solo", label: "Starter", monthlyPriceUsd: 6, includedCreditUsd: 0, maxMembers: 3 },
+];
+
+describe("planUpgradeOffer", () => {
+  it.each([
+    { members: 1, pendingInvites: 0, label: "Upgrade to Starter, $6 a month" },
+    { members: 2, pendingInvites: 1, label: "Upgrade to Starter, $6 a month" },
+    { members: 3, pendingInvites: 1, label: "Upgrade to Business, $35 a month" },
+  ])("offers a plan that holds $members people and $pendingInvites invites", ({ label, ...seats }) => {
+    const found = planUpgradeOffer(OFFERS, seats);
+
+    expect(found && planUpgradeLabel(found)).toBe(label);
+  });
+
+  it("offers none when no plan on sale holds everyone", () => {
+    expect(planUpgradeOffer(OFFERS, { members: 21, pendingInvites: 0 })).toBeNull();
+  });
+});
 
 describe("planFreeView", () => {
   it.each([

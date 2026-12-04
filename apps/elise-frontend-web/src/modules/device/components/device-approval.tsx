@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { freeLimitOf } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitAlert } from "#/modules/plan";
 import { ShellPublicBrand, ShellPublicThemeSwitch } from "#/modules/shell";
 import { approveDeviceLogin, denyDeviceLogin } from "../api";
@@ -247,7 +248,7 @@ export function DeviceApproval({ code }: { code: string }) {
         cliScope: result.cliScope,
       }),
     onError: async (error) => {
-      if (freeLimitOf(error) === null) toast.error(writeProblem("We couldn't approve this login.", error));
+      toastWriteProblem("We couldn't approve this login.", error);
       await queryClient.invalidateQueries({ queryKey: deviceKeys.login(code) });
     },
   });

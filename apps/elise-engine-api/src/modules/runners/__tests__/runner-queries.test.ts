@@ -146,7 +146,11 @@ describe("removing a Runner", () => {
     const first = await run(removeRunnerEffect(test.http, tenantId, runnerId, LATER));
     const second = await run(removeRunnerEffect(test.http, tenantId, runnerId, LATER));
 
-    expect({ wrongAccount, first, second }).toEqual({ wrongAccount: false, first: true, second: false });
+    expect({ wrongAccount, first, second }).toEqual({
+      wrongAccount: null,
+      first: { tokenHash: "token-remove" },
+      second: null,
+    });
     expect(await run(findRunnerByTokenEffect(test.http, "token-remove"))).toBeNull();
   });
 

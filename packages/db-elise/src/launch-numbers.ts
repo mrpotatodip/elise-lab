@@ -1,6 +1,6 @@
 import { and, count, countDistinct, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { authUser, partyRoles, scans, tenants, tenantSubscriptions } from "./schema";
+import { authUser, finishedScanSql, partyRoles, scans, tenants, tenantSubscriptions } from "./schema";
 
 export type LaunchNumbersDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
@@ -53,7 +53,7 @@ async function countLaunchNumbers(db: LaunchNumbersDb, own: string[]) {
   const scanned = await db
     .select({ weeks: countDistinct(week) })
     .from(scans)
-    .where(and(eq(scans.status, "succeeded"), eq(scans.isDemo, false), notInArray(scans.tenantId, mine.accounts)))
+    .where(and(finishedScanSql(), notInArray(scans.tenantId, mine.accounts)))
     .groupBy(scans.tenantId);
   const [paying] = await db
     .select({ n: count() })

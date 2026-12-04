@@ -19,9 +19,9 @@ export const tenantRouteApp = (openDb: () => TestDb, overrides: Partial<AppDeps>
     testDeps({
       ...tenantScanDeps,
       runnerDb: () => openDb().http,
-      ...overrides,
       withTenant: (_c, accountId, run) => asTenant(openDb(), accountId, run),
       withOwner: (_c, run) => run(openDb().pool),
+      ...overrides,
     }),
   ).app;
 

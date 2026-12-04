@@ -6,14 +6,17 @@ import { markRunnerSeenSvc } from "#/modules/runners/handlers";
 import { bearerTokenOf, hashRunnerToken } from "#/modules/runners/utils";
 import type { AppEnv } from "#/types/variables";
 
-const runnerTokenOf = (c: Context<AppEnv>) => {
+export const runnerTokenOf = (c: Context<AppEnv>) => {
   const token = bearerTokenOf(c.req.header("authorization"));
   if (!token) throw new UnauthorizedError();
   return token;
 };
 
+export const runnerMailboxesOf = (c: Context<AppEnv>) => (tokenHash: string) =>
+  c.get("deps").runnerMailbox(c.env, tokenHash);
+
 export const runnerMailboxFor = async (c: Context<AppEnv>) =>
-  c.get("deps").runnerMailbox(c.env, await hashRunnerToken(runnerTokenOf(c)));
+  runnerMailboxesOf(c)(await hashRunnerToken(runnerTokenOf(c)));
 
 export const runnerOf = async (c: Context<AppEnv>): Promise<RunnerIdentity> => {
   const identity = await c.get("deps").runnerIdentity(c, runnerTokenOf(c));

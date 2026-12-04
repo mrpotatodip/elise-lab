@@ -9,18 +9,16 @@ import {
   type Runners,
 } from "@repo/contracts/elise";
 import type { AppDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
-import {
-  Forbidden,
-  NotFound,
-  toExternalError,
-  type Conflict,
-  type DbError,
-  type ExternalError,
-} from "#/lib/effect-query";
+import { Conflict, Forbidden, NotFound, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import type { FreeSwitch } from "#/modules/billing";
 import { errorChainForLog } from "#/lib/redact-log";
 import type { TenantEffect } from "#/lib/tenant-effect";
-import { RUNNER_NOT_FOUND, RUNNER_PAIRING_INVALID } from "#/modules/runners/constants";
+import {
+  RUNNER_NOT_FOUND,
+  RUNNER_NOTE_TRIES,
+  RUNNER_PAIRING_INVALID,
+  RUNNER_REMOVE_HALF_DONE,
+} from "#/modules/runners/constants";
 import {
   claimPairingEffect,
   createRunnerEffect,
@@ -72,6 +70,24 @@ export const enrollRunnerSvc = (
 const closeMailbox = (mailbox: RunnerMailbox) =>
   Effect.tryPromise({ try: () => mailbox.close(), catch: toExternalError });
 
+const reopenMailbox = (mailbox: RunnerMailbox) =>
+  Effect.tryPromise({ try: () => mailbox.reopen(), catch: toExternalError }).pipe(
+    Effect.retry({ times: RUNNER_NOTE_TRIES - 1 }),
+    Effect.catchTag("ExternalError", (error) =>
+      Effect.sync(() => console.error("Runner mailbox not reopened", errorChainForLog(error))).pipe(
+        Effect.andThen(new Conflict({ message: RUNNER_REMOVE_HALF_DONE })),
+      ),
+    ),
+  );
+
+const closeLateMailbox = (mailbox: RunnerMailbox) =>
+  closeMailbox(mailbox).pipe(
+    Effect.retry({ times: RUNNER_NOTE_TRIES - 1 }),
+    Effect.catchTag("ExternalError", (error) =>
+      Effect.sync(() => console.error("Mailbox of a removed Runner not closed", errorChainForLog(error))),
+    ),
+  );
+
 export const markRunnerSeenSvc = (mailbox: RunnerMailbox, nowMs: number): Effect.Effect<void> =>
   Effect.tryPromise({ try: () => mailbox.seen(nowMs), catch: toExternalError }).pipe(
     Effect.catchTag("ExternalError", (error) =>
@@ -105,13 +121,18 @@ export const removeRunnerSvc = (
   mailboxOf: RunnerMailboxOf,
   accountId: string,
   runnerId: string,
-): Effect.Effect<{ removed: true }, NotFound | DbError | ExternalError> =>
+): Effect.Effect<{ removed: true }, NotFound | Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
     const found = yield* tenant((db) => findRunnerTokenHashEffect(db, accountId, runnerId));
     if (found === null) return yield* new NotFound({ message: RUNNER_NOT_FOUND });
-    if (found.tokenHash !== null) yield* closeMailbox(mailboxOf(found.tokenHash));
-    const removed = yield* tenant((db) => removeRunnerEffect(db, accountId, runnerId, new Date()));
-    if (!removed) return yield* new NotFound({ message: RUNNER_NOT_FOUND });
+    const closed = found.tokenHash === null ? null : mailboxOf(found.tokenHash);
+    if (closed !== null) yield* closeMailbox(closed);
+    const removed = yield* tenant((db) => removeRunnerEffect(db, accountId, runnerId, new Date())).pipe(
+      Effect.tapError(() => (closed === null ? Effect.void : reopenMailbox(closed))),
+    );
+    if (removed === null) return yield* new NotFound({ message: RUNNER_NOT_FOUND });
+    if (removed.tokenHash !== null && removed.tokenHash !== found.tokenHash)
+      yield* closeLateMailbox(mailboxOf(removed.tokenHash));
     return { removed: true as const };
   });
 
@@ -119,12 +140,15 @@ export const disconnectRunnerSvc = (
   db: DbConnectType,
   mailboxOf: RunnerMailboxOf,
   token: string,
-): Effect.Effect<boolean, DbError | ExternalError> =>
+): Effect.Effect<boolean, Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
     const tokenHash = yield* Effect.promise(() => hashRunnerToken(token));
     if ((yield* findRunnerByTokenEffect(db, tokenHash)) === null) return false;
-    yield* closeMailbox(mailboxOf(tokenHash));
-    return yield* revokeRunnerByTokenEffect(db, tokenHash, new Date());
+    const mailbox = mailboxOf(tokenHash);
+    yield* closeMailbox(mailbox);
+    return yield* revokeRunnerByTokenEffect(db, tokenHash, new Date()).pipe(
+      Effect.tapError(() => reopenMailbox(mailbox)),
+    );
   });
 
 export const runnerIdentitySvc = (db: DbConnectType, token: string): Effect.Effect<RunnerIdentity | null, DbError> =>

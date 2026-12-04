@@ -15,21 +15,20 @@ import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { freeKeepEffect, freeUseEffect, lockFreePlacesEffect } from "#/modules/billing/queries";
+import { freeKeepEffect, freeUseEffect, lockFreePlacesEffect } from "#/modules/billing";
+import { findRunnerTokenHashEffect } from "#/modules/runners/queries";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
-  listedRepoCount,
   repoIdentityOf,
-  repoPlacesOf,
-  restoreRemovedRepo,
   sameRepoIdentity,
   scanRowToStatus,
   summaryOf,
 } from "#/modules/scan-ledger/utils";
+import { requireRepoPlace, restoreRemovedRepo } from "./repo-place-queries";
 import { resumeSourceEffect } from "./resume-queries";
 import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
@@ -373,7 +372,7 @@ const scanWrites = (
             .select({ id: scanRepos.id })
             .from(scanRepos)
             .where(sameRepoIdentity(accountId, identity));
-          if (!existing && (await listedRepoCount(db, accountId)) >= places.limit) throw new Conflict(places.refusal);
+          if (!existing) await requireRepoPlace(db, accountId, places);
         }
         await db
           .insert(scanRepos)
@@ -389,7 +388,7 @@ const scanWrites = (
       catch: (cause) => (cause instanceof Conflict ? cause : toDbError(cause)),
     }),
 
-  restoreRepo: (accountId, repoId, userId, places = repoPlacesOf(false)) =>
+  restoreRepo: (accountId, repoId, userId, places) =>
     Effect.tryPromise({
       try: async () => {
         const [row] = await db
@@ -507,6 +506,8 @@ const scanWrites = (
   freeKeep: (accountId) => freeKeepEffect(db, accountId),
   stop: (accountId, scanId, now) => stopScanEffect(db, accountId, scanId, now),
   stoppedUsage: (accountId, scanId, usage) => stoppedUsageEffect(db, accountId, scanId, usage),
+  runnerTokenHash: (accountId, runnerId) =>
+    findRunnerTokenHashEffect(db, accountId, runnerId).pipe(Effect.map((found) => found?.tokenHash ?? null)),
   resumeSource: (accountId, scanId) =>
     Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
       resumeSourceEffect(db, accountId, scanId, unsealer),

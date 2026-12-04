@@ -30,6 +30,7 @@ import type {
 import { budgetCapOf, budgetRefusalHintOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
 import {
   BILLING_FREE_ADMIN_ONLY_MESSAGE,
+  effectivePlanOf,
   freeBlockOf,
   freePickRefusalOf,
   isOnFree,
@@ -95,8 +96,7 @@ export const queueScanSvc = (
     if (!provider.capabilities.cloudScans && input.runner_id === undefined)
       return yield* new Invalid({ message: SCANS_RUNNER_ONLY_MESSAGE });
 
-    const onFree = isOnFree(env, spend.plan);
-    const plan = onFree ? null : spend.plan;
+    const { onFree, plan } = effectivePlanOf(env, spend.plan);
     const ownKeyScan = input.runner_id !== undefined || (plan ? plan.keySource === "account" : spend.ownKey);
     const profile = input.profile ?? "quick";
     const cap = budgetCapOf(env, { profile, onRunner: input.runner_id !== undefined });
@@ -187,9 +187,9 @@ export const queueScanSvc = (
       }
     }
 
-    const places = onFree ? repoPlacesOf(true) : undefined;
-    if (places) yield* repo.lockFreePlaces(accountId);
-    const record = yield* repo.ensureRepo(accountId, input.repo, input.provider, places);
+    const places = repoPlacesOf(onFree);
+    if (onFree) yield* repo.lockFreePlaces(accountId);
+    const record = yield* repo.ensureRepo(accountId, input.repo, input.provider, onFree ? places : undefined);
     yield* refusePickEffect(keep.repoId, record.id);
     const ref = input.ref === undefined ? undefined : (normalizeBranchName(input.ref) ?? undefined);
     const params: ScanParams = {

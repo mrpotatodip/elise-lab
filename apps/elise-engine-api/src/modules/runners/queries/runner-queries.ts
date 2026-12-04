@@ -146,7 +146,7 @@ export const removeRunnerEffect = (
   tenantId: string,
   runnerId: string,
   now: Date,
-): Effect.Effect<boolean, DbError> =>
+): Effect.Effect<{ tokenHash: string | null } | null, DbError> =>
   Effect.tryPromise({
     try: async () => {
       const revoked = db.$with("revoked").as(
@@ -156,7 +156,7 @@ export const removeRunnerEffect = (
           .where(
             and(eq(tenantRunners.id, runnerId), eq(tenantRunners.tenantId, tenantId), isNull(tenantRunners.revokedAt)),
           )
-          .returning({ id: tenantRunners.id }),
+          .returning({ id: tenantRunners.id, tokenHash: tenantRunners.tokenHash }),
       );
       const cancelled = db.$with("cancelled").as(
         db
@@ -191,8 +191,11 @@ export const removeRunnerEffect = (
           .where(inArray(scanFindings.scanId, db.select({ id: stopped.id }).from(stopped)))
           .returning({ id: scanFindings.id }),
       );
-      const rows = await db.with(revoked, cancelled, stopped, cleared).select({ id: revoked.id }).from(revoked);
-      return rows.length > 0;
+      const [row] = await db
+        .with(revoked, cancelled, stopped, cleared)
+        .select({ tokenHash: revoked.tokenHash })
+        .from(revoked);
+      return row ?? null;
     },
     catch: toDbError,
   });

@@ -17,11 +17,11 @@ import { triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
   displayRepoUrlOf,
-  listedRepoCount,
   repoIdentityOf,
-  repoPlacesOf,
+  requireRepoPlace,
   restoreRemovedRepo,
   sameRepoIdentity,
+  type RepoPlaces,
 } from "#/modules/scan-ledger";
 import { sourceProviderOf, type SourceProviderId } from "#/providers/registry";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
@@ -361,7 +361,7 @@ export const restoreRepoEffect = (
   tenantId: string,
   repoId: string,
   userId: string,
-  places = repoPlacesOf(false),
+  places: RepoPlaces,
 ): Effect.Effect<void, NotFound | Conflict | DbError> =>
   Effect.gen(function* () {
     const [row] = yield* Effect.tryPromise({
@@ -617,8 +617,8 @@ export const addRepoEffect = (
   tenantId: string,
   url: string,
   branches: string[],
-  provider?: SourceProviderId,
-  places = repoPlacesOf(false),
+  provider: SourceProviderId | undefined,
+  places: RepoPlaces,
 ): Effect.Effect<string, Conflict | NotFound | DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -632,7 +632,7 @@ export const addRepoEffect = (
         if (existing?.removedAt && !(await restoreRemovedRepo(tx, tenantId, eq(scanRepos.id, existing.id), places)))
           throw new Conflict(places.refusal);
         if (!repoId) {
-          if ((await listedRepoCount(tx, tenantId)) >= places.limit) throw new Conflict(places.refusal);
+          await requireRepoPlace(tx, tenantId, places);
           const [created] = await tx
             .insert(scanRepos)
             .values({

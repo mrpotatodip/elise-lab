@@ -17,4 +17,5 @@ Agreed 2026-12-04; not built yet. Nobody pays yet, so finished Scans and word of
 - Nothing is deleted when a paid Subscription ends. An unpaid Account becomes Free only after Stripe ends its Subscription.
 - The Plan `solo` is relabelled Starter and holds 3 members at the same price. The older `starter` Plan gets another label.
 - An idle Runner must not wake the database, so a free Account with a Runner left on costs almost nothing.
+- Release order: engine and database, then dashboard, then site and terms, then the Runner. The marketing site is not deployed before Free works live: migrations 0125 to 0127 applied, engine and dashboard deployed, and `FREE_PLAN` on.
 - Free is announced only after Anthropic has answered whether the Runner may use a customer's subscription (#548), 3 strangers have finished a Scan without help, 8 of the last 10 real Scans succeeded and the new terms are reviewed.
