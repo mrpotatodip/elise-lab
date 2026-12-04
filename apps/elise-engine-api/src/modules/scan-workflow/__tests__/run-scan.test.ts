@@ -277,6 +277,36 @@ describe("runScan, the heartbeat", () => {
   });
 });
 
+describe("runScan, a Scan that waits for its Runner", () => {
+  it("neither polls nor sends a heartbeat while the job is queued, and does both once it is taken", async () => {
+    const { names, ledger, deps } = setup();
+    await queue(ledger, params());
+    const used: string[] = [];
+    let asked = 0;
+    const sandbox: SandboxPort = {
+      ...deps.sandbox,
+      launchAgent: async () => ({ mailbox: "runner-hash" }),
+      stillQueued: async () => ++asked <= 30,
+      pollAgent: async () => {
+        used.push("poll");
+        return { state: "succeeded" };
+      },
+    };
+    const watched = {
+      ...deps.ledger,
+      heartbeat: (accountId: string, scanId: string) => {
+        used.push("heartbeat");
+        return deps.ledger.heartbeat(accountId, scanId);
+      },
+    };
+
+    await runScan({ ...deps, sandbox, ledger: watched }, params(), fakeStep(names));
+
+    expect(names.filter((name) => name.startsWith("poll-"))).toHaveLength(31);
+    expect(used).toEqual(["heartbeat", "poll"]);
+  });
+});
+
 describe("runScan", () => {
   it("stops waiting for the agent after its own number of polls, and says how long that was", async () => {
     const { names, ledger, deps } = setup({ agent: "running", maxPolls: 6 });

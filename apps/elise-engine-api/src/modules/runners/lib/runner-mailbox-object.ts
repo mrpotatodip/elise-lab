@@ -21,8 +21,16 @@ export class RunnerMailboxObject extends DurableObject<Bindings> {
     return this.mailbox().lastSeenAt();
   }
 
-  putNote() {
-    return this.mailbox().putNote();
+  putNote(scanId: string) {
+    return this.mailbox().putNote(scanId);
+  }
+
+  isQueued(scanId: string) {
+    return this.mailbox().isQueued(scanId);
+  }
+
+  taken(scanId: string) {
+    return this.mailbox().taken(scanId);
   }
 
   waitingNote(sources: readonly string[]) {
@@ -43,7 +51,9 @@ export const durableRunnerMailbox = (env: Bindings, tokenHash: string): RunnerMa
   return {
     seen: (nowMs) => stub().seen(nowMs),
     lastSeenAt: () => stub().lastSeenAt(),
-    putNote: () => stub().putNote(),
+    putNote: (scanId) => stub().putNote(scanId),
+    isQueued: (scanId) => stub().isQueued(scanId),
+    taken: (scanId) => stub().taken(scanId),
     waitingNote: (sources) => stub().waitingNote(sources),
     noteRead: (note, sources) => stub().noteRead(note, sources),
     close: () => stub().close(),

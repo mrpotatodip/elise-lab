@@ -17,5 +17,6 @@ export const usageQuery = () =>
   queryOptions({
     queryKey: usageKeys.month(),
     queryFn: () => fetchUsage(),
-    refetchInterval: 30_000,
+    refetchInterval: (query) => ((query.state.data?.reservedUsd ?? 0) > 0 ? 30_000 : false),
+    refetchOnWindowFocus: "always",
   });

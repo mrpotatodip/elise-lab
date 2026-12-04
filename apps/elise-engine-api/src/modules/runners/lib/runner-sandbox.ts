@@ -11,7 +11,7 @@ import {
   RUNNER_JOB_NOT_TOLD,
   RUNNER_PROMPT_PLACE,
 } from "#/modules/runners/constants";
-import { tellRunnerOfJobSvc } from "#/modules/runners/handlers";
+import { jobQueuedSvc, tellRunnerOfJobSvc } from "#/modules/runners/handlers";
 import { cancelRunnerJobEffect, insertRunnerJobEffect, readRunnerJobEffect } from "#/modules/runners/queries";
 import type { RunnerMailboxOf } from "#/modules/runners/types";
 import { buildAgentPrompt } from "#/modules/scan-phases";
@@ -53,12 +53,18 @@ export const runnerSandbox = (
           resumesScanId: params.resumesScanId ?? null,
         }),
       );
-      await runEffect(
+      const mailbox = await runEffect(
         tellRunnerOfJobSvc(db, mailboxOf, params.accountId, runnerId, {
           scanId: params.scanId,
           untoldError: await sealer.text(RUNNER_JOB_NOT_TOLD),
         }),
       );
+      return mailbox === null ? undefined : { mailbox };
+    },
+
+    stillQueued: async (mailbox) => {
+      if (now().getTime() - Date.parse(params.createdAt) > RUNNER_JOB_QUEUE_TIMEOUT_MS) return false;
+      return runEffect(jobQueuedSvc(mailboxOf(mailbox), params.scanId));
     },
 
     launchPhase: async () => {

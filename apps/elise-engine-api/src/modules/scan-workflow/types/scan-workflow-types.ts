@@ -5,10 +5,12 @@ import type { ScanRepo } from "#/modules/scan-ledger";
 import type { Sealer } from "#/modules/sealed-data";
 import type { FullPhase } from "#/modules/scan-phases";
 import type { AgentState, OutboundAnthropicKey, ScanCheckout } from "#/modules/scan-sandbox";
+import type { RunnerWait } from "#/modules/scan-workflow/schemas";
 
 export type SandboxPort = {
   prepare: (repoUrl: string, ref?: string, anthropicKey?: OutboundAnthropicKey) => Promise<ScanCheckout>;
-  launchAgent: (options: ScanOptions) => Promise<void>;
+  launchAgent: (options: ScanOptions) => Promise<RunnerWait | void>;
+  stillQueued?: (mailbox: string) => Promise<boolean>;
   putHandoverFiles: (files: HandoverFile[]) => Promise<void>;
   launchPhase: (options: ScanOptions, phase: FullPhase) => Promise<void>;
   capReached: () => Promise<boolean>;

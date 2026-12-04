@@ -14,7 +14,7 @@ export const cliAccessQuery = () => queryOptions({ queryKey: runnerKeys.cliAcces
 // -----
 // While a pairing code is waiting, the list asks again every few
 // seconds, so the row turns to Connected as soon as the app pairs.
-// A screen that waits for `elise run` says so with pollWhile.
+// A screen the person opened to pick a Runner says so with pollWhile.
 // Otherwise it does not poll.
 // -----
 export const runnersQuery = (pollWhile: (runners: Runner[]) => boolean = () => false) =>
