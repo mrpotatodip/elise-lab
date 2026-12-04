@@ -31,7 +31,7 @@ import {
 import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db-connection";
 import { Conflict, DbError, Forbidden, Invalid, NotFound, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
-import { TRIAL_PLAN_KEY } from "#/lib/trial-plan";
+import { TRIAL_MAX_MEMBERS } from "#/lib/trial-plan";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { createPersonLogin } from "#/modules/person-logins";
 import {
@@ -74,11 +74,10 @@ const subscribedPlanOf = (tx: Pick<AppDbType, "select">, tenantId: string) =>
 
 const runningTrialPlanOf = (tx: Pick<AppDbType, "select">, tenantId: string, now: Date) =>
   tx
-    .select({ maxMembers: platformMasterPlans.maxMembers })
-    .from(platformMasterPlans)
-    .innerJoin(tenants, and(eq(tenants.id, tenantId), gt(tenants.trialEndsAt, now)))
-    .where(eq(platformMasterPlans.key, TRIAL_PLAN_KEY))
-    .then(([plan]) => plan);
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(and(eq(tenants.id, tenantId), gt(tenants.trialEndsAt, now)))
+    .then(([running]) => (running ? { maxMembers: TRIAL_MAX_MEMBERS } : undefined));
 
 const memberCountOf = (tx: Pick<AppDbType, "select">, tenantId: string) =>
   tx

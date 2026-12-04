@@ -55,13 +55,16 @@ export const planByKeyEffect = (db: AppDbType, key: string): Effect.Effect<PlanB
           label: platformMasterPlans.label,
           priceId: platformMasterPlans.stripePriceId,
           yearlyPriceId: platformMasterPlans.stripeYearlyPriceId,
+          lifetimePrice: platformMasterPlans.lifetimePriceUsd,
           lifetimePriceId: platformMasterPlans.stripeLifetimePriceId,
           enabled: platformMasterPlans.enabled,
           maxMembers: platformMasterPlans.maxMembers,
         })
         .from(platformMasterPlans)
         .where(eq(platformMasterPlans.key, key));
-      return found ?? null;
+      if (!found) return null;
+      const { lifetimePrice, ...plan } = found;
+      return { ...plan, lifetimePriceId: lifetimePrice === null ? null : plan.lifetimePriceId };
     },
     catch: toDbError,
   });
