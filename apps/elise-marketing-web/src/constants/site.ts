@@ -156,18 +156,18 @@ export const RUNNER = {
 } as const;
 
 // -----
-// The two plans the live plans table offers (Solo, $6 a month, 1 member;
-// Business, key `runner`, $35 a month, 20 members). Older plans stay in
-// the table but are not offered, so they are not printed. Business is
-// printed ahead of migration 0121 (spec #545) and Solo ahead of its row
-// being enabled (spec #453), and the free trial ahead of migration 0122
-// and its engine deploy. Do not deploy until all three are live.
+// Free (ADR 0030) and the two paid plans on offer: Starter (key `solo`,
+// 3 members) and Business (key `runner`, 20 members). Older plans stay in
+// the table but are not offered, so they are not printed. Free's limits
+// are the FREE_*_MAX constants in the contracts and BILLING_FREE_* in the
+// engine. Do not deploy until Free works live: migrations 0125 to 0127,
+// the engine and dashboard deployed, and the engine's FREE_PLAN on.
 // -----
-// The yearly prices below must match the engine's plan rows (platform_master_plans: monthly and
+// The prices below must match the engine's plan rows (platform_master_plans: monthly and
 // yearly price). The per-month figures and the "months free" badge are worked out from them.
 // -----
 const PLAN_USD = {
-  solo: { month: 6, year: 60 },
+  starter: { month: 6, year: 60 },
   runner: { month: 35, year: 350 },
 } as const;
 
@@ -179,35 +179,46 @@ const PLAN_USD = {
 // -----
 export const LIFETIME_ON_SALE: boolean = false;
 
-// -----
-// The one-time prices, and the hand-made Solo to Business upgrade (the
-// difference).
-// -----
-export const LIFETIME_USD = { solo: 149, business: 699, upgrade: 550 } as const;
+// The one-time price of Business, the only plan with a lifetime purchase.
+export const LIFETIME_USD = { business: 699 } as const;
 
 const usd = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
 const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
+const PAID_PLAN_POINTS = (members: number) => [
+  "Flat price. We add no charge per scan.",
+  "No monthly limit on scans, and up to 200 repositories.",
+  "Install a Runner on your computer or a server and pair it to your account. Scans run there, on your own AI subscription, which you pay for directly.",
+  "See Runners, scans, reports and findings for every repository and branch in one dashboard.",
+  `Up to ${members} members per account.`,
+];
+
 export const PRICING = {
-  note: `Two plans, one flat price each, ${LIFETIME_ON_SALE ? "billed monthly or yearly or bought once as lifetime," : "billed monthly or yearly"} by card through Stripe. Try Elise free for 7 days, no card needed. The trial is for one person and starts with your first scan, not when you sign up.`,
+  note: `Free costs nothing and does not expire. Starter and Business each have one flat price, billed monthly or yearly by card through Stripe.${LIFETIME_ON_SALE ? " Business can also be bought once, as lifetime." : ""} Every plan shows every finding, fix and report.`,
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",
   actionHint: "Create an account opens the sign-up page in Elise.",
   plans: [
     {
-      name: "Solo",
-      price: usd(PLAN_USD.solo.month),
-      yearlyPrice: usd(PLAN_USD.solo.year),
-      yearlyPerMonth: perMonth(PLAN_USD.solo.year),
+      name: "Free",
+      price: usd(0),
+      priceUnit: "no card needed",
       summary: "Every scan runs on your own AI subscription. For one person.",
       points: [
-        "Flat price. We add no charge per scan.",
-        "Install a Runner on your computer or a server and pair it to your account. Scans run there, on your own AI subscription, which you pay for directly.",
-        "See Runners, scans, reports and findings for every repository and branch in one dashboard.",
+        "3 successful scans a month, at any coverage level. A failed or stopped scan does not count.",
+        "1 repository, 1 Runner and 3 saved zip files of up to 50 MB each.",
         "1 member per account.",
       ],
+    },
+    {
+      name: "Starter",
+      price: usd(PLAN_USD.starter.month),
+      yearlyPrice: usd(PLAN_USD.starter.year),
+      yearlyPerMonth: perMonth(PLAN_USD.starter.year),
+      summary: "Every scan runs on your own AI subscription. For a team of up to 3.",
+      points: PAID_PLAN_POINTS(3),
     },
     {
       name: "Business",
@@ -215,25 +226,19 @@ export const PRICING = {
       yearlyPrice: usd(PLAN_USD.runner.year),
       yearlyPerMonth: perMonth(PLAN_USD.runner.year),
       summary: "Every scan runs on your own AI subscription. For a team of up to 20.",
-      points: [
-        "Flat price. We add no charge per scan.",
-        "Install a Runner on your computer or a server and pair it to your account. Scans run there, on your own AI subscription, which you pay for directly.",
-        "See Runners, scans, reports and findings for every repository and branch in one dashboard.",
-        "Up to 20 members per account.",
-      ],
+      points: PAID_PLAN_POINTS(20),
     },
   ],
 } as const;
 
 // -----
-// Under the two plan cards. Null while lifetime is not on sale. No count
+// Under the plan cards. Null while lifetime is not on sale. No count
 // of places left.
 // -----
 export const LIFETIME_OFFERS = LIFETIME_ON_SALE
   ? {
-      note: "Or pay once. Lifetime never renews, lasts as long as the product does and is limited to 100 accounts. You get your plan's normal dashboard features. AI usage, hosted scans and future paid add-ons are not included. You have 14 days to ask for a full refund.",
+      note: "Or pay once for Business. Lifetime never renews, lasts as long as the product does and is limited to 100 accounts. You get the plan's normal dashboard features. AI usage, hosted scans and future paid add-ons are not included. You have 14 days to ask for a full refund.",
       offers: [
-        { name: "Solo lifetime", price: usd(LIFETIME_USD.solo), summary: "1 member per account." },
         { name: "Business lifetime", price: usd(LIFETIME_USD.business), summary: "Up to 20 members per account." },
       ],
       link: "Read the lifetime terms.",
@@ -241,7 +246,7 @@ export const LIFETIME_OFFERS = LIFETIME_ON_SALE
   : null;
 
 const LIFETIME_COST = LIFETIME_ON_SALE
-  ? ` You can also pay once for lifetime: ${usd(LIFETIME_USD.solo)} for Solo or ${usd(LIFETIME_USD.business)} for Business, limited to 100 accounts.`
+  ? ` You can also pay ${usd(LIFETIME_USD.business)} once for Business lifetime, which is limited to 100 accounts.`
   : "";
 
 // Each line is stated on the dashboard's own screens (Runners, the Ready to ship? card, the
@@ -266,7 +271,7 @@ export const FACTS = [
   },
   {
     title: "What it costs",
-    text: `Solo is $6 a month for 1 member and Business is $35 a month for up to 20. Both have the same features, and yearly billing is available.${LIFETIME_COST} New accounts get 7 days free for one person, with no card. The days count from your first scan. Scans run on your own AI subscription through a Runner, so you pay that provider directly. We add no per-scan charge. Coverage sets how deep a scan goes: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.`,
+    text: `Free is $0 for one person, needs no card and does not expire. It covers 1 repository, 1 Runner and 3 successful scans a month, and the count starts again on the 1st, in UTC. A queued or running scan holds one of the 3. A failed or stopped scan does not count. You can start at most 10 scans a day. Starter is $6 a month for up to 3 members and Business is $35 a month for up to 20. Neither has a monthly scan limit, and both can be billed yearly.${LIFETIME_COST} Scans run on your own AI subscription through a Runner, so you pay that provider directly. We add no per-scan charge. Coverage sets how deep a scan goes: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.`,
     more: { href: "#pricing", label: "See the plans under Pricing." },
   },
 ] as const;
