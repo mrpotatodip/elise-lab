@@ -58,45 +58,34 @@ const base: History = {
 
 const heldIds = (count: number): string[] => IDS.slice(0, count);
 
-const arbitrary: fc.Arbitrary<History> = fc
-  .record({
-    now: fc.oneof(
-      fc.integer({ min: Date.UTC(2020, 0, 1), max: Date.UTC(2036, 0, 1) }),
-      fc.constantFrom(
-        Date.UTC(2026, 11, 31, 23, 59, 59, 999),
-        Date.UTC(2027, 0, 1),
-        Date.UTC(2028, 1, 29, 23, 59, 59, 999),
-        Date.UTC(2026, 6, 31, 23, 59, 59, 999),
-        Date.UTC(2026, 11, 4),
-      ),
+const arbitrary: fc.Arbitrary<History> = fc.record({
+  now: fc.oneof(
+    fc.integer({ min: Date.UTC(2020, 0, 1), max: Date.UTC(2036, 0, 1) }),
+    fc.constantFrom(
+      Date.UTC(2026, 11, 31, 23, 59, 59, 999),
+      Date.UTC(2027, 0, 1),
+      Date.UTC(2028, 1, 29, 23, 59, 59, 999),
+      Date.UTC(2026, 6, 31, 23, 59, 59, 999),
+      Date.UTC(2026, 11, 4),
     ),
-    kind: fc.constantFrom(...KINDS),
-    trialEndsIn: fc.oneof(fc.integer({ min: -2 * DAY, max: 2 * DAY }), fc.constantFrom(-1, 1)).filter((ms) => ms !== 0),
-    pastDueFor: fc
-      .oneof(fc.integer({ min: 0, max: 2 * GRACE }), fc.constantFrom(GRACE - 1, GRACE + 1))
-      .filter((ms) => ms !== GRACE),
-    enforced: fc.boolean(),
-    freeSwitch: fc.boolean(),
-    monthScans: fc.nat({ max: 5 }),
-    startsToday: fc.nat({ max: 12 }),
-    paused: fc.boolean(),
-    held: fc.record({
-      repos: fc.nat({ max: 3 }),
-      runners: fc.nat({ max: 3 }),
-      pickedRepo: fc.option(fc.constantFrom(...IDS), { nil: null }),
-      pickedRunner: fc.option(fc.constantFrom(...IDS), { nil: null }),
-    }),
-    wantedRepo: fc.constantFrom(...IDS),
-    wantedRunner: fc.constantFrom(...IDS),
-  })
-  .map(
-    (history): History =>
-      !history.freeSwitch && (history.kind === "canceled" || history.kind === "incomplete")
-        ? { ...history, enforced: true }
-        : history,
-    // SAFETY: fast-check hands back only histories this arbitrary or the fixed list produced
-    (value) => value as History,
-  );
+  ),
+  kind: fc.constantFrom(...KINDS),
+  trialEndsIn: fc.oneof(fc.integer({ min: -2 * DAY, max: 2 * DAY }), fc.constantFrom(-1, 0, 1)),
+  pastDueFor: fc.oneof(fc.integer({ min: 0, max: 2 * GRACE }), fc.constantFrom(GRACE - 1, GRACE, GRACE + 1)),
+  enforced: fc.boolean(),
+  freeSwitch: fc.boolean(),
+  monthScans: fc.nat({ max: 5 }),
+  startsToday: fc.nat({ max: 12 }),
+  paused: fc.boolean(),
+  held: fc.record({
+    repos: fc.nat({ max: 3 }),
+    runners: fc.nat({ max: 3 }),
+    pickedRepo: fc.option(fc.constantFrom(...IDS), { nil: null }),
+    pickedRunner: fc.option(fc.constantFrom(...IDS), { nil: null }),
+  }),
+  wantedRepo: fc.constantFrom(...IDS),
+  wantedRunner: fc.constantFrom(...IDS),
+});
 
 const planOf = (history: History): PlanState | null => {
   if (history.kind === "none") return null;
@@ -179,13 +168,13 @@ const answerOf = (history: History): Answer => {
   } else if (history.kind === "none") {
     if (history.enforced) codes.push("NO_ACTIVE_PLAN");
   } else if (history.kind === "trial") {
-    if (history.trialEndsIn < 0) codes.push("NO_ACTIVE_PLAN");
+    if (history.trialEndsIn <= 0) codes.push("NO_ACTIVE_PLAN");
   } else if (history.kind === "past_due") {
-    if (history.pastDueFor > GRACE) codes.push("PAYMENT_FAILED");
+    if (history.pastDueFor >= GRACE) codes.push("PAYMENT_FAILED");
   } else if (history.kind === "unpaid") {
     codes.push("PAYMENT_FAILED");
-  } else if (history.kind !== "active") {
-    codes.push("NO_ACTIVE_PLAN");
+  } else if (history.kind === "canceled" || history.kind === "incomplete") {
+    if (history.enforced) codes.push("NO_ACTIVE_PLAN");
   }
 
   return {
@@ -205,11 +194,11 @@ oracleProperty<History, Answer>({
   id: "scan-start-plan",
   law: {
     statement:
-      "With the Free switch on, an Account with no Subscription, a Trial, or a canceled or incomplete Subscription is on Free; past due and unpaid never are. On Free: a pause, 3 Scans used in the UTC month, or 10 starts used in the UTC day refuse the start, and an Account holding more than 1 Repo (or Runner) starts only on the picked one, with FREE_PICK_NEEDED when no held one is picked and FREE_NOT_PICKED for another. Off Free: no Plan is refused with NO_ACTIVE_PLAN when billing is enforced, an ended Trial with NO_ACTIVE_PLAN, an unpaid Plan with PAYMENT_FAILED, a past-due Plan with PAYMENT_FAILED once 7 days have passed since it went past due. Each refusal carries the code of a rule that applies.",
+      "With the Free switch on, an Account with no Subscription, a Trial, or a canceled or incomplete Subscription is on Free; past due and unpaid never are. On Free: a pause, 3 Scans used in the UTC month, or 10 starts used in the UTC day refuse the start, and an Account holding more than 1 Repo (or Runner) starts only on the picked one, with FREE_PICK_NEEDED when no held one is picked and FREE_NOT_PICKED for another. Off Free: no Plan, or a canceled or incomplete Subscription, is refused with NO_ACTIVE_PLAN when billing is enforced and allowed when it is not, a Trial that has ended (the exact instant of its end date counts as ended) with NO_ACTIVE_PLAN, an unpaid Plan with PAYMENT_FAILED, a past-due Plan with PAYMENT_FAILED once 7 days have passed since it went past due. Each refusal carries the code of a rule that applies.",
     authority:
       "docs/adr/0030-free-plan-replaces-the-trial.md; docs/adr/0025-plans-credit-holds-and-budgets.md: Who may start a Scan, The Trial; apps/elise-engine-api/GLOSSARY.md: Free, Trial, Plan",
     limits:
-      "Not the exact instant a Trial or the past-due grace ends, a past-due Plan with no past-due time, a canceled Subscription with billing not enforced, which code wins when several rules apply, the Scan counts a database query returns, or the order the start handler runs them in.",
+      "Not a past-due Plan with no past-due time, which code wins when several rules apply, the Scan counts a database query returns, or the order the start handler runs them in.",
   },
   owns: [
     "src/modules/billing/utils/billing-utils.ts#scanBlockOf",
@@ -231,12 +220,20 @@ oracleProperty<History, Answer>({
       { name: "no plan, not enforced", history: { ...base, kind: "none", enforced: false } },
       { name: "trial running", history: { ...base, kind: "trial", trialEndsIn: 1 } },
       { name: "trial ended a moment ago", history: { ...base, kind: "trial", trialEndsIn: -1 } },
+      { name: "trial ends this instant", history: { ...base, kind: "trial", trialEndsIn: 0 } },
+      {
+        name: "trial ends this instant, not enforced",
+        history: { ...base, kind: "trial", trialEndsIn: 0, enforced: false },
+      },
       { name: "ended trial, not enforced", history: { ...base, kind: "trial", trialEndsIn: -1, enforced: false } },
       { name: "past due inside the grace", history: { ...base, kind: "past_due", pastDueFor: GRACE - 1 } },
+      { name: "past due exactly at the grace", history: { ...base, kind: "past_due", pastDueFor: GRACE } },
       { name: "past due after the grace", history: { ...base, kind: "past_due", pastDueFor: GRACE + 1 } },
       { name: "unpaid", history: { ...base, kind: "unpaid", enforced: false } },
       { name: "canceled", history: { ...base, kind: "canceled" } },
+      { name: "canceled, not enforced", history: { ...base, kind: "canceled", enforced: false } },
       { name: "incomplete", history: { ...base, kind: "incomplete" } },
+      { name: "incomplete, not enforced", history: { ...base, kind: "incomplete", enforced: false } },
       { name: "free, no plan", history: { ...base, kind: "none", freeSwitch: true } },
       { name: "free, running trial", history: { ...base, kind: "trial", freeSwitch: true } },
       { name: "free, canceled", history: { ...base, kind: "canceled", freeSwitch: true } },
