@@ -50,6 +50,14 @@ export const tenants = pgTable(
     // had one. Written once and never cleared: one per Account.
     // -----
     trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+    // -----
+    // The Repo and Runner an admin picked to keep using on Free,
+    // while the Account holds more than Free does. No foreign key:
+    // neither row is ever deleted, and a removed one reads as a
+    // missing pick.
+    // -----
+    freeRepoId: uuid("free_repo_id"),
+    freeRunnerId: uuid("free_runner_id"),
     ...timestamps(),
   },
   (t) => ({

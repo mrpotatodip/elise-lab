@@ -26,7 +26,7 @@ Read the generated SQL before step 3. Fix these by hand in the `.sql` file; the 
 
 ## Pause new Free Accounts
 
-While the pause is on, an Account on Free that has never finished a Scan needs a paid plan for its first one. Sign-up stays open, and an Account that has finished a Scan stays on Free. The switch is one row, so it needs no deploy and works on the next request. These write to the live database: ask first, and `--dry` rolls back.
+While the pause is on, an Account on Free that has never finished a Scan needs a paid plan for its first one. Sign-up stays open, and an Account that has finished a Scan stays on Free. So does one whose Subscription has ended (status `canceled`): to remove a grant, set that status rather than delete the row, or the pause holds an Account that never finished a Scan. The switch is one row, so it needs no deploy and works on the next request. These write to the live database: ask first, and `--dry` rolls back.
 
 ```bash
 pnpm -s --filter @repo/db-elise db:exec "update platform_free_settings set paused = true"   # on

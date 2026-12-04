@@ -6,6 +6,7 @@ import {
   planBilledYearlySentence,
   planBillingAction,
   planConfirmingPayment,
+  planFreeStartView,
   planFreeView,
   planKeyLabel,
   planLifetimeViews,
@@ -42,6 +43,19 @@ describe("planFreeView", () => {
 
     expect(view.next).toBe(next);
     expect(view.sentence).toContain("New Free accounts are paused");
+  });
+});
+
+describe("planFreeStartView", () => {
+  it.each([
+    ["nothing to an admin with nothing over the limit", undefined, true, null],
+    ["a member that only an admin starts", undefined, false, true],
+    ["an admin to pick while a pick is missing", { repoId: "r1", runnerId: null }, true, true],
+    ["an admin that the pick is made", { repoId: "r1" }, true, false],
+  ] as const)("tells %s", (_name, keep, isAdmin, blocked) => {
+    const view = planFreeStartView({ ...free(2), keep }, isAdmin);
+
+    expect(view?.blocked ?? null).toBe(blocked);
   });
 });
 

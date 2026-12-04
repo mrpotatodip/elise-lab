@@ -25,6 +25,28 @@ export const ScanProfileCapSchema = z.object({
 });
 
 // -----
+// What an Account on Free keeps using when it holds more than Free
+// does. A key is there only while its kind is over the limit, and its
+// value is the picked ID, or null while the pick is missing: nobody
+// picked, or the picked Repo or Runner was removed.
+// -----
+export const FreeKeepSchema = z.object({
+  repoId: z.string().nullable().optional(),
+  runnerId: z.string().nullable().optional(),
+});
+
+// -----
+// PUT /usage/plan/keep: pick the listed Repo, the connected Runner,
+// or both. Needs FREE_ADMIN_POWER. A kind left out stays as it was.
+// -----
+export const FreePickBodySchema = z
+  .object({ repoId: z.uuid().optional(), runnerId: z.uuid().optional() })
+  .refine((body) => body.repoId !== undefined || body.runnerId !== undefined, "Pick a Repo or a Runner");
+
+export type FreeKeep = z.infer<typeof FreeKeepSchema>;
+export type FreePickBody = z.infer<typeof FreePickBodySchema>;
+
+// -----
 // The Scans of an Account on Free: how many a UTC month takes, how
 // many are left (a live Scan holds one) and when the count starts
 // again. paused is true, and else left out, while new Free Accounts
@@ -37,6 +59,7 @@ export const FreeScansSchema = z.object({
   scansLeft: z.number().int().min(0),
   resetsAt: z.string(),
   paused: z.boolean().optional(),
+  keep: FreeKeepSchema.optional(),
 });
 
 // -----

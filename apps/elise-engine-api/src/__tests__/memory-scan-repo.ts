@@ -145,6 +145,7 @@ export function memoryScanRepo() {
         [...rows.values()].filter((row) => row.accountId === accountId && isLive(row, nowMs)).map(withFiles),
       ),
     freeUse: () => Effect.succeed({ monthScans: 0, startsToday: 0, heldByPause: false }),
+    freeKeep: () => Effect.succeed({}),
     file: (accountId, scanId, name) =>
       Effect.sync(() => {
         const file = files.get(`${scanId}/${name}`);
@@ -216,6 +217,7 @@ export const brokenScanRepo: ScanRepo = {
   lockFreePlaces: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   activeSince: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   freeUse: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  freeKeep: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   file: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   stop: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   stoppedUsage: () => Effect.fail(new DbError({ cause: new Error("db down") })),

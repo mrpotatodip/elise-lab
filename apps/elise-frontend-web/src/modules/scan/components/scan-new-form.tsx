@@ -19,7 +19,15 @@ import { fieldAria, fieldMessage, fieldMessageAria } from "#/lib/form-field";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditKeys, creditQuery } from "#/modules/credit";
 import { freeLimitOf } from "#/lib/engine-failure";
-import { planKeys, PlanFreeNotice, PlanLimitNotice, PlanTrialNotice } from "#/modules/plan";
+import {
+  planFreeStartView,
+  planKeys,
+  PlanFreeNotice,
+  PlanFreeStart,
+  PlanLimitNotice,
+  PlanTrialNotice,
+  useIsFreeAdmin,
+} from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
 import { RUNNER_QUEUE_TIMEOUT_MINUTES, RunnerGitLoginHint, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
@@ -217,8 +225,12 @@ export function ScanNewForm({
   // running Runners would otherwise swap places between polls.
   // -----
   const { data: runners } = useQuery({ ...runnersQuery(() => true), retry: retryRead });
+  const { data: credit } = useQuery({ ...creditQuery(), retry: retryRead });
+  const keptRunnerId = credit?.free?.keep?.runnerId;
+  const isFreeAdmin = useIsFreeAdmin();
+  const freeStartBlocked = credit?.free !== undefined && planFreeStartView(credit.free, isFreeAdmin)?.blocked === true;
   const connectedRunners = (runners ?? [])
-    .filter((item) => item.state === "connected")
+    .filter((item) => item.state === "connected" && item.id === (keptRunnerId ?? item.id))
     .toSorted((a, b) => (b.lastSeenAt ?? b.pairedAt ?? "").localeCompare(a.lastSeenAt ?? a.pairedAt ?? ""));
   const now = useNow();
   const [heldRunnerId, setHeldRunnerId] = useState<string>();
@@ -237,7 +249,6 @@ export function ScanNewForm({
       : branchPick === SCAN_DEFAULT_BRANCH
         ? undefined
         : branchPick;
-  const { data: credit } = useQuery({ ...creditQuery(), retry: retryRead });
   const profileCapUsd = credit?.profiles?.find((item) => item.profile === values.profile)?.capUsd;
   const [limitText, setLimitText] = useState<string | null>(null);
   const spendLimit = scanSpendLimitOf(limitText);
@@ -315,6 +326,7 @@ export function ScanNewForm({
       <DialogBody className="grid content-start gap-6">
         <PlanTrialNotice />
         {credit?.free && <PlanFreeNotice free={credit.free} />}
+        {credit?.free && <PlanFreeStart free={credit.free} />}
         {selected === null ? (
           <div className="grid gap-4">
             <ScanNewProvider value={providerId} onChange={chooseProvider} />
@@ -609,6 +621,7 @@ export function ScanNewForm({
               noRunner ||
               credit?.free?.scansLeft === 0 ||
               credit?.free?.paused === true ||
+              freeStartBlocked ||
               spendLimit.problem !== null ||
               scope.problem !== null
             }

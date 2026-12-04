@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
+import { starterIsAdminOf } from "#/lib/starter-is-admin";
 import { tenantEffectOf } from "#/lib/tenant-effect";
 import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
@@ -18,7 +19,15 @@ app.post(
     const { "x-account-id": accountId } = c.req.valid("header");
     const { scanId } = c.req.valid("param");
     const data = await runEffect(
-      submitResumeSvc(c.env, tenantEffectOf(c, accountId), c.get("deps"), accountId, scanId, c.get("userId")),
+      submitResumeSvc(
+        c.env,
+        tenantEffectOf(c, accountId),
+        c.get("deps"),
+        accountId,
+        scanId,
+        c.get("userId"),
+        starterIsAdminOf(c, accountId),
+      ),
     );
     return c.json({ data, error: null }, 201);
   },
