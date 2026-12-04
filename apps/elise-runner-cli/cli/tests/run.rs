@@ -1,6 +1,7 @@
 mod support;
 
-use support::{alive, archive_job, job, job_at, zip_of, Engine, Runner, ARCHIVE_REMOVED, CODE};
+use std::time::Duration;
+use support::{alive, archive_job, job, job_at, until, zip_of, Engine, Runner, ARCHIVE_REMOVED, CODE, IDLE_WAIT_HEADER};
 
 fn paired(engine: &Engine) -> Runner {
     let runner = Runner::new(engine);
@@ -19,6 +20,43 @@ fn run_once_with_nothing_to_claim_exits_with_code_6() {
 
     assert_eq!(output.code, 6, "{}{}", output.stdout, output.stderr);
     assert!(engine.results().is_empty());
+}
+
+fn wait_between_idle_claims(engine: &Engine) -> Duration {
+    let mut runner = paired(engine);
+    runner.stub_tools(&["claude", "node"]);
+    let running = runner.start(&["run"]);
+    assert!(until(|| engine.claim_times().len() >= 2), "the Runner did not claim twice");
+    running.kill();
+    let times = engine.claim_times();
+    times[1] - times[0]
+}
+
+#[test]
+fn an_idle_runner_waits_the_time_the_engine_sends() {
+    let engine = Engine::start();
+    engine.send_idle_wait("8");
+
+    let waited = wait_between_idle_claims(&engine);
+
+    assert!(waited >= Duration::from_millis(7500) && waited < Duration::from_secs(12), "{waited:?}");
+}
+
+#[test]
+fn an_idle_runner_waits_5_seconds_when_an_older_engine_sends_no_time() {
+    let engine = Engine::start();
+
+    let waited = wait_between_idle_claims(&engine);
+
+    assert!(waited >= Duration::from_millis(4500) && waited < Duration::from_millis(7500), "{waited:?}");
+}
+
+#[test]
+fn the_idle_wait_header_is_the_contracts() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/src/elise/constants.ts");
+    let contract = std::fs::read_to_string(path).unwrap();
+
+    assert!(contract.contains(&format!("RUNNER_IDLE_WAIT_HEADER = \"{IDLE_WAIT_HEADER}\";")), "update IDLE_WAIT_HEADER");
 }
 
 const PLAIN: [&str; 4] = ["phase=recon cost=1.5", "phase=hunt cost=4", "phase=check cost=2.5", "phase=report cost=1"];

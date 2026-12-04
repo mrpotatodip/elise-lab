@@ -68,6 +68,15 @@ export const RUNNER_JOB_SOURCES_MAX = 10;
 export const RUNNER_JOB_SOURCE_NAME_MAX = 40;
 
 // -----
+// A claim that finds no job names, in this response header, how
+// many whole seconds the Runner waits before it asks again. The
+// body is unchanged, so an older Runner ignores it and keeps its
+// own 5 seconds, which a newer Runner also keeps when an older
+// engine sends none. The Runner holds the name in Rust.
+// -----
+export const RUNNER_IDLE_WAIT_HEADER = "x-elise-idle-wait-seconds";
+
+// -----
 // Hand-over files: what the engine gives the agent before a Scan
 // starts, as files in its output directory. At most this many, each
 // with a plain file name and a text no longer than the byte limit.

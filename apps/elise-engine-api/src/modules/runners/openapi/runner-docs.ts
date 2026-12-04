@@ -2,6 +2,7 @@ import { describeRoute } from "hono-openapi";
 import {
   CreatedRunnerSchema,
   EnrolledRunnerSchema,
+  RUNNER_IDLE_WAIT_HEADER,
   RunnerDisconnectedSchema,
   RunnerIdentitySchema,
   RunnerJobReportedSchema,
@@ -21,6 +22,7 @@ import {
   jsonResponse,
   routeText,
 } from "#/lib/openapi";
+import { RUNNER_IDLE_WAIT_SECONDS } from "#/modules/runners/constants";
 
 const RUNNER_ID = "5b3f0d7e-61a4-4c2f-9d58-2f7a1c9e4b10";
 
@@ -129,8 +131,7 @@ export const claimJobDoc = describeRoute({
   security: SERVICE_SECURITY,
   summary: "Claim the next Scan waiting for this Runner",
   description: routeText({
-    context:
-      "A paired Runner asks for work every few seconds. When a Scan was started on this Runner, the answer holds what to read (a git clone or an uploaded zip) and the prompt to give the agent. With nothing waiting, `data` is null. Asking also records that the Runner is alive. The optional body lists the job sources the Runner reads (`git`, `archive`); no body means `git` only.",
+    context: `A paired Runner asks for work every few seconds. When a Scan was started on this Runner, the answer holds what to read (a git clone or an uploaded zip) and the prompt to give the agent. With nothing waiting, \`data\` is null and the \`${RUNNER_IDLE_WAIT_HEADER}\` response header says how many seconds to wait before asking again (${RUNNER_IDLE_WAIT_SECONDS}); an older Runner ignores it and asks every 5 seconds. Asking also records that the Runner is alive. The optional body lists the job sources the Runner reads (\`git\`, \`archive\`); no body means \`git\` only.`,
     steps: [
       "The Worker reads the bearer token and finds the Runner. A removed or unknown one is 401.",
       "The Worker keeps the job sources the Runner listed, so an upload Scan can be refused before it is queued on a Runner that cannot read zips.",
