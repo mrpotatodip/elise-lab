@@ -133,10 +133,12 @@ export const claimJobDoc = describeRoute({
   description: routeText({
     context: `A paired Runner asks for work every few seconds. When a Scan was started on this Runner, the answer holds what to read (a git clone or an uploaded zip) and the prompt to give the agent. With nothing waiting, \`data\` is null and the \`${RUNNER_IDLE_WAIT_HEADER}\` response header says how many seconds to wait before asking again (${RUNNER_IDLE_WAIT_SECONDS}); an older Runner ignores it and asks every 5 seconds. Asking also records that the Runner is alive. The optional body lists the job sources the Runner reads (\`git\`, \`archive\`); no body means \`git\` only.`,
     steps: [
-      "The Worker reads the bearer token and finds the Runner. A removed or unknown one is 401.",
+      "The Worker asks the Runner's mailbox for a note. With none, and the same job sources as last time, the answer is null and the database is not used.",
+      "With a note the Worker reads the bearer token in the database and finds the Runner. A removed or unknown one is 401. A mailbox with no state, a closed one and one that cannot be read count as having a note.",
       "The Worker keeps the job sources the Runner listed, so an upload Scan can be refused before it is queued on a Runner that cannot read zips.",
       "In one UPDATE the Worker takes this Runner's oldest queued Scan it can read and marks it claimed, so a Scan is never claimed twice. A Runner that does not list `archive` never gets an upload Scan.",
       "An upload Scan whose zip was removed while it waited is failed with that reason, and the next one is taken.",
+      "With nothing to take, the note is marked read. A note that arrived during the claim stays.",
       "The Worker returns the repository, the source, the ref, the model options, the prompt and the earlier findings, or null.",
     ],
     example: [

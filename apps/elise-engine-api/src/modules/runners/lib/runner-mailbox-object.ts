@@ -21,16 +21,31 @@ export class RunnerMailboxObject extends DurableObject<Bindings> {
     return this.mailbox().lastSeenAt();
   }
 
+  putNote() {
+    return this.mailbox().putNote();
+  }
+
+  waitingNote(sources: readonly string[]) {
+    return this.mailbox().waitingNote(sources);
+  }
+
+  noteRead(note: number, sources: readonly string[]) {
+    return this.mailbox().noteRead(note, sources);
+  }
+
   close() {
     return this.mailbox().close();
   }
 }
 
 export const durableRunnerMailbox = (env: Bindings, tokenHash: string): RunnerMailbox => {
-  const stub = env.RUNNER_MAILBOX.getByName(tokenHash);
+  const stub = () => env.RUNNER_MAILBOX.getByName(tokenHash);
   return {
-    seen: (nowMs) => stub.seen(nowMs),
-    lastSeenAt: () => stub.lastSeenAt(),
-    close: () => stub.close(),
+    seen: (nowMs) => stub().seen(nowMs),
+    lastSeenAt: () => stub().lastSeenAt(),
+    putNote: () => stub().putNote(),
+    waitingNote: (sources) => stub().waitingNote(sources),
+    noteRead: (note, sources) => stub().noteRead(note, sources),
+    close: () => stub().close(),
   };
 };

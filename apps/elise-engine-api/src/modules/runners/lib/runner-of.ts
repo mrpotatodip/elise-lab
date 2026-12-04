@@ -6,13 +6,18 @@ import { markRunnerSeenSvc } from "#/modules/runners/handlers";
 import { bearerTokenOf, hashRunnerToken } from "#/modules/runners/utils";
 import type { AppEnv } from "#/types/variables";
 
-export const runnerOf = async (c: Context<AppEnv>): Promise<RunnerIdentity> => {
+const runnerTokenOf = (c: Context<AppEnv>) => {
   const token = bearerTokenOf(c.req.header("authorization"));
   if (!token) throw new UnauthorizedError();
-  const deps = c.get("deps");
-  const identity = await deps.runnerIdentity(c, token);
+  return token;
+};
+
+export const runnerMailboxFor = async (c: Context<AppEnv>) =>
+  c.get("deps").runnerMailbox(c.env, await hashRunnerToken(runnerTokenOf(c)));
+
+export const runnerOf = async (c: Context<AppEnv>): Promise<RunnerIdentity> => {
+  const identity = await c.get("deps").runnerIdentity(c, runnerTokenOf(c));
   if (!identity) throw new UnauthorizedError();
-  const mailbox = deps.runnerMailbox(c.env, await hashRunnerToken(token));
-  await runEffect(markRunnerSeenSvc(mailbox, Date.now()));
+  await runEffect(markRunnerSeenSvc(await runnerMailboxFor(c), Date.now()));
   return identity;
 };

@@ -1,6 +1,6 @@
 export const OWNER_CONNECTION_USES = {
   "lib/app-deps.ts": {
-    uses: 12,
+    uses: 14,
     reason:
       "The membership checks and the Two-factor gate read a person's Roles across Accounts before one is chosen; a Runner token names the Runner, and only the Runner row names its Account; a CLI access token names its row, and only the row names its Account and person; Stripe's webhook has no session, so only the event names its Account; a Lifetime checkout counts the places taken across Accounts, a number only",
   },
@@ -26,10 +26,6 @@ export const OWNER_CONNECTION_USES = {
       "The queue handler has no request and no Account: it records one invite's email status, filtered by the invite's ID",
   },
   "modules/me/api/get-me.ts": { uses: 2, reason: "Lists the Accounts a person belongs to, across Accounts" },
-  "modules/runners/api/claim-job.ts": {
-    uses: 2,
-    reason: "A Runner token names the Runner, and only the Runner row names its Account",
-  },
   "modules/runners/api/disconnect-runner.ts": {
     uses: 2,
     reason: "A Runner token names the Runner, and only the Runner row names its Account",

@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 import {
-  RUNNER_JOB_SOURCE_VALUES,
   type RunnerJob,
   type RunnerJobReported,
   type RunnerJobResultBody,
@@ -27,6 +26,7 @@ import {
   RUNNER_JOB_BAD_OPTIONS,
   RUNNER_JOB_NO_REPORT,
   RUNNER_JOB_NOT_FOUND,
+  RUNNER_JOB_NOT_TOLD,
   RUNNER_JOB_UNREADABLE,
   RUNNER_PROMPT_PLACE,
 } from "#/modules/runners/constants";
@@ -40,22 +40,31 @@ import {
   reportRunnerJobEffect,
 } from "#/modules/runners/queries";
 import { archiveKeyEffect, scanArchiveOfEffect } from "#/modules/archives/queries";
+import type { RunnerMailbox } from "#/modules/runners/types";
+import { claimSourcesOf } from "#/modules/runners/utils";
 import { sourceProviderOf } from "#/providers/registry";
+import { tellRunnerSvc } from "./mailbox-svc";
 
 const UPLOAD_BRANCH = sourceProviderOf("upload").fixedBranch;
 
 export const claimJobSvc = (
   db: DbConnectType,
+  mailbox: RunnerMailbox,
   runnerId: string,
   reported?: readonly string[],
   previousMaps?: PreviousMapStore,
   masterKey?: string,
 ): Effect.Effect<RunnerJob | null, DbError | ExternalError> =>
   Effect.gen(function* () {
-    const sources = RUNNER_JOB_SOURCE_VALUES.filter((source) => source === "git" || reported?.includes(source));
+    const sources = claimSourcesOf(reported);
     yield* recordRunnerSourcesEffect(db, runnerId, sources);
-    return yield* claimNextJob(db, runnerId, sources.includes("archive"), previousMaps, masterKey);
+    return yield* claimNextJob(db, mailbox, runnerId, sources.includes("archive"), previousMaps, masterKey);
   });
+
+const requeueJob = (db: DbConnectType, mailbox: RunnerMailbox, scanId: string): Effect.Effect<void, DbError> =>
+  releaseRunnerJobEffect(db, scanId).pipe(
+    Effect.andThen(tellRunnerSvc(db, mailbox, { scanId, untoldError: RUNNER_JOB_NOT_TOLD })),
+  );
 
 const failClaimed = (
   db: DbConnectType,
@@ -85,6 +94,7 @@ const failClaimed = (
 
 const claimNextJob = (
   db: DbConnectType,
+  mailbox: RunnerMailbox,
   runnerId: string,
   readsArchive: boolean,
   previousMaps?: PreviousMapStore,
@@ -95,23 +105,23 @@ const claimNextJob = (
     const claimed = yield* claimRunnerJobEffect(db, runnerId, now, readsArchive);
     if (claimed === null) return null;
     const sealer = yield* sealerEffect(db, masterKey, claimed.tenantId).pipe(
-      Effect.tapError(() => Effect.ignore(releaseRunnerJobEffect(db, claimed.scanId))),
+      Effect.tapError(() => Effect.ignore(requeueJob(db, mailbox, claimed.scanId))),
     );
     const unsealer = sealer.open;
     const row = yield* Effect.promise(() => openJobText(unsealer, claimed));
     if (row.prompt === CANNOT_READ || row.priorsJson === CANNOT_READ) {
       yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_JOB_UNREADABLE, now);
-      return yield* claimNextJob(db, runnerId, readsArchive, previousMaps, masterKey);
+      return yield* claimNextJob(db, mailbox, runnerId, readsArchive, previousMaps, masterKey);
     }
     const options = yield* Effect.try(() => ScanOptionsSchema.parse(JSON.parse(row.optionsJson))).pipe(Effect.option);
     if (options._tag === "None") {
       yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_JOB_BAD_OPTIONS, now);
-      return yield* claimNextJob(db, runnerId, readsArchive, previousMaps, masterKey);
+      return yield* claimNextJob(db, mailbox, runnerId, readsArchive, previousMaps, masterKey);
     }
     const archive = yield* scanArchiveOfEffect(db, row.scanId, unsealer);
     if (archive !== null && archive.id === null) {
       yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_JOB_ARCHIVE_REMOVED, now);
-      return yield* claimNextJob(db, runnerId, readsArchive, previousMaps, masterKey);
+      return yield* claimNextJob(db, mailbox, runnerId, readsArchive, previousMaps, masterKey);
     }
     const handoverFiles = [
       ...(yield* handoverFilesSvc(db, row.tenantId, row.repoUrl, row.ref ?? undefined, masterKey)),

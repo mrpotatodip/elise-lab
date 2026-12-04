@@ -30,6 +30,7 @@ export class FullScanWorkflow extends WorkflowEntrypoint<Bindings, ScanParams> {
               dbConnect(this.env.DATABASE_URL),
               event.payload,
               event.payload.runnerId,
+              (tokenHash) => realAppDeps.runnerMailbox(this.env, tokenHash),
               undefined,
               this.env.DATA_MASTER_KEY,
             )
