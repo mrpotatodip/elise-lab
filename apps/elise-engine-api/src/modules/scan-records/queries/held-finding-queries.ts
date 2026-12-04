@@ -56,6 +56,7 @@ export const heldFindingsEffect = (
               fingerprintHmac: scanFindings.fingerprintHmac,
               findingId: scanFindings.findingId,
               file: scanFindings.file,
+              evidenceFilesJson: scanFindings.evidenceFilesJson,
               decision: scanFindingTriage.status,
             })
             .from(scanFindings)

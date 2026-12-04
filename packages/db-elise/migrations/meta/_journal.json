@@ -897,6 +897,13 @@
       "when": 1796360393425,
       "tag": "0127_free_pick",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1796415093061,
+      "tag": "0128_clever_franklin_richards",
+      "breakpoints": true
     }
   ]
 }
