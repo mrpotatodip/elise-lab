@@ -1,0 +1,33 @@
+import { runnerMailboxOn } from "#/modules/runners/utils";
+import type { RunnerMailbox, RunnerMailboxRecord } from "#/modules/runners/types";
+import type { Bindings } from "#/types/variables";
+
+export function memoryRunnerMailboxes() {
+  const records = new Map<string, RunnerMailboxRecord>();
+  let down = false;
+
+  const reachable = () => (down ? Promise.reject(new Error("mailbox unreachable")) : Promise.resolve());
+
+  const mailbox = (_env: Bindings, tokenHash: string): RunnerMailbox =>
+    runnerMailboxOn({
+      read: async () => {
+        await reachable();
+        return records.get(tokenHash);
+      },
+      write: async (record) => {
+        await reachable();
+        records.set(tokenHash, record);
+      },
+    });
+
+  return {
+    mailbox,
+    isClosed: (tokenHash: string) => records.get(tokenHash)?.closed === true,
+    breakDown: () => {
+      down = true;
+    },
+    recover: () => {
+      down = false;
+    },
+  };
+}

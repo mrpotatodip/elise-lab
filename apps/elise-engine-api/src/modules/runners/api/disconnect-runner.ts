@@ -12,7 +12,8 @@ const app = new Hono<AppEnv>();
 app.delete("/me", disconnectRunnerDoc, async (c) => {
   const token = bearerTokenOf(c.req.header("authorization"));
   if (!token) throw new UnauthorizedError();
-  const revoked = await runEffect(disconnectRunnerSvc(dbConnect(c.env.DATABASE_URL), token));
+  const mailboxOf = (tokenHash: string) => c.get("deps").runnerMailbox(c.env, tokenHash);
+  const revoked = await runEffect(disconnectRunnerSvc(dbConnect(c.env.DATABASE_URL), mailboxOf, token));
   if (!revoked) throw new UnauthorizedError();
   return c.json({ data: { disconnected: true as const }, error: null });
 });
