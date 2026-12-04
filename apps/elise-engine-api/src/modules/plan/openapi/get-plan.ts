@@ -24,7 +24,7 @@ export const getPlanDoc = describeRoute({
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the plan read Power.",
       "The Worker reads the account's subscription and plan, the month's scans, and the people and waiting invites.",
-      "The Worker returns them. An account with no plan gets null for the plan, the status, the source and the period end. Its `trial` says whether the free 7-day trial is `active` or `used` and when it ends or ended; it is null before the first Scan and once the account has a subscription. An account on Free gets `free` instead of `trial`: the Scans a month takes, how many are left and when the count starts again.",
+      "The Worker returns them. An account with no plan gets null for the plan, the status, the source and the period end. Its `trial` says whether the free 7-day trial is `active` or `used` and when it ends or ended; it is null before the first Scan and once the account has a subscription. An account on Free gets `free` instead of `trial`: the Scans a month takes, how many are left and when the count starts again, with `paused: true` while new Free Accounts are paused and it has never finished a Scan.",
     ],
     example: [
       "Read the plan:",
