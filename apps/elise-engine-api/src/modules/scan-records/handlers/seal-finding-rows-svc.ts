@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { AppDbType } from "#/lib/db-connection";
 import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { findFingerprintsSeenBeforeEffect, heldFindingsEffect } from "#/modules/scan-records/queries";
-import type { NewFindingRow } from "#/modules/scan-records/types";
+import type { NewFindingRow, ReportedFindingRow } from "#/modules/scan-records/types";
 import { identifiedRowsOf, withOrigin } from "#/modules/scan-records/utils";
 import { sealFindingText, type Sealer } from "#/modules/sealed-data";
 
@@ -12,7 +12,7 @@ export const sealFindingRowsSvc = (
   tenantId: string,
   repoId: string,
   scanId: string,
-  rows: readonly NewFindingRow[],
+  rows: readonly ReportedFindingRow[],
 ): Effect.Effect<NewFindingRow[], DbError | ExternalError> =>
   Effect.gen(function* () {
     const held = yield* heldFindingsEffect(
