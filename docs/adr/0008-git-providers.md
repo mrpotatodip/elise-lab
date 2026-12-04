@@ -28,6 +28,7 @@ Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise
 - A Repo is identified by `(provider, host, path)`. The host is lowercased. Existing rows become `github` and `github.com`. The migration is additive.
 - The path is lowercased too, so the same Repo typed in another case is one Repo, and `Billing` and `billing` are one upload app.
 - The `github` path rule is the same rule migration `0058_scan_repos` used in SQL to fill the path of every older Repo. If the two drift apart, a new Scan of an old Repo no longer finds its row.
+- A git address is read the same way for `github`, `gitlab` and `gitlab-sh` (#743): the owner and the name are never empty, `.` or `..`; one trailing `.git`, in any letter case, is stripped; a name that still ends in `.git` after that (`o/n.git.git`) is refused, so the address shown back is the same Repo. Before the change no stored Repo had a path ending in `.git` or an empty, `.` or `..` part, so no row needed a migration.
 - The port has capability flags (`canListRepos`, `hasBranches`, `isArchive`, `cloudScans`) so a provider that is not a git host does not pretend to be one. Only `github` has `cloudScans`; a Scan of any other provider runs only on a Runner.
 - create-scan takes `provider`. A missing `provider` means `github`, so old clients keep working. The provider's own parser checks the input.
 

@@ -25,6 +25,10 @@ type BadKind =
   | "onePart"
   | "tooManyParts"
   | "dotPart"
+  | "dotName"
+  | "dotOwner"
+  | "emptyName"
+  | "doubleGit"
   | "query"
   | "fragment"
   | "space"
@@ -99,6 +103,10 @@ const GIT_KINDS: BadKind[] = [
   "query",
   "fragment",
   "space",
+  "dotName",
+  "dotOwner",
+  "emptyName",
+  "doubleGit",
 ];
 const BAD_KINDS = {
   github: GIT_KINDS,
@@ -114,7 +122,7 @@ const badArb: fc.Arbitrary<Bad> = fc.record({
 const arbitrary: fc.Arbitrary<History> = fc.record({
   repos: fc.array(repoArb, { maxLength: 5 }),
   spellings: fc.array(spellingArb, { minLength: 1, maxLength: 3 }),
-  bads: fc.array(badArb, { maxLength: 40 }),
+  bads: fc.array(badArb, { maxLength: 60 }),
 });
 
 const gh = (...parts: string[]): Repo => ({ provider: "github", host: [], parts });
@@ -133,9 +141,9 @@ const addressOf = ({ provider, host, parts }: Repo, { shout, git, tail }: Spelli
   const cased = (text: string) => (shout ? text.toUpperCase() : text);
   if (provider === "upload") return cased(parts[0]);
   const path = parts.map(cased).join("/");
-  if (provider === "github") return `https://github.com/${path}${git ? ".git" : ""}${tail === "slash" ? "/" : ""}`;
-  const where = provider === "gitlab" ? "gitlab.com" : host.map(cased).join(".");
   const suffix = git ? (shout ? ".GIT" : ".git") : "";
+  if (provider === "github") return `https://github.com/${path}${suffix}${tail === "slash" ? "/" : ""}`;
+  const where = provider === "gitlab" ? "gitlab.com" : host.map(cased).join(".");
   return `https://${where}/${path}${suffix}${tail === "slash" ? "/" : ""}${tail === "view" ? "/-/tree/main" : ""}`;
 };
 
@@ -191,6 +199,14 @@ const badAddressOf = ({ provider, pick }: Bad): string => {
       return at(host, Array.from({ length: provider === "github" ? 3 : 21 }, (_, k) => `p${k}`).join("/"));
     case "dotPart":
       return at(host, `${parts[0]}/../${parts[1]}`);
+    case "dotName":
+      return at(host, `${parts[0]}/..`);
+    case "dotOwner":
+      return at(host, `./${parts[1]}`);
+    case "emptyName":
+      return at(host, `${parts[0]}/.git`);
+    case "doubleGit":
+      return `${at(host, path)}.git.git`;
     case "query":
       return `${at(host, path)}?x=1`;
     case "fragment":
@@ -236,11 +252,11 @@ oracleProperty<History, Answer>({
   id: "repo-identity",
   law: {
     statement:
-      "Every accepted spelling of one repository (another case, a trailing .git, a trailing slash, a GitLab branch view) gives the same provider, host and path, lowercase. The address shown back is accepted and gives the same identity. The same path under another provider or host is another Repo. An address with a wrong scheme, a user, a port, another provider's host, an empty or missing part, too many parts, a . or .. part (GitLab and upload), a query, a fragment or a space is refused.",
+      "Every accepted spelling of one repository (another case, a trailing .git, a trailing slash, a GitLab branch view) gives the same provider, host and path, lowercase. The address shown back is accepted and gives the same identity. The same path under another provider or host is another Repo. An address with a wrong scheme, a user, a port, another provider's host, an empty or missing part, too many parts, a . or .. part, an empty name (o/.git), a name that still ends in .git after one .git is stripped (o/n.git.git), a query, a fragment or a space is refused.",
     authority:
       "docs/adr/0008-git-providers.md: The providers, The git providers, upload; apps/elise-engine-api/GLOSSARY.md: Repo, Provider; packages/contracts/src/elise/constants.ts: the comments above the address patterns",
     limits:
-      "GitLab paths of 2 to 20 parts, upload names of 1 to 80 characters. Does not cover a GitHub branch view, a GitHub host in capitals, a repo name ending in .git, the GitHub dot parts, empty GitHub names and GitHub .GIT: no source settles them (the known cases at the end of the file). Reads only whether an address is accepted and its identity.",
+      "GitLab paths of 2 to 20 parts, upload names of 1 to 80 characters. Does not cover a GitHub branch view or a GitHub host in capitals: no source settles them (the known cases at the end of the file). Reads only whether an address is accepted and its identity.",
   },
   owns: [
     "src/providers/github/github-provider.ts#githubProvider",
@@ -339,55 +355,6 @@ oracleProperty<History, Answer>({
 
 const KNOWN_CASES = [
   {
-    name: "github o/.git is accepted with an empty name, and the address shown back is refused",
-    provider: "github",
-    address: "https://github.com/o/.git",
-    first: { accepted: true, key: "github|github.com|o/" },
-    back: { accepted: false, key: "" },
-  },
-  {
-    name: "github o/n.GIT is the path o/n.git, not o/n",
-    provider: "github",
-    address: "https://github.com/o/n.GIT",
-    first: { accepted: true, key: "github|github.com|o/n.git" },
-    back: { accepted: true, key: "github|github.com|o/n.git" },
-  },
-  {
-    name: "github o/n.git.git is o/n.git, and the address shown back is o/n",
-    provider: "github",
-    address: "https://github.com/o/n.git.git",
-    first: { accepted: true, key: "github|github.com|o/n.git" },
-    back: { accepted: true, key: "github|github.com|o/n" },
-  },
-  {
-    name: "github o/.. is accepted with .. as the name",
-    provider: "github",
-    address: "https://github.com/o/..",
-    first: { accepted: true, key: "github|github.com|o/.." },
-    back: { accepted: true, key: "github|github.com|o/.." },
-  },
-  {
-    name: "github ./n is accepted with . as the owner",
-    provider: "github",
-    address: "https://github.com/./n",
-    first: { accepted: true, key: "github|github.com|./n" },
-    back: { accepted: true, key: "github|github.com|./n" },
-  },
-  {
-    name: "gitlab g/n.git.git is g/n.git, and the address shown back is g/n",
-    provider: "gitlab",
-    address: "https://gitlab.com/g/n.git.git",
-    first: { accepted: true, key: "gitlab|gitlab.com|g/n.git" },
-    back: { accepted: true, key: "gitlab|gitlab.com|g/n" },
-  },
-  {
-    name: "gitlab-sh g/n.git.git is g/n.git, and the address shown back is g/n",
-    provider: "gitlab-sh",
-    address: "https://git.example.com/g/n.git.git",
-    first: { accepted: true, key: "gitlab-sh|git.example.com|g/n.git" },
-    back: { accepted: true, key: "gitlab-sh|git.example.com|g/n" },
-  },
-  {
     name: "undecided: a github host in capitals is refused",
     provider: "github",
     address: "https://GitHub.com/o/n",
@@ -409,7 +376,7 @@ const KNOWN_CASES = [
   back: ReturnType<typeof observed>;
 }[];
 
-describe("known cases, kept as they are today (#739): when one is fixed its line changes with the fix", () => {
+describe("known cases, kept as they are today (#739): when one is decided its line moves into the oracle", () => {
   it.each(KNOWN_CASES)("$name", ({ provider, address, first, back }) => {
     const shown = first.accepted ? displayRepoUrlOf(address, provider) : "";
     expect({ first: observed(provider, address), back: observed(provider, shown) }).toEqual({ first, back });
@@ -454,19 +421,19 @@ describe("a Repo stored through POST /repos", () => {
     expect(rows).toHaveLength(5);
   });
 
-  it("stores o/n.git.git twice when its address is shown back and pasted again", async () => {
-    const first = await add("github", "https://github.com/o/n.git.git");
+  it("finds the same row when the address shown back is pasted again", async () => {
+    const first = await add("github", "https://github.com/o/n.GIT");
     const row = (await test.raw.select().from(scanRepos).where(eq(scanRepos.id, first)))[0];
     const again = await add("github", row.url);
 
     expect({ shown: row.url, sameRepo: again === first }).toEqual({
-      shown: "https://github.com/o/n.git",
-      sameRepo: false,
+      shown: "https://github.com/o/n",
+      sameRepo: true,
     });
   });
 });
 
-describe("the known cases through POST /repos (#739)", () => {
+describe("the owner's decisions through POST /repos (#743)", () => {
   let test: TestDb;
   let app: TenantRouteApp;
   let accounts = 0;
@@ -492,12 +459,12 @@ describe("the known cases through POST /repos (#739)", () => {
   };
 
   it.each([
-    { address: "https://github.com/o/.git", status: 200, canonical: "o/", url: "https://github.com/o/" },
-    { address: "https://github.com/o/n.GIT", status: 200, canonical: "o/n.git", url: "https://github.com/o/n.GIT" },
-    { address: "https://github.com/o/n.git.git", status: 200, canonical: "o/n.git", url: "https://github.com/o/n.git" },
-    { address: "https://github.com/o/..", status: 200, canonical: "o/..", url: "https://github.com/o/.." },
-    { address: "https://github.com/./n", status: 200, canonical: "./n", url: "https://github.com/./n" },
-  ])("$address is stored as today", async ({ address, ...stored }) => {
+    { address: "https://github.com/o/n.GIT", status: 200, canonical: "o/n", url: "https://github.com/o/n" },
+    { address: "https://github.com/o/.git", status: 400, canonical: null, url: null },
+    { address: "https://github.com/o/n.git.git", status: 400, canonical: null, url: null },
+    { address: "https://github.com/o/..", status: 400, canonical: null, url: null },
+    { address: "https://github.com/./n", status: 400, canonical: null, url: null },
+  ])("$address is stored as the owner decided", async ({ address, ...stored }) => {
     expect(await post(address)).toEqual(stored);
   });
 });
