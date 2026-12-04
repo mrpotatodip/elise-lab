@@ -23,6 +23,6 @@ export const scanBlockOf = (plan: PlanState | null, enforced: boolean, now: Date
     case "unpaid":
       return PAYMENT_FAILED;
     default:
-      return NO_PLAN;
+      return enforced ? NO_PLAN : null;
   }
 };
