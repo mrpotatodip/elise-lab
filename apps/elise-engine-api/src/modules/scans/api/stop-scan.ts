@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
+import { jobTakenSvc } from "#/modules/runners/handlers";
+import { runnerMailboxesOf } from "#/modules/runners/lib";
 import { settleScanSvc } from "#/modules/scan-settlement";
 import { stopScanSvc } from "#/modules/scans/handlers";
 import { stopScanDoc } from "#/modules/scans/openapi";
@@ -18,6 +20,7 @@ app.post(
     const { "x-account-id": accountId } = c.req.valid("header");
     const { scanId } = c.req.valid("param");
     const deps = c.get("deps");
+    const mailboxOf = runnerMailboxesOf(c);
     const data = await deps.withTenant(c, accountId, (db) =>
       runEffect(
         stopScanSvc(
@@ -27,6 +30,7 @@ app.post(
           new Date(),
           (id) => deps.teardownScan(c.env, id),
           (input) => settleScanSvc(db, { ...input, source: { by: "stop" } }),
+          (tokenHash) => jobTakenSvc(mailboxOf(tokenHash), scanId),
         ),
       ),
     );

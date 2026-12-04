@@ -16,6 +16,7 @@ import { Conflict, NotFound, toDbError, toExternalError, type DbError, type Exte
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { freeKeepEffect, freeUseEffect, lockFreePlacesEffect } from "#/modules/billing/queries";
+import { findRunnerTokenHashEffect } from "#/modules/runners/queries";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
@@ -507,6 +508,8 @@ const scanWrites = (
   freeKeep: (accountId) => freeKeepEffect(db, accountId),
   stop: (accountId, scanId, now) => stopScanEffect(db, accountId, scanId, now),
   stoppedUsage: (accountId, scanId, usage) => stoppedUsageEffect(db, accountId, scanId, usage),
+  runnerTokenHash: (accountId, runnerId) =>
+    findRunnerTokenHashEffect(db, accountId, runnerId).pipe(Effect.map((found) => found?.tokenHash ?? null)),
   resumeSource: (accountId, scanId) =>
     Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
       resumeSourceEffect(db, accountId, scanId, unsealer),

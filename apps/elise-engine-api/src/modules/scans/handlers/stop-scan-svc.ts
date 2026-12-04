@@ -6,18 +6,23 @@ import type { ScanRepo } from "#/modules/scan-ledger";
 import type { SettleStopped } from "#/modules/scans/types";
 
 export const stopScanSvc = (
-  repo: Pick<ScanRepo, "stop" | "get" | "stoppedUsage">,
+  repo: Pick<ScanRepo, "stop" | "get" | "stoppedUsage" | "runnerTokenHash">,
   accountId: string,
   scanId: string,
   now: Date,
   teardown: (scanId: string) => Promise<ScanUsage | null>,
   settle: SettleStopped,
+  leaveMailbox: (tokenHash: string) => Effect.Effect<void>,
 ): Effect.Effect<ScanStatus, NotFound | Conflict | DbError> =>
   Effect.gen(function* () {
     yield* repo.stop(accountId, scanId, now);
     const stopped = yield* repo.get(accountId, scanId);
     if (!stopped) return yield* new NotFound({ message: "Scan not found" });
-    if (stopped.runner) return stopped;
+    if (stopped.runner) {
+      const tokenHash = yield* repo.runnerTokenHash(accountId, stopped.runner.id);
+      if (tokenHash !== null) yield* leaveMailbox(tokenHash);
+      return stopped;
+    }
     const usage = yield* Effect.promise(() =>
       teardown(scanId).catch((cause: unknown) => {
         console.error(`stop scan ${scanId}: the sandbox was not torn down`, cause);

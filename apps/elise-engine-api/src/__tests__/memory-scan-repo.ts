@@ -164,6 +164,7 @@ export function memoryScanRepo() {
         const row = ownRow(accountId, scanId);
         if (row?.status === "stopped") rows.set(scanId, { ...row, usage });
       }),
+    runnerTokenHash: () => Effect.succeed(null),
     resumeSource: (accountId, scanId) =>
       Effect.sync(() => {
         const row = ownRow(accountId, scanId);
@@ -221,6 +222,7 @@ export const brokenScanRepo: ScanRepo = {
   file: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   stop: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   stoppedUsage: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  runnerTokenHash: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   resumeSource: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   unsealer: () => Effect.fail(new DbError({ cause: new Error("db down") })),
 };

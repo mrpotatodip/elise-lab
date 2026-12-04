@@ -128,10 +128,12 @@ describe("claiming a job with no usable master key", () => {
 
     const failed = await Effect.runPromiseExit(claimJobUnkeyed(test.http, mailbox, runnerId));
     const note = await mailbox.waitingNote(["git"]);
+    const waits = await mailbox.isQueued(scanId);
     const claimed = await run(claimJobSvc(test.http, runnerId));
 
     expect(failed._tag).toBe("Failure");
     expect(note).not.toBeNull();
+    expect(waits).toBe(true);
     expect(claimed?.scanId).toBe(scanId);
   });
 });

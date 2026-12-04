@@ -63,7 +63,7 @@ export const claimJobSvc = (
 
 const requeueJob = (db: DbConnectType, mailbox: RunnerMailbox, scanId: string): Effect.Effect<void, DbError> =>
   releaseRunnerJobEffect(db, scanId).pipe(
-    Effect.andThen(tellRunnerSvc(db, mailbox, { scanId, untoldError: RUNNER_JOB_NOT_TOLD })),
+    Effect.andThen(tellRunnerSvc(db, mailbox, { scanId, untoldError: RUNNER_JOB_NOT_TOLD, requeued: true })),
   );
 
 const failClaimed = (

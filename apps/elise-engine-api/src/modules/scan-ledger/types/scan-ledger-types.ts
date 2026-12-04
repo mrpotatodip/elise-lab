@@ -54,6 +54,7 @@ export type ScanRepo = {
   file: (accountId: string, scanId: string, name: string) => Effect.Effect<ScanFileRef | null, DbError>;
   stop: (accountId: string, scanId: string, now: Date) => Effect.Effect<void, NotFound | Conflict | DbError>;
   stoppedUsage: (accountId: string, scanId: string, usage: ScanUsage) => Effect.Effect<void, DbError>;
+  runnerTokenHash: (accountId: string, runnerId: string) => Effect.Effect<string | null, DbError>;
   resumeSource: (accountId: string, scanId: string) => Effect.Effect<ResumeSource | null, DbError>;
   unsealer: (accountId: string) => Effect.Effect<Unsealer, DbError>;
 };

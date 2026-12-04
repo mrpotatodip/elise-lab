@@ -1,12 +1,14 @@
-import { RUNNER_MAILBOX_QUEUED_KEPT, RUNNER_SEEN_SAVE_EVERY_MS } from "#/modules/runners/constants";
+import { RUNNER_MAILBOX_SCANS_KEPT, RUNNER_SEEN_SAVE_EVERY_MS } from "#/modules/runners/constants";
 import type { RunnerMailbox, RunnerMailboxRecord, RunnerMailboxStorage } from "#/modules/runners/types";
 
 const EMPTY: RunnerMailboxRecord = { closed: false, seenAtMs: null };
 
 const noteOf = (record: RunnerMailboxRecord) => record.notes ?? 0;
 
-const queuedWithout = (record: RunnerMailboxRecord, scanId: string) =>
-  (record.queued ?? []).filter((queued) => queued !== scanId);
+const without = (scanIds: string[] | undefined, scanId: string) => (scanIds ?? []).filter((kept) => kept !== scanId);
+
+const newest = (scanIds: string[] | undefined, scanId: string) =>
+  [...without(scanIds, scanId), scanId].slice(-RUNNER_MAILBOX_SCANS_KEPT);
 
 export const runnerMailboxOn = (storage: RunnerMailboxStorage): RunnerMailbox => {
   const current = async () => (await storage.read()) ?? EMPTY;
@@ -18,17 +20,18 @@ export const runnerMailboxOn = (storage: RunnerMailboxStorage): RunnerMailbox =>
       await storage.write({ ...record, seenAtMs: nowMs });
     },
     lastSeenAt: async () => (await current()).seenAtMs,
-    putNote: async (scanId) => {
+    putNote: async (scanId, requeued = false) => {
       const record = await current();
       if (record.closed) return;
-      const queued = [...queuedWithout(record, scanId), scanId].slice(-RUNNER_MAILBOX_QUEUED_KEPT);
-      await storage.write({ ...record, notes: noteOf(record) + 1, queued });
+      const taken = requeued ? without(record.taken, scanId) : (record.taken ?? []);
+      const queued = taken.includes(scanId) ? without(record.queued, scanId) : newest(record.queued, scanId);
+      await storage.write({ ...record, notes: noteOf(record) + 1, queued, taken });
     },
     isQueued: async (scanId) => (await current()).queued?.includes(scanId) === true,
     taken: async (scanId) => {
       const record = await current();
       if (record.closed) return;
-      await storage.write({ ...record, queued: queuedWithout(record, scanId) });
+      await storage.write({ ...record, queued: without(record.queued, scanId), taken: newest(record.taken, scanId) });
     },
     waitingNote: async (sources) => {
       const record = await current();
@@ -42,5 +45,6 @@ export const runnerMailboxOn = (storage: RunnerMailboxStorage): RunnerMailbox =>
       await storage.write({ ...record, read: { note, sources: sources.join() } });
     },
     close: () => storage.write({ closed: true, seenAtMs: null }),
+    reopen: () => storage.write(EMPTY),
   };
 };

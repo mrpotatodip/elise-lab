@@ -26,7 +26,7 @@ export const tellRunnerSvc = (
   mailbox: RunnerMailbox,
   job: RunnerJobNote,
 ): Effect.Effect<void, DbError> =>
-  Effect.tryPromise({ try: () => mailbox.putNote(job.scanId), catch: toExternalError }).pipe(
+  Effect.tryPromise({ try: () => mailbox.putNote(job.scanId, job.requeued), catch: toExternalError }).pipe(
     Effect.retry({ times: RUNNER_NOTE_TRIES - 1 }),
     Effect.catchTag("ExternalError", (error) =>
       logged("Runner note not added")(error).pipe(
