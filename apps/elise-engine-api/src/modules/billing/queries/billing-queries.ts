@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, notExists } from "drizzle-orm";
 import { Effect } from "effect";
 import { platformMasterPlans, tenants, tenantSubscriptions } from "@repo/db-elise";
 import { BILLING_TRIAL_MS } from "#/modules/billing/constants";
-import { TRIAL_PLAN_KEY } from "#/lib/trial-plan";
+import { TRIAL_MAX_MEMBERS, TRIAL_PLAN_KEY } from "#/lib/trial-plan";
 import type { AppDbType } from "#/lib/db-connection";
 import { balanceEffect } from "#/modules/credit";
 import { toDbError, type DbError } from "#/lib/effect-query";
@@ -27,7 +27,13 @@ const trialRowEffect = (db: AppDbType, tenantId: string) =>
         .innerJoin(tenants, and(eq(tenants.id, tenantId), isNotNull(tenants.trialEndsAt)))
         .where(eq(platformMasterPlans.key, TRIAL_PLAN_KEY));
       if (!found?.trialEndsAt) return undefined;
-      return { ...found, trialEndsAt: found.trialEndsAt, status: "active" as const, pastDueSince: null };
+      return {
+        ...found,
+        maxMembers: TRIAL_MAX_MEMBERS,
+        trialEndsAt: found.trialEndsAt,
+        status: "active" as const,
+        pastDueSince: null,
+      };
     },
     catch: toDbError,
   });
