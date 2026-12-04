@@ -35,6 +35,7 @@ export const scansQuery = () =>
     queryKey: scanKeys.list(),
     queryFn: () => fetchScans({ data: {} }),
     refetchInterval: (query) => (query.state.data?.scans.some((s) => isScanActive(s.status)) ? POLL_MS : false),
+    refetchOnWindowFocus: "always",
   });
 
 export const scanQuery = (scanId: string) =>
@@ -59,7 +60,11 @@ export const overviewQuery = () =>
   queryOptions({
     queryKey: scanKeys.overview(),
     queryFn: () => fetchOverview(),
-    refetchInterval: POLL_MS * 6,
+    refetchInterval: (query) => {
+      const states = query.state.data?.byState;
+      return states && states.queued + states.running > 0 ? POLL_MS * 6 : false;
+    },
+    refetchOnWindowFocus: "always",
   });
 
 export const scanFindingsQuery = (scanId: string, live = false) =>

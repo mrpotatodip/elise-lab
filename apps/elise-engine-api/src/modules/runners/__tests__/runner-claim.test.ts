@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { scans, tenantRunners } from "@repo/db-elise";
-import { RUNNER_IDLE_WAIT_HEADER, RunnerJobSchema } from "@repo/contracts/elise";
+import { RUNNER_IDLE_WAIT_HEADER, RUNNER_JOB_QUEUE_TIMEOUT_MS, RunnerJobSchema } from "@repo/contracts/elise";
 import { fakeBindings, TEST_DATA_MASTER_KEY, testExecutionContext } from "#/__tests__/fake-bindings";
 import { memoryRunnerMailboxes } from "#/__tests__/memory-runner-mailbox";
 import { noRunnerDb } from "#/__tests__/no-tenant-db";
@@ -79,8 +79,8 @@ const startScan = async (runnerId: string) => {
     createdAt: NOW,
   };
   const sandbox = runnerSandbox(test.http, params, runnerId, mailboxOf, undefined, TEST_DATA_MASTER_KEY);
-  await sandbox.launchAgent(OPTIONS);
-  return { scanId, sandbox };
+  const launched = await sandbox.launchAgent(OPTIONS);
+  return { scanId, sandbox, params, launched };
 };
 
 const claim = async (token: string, sources: string[] = ["git"]) => {
@@ -206,5 +206,50 @@ describe("telling the Runner about a Scan", () => {
     const { sandbox } = await startScan(runner.id);
 
     expect(await sandbox.pollAgent()).toEqual(expected);
+  });
+});
+
+describe("a Scan that waits for its Runner", () => {
+  const queuedScan = async () => {
+    const runner = await pairedRunner();
+    const { params, launched } = await startScan(runner.id);
+    if (!launched) throw new Error("the Scan was not queued on a mailbox");
+    return { runner, params, waitsAt: launched.mailbox };
+  };
+
+  const stillQueued = (params: ScanParams, mailbox: string, waitedMs: number) =>
+    runnerSandbox(
+      noRunnerDb(fakeBindings().env),
+      params,
+      params.runnerId ?? "",
+      mailboxOf,
+      () => new Date(Date.parse(NOW) + waitedMs),
+    ).stillQueued?.(mailbox);
+
+  it.each([
+    { waitedMs: 1000, queued: true },
+    { waitedMs: RUNNER_JOB_QUEUE_TIMEOUT_MS, queued: true },
+    { waitedMs: RUNNER_JOB_QUEUE_TIMEOUT_MS + 1, queued: false },
+  ])("asks its mailbox, not the database: after $waitedMs ms the answer is $queued", async ({ waitedMs, queued }) => {
+    const { params, waitsAt } = await queuedScan();
+
+    expect(await stillQueued(params, waitsAt, waitedMs)).toBe(queued);
+  });
+
+  it("goes back to the database once the Runner takes it, and leaves the next one waiting", async () => {
+    const { runner, params, waitsAt } = await queuedScan();
+    const next = await startScan(runner.id);
+
+    await claim(runner.token);
+
+    expect(await stillQueued(params, waitsAt, 1000)).toBe(false);
+    expect(await stillQueued(next.params, waitsAt, 1000)).toBe(true);
+  });
+
+  it("goes back to the database when its mailbox cannot be read", async () => {
+    const { params, waitsAt } = await queuedScan();
+    mailboxes.breakDown();
+
+    expect(await stillQueued(params, waitsAt, 1000)).toBe(false);
   });
 });

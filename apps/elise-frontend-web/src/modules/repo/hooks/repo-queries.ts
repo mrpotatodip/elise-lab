@@ -10,7 +10,8 @@ export const repoKeys = {
   findings: (repoId: string, filter: RepoFindingsFilter) => [...repoKeys.detail(repoId), "findings", filter] as const,
 };
 
-export const reposQuery = () => queryOptions({ queryKey: repoKeys.list(), queryFn: () => fetchRepos() });
+export const reposQuery = () =>
+  queryOptions({ queryKey: repoKeys.list(), queryFn: () => fetchRepos(), refetchOnWindowFocus: "always" });
 
 export const removedReposQuery = () =>
   queryOptions({ queryKey: repoKeys.removed(), queryFn: () => fetchRemovedRepos() });

@@ -26,7 +26,7 @@ export const tellRunnerSvc = (
   mailbox: RunnerMailbox,
   job: RunnerJobNote,
 ): Effect.Effect<void, DbError> =>
-  Effect.tryPromise({ try: () => mailbox.putNote(), catch: toExternalError }).pipe(
+  Effect.tryPromise({ try: () => mailbox.putNote(job.scanId), catch: toExternalError }).pipe(
     Effect.retry({ times: RUNNER_NOTE_TRIES - 1 }),
     Effect.catchTag("ExternalError", (error) =>
       logged("Runner note not added")(error).pipe(
@@ -41,9 +41,21 @@ export const tellRunnerOfJobSvc = (
   tenantId: string,
   runnerId: string,
   job: RunnerJobNote,
-): Effect.Effect<void, DbError> =>
+): Effect.Effect<string | null, DbError> =>
   Effect.gen(function* () {
     const found = yield* findRunnerTokenHashEffect(db, tenantId, runnerId);
-    if (found === null || found.tokenHash === null) return;
+    if (found === null || found.tokenHash === null) return null;
     yield* tellRunnerSvc(db, mailboxOf(found.tokenHash), job);
+    return found.tokenHash;
   });
+
+export const jobTakenSvc = (mailbox: RunnerMailbox, scanId: string): Effect.Effect<void> =>
+  Effect.tryPromise({ try: () => mailbox.taken(scanId), catch: toExternalError }).pipe(
+    Effect.retry({ times: RUNNER_NOTE_TRIES - 1 }),
+    Effect.catchTag("ExternalError", logged("Runner job not marked taken")),
+  );
+
+export const jobQueuedSvc = (mailbox: RunnerMailbox, scanId: string): Effect.Effect<boolean> =>
+  Effect.tryPromise({ try: () => mailbox.isQueued(scanId), catch: toExternalError }).pipe(
+    Effect.catchTag("ExternalError", (error) => logged("Runner mailbox not read")(error).pipe(Effect.as(false))),
+  );

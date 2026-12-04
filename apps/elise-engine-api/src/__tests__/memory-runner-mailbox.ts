@@ -22,8 +22,8 @@ export function memoryRunnerMailboxes() {
     });
     return {
       ...stored,
-      putNote: () => {
-        if (notesToLose === 0) return stored.putNote();
+      putNote: (scanId) => {
+        if (notesToLose === 0) return stored.putNote(scanId);
         notesToLose -= 1;
         return Promise.reject(new Error("mailbox unreachable"));
       },
