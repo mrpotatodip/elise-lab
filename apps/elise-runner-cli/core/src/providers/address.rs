@@ -49,11 +49,24 @@ fn plain_host(host: &str) -> bool {
 pub(super) fn repo_path(rest: &str) -> Option<String> {
     let rest = rest.split_once("/-/").map_or(rest, |(path, _)| path);
     let rest = rest.strip_suffix('/').unwrap_or(rest);
-    let rest = rest.strip_suffix(".git").unwrap_or(rest);
+    let rest = strip_git(rest);
     let parts: Vec<&str> = rest.split('/').collect();
     let part_ok = |part: &&str| {
         part.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
             && part.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
     };
-    ((2..=PATH_PARTS_MAX).contains(&parts.len()) && parts.iter().all(part_ok)).then(|| parts.join("/"))
+    let name_ok = parts.last().is_some_and(|name| !ends_with_git(name));
+    ((2..=PATH_PARTS_MAX).contains(&parts.len()) && parts.iter().all(part_ok) && name_ok).then(|| parts.join("/"))
+}
+
+pub(super) fn strip_git(text: &str) -> &str {
+    if ends_with_git(text) {
+        &text[..text.len() - 4]
+    } else {
+        text
+    }
+}
+
+pub(super) fn ends_with_git(text: &str) -> bool {
+    text.len() >= 4 && text.as_bytes()[text.len() - 4..].eq_ignore_ascii_case(b".git")
 }
