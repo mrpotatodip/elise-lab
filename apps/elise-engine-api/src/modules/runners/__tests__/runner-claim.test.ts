@@ -51,6 +51,10 @@ const mailboxOf = (tokenHash: string): RunnerMailbox => {
 };
 
 const app = tenantRouteApp(() => test, {
+  sessionUserId: async () => {
+    if (databaseFails) throw new Error("a session lookup reads the database");
+    return undefined;
+  },
   runnerDb: database,
   runnerIdentity: (_c, token) => Effect.runPromise(runnerIdentitySvc(database(), token)),
   runnerMailbox: (_env, tokenHash) => {
