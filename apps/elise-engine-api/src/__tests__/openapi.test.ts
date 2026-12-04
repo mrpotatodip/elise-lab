@@ -119,6 +119,7 @@ describe("GET /openapi.json", () => {
       "PUT /repos/{repoId}/project",
       "PUT /team/two-factor-requirement",
       "PUT /usage/anthropic-key",
+      "PUT /usage/plan/keep",
       "PUT /usage/signals",
     ]);
   });

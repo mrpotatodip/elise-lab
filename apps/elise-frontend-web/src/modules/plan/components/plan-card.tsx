@@ -45,6 +45,7 @@ import {
 import { ComparePlans } from "./compare-plans";
 import { LifetimeOffers } from "./lifetime-offers";
 import { PlanFreeNotice } from "./plan-free-notice";
+import { PlanFreeStart } from "./plan-free-pick";
 import { PlanSupportLine } from "./plan-support-line";
 import { PriceLine } from "./price-line";
 
@@ -160,7 +161,12 @@ function NoPlanView({
         }
       />
       <CheckoutNote checkout={checkout} confirming={confirming} gaveUp={gaveUp} />
-      {free !== undefined && !confirming && <PlanFreeNotice free={free} />}
+      {free !== undefined && !confirming && (
+        <>
+          <PlanFreeNotice free={free} />
+          <PlanFreeStart free={free} />
+        </>
+      )}
       <ComparePlans
         data={data}
         offers={offers}

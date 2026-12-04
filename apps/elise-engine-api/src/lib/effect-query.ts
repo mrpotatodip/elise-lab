@@ -31,6 +31,7 @@ export class Conflict extends Data.TaggedError("Conflict")<{
 }> {}
 export class Forbidden extends Data.TaggedError("Forbidden")<{
   message: string;
+  code?: string;
 }> {}
 export class Invalid extends Data.TaggedError("Invalid")<{
   message: string;
@@ -57,7 +58,7 @@ export function toAppError(failure: AppFailure): AppError {
     case "Conflict":
       return new ConflictError(failure.message, failure.code);
     case "Forbidden":
-      return new ForbiddenError(failure.message);
+      return new ForbiddenError(failure.message, failure.code);
     case "Invalid":
       return new ValidationError(failure.message);
     case "Unreadable":

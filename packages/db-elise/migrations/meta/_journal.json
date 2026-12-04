@@ -890,6 +890,13 @@
       "when": 1796357615771,
       "tag": "0126_free_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796360393425,
+      "tag": "0127_free_pick",
+      "breakpoints": true
     }
   ]
 }

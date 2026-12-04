@@ -11,6 +11,13 @@ export const BILLING_FREE_DAILY_START_LIMIT_MESSAGE = `Free takes ${BILLING_FREE
 export const BILLING_FREE_PAUSED_MESSAGE =
   "New Free accounts are paused for now. Subscribe in Settings to run your first Scan.";
 export const BILLING_FREE_ALERT_ACCOUNTS = 100;
+export const BILLING_FREE_ADMIN_ONLY_MESSAGE = "On Free only an account admin starts Scans. Ask an account admin.";
+export const BILLING_FREE_PICK_NEEDED_MESSAGE =
+  "This account holds more than Free does. An account admin picks the Repo and Runner to keep using, on the Plan page.";
+export const BILLING_FREE_NOT_PICKED_MESSAGE =
+  "Free scans only the picked Repo on the picked Runner. An account admin can change the pick on the Plan page.";
+export const BILLING_FREE_PICK_REPO_NOT_FOUND = "Repo not found";
+export const BILLING_FREE_PICK_RUNNER_NOT_FOUND = "Runner not found";
 
 export const BILLING_NO_PLAN_MESSAGE = "This account has no active plan. Subscribe in Settings to run scans.";
 export const BILLING_PAYMENT_FAILED_MESSAGE =

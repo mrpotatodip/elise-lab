@@ -155,6 +155,19 @@ export const FREE_LIMIT_CODES = {
 } as const;
 
 // -----
+// Who starts Scans on Free, and on what. Only a person who holds
+// FREE_ADMIN_POWER starts one. An Account whose paid plan ended may
+// hold more Repos or Runners than Free does: such a person picks one
+// of each to keep using, and a Scan runs on those only.
+// -----
+export const FREE_ADMIN_POWER = "company:repos:delete";
+export const FREE_START_CODES = {
+  adminOnly: "FREE_ADMIN_ONLY",
+  pickNeeded: "FREE_PICK_NEEDED",
+  notPicked: "FREE_NOT_PICKED",
+} as const;
+
+// -----
 // Repos and branches: caps per Account and per Repo
 // -----
 export const REPO_LIMIT_PER_TENANT = 200;

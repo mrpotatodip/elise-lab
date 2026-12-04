@@ -1,11 +1,19 @@
-import { and, eq, gte, notExists, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
-import type { FreeScans } from "@repo/contracts/elise";
-import { platformFreeSettings, scans, tenantSubscriptions } from "@repo/db-elise/schema";
+import type { FreeKeep, FreePickBody, FreeScans } from "@repo/contracts/elise";
+import {
+  platformFreeSettings,
+  scanRepos,
+  scans,
+  tenantRunners,
+  tenants,
+  tenantSubscriptions,
+} from "@repo/db-elise/schema";
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
-import { toDbError, type DbError } from "#/lib/effect-query";
-import { freeScansOf, freeWindowOf, isOnFree } from "#/modules/billing/utils";
-import type { FreeSwitch, FreeUse } from "#/modules/billing/types";
+import { NotFound, toDbError, type DbError } from "#/lib/effect-query";
+import { BILLING_FREE_PICK_REPO_NOT_FOUND, BILLING_FREE_PICK_RUNNER_NOT_FOUND } from "#/modules/billing/constants";
+import { freeKeepOf, freeScansOf, freeWindowOf, isOnFree } from "#/modules/billing/utils";
+import type { FreeHeld, FreeSwitch, FreeUse } from "#/modules/billing/types";
 import { liveScansSql } from "#/modules/scan-lifecycle";
 import { finishedScanSql } from "./finished-scan-sql";
 
@@ -51,6 +59,12 @@ const pauseHoldEffect = (db: AppDbType, tenantId: string) =>
                 .from(scans)
                 .where(and(eq(scans.tenantId, tenantId), finishedScanSql())),
             ),
+            notExists(
+              db
+                .select({ tenantId: tenantSubscriptions.tenantId })
+                .from(tenantSubscriptions)
+                .where(and(eq(tenantSubscriptions.tenantId, tenantId), eq(tenantSubscriptions.status, "canceled"))),
+            ),
           ),
         ),
     catch: toDbError,
@@ -79,5 +93,68 @@ export const freeUseEffect = (db: AppDbType, tenantId: string, now: Date): Effec
     return { ...counts, heldByPause: holds.length > 0 };
   });
 
+const freeHeldEffect = (db: AppDbType, tenantId: string): Effect.Effect<FreeHeld, DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const [picked] = await db
+        .select({ repoId: tenants.freeRepoId, runnerId: tenants.freeRunnerId })
+        .from(tenants)
+        .where(eq(tenants.id, tenantId));
+      const repos = await db
+        .select({ id: scanRepos.id })
+        .from(scanRepos)
+        .where(and(eq(scanRepos.tenantId, tenantId), isNull(scanRepos.removedAt)));
+      const runners = await db
+        .select({ id: tenantRunners.id })
+        .from(tenantRunners)
+        .where(
+          and(
+            eq(tenantRunners.tenantId, tenantId),
+            isNull(tenantRunners.revokedAt),
+            isNotNull(tenantRunners.tokenHash),
+          ),
+        );
+      return {
+        repoIds: repos.map((repo) => repo.id),
+        runnerIds: runners.map((runner) => runner.id),
+        pickedRepoId: picked?.repoId ?? null,
+        pickedRunnerId: picked?.runnerId ?? null,
+      };
+    },
+    catch: toDbError,
+  });
+
+export const freeKeepEffect = (db: AppDbType, tenantId: string): Effect.Effect<FreeKeep, DbError> =>
+  freeHeldEffect(db, tenantId).pipe(Effect.map(freeKeepOf));
+
+export const saveFreePickEffect = (
+  db: AppDbType,
+  tenantId: string,
+  pick: FreePickBody,
+): Effect.Effect<FreeKeep, NotFound | DbError> =>
+  Effect.gen(function* () {
+    const held = yield* freeHeldEffect(db, tenantId);
+    if (pick.repoId !== undefined && !held.repoIds.includes(pick.repoId))
+      return yield* new NotFound({ message: BILLING_FREE_PICK_REPO_NOT_FOUND });
+    if (pick.runnerId !== undefined && !held.runnerIds.includes(pick.runnerId))
+      return yield* new NotFound({ message: BILLING_FREE_PICK_RUNNER_NOT_FOUND });
+    yield* Effect.tryPromise({
+      try: () =>
+        db
+          .update(tenants)
+          .set({ freeRepoId: pick.repoId, freeRunnerId: pick.runnerId })
+          .where(eq(tenants.id, tenantId)),
+      catch: toDbError,
+    });
+    return freeKeepOf({
+      ...held,
+      pickedRepoId: pick.repoId ?? held.pickedRepoId,
+      pickedRunnerId: pick.runnerId ?? held.pickedRunnerId,
+    });
+  });
+
 export const freeScansEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<FreeScans, DbError> =>
-  freeUseEffect(db, tenantId, now).pipe(Effect.map((use) => freeScansOf(use, now)));
+  Effect.gen(function* () {
+    const use = yield* freeUseEffect(db, tenantId, now);
+    return freeScansOf(use, now, yield* freeKeepEffect(db, tenantId));
+  });

@@ -198,6 +198,21 @@ export const planFreeView = (free: NonNullable<PlanDetails["free"]>, canManage: 
   };
 };
 
+export const planFreeStartView = (free: NonNullable<PlanDetails["free"]>, isAdmin: boolean) => {
+  if (!isAdmin)
+    return { sentence: "On Free only an account admin starts Scans. Ask an account admin.", blocked: true, pick: null };
+  const { keep } = free;
+  if (keep === undefined) return null;
+  const blocked = Object.values(keep).includes(null);
+  return {
+    sentence: blocked
+      ? "This account holds more than Free does. Nothing is deleted. Pick what to keep using, then start Scans."
+      : "This account holds more than Free does. Nothing is deleted. Scans run only on what is picked here.",
+    blocked,
+    pick: keep,
+  };
+};
+
 export const planMemberCap = (maxMembers: number) => (maxMembers === 1 ? "1 member" : `Up to ${maxMembers} members`);
 
 export const planKeyLabel = (keySource: NonNullable<PlanDetails["plan"]>["keySource"]) =>
