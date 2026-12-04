@@ -24,6 +24,8 @@ export const RUNNER_TOKEN_PREFIX = "elr_";
 // Runner mailbox
 // -----
 export const RUNNER_SEEN_SAVE_EVERY_MS = 60_000;
+export const RUNNER_NOTE_TRIES = 3;
+export const RUNNER_NOTE_UNKNOWN = -1;
 
 // -----
 // Scan on a Runner
@@ -50,6 +52,8 @@ export const RUNNER_JOB_NOT_PICKED_UP =
   "The runner did not pick up this scan in time. Check that the Runner is running and connected on that computer.";
 export const RUNNER_JOB_BAD_OPTIONS = "The scan's settings could not be read, so it was not run. Start a new scan.";
 export const RUNNER_JOB_UNREADABLE = "The scan's job text could not be read, so it was not run. Start a new scan.";
+export const RUNNER_JOB_NOT_TOLD =
+  "Elise could not tell the Runner about this scan, so it was not run. Start a new scan.";
 export const RUNNER_JOB_NO_REPORT = "the audit finished without writing REPORT.md";
 export const RUNNER_JOB_ARCHIVE_REMOVED =
   "The zip this Scan reads was removed before the Runner could download it, so the Scan did not run. Upload the zip again and start a new Scan.";

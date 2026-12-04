@@ -3,11 +3,11 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accessAuditLog, authUser, platformRunnerDeviceLogins, tenantRunners } from "@repo/db-elise";
 import { StartedRunnerLoginSchema, type StartRunnerLoginBody } from "@repo/contracts/elise";
+import { claimJobSvc } from "#/__tests__/keyed-test-deps";
 import { asTenantEffect, openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 import {
   approveRunnerLoginSvc,
   checkRunnerLoginSvc,
-  claimJobSvc,
   denyRunnerLoginSvc,
   lookupRunnerLoginSvc,
   runnerIdentitySvc,

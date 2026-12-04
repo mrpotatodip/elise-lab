@@ -4,7 +4,7 @@ import { fakeStripe } from "./fake-stripe";
 import { fakeTypeSafe } from "./fake-typesafe";
 import { memoryRunnerMailboxes } from "./memory-runner-mailbox";
 import { memoryScanRepo } from "./memory-scan-repo";
-import { noOwnerDb, noTenantDb } from "./no-tenant-db";
+import { noOwnerDb, noRunnerDb, noTenantDb } from "./no-tenant-db";
 
 export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
   scanRepo: () => memoryScanRepo().repo,
@@ -30,6 +30,7 @@ export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
   sessionUserId: async () => undefined,
   runnerIdentity: async () => null,
   runnerMailbox: memoryRunnerMailboxes().mailbox,
+  runnerDb: noRunnerDb,
   cliAccess: async () => null,
   userHasAccount: async () => true,
   userHasPower: async () => true,
