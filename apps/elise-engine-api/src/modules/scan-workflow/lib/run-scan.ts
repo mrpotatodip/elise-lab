@@ -12,6 +12,7 @@ import {
   SCAN_WORKFLOW_POLL_STEP,
   SCAN_WORKFLOW_STEPS,
 } from "#/modules/scan-workflow/constants";
+import { RunnerWaitSchema } from "#/modules/scan-workflow/schemas";
 import type { PollResult, ScanRunDeps } from "#/modules/scan-workflow/types";
 
 export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: WorkflowStep): Promise<{ ok: true }> => {
@@ -137,16 +138,18 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
       return checkout;
     });
     if (deps.phases === undefined) {
-      await step.do("launch-agent", SCAN_WORKFLOW_STEPS.launch, async () => {
+      const launched = await step.do("launch-agent", SCAN_WORKFLOW_STEPS.launch, async () => {
         await runEffect(ledger.mark(params.accountId, params.scanId, { step: "auditing" }));
-        await sandbox.launchAgent(params.options);
-        return true;
+        return (await sandbox.launchAgent(params.options)) ?? null;
       });
+      const wait = RunnerWaitSchema.safeParse(launched).data;
+      const stillQueued = async () => wait !== undefined && (await sandbox.stillQueued?.(wait.mailbox)) === true;
 
       let outcome: PollResult = { state: "running" };
       for (let i = 0; i < deps.maxPolls && outcome.state === "running"; i++) {
         await step.sleep(`wait-${i}`, `${SCAN_WORKFLOW_POLL_SECONDS} seconds`);
         outcome = await step.do(`poll-${i}`, SCAN_WORKFLOW_POLL_STEP, async () => {
+          if (await stillQueued()) return { state: "running" as const };
           await heartbeat(i);
           const polled = await sandbox.pollAgent();
           return polled.state === "failed"

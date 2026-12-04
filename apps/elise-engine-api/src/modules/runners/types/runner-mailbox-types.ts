@@ -4,9 +4,11 @@
 export type RunnerMailbox = {
   seen: (nowMs: number) => Promise<void>;
   lastSeenAt: () => Promise<number | null>;
-  putNote: () => Promise<void>;
+  putNote: (scanId: string) => Promise<void>;
   waitingNote: (sources: readonly string[]) => Promise<number | null>;
   noteRead: (note: number, sources: readonly string[]) => Promise<void>;
+  isQueued: (scanId: string) => Promise<boolean>;
+  taken: (scanId: string) => Promise<void>;
   close: () => Promise<void>;
 };
 
@@ -15,6 +17,7 @@ export type RunnerMailboxRecord = {
   seenAtMs: number | null;
   notes?: number;
   read?: { note: number; sources: string };
+  queued?: string[];
 };
 
 export type RunnerMailboxStorage = {

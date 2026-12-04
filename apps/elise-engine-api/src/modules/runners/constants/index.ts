@@ -27,6 +27,7 @@ export const RUNNER_TOKEN_PREFIX = "elr_";
 export const RUNNER_SEEN_SAVE_EVERY_MS = 60_000;
 export const RUNNER_NOTE_TRIES = 3;
 export const RUNNER_NOTE_UNKNOWN = -1;
+export const RUNNER_MAILBOX_QUEUED_KEPT = 20;
 
 // -----
 // Scan on a Runner

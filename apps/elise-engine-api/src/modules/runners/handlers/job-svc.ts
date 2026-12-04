@@ -43,7 +43,7 @@ import { archiveKeyEffect, scanArchiveOfEffect } from "#/modules/archives/querie
 import type { RunnerMailbox } from "#/modules/runners/types";
 import { claimSourcesOf } from "#/modules/runners/utils";
 import { sourceProviderOf } from "#/providers/registry";
-import { tellRunnerSvc } from "./mailbox-svc";
+import { jobTakenSvc, tellRunnerSvc } from "./mailbox-svc";
 
 const UPLOAD_BRANCH = sourceProviderOf("upload").fixedBranch;
 
@@ -104,6 +104,7 @@ const claimNextJob = (
     const now = new Date();
     const claimed = yield* claimRunnerJobEffect(db, runnerId, now, readsArchive);
     if (claimed === null) return null;
+    yield* jobTakenSvc(mailbox, claimed.scanId);
     const sealer = yield* sealerEffect(db, masterKey, claimed.tenantId).pipe(
       Effect.tapError(() => Effect.ignore(requeueJob(db, mailbox, claimed.scanId))),
     );

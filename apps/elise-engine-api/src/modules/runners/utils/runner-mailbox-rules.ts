@@ -1,9 +1,12 @@
-import { RUNNER_SEEN_SAVE_EVERY_MS } from "#/modules/runners/constants";
+import { RUNNER_MAILBOX_QUEUED_KEPT, RUNNER_SEEN_SAVE_EVERY_MS } from "#/modules/runners/constants";
 import type { RunnerMailbox, RunnerMailboxRecord, RunnerMailboxStorage } from "#/modules/runners/types";
 
 const EMPTY: RunnerMailboxRecord = { closed: false, seenAtMs: null };
 
 const noteOf = (record: RunnerMailboxRecord) => record.notes ?? 0;
+
+const queuedWithout = (record: RunnerMailboxRecord, scanId: string) =>
+  (record.queued ?? []).filter((queued) => queued !== scanId);
 
 export const runnerMailboxOn = (storage: RunnerMailboxStorage): RunnerMailbox => {
   const current = async () => (await storage.read()) ?? EMPTY;
@@ -15,10 +18,17 @@ export const runnerMailboxOn = (storage: RunnerMailboxStorage): RunnerMailbox =>
       await storage.write({ ...record, seenAtMs: nowMs });
     },
     lastSeenAt: async () => (await current()).seenAtMs,
-    putNote: async () => {
+    putNote: async (scanId) => {
       const record = await current();
       if (record.closed) return;
-      await storage.write({ ...record, notes: noteOf(record) + 1 });
+      const queued = [...queuedWithout(record, scanId), scanId].slice(-RUNNER_MAILBOX_QUEUED_KEPT);
+      await storage.write({ ...record, notes: noteOf(record) + 1, queued });
+    },
+    isQueued: async (scanId) => (await current()).queued?.includes(scanId) === true,
+    taken: async (scanId) => {
+      const record = await current();
+      if (record.closed) return;
+      await storage.write({ ...record, queued: queuedWithout(record, scanId) });
     },
     waitingNote: async (sources) => {
       const record = await current();
