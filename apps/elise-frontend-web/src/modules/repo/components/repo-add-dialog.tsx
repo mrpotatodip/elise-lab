@@ -19,8 +19,10 @@ import {
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { PlanLimitNotice } from "#/modules/plan";
 import { moveRepoToProject, projectKeys, projectsQuery, useCanManageProjects } from "#/modules/project";
 import { RunnerGitLoginHint } from "#/modules/runner";
 import { scanKeys } from "#/modules/scan";
@@ -67,6 +69,8 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
       await navigate({ to: "/repos/$repoId", params: { repoId: repo.id } });
     },
   });
+
+  const limit = freeLimitOf(add.error);
 
   const form = useForm({
     defaultValues: { repo: "", branches: noBranches(), projectId: noProject() },
@@ -202,10 +206,14 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
           </form.Field>
         )}
 
-        {add.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {add.error.message}
-          </p>
+        {limit !== null ? (
+          <PlanLimitNotice error={add.error} />
+        ) : (
+          add.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {add.error.message}
+            </p>
+          )
         )}
       </DialogBody>
 

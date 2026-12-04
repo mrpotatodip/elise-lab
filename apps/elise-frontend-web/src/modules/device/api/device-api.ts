@@ -14,7 +14,7 @@ import {
   type PendingRunnerLogin,
 } from "../schemas";
 import { DEVICE_COPY } from "../constants";
-import { approvalBody, clampChoices, deviceAccounts } from "../utils";
+import { approvalBody, clampChoices, deviceAccounts, devicePlans } from "../utils";
 
 const UNUSABLE_CODE_STATUSES = new Set([400, 403, 404]);
 
@@ -44,6 +44,7 @@ export const fetchDeviceLogin = createServerFn({ method: "GET" })
     return {
       login: await lookupLogin(token, data.code),
       accounts: deviceAccounts(me.accounts),
+      plans: devicePlans(me.accounts),
       yourIp: getRequestHeader("cf-connecting-ip") ?? null,
     };
   });

@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { writeProblem } from "#/lib/engine-timeout";
+import { PlanLimitNotice } from "#/modules/plan";
 import { removeRepo } from "../api";
 import { useRestoreRepo } from "../hooks";
 import { canRemoveRepos, repoRemoveCopy } from "../utils";
@@ -69,6 +70,7 @@ export function RepoRemovePanel({ repoId, name, isArchive, removedAt }: RepoRemo
             </DialogContent>
           </Dialog>
         )}
+        <PlanLimitNotice error={restore.error} className="basis-full" />
       </CardContent>
     </Card>
   );

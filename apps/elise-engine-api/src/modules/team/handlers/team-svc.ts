@@ -19,6 +19,7 @@ import { listAdminEmailsEffect, noticeNamesEffect } from "#/modules/two-factor";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { ExternalError, type DbError, type Forbidden } from "#/lib/effect-query";
 import { errorChainForLog } from "#/lib/redact-log";
+import type { FreeSwitch } from "#/modules/billing";
 import { generateInviteToken, hashInviteToken } from "#/modules/team/lib";
 import {
   acceptInviteEffect,
@@ -72,6 +73,7 @@ const queueInviteEmail = (
   );
 
 export const createInviteSvc = (
+  env: FreeSwitch,
   tenant: TenantEffect<AppTxDbType>,
   accountId: string,
   userId: string,
@@ -84,6 +86,7 @@ export const createInviteSvc = (
     const now = new Date();
     const invite = yield* tenant((db) =>
       createInviteEffect(db, {
+        env,
         tenantId: accountId,
         actorUserId: userId,
         email: body.email,
@@ -190,6 +193,7 @@ export const previewInviteSvc = (
   });
 
 export const acceptInviteSvc = (
+  env: FreeSwitch,
   db: PoolDbType,
   token: string,
   body: AcceptTeamInviteBody,
@@ -202,5 +206,5 @@ export const acceptInviteSvc = (
       firstName && lastName && password
         ? { firstName, lastName, passwordHash: yield* Effect.promise(() => hashPassword(password)) }
         : undefined;
-    return yield* acceptInviteEffect(db, { tokenHash, now: new Date(), signedInUserId, newLogin });
+    return yield* acceptInviteEffect(db, { env, tokenHash, now: new Date(), signedInUserId, newLogin });
   });

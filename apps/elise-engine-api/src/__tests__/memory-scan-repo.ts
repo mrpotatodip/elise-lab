@@ -139,10 +139,13 @@ export function memoryScanRepo() {
         return row && row.accountId === accountId ? withFiles(row) : null;
       }),
     lockActiveScans: () => Effect.void,
+    lockFreePlaces: () => Effect.void,
     activeSince: (accountId, nowMs) =>
       Effect.sync(() =>
         [...rows.values()].filter((row) => row.accountId === accountId && isLive(row, nowMs)).map(withFiles),
       ),
+    freeUse: () => Effect.succeed({ monthScans: 0, startsToday: 0, heldByPause: false }),
+    freeKeep: () => Effect.succeed({}),
     file: (accountId, scanId, name) =>
       Effect.sync(() => {
         const file = files.get(`${scanId}/${name}`);
@@ -161,6 +164,7 @@ export function memoryScanRepo() {
         const row = ownRow(accountId, scanId);
         if (row?.status === "stopped") rows.set(scanId, { ...row, usage });
       }),
+    runnerTokenHash: () => Effect.succeed(null),
     resumeSource: (accountId, scanId) =>
       Effect.sync(() => {
         const row = ownRow(accountId, scanId);
@@ -211,10 +215,14 @@ export const brokenScanRepo: ScanRepo = {
   list: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   get: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   lockActiveScans: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  lockFreePlaces: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   activeSince: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  freeUse: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  freeKeep: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   file: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   stop: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   stoppedUsage: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  runnerTokenHash: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   resumeSource: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   unsealer: () => Effect.fail(new DbError({ cause: new Error("db down") })),
 };

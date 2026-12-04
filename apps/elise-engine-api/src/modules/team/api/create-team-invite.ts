@@ -23,7 +23,7 @@ app.post(
     const userId = userIdOf(c);
     const deps = c.get("deps");
     const data = await runEffect(
-      createInviteSvc(tenantEffectOf(c, accountId), accountId, userId, body, {
+      createInviteSvc(c.env, tenantEffectOf(c, accountId), accountId, userId, body, {
         dashboardUrl: c.env.DASHBOARD_URL,
         enqueue: (mail) => deps.enqueueEmail(c.env, mail),
       }),

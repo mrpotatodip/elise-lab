@@ -50,6 +50,8 @@ export const tenants = pgTable(
     // had one. Written once and never cleared: one per Account.
     // -----
     trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+    freeRepoId: uuid("free_repo_id"),
+    freeRunnerId: uuid("free_runner_id"),
     ...timestamps(),
   },
   (t) => ({

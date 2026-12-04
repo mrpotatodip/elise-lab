@@ -18,6 +18,8 @@ import {
   tenants,
 } from "@repo/db-elise";
 import {
+  FREE_LIMIT_CODES,
+  FREE_MEMBERS_MAX,
   TEAM_PENDING_INVITE_LIMIT,
   TENANT_ADMIN_ROLE_KEY,
   type AcceptedTeamInvite,
@@ -31,12 +33,15 @@ import {
 import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db-connection";
 import { Conflict, DbError, Forbidden, Invalid, NotFound, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
-import { TRIAL_PLAN_KEY } from "#/lib/trial-plan";
+import { TRIAL_MAX_MEMBERS } from "#/lib/trial-plan";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
+import { readOnFree } from "#/modules/billing";
 import { createPersonLogin } from "#/modules/person-logins";
 import {
   TEAM_ALREADY_MEMBER,
   TEAM_EMAIL_TAKEN,
+  TEAM_FREE_INVITE,
+  TEAM_FREE_JOIN,
   TEAM_GROUP_UNKNOWN,
   TEAM_INVITE_DETAILS_REQUIRED,
   TEAM_INVITE_INVALID,
@@ -74,11 +79,10 @@ const subscribedPlanOf = (tx: Pick<AppDbType, "select">, tenantId: string) =>
 
 const runningTrialPlanOf = (tx: Pick<AppDbType, "select">, tenantId: string, now: Date) =>
   tx
-    .select({ maxMembers: platformMasterPlans.maxMembers })
-    .from(platformMasterPlans)
-    .innerJoin(tenants, and(eq(tenants.id, tenantId), gt(tenants.trialEndsAt, now)))
-    .where(eq(platformMasterPlans.key, TRIAL_PLAN_KEY))
-    .then(([plan]) => plan);
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(and(eq(tenants.id, tenantId), gt(tenants.trialEndsAt, now)))
+    .then(([running]) => (running ? { maxMembers: TRIAL_MAX_MEMBERS } : undefined));
 
 const memberCountOf = (tx: Pick<AppDbType, "select">, tenantId: string) =>
   tx
@@ -254,6 +258,8 @@ export const createInviteEffect = (
       db.transaction(async (tx) => {
         const actorPartyId = await actorPartyOf(tx, invite.actorUserId);
         if (!actorPartyId) return refuse(new Forbidden({ message: "Forbidden" }));
+        if (await readOnFree(tx, invite.env, invite.tenantId))
+          return refuse(new Conflict({ message: TEAM_FREE_INVITE, code: FREE_LIMIT_CODES.member }));
 
         const groupIds = [...new Set(invite.groupIds)];
         if (groupIds.length > 0) {
@@ -538,6 +544,11 @@ export const acceptInviteEffect = (
           .from(partyRoles)
           .where(and(eq(partyRoles.tenantId, invite.tenantId), eq(partyRoles.partyId, partyId)));
         if (held) return refuse(new Conflict({ message: TEAM_ALREADY_MEMBER }));
+        if (
+          (await readOnFree(tx, accept.env, invite.tenantId)) &&
+          (await memberCountOf(tx, invite.tenantId)) >= FREE_MEMBERS_MAX
+        )
+          return refuse(new Conflict({ message: TEAM_FREE_JOIN, code: FREE_LIMIT_CODES.member }));
         const trial = (await subscribedPlanOf(tx, invite.tenantId))
           ? undefined
           : await runningTrialPlanOf(tx, invite.tenantId, accept.now);

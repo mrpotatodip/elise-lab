@@ -71,6 +71,7 @@ export const createTeamInviteDoc = describeRoute({
     steps: [
       "The Worker checks the session and that the login's Role in the account holds `company:team:invites:create`.",
       "The Worker checks the Role (not `tenant_admin`) and that every Group belongs to the account.",
+      "An account on Free holds 1 person, so the answer is 409 with `FREE_MEMBER_LIMIT`.",
       "If the email already holds a Role in the account, the answer is 409.",
       "If a pending invite for the same email exists, the Worker revokes it, so only the newest link works.",
       "The Worker saves the invite for 7 days, keeping only the hash of the token, and writes an audit row.",
@@ -217,6 +218,7 @@ export const acceptTeamInviteDoc = describeRoute({
       "The Worker marks the invite accepted, but only if it is still pending, so a link works once.",
       "It checks the Role is still enabled and not `tenant_admin`.",
       "With no login for the invited email, it makes the Person, the login and the credential. With one, the session must be that login.",
+      "If the account is on Free and already has a person, the answer is 409 with `FREE_MEMBER_LIMIT`.",
       "It gives the Role, adds the person to the invite's Groups and writes an audit row. If any step fails, nothing is saved and the invite stays usable.",
     ],
     example: [

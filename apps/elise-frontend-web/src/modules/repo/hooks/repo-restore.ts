@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { restoreRepo } from "../api";
 
 export function useRestoreRepo(repoId: string, name: string) {
@@ -10,6 +11,8 @@ export function useRestoreRepo(repoId: string, name: string) {
       toast.success(`${name} is back in your list.`);
       await queryClient.invalidateQueries();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => {
+      if (freeLimitOf(error) === null) toast.error(error.message);
+    },
   });
 }

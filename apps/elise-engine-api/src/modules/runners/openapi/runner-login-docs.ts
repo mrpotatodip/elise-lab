@@ -89,6 +89,7 @@ export const approveRunnerLoginDoc = describeRoute({
       "The body carries two choices: `runScans` (default true) connects the computer as a Runner, and `cliScope` (`read`, `start` or null) also gives the Elise CLI access to the account. At least one is needed, or the Worker answers 400.",
       "The Worker checks the session and that the Role in the account named by `x-account-id` holds `company:runners:create` for `runScans`, and for a `cliScope` the Dashboard Power (the Summary Power is enough for `read`, so a Watcher gets read at most). A Role without the Power gets a 403.",
       "In the Account's transaction the Worker finds a login that is pending and unexpired and marks it approved, with the approver and the approver's IP.",
+      "With `runScans`, an account on Free that already has a Runner, or a pairing code still waiting, gets a 409 with `FREE_RUNNER_LIMIT`, and the login stays pending.",
       "The Worker adds the Runner to the Account with no token yet when `runScans` is true. The CLI access is made when the CLI collects the login, so its token is shown once with the Runner's. A code that matches no live login gets a 403 and nothing is kept.",
     ],
     example: [
@@ -105,7 +106,7 @@ export const approveRunnerLoginDoc = describeRoute({
   }),
   responses: {
     200: jsonResponse("The login is approved.", envelope(ApprovedRunnerLoginSchema)),
-    ...errorResponses(400, 401, 403),
+    ...errorResponses(400, 401, 403, 409),
   },
 });
 

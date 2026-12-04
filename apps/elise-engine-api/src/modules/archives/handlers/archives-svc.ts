@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import {
+  FREE_LIMIT_CODES,
+  FREE_ZIPS_MAX,
   UPLOAD_ARCHIVES_PER_APP_MAX,
   UPLOAD_FILES_MAX,
   UPLOAD_NOT_A_ZIP_MESSAGE,
@@ -10,7 +12,8 @@ import {
   type UploadArchiveList,
   type UploadArchiveRemoved,
 } from "@repo/contracts/elise";
-import type { AppDbType } from "#/lib/db-connection";
+import type { AppDbType, TenantDbType } from "#/lib/db-connection";
+import { holdFreePlacesEffect, type FreeSwitch } from "#/modules/billing";
 import {
   Conflict,
   Invalid,
@@ -20,6 +23,7 @@ import {
   type NotFound,
 } from "#/lib/effect-query";
 import {
+  FREE_ZIPS_FULL,
   MB,
   PATH_TOO_DEEP,
   STORAGE_FULL,
@@ -64,7 +68,8 @@ const zipRefusalOf = (bytes: Uint8Array): Effect.Effect<void, Invalid> => {
 };
 
 export const uploadArchiveSvc = (
-  db: AppDbType,
+  env: FreeSwitch,
+  db: AppDbType & Pick<TenantDbType, "execute">,
   reports: R2Bucket,
   accountId: string,
   repoId: string,
@@ -75,7 +80,10 @@ export const uploadArchiveSvc = (
   Effect.gen(function* () {
     yield* findUploadAppEffect(db, accountId, repoId);
     yield* zipRefusalOf(new Uint8Array(bytes));
+    const onFree = yield* holdFreePlacesEffect(db, env, accountId);
     const usage = yield* archiveUsageEffect(db, accountId, repoId);
+    if (onFree && usage.inAccount >= FREE_ZIPS_MAX)
+      return yield* new Conflict({ message: FREE_ZIPS_FULL, code: FREE_LIMIT_CODES.zip });
     if (usage.inApp >= UPLOAD_ARCHIVES_PER_APP_MAX) return yield* new Conflict({ message: TOO_MANY_ARCHIVES });
     if (usage.storedBytes + bytes.byteLength > UPLOAD_STORAGE_PER_TENANT_MAX_MB * MB)
       return yield* new Conflict({ message: STORAGE_FULL });

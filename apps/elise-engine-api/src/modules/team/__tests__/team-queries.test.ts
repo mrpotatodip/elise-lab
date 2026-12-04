@@ -34,6 +34,7 @@ const NOW = new Date("2026-11-08T00:00:00Z");
 const LATER = new Date("2026-11-15T00:00:00Z");
 
 const invite = (overrides: Partial<NewInvite> = {}): NewInvite => ({
+  env: { FREE_PLAN: "false" },
   tenantId,
   actorUserId: adminUserId,
   email: "new@example.com",
@@ -50,6 +51,7 @@ const fail = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.fli
 
 const accept = (tokenHash: string, extra: Partial<Parameters<typeof acceptInviteEffect>[1]> = {}) =>
   acceptInviteEffect(test.pool, {
+    env: { FREE_PLAN: "false" },
     tokenHash,
     now: NOW,
     signedInUserId: undefined,

@@ -1,7 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { buildApp } from "#/index";
+import { realAppDeps } from "#/lib/app-deps";
 import { fakeBindings, TEST_TOKEN, testExecutionContext } from "#/__tests__/fake-bindings";
+import { memoryRunnerMailboxes } from "#/__tests__/memory-runner-mailbox";
 
 // -----
 // One GET through the real app, in-process, against the database in
@@ -16,7 +18,8 @@ it("GET one route against the live database", async () => {
     headers: { authorization: `Bearer ${TEST_TOKEN}`, "x-account-id": account },
   });
   // SAFETY: the app only reads DATABASE_URL and the bindings that fakeBindings fills.
-  const response = await buildApp().app.fetch(request, env as never, testExecutionContext as never);
+  const app = buildApp({ ...realAppDeps, runnerMailbox: memoryRunnerMailboxes().mailbox }).app;
+  const response = await app.fetch(request, env as never, testExecutionContext as never);
   writeFileSync(out, JSON.stringify({ status: response.status, body: await response.json() }, null, 2));
   expect(response.status).toBeLessThan(600);
 }, 60_000);

@@ -1,4 +1,5 @@
 import type { Conflict, DbError, Forbidden, Invalid, NotFound } from "#/lib/effect-query";
+import type { FreeSwitch } from "#/modules/billing";
 import type { QueuedEmail, TeamInviteEmail } from "#/modules/email";
 
 export type TeamFailure = Conflict | Forbidden | Invalid | NotFound | DbError;
@@ -7,6 +8,7 @@ export type TeamFailure = Conflict | Forbidden | Invalid | NotFound | DbError;
 // Invites
 // -----
 export type NewInvite = {
+  env: FreeSwitch;
   tenantId: string;
   actorUserId: string;
   email: string;
@@ -28,6 +30,7 @@ export type NoticeMailer = {
 };
 
 export type AcceptInvite = {
+  env: FreeSwitch;
   tokenHash: string;
   now: Date;
   signedInUserId: string | undefined;

@@ -29,6 +29,14 @@ export const PLAN_REFUND_LINE = "A refund can be asked for within 14 days of the
 export const PLAN_YEARLY_BACK_LINE =
   "Going back to monthly means cancelling at the end of the year, then subscribing monthly.";
 
+// -----
+// The Plan a Free account is offered at its limit. Its key stays
+// "solo"; people read it as Starter.
+// -----
+export const PLAN_UPGRADE_KEY = "solo";
+export const PLAN_ASK_UPGRADE_LINE = "Ask an account admin to upgrade the plan.";
+export const PLAN_PAGE_LABEL = "See plans";
+
 export const PLAN_POINTS = [
   "A flat price, with no Elise charge per scan.",
   "Scans run through a Runner on your own AI subscription.",

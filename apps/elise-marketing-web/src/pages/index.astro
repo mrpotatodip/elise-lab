@@ -117,14 +117,25 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS,
               PRICING.plans.map((plan) => (
                 <article class="plan">
                   <h3>{plan.name}</h3>
-                  <p class="plan-price when-month">
-                    {plan.price}
-                    <span>per month</span>
-                  </p>
-                  <p class="plan-price when-year">
-                    {plan.yearlyPrice}
-                    <span>per year, {plan.yearlyPerMonth} a month</span>
-                  </p>
+                  {
+                    "priceUnit" in plan ? (
+                      <p class="plan-price">
+                        {plan.price}
+                        <span>{plan.priceUnit}</span>
+                      </p>
+                    ) : (
+                      <Fragment>
+                        <p class="plan-price when-month">
+                          {plan.price}
+                          <span>per month</span>
+                        </p>
+                        <p class="plan-price when-year">
+                          {plan.yearlyPrice}
+                          <span>per year, {plan.yearlyPerMonth} a month</span>
+                        </p>
+                      </Fragment>
+                    )
+                  }
                   <p class="plan-summary">{plan.summary}</p>
                   <ul>{plan.points.map((point) => <li>{point}</li>)}</ul>
                 </article>

@@ -2,6 +2,7 @@ export { dashboardLinkOf, enqueueEmail, enqueueEmailsQuietly, handleEmailQueue, 
 export type {
   AnthropicKeyChangedEmail,
   BudgetChangedEmail,
+  FreeAccountsAlertEmail,
   LegacyInviteEmail,
   PasswordResetDoneEmail,
   PasswordResetEmail,

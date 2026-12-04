@@ -4,6 +4,8 @@ status: accepted
 
 # Lifetime is a capped Billing interval, not a Plan
 
+Changed 2026-12-04 (ADR 0030): Solo, to be relabelled Starter with 3 members, gets no Lifetime, because $149 is only about 25 months of its price. Business Lifetime stays off sale while monthly and yearly are tested. The rest of this record is as agreed 2026-11-30.
+
 Agreed 2026-11-30; the engine is built (#549), and it is not on sale until a Plan has its Stripe lifetime price ID. We want money up front and an easy first purchase while nobody pays yet, so Solo ($149) and Business ($699, 20 members) can be bought once. Lifetime is a third Billing interval on those two Plans, at most 100 active across both. It covers the Plan's normal dashboard features with a member cap that never goes down, and never AI usage, hosted scans or a future paid add-on, because we must not owe a cost that repeats. The promise cannot be taken back from people who bought it, so no sale happens before Anthropic has answered whether the Runner may use a customer's subscription, one real card payment and refund has worked, and a lawyer has checked the lifetime terms.
 
 ## Considered options

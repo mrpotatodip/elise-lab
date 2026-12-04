@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { EngineFailure, isFreeLimitCode } from "#/lib/engine-failure";
 import { READ_TIMEOUT_MESSAGE, WRITE_TIMEOUT_MESSAGE } from "#/lib/engine-timeout";
 import { tryCatch } from "#/lib/try-catch";
 
@@ -78,6 +79,7 @@ export async function engineFetch(path: string, init: EngineInit = {}, auth: Eng
         : body.success
           ? body.data.message
           : `Engine error ${res.status}`;
+    if (isFreeLimitCode(code)) throw new EngineFailure("EngineRefused", message, { status: res.status, code });
     throw new EngineError(message, res.status, code);
   }
   return res;

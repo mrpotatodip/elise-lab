@@ -6,6 +6,8 @@ import {
   planBilledYearlySentence,
   planBillingAction,
   planConfirmingPayment,
+  planFreeStartView,
+  planFreeView,
   planKeyLabel,
   planLifetimeViews,
   planPeriodSentence,
@@ -16,7 +18,69 @@ import {
   planSwitchOffers,
   planSwitchPending,
   planTrialView,
+  planUpgradeLabel,
+  planUpgradeOffer,
 } from "#/modules/plan/utils/plan-format";
+
+const free = (scansLeft: number) => ({ scanLimit: 3, scansLeft, resetsAt: "2027-01-01T00:00:00.000Z" });
+
+const OFFERS = [
+  { key: "runner", label: "Business", monthlyPriceUsd: 35, includedCreditUsd: 0, maxMembers: 20 },
+  { key: "solo", label: "Starter", monthlyPriceUsd: 6, includedCreditUsd: 0, maxMembers: 3 },
+];
+
+describe("planUpgradeOffer", () => {
+  it.each([
+    { members: 1, pendingInvites: 0, label: "Upgrade to Starter, $6 a month" },
+    { members: 2, pendingInvites: 1, label: "Upgrade to Starter, $6 a month" },
+    { members: 3, pendingInvites: 1, label: "Upgrade to Business, $35 a month" },
+  ])("offers a plan that holds $members people and $pendingInvites invites", ({ label, ...seats }) => {
+    const found = planUpgradeOffer(OFFERS, seats);
+
+    expect(found && planUpgradeLabel(found)).toBe(label);
+  });
+
+  it("offers none when no plan on sale holds everyone", () => {
+    expect(planUpgradeOffer(OFFERS, { members: 21, pendingInvites: 0 })).toBeNull();
+  });
+});
+
+describe("planFreeView", () => {
+  it.each([
+    ["Scans left, to anyone", 2, false, "none", "2 of 3 Free Scans left"],
+    ["the limit, to an admin", 0, true, "upgrade", "No Free Scans left"],
+    ["the limit, to a member", 0, false, "askAdmin", "No Free Scans left"],
+  ] as const)("reads %s", (_name, scansLeft, canManage, next, words) => {
+    const view = planFreeView(free(scansLeft), canManage);
+
+    expect(view.next).toBe(next);
+    expect(view.sentence).toContain(words);
+    expect(view.sentence).toContain("Jan 1, 2027");
+  });
+
+  it.each([
+    ["an admin", true, "upgrade"],
+    ["a member", false, "askAdmin"],
+  ] as const)("tells %s of a new Account that Free is paused", (_name, canManage, next) => {
+    const view = planFreeView({ ...free(3), paused: true }, canManage);
+
+    expect(view.next).toBe(next);
+    expect(view.sentence).toContain("New Free accounts are paused");
+  });
+});
+
+describe("planFreeStartView", () => {
+  it.each([
+    ["nothing to an admin with nothing over the limit", undefined, true, null],
+    ["a member that only an admin starts", undefined, false, true],
+    ["an admin to pick while a pick is missing", { repoId: "r1", runnerId: null }, true, true],
+    ["an admin that the pick is made", { repoId: "r1" }, true, false],
+  ] as const)("tells %s", (_name, keep, isAdmin, blocked) => {
+    const view = planFreeStartView({ ...free(2), keep }, isAdmin);
+
+    expect(view?.blocked ?? null).toBe(blocked);
+  });
+});
 
 describe("planTrialView", () => {
   const now = Date.parse("2026-12-01T00:00:00Z");

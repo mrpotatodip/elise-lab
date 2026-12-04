@@ -31,8 +31,8 @@ export class ValidationError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = "Resource already exists") {
-    super(message, 409, "CONFLICT");
+  constructor(message = "Resource already exists", code = "CONFLICT") {
+    super(message, 409, code);
   }
 }
 
@@ -55,8 +55,8 @@ export class ExternalServiceError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = "Forbidden") {
-    super(message, 403, "FORBIDDEN");
+  constructor(message = "Forbidden", code = "FORBIDDEN") {
+    super(message, 403, code);
   }
 }
 

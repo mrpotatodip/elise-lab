@@ -39,4 +39,11 @@ export type DeviceAccount = { id: string; name: string; runScans: boolean; maxCl
 
 export type DeviceChoices = { runScans: boolean; cli: DeviceCli };
 
-export type DeviceLoginView = { login: PendingRunnerLogin | null; accounts: DeviceAccount[]; yourIp: string | null };
+export type DevicePlans = { sessionAccountId: string | null; planAdminOf: string[] };
+
+export type DeviceLoginView = {
+  login: PendingRunnerLogin | null;
+  accounts: DeviceAccount[];
+  plans: DevicePlans;
+  yourIp: string | null;
+};

@@ -35,7 +35,7 @@ app.post(
     }
     const ip = c.req.header("cf-connecting-ip") ?? "local";
     const data = await deps.withTenant(c, accountId, (db) =>
-      runEffect(approveRunnerLoginSvc(db, accountId, actorUserId, ip, body)),
+      runEffect(approveRunnerLoginSvc(c.env, db, accountId, actorUserId, ip, body)),
     );
     if (data.runnerId) {
       await notifyRunnerChange(c, {

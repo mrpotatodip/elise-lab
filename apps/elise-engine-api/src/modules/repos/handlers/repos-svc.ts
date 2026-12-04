@@ -8,8 +8,9 @@ import type {
   RepoList,
   ScanDiff,
 } from "@repo/contracts/elise";
-import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
-import { scanReads } from "#/modules/scan-ledger";
+import type { AppDbType, AppTxDbType, TenantDbType } from "#/lib/db-connection";
+import { holdFreePlacesEffect, type FreeSwitch } from "#/modules/billing";
+import { repoPlacesOf, scanReads } from "#/modules/scan-ledger";
 import { REPOS_HISTORY_LIMIT } from "#/modules/repos/constants";
 import { addBranchesEffect, isCommitId, listBranchesEffect, normalizeBranchName } from "#/modules/branches";
 import {
@@ -29,14 +30,19 @@ import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/regist
 export const listReposSvc = (db: AppDbType, accountId: string, removedOnly = false): Effect.Effect<RepoList, DbError> =>
   listReposEffect(db, accountId, undefined, removedOnly).pipe(Effect.map((repos) => ({ repos })));
 
+const heldRepoPlacesEffect = (db: AppDbType & Pick<TenantDbType, "execute">, env: FreeSwitch, accountId: string) =>
+  holdFreePlacesEffect(db, env, accountId).pipe(Effect.map(repoPlacesOf));
+
 export const restoreRepoSvc = (
-  db: AppDbType,
+  env: FreeSwitch,
+  db: AppDbType & Pick<TenantDbType, "execute">,
   accountId: string,
   repoId: string,
   userId: string,
   masterKey?: string,
 ): Effect.Effect<RepoDetail, NotFound | Conflict | DbError> =>
-  restoreRepoEffect(db, accountId, repoId, userId).pipe(
+  heldRepoPlacesEffect(db, env, accountId).pipe(
+    Effect.flatMap((places) => restoreRepoEffect(db, accountId, repoId, userId, places)),
     Effect.flatMap(() => getRepoSvc(db, accountId, repoId, masterKey)),
   );
 
@@ -102,7 +108,8 @@ const branchNamesOf = (names: string[]): Effect.Effect<string[], Invalid> =>
   });
 
 export const addRepoSvc = (
-  db: AppTxDbType,
+  env: FreeSwitch,
+  db: AppTxDbType & Pick<TenantDbType, "execute">,
   accountId: string,
   body: AddRepoBody,
   masterKey?: string,
@@ -110,7 +117,8 @@ export const addRepoSvc = (
   Effect.gen(function* () {
     const fixed = sourceProviderOf(body.provider ?? DEFAULT_SOURCE_PROVIDER_ID).fixedBranch;
     const names = fixed === null ? yield* branchNamesOf(body.branches ?? []) : [fixed];
-    const repoId = yield* addRepoEffect(db, accountId, body.repo, names, body.provider);
+    const places = yield* heldRepoPlacesEffect(db, env, accountId);
+    const repoId = yield* addRepoEffect(db, accountId, body.repo, names, body.provider, places);
     return yield* getRepoSvc(db, accountId, repoId, masterKey);
   });
 

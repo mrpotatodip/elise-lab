@@ -24,6 +24,26 @@ export const ScanProfileCapSchema = z.object({
   holdUsd: z.number().min(0).nullable(),
 });
 
+export const FreeKeepSchema = z.object({
+  repoId: z.string().nullable().optional(),
+  runnerId: z.string().nullable().optional(),
+});
+
+export const FreePickBodySchema = z
+  .object({ repoId: z.uuid().optional(), runnerId: z.uuid().optional() })
+  .refine((body) => body.repoId !== undefined || body.runnerId !== undefined, "Pick a Repo or a Runner");
+
+export type FreeKeep = z.infer<typeof FreeKeepSchema>;
+export type FreePickBody = z.infer<typeof FreePickBodySchema>;
+
+export const FreeScansSchema = z.object({
+  scanLimit: z.number().int().min(1),
+  scansLeft: z.number().int().min(0),
+  resetsAt: z.string(),
+  paused: z.boolean().optional(),
+  keep: FreeKeepSchema.optional(),
+});
+
 // -----
 // GET /usage/credit: the credit an account may spend on scans now,
 // with the plan that grants it. balanceUsd already has the holds of
@@ -35,6 +55,7 @@ export const ScanProfileCapSchema = z.object({
 // profiles lists the cap and the hold of each scan profile.
 // -----
 export const CreditBalanceSchema = z.object({
+  free: FreeScansSchema.optional(),
   profiles: z.array(ScanProfileCapSchema).optional(),
   planKey: z.string().nullable(),
   keySource: z.enum(["platform", "account"]).nullable(),
@@ -44,6 +65,7 @@ export const CreditBalanceSchema = z.object({
   scanAllowance: z.number().int().min(1).nullable(),
 });
 
+export type FreeScans = z.infer<typeof FreeScansSchema>;
 export type ScanProfileCap = z.infer<typeof ScanProfileCapSchema>;
 export type CreditBalance = z.infer<typeof CreditBalanceSchema>;
 
@@ -69,6 +91,7 @@ export type CreditBalance = z.infer<typeof CreditBalanceSchema>;
 export const PlanTrialSchema = z.object({ status: z.enum(TRIAL_STATUS_VALUES), endsAt: z.string() });
 
 export const PlanDetailsSchema = z.object({
+  free: FreeScansSchema.optional(),
   trial: PlanTrialSchema.nullable().optional(),
   plan: z
     .object({

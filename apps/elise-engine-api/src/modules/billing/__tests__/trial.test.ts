@@ -24,7 +24,7 @@ const start = (tenantId: string, now: Date) =>
   asTenant(test, tenantId, (db) => Effect.runPromise(startTrialEffect(db, tenantId, now)));
 const planOf = (tenantId: string) => Effect.runPromise(planOfEffect(test.http, tenantId));
 const trialOf = async (tenantId: string, now: Date) =>
-  (await Effect.runPromise(planDetailsEffect(test.http, tenantId, now))).trial;
+  (await Effect.runPromise(planDetailsEffect(test.http, tenantId, now, { FREE_PLAN: "false" }))).trial;
 const subscribe = async (tenantId: string, status: "active" | "canceled") => {
   const [plan] = await test.raw.select().from(platformMasterPlans).where(eq(platformMasterPlans.key, "runner"));
   await test.raw.insert(tenantSubscriptions).values({ tenantId, planId: plan.id, status, source: "grant" });

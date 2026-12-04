@@ -4,7 +4,7 @@ import { hasAccessPower } from "@repo/contracts/elise";
 import { retryRead } from "#/lib/engine-timeout";
 import { runnersQuery } from "#/modules/runner";
 import { scansQuery } from "#/modules/scan";
-import { gettingStarted, hasOwnReport, hasSeenRunner, type GettingStartedResult } from "../utils";
+import { gettingStarted, type GettingStartedResult } from "../utils";
 import { useGettingStartedFlag } from "./use-getting-started-flag";
 
 export function useGettingStarted(): GettingStartedResult | null {
@@ -14,9 +14,8 @@ export function useGettingStarted(): GettingStartedResult | null {
   const { data: list } = useQuery({ ...scansQuery(), refetchOnWindowFocus: "always", retry: retryRead });
   const [gitSkipped] = useGettingStartedFlag(accountId, "git-skipped");
   const [dismissed] = useGettingStartedFlag(accountId, "dismissed");
-  const cardShown = !dismissed && !!list && !hasOwnReport(list.scans);
   const { data: runners } = useQuery({
-    ...runnersQuery((items) => cardShown && !hasSeenRunner(items)),
+    ...runnersQuery(),
     enabled: canSeeRunners,
     refetchOnWindowFocus: "always",
     retry: retryRead,

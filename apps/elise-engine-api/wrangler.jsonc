@@ -16,12 +16,16 @@
     },
   ],
   "durable_objects": {
-    "bindings": [{ "class_name": "FullScanSandbox", "name": "SANDBOX_FULL" }],
+    "bindings": [
+      { "class_name": "FullScanSandbox", "name": "SANDBOX_FULL" },
+      { "class_name": "RunnerMailboxObject", "name": "RUNNER_MAILBOX" },
+    ],
   },
   // ScanSandbox was the lite Sandbox class: its "deleted" entry retires it, and a lite Scan that is still running loses its Sandbox and its Workflow (elise-scan-workflow is no longer bound). Deploy this only when no lite Scan is queued or running. Keep the entry until the next deploy has gone out; it is harmless after that.
   "exports": {
     "ScanSandbox": { "type": "durable-object", "state": "deleted" },
     "FullScanSandbox": { "type": "durable-object", "storage": "sqlite" },
+    "RunnerMailboxObject": { "type": "durable-object", "storage": "sqlite" },
   },
   "workflows": [
     { "name": "elise-full-scan-workflow", "binding": "SCAN_WORKFLOW_FULL", "class_name": "FullScanWorkflow" },
@@ -41,8 +45,7 @@
     { "name": "VERIFICATION_RESEND_ADDRESS_LIMITER", "namespace_id": "1012", "simple": { "limit": 3, "period": 60 } },
   ],
   "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "repo-scan-reports" }],
-  // Upload retention (docs/adr/0008-git-providers.md): once a day the scheduled handler deletes zips no Scan has read 30 days after upload, and upload objects with no row.
-  "triggers": { "crons": ["17 3 * * *"] },
+  // Upload retention (docs/adr/0008-git-providers.md): once a day the scheduled handler deletes zips no Scan has read 30 days after upload, and upload objects with no row.  "triggers": { "crons": ["17 3 * * *"] },
   // Tenant-scoped routes connect as the elise_app role (no BYPASSRLS) and set app.tenant_id per transaction. Caching must stay off on this config: Hyperdrive caches SELECT results by query text, so a cached answer would cross accounts.
   "hyperdrive": [{ "binding": "HYPERDRIVE_TENANT", "id": "c40dce1918af46b2bdf7be08609ba654" }],
   // Emails: the Worker queues one message per email (src/modules/email), the consumer below sends it, and the dead-letter consumer logs what ran out of retries. The queues must exist before a deploy (wrangler queues create). The code calls the binding EMAIL_QUEUE, but the Cloudflare queues keep their first names (elise-invite-emails, elise-invite-emails-dlq): a queue cannot be renamed, only replaced by a second queue with a drain window, for a name only the operator sees. The binding may send only from the one sender address.
@@ -70,6 +73,7 @@
     "MONTHLY_BUDGET_USD": "20",
     "BUDGET_ALLOWANCE_USD": "1000",
     "BILLING_ENFORCED": "false",
+    "FREE_PLAN": "false",
     "STRIPE_BRANDING_ICON_FILE_ID": "file_1UeVDnJwpb6MWU7esr4SUtOQ",
     "STRIPE_BRANDING_LOGO_FILE_ID": "file_1UeV8FJwpb6MWU7eo8WtPrkC",
     "DASHBOARD_URL": "https://app.eliselab.com",

@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, gt, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { Effect } from "effect";
 import { partyPersons, scanFindings, scanRunnerJobs, scans, tenantRunners, tenants } from "@repo/db-elise";
 import type { Runner, RunnerIdentity } from "@repo/contracts/elise";
@@ -6,7 +6,7 @@ import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { Forbidden, toDbError, type DbError } from "#/lib/effect-query";
 import { actorPartyOf } from "#/modules/audit-trail";
 import { liveScanStateSql } from "#/modules/scan-lifecycle";
-import type { NewRunner, PairingClaim } from "#/modules/runners/types";
+import type { ListedRunner, NewRunner, PairingClaim } from "#/modules/runners/types";
 
 type RunnerRow = { id: string; name: string; tenantId: string };
 
@@ -55,6 +55,22 @@ export const createRunnerEffect = (
     ),
   );
 
+export const takenRunnerPlacesEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<number, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ taken: count() })
+        .from(tenantRunners)
+        .where(
+          and(
+            eq(tenantRunners.tenantId, tenantId),
+            isNull(tenantRunners.revokedAt),
+            or(isNotNull(tenantRunners.tokenHash), gt(tenantRunners.pairingExpiresAt, now)),
+          ),
+        ),
+    catch: toDbError,
+  }).pipe(Effect.map(([row]) => row.taken));
+
 export const claimPairingEffect = (
   db: DbConnectType,
   claim: PairingClaim,
@@ -80,7 +96,7 @@ export const claimPairingEffect = (
     catch: toDbError,
   }).pipe(Effect.flatMap((rows) => identityOrNull(db, rows)));
 
-export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<Runner[], DbError> =>
+export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<ListedRunner[], DbError> =>
   Effect.tryPromise({
     try: () =>
       db
@@ -92,9 +108,9 @@ export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): E
     catch: toDbError,
   }).pipe(
     Effect.map((rows) =>
-      rows.map(({ runner: row, firstName, lastName }): Runner => {
+      rows.map(({ runner: row, firstName, lastName }): ListedRunner => {
         const live = row.pairingExpiresAt !== null && row.pairingExpiresAt > now;
-        return {
+        const runner: Runner = {
           id: row.id,
           name: row.name,
           state: row.tokenHash !== null ? "connected" : live ? "waiting" : "expired",
@@ -104,16 +120,33 @@ export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): E
           lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
           createdByName: firstName === null ? null : `${firstName} ${lastName}`.trim(),
         };
+        return { runner, tokenHash: row.tokenHash };
       }),
     ),
   );
+
+export const findRunnerTokenHashEffect = (
+  db: AppDbType,
+  tenantId: string,
+  runnerId: string,
+): Effect.Effect<{ tokenHash: string | null } | null, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ tokenHash: tenantRunners.tokenHash })
+        .from(tenantRunners)
+        .where(
+          and(eq(tenantRunners.id, runnerId), eq(tenantRunners.tenantId, tenantId), isNull(tenantRunners.revokedAt)),
+        ),
+    catch: toDbError,
+  }).pipe(Effect.map(([row]) => row ?? null));
 
 export const removeRunnerEffect = (
   db: AppDbType,
   tenantId: string,
   runnerId: string,
   now: Date,
-): Effect.Effect<boolean, DbError> =>
+): Effect.Effect<{ tokenHash: string | null } | null, DbError> =>
   Effect.tryPromise({
     try: async () => {
       const revoked = db.$with("revoked").as(
@@ -123,7 +156,7 @@ export const removeRunnerEffect = (
           .where(
             and(eq(tenantRunners.id, runnerId), eq(tenantRunners.tenantId, tenantId), isNull(tenantRunners.revokedAt)),
           )
-          .returning({ id: tenantRunners.id }),
+          .returning({ id: tenantRunners.id, tokenHash: tenantRunners.tokenHash }),
       );
       const cancelled = db.$with("cancelled").as(
         db
@@ -158,8 +191,11 @@ export const removeRunnerEffect = (
           .where(inArray(scanFindings.scanId, db.select({ id: stopped.id }).from(stopped)))
           .returning({ id: scanFindings.id }),
       );
-      const rows = await db.with(revoked, cancelled, stopped, cleared).select({ id: revoked.id }).from(revoked);
-      return rows.length > 0;
+      const [row] = await db
+        .with(revoked, cancelled, stopped, cleared)
+        .select({ tokenHash: revoked.tokenHash })
+        .from(revoked);
+      return row ?? null;
     },
     catch: toDbError,
   });
@@ -189,16 +225,5 @@ export const findRunnerByTokenEffect = (
 ): Effect.Effect<RunnerIdentity | null, DbError> =>
   Effect.tryPromise({
     try: () => db.select(identityColumns).from(tenantRunners).where(liveTokenIs(tokenHash)),
-    catch: toDbError,
-  }).pipe(Effect.flatMap((rows) => identityOrNull(db, rows)));
-
-export const seeRunnerByTokenEffect = (
-  db: DbConnectType,
-  tokenHash: string,
-  now: Date,
-): Effect.Effect<RunnerIdentity | null, DbError> =>
-  Effect.tryPromise({
-    try: () =>
-      db.update(tenantRunners).set({ lastSeenAt: now }).where(liveTokenIs(tokenHash)).returning(identityColumns),
     catch: toDbError,
   }).pipe(Effect.flatMap((rows) => identityOrNull(db, rows)));

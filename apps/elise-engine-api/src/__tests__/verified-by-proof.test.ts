@@ -48,6 +48,7 @@ const invite = async (email: string) => {
   const tokenHash = crypto.randomUUID();
   await Effect.runPromise(
     createInviteEffect(db.pool, {
+      env: { FREE_PLAN: "false" },
       tenantId,
       actorUserId: adminUserId,
       email,
@@ -67,6 +68,7 @@ const acceptInvite = (
 ) =>
   Effect.runPromise(
     acceptInviteEffect(db.pool, {
+      env: { FREE_PLAN: "false" },
       tokenHash,
       now: NOW,
       signedInUserId: extra.signedInUserId,

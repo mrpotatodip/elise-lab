@@ -11,9 +11,11 @@ import {
   type StartedRunnerLogin,
   type StartRunnerLoginBody,
 } from "@repo/contracts/elise";
-import type { AppDbType, DbConnectType } from "#/lib/db-connection";
+import type { AppDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
+import type { FreeSwitch } from "#/modules/billing";
 import { generateCliAccessToken, hashCliAccessToken } from "#/modules/cli-access";
-import { Forbidden, type DbError } from "#/lib/effect-query";
+import { Forbidden, type Conflict, type DbError } from "#/lib/effect-query";
+import { requireRunnerPlaceEffect } from "./runner-place-svc";
 import {
   RUNNER_LOGIN_CLEANUP_BATCH,
   RUNNER_LOGIN_INVALID,
@@ -79,13 +81,15 @@ export const lookupRunnerLoginSvc = (
   });
 
 export const approveRunnerLoginSvc = (
-  db: AppDbType,
+  env: FreeSwitch,
+  db: AppDbType & Pick<TenantDbType, "execute">,
   accountId: string,
   userId: string,
   ip: string,
   body: ApproveRunnerLoginBody,
-): Effect.Effect<ApprovedRunnerLogin, Forbidden | DbError> =>
+): Effect.Effect<ApprovedRunnerLogin, Conflict | Forbidden | DbError> =>
   Effect.gen(function* () {
+    if (body.runScans) yield* requireRunnerPlaceEffect(env, db, accountId);
     const userCodeHash = yield* Effect.promise(() => hashPairingCode(body.userCode));
     const approved = yield* approveLoginEffect(db, {
       userCodeHash,

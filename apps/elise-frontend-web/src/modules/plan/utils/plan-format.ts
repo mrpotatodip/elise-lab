@@ -1,5 +1,6 @@
 import type { CreditEntry, PlanDetails, PlanOffer } from "@repo/contracts/elise";
 import { usageUsd } from "#/modules/usage";
+import { PLAN_UPGRADE_KEY } from "../constants";
 
 type StatusView = { label: string; variant: "success" | "warning" | "destructive" | "neutral"; note: string | null };
 
@@ -178,6 +179,51 @@ export const planTrialSentence = (view: PlanTrialView) => {
   const days = view.daysLeft === 1 ? "1 day" : `${view.daysLeft} days`;
   return `Free trial: ${days} left, ends ${date}. No card is needed.`;
 };
+
+export const planFreeView = (free: NonNullable<PlanDetails["free"]>, canManage: boolean) => {
+  const resets = `The count resets on ${planDateLabel(free.resetsAt)} (UTC).`;
+  const upgrade = canManage ? ("upgrade" as const) : ("askAdmin" as const);
+  if (free.paused === true)
+    return {
+      sentence: "New Free accounts are paused for now. This account needs a paid plan to run its first Scan.",
+      next: upgrade,
+    };
+  if (free.scansLeft > 0)
+    return {
+      sentence: `${free.scansLeft} of ${free.scanLimit} Free Scans left this month. ${resets}`,
+      next: "none" as const,
+    };
+  return {
+    sentence: `No Free Scans left this month, counting any still running. ${resets} Earlier Reports stay open.`,
+    next: upgrade,
+  };
+};
+
+export const planFreeStartView = (free: NonNullable<PlanDetails["free"]>, isAdmin: boolean) => {
+  if (!isAdmin)
+    return { sentence: "On Free only an account admin starts Scans. Ask an account admin.", blocked: true, pick: null };
+  const { keep } = free;
+  if (keep === undefined) return null;
+  const blocked = Object.values(keep).includes(null);
+  return {
+    sentence: blocked
+      ? "This account holds more than Free does. Nothing is deleted. Pick what to keep using, then start Scans."
+      : "This account holds more than Free does. Nothing is deleted. Scans run only on what is picked here.",
+    blocked,
+    pick: keep,
+  };
+};
+
+export const planUpgradeOffer = (offers: PlanOffer[], seats: PlanDetails["seats"] | undefined) => {
+  const used = seats === undefined ? 0 : seats.members + seats.pendingInvites;
+  const fits = offers
+    .filter((offer) => offer.maxMembers >= used)
+    .toSorted((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd);
+  return fits.find((offer) => offer.key === PLAN_UPGRADE_KEY) ?? fits[0] ?? null;
+};
+
+export const planUpgradeLabel = (offer: Pick<PlanOffer, "label" | "monthlyPriceUsd">) =>
+  `Upgrade to ${offer.label}, $${offer.monthlyPriceUsd} a month`;
 
 export const planMemberCap = (maxMembers: number) => (maxMembers === 1 ? "1 member" : `Up to ${maxMembers} members`);
 

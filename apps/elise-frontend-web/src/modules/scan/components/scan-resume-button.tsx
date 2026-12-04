@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { cn } from "#/lib/utils";
+import { PlanLimitNotice } from "#/modules/plan";
 import { resumeScan } from "../api";
 import { scanKeys } from "../hooks";
 import type { ScanStatus } from "../schemas";
@@ -27,7 +29,8 @@ export function ScanResumeButton({
 
   if (state.kind === "hidden") return null;
   const reasonId = `resume-note-${scan.scanId}`;
-  const note = state.kind === "disabled" ? state.reason : resume.isError ? resume.error.message : null;
+  const refused = resume.isError && freeLimitOf(resume.error) === null;
+  const note = state.kind === "disabled" ? state.reason : refused ? resume.error.message : null;
 
   return (
     <div className="grid justify-items-end gap-1">
@@ -49,6 +52,7 @@ export function ScanResumeButton({
           {note}
         </p>
       )}
+      <PlanLimitNotice error={resume.error} className="max-w-xs" />
     </div>
   );
 }

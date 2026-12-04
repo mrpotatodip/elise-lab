@@ -1,9 +1,12 @@
 import type { Effect } from "effect";
-import type { ScanArtifact, ScanUsage } from "@repo/contracts/elise";
+import type { FreeKeep, ScanArtifact, ScanUsage } from "@repo/contracts/elise";
 import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-query";
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
 import type { SourceProviderId } from "#/providers/registry";
+import type { FreeUse } from "#/modules/billing";
 import type { Unsealer } from "#/modules/sealed-data";
+
+export type RepoPlaces = { limit: number; refusal: { message: string; code?: string } };
 
 export type ScanPatch = {
   status?: ScanState;
@@ -26,8 +29,19 @@ export type ScanFileRef = { r2Key: string; contentType: string };
 export type ScanPage = { scans: ScanStatus[]; nextCursor: string | null };
 
 export type ScanRepo = {
-  ensureRepo: (accountId: string, url: string, provider?: SourceProviderId) => Effect.Effect<RepoRecord, DbError>;
-  restoreRepo: (accountId: string, repoId: string, userId?: string) => Effect.Effect<void, Conflict | DbError>;
+  ensureRepo: (
+    accountId: string,
+    url: string,
+    provider?: SourceProviderId,
+    places?: RepoPlaces,
+  ) => Effect.Effect<RepoRecord, Conflict | DbError>;
+  restoreRepo: (
+    accountId: string,
+    repoId: string,
+    userId: string | undefined,
+    places: RepoPlaces,
+  ) => Effect.Effect<void, Conflict | DbError>;
+  lockFreePlaces: (accountId: string) => Effect.Effect<void, DbError>;
   create: (params: ScanParams, repoId: string, nowMs: number) => Effect.Effect<void, DbError | Conflict>;
   mark: (accountId: string, scanId: string, patch: ScanPatch) => Effect.Effect<void, DbError | ExternalError>;
   heartbeat: (accountId: string, scanId: string) => Effect.Effect<void, DbError>;
@@ -36,9 +50,12 @@ export type ScanRepo = {
   get: (accountId: string, scanId: string) => Effect.Effect<ScanStatus | null, DbError>;
   lockActiveScans: (accountId: string) => Effect.Effect<void, DbError>;
   activeSince: (accountId: string, nowMs: number) => Effect.Effect<ScanStatus[], DbError>;
+  freeUse: (accountId: string, nowMs: number) => Effect.Effect<FreeUse, DbError>;
+  freeKeep: (accountId: string) => Effect.Effect<FreeKeep, DbError>;
   file: (accountId: string, scanId: string, name: string) => Effect.Effect<ScanFileRef | null, DbError>;
   stop: (accountId: string, scanId: string, now: Date) => Effect.Effect<void, NotFound | Conflict | DbError>;
   stoppedUsage: (accountId: string, scanId: string, usage: ScanUsage) => Effect.Effect<void, DbError>;
+  runnerTokenHash: (accountId: string, runnerId: string) => Effect.Effect<string | null, DbError>;
   resumeSource: (accountId: string, scanId: string) => Effect.Effect<ResumeSource | null, DbError>;
   unsealer: (accountId: string) => Effect.Effect<Unsealer, DbError>;
 };

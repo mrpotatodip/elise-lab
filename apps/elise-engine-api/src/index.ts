@@ -12,6 +12,7 @@ import { requireScanAccess } from "#/lib/require-scan-access";
 import { requireTwoFactor } from "#/lib/require-two-factor";
 import archivesRoutes, { runUploadRetention } from "#/modules/archives";
 import authRoutes from "#/modules/auth";
+import { runFreeAlert } from "#/modules/billing/api";
 import cliAccessRoutes from "#/modules/cli-access";
 import filesRoutes from "#/modules/files";
 import findingCommentsRoutes from "#/modules/finding-comments";
@@ -37,6 +38,7 @@ import type { AppEnv, AppDeps, Bindings } from "#/types/variables";
 
 export { FullScanSandbox, Outbound } from "#/modules/scan-sandbox";
 export { FullScanWorkflow } from "#/modules/scan-workflow";
+export { RunnerMailboxObject } from "#/modules/runners/lib";
 
 export const buildApp = (deps: AppDeps = realAppDeps) => {
   const app = new Hono<AppEnv>();
@@ -156,6 +158,7 @@ export default {
     ),
   scheduled: (_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
     ctx.waitUntil(runUploadRetention(env, (promise) => ctx.waitUntil(promise)));
+    ctx.waitUntil(runFreeAlert(env, (promise) => ctx.waitUntil(promise)));
   },
 };
 

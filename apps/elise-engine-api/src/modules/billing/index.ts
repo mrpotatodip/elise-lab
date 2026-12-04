@@ -1,4 +1,14 @@
 export * from "./constants";
 export * from "./types";
 export * from "./utils";
-export { planOfEffect, startTrialEffect } from "./queries";
+export {
+  freeKeepEffect,
+  freeScansEffect,
+  freeUseEffect,
+  holdFreePlacesEffect,
+  lockFreePlacesEffect,
+  planOfEffect,
+  readOnFree,
+  saveFreePickEffect,
+  startTrialEffect,
+} from "./queries";

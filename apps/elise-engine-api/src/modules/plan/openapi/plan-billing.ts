@@ -48,7 +48,7 @@ export const changePlanDoc = describeRoute({
   security: SERVICE_SECURITY,
   description: routeText({
     context:
-      "An admin moves an account with an active Stripe Subscription to another plan, for example Solo to Business. The answer names the plan asked for. Only Stripe's webhook writes the Subscription, so the account moves to the new plan when the webhook arrives. Stripe prorates the difference on the next invoice.",
+      "An admin moves an account with an active Stripe Subscription to another plan, for example Starter to Business. The answer names the plan asked for. Only Stripe's webhook writes the Subscription, so the account moves to the new plan when the webhook arrives. Stripe prorates the difference on the next invoice.",
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
       "The Worker answers 409 unless the account has an active Stripe Subscription (an operator grant and a lifetime purchase are refused), and when the account is already on the plan.",

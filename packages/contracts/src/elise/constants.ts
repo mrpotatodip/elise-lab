@@ -68,6 +68,15 @@ export const RUNNER_JOB_SOURCES_MAX = 10;
 export const RUNNER_JOB_SOURCE_NAME_MAX = 40;
 
 // -----
+// A claim that finds no job names, in this response header, how
+// many whole seconds the Runner waits before it asks again. The
+// body is unchanged, so an older Runner ignores it and keeps its
+// own 5 seconds, which a newer Runner also keeps when an older
+// engine sends none. The Runner holds the name in Rust.
+// -----
+export const RUNNER_IDLE_WAIT_HEADER = "x-elise-idle-wait-seconds";
+
+// -----
 // Hand-over files: what the engine gives the agent before a Scan
 // starts, as files in its output directory. At most this many, each
 // with a plain file name and a text no longer than the byte limit.
@@ -126,6 +135,40 @@ export const VERDICT_SCAN_WEIGHTS = { quick: 1, standard: 1, deep: 1, lite: 1 } 
 // -----
 export const FINDING_COMMENT_BODY_MAX = 4000;
 export const FINDING_THREAD_EVENT_LIMIT = 200;
+
+// -----
+// What an Account on Free holds. An Upload app uses the Repo
+// place, a pairing code that still waits uses the Runner place,
+// and each saved zip keeps the 50 MB limit every zip has. The
+// engine refuses past a limit with that limit's code, so the
+// dashboard can tell it apart and offer the upgrade.
+// -----
+export const FREE_MEMBERS_MAX = 1;
+export const FREE_REPOS_MAX = 1;
+export const FREE_RUNNERS_MAX = 1;
+export const FREE_ZIPS_MAX = 3;
+export const FREE_LIMIT_CODES = {
+  member: "FREE_MEMBER_LIMIT",
+  repo: "FREE_REPO_LIMIT",
+  runner: "FREE_RUNNER_LIMIT",
+  zip: "FREE_ZIP_LIMIT",
+  scan: "FREE_SCAN_LIMIT",
+  dailyStart: "FREE_DAILY_START_LIMIT",
+  paused: "FREE_PLAN_PAUSED",
+} as const;
+
+// -----
+// Who starts Scans on Free, and on what. Only a person who holds
+// FREE_ADMIN_POWER starts one. An Account whose paid plan ended may
+// hold more Repos or Runners than Free does: such a person picks one
+// of each to keep using, and a Scan runs on those only.
+// -----
+export const FREE_ADMIN_POWER = "company:repos:delete";
+export const FREE_START_CODES = {
+  adminOnly: "FREE_ADMIN_ONLY",
+  pickNeeded: "FREE_PICK_NEEDED",
+  notPicked: "FREE_NOT_PICKED",
+} as const;
 
 // -----
 // Repos and branches: caps per Account and per Repo
