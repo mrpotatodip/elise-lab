@@ -281,6 +281,7 @@ export const scanFindings = pgTable(
     title: text("title").notNull(),
     class: text("class").notNull(),
     file: text("file"),
+    evidenceFilesJson: text("evidence_files_json"),
     line: integer("line"),
     actor: text("actor"),
     impact: text("impact"),

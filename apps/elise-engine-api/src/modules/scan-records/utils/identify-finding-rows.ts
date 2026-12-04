@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { FINDING_SEVERITY_VALUES } from "@repo/contracts/elise";
 import type { HeldFinding, NewFindingRow, ReportedFindingRow } from "#/modules/scan-records/types";
 import { CANNOT_READ, type Sealer } from "#/modules/sealed-data";
@@ -10,10 +11,26 @@ const firstReadableId = async (sealer: Sealer, held: readonly HeldFinding[]) => 
   return null;
 };
 
+const FilesJson = z.array(z.string());
+
+const listedFiles = (text: string) => {
+  try {
+    return FilesJson.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  }
+};
+
+const filesOf = async (sealer: Sealer, finding: HeldFinding): Promise<string[]> => {
+  const stored = await sealer.open.textOrNull(finding.evidenceFilesJson);
+  const listed = stored === null ? undefined : listedFiles(stored);
+  if (listed) return listed;
+  const first = await sealer.open.textOrNull(finding.file);
+  return first === null ? [] : [first];
+};
+
 const isElsewhere = async (sealer: Sealer, reported: readonly string[], held: readonly HeldFinding[]) => {
-  const heldFiles = (await Promise.all(held.map((finding) => sealer.open.textOrNull(finding.file)))).filter(
-    (file) => file !== null,
-  );
+  const heldFiles = (await Promise.all(held.map((finding) => filesOf(sealer, finding)))).flat();
   if (heldFiles.length === 0 && reported.length === 0) return false;
   return !reported.some((file) => heldFiles.includes(file));
 };
@@ -32,12 +49,13 @@ const asReported = async (sealer: Sealer, row: NewFindingRow, isLegacy: boolean)
 
 const identify = async (
   sealer: Sealer,
-  { evidenceFiles, ...row }: ReportedFindingRow,
+  { evidenceFiles, ...reportedRow }: ReportedFindingRow,
   heldBy: ReadonlyMap<string, HeldFinding[]>,
 ) => {
-  const held = heldBy.get(row.findingId);
+  const held = heldBy.get(reportedRow.findingId);
   const dismissed = held?.some((finding) => finding.decision !== null) ?? false;
-  const reported = evidenceFiles ?? (row.file ? [row.file] : []);
+  const reported = evidenceFiles ?? (reportedRow.file ? [reportedRow.file] : []);
+  const row = { ...reportedRow, evidenceFilesJson: JSON.stringify(reported) };
   if (held && !(dismissed && (await isElsewhere(sealer, reported, held)))) return asHeld(sealer, row, held);
   return asReported(sealer, row, heldBy.has(row.fingerprint));
 };

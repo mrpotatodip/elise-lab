@@ -23,7 +23,7 @@ export type NewFindingRow = typeof scanFindings.$inferInsert;
 export type ReportedFindingRow = NewFindingRow & { evidenceFiles?: readonly string[] };
 export type HeldFinding = Pick<
   typeof scanFindings.$inferSelect,
-  "fingerprint" | "fingerprintHmac" | "findingId" | "file"
+  "fingerprint" | "fingerprintHmac" | "findingId" | "file" | "evidenceFilesJson"
 > & { decision: string | null };
 export type ScanBranch = { id: string | null; name: string | null; reason: string | null };
 export type ScanRecord = { scan: NewScanRow; findings: NewFindingRow[] };
