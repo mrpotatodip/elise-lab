@@ -70,10 +70,14 @@ afterAll(async () => {
 });
 
 describe("createInviteEffect and the plan's member cap", () => {
-  it("refuses any invite on a plan that holds one person, and says so", async () => {
-    const solo = await account("solo", "solo");
+  it("holds 3 people on a current Starter subscription", async () => {
+    const small = await account("small", "solo");
 
-    expect(await attempt(solo, "second@example.com")).toContain("holds 1 person");
+    expect([
+      await attempt(small, "one@example.com"),
+      await attempt(small, "two@example.com"),
+      await attempt(small, "three@example.com"),
+    ]).toEqual(["invited", "invited", expect.stringContaining("holds 3 people")]);
   });
 
   it("counts the invites still waiting with the people in the account", async () => {

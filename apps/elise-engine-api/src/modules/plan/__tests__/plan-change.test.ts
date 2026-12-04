@@ -168,7 +168,7 @@ describe("POST /usage/plan/change", () => {
     { members: 2, invites: 1, status: 409, counts: "2 people and 1 pending invite," },
     { members: 2, invites: 0, status: 200, counts: "" },
   ])(
-    "to Starter with $members people and $invites invites answers $status",
+    "to Duo with $members people and $invites invites answers $status",
     async ({ members, invites, status, counts }) => {
       await subscribe(runnerPlanId);
       await setPeople(members);
@@ -183,18 +183,22 @@ describe("POST /usage/plan/change", () => {
   );
 
   it.each([
-    { members: 2, status: 409, counts: "2 people and 0 pending invites, and Solo holds 1" },
-    { members: 1, status: 200, counts: "" },
-  ])("from Starter to Solo with $members people answers $status", async ({ members, status, counts }) => {
-    await subscribe(starterPlanId);
-    await setPeople(members);
-    const answer = await planChange("solo");
-    expect([answer.status, answer.text.includes(counts), stripe.changes.length]).toEqual([
-      status,
-      true,
-      status === 200 ? 1 : 0,
-    ]);
-  });
+    { invites: 1, status: 409, counts: "3 people and 1 pending invite, and Starter holds 3" },
+    { invites: 0, status: 200, counts: "" },
+  ])(
+    "from Business to Starter with 3 people and $invites invites answers $status",
+    async ({ invites, status, counts }) => {
+      await subscribe(runnerPlanId);
+      await setPeople(3);
+      await addInvites(invites);
+      const answer = await planChange("solo");
+      expect([answer.status, answer.text.includes(counts), stripe.changes.length]).toEqual([
+        status,
+        true,
+        status === 200 ? 1 : 0,
+      ]);
+    },
+  );
 
   it("switches the same plan from monthly to yearly", async () => {
     await subscribe(runnerPlanId);
