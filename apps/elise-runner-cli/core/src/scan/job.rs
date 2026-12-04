@@ -24,6 +24,9 @@ use tokio::time::sleep;
 
 pub const POLL_EVERY: Duration = Duration::from_secs(5);
 
+const IDLE_WAIT_HEADER: &str = "x-elise-idle-wait-seconds";
+const IDLE_WAIT_MAX: Duration = Duration::from_secs(300);
+
 const REPORT_TRIES: u32 = 3;
 const ERROR_MAX: usize = 3800;
 
@@ -132,9 +135,14 @@ pub(super) struct PhasePrompt {
 
 pub enum Claimed {
     Job(Box<Job>),
-    Nothing,
+    Nothing { wait: Duration },
     Offline,
     Removed,
+}
+
+fn idle_wait(sent: Option<&str>) -> Duration {
+    let seconds = sent.and_then(|text| text.parse::<u64>().ok()).filter(|seconds| *seconds > 0);
+    seconds.map_or(POLL_EVERY, |seconds| Duration::from_secs(seconds).min(IDLE_WAIT_MAX))
 }
 
 // The settings file is read again for every job, so a host added to it counts from the next Scan.
@@ -142,6 +150,7 @@ pub async fn work_loop(store: &dyn TokenStore, tools: FindTools<'_>, settings_fi
     let never = Stop::never();
     loop {
         remove_expired_now_and_then();
+        let mut wait = POLL_EVERY;
         if let Some(token) = store.token() {
             match claim(&token).await {
                 Claimed::Job(job) => {
@@ -151,10 +160,11 @@ pub async fn work_loop(store: &dyn TokenStore, tools: FindTools<'_>, settings_fi
                     continue;
                 }
                 Claimed::Removed => store.forget(),
-                Claimed::Nothing | Claimed::Offline => {}
+                Claimed::Nothing { wait: asked } => wait = asked,
+                Claimed::Offline => {}
             }
         }
-        sleep(POLL_EVERY).await;
+        sleep(wait).await;
     }
 }
 
@@ -171,10 +181,11 @@ pub async fn claim(token: &str) -> Claimed {
     let Ok(response) = answer else {
         return Claimed::Offline;
     };
+    let wait = idle_wait(response.headers().get(IDLE_WAIT_HEADER).and_then(|value| value.to_str().ok()));
     match response.status() {
         StatusCode::OK => match response.json::<Envelope<Option<Job>>>().await {
             Ok(Envelope { data: Some(job) }) => Claimed::Job(Box::new(job)),
-            Ok(Envelope { data: None }) => Claimed::Nothing,
+            Ok(Envelope { data: None }) => Claimed::Nothing { wait },
             Err(_) => Claimed::Offline,
         },
         StatusCode::UNAUTHORIZED => Claimed::Removed,
@@ -393,4 +404,25 @@ async fn send_report(token: &str, scan_id: &str, report: &Report) -> Sent {
         }
     }
     Sent::No
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_idle_wait_is_the_engines_whole_seconds_within_bounds() {
+        for (sent, seconds) in [
+            (Some("15"), 15),
+            (Some("1"), 1),
+            (None, 5),
+            (Some("0"), 5),
+            (Some("-3"), 5),
+            (Some("1.5"), 5),
+            (Some("soon"), 5),
+            (Some("86400"), 300),
+        ] {
+            assert_eq!(idle_wait(sent), Duration::from_secs(seconds), "{sent:?}");
+        }
+    }
 }

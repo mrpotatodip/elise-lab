@@ -104,6 +104,10 @@ A Runner that holds a Runner token for an Account. Says nothing about whether th
 **Connected Runner**:
 A Paired Runner that is running: it has asked Elise for work in the last 5 minutes. Logging in or pairing alone does not make it Connected. In the code and the contract, `connected` (a Runner's state, the connected Runner list) means Paired, not this.
 
+**Runner mailbox**:
+One Runner's own small store, outside the database: a Durable Object found by the hash of the Runner token (`AppDeps.runnerMailbox`; the rules are in `runnerMailboxOn`, which the in-memory fake runs too). It keeps when the Runner was last seen, saved at most once a minute, and the Runners list reads that time from it; `tenant_runners.last_seen_at` is no longer written and shows only until the mailbox has a time. Removing or disconnecting a Runner closes its mailbox first, and a closed mailbox keeps nothing. Claims still use the database. ADR 0030 holds the reason.
+_Avoid_: queue (that is the email queue), inbox
+
 **Elise CLI**:
 The command-line program `elise` (`apps/elise-runner-cli`), for people and for agents. Its `run` mode is the headless Runner. With `--json` every command prints one object with a `schemaVersion` on standard output and prose on standard error, `run --json` prints one event per line, and it never prompts when no terminal is attached or with `--no-input`. Its `--json` output, its events and its exit codes are a contract that agents rely on, so they change only by addition. ADR 0017 holds the rule.
 _Avoid_: elise-runner (the old command name), headless Runner for the whole program (that is only its `run` mode)
@@ -301,7 +305,7 @@ The most an admin may set as the Monthly budget: `tenants.monthly_scan_budget_al
 _Avoid_: Ceiling (the ceiling of a Budget cap is in its own entry), limit
 
 **Plan**:
-What an Account pays for. Two Plans are offered, both paid through Stripe and both on the Account's own key: Solo (`solo`, $6 a month or $60 a year, 1 member) and Business (`runner`, $35 a month or $350 a year, 20 members); the yearly price needs its Stripe yearly price ID on the row before it is offered. Older rows stay because subscriptions still point to them: Starter (`starter`, $15 a month or $150 a year, 2 members, no longer sold; an Account that holds it keeps it), Pro (`pro`, $49 a month, $49 of Included credit) and Bring your own key (`byok`, $19 a month, no credit, 300 Scans a month). A Plan is a row of `platform_master_plans` with a monthly price, an Included credit, a credit markup (1.5), a carry cap, a Key source and a member cap. The Plan decides the key: Pro always uses the platform's key and takes credit, Bring your own key needs the Account's own key and takes none. An Account's Plan is its `tenant_subscriptions` row; no row means no Plan. A full Scan on the platform's key needs a Plan (`NO_ACTIVE_PLAN` otherwise, whatever `BILLING_ENFORCED` says); an Account with no Plan that has its own key, and any Runner Scan, runs without one. A `grant` row is a Plan the operator gave, never charged. Team is a disabled row kept because subscriptions still point to it. Solo stays disabled until its Stripe price IDs are on the row. This is the subscription, not the Instance type.
+What an Account pays for. Two Plans are offered, both paid through Stripe and both on the Account's own key: Starter (`solo`, $6 a month or $60 a year, 3 members) and Business (`runner`, $35 a month or $350 a year, 20 members); the yearly price needs its Stripe yearly price ID on the row before it is offered. Older rows stay because subscriptions still point to them: Duo (`starter`, $15 a month or $150 a year, 2 members, no longer sold; an Account that holds it keeps it), Pro (`pro`, $49 a month, $49 of Included credit) and Bring your own key (`byok`, $19 a month, no credit, 300 Scans a month). A Plan is a row of `platform_master_plans` with a monthly price, an Included credit, a credit markup (1.5), a carry cap, a Key source and a member cap. The Plan decides the key: Pro always uses the platform's key and takes credit, Bring your own key needs the Account's own key and takes none. An Account's Plan is its `tenant_subscriptions` row; no row means no Plan. A full Scan on the platform's key needs a Plan (`NO_ACTIVE_PLAN` otherwise, whatever `BILLING_ENFORCED` says); an Account with no Plan that has its own key, and any Runner Scan, runs without one. A `grant` row is a Plan the operator gave, never charged. Team is a disabled row kept because subscriptions still point to it. Starter stays disabled until its Stripe price IDs are on the row. This is the subscription, not the Instance type.
 _Avoid_: Tier, subscription (for the Plan itself)
 
 **Subscription**:
@@ -313,11 +317,11 @@ How a Subscription is charged: `month`, `year` or `lifetime` (`tenant_subscripti
 _Avoid_: Annual plan, yearly tier
 
 **Lifetime**:
-A third Billing interval, agreed 2026-11-30 (ADR 0020): one payment for a Solo or Business Plan, with no renewal, for as long as the product exists. It is not a Plan of its own. The member cap never goes down. It covers the Plan's normal dashboard features, and never AI usage, hosted scans or a future paid add-on. At most 100 are sold across both Plans. It is on sale only for a Plan whose row has `stripe_lifetime_price_id`. Each paid payment is a `tenant_lifetime_purchases` row; a full refund or a dispute that holds the money revokes it, which ends access and frees the place (a won dispute gives it back). A holder has no checkout and no Plan change (the answer says to contact support), and its monthly or yearly Stripe subscription ends with the paid period, or at once when a payment is owed. Two payments for the last place are both honoured.
+A third Billing interval, agreed 2026-11-30 (ADR 0020): one payment for a Business Plan (Starter has none, since 2026-12-04), with no renewal, for as long as the product exists. It is not a Plan of its own. The member cap never goes down. It covers the Plan's normal dashboard features, and never AI usage, hosted scans or a future paid add-on. At most 100 are sold. It is on sale only for a Plan whose row has both `lifetime_price_usd` and `stripe_lifetime_price_id`; Business has no Stripe lifetime price, so none is on sale. Each paid payment is a `tenant_lifetime_purchases` row; a full refund or a dispute that holds the money revokes it, which ends access and frees the place (a won dispute gives it back). A holder has no checkout and no Plan change (the answer says to contact support), and its monthly or yearly Stripe subscription ends with the paid period, or at once when a payment is owed. Two payments for the last place are both honoured.
 _Avoid_: Lifetime plan, lifetime deal, forever
 
 **Trial**:
-Agreed 2026-11-30: 7 days of Solo with no card, one per Account, starting at its first Scan request. When it ends, no new Scan starts and earlier results stay readable. It is not a Subscription: it is `tenants.trial_ends_at`, set once, and only an Account with no `tenant_subscriptions` row has one, so any Subscription replaces it. The first Scan request that starts it is a Runner Scan (a hosted one cannot run on it). While it runs, no invite goes past 1 person; people and invites already there stay.
+Agreed 2026-11-30: 7 days of Starter's limits, but for 1 person, with no card, one per Account, starting at its first Scan request. When it ends, no new Scan starts and earlier results stay readable. It is not a Subscription: it is `tenants.trial_ends_at`, set once, and only an Account with no `tenant_subscriptions` row has one, so any Subscription replaces it. The first Scan request that starts it is a Runner Scan (a hosted one cannot run on it). While it runs, no invite goes past 1 person; people and invites already there stay.
 _Avoid_: Demo, free plan, free tier
 
 **Free**:
@@ -325,8 +329,8 @@ Agreed 2026-12-04: the Plan of an Account that is not paying and has no grant. B
 _Avoid_: Free tier, Trial
 
 **Starter**:
-Agreed 2026-12-04, not built yet: the new label of the Plan whose key is `solo`, which then holds 3 members at the same $6 a month or $60 a year. It is not the older Plan whose key is `starter`, which gets another label. It has no Lifetime.
-_Avoid_: Solo (once built), Team
+Agreed 2026-12-04: the label of the Plan whose key is `solo` (labelled Solo before), which holds 3 members at $6 a month or $60 a year. It is not the older Plan whose key is `starter`, now labelled Duo. It has no Lifetime.
+_Avoid_: Solo, Team
 
 **Business**:
 The label (agreed 2026-11-30) of the Plan whose key is `runner`, which holds 20 members. The Runner program keeps its name. Starter is no longer offered.

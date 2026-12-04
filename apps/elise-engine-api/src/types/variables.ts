@@ -9,6 +9,8 @@ import type { PlanState } from "#/modules/billing";
 import type { CliAccessIdentity } from "#/modules/cli-access";
 import type { ScanArchiveLink } from "#/modules/archives/queries";
 import type { HoldResult, SettleResult } from "#/modules/credit";
+import type { RunnerMailboxObject } from "#/modules/runners/lib";
+import type { RunnerMailbox } from "#/modules/runners/types";
 import type { ScanRepo } from "#/modules/scan-ledger";
 import type { MonthSpend } from "#/modules/usage";
 import type { FullScanSandbox } from "#/modules/scan-sandbox";
@@ -60,6 +62,7 @@ export type Bindings = {
   REPORTS: R2Bucket;
   SANDBOX_FULL: DurableObjectNamespace<FullScanSandbox>;
   SCAN_WORKFLOW_FULL: Workflow<ScanParams>;
+  RUNNER_MAILBOX: DurableObjectNamespace<RunnerMailboxObject>;
 };
 
 // -----
@@ -87,6 +90,7 @@ export type AppDeps = {
   teardownScan: (env: Bindings, scanId: string) => Promise<ScanUsage | null>;
   sessionUserId: (c: Context<AppEnv>) => Promise<string | undefined>;
   runnerIdentity: (c: Context<AppEnv>, token: string) => Promise<RunnerIdentity | null>;
+  runnerMailbox: (env: Bindings, tokenHash: string) => RunnerMailbox;
   cliAccess: (c: Context<AppEnv>, token: string, needed: CliAccessScope | null) => Promise<CliAccessIdentity | null>;
   userHasAccount: (c: Context<AppEnv>, userId: string, accountId: string) => Promise<boolean>;
   userHasPower: (c: Context<AppEnv>, userId: string, accountId: string, power: AccessPower) => Promise<boolean>;

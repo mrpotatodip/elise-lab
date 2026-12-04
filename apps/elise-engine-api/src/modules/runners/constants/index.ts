@@ -21,9 +21,16 @@ export const RUNNER_PAIRING_GROUP_LENGTH = 4;
 export const RUNNER_TOKEN_PREFIX = "elr_";
 
 // -----
+// Runner mailbox
+// -----
+export const RUNNER_SEEN_SAVE_EVERY_MS = 60_000;
+
+// -----
 // Scan on a Runner
 // -----
 export const RUNNER_MAX_BUDGET_USD = RUNNER_SPEND_LIMIT_MAX_USD;
+
+export const RUNNER_IDLE_WAIT_SECONDS = 15;
 
 export const RUNNER_AGENTS_AT_ONCE = 6;
 

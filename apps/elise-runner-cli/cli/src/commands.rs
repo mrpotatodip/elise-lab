@@ -628,6 +628,7 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
     let mut running: Running<'_> = Vec::new();
     let mut claimed_any = false;
     let mut offline = false;
+    let mut wait = scan::POLL_EVERY;
     if !once {
         json::say(json, "Waiting for Scans from Elise. Stop with Ctrl-C.");
     }
@@ -697,7 +698,7 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
                         return revoked_body(json, &message);
                     }
                     _ if stop.is_stopped() => break,
-                    Claimed::Nothing if once && !claimed_any => {
+                    Claimed::Nothing { .. } if once && !claimed_any => {
                         let message = "Nothing to claim.";
                         json::say(json, message);
                         return fail_quietly(json, Exit::NothingToClaim, "nothing_to_claim", message, "elise run --once");
@@ -706,8 +707,9 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
                         let message = "Could not reach Elise. Check the connection and try again.";
                         return fail(json, Exit::Offline, "offline", message, "elise run --once");
                     }
-                    Claimed::Nothing => {
+                    Claimed::Nothing { wait: asked } => {
                         offline = false;
+                        wait = asked;
                         break;
                     }
                     Claimed::Offline => {
@@ -715,6 +717,7 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
                             eprintln!("Could not reach Elise. Trying again every few seconds.");
                         }
                         offline = true;
+                        wait = scan::POLL_EVERY;
                         break;
                     }
                 }
@@ -732,13 +735,13 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
         let may_claim = !(once && claimed_any) && running.len() < parallel;
         if running.is_empty() {
             tokio::select! {
-                _ = sleep(scan::POLL_EVERY) => {}
+                _ = sleep(wait) => {}
                 _ = stop.stopped() => {}
             }
         } else {
             tokio::select! {
                 end = one_ended(&mut running) => ends.note(store, end),
-                _ = sleep(scan::POLL_EVERY), if may_claim => {}
+                _ = sleep(wait), if may_claim => {}
                 _ = stop.stopped() => {}
             }
         }

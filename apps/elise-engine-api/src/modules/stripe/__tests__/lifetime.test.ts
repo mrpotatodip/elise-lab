@@ -1,5 +1,5 @@
 import { authUser, platformMasterPlans, tenantLifetimePurchases, tenantSubscriptions } from "@repo/db-elise/schema";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { CREDIT_LIFETIME_PLACES, PlanDetailsSchema, PlanOffersSchema } from "@repo/contracts/elise";
@@ -9,14 +9,14 @@ import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 
 const SECRET = "whsec_test_secret";
-const MONTHLY = "price_solo_test";
-const LIFETIME = "price_solo_lifetime_test";
+const MONTHLY = "price_business_test";
+const LIFETIME = "price_business_lifetime_test";
 const USER = "lifetime-admin";
 const env = { DASHBOARD_URL: "https://dashboard.example.test" };
 
 let test: TestDb;
 let accountId: string;
-let soloId: string;
+let businessId: string;
 let otherIds: string[] = [];
 const stripe = fakeStripe();
 const app = tenantRouteApp(() => test, {
@@ -53,7 +53,7 @@ const pay = (id: string, overrides: Partial<Parameters<typeof stripe.payments.se
     status: "succeeded",
     customerId: "cus_1",
     accountId,
-    lifetimePlanId: soloId,
+    lifetimePlanId: businessId,
     refunded: false,
     disputeStatuses: [],
     ...overrides,
@@ -78,15 +78,15 @@ const subscriptionChanged = (id: string, type = "customer.subscription.updated")
 const rowOf = async () =>
   (await test.raw.select().from(tenantSubscriptions).where(eq(tenantSubscriptions.tenantId, accountId)))[0];
 
-const checkout = (interval = "lifetime") =>
-  callAs(app, accountId, "/usage/plan/checkout", { method: "POST", body: { planKey: "solo", interval }, env });
+const checkout = (interval = "lifetime", planKey = "runner") =>
+  callAs(app, accountId, "/usage/plan/checkout", { method: "POST", body: { planKey, interval }, env });
 
 const fillPlaces = async (taken: number) => {
   await test.raw.insert(tenantLifetimePurchases).values(
     Array.from({ length: taken }, (_, index) => ({
       paymentIntentId: `pi_other_${index}`,
       tenantId: otherIds[index % otherIds.length],
-      planId: soloId,
+      planId: businessId,
     })),
   );
 };
@@ -103,12 +103,16 @@ beforeAll(async () => {
     .values({ id: USER, name: "Admin", email: "admin@example.com", emailVerified: true, partyId: acme.partyId });
   await test.raw
     .update(platformMasterPlans)
-    .set({ enabled: true, stripePriceId: MONTHLY, stripeLifetimePriceId: LIFETIME })
+    .set({ stripePriceId: MONTHLY, stripeLifetimePriceId: LIFETIME })
+    .where(eq(platformMasterPlans.key, "runner"));
+  await test.raw
+    .update(platformMasterPlans)
+    .set({ enabled: true, stripePriceId: "price_starter_test", stripeLifetimePriceId: "price_starter_lifetime_test" })
     .where(eq(platformMasterPlans.key, "solo"));
-  [{ id: soloId }] = await test.raw
+  [{ id: businessId }] = await test.raw
     .select({ id: platformMasterPlans.id })
     .from(platformMasterPlans)
-    .where(eq(platformMasterPlans.key, "solo"));
+    .where(eq(platformMasterPlans.key, "runner"));
 });
 
 afterAll(async () => {
@@ -122,17 +126,17 @@ beforeEach(async () => {
 });
 
 describe("Lifetime on offer", () => {
-  it("lists a one-time price only for a Plan that has its Stripe lifetime price", async () => {
-    await test.raw
-      .update(platformMasterPlans)
-      .set({ enabled: true })
-      .where(inArray(platformMasterPlans.key, ["solo", "runner"]));
+  it("lists a one-time price for Business and none for Starter", async () => {
     const response = await callAs(app, accountId, "/usage/plan/offers");
     const body = z.object({ data: PlanOffersSchema }).parse(await response.json());
     expect(body.data.map((offer) => [offer.key, offer.lifetimePriceUsd])).toEqual([
-      ["solo", 149],
-      ["runner", null],
+      ["solo", null],
+      ["runner", 699],
     ]);
+  });
+
+  it("refuses a Starter Lifetime checkout even with a Stripe lifetime price on the row", async () => {
+    expect([(await checkout("lifetime", "solo")).status, stripe.checkouts.length]).toEqual([400, 0]);
   });
 
   it("checks out one payment on the lifetime price, for an Account with a monthly Subscription too", async () => {
@@ -141,7 +145,7 @@ describe("Lifetime on offer", () => {
     const response = await checkout();
     expect([response.status, stripe.checkouts.map((made) => [made.priceId, made.lifetimePlanId])]).toEqual([
       200,
-      [[LIFETIME, soloId]],
+      [[LIFETIME, businessId]],
     ]);
   });
 
@@ -180,7 +184,7 @@ describe("Lifetime on offer", () => {
     await completed("pi_1");
     const response = await callAs(app, accountId, "/usage/plan/change", {
       method: "POST",
-      body: { planKey: "runner" },
+      body: { planKey: "solo" },
       env,
     });
     const body = z.object({ error: z.object({ message: z.string() }) }).parse(await response.json());
@@ -200,7 +204,7 @@ describe("a paid Lifetime", () => {
     const response = await callAs(app, accountId, "/usage/plan");
     const { data } = z.object({ data: PlanDetailsSchema }).parse(await response.json());
     expect([data.plan?.key, data.status, data.interval, data.currentPeriodEnd]).toEqual([
-      "solo",
+      "runner",
       "active",
       "lifetime",
       null,

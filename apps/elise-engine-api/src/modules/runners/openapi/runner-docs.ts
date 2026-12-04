@@ -2,6 +2,7 @@ import { describeRoute } from "hono-openapi";
 import {
   CreatedRunnerSchema,
   EnrolledRunnerSchema,
+  RUNNER_IDLE_WAIT_HEADER,
   RunnerDisconnectedSchema,
   RunnerIdentitySchema,
   RunnerJobReportedSchema,
@@ -21,6 +22,7 @@ import {
   jsonResponse,
   routeText,
 } from "#/lib/openapi";
+import { RUNNER_IDLE_WAIT_SECONDS } from "#/modules/runners/constants";
 
 const RUNNER_ID = "5b3f0d7e-61a4-4c2f-9d58-2f7a1c9e4b10";
 
@@ -111,7 +113,7 @@ export const disconnectRunnerDoc = describeRoute({
       "A paired Runner removes itself, for example when the person presses Disconnect in the app. Its token stops working at once. Pairing again needs a new code.",
     steps: [
       "The Worker reads the bearer token and finds a Runner whose token hash matches and that is not revoked.",
-      "The Worker marks the Runner revoked. If none matches, the answer is 401, so a repeat call is safe.",
+      "The Worker closes the Runner's mailbox, then marks the Runner revoked. If none matches, the answer is 401, so a repeat call is safe. A mailbox that cannot close is 502, and the Runner stays paired.",
     ],
     example: [
       "Disconnect:",
@@ -129,8 +131,7 @@ export const claimJobDoc = describeRoute({
   security: SERVICE_SECURITY,
   summary: "Claim the next Scan waiting for this Runner",
   description: routeText({
-    context:
-      "A paired Runner asks for work every few seconds. When a Scan was started on this Runner, the answer holds what to read (a git clone or an uploaded zip) and the prompt to give the agent. With nothing waiting, `data` is null. Asking also records that the Runner is alive. The optional body lists the job sources the Runner reads (`git`, `archive`); no body means `git` only.",
+    context: `A paired Runner asks for work every few seconds. When a Scan was started on this Runner, the answer holds what to read (a git clone or an uploaded zip) and the prompt to give the agent. With nothing waiting, \`data\` is null and the \`${RUNNER_IDLE_WAIT_HEADER}\` response header says how many seconds to wait before asking again (${RUNNER_IDLE_WAIT_SECONDS}); an older Runner ignores it and asks every 5 seconds. Asking also records that the Runner is alive. The optional body lists the job sources the Runner reads (\`git\`, \`archive\`); no body means \`git\` only.`,
     steps: [
       "The Worker reads the bearer token and finds the Runner. A removed or unknown one is 401.",
       "The Worker keeps the job sources the Runner listed, so an upload Scan can be refused before it is queued on a Runner that cannot read zips.",
@@ -240,6 +241,7 @@ export const listRunnersDoc = describeRoute({
     steps: [
       "The Worker checks the session and that the login holds a Role in the account named by `x-account-id`.",
       "The Worker reads the account's Runners that are not removed, newest first.",
+      "The Worker reads when each was last seen from the Runner's mailbox, which saves it at most once a minute. A mailbox that has no time yet leaves the one on record.",
       "A Runner with a token is `connected`. One with an unexpired pairing code is `waiting`. Any other is `expired`.",
     ],
     example: [
@@ -263,6 +265,7 @@ export const removeRunnerDoc = describeRoute({
       "A member removes a Runner of the account. A connected computer stops working at once, and its app shows that it was removed. A pairing code that was not used stops working.",
     steps: [
       "The Worker checks the session and that the login holds a Role in the account named by `x-account-id`.",
+      "The Worker closes the Runner's mailbox first. If that fails, the answer is 502, the Runner stays, and the same request can be sent again.",
       "The Worker marks the Runner removed and clears its pairing code, but only if it belongs to the account and is not already removed.",
       "A Runner of another account, or one already removed, is 404.",
     ],

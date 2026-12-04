@@ -10,7 +10,6 @@ import {
   listRunnersEffect,
   removeRunnerEffect,
   revokeRunnerByTokenEffect,
-  seeRunnerByTokenEffect,
 } from "#/modules/runners/queries";
 import { hashPairingCode } from "#/modules/runners/utils";
 
@@ -100,8 +99,8 @@ describe("listing Runners", () => {
       .where(eq(tenantRunners.pairingCodeHash, "list-removed"));
 
     const states = (await list(tenantId, NOW))
-      .filter((runner) => runner.name === "Jayson MacBook")
-      .map((runner) => runner.state);
+      .filter(({ runner }) => runner.name === "Jayson MacBook")
+      .map(({ runner }) => runner.state);
     expect(states).toEqual(expect.arrayContaining(["waiting", "expired", "connected"]));
     expect(states).not.toContain("removed");
     expect(await list(other.tenantId, NOW)).toEqual([]);
@@ -129,7 +128,7 @@ describe("who added a Runner", () => {
       .values({ tenantId: owner.tenantId, name: "By login", pairingExpiresAt: SOON, createdBy: owner.partyId });
 
     const listed = await run(listRunnersEffect(test.http, owner.tenantId, NOW));
-    expect(listed.map((runner) => [runner.name, runner.createdByName]).toSorted()).toEqual([
+    expect(listed.map(({ runner }) => [runner.name, runner.createdByName]).toSorted()).toEqual([
       ["By code", "Ada Rossi"],
       ["By login", "Ada Rossi"],
     ]);
@@ -168,20 +167,10 @@ describe("a paired Runner", () => {
     expect(row?.lastSeenAt).toBeNull();
   });
 
-  it("is marked as seen by a working request", async () => {
-    await addRunner("code-seen");
-    await claim("code-seen", "token-seen");
-    const found = await run(seeRunnerByTokenEffect(test.http, "token-seen", LATER));
-    const [row] = await test.raw.select().from(tenantRunners).where(eq(tenantRunners.tokenHash, "token-seen"));
-    expect(found?.accountId).toBe(tenantId);
-    expect(row?.lastSeenAt).toEqual(LATER);
-  });
-
   it("is not found once revoked", async () => {
     await addRunner("code-gone");
     await claim("code-gone", "token-gone");
     await test.raw.update(tenantRunners).set({ revokedAt: NOW }).where(eq(tenantRunners.tokenHash, "token-gone"));
-    expect(await run(seeRunnerByTokenEffect(test.http, "token-gone", LATER))).toBeNull();
     expect(await run(findRunnerByTokenEffect(test.http, "token-gone"))).toBeNull();
   });
 

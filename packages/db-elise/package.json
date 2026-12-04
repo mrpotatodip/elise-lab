@@ -18,8 +18,10 @@
     "db:seed": "tsx --env-file=.env src/seed.ts",
     "db:sync-powers": "tsx --env-file=.env src/sync-powers.ts",
     "db:add-superuser": "tsx --env-file=.env src/add-superuser.ts",
-    "check": "tsc --noEmit && tsx src/check-table-names.ts",
+    "check": "tsc --noEmit && tsx src/check-table-names.ts && vitest run",
+    "test": "vitest run",
     "db:query": "node tools/with-env.mjs src/query.ts",
+    "db:launch-numbers": "node tools/with-env.mjs src/print-launch-numbers.ts",
     "db:rehearse": "node tools/with-env.mjs src/rehearse.ts",
     "db:exec": "NODE_NO_WARNINGS=1 tsx --env-file=.env src/exec.ts",
     "db:set-password": "NODE_NO_WARNINGS=1 tsx --env-file=.env src/set-password.ts",
@@ -39,6 +41,7 @@
     "better-auth": "^1.6.25",
     "drizzle-kit": "^0.31.10",
     "tsx": "^4.10.1",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "vitest": "^4.1.7"
   }
 }
