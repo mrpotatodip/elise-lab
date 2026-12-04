@@ -139,6 +139,7 @@ export const renameProject = createServerFn({ method: "POST" })
 
 - The error message for the user comes from the backend when it sends one (`ApiError.message`). Otherwise it's a fixed `"Failed to {verb} {thing}"`.
 - Never return the raw `ApiError`. It carries the full response body, and a server function sends whatever it returns to the browser.
+- The dashboard may throw an `EngineFailure` (`src/lib/engine-failure.ts`) instead of a plain `Error`. Its adapter sends only the kind, a safe message, and the status and code if there are any.
 
 **3.5 `[House]` Shared shapes come from the contracts package.** When the backend already defines a schema (`ProjectListItemSchema`, `CreateProjectBodySchema`), import it; don't redefine it in `schemas/`. `schemas/` holds only frontend-only shapes: response envelopes and server-function action inputs.
 

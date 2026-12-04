@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { SkeletonBar } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { refreshProblem } from "#/lib/engine-failure";
 import { GithubPrivateBadge } from "#/modules/github";
 import { REPORT_FILE } from "#/modules/shared";
 import { ShellPageHeader } from "#/modules/shell";
@@ -51,7 +52,7 @@ function ScanFileViewer({ scanId, file }: { scanId: string; file: string }) {
       </p>
     ) : (
       <p className="p-5 text-sm text-destructive">
-        We could not load {file}: {error.message}. Refresh to try again.
+        We could not load {file}: {refreshProblem(error)}
       </p>
     );
   }

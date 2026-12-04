@@ -154,6 +154,9 @@ importers:
       react-dom:
         specifier: ^19.2.0
         version: 19.2.6(react@19.2.6)
+      seroval:
+        specifier: ^1.6.7
+        version: 1.6.7
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -182,6 +185,9 @@ importers:
       '@tailwindcss/typography':
         specifier: ^0.5.16
         version: 0.5.19(tailwindcss@4.3.0)
+      '@tanstack/router-core':
+        specifier: 1.171.37
+        version: 1.171.37
       '@types/node':
         specifier: ^22.10.2
         version: 22.19.19

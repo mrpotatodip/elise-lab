@@ -3,6 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button, buttonVariants } from "#/components/ui/button";
 import { SkeletonCard, SkeletonStatStrip } from "#/components/ui/skeleton";
+import { isUnreadable } from "#/lib/engine-failure";
 import { ShellPageHeaderSkeleton } from "./shell-page-header-skeleton";
 
 // -----
@@ -24,14 +25,20 @@ export function ShellRoutePending() {
 
 export function ShellRouteError({ error }: ErrorComponentProps) {
   const router = useRouter();
+  const reload = error instanceof Error && isUnreadable(error);
   return (
     <Alert variant="destructive" className="mx-auto mt-8 max-w-xl">
       <TriangleAlert />
       <div className="grid gap-3">
         <AlertDescription className="font-medium">This page could not load.</AlertDescription>
         <AlertDescription>{error instanceof Error ? error.message : "Something went wrong."}</AlertDescription>
-        <Button variant="outline" size="sm" className="w-fit" onClick={() => void router.invalidate()}>
-          Try again
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => (reload ? window.location.reload() : void router.invalidate())}
+        >
+          {reload ? "Reload the page" : "Try again"}
         </Button>
       </div>
     </Alert>
