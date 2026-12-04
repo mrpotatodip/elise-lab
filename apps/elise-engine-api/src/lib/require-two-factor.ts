@@ -15,6 +15,7 @@ const EXEMPT = new RegExp(
     "^/auth/two-factor/(enable|verify-totp|verify-backup-code|generate-backup-codes)$",
     "^/(me|sign-up|docs)(/|$)",
     "^/stripe/webhook$",
+    "^/runners/claim$",
     "^/openapi\\.json$",
   ].join("|"),
 );
