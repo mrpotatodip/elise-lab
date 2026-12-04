@@ -27,6 +27,7 @@ export type Bindings = {
   MONTHLY_BUDGET_USD: string;
   BUDGET_ALLOWANCE_USD: string;
   BILLING_ENFORCED: string;
+  FREE_PLAN: string;
   ANTHROPIC_API_KEY: string;
   KEY_ENCRYPTION_SECRET?: string;
   DATA_MASTER_KEY: string;

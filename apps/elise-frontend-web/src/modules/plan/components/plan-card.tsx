@@ -44,6 +44,7 @@ import {
 } from "../utils";
 import { ComparePlans } from "./compare-plans";
 import { LifetimeOffers } from "./lifetime-offers";
+import { PlanFreeNotice } from "./plan-free-notice";
 import { PlanSupportLine } from "./plan-support-line";
 import { PriceLine } from "./price-line";
 
@@ -134,16 +135,23 @@ function NoPlanView({
   const canManage = useCanManagePlan();
   const now = useNow();
   const trial = planTrialView(data, now);
+  const { free } = data;
 
   return (
     <>
       <ShellPageHeader
         title="Plan and billing"
         description={
-          trial === null ? "No plan yet. Scans start once this account has a plan." : planTrialSentence(trial)
+          free !== undefined
+            ? "This account is on Free. It costs nothing and does not expire."
+            : trial === null
+              ? "No plan yet. Scans start once this account has a plan."
+              : planTrialSentence(trial)
         }
         badges={
-          trial === null || trial.state === "notStarted" ? undefined : (
+          free !== undefined ? (
+            <Badge variant="neutral">Free</Badge>
+          ) : trial === null || trial.state === "notStarted" ? undefined : (
             <Badge variant={trial.state === "active" ? "success" : "warning"}>
               {trial.state === "active" ? "Free trial" : "Trial ended"}
             </Badge>
@@ -151,6 +159,7 @@ function NoPlanView({
         }
       />
       <CheckoutNote checkout={checkout} confirming={confirming} gaveUp={gaveUp} />
+      {free !== undefined && !confirming && <PlanFreeNotice free={free} />}
       <ComparePlans
         data={data}
         offers={offers}
@@ -210,7 +219,7 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
   const switchWaiting = switching !== null && planSwitchPending(switching, data);
   const switchGaveUp = switching !== null && switchWaiting && updateCount - switching.baseline >= PLAN_CONFIRM_POLL_MAX;
 
-  if (plan === null || data.status === null || data.source === null) {
+  if (data.free !== undefined || plan === null || data.status === null || data.source === null) {
     return <NoPlanView data={data} offers={offers} checkout={checkout} confirming={confirming} gaveUp={gaveUp} />;
   }
 

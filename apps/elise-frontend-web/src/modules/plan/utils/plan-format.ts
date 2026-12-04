@@ -179,6 +179,19 @@ export const planTrialSentence = (view: PlanTrialView) => {
   return `Free trial: ${days} left, ends ${date}. No card is needed.`;
 };
 
+export const planFreeView = (free: NonNullable<PlanDetails["free"]>, canManage: boolean) => {
+  const resets = `The count resets on ${planDateLabel(free.resetsAt)} (UTC).`;
+  if (free.scansLeft > 0)
+    return {
+      sentence: `${free.scansLeft} of ${free.scanLimit} Free Scans left this month. ${resets}`,
+      next: "none" as const,
+    };
+  return {
+    sentence: `No Free Scans left this month, counting any still running. ${resets} Earlier Reports stay open.`,
+    next: canManage ? ("upgrade" as const) : ("askAdmin" as const),
+  };
+};
+
 export const planMemberCap = (maxMembers: number) => (maxMembers === 1 ? "1 member" : `Up to ${maxMembers} members`);
 
 export const planKeyLabel = (keySource: NonNullable<PlanDetails["plan"]>["keySource"]) =>

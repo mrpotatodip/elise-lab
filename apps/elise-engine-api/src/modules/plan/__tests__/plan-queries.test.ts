@@ -15,7 +15,8 @@ import { planDetailsEffect } from "#/modules/plan";
 let test: TestDb;
 
 const NOW = new Date("2026-11-11T10:00:00Z");
-const details = (tenantId: string) => Effect.runPromise(planDetailsEffect(test.http, tenantId, NOW));
+const details = (tenantId: string) =>
+  Effect.runPromise(planDetailsEffect(test.http, tenantId, NOW, { FREE_PLAN: "false" }));
 
 beforeAll(async () => {
   test = await openTestDb();
