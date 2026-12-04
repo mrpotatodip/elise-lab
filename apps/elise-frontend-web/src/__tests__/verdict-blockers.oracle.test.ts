@@ -17,11 +17,7 @@ const trusting = (...open: Severity[]): History => ({ trusted: true, open });
 
 const idOf = (index: number) => `f${index}`;
 
-// -----
-// The limits of ADR 0003, written out: 0 critical, 0 high, at most 3 medium, and a
-// problem nobody has rated yet always blocks. Low and informational never do.
-// -----
-const blocking = (open: Severity[]) =>
+const blockingUnderAdr0003Limits = (open: Severity[]) =>
   open.flatMap((severity, index) => {
     if (severity === null || severity === "critical" || severity === "high") return [idOf(index)];
     if (severity === "medium" && open.filter((other) => other === "medium").length >= 4) return [idOf(index)];
@@ -30,7 +26,7 @@ const blocking = (open: Severity[]) =>
 
 const adrVerdict = ({ trusted, open }: History): Verdict["verdict"] => {
   if (!trusted) return "cannot_tell";
-  return blocking(open).length > 0 ? "fail" : "pass";
+  return blockingUnderAdr0003Limits(open).length > 0 ? "fail" : "pass";
 };
 
 const countOf = (open: Severity[], level: Severity) => open.filter((severity) => severity === level).length;
@@ -69,7 +65,7 @@ oracleProperty<History, { marked: string[]; agrees: boolean }>({
       "An open problem is marked as blocking when it breaks a limit: any critical, any high, any not yet rated, and every medium one once there are more than 3 open. Low and informational ones are never marked. On a trusted commit at least one problem is marked exactly when the Verdict is fail.",
     authority: "docs/adr/0003-ship-verdict.md: When it passes (Within the limit)",
     limits:
-      "Reads only the open list and the counts of a consistent Verdict. Accepted and dismissed lists, reasons and the sentence above the list are not read.",
+      'Reads only the open list and the counts of a consistent Verdict. Accepted and dismissed lists, reasons and the sentence above the list are not read. On a trusted commit the model builds its own Verdict, so "marked exactly when the Verdict is fail" checks the dashboard against the model, not a real Verdict. The severity list is written out here on purpose: an oracle states its model on its own.',
   },
   owns: ["src/modules/scan/utils/verdict-blockers.ts#verdictBlockers"],
   histories: {
@@ -89,7 +85,7 @@ oracleProperty<History, { marked: string[]; agrees: boolean }>({
       { name: "untrusted four medium", history: { trusted: false, open: ["medium", "medium", "medium", "medium"] } },
     ],
   },
-  model: (history) => ({ marked: blocking(history.open), agrees: true }),
+  model: (history) => ({ marked: blockingUnderAdr0003Limits(history.open), agrees: true }),
   driver: (history, observe) => {
     const verdict = verdictOf(history);
     const marked = [...verdictBlockers(verdict)].toSorted();
