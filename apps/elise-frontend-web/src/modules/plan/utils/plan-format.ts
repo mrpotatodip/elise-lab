@@ -181,6 +181,12 @@ export const planTrialSentence = (view: PlanTrialView) => {
 
 export const planFreeView = (free: NonNullable<PlanDetails["free"]>, canManage: boolean) => {
   const resets = `The count resets on ${planDateLabel(free.resetsAt)} (UTC).`;
+  const upgrade = canManage ? ("upgrade" as const) : ("askAdmin" as const);
+  if (free.paused === true)
+    return {
+      sentence: "New Free accounts are paused for now. This account needs a paid plan to run its first Scan.",
+      next: upgrade,
+    };
   if (free.scansLeft > 0)
     return {
       sentence: `${free.scansLeft} of ${free.scanLimit} Free Scans left this month. ${resets}`,
@@ -188,7 +194,7 @@ export const planFreeView = (free: NonNullable<PlanDetails["free"]>, canManage: 
     };
   return {
     sentence: `No Free Scans left this month, counting any still running. ${resets} Earlier Reports stay open.`,
-    next: canManage ? ("upgrade" as const) : ("askAdmin" as const),
+    next: upgrade,
   };
 };
 

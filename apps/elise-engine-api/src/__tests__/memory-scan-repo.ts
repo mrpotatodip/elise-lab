@@ -143,7 +143,7 @@ export function memoryScanRepo() {
       Effect.sync(() =>
         [...rows.values()].filter((row) => row.accountId === accountId && isLive(row, nowMs)).map(withFiles),
       ),
-    freeUse: () => Effect.succeed({ monthScans: 0, startsToday: 0 }),
+    freeUse: () => Effect.succeed({ monthScans: 0, startsToday: 0, heldByPause: false }),
     file: (accountId, scanId, name) =>
       Effect.sync(() => {
         const file = files.get(`${scanId}/${name}`);

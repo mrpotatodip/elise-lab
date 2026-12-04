@@ -33,6 +33,16 @@ describe("planFreeView", () => {
     expect(view.sentence).toContain(words);
     expect(view.sentence).toContain("Jan 1, 2027");
   });
+
+  it.each([
+    ["an admin", true, "upgrade"],
+    ["a member", false, "askAdmin"],
+  ] as const)("tells %s of a new Account that Free is paused", (_name, canManage, next) => {
+    const view = planFreeView({ ...free(3), paused: true }, canManage);
+
+    expect(view.next).toBe(next);
+    expect(view.sentence).toContain("New Free accounts are paused");
+  });
 });
 
 describe("planTrialView", () => {

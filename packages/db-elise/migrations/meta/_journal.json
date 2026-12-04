@@ -883,6 +883,13 @@
       "when": 1796354897497,
       "tag": "0125_starter_for_three",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796357615771,
+      "tag": "0126_free_settings",
+      "breakpoints": true
     }
   ]
 }
