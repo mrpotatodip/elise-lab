@@ -17,8 +17,10 @@ import {
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { PlanLimitNotice } from "#/modules/plan";
 import { CopyCommand } from "#/modules/shared";
 import { createRunner } from "../api";
 import { RUNNER_LOGIN_COMMAND } from "../constants";
@@ -40,8 +42,11 @@ export function RunnerAddDialog() {
       setCreated(runner);
       await queryClient.invalidateQueries({ queryKey: runnerKeys.list() });
     },
-    onError: (error) => toast.error(writeProblem("We couldn't make the code.", error)),
+    onError: (error) => {
+      if (freeLimitOf(error) === null) toast.error(writeProblem("We couldn't make the code.", error));
+    },
   });
+  const limit = freeLimitOf(add.error);
 
   const form = useForm({
     defaultValues: { name: "" },
@@ -53,6 +58,7 @@ export function RunnerAddDialog() {
     setOpen(next);
     if (!next) {
       form.reset();
+      add.reset();
       setCreated(null);
     }
   };
@@ -141,12 +147,13 @@ export function RunnerAddDialog() {
                       <FieldError id={NAME_ID} message={fieldMessage(field)} />
                     ) : (
                       <p id={NAME_HELP_ID} className="text-xs text-muted-foreground">
-                        Pick a name you will recognise in this list. You can add as many computers as you like.
+                        Pick a name you will recognise in this list.
                       </p>
                     )}
                   </div>
                 )}
               </form.Field>
+              {limit !== null && <PlanLimitNotice sentence={limit} />}
             </DialogBody>
             <DialogFooter>
               <form.Subscribe selector={(state) => state.values.name}>

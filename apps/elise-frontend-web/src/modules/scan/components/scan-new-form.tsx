@@ -18,7 +18,8 @@ import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage, fieldMessageAria } from "#/lib/form-field";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditKeys, creditQuery } from "#/modules/credit";
-import { planKeys, PlanFreeNotice, PlanTrialNotice } from "#/modules/plan";
+import { freeLimitOf } from "#/lib/engine-failure";
+import { planKeys, PlanFreeNotice, PlanLimitNotice, PlanTrialNotice } from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
 import { RUNNER_QUEUE_TIMEOUT_MINUTES, RunnerGitLoginHint, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
@@ -261,6 +262,7 @@ export function ScanNewForm({
   const choose = (next: ScanRepoPick | null) => {
     setPicked(next);
     setStartProblem(null);
+    start.reset();
     setBranchPick(SCAN_DEFAULT_BRANCH);
     form.setFieldValue("ref", undefined);
   };
@@ -286,10 +288,12 @@ export function ScanNewForm({
     // -----
     onError: (error) => {
       void queryClient.invalidateQueries({ queryKey: creditKeys.all });
+      if (freeLimitOf(error) !== null) return;
       setStartProblem(scanStartProblem(error.message));
       toast.error(writeProblem("We couldn't start the audit.", error));
     },
   });
+  const limit = freeLimitOf(start.error);
 
   const summary = scanPlanSummary(plan, runner?.name, selected?.archive?.label);
   const chips = [
@@ -407,6 +411,7 @@ export function ScanNewForm({
                   </AlertDescription>
                 </Alert>
               )}
+              {limit !== null && <PlanLimitNotice sentence={limit} />}
               {startProblem !== null && (
                 <Alert variant="destructive">
                   <AlertDescription>{startProblem}</AlertDescription>

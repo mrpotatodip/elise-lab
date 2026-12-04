@@ -111,18 +111,19 @@ export const archiveUsageEffect = (
   db: AppDbType,
   tenantId: string,
   repoId: string,
-): Effect.Effect<{ inApp: number; storedBytes: number }, DbError> =>
+): Effect.Effect<{ inApp: number; inAccount: number; storedBytes: number }, DbError> =>
   Effect.tryPromise({
     try: () =>
       db
         .select({
           inApp: sql<number>`count(*) filter (where ${scanUploadArchives.repoId} = ${repoId})`.mapWith(Number),
+          inAccount: sql<number>`count(*)`.mapWith(Number),
           storedBytes: sql<number>`coalesce(sum(${scanUploadArchives.sizeBytes}), 0)`.mapWith(Number),
         })
         .from(scanUploadArchives)
         .where(eq(scanUploadArchives.tenantId, tenantId)),
     catch: toDbError,
-  }).pipe(Effect.map(([usage]) => usage ?? { inApp: 0, storedBytes: 0 }));
+  }).pipe(Effect.map(([usage]) => usage ?? { inApp: 0, inAccount: 0, storedBytes: 0 }));
 
 export const deleteExpiredArchivesEffect = (
   db: AppDbType,

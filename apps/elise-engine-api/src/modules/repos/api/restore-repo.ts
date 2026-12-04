@@ -22,7 +22,7 @@ app.post(
     const data = await c
       .get("deps")
       .withTenant(c, accountId, (db) =>
-        runEffect(restoreRepoSvc(db, accountId, repoId, userIdOf(c), c.env.DATA_MASTER_KEY)),
+        runEffect(restoreRepoSvc(c.env, db, accountId, repoId, userIdOf(c), c.env.DATA_MASTER_KEY)),
       );
     return c.json({ data, error: null });
   },

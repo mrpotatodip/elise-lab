@@ -14,8 +14,10 @@ import {
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
+import { PlanLimitNotice } from "#/modules/plan";
 import { removeUploadArchive, uploadArchive } from "#/providers/upload/api";
 import { uploadArchivesQuery, uploadKeys } from "#/providers/upload/hooks";
 import type { UploadArchive } from "#/providers/upload/schemas";
@@ -61,13 +63,15 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
       await queryClient.invalidateQueries({ queryKey: uploadKeys.archives(repoId) });
       onSelect?.(archive);
     },
-    onError: (error) => setProblem(error.message),
+    onError: (error) => setProblem(freeLimitOf(error) === null ? error.message : null),
   });
+  const limit = freeLimitOf(upload.error);
 
   const remove = useMutation({
     mutationFn: (archiveId: string) => removeUploadArchive({ data: { repoId, archiveId } }),
     onSuccess: async () => {
       setProblem(null);
+      upload.reset();
       toast.success("Zip removed. The audits that read it stay in the History.");
       await queryClient.invalidateQueries({ queryKey: uploadKeys.archives(repoId) });
     },
@@ -76,6 +80,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
 
   const send = async (file: File) => {
     setProblem(null);
+    upload.reset();
     setChecking(true);
     const readable = file.size <= UPLOAD_ARCHIVE_MAX_MB * MB && file.name.toLowerCase().endsWith(".zip");
     const bytes = readable ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array();
@@ -132,6 +137,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       )}
+      {limit !== null && <PlanLimitNotice sentence={limit} />}
 
       {isPending ? (
         <Skeleton className="h-12 w-full" />

@@ -137,6 +137,24 @@ export const FINDING_COMMENT_BODY_MAX = 4000;
 export const FINDING_THREAD_EVENT_LIMIT = 200;
 
 // -----
+// What an Account on Free holds. An Upload app uses the Repo
+// place, a pairing code that still waits uses the Runner place,
+// and each saved zip keeps the 50 MB limit every zip has. The
+// engine refuses past a limit with that limit's code, so the
+// dashboard can tell it apart and offer the upgrade.
+// -----
+export const FREE_MEMBERS_MAX = 1;
+export const FREE_REPOS_MAX = 1;
+export const FREE_RUNNERS_MAX = 1;
+export const FREE_ZIPS_MAX = 3;
+export const FREE_LIMIT_CODES = {
+  member: "FREE_MEMBER_LIMIT",
+  repo: "FREE_REPO_LIMIT",
+  runner: "FREE_RUNNER_LIMIT",
+  zip: "FREE_ZIP_LIMIT",
+} as const;
+
+// -----
 // Repos and branches: caps per Account and per Repo
 // -----
 export const REPO_LIMIT_PER_TENANT = 200;

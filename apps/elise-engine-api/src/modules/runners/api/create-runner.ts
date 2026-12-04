@@ -23,7 +23,7 @@ app.post(
     const actorUserId = userIdOf(c);
     const data = await c
       .get("deps")
-      .withTenant(c, accountId, (db) => runEffect(createRunnerSvc(db, accountId, actorUserId, body)));
+      .withTenant(c, accountId, (db) => runEffect(createRunnerSvc(c.env, db, accountId, actorUserId, body)));
     await notifyRunnerChange(c, {
       kind: "runner-added",
       power: "company:runners:create",

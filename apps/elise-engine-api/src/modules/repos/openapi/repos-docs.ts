@@ -50,7 +50,7 @@ export const restoreRepoDoc = describeRoute({
     steps: [
       "The login must hold the Power `company:repos:delete`, else 403.",
       "The Worker finds the repo among the account's removed ones, 404 if there is none.",
-      "It refuses with 409 when the account already has the most repos, as adding one does.",
+      "It refuses with 409 when the account already has the most repos, as adding one does (on Free: `FREE_REPO_LIMIT`).",
       "It clears the removal and writes `repo.restored` to the Audit trail.",
     ],
     example: ["Restore a repo:", bash(`curl -X POST ${EXAMPLE_BASE_URL}/repos/${REPO_ID}/restore \\`, AUTH, ACCOUNT)],
@@ -129,7 +129,7 @@ export const addRepoDoc = describeRoute({
     context:
       "Adds a repo and, if you name them, the branches to track. Nothing is scanned and nothing is checked on GitHub: a wrong name shows up as a failed scan. Adding a repo that is already there changes nothing except the branches you name.",
     steps: [
-      "The Worker takes the repo in any spelling as one record per account, 409 past 200 repos.",
+      "The Worker takes the repo in any spelling as one record per account, 409 past 200 repos. An account on Free holds 1, an upload app included, and gets a 409 with `FREE_REPO_LIMIT` past it.",
       "It tracks the branches you name, at most 25 per repo in all, 409 past that. A branch is known by its exact name.",
       "Without branches, the default branch is tracked when the first scan of the repo reads it, and any other real branch when a scan of it succeeds.",
       "Answers the repo as `GET /repos/:repoId` does.",

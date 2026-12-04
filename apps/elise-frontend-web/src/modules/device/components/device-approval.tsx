@@ -13,8 +13,10 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
+import { freeLimitOf } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { PlanLimitAlert } from "#/modules/plan";
 import { ShellPublicBrand, ShellPublicThemeSwitch } from "#/modules/shell";
 import { approveDeviceLogin, denyDeviceLogin } from "../api";
 import { DEVICE_COPY } from "../constants";
@@ -31,6 +33,7 @@ import {
   approvedMessage,
   clampChoices,
   denyAccountId,
+  deviceLimitNext,
   displayCode,
   ipDiffers,
   preselectedAccountId,
@@ -244,7 +247,7 @@ export function DeviceApproval({ code }: { code: string }) {
         cliScope: result.cliScope,
       }),
     onError: async (error) => {
-      toast.error(writeProblem("We couldn't approve this login.", error));
+      if (freeLimitOf(error) === null) toast.error(writeProblem("We couldn't approve this login.", error));
       await queryClient.invalidateQueries({ queryKey: deviceKeys.login(code) });
     },
   });
@@ -280,6 +283,7 @@ export function DeviceApproval({ code }: { code: string }) {
   });
 
   const busy = approve.isPending || deny.isPending;
+  const limit = freeLimitOf(approve.error);
 
   if (approved) return <DeviceConnected approved={approved} />;
   if (denied) return <DeviceDenied />;
@@ -366,6 +370,9 @@ export function DeviceApproval({ code }: { code: string }) {
                   />
                 )}
               </form.Subscribe>
+              {limit !== null && approve.variables && (
+                <PlanLimitAlert sentence={limit} next={deviceLimitNext(data.plans, approve.variables.accountId)} />
+              )}
               <div className="grid gap-2">
                 <Button type="submit" size="lg" disabled={busy}>
                   {approve.isPending ? DEVICE_COPY.approving : DEVICE_COPY.approve}

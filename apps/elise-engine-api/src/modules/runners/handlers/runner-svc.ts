@@ -8,8 +8,16 @@ import {
   type RunnerIdentity,
   type Runners,
 } from "@repo/contracts/elise";
-import type { AppDbType, DbConnectType } from "#/lib/db-connection";
-import { Forbidden, NotFound, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import type { AppDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
+import {
+  Forbidden,
+  NotFound,
+  toExternalError,
+  type Conflict,
+  type DbError,
+  type ExternalError,
+} from "#/lib/effect-query";
+import type { FreeSwitch } from "#/modules/billing";
 import { errorChainForLog } from "#/lib/redact-log";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { RUNNER_NOT_FOUND, RUNNER_PAIRING_INVALID } from "#/modules/runners/constants";
@@ -23,15 +31,18 @@ import {
   revokeRunnerByTokenEffect,
 } from "#/modules/runners/queries";
 import type { ListedRunner, RunnerMailbox, RunnerMailboxOf } from "#/modules/runners/types";
+import { requireRunnerPlaceEffect } from "./runner-place-svc";
 import { generatePairingCode, generateRunnerToken, hashPairingCode, hashRunnerToken } from "#/modules/runners/utils";
 
 export const createRunnerSvc = (
-  db: AppDbType,
+  env: FreeSwitch,
+  db: AppDbType & Pick<TenantDbType, "execute">,
   accountId: string,
   userId: string,
   body: CreateRunnerBody,
-): Effect.Effect<CreatedRunner, Forbidden | DbError> =>
+): Effect.Effect<CreatedRunner, Conflict | Forbidden | DbError> =>
   Effect.gen(function* () {
+    yield* requireRunnerPlaceEffect(env, db, accountId);
     const pairingCode = generatePairingCode();
     const codeHash = yield* Effect.promise(() => hashPairingCode(pairingCode));
     const created = yield* createRunnerEffect(db, {

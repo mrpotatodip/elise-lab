@@ -4,6 +4,7 @@ import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-qu
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
 import type { SourceProviderId } from "#/providers/registry";
 import type { FreeUse } from "#/modules/billing/types";
+import type { RepoPlaces } from "#/modules/scan-ledger/utils";
 import type { Unsealer } from "#/modules/sealed-data";
 
 export type ScanPatch = {
@@ -27,8 +28,19 @@ export type ScanFileRef = { r2Key: string; contentType: string };
 export type ScanPage = { scans: ScanStatus[]; nextCursor: string | null };
 
 export type ScanRepo = {
-  ensureRepo: (accountId: string, url: string, provider?: SourceProviderId) => Effect.Effect<RepoRecord, DbError>;
-  restoreRepo: (accountId: string, repoId: string, userId?: string) => Effect.Effect<void, Conflict | DbError>;
+  ensureRepo: (
+    accountId: string,
+    url: string,
+    provider?: SourceProviderId,
+    places?: RepoPlaces,
+  ) => Effect.Effect<RepoRecord, Conflict | DbError>;
+  restoreRepo: (
+    accountId: string,
+    repoId: string,
+    userId?: string,
+    places?: RepoPlaces,
+  ) => Effect.Effect<void, Conflict | DbError>;
+  lockFreePlaces: (accountId: string) => Effect.Effect<void, DbError>;
   create: (params: ScanParams, repoId: string, nowMs: number) => Effect.Effect<void, DbError | Conflict>;
   mark: (accountId: string, scanId: string, patch: ScanPatch) => Effect.Effect<void, DbError | ExternalError>;
   heartbeat: (accountId: string, scanId: string) => Effect.Effect<void, DbError>;

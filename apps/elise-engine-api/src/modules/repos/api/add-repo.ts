@@ -19,7 +19,7 @@ app.post(
     const body = c.req.valid("json");
     const data = await c
       .get("deps")
-      .withTenant(c, accountId, (db) => runEffect(addRepoSvc(db, accountId, body, c.env.DATA_MASTER_KEY)));
+      .withTenant(c, accountId, (db) => runEffect(addRepoSvc(c.env, db, accountId, body, c.env.DATA_MASTER_KEY)));
     return c.json({ data, error: null });
   },
 );

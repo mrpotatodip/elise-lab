@@ -45,7 +45,7 @@ export const uploadArchiveDoc = describeRoute({
       "The Worker finds the upload app in the account, 404 if there is none.",
       "It refuses a body over 50 MB (413), and a body that is not a zip.",
       "From the zip's central directory, it refuses more than 20,000 files, a path more than 20 levels deep, or more than 250 MB unpacked (400).",
-      "It refuses a 21st zip in the app, or a zip that takes the account past 500 MB of stored zips (409).",
+      "It refuses a 21st zip in the app, or a zip that takes the account past 500 MB of stored zips (409). An account on Free saves 3 zips, and gets a 409 with `FREE_ZIP_LIMIT` for a 4th.",
       "It records the zip (its size and the SHA-256 of its bytes) and stores the bytes under the account. A zip no Scan has read is deleted 30 days after upload.",
     ],
     example: [

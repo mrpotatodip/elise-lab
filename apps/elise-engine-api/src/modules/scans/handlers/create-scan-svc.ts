@@ -15,7 +15,7 @@ import {
   RUNNER_PLAN_HOSTED_MESSAGE,
 } from "#/modules/runners/constants";
 import { newScanId } from "#/modules/scan-store";
-import type { ScanRepo } from "#/modules/scan-ledger";
+import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
 import type { CreateScanEnv, LinkArchive, QueuedScan, RunnerSources, SubmitScanDeps } from "#/modules/scans/types";
 import { budgetCapOf, budgetRefusalHintOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
@@ -37,7 +37,7 @@ export const queueScanSvc = (
   env: CreateScanEnv,
   repo: Pick<
     ScanRepo,
-    "ensureRepo" | "restoreRepo" | "create" | "mark" | "lockActiveScans" | "activeSince" | "freeUse"
+    "ensureRepo" | "restoreRepo" | "create" | "mark" | "lockActiveScans" | "lockFreePlaces" | "activeSince" | "freeUse"
   >,
   accountId: string,
   input: CreateScanBody,
@@ -143,7 +143,9 @@ export const queueScanSvc = (
       }
     }
 
-    const record = yield* repo.ensureRepo(accountId, input.repo, input.provider);
+    const places = onFree ? repoPlacesOf(true) : undefined;
+    if (places) yield* repo.lockFreePlaces(accountId);
+    const record = yield* repo.ensureRepo(accountId, input.repo, input.provider, places);
     const ref = input.ref === undefined ? undefined : (normalizeBranchName(input.ref) ?? undefined);
     const params: ScanParams = {
       scanId: newScanId(),
@@ -168,7 +170,7 @@ export const queueScanSvc = (
         branch: fixedBranch,
       });
     }
-    yield* repo.restoreRepo(accountId, record.id, actorUserId);
+    yield* repo.restoreRepo(accountId, record.id, actorUserId, places);
     if (holdUsd > 0) {
       if (!hold) return yield* Effect.die(new Error("a platform plan needs a credit hold"));
       const held = yield* hold(params.scanId, holdUsd);

@@ -1,7 +1,7 @@
 import { ApproveRunnerLoginBodySchema, CLI_ADMIN_POWERS, type MeAccount } from "@repo/contracts/elise";
 import { describe, expect, it } from "vitest";
 import { DEVICE_COPY } from "#/modules/device/constants";
-import { approvalBody, approvedMessage, clampChoices, deviceAccounts } from "#/modules/device/utils";
+import { approvalBody, approvedMessage, clampChoices, deviceAccounts, deviceLimitNext } from "#/modules/device/utils";
 
 const account = (id: string, name: string, powers: string[]): MeAccount => ({
   id,
@@ -36,6 +36,18 @@ describe("what each Account lets this login approve", () => {
 
   it("leaves out an Account that allows neither choice", () => {
     expect(deviceAccounts([NOTHING])).toEqual([]);
+  });
+});
+
+describe("what a Free limit refusal offers", () => {
+  it.each([
+    ["the upgrade for an admin of the dashboard's own Account", "here", "upgrade"],
+    ["to ask an admin where the person cannot manage the plan", "member", "askAdmin"],
+    ["nothing for an admin of another Account, which checkout would not reach", "elsewhere", "none"],
+  ] as const)("offers %s", (_name, picked, next) => {
+    const plans = { sessionAccountId: "here", planAdminOf: ["here", "elsewhere"] };
+
+    expect(deviceLimitNext(plans, picked)).toBe(next);
   });
 });
 

@@ -31,7 +31,7 @@ const pause = (paused: boolean) => test.raw.update(platformFreeSettings).set({ p
 const start = async (tenantId: string) => {
   const res = await callAs(app, tenantId, "/scans", {
     method: "POST",
-    body: { repo: "https://github.com/octocat/one", runner_id: RUNNER_ID },
+    body: { repo: "https://github.com/octocat/Hello-World", runner_id: RUNNER_ID },
     env: FREE_ON,
   });
   return [res.status, AnswerSchema.parse(await res.json()).error?.code ?? null];

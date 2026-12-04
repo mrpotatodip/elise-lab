@@ -43,6 +43,7 @@ const account = async (slug: string, planKey: string | null): Promise<Account> =
 };
 
 const invite = (from: Account, email: string): NewInvite => ({
+  env: { FREE_PLAN: "false" },
   tenantId: from.tenantId,
   actorUserId: from.userId,
   email,
@@ -128,6 +129,7 @@ describe("createInviteEffect and the plan's member cap", () => {
 
       const accepted = await Effect.runPromise(
         acceptInviteEffect(test.pool, {
+          env: { FREE_PLAN: "false" },
           tokenHash: pending.tokenHash,
           now: NOW,
           signedInUserId: undefined,
