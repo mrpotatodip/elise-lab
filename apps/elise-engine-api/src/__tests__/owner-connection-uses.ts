@@ -11,6 +11,11 @@ export const OWNER_CONNECTION_USES = {
     reason:
       "The daily cron has no request and no Account: the upload retention sweep crosses Accounts, and touches only upload rows",
   },
+  "modules/billing/api/run-free-alert.ts": {
+    uses: 2,
+    reason:
+      "The daily cron has no request and no Account: the operator's email counts the Accounts on Free that have finished a Scan, a number only",
+  },
   "modules/email/lib/consume-emails.ts": {
     uses: 4,
     reason: "The queue consumer has no request and no session: it passes the connection to the lookup of names",

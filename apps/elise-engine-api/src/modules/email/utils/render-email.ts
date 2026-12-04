@@ -1,4 +1,5 @@
 import type { QueuedEmail, RunnerNames } from "#/modules/email/types";
+import { renderFreeAccountsAlert } from "./operator-templates";
 import { renderRunnerAdded, renderRunnerRemoved } from "./runner-templates";
 import { renderTwoFactorNotice, renderTwoFactorRequirementChanged, renderTwoFactorReset } from "./two-factor-templates";
 import {
@@ -18,6 +19,8 @@ const UNKNOWN_NAMES: RunnerNames = { runnerName: "a Runner", actorName: "Someone
 
 export const renderEmail = (mail: QueuedEmail, names: RunnerNames = UNKNOWN_NAMES) => {
   switch (mail.kind) {
+    case "free-accounts-alert":
+      return renderFreeAccountsAlert(mail);
     case "team-invite":
       return renderTeamInvite(mail);
     case "verify-email":

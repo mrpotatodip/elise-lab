@@ -23,3 +23,15 @@ Read the generated SQL before step 3. Fix these by hand in the `.sql` file; the 
 ## Look at the live database
 
 `pnpm db:query "select ..."` runs one read-only statement and prints the rows.
+
+## Pause new Free Accounts
+
+While the pause is on, an Account on Free that has never finished a Scan needs a paid plan for its first one. Sign-up stays open, and an Account that has finished a Scan stays on Free. The switch is one row, so it needs no deploy and works on the next request. These write to the live database: ask first, and `--dry` rolls back.
+
+```bash
+pnpm -s --filter @repo/db-elise db:exec "update platform_free_settings set paused = true"   # on
+pnpm -s --filter @repo/db-elise db:exec "update platform_free_settings set paused = false"  # off
+pnpm -s --filter @repo/db-elise db:query "select paused, alert_sent_at from platform_free_settings"
+```
+
+`alert_sent_at` is when the engine queued its one email about 100 Free Accounts (the engine secret `OPERATOR_EMAIL`, checked by the daily cron).
