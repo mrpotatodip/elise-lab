@@ -15,6 +15,7 @@ import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
+import { freeUseEffect } from "#/modules/billing/queries";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
@@ -491,6 +492,7 @@ const scanWrites = (db: AppDbType, masterKey?: string): Omit<ScanRepo, "create" 
         }).pipe(Effect.asVoid),
 
   activeSince: (accountId, nowMs) => activeScansEffect(db, accountId, nowMs, masterKey),
+  freeUse: (accountId, nowMs) => freeUseEffect(db, accountId, new Date(nowMs)),
   stop: (accountId, scanId, now) => stopScanEffect(db, accountId, scanId, now),
   stoppedUsage: (accountId, scanId, usage) => stoppedUsageEffect(db, accountId, scanId, usage),
   resumeSource: (accountId, scanId) =>

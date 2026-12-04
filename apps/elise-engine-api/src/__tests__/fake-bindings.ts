@@ -93,6 +93,7 @@ export function fakeBindings(
     MONTHLY_BUDGET_USD: "20",
     BUDGET_ALLOWANCE_USD: "1000",
     BILLING_ENFORCED: "false",
+    FREE_PLAN: "false",
     ANTHROPIC_API_KEY: "test-key",
     SCAN_API_TOKEN: TEST_TOKEN,
     DATABASE_URL: "postgresql://user:pass@127.0.0.1:1/none",

@@ -12,6 +12,8 @@ import {
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import type { BillingContext, PlanByKey } from "#/modules/plan/types";
+import { freeScansEffect, isOnFree } from "#/modules/billing";
+import type { Bindings } from "#/types/variables";
 import { monthSpendEffect, monthStartOf } from "#/modules/usage";
 
 export const offeredPlansEffect = (db: AppDbType): Effect.Effect<PlanOffer[], DbError> =>
@@ -118,7 +120,12 @@ export const billingContextEffect = (
     catch: toDbError,
   });
 
-export const planDetailsEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<PlanDetails, DbError> =>
+export const planDetailsEffect = (
+  db: AppDbType,
+  tenantId: string,
+  now: Date,
+  env: Pick<Bindings, "FREE_PLAN">,
+): Effect.Effect<PlanDetails, DbError> =>
   Effect.gen(function* () {
     const row = yield* Effect.tryPromise({
       try: async () => {
@@ -147,6 +154,7 @@ export const planDetailsEffect = (db: AppDbType, tenantId: string, now: Date): E
       },
       catch: toDbError,
     });
+    const free = isOnFree(env, row ?? null) ? yield* freeScansEffect(db, tenantId, now) : null;
     const trialEndsAt = row
       ? null
       : yield* Effect.tryPromise({
@@ -161,10 +169,11 @@ export const planDetailsEffect = (db: AppDbType, tenantId: string, now: Date): E
         });
     const seats = yield* seatsEffect(db, tenantId, now);
     const { scans } = yield* monthSpendEffect(db, tenantId, monthStartOf(now));
+    const trial = trialEndsAt
+      ? { status: now < trialEndsAt ? ("active" as const) : ("used" as const), endsAt: trialEndsAt.toISOString() }
+      : null;
     return {
-      trial: trialEndsAt
-        ? { status: now < trialEndsAt ? ("active" as const) : ("used" as const), endsAt: trialEndsAt.toISOString() }
-        : null,
+      ...(free ? { free } : { trial }),
       plan: row
         ? {
             key: row.key,
