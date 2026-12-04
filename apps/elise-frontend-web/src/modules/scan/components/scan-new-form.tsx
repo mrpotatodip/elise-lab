@@ -14,7 +14,8 @@ import { Label } from "#/components/ui/label";
 import { Segmented } from "#/components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
-import { retryRead, writeProblem } from "#/lib/engine-timeout";
+import { retryRead } from "#/lib/engine-timeout";
+import { toastWriteProblem } from "#/lib/write-toast";
 import { fieldAria, fieldMessage, fieldMessageAria } from "#/lib/form-field";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditKeys, creditQuery } from "#/modules/credit";
@@ -299,12 +300,11 @@ export function ScanNewForm({
     // -----
     onError: (error) => {
       void queryClient.invalidateQueries({ queryKey: creditKeys.all });
-      if (freeLimitOf(error) !== null) return;
-      setStartProblem(scanStartProblem(error.message));
-      toast.error(writeProblem("We couldn't start the audit.", error));
+      if (freeLimitOf(error) === null) setStartProblem(scanStartProblem(error.message));
+      toastWriteProblem("We couldn't start the audit.", error);
     },
   });
-  const limit = freeLimitOf(start.error);
+  const atLimit = freeLimitOf(start.error) !== null;
 
   const summary = scanPlanSummary(plan, runner?.name, selected?.archive?.label);
   const chips = [
@@ -325,7 +325,7 @@ export function ScanNewForm({
     >
       <DialogBody className="grid content-start gap-6">
         <PlanTrialNotice />
-        {credit?.free && <PlanFreeNotice free={credit.free} />}
+        {credit?.free && !atLimit && <PlanFreeNotice free={credit.free} />}
         {credit?.free && <PlanFreeStart free={credit.free} />}
         {selected === null ? (
           <div className="grid gap-4">
@@ -423,7 +423,7 @@ export function ScanNewForm({
                   </AlertDescription>
                 </Alert>
               )}
-              {limit !== null && <PlanLimitNotice sentence={limit} />}
+              <PlanLimitNotice error={start.error} />
               {startProblem !== null && (
                 <Alert variant="destructive">
                   <AlertDescription>{startProblem}</AlertDescription>

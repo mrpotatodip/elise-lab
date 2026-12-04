@@ -45,7 +45,7 @@ import {
 import { ComparePlans } from "./compare-plans";
 import { LifetimeOffers } from "./lifetime-offers";
 import { PlanFreeNotice } from "./plan-free-notice";
-import { PlanFreeStart } from "./plan-free-pick";
+import { PlanFreeStart } from "./plan-free-start";
 import { PlanSupportLine } from "./plan-support-line";
 import { PriceLine } from "./price-line";
 

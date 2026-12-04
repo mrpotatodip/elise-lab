@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { freeLimitOf } from "#/lib/engine-failure";
 import { retryRead } from "#/lib/engine-timeout";
 import { PlanLimitNotice } from "#/modules/plan";
 import { ScanTime } from "#/modules/scan";
@@ -14,7 +13,6 @@ import { canRemoveRepos, repoName } from "../utils";
 
 function RemovedRow({ repo }: { repo: Repo }) {
   const restore = useRestoreRepo(repo.id, repoName(repo.url));
-  const limit = freeLimitOf(restore.error);
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
@@ -39,11 +37,7 @@ function RemovedRow({ repo }: { repo: Repo }) {
       >
         {restore.isPending ? "Restoring" : "Restore"}
       </Button>
-      {limit !== null && (
-        <div className="basis-full">
-          <PlanLimitNotice sentence={limit} />
-        </div>
-      )}
+      <PlanLimitNotice error={restore.error} className="basis-full" />
     </li>
   );
 }

@@ -4,7 +4,7 @@ import type { Context } from "hono";
 import { toExternalError, type ExternalError } from "#/lib/effect-query";
 import type { AppEnv } from "#/types/variables";
 
-export const starterIsAdminOf = (
+export const scanStarterIsAdmin = (
   c: Context<AppEnv>,
   accountId: string,
 ): Effect.Effect<boolean, ExternalError> | undefined => {

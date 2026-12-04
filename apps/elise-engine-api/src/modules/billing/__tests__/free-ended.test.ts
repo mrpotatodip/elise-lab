@@ -102,7 +102,7 @@ const start = (tenantId: string, repo: string, runnerId: string, person?: Person
   call(tenantId, "/scans", { person, method: "POST", body: { repo: urlOf(repo), runner_id: runnerId } });
 
 const pick = (tenantId: string, body: Record<string, string>, person?: Person) =>
-  call(tenantId, "/usage/plan/keep", { person, method: "PUT", body });
+  call(tenantId, "/usage/plan/free-selection", { person, method: "PUT", body });
 
 const keepOf = async (tenantId: string, path = "/usage/plan") => (await call(tenantId, path)).free?.keep;
 

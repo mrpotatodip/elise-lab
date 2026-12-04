@@ -4,15 +4,15 @@ import { runEffect } from "#/lib/effect-query";
 import { requirePower } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { saveFreePickEffect } from "#/modules/billing";
-import { keepFreeDoc } from "#/modules/plan/openapi";
+import { saveFreeSelectionDoc } from "#/modules/plan/openapi";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
 
 app.put(
-  "/keep",
-  keepFreeDoc,
+  "/free-selection",
+  saveFreeSelectionDoc,
   requirePower(FREE_ADMIN_POWER),
   zValidator("header", AccountHeaderSchema),
   zValidator("json", FreePickBodySchema),

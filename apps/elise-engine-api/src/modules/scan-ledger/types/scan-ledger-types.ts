@@ -3,9 +3,10 @@ import type { FreeKeep, ScanArtifact, ScanUsage } from "@repo/contracts/elise";
 import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-query";
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
 import type { SourceProviderId } from "#/providers/registry";
-import type { FreeUse } from "#/modules/billing/types";
-import type { RepoPlaces } from "#/modules/scan-ledger/utils";
+import type { FreeUse } from "#/modules/billing";
 import type { Unsealer } from "#/modules/sealed-data";
+
+export type RepoPlaces = { limit: number; refusal: { message: string; code?: string } };
 
 export type ScanPatch = {
   status?: ScanState;
@@ -37,8 +38,8 @@ export type ScanRepo = {
   restoreRepo: (
     accountId: string,
     repoId: string,
-    userId?: string,
-    places?: RepoPlaces,
+    userId: string | undefined,
+    places: RepoPlaces,
   ) => Effect.Effect<void, Conflict | DbError>;
   lockFreePlaces: (accountId: string) => Effect.Effect<void, DbError>;
   create: (params: ScanParams, repoId: string, nowMs: number) => Effect.Effect<void, DbError | Conflict>;

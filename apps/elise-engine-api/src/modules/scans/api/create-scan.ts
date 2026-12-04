@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
-import { starterIsAdminOf } from "#/lib/starter-is-admin";
+import { scanStarterIsAdmin } from "#/modules/scans/lib";
 import { tenantEffectOf } from "#/lib/tenant-effect";
 import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
@@ -27,7 +27,7 @@ app.post(
         accountId,
         body,
         c.get("userId"),
-        starterIsAdminOf(c, accountId),
+        scanStarterIsAdmin(c, accountId),
       ),
     );
     return c.json({ data, error: null }, 201);

@@ -2,6 +2,7 @@ import { and, eq, gte, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { FreeKeep, FreePickBody, FreeScans } from "@repo/contracts/elise";
 import {
+  finishedScanSql,
   platformFreeSettings,
   scanRepos,
   scans,
@@ -15,7 +16,6 @@ import { BILLING_FREE_PICK_REPO_NOT_FOUND, BILLING_FREE_PICK_RUNNER_NOT_FOUND } 
 import { freeKeepOf, freeScansOf, freeWindowOf, isOnFree } from "#/modules/billing/utils";
 import type { FreeHeld, FreeSwitch, FreeUse } from "#/modules/billing/types";
 import { liveScansSql } from "#/modules/scan-lifecycle";
-import { finishedScanSql } from "./finished-scan-sql";
 
 export const readOnFree = (db: Pick<AppDbType, "select">, env: FreeSwitch, tenantId: string): Promise<boolean> => {
   if (!isOnFree(env, null)) return Promise.resolve(false);
@@ -76,7 +76,7 @@ const scanCountsEffect = (db: AppDbType, tenantId: string, now: Date) =>
       const { monthStart, dayStart } = freeWindowOf(now);
       const [found] = await db
         .select({
-          monthScans: sql<number>`(count(*) filter (where ${eq(scans.status, "succeeded")} or ${liveScansSql(now.getTime())}))::int`,
+          monthScans: sql<number>`(count(*) filter (where ${finishedScanSql()} or ${liveScansSql(now.getTime())}))::int`,
           startsToday: sql<number>`(count(*) filter (where ${gte(scans.createdAt, dayStart)}))::int`,
         })
         .from(scans)

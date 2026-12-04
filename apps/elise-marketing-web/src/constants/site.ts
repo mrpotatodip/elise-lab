@@ -156,13 +156,6 @@ export const RUNNER = {
 } as const;
 
 // -----
-// Free (ADR 0030) and the two paid plans on offer: Starter (key `solo`,
-// 3 members) and Business (key `runner`, 20 members). Older plans stay in
-// the table but are not offered, so they are not printed. Free's limits
-// are the FREE_*_MAX constants in the contracts and BILLING_FREE_* in the
-// engine. Do not deploy until Free works live: migrations 0125 to 0127,
-// the engine and dashboard deployed, and the engine's FREE_PLAN on.
-// -----
 // The prices below must match the engine's plan rows (platform_master_plans: monthly and
 // yearly price). The per-month figures and the "months free" badge are worked out from them.
 // -----
@@ -179,7 +172,6 @@ const PLAN_USD = {
 // -----
 export const LIFETIME_ON_SALE: boolean = false;
 
-// The one-time price of Business, the only plan with a lifetime purchase.
 export const LIFETIME_USD = { business: 699 } as const;
 
 const usd = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;

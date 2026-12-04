@@ -34,7 +34,7 @@ export const saveFreePick = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     engineJson(
       FreeKeepSchema,
-      "/usage/plan/keep",
+      "/usage/plan/free-selection",
       { ...jsonPost(JSON.stringify(data)), method: "PUT" },
       await engineAuth(),
     ),

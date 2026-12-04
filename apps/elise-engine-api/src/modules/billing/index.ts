@@ -4,6 +4,7 @@ export * from "./utils";
 export {
   freeKeepEffect,
   freeScansEffect,
+  freeUseEffect,
   holdFreePlacesEffect,
   lockFreePlacesEffect,
   planOfEffect,

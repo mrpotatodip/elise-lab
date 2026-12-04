@@ -152,6 +152,9 @@ export const FREE_LIMIT_CODES = {
   repo: "FREE_REPO_LIMIT",
   runner: "FREE_RUNNER_LIMIT",
   zip: "FREE_ZIP_LIMIT",
+  scan: "FREE_SCAN_LIMIT",
+  dailyStart: "FREE_DAILY_START_LIMIT",
+  paused: "FREE_PLAN_PAUSED",
 } as const;
 
 // -----

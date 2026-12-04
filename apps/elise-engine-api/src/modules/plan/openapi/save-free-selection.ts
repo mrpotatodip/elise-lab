@@ -14,7 +14,7 @@ import {
 
 const REPO_ID = "5d1f0c52-8a37-4f0e-9b6a-2c4d7e8f9a01";
 
-export const keepFreeDoc = describeRoute({
+export const saveFreeSelectionDoc = describeRoute({
   tags: ["usage"],
   summary: "Pick the Repo and Runner a Free account keeps using",
   security: SERVICE_SECURITY,
@@ -29,7 +29,7 @@ export const keepFreeDoc = describeRoute({
     example: [
       "Pick a Repo:",
       bash(
-        `curl -X PUT ${EXAMPLE_BASE_URL}/usage/plan/keep \\`,
+        `curl -X PUT ${EXAMPLE_BASE_URL}/usage/plan/free-selection \\`,
         '  -H "cookie: $SESSION_COOKIE" \\',
         `  -H "x-account-id: ${EXAMPLE_ACCOUNT_ID}" \\`,
         '  -H "content-type: application/json" \\',

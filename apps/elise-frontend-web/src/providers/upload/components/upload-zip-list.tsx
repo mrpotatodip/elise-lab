@@ -65,7 +65,6 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
     },
     onError: (error) => setProblem(freeLimitOf(error) === null ? error.message : null),
   });
-  const limit = freeLimitOf(upload.error);
 
   const remove = useMutation({
     mutationFn: (archiveId: string) => removeUploadArchive({ data: { repoId, archiveId } }),
@@ -137,7 +136,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
           <AlertDescription>{problem}</AlertDescription>
         </Alert>
       )}
-      {limit !== null && <PlanLimitNotice sentence={limit} />}
+      <PlanLimitNotice error={upload.error} />
 
       {isPending ? (
         <Skeleton className="h-12 w-full" />
