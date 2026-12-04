@@ -19,6 +19,7 @@ export type CreateScanEnv = Pick<
   | "MONTHLY_BUDGET_USD"
   | "BUDGET_ALLOWANCE_USD"
   | "BILLING_ENFORCED"
+  | "FREE_PLAN"
 >;
 export type DetailScanEnv = Pick<Bindings, "SCAN_WORKFLOW_FULL">;
 export type SubmitScanDeps = Pick<

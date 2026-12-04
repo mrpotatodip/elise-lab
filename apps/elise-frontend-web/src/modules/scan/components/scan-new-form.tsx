@@ -17,8 +17,8 @@ import { Textarea } from "#/components/ui/textarea";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage, fieldMessageAria } from "#/lib/form-field";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
-import { creditQuery } from "#/modules/credit";
-import { planKeys, PlanTrialNotice } from "#/modules/plan";
+import { creditKeys, creditQuery } from "#/modules/credit";
+import { planKeys, PlanFreeNotice, PlanTrialNotice } from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
 import { RUNNER_QUEUE_TIMEOUT_MINUTES, RunnerGitLoginHint, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
@@ -276,6 +276,7 @@ export function ScanNewForm({
       onDone();
       toast.success("Audit started. This page will update as it runs.");
       void queryClient.invalidateQueries({ queryKey: planKeys.all });
+      void queryClient.invalidateQueries({ queryKey: creditKeys.all });
       await queryClient.invalidateQueries({ queryKey: scanKeys.all });
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
@@ -284,6 +285,7 @@ export function ScanNewForm({
     // on (an older Runner that cannot read zips) is not gone with the toast.
     // -----
     onError: (error) => {
+      void queryClient.invalidateQueries({ queryKey: creditKeys.all });
       setStartProblem(scanStartProblem(error.message));
       toast.error(writeProblem("We couldn't start the audit.", error));
     },
@@ -308,6 +310,7 @@ export function ScanNewForm({
     >
       <DialogBody className="grid content-start gap-6">
         <PlanTrialNotice />
+        {credit?.free && <PlanFreeNotice free={credit.free} />}
         {selected === null ? (
           <div className="grid gap-4">
             <ScanNewProvider value={providerId} onChange={chooseProvider} />
@@ -599,6 +602,7 @@ export function ScanNewForm({
               selected === null ||
               selected.running ||
               noRunner ||
+              credit?.free?.scansLeft === 0 ||
               spendLimit.problem !== null ||
               scope.problem !== null
             }

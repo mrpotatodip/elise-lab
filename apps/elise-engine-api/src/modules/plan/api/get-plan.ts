@@ -13,7 +13,7 @@ app.get("/", getPlanDoc, requirePower("company:plan:read"), zValidator("header",
   const { "x-account-id": accountId } = c.req.valid("header");
   const data = await c
     .get("deps")
-    .withTenant(c, accountId, (db) => runEffect(planDetailsEffect(db, accountId, new Date())));
+    .withTenant(c, accountId, (db) => runEffect(planDetailsEffect(db, accountId, new Date(), c.env)));
   return c.json({ data, error: null });
 });
 

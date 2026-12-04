@@ -32,7 +32,7 @@ export const submitResumeSvc = (
       );
       const sources = yield* deps.connectedRunnerSources(db, accountId, runnerId);
       if (sources === null) return yield* new Invalid({ message: RESUME_RUNNER_GONE_MESSAGE });
-      const spend = yield* spendStartingTrialEffect(db, deps, accountId, runnerId);
+      const spend = yield* spendStartingTrialEffect(env, db, deps, accountId, runnerId);
       return yield* queueScanSvc(
         env,
         repo,

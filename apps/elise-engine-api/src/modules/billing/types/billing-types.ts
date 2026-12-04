@@ -15,3 +15,7 @@ export type PlanState = {
 };
 
 export type ScanBlock = { code: "NO_ACTIVE_PLAN" | "PAYMENT_FAILED"; message: string };
+
+export type FreeUse = { monthScans: number; startsToday: number };
+
+export type FreeBlock = { code: "FREE_SCAN_LIMIT" | "FREE_DAILY_START_LIMIT"; message: string };

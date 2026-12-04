@@ -3,6 +3,7 @@ import type { ScanArtifact, ScanUsage } from "@repo/contracts/elise";
 import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-query";
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
 import type { SourceProviderId } from "#/providers/registry";
+import type { FreeUse } from "#/modules/billing/types";
 import type { Unsealer } from "#/modules/sealed-data";
 
 export type ScanPatch = {
@@ -36,6 +37,7 @@ export type ScanRepo = {
   get: (accountId: string, scanId: string) => Effect.Effect<ScanStatus | null, DbError>;
   lockActiveScans: (accountId: string) => Effect.Effect<void, DbError>;
   activeSince: (accountId: string, nowMs: number) => Effect.Effect<ScanStatus[], DbError>;
+  freeUse: (accountId: string, nowMs: number) => Effect.Effect<FreeUse, DbError>;
   file: (accountId: string, scanId: string, name: string) => Effect.Effect<ScanFileRef | null, DbError>;
   stop: (accountId: string, scanId: string, now: Date) => Effect.Effect<void, NotFound | Conflict | DbError>;
   stoppedUsage: (accountId: string, scanId: string, usage: ScanUsage) => Effect.Effect<void, DbError>;
