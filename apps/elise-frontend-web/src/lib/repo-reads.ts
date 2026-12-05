@@ -1,4 +1,4 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { RepoDetailSchema, RepoListSchema, RepoParamSchema } from "@repo/contracts/elise";
 import { engineJson } from "#/lib/engine-client";
@@ -30,8 +30,3 @@ export const repoQuery = (repoId: string) =>
     refetchInterval: (query) =>
       query.state.data?.history.some((s) => s.status === "queued" || s.status === "running") ? 5000 : false,
   });
-
-export const invalidateRepoReads = (queryClient: QueryClient) =>
-  Promise.all(
-    [repoReadKeys.list(), repoReadKeys.details()].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-  );
