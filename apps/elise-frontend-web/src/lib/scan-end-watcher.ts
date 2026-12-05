@@ -1,0 +1,38 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import { ScanStateSchema } from "@repo/contracts/elise";
+import { REPO_QUERY_ROOT, SCAN_QUERY_ROOT } from "#/lib/query-roots";
+import { reportEvent } from "#/lib/reload-rules";
+
+const SeenScanSchema = z.looseObject({ scanId: z.string(), repoId: z.string().optional(), status: ScanStateSchema });
+
+const PolledReadSchema = z.union([
+  SeenScanSchema.transform((scan) => [scan]),
+  z.looseObject({ scans: z.array(SeenScanSchema) }).transform((list) => list.scans),
+  z.looseObject({ history: z.array(SeenScanSchema) }).transform((repo) => repo.history),
+]);
+
+const isPolledRead = (key: readonly unknown[]) =>
+  (key[0] === SCAN_QUERY_ROOT[0] && (key[1] === "list" || (key[1] === "detail" && key.length === 3))) ||
+  (key[0] === REPO_QUERY_ROOT[0] && key[1] === "detail" && key.length === 3);
+
+const isActive = (status: string) => status === "queued" || status === "running";
+
+export function watchScanEnds(queryClient: QueryClient): () => void {
+  const lastSeen = new Map<string, string>();
+
+  return queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated" || event.action.type !== "success") return;
+    if (!isPolledRead(event.query.queryKey)) return;
+    const read = PolledReadSchema.safeParse(event.query.state.data);
+    if (!read.success) return;
+
+    for (const scan of read.data) {
+      const before = lastSeen.get(scan.scanId);
+      lastSeen.set(scan.scanId, scan.status);
+      if (before !== undefined && isActive(before) && !isActive(scan.status)) {
+        void reportEvent(queryClient, { type: "scan-changed", repoId: scan.repoId });
+      }
+    }
+  });
+}
