@@ -1,4 +1,5 @@
 import { noop, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { SCAN_QUERY_ROOT } from "#/lib/query-roots";
 import {
   fetchOverview,
   fetchScan,
@@ -12,7 +13,7 @@ import type { ScanState, ScanStatus } from "../schemas";
 import { hasScanComparison } from "../utils/scan-comparison";
 
 export const scanKeys = {
-  all: ["scans"] as const,
+  all: SCAN_QUERY_ROOT,
   list: () => [...scanKeys.all, "list"] as const,
   detail: (scanId: string) => [...scanKeys.all, "detail", scanId] as const,
   overview: () => [...scanKeys.all, "overview"] as const,
