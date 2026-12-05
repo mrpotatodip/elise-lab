@@ -31,6 +31,7 @@ type FindingText = {
   title: string;
   class: string;
   file?: string | null;
+  evidenceFilesJson?: string | null;
   impact?: string | null;
   evidence?: string | null;
   fix?: string | null;
@@ -46,6 +47,7 @@ export const sealFindingText = async <Row extends FindingText>(sealer: Sealer, r
   title: await sealer.text(row.title),
   class: await sealer.text(row.class),
   file: await sealField(sealer, row.file),
+  evidenceFilesJson: await sealField(sealer, row.evidenceFilesJson),
   impact: await sealField(sealer, row.impact),
   evidence: await sealField(sealer, row.evidence),
   fix: await sealField(sealer, row.fix),

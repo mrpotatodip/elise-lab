@@ -22,8 +22,10 @@ describe("scanBlockOf", () => {
     ["no plan and billing not enforced", null, false, null],
     ["no plan and billing enforced", null, true, "NO_ACTIVE_PLAN"],
     ["an active plan", plan({}), true, null],
-    ["a canceled plan, even when billing is not enforced", plan({ status: "canceled" }), false, "NO_ACTIVE_PLAN"],
-    ["an incomplete plan", plan({ status: "incomplete" }), true, "NO_ACTIVE_PLAN"],
+    ["a canceled plan and billing enforced", plan({ status: "canceled" }), true, "NO_ACTIVE_PLAN"],
+    ["a canceled plan and billing not enforced", plan({ status: "canceled" }), false, null],
+    ["an incomplete plan and billing enforced", plan({ status: "incomplete" }), true, "NO_ACTIVE_PLAN"],
+    ["an incomplete plan and billing not enforced", plan({ status: "incomplete" }), false, null],
     ["an unpaid plan", plan({ status: "unpaid" }), true, "PAYMENT_FAILED"],
     [
       "a past due plan one second inside the grace period",

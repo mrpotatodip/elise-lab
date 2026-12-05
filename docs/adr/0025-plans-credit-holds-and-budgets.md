@@ -30,7 +30,7 @@ How the engine decides whether an Account may start a Scan, what a Scan takes fr
 
 **A Plan with no hosted Scans refuses a cloud Scan.** The check reads the Plan's `hosted_scans_allowed`, not its Key source. Business runs on the Account's own key, so a check on the Key source alone would let a cloud Scan through on that key.
 
-**A past-due Plan keeps working for 7 days** (`BILLING_PAST_DUE_GRACE_MS`). The days count from `past_due_since`, which the webhook sets the first time Stripe reports `past_due` and keeps until the status changes. An `unpaid` Plan is refused with `PAYMENT_FAILED`. A `canceled` or `incomplete` Plan counts as no Plan.
+**A past-due Plan keeps working for 7 days** (`BILLING_PAST_DUE_GRACE_MS`). The days count from `past_due_since`, which the webhook sets the first time Stripe reports `past_due` and keeps until the status changes. An `unpaid` Plan is refused with `PAYMENT_FAILED`. A `canceled` or `incomplete` Plan counts as no Plan: refused with `NO_ACTIVE_PLAN` when billing is enforced, allowed when it is not. The grace ends at exactly 7 days: a Plan past due for 7 days is already refused.
 
 **The month is the UTC calendar month.** Every Account rolls over at the same moment: the Plan's Scan allowance, the Monthly budget and the month's spend.
 
@@ -40,7 +40,7 @@ How the engine decides whether an Account may start a Scan, what a Scan takes fr
 
 **A Subscription of any status wins over the Trial,** running or used up. Buying a Plan replaces the Trial.
 
-**A Trial reads as `active` even after it ends.** `scanBlockOf` alone judges its end date, and an ended Trial is refused whatever `BILLING_ENFORCED` says.
+**A Trial reads as `active` even after it ends.** `scanBlockOf` alone judges its end date, and an ended Trial is refused whatever `BILLING_ENFORCED` says. A Trial ends at the exact instant of its end date: at that instant it is already ended.
 
 **Two Scan requests at once start one Trial.** The start is one conditional `UPDATE`: it sets the end date only when none is set and the Account has no Subscription.
 

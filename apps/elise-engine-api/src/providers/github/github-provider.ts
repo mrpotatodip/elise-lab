@@ -1,8 +1,11 @@
 import type { SourceProvider } from "#/providers/port";
 
-const GITHUB_ADDRESS = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+?(\.git)?\/?$/;
+const GIT = String.raw`\.[gG][iI][tT]`;
+const GITHUB_ADDRESS = new RegExp(
+  String.raw`^https:\/\/github\.com\/(?!\.{1,2}\/)[\w.-]+\/(?!\.{1,2}(?:${GIT})?\/?$)[\w.-]+?(?<!${GIT})(${GIT})?\/?$`,
+);
 const GITHUB_PREFIX = /^https:\/\/github\.com\//;
-const GIT_SUFFIX = /(\.git)?\/?$/;
+const GIT_SUFFIX = new RegExp(String.raw`(${GIT})?\/?$`);
 
 export const githubProvider = {
   id: "github",

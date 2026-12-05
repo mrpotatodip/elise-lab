@@ -1,5 +1,6 @@
+import { z } from "zod";
 import { FINDING_SEVERITY_VALUES } from "@repo/contracts/elise";
-import type { HeldFinding, NewFindingRow } from "#/modules/scan-records/types";
+import type { HeldFinding, NewFindingRow, ReportedFindingRow } from "#/modules/scan-records/types";
 import { CANNOT_READ, type Sealer } from "#/modules/sealed-data";
 
 const firstReadableId = async (sealer: Sealer, held: readonly HeldFinding[]) => {
@@ -10,9 +11,28 @@ const firstReadableId = async (sealer: Sealer, held: readonly HeldFinding[]) => 
   return null;
 };
 
-const isElsewhere = async (sealer: Sealer, row: NewFindingRow, held: readonly HeldFinding[]) => {
-  const files = await Promise.all(held.map((finding) => sealer.open.textOrNull(finding.file)));
-  return !files.some((file) => file !== null && file === row.file);
+const FilesJson = z.array(z.string());
+
+const listedFiles = (text: string) => {
+  try {
+    return FilesJson.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  }
+};
+
+const filesOf = async (sealer: Sealer, finding: HeldFinding): Promise<string[]> => {
+  const stored = await sealer.open.textOrNull(finding.evidenceFilesJson);
+  const listed = stored === null ? undefined : listedFiles(stored);
+  if (listed) return listed;
+  const first = await sealer.open.textOrNull(finding.file);
+  return first === null ? [] : [first];
+};
+
+const isElsewhere = async (sealer: Sealer, reported: readonly string[], held: readonly HeldFinding[]) => {
+  const heldFiles = (await Promise.all(held.map((finding) => filesOf(sealer, finding)))).flat();
+  if (heldFiles.length === 0 && reported.length === 0) return false;
+  return !reported.some((file) => heldFiles.includes(file));
 };
 
 const asHeld = async (sealer: Sealer, row: NewFindingRow, held: readonly HeldFinding[]) => {
@@ -27,10 +47,16 @@ const asReported = async (sealer: Sealer, row: NewFindingRow, isLegacy: boolean)
   return { ...row, fingerprint: isLegacy ? row.fingerprint : hmac, fingerprintHmac: hmac };
 };
 
-const identify = async (sealer: Sealer, row: NewFindingRow, heldBy: ReadonlyMap<string, HeldFinding[]>) => {
-  const held = heldBy.get(row.findingId);
+const identify = async (
+  sealer: Sealer,
+  { evidenceFiles, ...reportedRow }: ReportedFindingRow,
+  heldBy: ReadonlyMap<string, HeldFinding[]>,
+) => {
+  const held = heldBy.get(reportedRow.findingId);
   const dismissed = held?.some((finding) => finding.decision !== null) ?? false;
-  if (held && !(dismissed && (await isElsewhere(sealer, row, held)))) return asHeld(sealer, row, held);
+  const reported = evidenceFiles ?? (reportedRow.file ? [reportedRow.file] : []);
+  const row = { ...reportedRow, evidenceFilesJson: JSON.stringify(reported) };
+  if (held && !(dismissed && (await isElsewhere(sealer, reported, held)))) return asHeld(sealer, row, held);
   return asReported(sealer, row, heldBy.has(row.fingerprint));
 };
 
@@ -44,7 +70,7 @@ export const withOrigin = (row: NewFindingRow, seen: ReadonlySet<string>): NewFi
 
 export const identifiedRowsOf = async (
   sealer: Sealer,
-  rows: readonly NewFindingRow[],
+  rows: readonly ReportedFindingRow[],
   held: readonly HeldFinding[],
 ): Promise<NewFindingRow[]> => {
   const heldBy = Map.groupBy(held, (finding) => finding.fingerprint);

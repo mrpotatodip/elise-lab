@@ -13,7 +13,9 @@ export const BACKFILL_STEPS: readonly BackfillStep[] = [
   {
     table: "scan_findings",
     keys: ["id"],
-    columns: ["finding_id", "title", "class", "file", "impact", "evidence", "fix", "needs"].map((name) => ({ name })),
+    columns: ["finding_id", "title", "class", "file", "evidence_files_json", "impact", "evidence", "fix", "needs"].map(
+      (name) => ({ name }),
+    ),
     fingerprint: "own",
   },
   { table: "scan_repo_findings", keys: ["branch_id", "fingerprint"], columns: [], fingerprint: "mapped" },
