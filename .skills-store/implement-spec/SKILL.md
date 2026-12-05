@@ -28,6 +28,9 @@ Communication to and from subagents should be sparse. Communicate primarily thro
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
+   - reports, for each new test, the failing output from before the change (a test never seen red is reported as such)
+
+   Run at most **2 implementer subagents** at once unless the user names another number: more overload the machine and hit the rate limit. Start the next ticket when one finishes.
 
 5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
 
