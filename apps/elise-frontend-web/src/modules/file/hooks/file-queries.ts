@@ -1,9 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
+import { FILE_QUERY_ROOT } from "#/lib/query-roots";
 import { fetchFiles } from "../api";
 import type { FilesSearch } from "../schemas";
 
 export const fileKeys = {
-  all: ["files"] as const,
+  all: FILE_QUERY_ROOT,
   list: (filters: FilesSearch) => [...fileKeys.all, "list", filters] as const,
 };
 

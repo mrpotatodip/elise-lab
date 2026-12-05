@@ -27,7 +27,7 @@ import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
 import { dismissSignal, signalKeys, signalsQuery } from "#/modules/signal";
 import { ShellPageHeader } from "#/modules/shell";
-import { FindingDiscussionButton, findingCommentKeys } from "#/modules/finding-comment";
+import { FindingDiscussionButton } from "#/modules/finding-comment";
 import {
   FindingDecisionNote,
   FindingStatusBadge,
@@ -54,7 +54,7 @@ import {
   type ScanStatus,
 } from "#/modules/scan";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
-import { repoFindingsQuery, repoKeys, repoQuery } from "../hooks";
+import { repoFindingsQuery, repoQuery } from "../hooks";
 import type { RepoFinding } from "../schemas";
 import {
   repoBranchHistory,
@@ -265,7 +265,7 @@ const decisionColumn = findingColumn.display({
         {finding.state !== "fixed_by_code" && (
           <FindingTriageSelect
             finding={finding}
-            also={[repoKeys.detail(repoId), findingCommentKeys.thread(finding.repo, finding.fingerprint)]}
+            repoId={repoId}
             candidates={candidates}
             onSaved={onSaved}
             possibleDuplicate={hintOf(finding.fingerprint)}
@@ -638,10 +638,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
               <span className="text-sm font-medium">Your decision</span>
               <FindingTriageSelect
                 finding={selectedFinding}
-                also={[
-                  repoKeys.detail(repoId),
-                  findingCommentKeys.thread(selectedFinding.repo, selectedFinding.fingerprint),
-                ]}
+                repoId={repoId}
                 candidates={candidates}
                 onSaved={decided}
                 possibleDuplicate={hintOf(selectedFinding.fingerprint)}

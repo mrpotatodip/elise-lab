@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { hasAccessPower } from "@repo/contracts/elise";
 import { isForbidden } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
+import { reportEvent } from "#/lib/reload-rules";
 import { checkAcceptedRisk, setFindingTriage } from "../api";
 import { FINDING_TRIAGE_OPTIONS } from "../constants";
 import type { Finding, FindingTriage, FindingTriageStatus } from "../schemas";
@@ -15,7 +16,7 @@ import { FindingWeakReasonDialog } from "./finding-weak-reason-dialog";
 
 type FindingTriageSelectProps = {
   finding: Pick<Finding, "repo" | "fingerprint" | "triage" | "title">;
-  also?: readonly (readonly unknown[])[];
+  repoId: string;
   candidates?: readonly DuplicateCandidate[];
   onSaved?: (fingerprint: string, triage: FindingTriage) => void;
   possibleDuplicate?: PossibleDuplicate;
@@ -43,7 +44,7 @@ const SAVED_COPY = {
 
 export function FindingTriageSelect({
   finding,
-  also = [],
+  repoId,
   candidates = [],
   onSaved,
   possibleDuplicate,
@@ -75,7 +76,12 @@ export function FindingTriageSelect({
       setMarking(false);
       onSaved?.(finding.fingerprint, saved);
       toast.success(SAVED_COPY[decision.status]);
-      void Promise.all(also.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      void reportEvent(queryClient, {
+        type: "decision-saved",
+        repoId,
+        repo: finding.repo,
+        fingerprint: finding.fingerprint,
+      });
     },
     onError: (error) =>
       toast.error(
