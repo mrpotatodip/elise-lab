@@ -15,11 +15,12 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import { freeLimitOf } from "#/lib/engine-failure";
+import { reportEvent } from "#/lib/reload-rules";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
 import { PlanLimitNotice } from "#/modules/plan";
 import { removeUploadArchive, uploadArchive } from "#/providers/upload/api";
-import { uploadArchivesQuery, uploadKeys } from "#/providers/upload/hooks";
+import { uploadArchivesQuery } from "#/providers/upload/hooks";
 import type { UploadArchive } from "#/providers/upload/schemas";
 import { uploadRefusalOf } from "#/providers/upload/utils";
 import { UploadRemoveDialog } from "./upload-remove-dialog";
@@ -60,7 +61,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
     mutationFn: (form: FormData) => uploadArchive({ data: form }),
     onSuccess: async (archive) => {
       toast.success(`${archive.label} uploaded.`);
-      await queryClient.invalidateQueries({ queryKey: uploadKeys.archives(repoId) });
+      await reportEvent(queryClient, { type: "zip-changed", appId: repoId });
       onSelect?.(archive);
     },
     onError: (error) => setProblem(freeLimitOf(error) === null ? error.message : null),
@@ -72,7 +73,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
       setProblem(null);
       upload.reset();
       toast.success("Zip removed. The audits that read it stay in the History.");
-      await queryClient.invalidateQueries({ queryKey: uploadKeys.archives(repoId) });
+      await reportEvent(queryClient, { type: "zip-changed", appId: repoId });
     },
     onError: (error) => toast.error(writeProblem("We couldn't remove the zip.", error)),
   });

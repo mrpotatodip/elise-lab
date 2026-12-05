@@ -5,4 +5,6 @@ export const FINDING_COMMENT_QUERY_ROOT = ["finding-comments"] as const;
 export const USAGE_QUERY_ROOT = ["usage"] as const;
 export const CREDIT_QUERY_ROOT = ["credit"] as const;
 export const PLAN_QUERY_ROOT = ["plan"] as const;
+export const PROJECT_QUERY_ROOT = ["projects"] as const;
+export const UPLOAD_QUERY_ROOT = ["upload"] as const;
 export const SIGNAL_QUERY_ROOT = ["signals"] as const;

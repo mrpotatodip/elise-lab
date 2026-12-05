@@ -21,24 +21,22 @@ import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { reportEvent } from "#/lib/reload-rules";
 import {
   createProject,
   deleteProject,
   moveRepoToProject,
   PROJECT_NAME_MAX,
   ProjectNameDetailsSchema,
-  projectKeys,
   renameProject,
   type Project,
 } from "#/modules/project";
-import { repoKeys } from "../hooks";
 
 const failure = (what: string) => (error: Error) => toast.error(writeProblem(`We couldn't ${what}.`, error));
 
 export function useProjectRefresh() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([projectKeys.all, repoKeys.all].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  return () => reportEvent(queryClient, { type: "project-changed" });
 }
 
 type NameFormProps = {

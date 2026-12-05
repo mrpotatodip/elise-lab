@@ -25,7 +25,8 @@ import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { repoSiteName } from "#/lib/repo-site-name";
 import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
-import { dismissSignal, signalKeys, signalsQuery } from "#/modules/signal";
+import { reportEvent } from "#/lib/reload-rules";
+import { dismissSignal, signalsQuery } from "#/modules/signal";
 import { ShellPageHeader } from "#/modules/shell";
 import { FindingDiscussionButton } from "#/modules/finding-comment";
 import {
@@ -443,7 +444,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
   const signals = useQuery({ ...signalsQuery(all[0]?.repo ?? ""), enabled: all.length > 0, retry: retryRead });
   const dismiss = useMutation({
     mutationFn: (signalId: string) => dismissSignal({ data: { signalId } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: signalKeys.all }),
+    onSuccess: () => reportEvent(queryClient, { type: "hint-dismissed" }),
     onError: (error) => toast.error(writeProblem("We couldn't dismiss that hint.", error)),
   });
   const hintOf = (fingerprint: string) => {
