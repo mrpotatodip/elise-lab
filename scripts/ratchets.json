@@ -94,7 +94,6 @@
   "apps/elise-frontend-web/src/modules/scan/components/scan-verdict-cell.tsx": 6,
   "apps/elise-frontend-web/src/modules/scan/components/scan-verdict-run.tsx": 1,
   "apps/elise-frontend-web/src/modules/scan/hooks/scan-queries.ts": 1,
-  "apps/elise-frontend-web/src/modules/scan/hooks/use-refresh-on-finish.ts": 1,
   "apps/elise-frontend-web/src/modules/scan/hooks/use-verdict-blockers.ts": 1,
   "apps/elise-frontend-web/src/modules/scan/schemas/finding-schemas.ts": 2,
   "apps/elise-frontend-web/src/modules/scan/schemas/scan-schemas.ts": 2,

@@ -2,6 +2,7 @@ import { createRouter as createTanStackRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { routeTree } from "./routeTree.gen";
 import { createQueryClient } from "#/lib/query-client";
+import { watchScanEnds } from "#/lib/scan-end-watcher";
 import { ShellRouteError, ShellRouteNotFound, ShellRoutePending } from "#/modules/shell";
 
 export function getRouter() {
@@ -30,6 +31,8 @@ export function getRouter() {
   // reuses that data instead of silently re-fetching from scratch.
   // -----
   setupRouterSsrQueryIntegration({ router, queryClient });
+
+  if (!import.meta.env.SSR) watchScanEnds(queryClient);
 
   return router;
 }
