@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { writeProblem } from "#/lib/engine-timeout";
+import { reportEvent } from "#/lib/reload-rules";
 import { PlanLimitNotice } from "#/modules/plan";
 import { removeRepo } from "../api";
 import { useRestoreRepo } from "../hooks";
@@ -32,7 +33,7 @@ export function RepoRemovePanel({ repoId, name, isArchive, removedAt }: RepoRemo
     onSuccess: async () => {
       toast.success(`${name} removed. Its Scans stay on the Scans page.`);
       setOpen(false);
-      await queryClient.invalidateQueries();
+      await reportEvent(queryClient, { type: "repo-removed" });
       await navigate({ to: "/repos" });
     },
     onError: (error) => toast.error(writeProblem(`We couldn't remove ${name}.`, error)),
