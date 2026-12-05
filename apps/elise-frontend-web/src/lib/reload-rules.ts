@@ -1,7 +1,18 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import { FILE_QUERY_ROOT, FINDING_COMMENT_QUERY_ROOT, REPO_QUERY_ROOT, SCAN_QUERY_ROOT } from "#/lib/query-roots";
+import {
+  CREDIT_QUERY_ROOT,
+  FILE_QUERY_ROOT,
+  FINDING_COMMENT_QUERY_ROOT,
+  PLAN_QUERY_ROOT,
+  REPO_QUERY_ROOT,
+  SCAN_QUERY_ROOT,
+  SIGNAL_QUERY_ROOT,
+  USAGE_QUERY_ROOT,
+} from "#/lib/query-roots";
 
-export type ReloadEvent = { type: "decision-saved"; repoId: string; repo: string; fingerprint: string };
+export type ReloadEvent =
+  | { type: "decision-saved"; repoId: string; repo: string; fingerprint: string }
+  | { type: "scan-changed"; repoId?: string };
 
 const readsMadeOld = (event: ReloadEvent): readonly QueryKey[] => {
   switch (event.type) {
@@ -13,6 +24,17 @@ const readsMadeOld = (event: ReloadEvent): readonly QueryKey[] => {
         [...SCAN_QUERY_ROOT, "verdict", event.repoId],
         [...SCAN_QUERY_ROOT, "overview"],
         [...FILE_QUERY_ROOT],
+      ];
+    case "scan-changed":
+      return [
+        SCAN_QUERY_ROOT,
+        event.repoId === undefined ? [...REPO_QUERY_ROOT, "detail"] : [...REPO_QUERY_ROOT, "detail", event.repoId],
+        [...REPO_QUERY_ROOT, "list"],
+        FILE_QUERY_ROOT,
+        USAGE_QUERY_ROOT,
+        CREDIT_QUERY_ROOT,
+        PLAN_QUERY_ROOT,
+        [...SIGNAL_QUERY_ROOT, "repo"],
       ];
   }
 };
