@@ -11,10 +11,6 @@ import {
 import { engineJson, jsonPost } from "#/lib/engine-client";
 import { engineAuth } from "#/modules/auth/server/session";
 
-export const fetchRepos = createServerFn({ method: "GET" }).handler(async () =>
-  engineJson(RepoListSchema, "/repos", {}, await engineAuth()),
-);
-
 export const fetchRemovedRepos = createServerFn({ method: "GET" }).handler(async () =>
   engineJson(RepoListSchema, "/repos?removed=true", {}, await engineAuth()),
 );
@@ -30,10 +26,6 @@ export const restoreRepo = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     engineJson(RepoDetailSchema, `/repos/${data.repoId}/restore`, { method: "POST" }, await engineAuth()),
   );
-
-export const fetchRepo = createServerFn({ method: "GET" })
-  .validator(RepoParamSchema)
-  .handler(async ({ data }) => engineJson(RepoDetailSchema, `/repos/${data.repoId}`, {}, await engineAuth()));
 
 export const fetchRepoFindings = createServerFn({ method: "GET" })
   .validator(RepoFindingsPageInputSchema)

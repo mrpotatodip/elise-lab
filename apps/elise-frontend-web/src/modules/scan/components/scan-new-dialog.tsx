@@ -11,7 +11,7 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { Skeleton } from "#/components/ui/skeleton";
-import { scanReposQuery } from "../hooks";
+import { reposQuery } from "#/lib/repo-reads";
 
 const loadScanNewForm = () => import("./scan-new-form");
 const ScanNewForm = lazy(() => loadScanNewForm().then((module) => ({ default: module.ScanNewForm })));
@@ -48,7 +48,7 @@ export function ScanNewDialog({
   // -----
   const warm = () => {
     void loadScanNewForm();
-    void queryClient.query(scanReposQuery()).catch(noop);
+    void queryClient.query(reposQuery()).catch(noop);
   };
 
   return (

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { repoName } from "#/modules/repo";
-import { scanRepoBranchesQuery, scanReposQuery } from "#/modules/scan";
+import { repoQuery, reposQuery } from "#/lib/repo-reads";
 import { ShellFilterBar, ShellSearchField } from "#/modules/shell";
 import { FILE_LABELS, FILE_TIME_HINT } from "../constants";
 import { FILE_LISTED_NAMES, type FileCount, type FilesSearch } from "../schemas";
@@ -37,7 +37,7 @@ type FileBranchSelectProps = {
 };
 
 function FileBranchSelect({ repoId, branch, onPick }: FileBranchSelectProps) {
-  const { data } = useSuspenseQuery(scanRepoBranchesQuery(repoId));
+  const { data } = useSuspenseQuery(repoQuery(repoId));
   const items = [
     { value: ALL, label: "All branches" },
     ...data.branches.map((item) => ({ value: item.name, label: item.name })),
@@ -63,7 +63,7 @@ function FileBranchSelect({ repoId, branch, onPick }: FileBranchSelectProps) {
 }
 
 export function FileFilters({ filters, counts, showClear, onChange }: FileFiltersProps) {
-  const { data: repoList } = useSuspenseQuery(scanReposQuery());
+  const { data: repoList } = useSuspenseQuery(reposQuery());
   const repoItems = [
     { value: ALL, label: "All repositories" },
     ...repoList.repos.map((repo) => ({ value: repo.id, label: repoName(repo.url) })),

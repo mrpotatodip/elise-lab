@@ -3,9 +3,7 @@ import {
   CreateScanInputSchema,
   FindingListSchema,
   FindingsFileSchema,
-  RepoDetailSchema,
   RepoListSchema,
-  RepoParamSchema,
   SEVERITIES,
   fromRecorded,
   type Finding,
@@ -33,14 +31,6 @@ export const fetchScans = createServerFn({ method: "GET" })
     const query = data.cursor ? `?cursor=${encodeURIComponent(data.cursor)}` : "";
     return engineJson(ScanListSchema, `/scans${query}`, {}, await engineAuth());
   });
-
-export const fetchScanRepos = createServerFn({ method: "GET" }).handler(async () =>
-  engineJson(RepoListSchema, "/repos", {}, await engineAuth()),
-);
-
-export const fetchScanRepoBranches = createServerFn({ method: "GET" })
-  .validator(RepoParamSchema)
-  .handler(async ({ data }) => engineJson(RepoDetailSchema, `/repos/${data.repoId}`, {}, await engineAuth()));
 
 export const fetchScan = createServerFn({ method: "GET" })
   .validator(ScanIdInputSchema)

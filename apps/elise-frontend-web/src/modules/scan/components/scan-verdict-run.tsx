@@ -8,6 +8,7 @@ import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitNotice } from "#/modules/plan";
 import { usageQuery } from "#/modules/usage";
 import { createScan } from "../api";
+import { invalidateRepoReads } from "#/lib/repo-reads";
 import { isScanActive, scanKeys, scansQuery } from "../hooks";
 import type { CreateScanInput, ScanStatus } from "../schemas";
 
@@ -31,7 +32,7 @@ export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRun
     mutationFn: (input: CreateScanInput) => createScan({ data: input }),
     onSuccess: async (scan) => {
       toast.success("Scan started. This page will update as it runs.");
-      await queryClient.invalidateQueries({ queryKey: scanKeys.all });
+      await Promise.all([queryClient.invalidateQueries({ queryKey: scanKeys.all }), invalidateRepoReads(queryClient)]);
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
     onError: (error) => toastWriteProblem("We couldn't start the scan.", error),
