@@ -1,10 +1,34 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import { FILE_QUERY_ROOT, FINDING_COMMENT_QUERY_ROOT, REPO_QUERY_ROOT, SCAN_QUERY_ROOT } from "#/lib/query-roots";
+import {
+  FILE_QUERY_ROOT,
+  FINDING_COMMENT_QUERY_ROOT,
+  PROJECT_QUERY_ROOT,
+  REPO_QUERY_ROOT,
+  SCAN_QUERY_ROOT,
+  SIGNAL_QUERY_ROOT,
+  UPLOAD_QUERY_ROOT,
+} from "#/lib/query-roots";
 
-export type ReloadEvent = { type: "decision-saved"; repoId: string; repo: string; fingerprint: string };
+export type ReloadEvent =
+  | { type: "decision-saved"; repoId: string; repo: string; fingerprint: string }
+  | { type: "repo-added" | "repo-removed" | "repo-restored" | "upload-app-created" }
+  | { type: "project-changed" }
+  | { type: "zip-changed"; appId: string }
+  | { type: "hint-dismissed" };
 
 const readsMadeOld = (event: ReloadEvent): readonly QueryKey[] => {
   switch (event.type) {
+    case "repo-added":
+    case "repo-removed":
+    case "repo-restored":
+    case "upload-app-created":
+      return [SCAN_QUERY_ROOT, REPO_QUERY_ROOT, PROJECT_QUERY_ROOT, FILE_QUERY_ROOT, UPLOAD_QUERY_ROOT];
+    case "project-changed":
+      return [PROJECT_QUERY_ROOT, REPO_QUERY_ROOT];
+    case "zip-changed":
+      return [[...UPLOAD_QUERY_ROOT, "archives", event.appId]];
+    case "hint-dismissed":
+      return [SIGNAL_QUERY_ROOT];
     case "decision-saved":
       return [
         [...REPO_QUERY_ROOT, "detail", event.repoId],

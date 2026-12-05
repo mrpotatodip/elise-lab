@@ -20,14 +20,13 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { freeLimitOf } from "#/lib/engine-failure";
+import { reportEvent } from "#/lib/reload-rules";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { PlanLimitNotice } from "#/modules/plan";
-import { moveRepoToProject, projectKeys, projectsQuery, useCanManageProjects } from "#/modules/project";
+import { moveRepoToProject, projectsQuery, useCanManageProjects } from "#/modules/project";
 import { RunnerGitLoginHint } from "#/modules/runner";
-import { scanKeys } from "#/modules/scan";
 import { addRepo } from "../api";
-import { repoKeys } from "../hooks";
 import { ProjectPicker } from "./repo-project-dialogs";
 import { AddRepoDetailsSchema, AddRepoInputSchema, REPO_BRANCH_LIMIT, REPO_URL_EXAMPLE } from "../schemas";
 
@@ -61,11 +60,7 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
     onSuccess: async (repo) => {
       onDone();
       toast.success("Repository added. Nothing was scanned.");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: repoKeys.all }),
-        queryClient.invalidateQueries({ queryKey: scanKeys.all }),
-        queryClient.invalidateQueries({ queryKey: projectKeys.all }),
-      ]);
+      await reportEvent(queryClient, { type: "repo-added" });
       await navigate({ to: "/repos/$repoId", params: { repoId: repo.id } });
     },
   });

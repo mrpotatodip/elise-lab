@@ -41,3 +41,71 @@ describe("Decision saved", () => {
     );
   });
 });
+
+const otherReads = {
+  projects: ["projects", "list"],
+  repoList: ["repos", "list"],
+  detailA: ["repos", "detail", REPO_A],
+  removed: ["repos", "removed"],
+  scanList: ["scans", "list"],
+  overview: ["scans", "overview"],
+  files: ["files", "list", {}],
+  uploadApps: ["upload", "apps"],
+  zipsA: ["upload", "archives", REPO_A],
+  zipsB: ["upload", "archives", REPO_B],
+  hints: ["signals", "repo", "o/a"],
+  signalSettings: ["signals", "settings"],
+  members: ["team", "members"],
+  runners: ["runners", "list"],
+  usage: ["usage", "month"],
+} as const;
+
+function oldAfter(event: Parameters<typeof reportEvent>[1]) {
+  const client = new QueryClient();
+  for (const key of Object.values(otherReads)) client.setQueryData(key, "data");
+  reportEvent(client, event);
+  return Object.entries(otherReads)
+    .filter(([, key]) => client.getQueryState(key)?.isInvalidated === true)
+    .map(([name]) => name)
+    .toSorted();
+}
+
+describe("Repo or upload app changed", () => {
+  it.each(["repo-added", "repo-removed", "repo-restored", "upload-app-created"] as const)(
+    "%s makes old Scan and Repo reads, Projects, Files and upload apps",
+    (type) => {
+      expect(oldAfter({ type })).toEqual(
+        [
+          "projects",
+          "repoList",
+          "detailA",
+          "removed",
+          "scanList",
+          "overview",
+          "files",
+          "uploadApps",
+          "zipsA",
+          "zipsB",
+        ].toSorted(),
+      );
+    },
+  );
+});
+
+describe("Project changed", () => {
+  it("makes old Projects and Repo reads only", () => {
+    expect(oldAfter({ type: "project-changed" })).toEqual(["projects", "repoList", "detailA", "removed"].toSorted());
+  });
+});
+
+describe("Zip added or removed", () => {
+  it("makes old that app's zips only", () => {
+    expect(oldAfter({ type: "zip-changed", appId: REPO_A })).toEqual(["zipsA"]);
+  });
+});
+
+describe("Hint dismissed", () => {
+  it("makes old hints only", () => {
+    expect(oldAfter({ type: "hint-dismissed" })).toEqual(["hints", "signalSettings"].toSorted());
+  });
+});
