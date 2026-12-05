@@ -2,11 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
 import { freeLimitOf } from "#/lib/engine-failure";
-import { invalidateRepoReads } from "#/lib/repo-reads";
+import { reportEvent } from "#/lib/reload-rules";
 import { cn } from "#/lib/utils";
 import { PlanLimitNotice } from "#/modules/plan";
 import { resumeScan } from "../api";
-import { scanKeys } from "../hooks";
 import type { ScanStatus } from "../schemas";
 import { scanResumeState } from "../utils";
 
@@ -23,7 +22,7 @@ export function ScanResumeButton({
   const resume = useMutation({
     mutationFn: () => resumeScan({ data: { scanId: scan.scanId } }),
     onSuccess: async (queued) => {
-      await Promise.all([queryClient.invalidateQueries({ queryKey: scanKeys.all }), invalidateRepoReads(queryClient)]);
+      await reportEvent(queryClient, { type: "scan-changed" });
       await navigate({ to: "/scans/$scanId", params: { scanId: queued.scanId } });
     },
   });

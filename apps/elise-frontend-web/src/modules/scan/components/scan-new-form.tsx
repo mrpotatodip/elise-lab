@@ -22,7 +22,6 @@ import { creditKeys, creditQuery } from "#/modules/credit";
 import { freeLimitOf } from "#/lib/engine-failure";
 import {
   planFreeStartView,
-  planKeys,
   PlanFreeNotice,
   PlanFreeStart,
   PlanLimitNotice,
@@ -41,8 +40,9 @@ import {
   type ScanOption,
 } from "../constants";
 import { createScan } from "../api";
-import { invalidateRepoReads, reposQuery } from "#/lib/repo-reads";
-import { scanKeys, scansQuery } from "../hooks";
+import { reposQuery } from "#/lib/repo-reads";
+import { reportEvent } from "#/lib/reload-rules";
+import { scansQuery } from "../hooks";
 import {
   DEFAULT_SOURCE_PROVIDER_ID,
   isGitSourceProvider,
@@ -290,9 +290,7 @@ export function ScanNewForm({
     onSuccess: async (scan) => {
       onDone();
       toast.success("Audit started. This page will update as it runs.");
-      void queryClient.invalidateQueries({ queryKey: planKeys.all });
-      void queryClient.invalidateQueries({ queryKey: creditKeys.all });
-      await Promise.all([queryClient.invalidateQueries({ queryKey: scanKeys.all }), invalidateRepoReads(queryClient)]);
+      await reportEvent(queryClient, { type: "scan-changed" });
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
     // -----
