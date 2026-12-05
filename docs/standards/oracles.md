@@ -1,0 +1,25 @@
+# Oracles
+
+Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked against the real code on generated inputs). Reviewers read this file when the diff touches an `*.oracle.test.ts`. The engine and the dashboard depend on the package.
+
+## Oracles: Where they live
+
+**1.1 `[House]` One file per area, named `<area>.oracle.test.ts`, in that module's `__tests__/`.** Today: Verdict blocking, Finding identity, Scan ledger, Profile check, Repo identity and Scan start in the engine; Verdict blockers in the dashboard. List new ones here when you add them.
+
+**1.2 `[House]` Start from `.claude/skills/oracles-explore`.** It loads the package's own skill. Trial a new oracle in the repo, in a worktree under `.claude/worktrees/`, not in a scratch folder.
+
+## Oracles: Writing one
+
+**2.1 `[House]` Red first, with output.** Change the oracle, run it against the unfixed code and keep the failing output. A fix with no failing run behind it doesn't count. Report that output in the PR.
+
+**2.2 `[House]` An oracle models a product rule.** Don't change a rule to make an oracle pass without an owner decision; file the question instead.
+
+**2.3 `[House]` State the limits at the top of the file:** what the oracle reads, and what it deliberately ignores. A reader should know which answers are unchecked.
+
+## Oracles: Gaps
+
+**3.1 `[House]` Run `pnpm --filter elise-engine-api oracles:gaps <src/a.ts,src/b.ts>` for every area you touch.** It breaks the listed source files on purpose and prints the baseline line, the number of gap lines and the done line. The full log goes to the folder `oracle-gaps` names. Pass `--out <dir>` to choose it. It is slow, so it is not in the pre-commit hook or CI.
+
+**3.2 `[House]` Read the baseline line first.** `baseline all <n> oracle files pass` means the numbers are sound. `baseline <k> of <n> failed` means the failing files were left out of the count: fix them, or say so in the PR with the file names. Known: `src/__tests__/verified-by-proof.test.ts` passes under `vitest run` but fails inside the `oracle-gaps` baseline ("accepting an invite sent to its address, as a new Login over an unverified one": `Conflict: A login with this email already exists`), so `oracle-gaps` leaves it out of every count. Its cause is not found; a fix belongs in that test.
+
+**3.3 `[House]` Close every gap that breaks a promise of the rule.** A harmless gap (an answer no caller reads) may stay. List the remaining gaps by cause in the PR, with the total from the done line. A PR that reports gaps without a total is incomplete.
