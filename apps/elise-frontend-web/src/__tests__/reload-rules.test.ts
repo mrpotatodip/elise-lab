@@ -1,22 +1,25 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { reportEvent } from "#/lib/reload-rules";
+import { repoReadKeys } from "#/lib/repo-reads";
+import { findingCommentKeys } from "#/modules/finding-comment/hooks/finding-comment-queries";
+import { scanKeys } from "#/modules/scan/hooks/scan-queries";
 
 const REPO_A = "repo-a";
 const REPO_B = "repo-b";
 
 const sampleReads = {
-  repoList: ["repos", "list"],
-  detailA: ["repos", "detail", REPO_A],
-  findingsA: ["repos", "detail", REPO_A, "findings", { branch: "main" }],
-  detailB: ["repos", "detail", REPO_B],
-  threadA: ["finding-comments", "thread", "o/a", "fp-1"],
-  threadOther: ["finding-comments", "thread", "o/a", "fp-2"],
-  verdictA: ["scans", "verdict", REPO_A, "abc"],
-  verdictA2: ["scans", "verdict", REPO_A, "def"],
-  verdictB: ["scans", "verdict", REPO_B, "abc"],
-  overview: ["scans", "overview"],
-  scanList: ["scans", "list"],
+  repoList: repoReadKeys.list(),
+  detailA: repoReadKeys.detail(REPO_A),
+  findingsA: [...repoReadKeys.detail(REPO_A), "findings", { branch: "main" }],
+  detailB: repoReadKeys.detail(REPO_B),
+  threadA: findingCommentKeys.thread("o/a", "fp-1"),
+  threadOther: findingCommentKeys.thread("o/a", "fp-2"),
+  verdictA: scanKeys.verdict(REPO_A, "abc"),
+  verdictA2: scanKeys.verdict(REPO_A, "def"),
+  verdictB: scanKeys.verdict(REPO_B, "abc"),
+  overview: scanKeys.overview(),
+  scanList: scanKeys.list(),
   files: ["files", "list", {}],
   usage: ["usage", "month"],
   credit: ["credit", "balance"],
@@ -86,11 +89,11 @@ describe("Scan changed", () => {
 
 const otherReads = {
   projects: ["projects", "list"],
-  repoList: ["repos", "list"],
-  detailA: ["repos", "detail", REPO_A],
+  repoList: repoReadKeys.list(),
+  detailA: repoReadKeys.detail(REPO_A),
   removed: ["repos", "removed"],
-  scanList: ["scans", "list"],
-  overview: ["scans", "overview"],
+  scanList: scanKeys.list(),
+  overview: scanKeys.overview(),
   files: ["files", "list", {}],
   uploadApps: ["upload", "apps"],
   zipsA: ["upload", "archives", REPO_A],
@@ -148,6 +151,6 @@ describe("Zip added or removed", () => {
 
 describe("Hint dismissed", () => {
   it("makes old hints only", () => {
-    expect(oldAfter({ type: "hint-dismissed" })).toEqual(["hints", "signalSettings"].toSorted());
+    expect(oldAfter({ type: "hint-dismissed" })).toEqual(["hints"]);
   });
 });

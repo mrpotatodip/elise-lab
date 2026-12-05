@@ -32,7 +32,7 @@ const readsMadeOld = (event: ReloadEvent): readonly QueryKey[] => {
     case "zip-changed":
       return [[...UPLOAD_QUERY_ROOT, "archives", event.appId]];
     case "hint-dismissed":
-      return [SIGNAL_QUERY_ROOT];
+      return [[...SIGNAL_QUERY_ROOT, "repo"]];
     case "decision-saved":
       return [
         [...REPO_QUERY_ROOT, "detail", event.repoId],

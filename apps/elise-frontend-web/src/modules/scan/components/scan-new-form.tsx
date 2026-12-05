@@ -290,7 +290,7 @@ export function ScanNewForm({
     onSuccess: async (scan) => {
       onDone();
       toast.success("Audit started. This page will update as it runs.");
-      await reportEvent(queryClient, { type: "scan-changed" });
+      void reportEvent(queryClient, { type: "scan-changed", repoId: selected?.repoId ?? startRepoId });
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
     // -----

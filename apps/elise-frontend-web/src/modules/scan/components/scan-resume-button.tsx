@@ -13,7 +13,7 @@ export function ScanResumeButton({
   scan,
   size = "default",
 }: {
-  scan: Pick<ScanStatus, "scanId" | "status" | "runner" | "failureCode" | "resumedByScanId" | "archive">;
+  scan: Pick<ScanStatus, "scanId" | "repoId" | "status" | "runner" | "failureCode" | "resumedByScanId" | "archive">;
   size?: "sm" | "default";
 }) {
   const state = scanResumeState(scan);
@@ -22,7 +22,7 @@ export function ScanResumeButton({
   const resume = useMutation({
     mutationFn: () => resumeScan({ data: { scanId: scan.scanId } }),
     onSuccess: async (queued) => {
-      await reportEvent(queryClient, { type: "scan-changed" });
+      await reportEvent(queryClient, { type: "scan-changed", repoId: scan.repoId });
       await navigate({ to: "/scans/$scanId", params: { scanId: queued.scanId } });
     },
   });

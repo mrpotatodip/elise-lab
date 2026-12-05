@@ -56,6 +56,17 @@ describe("Scan ended", () => {
     expect(verdictIsOld(client)).toBe(false);
   });
 
+  it("a running Scan already in the cache (hydrated) that then ends reports once", () => {
+    const client = new QueryClient();
+    client.setQueryData(DETAIL, scan("running"));
+    client.setQueryData(VERDICT, "verdict");
+    stop = watchScanEnds(client);
+    expect(verdictIsOld(client)).toBe(false);
+
+    client.setQueryData(DETAIL, scan("succeeded"));
+    expect(verdictIsOld(client)).toBe(true);
+  });
+
   it("reports nothing for a Scan first seen already ended", () => {
     const client = watched();
     client.setQueryData(DETAIL, scan("succeeded"));

@@ -479,6 +479,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
       ? matching
       : matching.toSorted((a, b) => Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)));
   const selectedFinding = selected === undefined ? undefined : all.find((f) => f.id === selected);
+  if (selected !== undefined && selectedFinding === undefined) setSelected(undefined);
   const emptyCopy = repoEmptyCopy(filter, hasNextPage);
   const starts: ScanStarts = new Map(history.map((scan) => [scan.scanId, scan.createdAt]));
   const rows = findings.map((finding) => ({

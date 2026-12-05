@@ -20,11 +20,13 @@ export const canStopScan = (scan: Pick<ScanStatus, "status">): boolean => isScan
 
 export function ScanStopButton({
   scanId,
+  repoId,
   onRunner,
   size = "sm",
   className,
 }: {
   scanId: string;
+  repoId?: string;
   onRunner: boolean;
   size?: "sm" | "default";
   className?: string;
@@ -34,7 +36,7 @@ export function ScanStopButton({
   const stop = useMutation({
     mutationFn: () => stopScan({ data: { scanId } }),
     onSuccess: async () => {
-      await reportEvent(queryClient, { type: "scan-changed" });
+      await reportEvent(queryClient, { type: "scan-changed", repoId });
       setOpen(false);
     },
   });

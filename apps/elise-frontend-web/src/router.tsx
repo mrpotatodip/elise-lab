@@ -5,6 +5,8 @@ import { createQueryClient } from "#/lib/query-client";
 import { watchScanEnds } from "#/lib/scan-end-watcher";
 import { ShellRouteError, ShellRouteNotFound, ShellRoutePending } from "#/modules/shell";
 
+let stopWatching: (() => void) | undefined;
+
 export function getRouter() {
   const queryClient = createQueryClient();
 
@@ -32,7 +34,7 @@ export function getRouter() {
   // -----
   setupRouterSsrQueryIntegration({ router, queryClient });
 
-  if (!import.meta.env.SSR) watchScanEnds(queryClient);
+  if (!import.meta.env.SSR && stopWatching === undefined) stopWatching = watchScanEnds(queryClient);
 
   return router;
 }

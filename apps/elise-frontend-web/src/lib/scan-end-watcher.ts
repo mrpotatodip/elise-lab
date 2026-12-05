@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { ScanStateSchema } from "@repo/contracts/elise";
 import { REPO_QUERY_ROOT, SCAN_QUERY_ROOT } from "#/lib/query-roots";
@@ -20,19 +20,25 @@ const isActive = (status: string) => status === "queued" || status === "running"
 
 export function watchScanEnds(queryClient: QueryClient): () => void {
   const lastSeen = new Map<string, string>();
+  const cache = queryClient.getQueryCache();
 
-  return queryClient.getQueryCache().subscribe((event) => {
-    if (event.type !== "updated" || event.action.type !== "success") return;
-    if (!isPolledRead(event.query.queryKey)) return;
-    const read = PolledReadSchema.safeParse(event.query.state.data);
+  const observe = (query: Query, report: boolean) => {
+    if (!isPolledRead(query.queryKey)) return;
+    const read = PolledReadSchema.safeParse(query.state.data);
     if (!read.success) return;
 
     for (const scan of read.data) {
       const before = lastSeen.get(scan.scanId);
       lastSeen.set(scan.scanId, scan.status);
-      if (before !== undefined && isActive(before) && !isActive(scan.status)) {
+      if (report && before !== undefined && isActive(before) && !isActive(scan.status)) {
         void reportEvent(queryClient, { type: "scan-changed", repoId: scan.repoId });
       }
     }
+  };
+
+  for (const query of cache.getAll()) observe(query, false);
+
+  return cache.subscribe((event) => {
+    if (event.type === "added" || event.type === "updated") observe(event.query, true);
   });
 }
