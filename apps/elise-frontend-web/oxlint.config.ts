@@ -85,13 +85,12 @@ const forbidModules = (files: string, modules: readonly string[], message: strin
 
 // -----
 // No React effect hooks (React 6.1). A file that really syncs with something outside React,
-// with no value to read, is listed here with what it syncs with. The last two are
+// with no value to read, is listed here with what it syncs with. The last one is
 // still to be rewritten: shrink this list, never grow it without a reason in review.
 // -----
 const EFFECT_FILES = [
   "src/lib/use-window-event.ts", // a window event listener
   "src/modules/shell/hooks/use-sky-rotation.ts", // a DOM animation, an idle timer and input listeners
-  "src/modules/scan/hooks/use-refresh-on-finish.ts", // to move into the scan status query
   "src/modules/team/components/team-invite-invalid.tsx", // to move into the route's head
 ];
 

@@ -25,9 +25,10 @@ import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { repoSiteName } from "#/lib/repo-site-name";
 import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
-import { dismissSignal, signalKeys, signalsQuery } from "#/modules/signal";
+import { reportEvent } from "#/lib/reload-rules";
+import { dismissSignal, signalsQuery } from "#/modules/signal";
 import { ShellPageHeader } from "#/modules/shell";
-import { FindingDiscussionButton, findingCommentKeys } from "#/modules/finding-comment";
+import { FindingDiscussionButton } from "#/modules/finding-comment";
 import {
   FindingDecisionNote,
   FindingStatusBadge,
@@ -54,7 +55,7 @@ import {
   type ScanStatus,
 } from "#/modules/scan";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
-import { repoFindingsQuery, repoKeys, repoQuery } from "../hooks";
+import { repoFindingsQuery, repoQuery } from "../hooks";
 import type { RepoFinding } from "../schemas";
 import {
   repoBranchHistory,
@@ -265,7 +266,7 @@ const decisionColumn = findingColumn.display({
         {finding.state !== "fixed_by_code" && (
           <FindingTriageSelect
             finding={finding}
-            also={[repoKeys.detail(repoId), findingCommentKeys.thread(finding.repo, finding.fingerprint)]}
+            repoId={repoId}
             candidates={candidates}
             onSaved={onSaved}
             possibleDuplicate={hintOf(finding.fingerprint)}
@@ -411,7 +412,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(findingsOptions);
   const [filter, setFilter] = useState<FindingFilter>("action");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<number | undefined>();
+  const [selected, setSelected] = useState<string | undefined>();
   const decided = (fingerprint: string, triage: RepoFinding["triage"]) =>
     queryClient.setQueryData(
       findingsOptions.queryKey,
@@ -443,7 +444,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
   const signals = useQuery({ ...signalsQuery(all[0]?.repo ?? ""), enabled: all.length > 0, retry: retryRead });
   const dismiss = useMutation({
     mutationFn: (signalId: string) => dismissSignal({ data: { signalId } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: signalKeys.all }),
+    onSuccess: () => reportEvent(queryClient, { type: "hint-dismissed" }),
     onError: (error) => toast.error(writeProblem("We couldn't dismiss that hint.", error)),
   });
   const hintOf = (fingerprint: string) => {
@@ -477,13 +478,14 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     blockers.size === 0
       ? matching
       : matching.toSorted((a, b) => Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)));
-  const selectedFinding = selected === undefined ? undefined : findings[selected];
+  const selectedFinding = selected === undefined ? undefined : all.find((f) => f.id === selected);
+  if (selected !== undefined && selectedFinding === undefined) setSelected(undefined);
   const emptyCopy = repoEmptyCopy(filter, hasNextPage);
   const starts: ScanStarts = new Map(history.map((scan) => [scan.scanId, scan.createdAt]));
-  const rows = findings.map((finding, index) => ({
+  const rows = findings.map((finding) => ({
     finding,
-    selected: index === selected,
-    open: () => setSelected(index),
+    selected: finding.id === selected,
+    open: () => setSelected(finding.id),
     repoId,
     fixedOn: fixedOnOf(finding, starts),
     starts,
@@ -613,7 +615,8 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
         )}
       </CardContent>
       <ScanFindingSheet
-        findings={findings.map(fromRecorded)}
+        ids={findings.map((f) => f.id)}
+        finding={selectedFinding && fromRecorded(selectedFinding)}
         selected={selectedFinding ? selected : undefined}
         onSelect={setSelected}
         status={
@@ -637,10 +640,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
               <span className="text-sm font-medium">Your decision</span>
               <FindingTriageSelect
                 finding={selectedFinding}
-                also={[
-                  repoKeys.detail(repoId),
-                  findingCommentKeys.thread(selectedFinding.repo, selectedFinding.fingerprint),
-                ]}
+                repoId={repoId}
                 candidates={candidates}
                 onSaved={decided}
                 possibleDuplicate={hintOf(selectedFinding.fingerprint)}

@@ -126,7 +126,12 @@ const columns = column.columns([
     header: () => <span className="sr-only">Stop</span>,
     cell: ({ row }) =>
       canStopScan(row.original) ? (
-        <ScanStopButton scanId={row.original.scanId} onRunner={Boolean(row.original.runner)} className="relative" />
+        <ScanStopButton
+          scanId={row.original.scanId}
+          repoId={row.original.repoId}
+          onRunner={Boolean(row.original.runner)}
+          className="relative"
+        />
       ) : null,
   }),
   column.display({

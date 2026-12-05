@@ -22,7 +22,6 @@ import { creditKeys, creditQuery } from "#/modules/credit";
 import { freeLimitOf } from "#/lib/engine-failure";
 import {
   planFreeStartView,
-  planKeys,
   PlanFreeNotice,
   PlanFreeStart,
   PlanLimitNotice,
@@ -41,7 +40,9 @@ import {
   type ScanOption,
 } from "../constants";
 import { createScan } from "../api";
-import { scanKeys, scanReposQuery, scansQuery } from "../hooks";
+import { reposQuery } from "#/lib/repo-reads";
+import { reportEvent } from "#/lib/reload-rules";
+import { scansQuery } from "../hooks";
 import {
   DEFAULT_SOURCE_PROVIDER_ID,
   isGitSourceProvider,
@@ -188,7 +189,7 @@ export function ScanNewForm({
   const [picked, setPicked] = useState<ScanRepoPick | null | undefined>(undefined);
   const [branchPick, setBranchPick] = useState(startRef ? SCAN_OTHER_BRANCH : (startBranch ?? SCAN_DEFAULT_BRANCH));
   const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
-  const { data: repoList } = useQuery({ ...scanReposQuery(), retry: retryRead });
+  const { data: repoList } = useQuery({ ...reposQuery(), retry: retryRead });
   const everyKnown = repoList ? scanRepoChoices(repoList.repos, list?.scans ?? []) : scanKnownRepos(list?.scans ?? []);
   const picks = scanRepoPicks(everyKnown, providerId);
   const fromProp =
@@ -289,9 +290,7 @@ export function ScanNewForm({
     onSuccess: async (scan) => {
       onDone();
       toast.success("Audit started. This page will update as it runs.");
-      void queryClient.invalidateQueries({ queryKey: planKeys.all });
-      void queryClient.invalidateQueries({ queryKey: creditKeys.all });
-      await queryClient.invalidateQueries({ queryKey: scanKeys.all });
+      void reportEvent(queryClient, { type: "scan-changed", repoId: selected?.repoId ?? startRepoId });
       await navigate({ to: "/scans/$scanId", params: { scanId: scan.scanId } });
     },
     // -----

@@ -7,6 +7,7 @@ import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
 import { freeLimitOf } from "#/lib/engine-failure";
+import { reportEvent } from "#/lib/reload-rules";
 import { retryRead } from "#/lib/engine-timeout";
 import { PlanLimitNotice } from "#/modules/plan";
 import type { SourceArchivePickerProps } from "#/providers/port";
@@ -35,7 +36,7 @@ export function UploadScanPicker({ startRepoId, onPick }: SourceArchivePickerPro
   const create = useMutation({
     mutationFn: (appName: string) => createUploadApp({ data: { name: appName } }),
     onSuccess: async (app) => {
-      await queryClient.invalidateQueries();
+      await reportEvent(queryClient, { type: "upload-app-created" });
       setAppId(app.id);
       setName("");
       setZip(null);

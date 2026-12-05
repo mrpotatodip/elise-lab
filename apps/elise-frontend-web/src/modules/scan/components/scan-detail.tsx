@@ -10,7 +10,7 @@ import { GithubPrivateBadge } from "#/modules/github";
 import { REPORT_FILE } from "#/modules/shared";
 import { ShellPageHeader } from "#/modules/shell";
 import { SCAN_STEP_COPY } from "../constants";
-import { isScanActive, scanFileQuery, scanQuery, useRefreshOnFinish } from "../hooks";
+import { isScanActive, scanFileQuery, scanQuery } from "../hooks";
 import type { ScanStatus } from "../schemas";
 import {
   hasScanComparison,
@@ -171,7 +171,6 @@ function findingsDescription(scan: ScanStatus) {
 // -----
 export function ScanDetail({ scanId }: { scanId: string }) {
   const { data: scan } = useSuspenseQuery(scanQuery(scanId));
-  useRefreshOnFinish(scan.status);
   const [picked, setPicked] = useState(DEFAULT_FILE);
   const files = scan.files ?? [];
   const file = files.includes(picked) ? picked : (files[0] ?? DEFAULT_FILE);
@@ -195,7 +194,9 @@ export function ScanDetail({ scanId }: { scanId: string }) {
         below={<ScanHeaderMeta scan={scan} />}
       >
         <ScanResumeButton scan={scan} />
-        {canStopScan(scan) && <ScanStopButton scanId={scan.scanId} onRunner={Boolean(scan.runner)} size="default" />}
+        {canStopScan(scan) && (
+          <ScanStopButton scanId={scan.scanId} repoId={scan.repoId} onRunner={Boolean(scan.runner)} size="default" />
+        )}
         {scan.archive ? (
           <ScanNewDialog
             label="Scan a zip again"

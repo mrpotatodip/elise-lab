@@ -12,18 +12,21 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { stopScan } from "../api";
-import { isScanActive, scanKeys } from "../hooks";
+import { reportEvent } from "#/lib/reload-rules";
+import { isScanActive } from "../hooks";
 import type { ScanStatus } from "../schemas";
 
 export const canStopScan = (scan: Pick<ScanStatus, "status">): boolean => isScanActive(scan.status);
 
 export function ScanStopButton({
   scanId,
+  repoId,
   onRunner,
   size = "sm",
   className,
 }: {
   scanId: string;
+  repoId?: string;
   onRunner: boolean;
   size?: "sm" | "default";
   className?: string;
@@ -33,7 +36,7 @@ export function ScanStopButton({
   const stop = useMutation({
     mutationFn: () => stopScan({ data: { scanId } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: scanKeys.all });
+      await reportEvent(queryClient, { type: "scan-changed", repoId });
       setOpen(false);
     },
   });

@@ -1,8 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
+import { UPLOAD_QUERY_ROOT } from "#/lib/query-roots";
 import { fetchUploadApps, fetchUploadArchives } from "#/providers/upload/api";
 
 export const uploadKeys = {
-  all: ["upload"] as const,
+  all: UPLOAD_QUERY_ROOT,
   apps: () => [...uploadKeys.all, "apps"] as const,
   archives: (repoId: string) => [...uploadKeys.all, "archives", repoId] as const,
 };

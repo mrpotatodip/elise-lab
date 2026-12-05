@@ -3,13 +3,15 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from "#/components/ui/sheet";
 import type { Finding } from "../schemas";
+import { scanFindingNeighbours } from "../utils/scan-finding-neighbours";
 import { ScanFindingDetail } from "./scan-finding-detail";
 import { ScanFindingHeader } from "./scan-finding-header";
 
 type ScanFindingSheetProps = {
-  findings: readonly Finding[];
-  selected: number | undefined;
-  onSelect: (index: number | undefined) => void;
+  ids: readonly string[];
+  finding: Finding | undefined;
+  selected: string | undefined;
+  onSelect: (id: string | undefined) => void;
   status?: ReactNode;
   facts?: ReactNode;
   decision?: ReactNode;
@@ -24,7 +26,8 @@ type ScanFindingSheetProps = {
 // the panel leaves the reviewer where they were.
 // -----
 export function ScanFindingSheet({
-  findings,
+  ids,
+  finding,
   selected,
   onSelect,
   status,
@@ -34,9 +37,10 @@ export function ScanFindingSheet({
   comment,
 }: ScanFindingSheetProps) {
   const [closing, setClosing] = useState(false);
-  const finding = selected === undefined ? undefined : findings[selected];
-  const hasPrevious = selected !== undefined && selected > 0;
-  const hasNext = selected !== undefined && selected < findings.length - 1;
+  const [lastIndex, setLastIndex] = useState(0);
+  const visibleIndex = selected === undefined ? -1 : ids.indexOf(selected);
+  if (visibleIndex >= 0 && visibleIndex !== lastIndex) setLastIndex(visibleIndex);
+  const { previous, next, position } = scanFindingNeighbours(ids, selected ?? "", lastIndex);
 
   return (
     <Sheet
@@ -63,14 +67,17 @@ export function ScanFindingSheet({
           )
             return;
           if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "combobox") return;
-          if (event.key === "ArrowLeft" && hasPrevious) onSelect(selected - 1);
-          if (event.key === "ArrowRight" && hasNext) onSelect(selected + 1);
+          if (event.key === "ArrowLeft" && previous !== undefined) onSelect(previous);
+          if (event.key === "ArrowRight" && next !== undefined) onSelect(next);
         }}
       >
         {finding && selected !== undefined && (
           <>
             <SheetHeader>
-              <ScanFindingHeader finding={finding} aside={`${selected + 1} of ${findings.length}`} />
+              <ScanFindingHeader
+                finding={finding}
+                aside={position === undefined ? undefined : `${position} of ${ids.length}`}
+              />
             </SheetHeader>
             <SheetBody className="grid content-start gap-8">
               {status}
@@ -92,11 +99,16 @@ export function ScanFindingSheet({
               </div>
               <p className="sr-only">Use the left and right arrow keys to move between findings.</p>
               <div className="ml-auto flex items-center gap-2">
-                <Button variant="outline" size="sm" disabled={!hasPrevious} onClick={() => onSelect(selected - 1)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={previous === undefined}
+                  onClick={() => onSelect(previous)}
+                >
                   <ArrowLeft aria-hidden="true" />
                   Previous
                 </Button>
-                <Button variant="outline" size="sm" disabled={!hasNext} onClick={() => onSelect(selected + 1)}>
+                <Button variant="outline" size="sm" disabled={next === undefined} onClick={() => onSelect(next)}>
                   Next
                   <ArrowRight aria-hidden="true" />
                 </Button>

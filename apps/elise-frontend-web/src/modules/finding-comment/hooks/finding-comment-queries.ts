@@ -1,9 +1,10 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { retryRead } from "#/lib/engine-timeout";
+import { FINDING_COMMENT_QUERY_ROOT } from "#/lib/query-roots";
 import { fetchFindingThread } from "../api";
 
 export const findingCommentKeys = {
-  all: ["finding-comments"] as const,
+  all: FINDING_COMMENT_QUERY_ROOT,
   thread: (repo: string, fingerprint: string) => [...findingCommentKeys.all, "thread", repo, fingerprint] as const,
 };
 

@@ -1,9 +1,8 @@
 import { noop, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { SCAN_QUERY_ROOT } from "#/lib/query-roots";
 import {
   fetchOverview,
   fetchScan,
-  fetchScanRepoBranches,
-  fetchScanRepos,
   fetchScanDiff,
   fetchScanFile,
   fetchScanFindings,
@@ -14,11 +13,9 @@ import type { ScanState, ScanStatus } from "../schemas";
 import { hasScanComparison } from "../utils/scan-comparison";
 
 export const scanKeys = {
-  all: ["scans"] as const,
+  all: SCAN_QUERY_ROOT,
   list: () => [...scanKeys.all, "list"] as const,
   detail: (scanId: string) => [...scanKeys.all, "detail", scanId] as const,
-  repos: () => [...scanKeys.all, "repos"] as const,
-  repoBranches: (repoId: string) => [...scanKeys.all, "repo-branches", repoId] as const,
   overview: () => [...scanKeys.all, "overview"] as const,
   findings: (scanId: string) => [...scanKeys.detail(scanId), "findings"] as const,
   diff: (scanId: string) => [...scanKeys.detail(scanId), "diff"] as const,
@@ -88,11 +85,6 @@ export const verdictQuery = (repoId: string, commit: string) =>
     queryFn: () => fetchVerdict({ data: { repoId, commit } }),
     retry: false,
   });
-
-export const scanReposQuery = () => queryOptions({ queryKey: scanKeys.repos(), queryFn: () => fetchScanRepos() });
-
-export const scanRepoBranchesQuery = (repoId: string) =>
-  queryOptions({ queryKey: scanKeys.repoBranches(repoId), queryFn: () => fetchScanRepoBranches({ data: { repoId } }) });
 
 // -----
 // Starts the report's other reads as soon as the scan itself has arrived, so

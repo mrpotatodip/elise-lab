@@ -2,10 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
 import { freeLimitOf } from "#/lib/engine-failure";
+import { reportEvent } from "#/lib/reload-rules";
 import { cn } from "#/lib/utils";
 import { PlanLimitNotice } from "#/modules/plan";
 import { resumeScan } from "../api";
-import { scanKeys } from "../hooks";
 import type { ScanStatus } from "../schemas";
 import { scanResumeState } from "../utils";
 
@@ -13,7 +13,7 @@ export function ScanResumeButton({
   scan,
   size = "default",
 }: {
-  scan: Pick<ScanStatus, "scanId" | "status" | "runner" | "failureCode" | "resumedByScanId" | "archive">;
+  scan: Pick<ScanStatus, "scanId" | "repoId" | "status" | "runner" | "failureCode" | "resumedByScanId" | "archive">;
   size?: "sm" | "default";
 }) {
   const state = scanResumeState(scan);
@@ -22,7 +22,7 @@ export function ScanResumeButton({
   const resume = useMutation({
     mutationFn: () => resumeScan({ data: { scanId: scan.scanId } }),
     onSuccess: async (queued) => {
-      await queryClient.invalidateQueries({ queryKey: scanKeys.all });
+      await reportEvent(queryClient, { type: "scan-changed", repoId: scan.repoId });
       await navigate({ to: "/scans/$scanId", params: { scanId: queued.scanId } });
     },
   });
