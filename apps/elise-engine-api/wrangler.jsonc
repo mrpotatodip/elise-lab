@@ -73,7 +73,7 @@
     "MONTHLY_BUDGET_USD": "20",
     "BUDGET_ALLOWANCE_USD": "1000",
     "BILLING_ENFORCED": "false",
-    "FREE_PLAN": "false",
+    "FREE_PLAN": "true",
     "STRIPE_BRANDING_ICON_FILE_ID": "file_1UeVDnJwpb6MWU7esr4SUtOQ",
     "STRIPE_BRANDING_LOGO_FILE_ID": "file_1UeV8FJwpb6MWU7eo8WtPrkC",
     "DASHBOARD_URL": "https://app.eliselab.com",
