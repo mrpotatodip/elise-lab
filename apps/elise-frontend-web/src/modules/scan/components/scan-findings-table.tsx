@@ -104,12 +104,12 @@ type ScanFindingsTableProps = { scanId: string; repoId?: string; repoLabel?: str
 
 export function ScanFindingsTable({ scanId, repoId, repoLabel, commit, live = false }: ScanFindingsTableProps) {
   const { data } = useSuspenseQuery(scanFindingsQuery(scanId, live));
-  const [selected, setSelected] = useState<number | undefined>();
+  const [selected, setSelected] = useState<string | undefined>();
   const sorted = data.toSorted((a, b) => (RANK.get(a.severity) ?? 0) - (RANK.get(b.severity) ?? 0));
   const rows = sorted.map((finding, index) => ({
     finding,
-    selected: index === selected,
-    open: () => setSelected(index),
+    selected: String(index) === selected,
+    open: () => setSelected(String(index)),
   }));
   const table = useTable({ features: dataTableFeatures, columns, data: rows, getRowId: (_, index) => String(index) });
 
@@ -164,7 +164,8 @@ export function ScanFindingsTable({ scanId, repoId, repoLabel, commit, live = fa
         rowProps={(row) => ({ className: cn("relative", row.original.selected && "bg-accent") })}
       />
       <ScanFindingSheet
-        findings={sorted}
+        ids={sorted.map((_, index) => String(index))}
+        finding={selected === undefined ? undefined : sorted[Number(selected)]}
         selected={selected}
         onSelect={setSelected}
         decision={live ? undefined : <ScanFindingDecisionLink repoId={repoId} />}

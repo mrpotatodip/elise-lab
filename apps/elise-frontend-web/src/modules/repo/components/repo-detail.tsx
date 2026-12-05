@@ -411,7 +411,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(findingsOptions);
   const [filter, setFilter] = useState<FindingFilter>("action");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<number | undefined>();
+  const [selected, setSelected] = useState<string | undefined>();
   const decided = (fingerprint: string, triage: RepoFinding["triage"]) =>
     queryClient.setQueryData(
       findingsOptions.queryKey,
@@ -477,13 +477,13 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     blockers.size === 0
       ? matching
       : matching.toSorted((a, b) => Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)));
-  const selectedFinding = selected === undefined ? undefined : findings[selected];
+  const selectedFinding = selected === undefined ? undefined : all.find((f) => f.id === selected);
   const emptyCopy = repoEmptyCopy(filter, hasNextPage);
   const starts: ScanStarts = new Map(history.map((scan) => [scan.scanId, scan.createdAt]));
-  const rows = findings.map((finding, index) => ({
+  const rows = findings.map((finding) => ({
     finding,
-    selected: index === selected,
-    open: () => setSelected(index),
+    selected: finding.id === selected,
+    open: () => setSelected(finding.id),
     repoId,
     fixedOn: fixedOnOf(finding, starts),
     starts,
@@ -613,7 +613,8 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
         )}
       </CardContent>
       <ScanFindingSheet
-        findings={findings.map(fromRecorded)}
+        ids={findings.map((f) => f.id)}
+        finding={selectedFinding && fromRecorded(selectedFinding)}
         selected={selectedFinding ? selected : undefined}
         onSelect={setSelected}
         status={
