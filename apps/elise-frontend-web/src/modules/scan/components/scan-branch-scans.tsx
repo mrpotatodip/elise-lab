@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { retryRead } from "#/lib/engine-timeout";
-import { scanRepoBranchesQuery } from "../hooks";
+import { repoQuery } from "#/lib/repo-reads";
 import type { ScanStatus } from "../schemas";
 import { scanArchiveNote, scanBranchScans, scanFailure, scanNoSummaryText, scanPlural } from "../utils";
 import { ScanSeverityDots } from "./scan-severity-dots";
@@ -123,7 +123,7 @@ function BranchScansTable({ rows, zip }: { rows: BranchScanRow[]; zip: boolean }
 // -----
 export function ScanBranchScans({ scan }: { scan: ScanStatus }) {
   const { data, isPending } = useQuery({
-    ...scanRepoBranchesQuery(scan.repoId),
+    ...repoQuery(scan.repoId),
     enabled: Boolean(scan.branchId),
     retry: retryRead,
   });

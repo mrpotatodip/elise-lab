@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { stopScan } from "../api";
+import { invalidateRepoReads } from "#/lib/repo-reads";
 import { isScanActive, scanKeys } from "../hooks";
 import type { ScanStatus } from "../schemas";
 
@@ -33,7 +34,7 @@ export function ScanStopButton({
   const stop = useMutation({
     mutationFn: () => stopScan({ data: { scanId } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: scanKeys.all });
+      await Promise.all([queryClient.invalidateQueries({ queryKey: scanKeys.all }), invalidateRepoReads(queryClient)]);
       setOpen(false);
     },
   });

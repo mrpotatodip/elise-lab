@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { Skeleton } from "#/components/ui/skeleton";
 import { retryRead } from "#/lib/engine-timeout";
 import { SCAN_DEFAULT_BRANCH, SCAN_OTHER_BRANCH } from "../constants";
-import { scanRepoBranchesQuery } from "../hooks";
+import { repoQuery } from "#/lib/repo-reads";
 import type { ScanRepoPick } from "../utils";
 
 export type ScanBranches = {
@@ -23,7 +23,7 @@ export type ScanBranches = {
 export function useScanBranches(pick: ScanRepoPick | null): ScanBranches {
   const fromEngine = pick !== null && pick.repoId !== null;
   const engine = useQuery({
-    ...scanRepoBranchesQuery(pick?.repoId ?? ""),
+    ...repoQuery(pick?.repoId ?? ""),
     enabled: fromEngine,
     retry: retryRead,
   });
