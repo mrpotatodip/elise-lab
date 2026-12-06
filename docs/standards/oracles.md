@@ -6,7 +6,15 @@ Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked a
 
 **1.1 `[House]` One file per area, named `<area>.oracle.test.ts`, in that module's `__tests__/`.** Today: Verdict blocking, Finding identity, Scan ledger, Profile check, Repo identity and Scan start in the engine; Verdict blockers in the dashboard. List new ones here when you add them.
 
-**1.2 `[House]` Start from `.claude/skills/oracles-explore`.** It loads the package's own skill. Trial a new oracle in the repo, in a worktree under `.claude/worktrees/`, not in a scratch folder.
+**1.2 `[House]` Use the package's skill for the step.** Trial a new oracle in the repo, in a worktree under `.claude/worktrees/`, not in a scratch folder.
+
+- Explore, to find where an oracle would help and start one: `/oracles-explore`.
+- Design, to write or change an oracle: `/oracles-design`.
+- Review of oracle work: `/oracles-review`.
+- Evaluate a review, when its findings arrive: `/oracles-evaluate-review`.
+- Setup, for a package upgrade or an app that adopts oracles: `/oracles-setup`.
+
+Each is a short pointer in `.claude/skills` and `.agents/skills` that reads the skill from the app's installed package. The repo check fails when a pointer is in only one of the two folders, or an app that depends on the package has no skill of that name installed.
 
 ## Oracles: Writing one
 

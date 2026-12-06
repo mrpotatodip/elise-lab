@@ -4,6 +4,7 @@ import { findContractCopies } from "./check-contract-copies.mjs";
 import { findRatchetBreaks } from "./check-ratchets.mjs";
 import { findAdrProblems } from "./check-adr.mjs";
 import { findFormatProblems } from "./check-format.mjs";
+import { findOracleSkillProblems } from "./check-oracle-skills.mjs";
 import { folders } from "./check-projects.mjs";
 import { findReadProblems, readManifests } from "./check-reads.mjs";
 
@@ -61,4 +62,5 @@ export const findRepoProblems = ({ allProjects, changedFiles }) => [
   ...findGitConfigProblems(),
   ...findFormatProblems(changedFiles),
   ...findWranglerProblems(folders("apps")),
+  ...findOracleSkillProblems(folders("apps")),
 ];

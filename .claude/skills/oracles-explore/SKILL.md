@@ -6,6 +6,8 @@ description: 'Explore an area of a codebase with @tanstack/oracles, or the whole
 Find the nearest `package.json`, at or above the files you are working on,
 whose dependencies include `@tanstack/oracles`. In that folder, read
 `node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md` in full,
-and follow it. Work in the repo, in a worktree under `.claude/worktrees/`, not
-a scratch folder; repo rules for oracles: `docs/standards/oracles.md`. If no `package.json` lists the package, or the file is
-missing, say so and stop.
+and follow it.
+Work in the repo, in a worktree under `.claude/worktrees/`, not a scratch
+folder; repo rules for oracles: `docs/standards/oracles.md`.
+If no `package.json` lists the package, or the file is missing, say so and
+stop.
