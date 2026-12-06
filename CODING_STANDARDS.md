@@ -7,7 +7,7 @@ Reviewers read [General](docs/standards/general.md) and the scope files that mat
 | Scope | Applies to |
 |---|---|
 | [General](docs/standards/general.md) | All code in every app and package, whether a person or an agent wrote it: comments, tests (lint rules first), PR branches and formatting (oxfmt) |
-| [Oracles](docs/standards/oracles.md) | `*.oracle.test.ts` files and the `oracle-gaps` check |
+| [Oracles](docs/standards/oracles.md) | `*.oracle.test.ts` files, the `oracle-gaps` check, the `oracles-*` skill pointers and `@tanstack/oracles` upgrades |
 | [Hono JS](docs/standards/hono.md) | Route code in every Hono backend app |
 | [React](docs/standards/react.md) | React frontend apps built on TanStack Start, Router, Query and Form |
 | [Worker frontend](docs/standards/worker-frontend.md) | A TanStack Start app on Cloudflare Workers that holds secrets, bindings or a session |

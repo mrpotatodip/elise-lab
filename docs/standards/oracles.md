@@ -1,6 +1,6 @@
 # Oracles
 
-Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked against the real code on generated inputs). Reviewers read this file when the diff touches an `*.oracle.test.ts`. The engine and the dashboard depend on the package.
+Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked against the real code on generated inputs). Reviewers read this file when the diff touches an `*.oracle.test.ts`, an `oracles-*` skill pointer or the `@tanstack/oracles` version. The engine and the dashboard depend on the package.
 
 ## Oracles: Where they live
 
@@ -15,6 +15,15 @@ Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked a
 - Setup, for a package upgrade or an app that adopts oracles: `/oracles-setup`.
 
 Each is a short pointer in `.claude/skills` and `.agents/skills` that reads the skill from the app's installed package. The repo check fails when a pointer is in only one of the two folders, or an app that depends on the package has no skill of that name installed.
+
+**1.3 `[House]` Where a package skill disagrees with this repo, the repo wins.**
+
+- Don't install or upgrade the package while exploring: work with the pinned version. Upgrade only when that is the task.
+- `/oracles-setup` stops in an app that doesn't list the package. For a new app, add `@tanstack/oracles` at the version the other apps pin, then run it.
+- Setup's lint step expects ESLint; this repo lints with oxlint. Don't add ESLint or its plugin without an owner decision.
+- Setup's instruction block and pointer steps don't apply: don't add the block to `CLAUDE.md`, and don't rewrite the pointers. On an upgrade, copy each skill's `name` and `description` into both copies of its pointer and leave the body.
+- Oracle files stay plain vitest files that `pnpm check:apps` runs. The gap check is the extra run in section 3, not the only way to run them.
+- A throwaway probe may live in a temporary folder, as the package says. The oracle itself is written in the worktree.
 
 ## Oracles: Writing one
 
