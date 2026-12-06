@@ -6,6 +6,7 @@
     "dev": "pnpm --recursive --parallel dev",
     "build": "pnpm --recursive build",
     "lint:branch": "node scripts/lint-branch-name.mjs",
+    "env:has": "node scripts/env-has.mjs",
     "prepare": "husky",
     "check": "pnpm --filter @repo/contracts --filter @repo/db-elise --filter elise-engine-api --filter elise-frontend-web check",
     "dev:stop": "node scripts/dev-stop.mjs",

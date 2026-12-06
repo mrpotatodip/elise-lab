@@ -39,5 +39,7 @@ if (!TYPES.includes(type)) {
   fail(`Unknown type: ${type}`);
 }
 if (!slug.test(description)) {
-  fail(`Invalid description: ${description}`);
+  fail(
+    `Invalid description: ${description}\nLowercase letters, digits and single hyphens only: no dots, so release-0-14-0, not release-0.14.0.`,
+  );
 }

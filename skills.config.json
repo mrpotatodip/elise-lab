@@ -213,20 +213,7 @@
       "name": "writing-shape"
     }
   ],
-  "rules": [
-    {
-      "source": "benjitaylor/skills",
-      "prefix": "benjitaylor-"
-    },
-    {
-      "source": "emilkowalski/skills",
-      "prefix": "emilkowalski-"
-    },
-    {
-      "source": "mattpocock/skills",
-      "prefix": "mattpocock-"
-    }
-  ],
+  "rules": [],
   "overrides": {},
   "targets": [
     ".claude/skills",

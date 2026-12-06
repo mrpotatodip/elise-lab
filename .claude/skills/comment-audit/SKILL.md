@@ -48,7 +48,7 @@ Skip with `--report`.
 
 - **Delete** every Tautology, Stale, Excuse and Decision comment from the code. Use the Edit tool, one comment at a time.
 - **Excuse:** write one issue per hack, not per comment. Title it with the behaviour to fix. The body names the file and function, and says what a clean version does. The repo is public: no secret, token or customer data. Show the list of issues, then file them with `gh issue create` once the user agrees. Labels: `docs/agents/triage-labels.md`.
-- **Decision:** add the reason to the ADR for that area, or write a new ADR in `docs/adr/` using the next number. Follow `mattpocock-domain-modeling` for the form, and use the terms in `GLOSSARY-MAP.md`. One reason per paragraph, in plain words.
+- **Decision:** add the reason to the ADR for that area, or write a new ADR in `docs/adr/` using the next number. Follow `domain-modeling` for the form, and use the terms in `GLOSSARY-MAP.md`. One reason per paragraph, in plain words.
 
 A comment that a rule in `docs/standards` asks for stays. If it no longer fits its rule, delete it.
 
