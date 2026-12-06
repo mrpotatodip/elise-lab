@@ -1,12 +1,31 @@
 # Oracles
 
-Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked against the real code on generated inputs). Reviewers read this file when the diff touches an `*.oracle.test.ts`. The engine and the dashboard depend on the package.
+Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked against the real code on generated inputs). Reviewers read this file when the diff touches an `*.oracle.test.ts`, an `oracles-*` skill pointer or the `@tanstack/oracles` version. The engine and the dashboard depend on the package.
 
 ## Oracles: Where they live
 
 **1.1 `[House]` One file per area, named `<area>.oracle.test.ts`, in that module's `__tests__/`.** Today: Verdict blocking, Finding identity, Scan ledger, Profile check, Repo identity and Scan start in the engine; Verdict blockers in the dashboard. List new ones here when you add them.
 
-**1.2 `[House]` Start from `.claude/skills/oracles-explore`.** It loads the package's own skill. Trial a new oracle in the repo, in a worktree under `.claude/worktrees/`, not in a scratch folder.
+**1.2 `[House]` Use the package's skill for the step.** Trial a new oracle in the repo, in a worktree under `.claude/worktrees/`, not in a scratch folder.
+
+- Explore, to find where an oracle would help and start one: `/oracles-explore`.
+- Design, to write or change an oracle: `/oracles-design`.
+- Review of oracle work: `/oracles-review`.
+- Evaluate a review, when its findings arrive: `/oracles-evaluate-review`.
+- Setup, for a package upgrade or an app that adopts oracles: `/oracles-setup`.
+
+Each is a short pointer in `.claude/skills` and `.agents/skills` that reads the skill from the app's installed package. The repo check fails when a pointer is in only one of the two folders, or an app that depends on the package has no skill of that name installed.
+
+**1.3 `[House]` Where a package skill disagrees with this repo, the repo wins.**
+
+- **Versions.** No skill's `@latest` install applies: work with the pinned version. When upgrading is the task, upgrade `@tanstack/oracles` and nothing the skill installs beside it, unless the new release requires it.
+- **A new app.** `/oracles-setup` stops in an app that doesn't list the package. Add `@tanstack/oracles` at the version the other apps pin, run the skill, and skip its install step.
+- **Lint.** Setup expects ESLint; this repo lints with oxlint. Don't add ESLint or its plugin without an owner decision.
+- **Instructions and pointers.** Don't add setup's instruction block to `CLAUDE.md` or rewrite the pointers. `/oracles-explore` says the block applies even when nobody added it: where the block and this file differ, this file wins. On an upgrade, copy each skill's `name` and `description` into both copies of its pointer and leave the body.
+- **Running.** Oracle files stay plain vitest files that `pnpm check:apps` runs. The gap check is the extra run in section 3, not the only way to run them.
+- **Comments.** Don't write the opening law block or the prose beside each part that `/oracles-design` asks for: General 1.1 holds. Each law's sentence, authority and limits go in its `law` option, and a review doesn't ask for the comment.
+- **Gaps.** Rule 3.3 decides which gaps may stay. A harmless gap listed in the PR is not a finding in a review.
+- **Probes.** A probe the skill asks for is an exception to General 2.6: write it in a temporary folder and never commit it.
 
 ## Oracles: Writing one
 
@@ -14,7 +33,7 @@ Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked a
 
 **2.2 `[House]` An oracle models a product rule.** Don't change a rule to make an oracle pass without an owner decision; file the question instead.
 
-**2.3 `[House]` State the limits at the top of the file:** what the oracle reads, and what it deliberately ignores. A reader should know which answers are unchecked.
+**2.3 `[House]` State the limits in each law's `law` option:** what the oracle reads, and what it deliberately ignores. A reader should know which answers are unchecked.
 
 ## Oracles: Gaps
 

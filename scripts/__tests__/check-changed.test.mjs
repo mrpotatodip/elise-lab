@@ -25,7 +25,9 @@ const makeFixture = (projects, dependencies = {}, { reads = {}, files = {} } = {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-changed-"));
   fixtures.push(root);
   fs.mkdirSync(path.join(root, "scripts"));
-  const parts = ["changed", "format", "output", "projects", "reads", "rules", "run"].map((part) => `check-${part}`);
+  const parts = ["changed", "format", "oracle-skills", "output", "projects", "reads", "rules", "run"].map(
+    (part) => `check-${part}`,
+  );
   for (const name of [...parts, "pick-projects"]) {
     fs.copyFileSync(path.join(scriptsDir, `${name}.mjs`), path.join(root, `scripts/${name}.mjs`));
   }
@@ -534,5 +536,48 @@ describe("check-changed", () => {
       });
       assert.equal(status, 0, stderr);
     });
+  });
+
+  describe("oracle skill pointers", () => {
+    const projects = { "apps/engine": "node -e 0", "apps/web": "node -e 0", "apps/site": "node -e 0" };
+    const dependsOnOracles = JSON.stringify({
+      scripts: { check: "node -e 0" },
+      devDependencies: { "@tanstack/oracles": "0.0.1" },
+    });
+    const installed = (app) => `${app}/node_modules/@tanstack/oracles/skills/oracles-design/SKILL.md`;
+    const complete = {
+      "apps/engine/package.json": dependsOnOracles,
+      "apps/web/package.json": dependsOnOracles,
+      [installed("apps/engine")]: "skill\n",
+      [installed("apps/web")]: "skill\n",
+      ".claude/skills/oracles-design/SKILL.md": "pointer\n",
+      ".agents/skills/oracles-design/SKILL.md": "pointer\n",
+    };
+    const without = (file) => Object.fromEntries(Object.entries(complete).filter(([name]) => name !== file));
+
+    for (const [name, files, problems] of [
+      ["every pointer in both folders and in each dependent app's install passes", complete, []],
+      [
+        "a skill that a dependent app's install lacks fails",
+        without(installed("apps/web")),
+        [`oracle skills: pointer oracles-design has no skill in apps/web: ${installed("apps/web")} is missing`],
+      ],
+      [
+        "a pointer in only one skills folder fails",
+        without(".agents/skills/oracles-design/SKILL.md"),
+        ["oracle skills: pointer oracles-design is missing .agents/skills/oracles-design/SKILL.md"],
+      ],
+    ]) {
+      it(name, () => {
+        const { status, stderr } = run(makeFixture(projects, {}, { files }), { ci: false });
+        const reported = stderr.split("\n").filter((line) => line.startsWith("oracle skills:"));
+        assert.deepEqual(
+          reported.map((line) => line.split(". Fix:")[0]),
+          problems,
+          stderr,
+        );
+        assert.equal(status, problems.length ? 1 : 0, stderr);
+      });
+    }
   });
 });
