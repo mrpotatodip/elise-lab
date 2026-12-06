@@ -16,6 +16,10 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 **Implementer subagents** should be run in the background where possible for maximum concurrency.
 
+## Tools
+
+Load the deferred T3 tools with ToolSearch before the first call: `t3_background_wait` takes `taskIds` (an array), and `set_issue_state` takes a state from `read_issue`'s `states` (GitHub has no "closed" state). Wait on CI with `watch_pull_request` or a Monitor until-loop; the harness blocks `sleep N; gh pr checks`.
+
 ## Steps
 
 1. Read the spec and tickets to understand the task graph.
@@ -29,6 +33,8 @@ Communication to and from subagents should be sparse. Communicate primarily thro
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
    - reports, for each new test, the failing output from before the change (a test never seen red is reported as such)
+
+   Check each branch name with `BRANCH=<name> pnpm lint:branch` before `git checkout -b` or `git worktree add -b`: the hook otherwise fails at commit time, and a dot (`release-0.14.0`) fails it.
 
    Run at most **2 implementer subagents** at once unless the user names another number: more overload the machine and hit the rate limit. Start the next ticket when one finishes.
 

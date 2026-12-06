@@ -27,11 +27,16 @@ pkill -f @playwright/mcp
 
 The pattern matches the MCP only, so the user's regular browser stays open.
 
+Playwright rules that cost retries:
+
+- Take a fresh `browser_snapshot` before every `browser_click` or `browser_fill_form`; a ref (`e52`) dies when the page re-renders. Use only refs from the latest snapshot. Selectors like `link:has-text(...)` or a bare label don't resolve.
+- Snapshot and screenshot files go under `.playwright-mcp/`; the scratchpad is outside the allowed roots.
+
 ## 3. Review
 
 Run every pass; each ends with a finding or an explicit "clean".
 
-- **Look**: `browser_take_screenshot` at desktop, then `browser_resize` to phone width and again. Compare against the project's design doc or style guide if one exists.
+- **Look**: `browser_take_screenshot` at desktop width only (no phone-width pass). Compare against the project's design doc or style guide if one exists.
 - **Console**: `browser_console_messages`; every error and warning accounted for.
 - **Network**: `browser_network_requests`; every 4xx/5xx and slow request accounted for.
 - **Behaviour**: drive the changed flow with `browser_click`, `browser_type`, `browser_fill_form`, `browser_press_key`; re-check console and network after each action.
