@@ -43,7 +43,7 @@ NEW_PASSWORD=... pnpm --filter @repo/db-elise db:set-password --email x   # live
 - Review rules live in `CODING_STANDARDS.md`; it points to one file per scope under `docs/standards/`.
 - `{ data, error }` is the response envelope: success has `error: null`, failure has `data: null`.
 - Tests: lint enforces what it can (oxlint on `__tests__/`: an assertion in every test, no `console`, skip, focus, duplicate title, conditional `expect` or snapshot). Write a test only for a product rule, a data query, a parser or a bug that came back; one per behavior, `it.each` for inputs. No throwaway test or print scripts: run `pnpm check:apps`. Rules: `docs/standards/general.md` section 2.
-- Oracle tests (`*.oracle.test.ts`, `@tanstack/oracles`) are plain vitest files: `pnpm check:apps` and CI run them with the rest. Where they live, how to write one and the gaps check: `docs/standards/oracles.md`; start a new one with `/oracles-explore`.
+- Oracle tests (`*.oracle.test.ts`, `@tanstack/oracles`) are plain vitest files: `pnpm check:apps` and CI run them with the rest. Where they live, how to write one and the gaps check: `docs/standards/oracles.md`; start a new one with `/oracles-explore`; the other steps have `/oracles-design`, `/oracles-review`, `/oracles-evaluate-review` and `/oracles-setup`.
 - Request and response shapes both apps use live in `@repo/contracts/elise`: import them, don't redefine them.
 - Is a field or route deployed? Run `pnpm engine:probe <path>`; the dashboard working once proves nothing. Contract changes follow the deploy order in `docs/standards/contracts.md` section 5; read it before any deploy that touches `packages/contracts`.
 - `zod` is pinned to `4.4.3` in the root pnpm overrides, so every package shares one copy.
