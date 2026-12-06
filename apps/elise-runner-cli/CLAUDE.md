@@ -17,5 +17,5 @@ pnpm --filter elise-runner-cli runner:install-local   # build this checkout's `e
 
 ## Rules
 
-- A PR that changes this app or the `full` Skill gets `/mattpocock-code-review` before it merges, also when the work was done without subagents. Standards: `docs/standards/runner.md`.
+- A PR that changes this app or the `full` Skill gets `/code-review` (the repo skill) before it merges, also when the work was done without subagents. Standards: `docs/standards/runner.md`.
 - The `full` Skill (`../elise-engine-api/skills/security-audit/`) is built into the binary, so a Skill edit is a Runner change.
