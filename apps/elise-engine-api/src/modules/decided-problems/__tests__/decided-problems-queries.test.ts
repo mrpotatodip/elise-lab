@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { scanFindings, scanFindingTriage, scanRepoBranches, scans } from "@repo/db-elise/schema";
+import { scanFindings, scanFindingTriage, scanRepoBranches, scanRepos, scans } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { OPEN_PROBLEM_CHECKS_FILE } from "#/constants";
@@ -228,6 +228,48 @@ describe("the hand-over of a Scan", () => {
       buildPhasePrompt(OPTIONS, "check"),
     );
     expect(buildPhasePrompt(OPTIONS, "check", CONTAINER_PLACE, [])).toBe(buildPhasePrompt(OPTIONS, "check"));
+  });
+});
+
+describe("the hand-over of a rescan, by the Repo's stored address", () => {
+  it.each([
+    ["github", "github.com", "octocat/spoon-knife", "https://github.com/octocat/Spoon-Knife", "main"],
+    ["gitlab", "gitlab.com", "octocat/hello-world", "https://gitlab.com/octocat/Hello-World", "main"],
+    ["gitlab-sh", "git.example.com", "octocat/hello-world", "https://git.example.com/octocat/Hello-World", "main"],
+    ["upload", null, "my-app", "My-App", "upload"],
+  ] as const)("holds the decisions of a %s Repo's Branch", async (provider, host, canonical, url, branch) => {
+    const [repo] = await test.raw
+      .insert(scanRepos)
+      .values({ tenantId, provider, host, canonical, url })
+      .returning({ id: scanRepos.id });
+    const [{ id: branchId }] = await test.raw
+      .insert(scanRepoBranches)
+      .values({ tenantId, repoId: repo.id, name: branch })
+      .returning({ id: scanRepoBranches.id });
+    const scan = `s-${provider}`;
+    await test.raw
+      .insert(scans)
+      .values(scanValues(tenantId, repo.id, scan, "2026-11-01T10:00:00Z", { skill: "full", branchId, repo: url }));
+    await test.raw.insert(scanFindings).values({
+      tenantId,
+      scanId: scan,
+      findingId: "F-1",
+      fingerprint: `${provider}-decided`,
+      status: "confirmed",
+      severity: "high",
+      title: "a decided problem",
+      class: "authz",
+    });
+    await test.raw
+      .insert(scanFindingTriage)
+      .values({ tenantId, repoId: repo.id, fingerprint: `${provider}-decided`, status: "false_positive" });
+
+    const files = await run(handoverFilesSvc(test.http, tenantId, url, undefined));
+
+    expect(files.map((file) => file.name)).toEqual([DECIDED_PROBLEMS_FILE]);
+    expect(JSON.parse(files[0].content).problems).toEqual([
+      expect.objectContaining({ fingerprint: `${provider}-decided` }),
+    ]);
   });
 });
 
