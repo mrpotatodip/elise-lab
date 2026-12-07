@@ -13,6 +13,7 @@ pub struct ScanArgs {
     pub model: Option<String>,
     pub effort: Option<String>,
     pub folders: Vec<String>,
+    pub require_pushed: bool,
     pub run: bool,
     pub wait: bool,
     pub yes: bool,

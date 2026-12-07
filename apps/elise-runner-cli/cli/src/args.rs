@@ -233,6 +233,7 @@ pub fn parse(args: &[String]) -> Parsed {
         ("repo", []) => Parsed::Usage("`repo` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
         ("scan", [] | [_]) => {
             scan_args.repo = positional.first().map(|repo| repo.to_string());
+            scan_args.require_pushed = has("--require-pushed");
             scan_args.run = has("--run");
             scan_args.wait = has("--wait");
             scan_args.yes = has("--yes") || has("-y");
