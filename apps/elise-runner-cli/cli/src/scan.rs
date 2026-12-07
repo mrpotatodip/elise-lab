@@ -183,8 +183,15 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         Ok(client) => client,
         Err(exit) => return exit,
     };
+    let fix_check = match args.fix_check.as_deref() {
+        None => None,
+        Some(text) => match access::scan(&client, text, None, json).await {
+            Ok(first) => Some(first.scan_id),
+            Err(exit) => return exit,
+        },
+    };
     if args.zip.is_some() {
-        return archives::scan_zip(store, &client, args, profile, budget, timeout).await;
+        return archives::scan_zip(store, &client, args, profile, budget, timeout, fix_check.as_deref()).await;
     }
     let text = args.repo.as_deref().unwrap_or(".");
     let (known, added, local_branch) = match access::resolve_repo(&client, text, json).await {
@@ -215,6 +222,9 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     json::say(json, &format!("Profile: {profile}"));
     json::say(json, &format!("Cap:     {}", budget.map(dollars).unwrap_or_else(|| "the profile's default".to_string())));
     json::say(json, &format!("Runner:  {}", runner.name));
+    if let Some(first) = &fix_check {
+        json::say(json, &format!("Check:   look again for the open problems of Scan {first}"));
+    }
     if !args.yes && !confirm("Start this Scan?") {
         return fail(json, Exit::Error, "declined", "Nothing was started.", "elise scan");
     }
@@ -231,12 +241,13 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         budget,
         runner_id: &runner.id,
         archive_id: None,
+        fix_check_of: fix_check.as_deref(),
     };
     let queued = match scan_start::start(&client, &request).await {
         Ok(queued) => queued,
         Err(why) => return access::denied(json, why),
     };
-    let shown = json!({
+    let mut shown = json!({
         "id": queued.scan_id,
         "repo": shown_repo,
         "branch": shown_branch,
@@ -244,6 +255,9 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         "capUsd": queued.max_budget_usd.or(budget),
         "runner": { "id": runner.id, "name": runner.name },
     });
+    if let Some(first) = fix_check {
+        shown["fixCheckOf"] = json!(first);
+    }
     started(store, &client, args, &queued, shown, timeout).await
 }
 
@@ -310,6 +324,9 @@ pub(crate) async fn started(
             Err(why) => return access::denied(json, why),
         };
     shown["partial"] = json!(partial);
+    if args.fix_check.is_some() && done.status == "succeeded" {
+        json::say(json, &format!("See what Elise found again: elise diff {}", queued.scan_id));
+    }
     let spent = done.usage.as_ref().map(|usage| format!(" Cost {}.", dollars(usage.cost_usd))).unwrap_or_default();
     match (done.status.as_str(), partial) {
         ("succeeded", false) => {

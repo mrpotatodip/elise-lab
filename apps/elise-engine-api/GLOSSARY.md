@@ -219,7 +219,11 @@ A line of code of a Repo (`scan_repo_branches`). It is known by its exact name, 
 _Avoid_: Ref (a ref can also be a tag or a commit)
 
 **One-off Scan**:
-A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake.
+A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake. A Fix check is always one.
+
+**Fix check**:
+A full one-off Scan that names a first Scan and looks again for the open problems of the Branch that Scan read. Each is answered found again, not found or not re-checked. It closes, reopens and decides nothing: "not found" is never "fixed". ADR 0004 holds the rules.
+_Avoid_: Verify, retest, rescan
 
 **History**:
 What the older `lite` Scans recorded about a Branch's problems (`scan_repo_findings`), one row per fingerprint. The state is `open`, `fixed_by_code` (a Scan checked and it was gone) or `regressed` (it was fixed and came back). It is frozen: no Scan writes it any more and its rows are never changed. It is read for state only: a Branch's finding that has a History row takes its state from it, even when a later Scan saw the problem again. Any other finding is `open`. The Branch's findings, not the History, are what the pages list and count (see Branch). The "not re-checked" flag stored on its rows is no longer read.

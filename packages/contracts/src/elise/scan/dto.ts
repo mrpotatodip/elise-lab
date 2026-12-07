@@ -143,6 +143,8 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   // The chain of attempts (ADR 0016): the Scan this one resumes, and the Scan that resumed it.
   resumesScanId: z.string().nullish(),
   resumedByScanId: z.string().nullish(),
+  // Set on a fix check (ADR 0004): the first Scan it looks again for. GET /scans/:scanId/diff holds the answers.
+  fixCheckOf: z.string().nullish(),
   profileMet: z.enum(PROFILE_MET_VALUES).nullish(),
   signalPairsSkipped: z.number().int().min(0).nullish(),
   partial: z.boolean().nullish(),
@@ -504,6 +506,26 @@ export const DiffEntrySchema = z.object({
   line: z.number().int().nullable(),
 });
 
+// -----
+// The answers of a fix check (ADR 0004): one entry for each
+// problem that was open on the first Scan's Branch when the
+// Runner took the job, worst first, in exactly one list.
+// notRechecked holds the ones the check was not given or did
+// not reach. None of the lists changes a problem's state.
+// -----
+export const ScanFixCheckSchema = z.object({
+  firstScanId: z.string(),
+  foundAgain: z.array(DiffEntrySchema),
+  notFound: z.array(DiffEntrySchema),
+  notRechecked: z.array(DiffEntrySchema),
+});
+
+// -----
+// fixCheck is set only on the diff of a fix check. Its
+// previousScanId is then the first Scan, new and stillOpen split
+// this Scan's own findings by whether that Branch saw them
+// before, and fixed and regressed are always empty.
+// -----
 export const ScanDiffSchema = z.object({
   scanId: z.string(),
   previousScanId: z.string().nullable(),
@@ -512,6 +534,7 @@ export const ScanDiffSchema = z.object({
   regressed: z.array(DiffEntrySchema),
   fixed: z.array(DiffEntrySchema),
   notRechecked: z.array(DiffEntrySchema),
+  fixCheck: ScanFixCheckSchema.optional(),
 });
 
 export const ScanListQuerySchema = z.object({
@@ -533,4 +556,5 @@ export type RepoFinding = z.infer<typeof RepoFindingSchema>;
 export type RepoFindingsQuery = z.infer<typeof RepoFindingsQuerySchema>;
 export type RepoFindingList = z.infer<typeof RepoFindingListSchema>;
 export type DiffEntry = z.infer<typeof DiffEntrySchema>;
+export type ScanFixCheck = z.infer<typeof ScanFixCheckSchema>;
 export type ScanDiff = z.infer<typeof ScanDiffSchema>;

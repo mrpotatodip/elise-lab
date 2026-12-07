@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
-import { type DiffEntry, type Repo, type RepoBranch, type RepoFinding, type ScanDiff } from "@repo/contracts/elise";
+import { type Repo, type RepoBranch, type RepoFinding, type ScanDiff } from "@repo/contracts/elise";
 import {
   partyPersons,
   scanFindings,
@@ -28,6 +28,7 @@ import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 import { openFindingText, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 import { branchStateOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
 import { weighedScanWhere } from "#/modules/verdict/queries";
+import { diffRowsEffect, entryOf, fixCheckDiffEffect } from "./diff-rows-queries";
 
 type BranchScope = { repoId?: string; branchId?: string; branchIds?: readonly string[] };
 
@@ -98,14 +99,14 @@ const triageOn = (latest: LatestPerProblem) =>
 
 const byBranchOf = <Row extends { branchId: string | null }, Entry>(
   rows: readonly Row[],
-  entryOf: (row: Row) => Entry,
+  toEntry: (row: Row) => Entry,
 ) => {
   const byBranch = new Map<string, Entry[]>();
   for (const row of rows) {
     if (row.branchId === null) continue;
     const entries = byBranch.get(row.branchId);
-    if (entries) entries.push(entryOf(row));
-    else byBranch.set(row.branchId, [entryOf(row)]);
+    if (entries) entries.push(toEntry(row));
+    else byBranch.set(row.branchId, [toEntry(row)]);
   }
   return byBranch;
 };
@@ -460,24 +461,6 @@ export const listRepoBranchesEffect = (
     });
   });
 
-const entryOf = (row: {
-  fingerprint: string;
-  status: DiffEntry["status"];
-  severity: DiffEntry["severity"];
-  title: string;
-  class: string;
-  file: string | null;
-  line: number | null;
-}): DiffEntry => ({
-  fingerprint: row.fingerprint,
-  status: row.status,
-  severity: row.severity,
-  title: row.title,
-  class: row.class,
-  file: row.file,
-  line: row.line,
-});
-
 export const scanDiffEffect = (
   db: AppDbType,
   tenantId: string,
@@ -498,7 +481,8 @@ export const scanDiffEffect = (
     if (scan.status !== "succeeded" || (full ? scan.partial === null : scan.skill !== "lite")) {
       return yield* new Invalid({ message: "Only a succeeded scan with recorded findings can be compared" });
     }
-    const { branchId } = scan;
+    const { branchId, fixCheckOf } = scan;
+    if (fixCheckOf !== null) return yield* fixCheckDiffEffect(db, tenantId, { ...scan, fixCheckOf }, unsealer);
     if (branchId === null)
       return yield* new Invalid({ message: "A scan with no tracked branch has no history to compare with" });
     const earlier = and(
@@ -514,34 +498,7 @@ export const scanDiffEffect = (
         db.select({ id: scans.id }).from(scans).where(earlier).orderBy(desc(scans.createdAt), desc(scans.id)).limit(1),
       catch: toDbError,
     });
-    const rowsOf = (id: string) =>
-      Effect.tryPromise({
-        try: async () => {
-          const found = await db
-            .selectDistinctOn([scanFindings.fingerprint], {
-              fingerprint: scanFindings.fingerprint,
-              status: scanFindings.status,
-              severity: scanFindings.severity,
-              title: scanFindings.title,
-              class: scanFindings.class,
-              file: scanFindings.file,
-              line: scanFindings.line,
-              origin: scanFindings.origin,
-            })
-            .from(scanFindings)
-            .where(eq(scanFindings.scanId, id))
-            .orderBy(scanFindings.fingerprint);
-          return Promise.all(
-            found.map(async (row) => ({
-              ...row,
-              title: await unsealer.text(row.title),
-              class: await unsealer.text(row.class),
-              file: await unsealer.textOrNull(row.file),
-            })),
-          );
-        },
-        catch: toDbError,
-      });
+    const rowsOf = (id: string) => diffRowsEffect(db, eq(scanFindings.scanId, id), unsealer);
     const current = yield* rowsOf(scanId);
     const before = previous ? yield* rowsOf(previous.id) : [];
     const fingerprints = [...new Set([...current, ...before].map((row) => row.fingerprint))];

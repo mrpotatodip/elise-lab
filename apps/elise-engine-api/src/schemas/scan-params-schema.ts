@@ -11,6 +11,7 @@ export const ScanParamsSchema = z.object({
   keySource: z.enum(SCAN_KEY_SOURCE_VALUES).optional(),
   runnerId: z.uuid().optional(),
   resumesScanId: z.string().optional(),
+  fixCheckOf: z.string().optional(),
   createdAt: z.string(),
 });
 
