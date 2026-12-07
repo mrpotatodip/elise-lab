@@ -3,7 +3,7 @@ import { Tabs, TabsList } from "@ui-sdk/react/tabs";
 import { FILE_TABS_LABEL } from "../constants";
 
 function startFileAgentBridge(element: HTMLDivElement | null) {
-  if (element && import.meta.env.DEV) void import("../lib/file-agent-bridge");
+  if (element) void import("../lib/file-agent-bridge");
 }
 
 type FileTabsProps = {
