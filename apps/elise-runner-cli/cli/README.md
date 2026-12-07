@@ -51,7 +51,7 @@ Connect through the browser, with no code.
 elise login [--no-browser]
 ```
 
-Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). Login keeps whichever you choose, each in its own place.
+Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). Login keeps whichever you choose, each in its own place. It ends by naming `elise skill install`, which gives a coding agent its instructions.
 
 Needs: A person who can approve the login in Elise.
 
@@ -937,7 +937,7 @@ Check this computer's setup, one line per check.
 elise doctor [host...]
 ```
 
-Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix.
+Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix. A last line says whether the installed agent skill is current. A missing or old skill shows as skip and does not fail the command.
 
 Needs: Nothing. It works unpaired, and reports that.
 
@@ -1014,13 +1014,13 @@ Install the agent skill that teaches an AI agent to use the Elise CLI.
 elise skill install [--dir <path>] [--json]
 ```
 
-Writes SKILL.md, built from this command table, to ~/.claude/skills/elise (or the folder given) and prints a snippet for AGENTS.md or CLAUDE.md. Run it again after an update: it replaces the file.
+Writes SKILL.md, built from this command table, to skills/elise in your Claude Code folder (or to the folder given) and prints a snippet for AGENTS.md or CLAUDE.md. That folder is CLAUDE_CONFIG_DIR when it is set, else ~/.claude. When the file there differs from this version of elise, other commands say so on standard error. Nothing replaces it until you run this again. A folder given with --dir is not checked.
 
 Needs: Nothing. It works unpaired.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--dir` `<path>` | ~/.claude/skills/elise | none | Write SKILL.md into this folder instead, for an agent tool other than Claude Code. |
+| `--dir` `<path>` | skills/elise in the Claude Code folder | none | Write SKILL.md into this folder instead, for an agent tool other than Claude Code. |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 

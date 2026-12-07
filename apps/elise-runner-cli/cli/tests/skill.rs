@@ -65,6 +65,52 @@ fn the_skill_text_covers_every_command_flag_exit_code_and_json_shape_of_the_tabl
 }
 
 #[test]
+fn install_writes_to_the_configured_claude_folder_else_to_the_home_folder() {
+    for configured in [true, false] {
+        let mut runner = runner();
+        let person = runner.home.join("person");
+        let claude = runner.home.join("other-claude");
+        runner.env.push(("HOME", person.display().to_string()));
+        let empty_means_unset = String::new();
+        runner.env.push(("CLAUDE_CONFIG_DIR", if configured { claude.display().to_string() } else { empty_means_unset }));
+        let home_cannot_be_moved_by_a_test = cfg!(windows);
+        if !configured && home_cannot_be_moved_by_a_test {
+            continue;
+        }
+
+        let output = runner.run(&["skill", "install"], "");
+
+        assert_eq!(output.code, 0, "{}", output.stderr);
+        let folder = if configured { claude } else { person.join(".claude") };
+        let file = folder.join("skills").join("elise").join("SKILL.md");
+        assert!(file.is_file(), "configured {configured}: {}", output.stdout);
+    }
+}
+
+#[test]
+fn an_installed_file_that_differs_is_named_with_the_update_command_and_left_alone() {
+    const WARNING: &str = "Your installed Elise skill is out of date. Run `elise skill install` to update it.";
+    for (installed, edited, told) in [(false, false, false), (true, false, false), (true, true, true)] {
+        let runner = runner();
+        let file = runner.home.join("claude-config").join("skills").join("elise").join("SKILL.md");
+        if installed {
+            assert_eq!(runner.run(&["skill", "install"], "").code, 0);
+        }
+        if edited {
+            std::fs::write(&file, "from an older elise").unwrap();
+        }
+
+        let output = runner.run(&["status", "--json"], "");
+
+        assert_eq!(output.stderr.contains(WARNING), told, "installed {installed}, edited {edited}: {}", output.stderr);
+        serde_json::from_str::<Value>(&output.stdout).expect("standard output stays one JSON object");
+        if edited {
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "from an older elise");
+        }
+    }
+}
+
+#[test]
 fn installing_twice_replaces_the_file() {
     let runner = runner();
     let dir = target(&runner);

@@ -1,5 +1,6 @@
 use crate::browser;
 use crate::json;
+use crate::skill;
 use crate::store::{settings_file, Store, CLI_ACCESS_VARIABLE, TOKEN_VARIABLE};
 use crate::tools::Skill;
 use crate::work;
@@ -238,6 +239,7 @@ pub async fn login(store: &Store, no_browser: bool, json: bool) -> Exit {
             fields["cliAccess"] = serde_json::json!({ "stored": true, "scope": grant.scope, "place": store.access.place_name() });
         }
     }
+    say("To let a coding agent such as Claude Code use `elise`, run `elise skill install`.");
     next_step(runner_token_saved);
     if json {
         return json::emit(Exit::Ok, fields, None);
@@ -519,6 +521,12 @@ pub async fn doctor(store: &Store, named: &[String], json: bool) -> Exit {
         };
         checks.report(host, result);
     }
+    let (status, detail) = match skill::installed() {
+        skill::Installed::Current(dir) => ("pass", format!("up to date, in {}", dir.display())),
+        skill::Installed::OutOfDate(dir) => ("skip", format!("out of date, in {}. Run `elise skill install` to update it.", dir.display())),
+        skill::Installed::No => ("skip", "not installed. For a coding agent such as Claude Code, run `elise skill install`.".to_string()),
+    };
+    checks.line(status, "agent skill", &detail);
     let exit = if checks.all_passed { Exit::Ok } else { Exit::Error };
     if json {
         let failure = (!checks.all_passed).then_some(json::Failure {

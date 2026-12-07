@@ -4,7 +4,7 @@ import { Check, Circle } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { cn } from "#/lib/utils";
-import { RUNNER_LOGIN_COMMAND } from "#/modules/runner";
+import { RUNNER_LOGIN_COMMAND, RUNNER_SKILL_INSTALL_COMMAND } from "#/modules/runner";
 import { ScanNewDialog } from "#/modules/scan";
 import { CopyCommand, INLINE_LINK_CLASS } from "#/modules/shared";
 import {
@@ -100,6 +100,10 @@ export function GettingStartedCard() {
             <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
               It opens this site so you can approve the computer on the device page.
             </p>
+            <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+              Do you use a coding agent such as Claude Code? On the computer where it works, also run:
+            </p>
+            <CopyCommand command={RUNNER_SKILL_INSTALL_COMMAND} />
           </Task>
           <Task done={done("git-access")} title="Check git access (private repositories only)">
             <CopyCommand command={GETTING_STARTED_DOCTOR_COMMAND} />

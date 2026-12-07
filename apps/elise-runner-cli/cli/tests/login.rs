@@ -52,6 +52,23 @@ fn only_a_login_that_pairs_a_runner_ends_with_the_next_step() {
 }
 
 #[test]
+fn a_login_names_the_command_that_installs_the_skill_and_installs_nothing() {
+    for (name, run_scans, cli_scope) in [("runner", true, None), ("CLI access only", false, Some("start"))] {
+        let engine = Engine::start();
+        let runner = Runner::new(&engine);
+
+        let login = runner.start(&["login", "--no-browser"]);
+        login.wait_for_output(USER_CODE);
+        engine.approve_login_with(run_scans, cli_scope);
+        let done = login.finish();
+
+        assert_eq!(done.code, 0, "{name}: {}{}", done.stdout, done.stderr);
+        assert!(done.stdout.contains("`elise skill install`"), "{name}: {}", done.stdout);
+        assert!(!runner.home.join("claude-config").exists(), "{name}");
+    }
+}
+
+#[test]
 fn login_tells_the_engine_the_computer_and_the_version_and_nothing_else() {
     let engine = Engine::start();
     let runner = Runner::new(&engine);
