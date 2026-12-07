@@ -1,0 +1,31 @@
+---
+import { RUNNER } from "../constants/site";
+
+interface Props {
+  text: string;
+  label?: string;
+  wrap?: boolean;
+}
+
+const { text, label, wrap = false } = Astro.props;
+---
+
+{label && <p class="runner-label">{label}</p>}
+<div class:list={["command", { "command--wrap": wrap }]}>
+  <pre tabindex="0" aria-label={label ?? text}><code>{text}</code></pre>
+  <button type="button" class="command-copy" aria-label={`${RUNNER.copy}: ${label ?? text}`} data-copy={RUNNER.copy} data-copied={RUNNER.agentCopied} data-failed={RUNNER.agentCopyFailed}>{RUNNER.copy}</button>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>(".command-copy").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const text = button.parentElement?.querySelector("code")?.textContent ?? "";
+      const done = await navigator.clipboard.writeText(text).then(
+        () => button.dataset.copied,
+        () => button.dataset.failed,
+      );
+      button.textContent = done ?? "";
+      setTimeout(() => (button.textContent = button.dataset.copy ?? ""), 2000);
+    });
+  });
+</script>

@@ -5,7 +5,7 @@ export const SITE = {
   title: "Agent security audits for your repositories · EliseLAB",
   // The meta description: short, and plain text.
   description:
-    "Agent security audits for your GitHub and GitLab repositories and zip files. The audit runs on your own computer and your own AI subscription, using Cloudflare's open-source security-audit skill.",
+    "Agent security audits for your GitHub and GitLab repositories and zip files. The audit runs Cloudflare's open-source security-audit skill on your own computer and AI subscription.",
   appUrl: "https://app.eliselab.com",
   // The app's own sign-up page (route /signup). appUrl lands on the sign-in page.
   signUpUrl: "https://app.eliselab.com/signup",
@@ -27,7 +27,7 @@ export const OPEN_SOURCE = {
   points: [
     {
       title: "The Runner",
-      text: "The program that reads your code runs on your computer. Its source is public, and each Runner download is built from it by a public GitHub workflow.",
+      text: "The program that reads your code runs on your computer. Its source is public, and a public GitHub workflow builds each Runner download from it.",
     },
     {
       title: "The audit method",
@@ -35,7 +35,7 @@ export const OPEN_SOURCE = {
     },
     {
       title: "The dashboard and engine",
-      text: "The code that runs eliselab.com is in the repository too: how a pass or a fail is worked out, how Findings are stored and what each page shows. Passwords, keys and customer data are not.",
+      text: "The code that runs eliselab.com is in the repository too. You can see how we work out a pass or a fail, how we store findings and what each page shows. Passwords, keys and customer data are not in it.",
     },
   ],
   pageLink: "More about the open source code",
@@ -77,21 +77,21 @@ export const STEPS = [
     points: [
       "Choose GitHub, GitLab, a GitLab server of your own or a zip file you upload. Paste a link or search your repositories.",
       "The Runner clones the code with the git login already on its computer, so a private repository works when your own git can read it. We store no git token.",
-      "Pick the coverage: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.",
+      "Pick the coverage. Focused is one bounded pass. Balanced suits most repositories. Exhaustive covers the most and takes longest.",
     ],
   },
   {
     title: "The Runner audits the code",
-    text: "The scan runs on the Runner's computer, with that computer's own AI login. Your code is not uploaded to us.",
+    text: "The scan runs on the Runner's computer, with that computer's own AI login. For a git repository, your code is not uploaded to us.",
     points: [
       "The scan page shows each phase as it runs: recon, hunt, check and report. Succeeded means the scan finished. It does not mean the code is safe.",
       "A running scan lists what the agent is doing, by label only, and shows verified findings as they come in. You can stop a scan at any time.",
-      "The Runner sends back the report and the findings, not the repository. You pay your own AI subscription directly, and we add no per-scan charge.",
+      "The Runner sends back the report and the findings, not the repository.",
     ],
   },
   {
     title: "Read the report",
-    text: "The report opens with a summary of three columns: what it found, how that compares with earlier scans and what the scan would have cost. A list of findings follows.",
+    text: "The report opens with a three-column summary of what it found, how that compares with earlier scans and what the scan would have cost. A list of findings follows.",
     points: [
       "Each finding names its file, explains the issue and gives a fix.",
       "Severity is Critical, High, Medium, Low or Informational. Informational is a note, not a defect.",
@@ -112,6 +112,12 @@ const runnerFile = (asset: string) => `${RUNNER_RELEASES}/download/elise-runner-
 export const RUNNER = {
   title: "Get the Runner",
   note: "The Runner is the program that audits your code on your own computer. Install it, sign it in to your account, then start audits from the dashboard.",
+  installTitle: "Install",
+  signInTitle: "Sign in and check",
+  systemsLabel: "Your system",
+  unixTab: "macOS and Linux",
+  windowsTab: "Windows",
+  downloadSummary: "Or download the file for your system",
   downloadsLabel: `Download the Runner ${RUNNER_VERSION}`,
   // A browser cannot tell Apple silicon from Intel, so every build gets its own button.
   downloads: [
@@ -123,7 +129,7 @@ export const RUNNER = {
   ],
   // A note is a list of parts: a string is plain text, { code } is set in the mono font.
   downloadNote: [
-    "On macOS and Linux a downloaded file is not marked as runnable. Run ",
+    "macOS and Linux don't mark a downloaded file as runnable. Run ",
     { code: "chmod +x" },
     " on it, and if macOS refuses to open it, run ",
     { code: "xattr -d com.apple.quarantine" },
@@ -133,26 +139,29 @@ export const RUNNER = {
     { code: "elise.exe" },
     " and put it in a folder on your PATH.",
   ],
-  commandLabel: "Or install from a terminal, which does all of that for you",
+  commandLabel: "In a terminal",
   command:
     "curl -fsSL https://raw.githubusercontent.com/mrpotatodip/elise-lab/main/apps/elise-runner-cli/install.sh | sh",
-  windowsCommandLabel: "On Windows, in PowerShell",
+  windowsCommandLabel: "In PowerShell",
   windowsCommand:
     "irm https://raw.githubusercontent.com/mrpotatodip/elise-lab/main/apps/elise-runner-cli/install.ps1 | iex",
-  after: [
-    "With either option, run ",
-    { code: "elise login" },
-    " and then ",
-    { code: "elise doctor" },
-    ". The macOS and Linux install puts the Runner in ",
-    { code: "~/.local/bin" },
-    " and the Windows install in your user folder, and both take the newest release for your system.",
-  ],
+  installedTo: ["It puts the newest release for your system in ", { code: "~/.local/bin" }, "."],
+  windowsInstalledTo: "It puts the newest release in your user folder.",
+  signInCommands: ["elise login", "elise doctor"],
+  copy: "Copy",
   windowsNote:
-    "The Windows Runner is new: if something fails, tell us. It needs Git for Windows installed and runs on 64-bit Windows (Windows on ARM runs it under emulation). Windows may show a SmartScreen warning because the file is not signed yet: choose More info, then Run anyway.",
+    "The Windows Runner is new. If something fails, tell us. It needs Git for Windows and runs on 64-bit Windows. Windows on ARM runs it under emulation. We don't sign the file yet, so Windows may show a SmartScreen warning. Choose More info, then Run anyway.",
   releasesUrl: RUNNER_RELEASES,
   releasesLabel: "All Runner releases on GitHub",
   needs: "The computer also needs your own AI tool installed and signed in, because the scan runs on that login.",
+  agentTitle: "Hand it to your coding agent",
+  agentOptional: "optional",
+  agentNote: "Paste this into your agent. It reads how the commands work and tells you what this computer still needs.",
+  agentPromptLabel: "Prompt for your agent",
+  agentPrompt:
+    "Set yourself up to use the Elise CLI. Run `elise skill install`, then read the SKILL.md file it wrote. If you keep skills in another folder, add `--dir <folder>`. Then run `elise doctor` and tell me what is missing. Do not start a scan or anything else that costs money unless I ask.",
+  agentCopied: "Copied",
+  agentCopyFailed: "Select the text and copy it",
 } as const;
 
 // -----
@@ -179,15 +188,13 @@ const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
 const PAID_PLAN_POINTS = (members: number) => [
-  "Flat price. We add no charge per scan.",
-  "No monthly limit on scans, and up to 200 repositories.",
-  "Install a Runner on your computer or a server and pair it to your account. Scans run there, on your own AI subscription, which you pay for directly.",
-  "See Runners, scans, reports and findings for every repository and branch in one dashboard.",
-  `Up to ${members} members per account.`,
+  "No monthly limit on scans",
+  "Up to 200 repositories",
+  `Up to ${members} members`,
 ];
 
 export const PRICING = {
-  note: `Free costs nothing and does not expire. Starter and Business each have one flat price, billed monthly or yearly by card through Stripe.${LIFETIME_ON_SALE ? " Business can also be bought once, as lifetime." : ""} Every plan shows every finding, fix and report.`,
+  note: `Every plan shows every finding, fix and report. Scans run on your own Runner and AI subscription, which you pay for directly. We add no charge per scan. Starter and Business are billed monthly or yearly by card through Stripe.${LIFETIME_ON_SALE ? " You can also buy Business once, as lifetime." : ""}`,
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",
@@ -197,11 +204,11 @@ export const PRICING = {
       name: "Free",
       price: usd(0),
       priceUnit: "no card needed",
-      summary: "Every scan runs on your own AI subscription. For one person.",
+      summary: "For one person.",
       points: [
-        "3 successful scans a month, at any coverage level. A failed or stopped scan does not count.",
-        "1 repository, 1 Runner and 3 saved zip files of up to 50 MB each.",
-        "1 member per account.",
+        "3 successful scans a month, at any coverage level",
+        "1 repository, 1 Runner",
+        "3 saved zip files, up to 50 MB each",
       ],
     },
     {
@@ -209,7 +216,7 @@ export const PRICING = {
       price: usd(PLAN_USD.starter.month),
       yearlyPrice: usd(PLAN_USD.starter.year),
       yearlyPerMonth: perMonth(PLAN_USD.starter.year),
-      summary: "Every scan runs on your own AI subscription. For a team of up to 3.",
+      summary: "For a team of up to 3.",
       points: PAID_PLAN_POINTS(3),
     },
     {
@@ -217,7 +224,7 @@ export const PRICING = {
       price: usd(PLAN_USD.runner.month),
       yearlyPrice: usd(PLAN_USD.runner.year),
       yearlyPerMonth: perMonth(PLAN_USD.runner.year),
-      summary: "Every scan runs on your own AI subscription. For a team of up to 20.",
+      summary: "For a team of up to 20.",
       points: PAID_PLAN_POINTS(20),
     },
   ],
@@ -237,10 +244,6 @@ export const LIFETIME_OFFERS = LIFETIME_ON_SALE
     }
   : null;
 
-const LIFETIME_COST = LIFETIME_ON_SALE
-  ? ` You can also pay ${usd(LIFETIME_USD.business)} once for Business lifetime, which is limited to 100 accounts.`
-  : "";
-
 // Each line is stated on the dashboard's own screens (Runners, the Ready to ship? card, the
 // New scan dialog). Nothing here promises more than the product says.
 export const FACTS = [
@@ -255,18 +258,20 @@ export const FACTS = [
   },
   {
     title: "What a pass or a fail means",
-    text: 'A commit shows "Clear to ship" when it has at least one finished scan, no Critical or High finding is open, no more than 3 Medium ones are, and no finding still needs validation. Low and Informational findings never block it. Otherwise the commit shows "Blocked" and lists what blocks it. A commit with no finished scan shows "Needs more scans". Treat the answer as advice. An agent can miss a vulnerability.',
+    text: 'A commit shows "Clear to ship" when it has at least one finished scan and no open Critical or High finding. It can have up to 3 open Medium findings, and none that still needs validation. Low and Informational findings never block it. Otherwise the commit shows "Blocked" and lists what blocks it. A commit with no finished scan shows "Needs more scans". Treat the answer as advice. An agent can miss a vulnerability.',
   },
   {
     title: "What the severities mean",
-    text: "Critical is the worst rating. An attacker could do serious harm with it. High is nearly as bad. Fix both before shipping. Medium is worth fixing, and a few can ship. Low is minor and does not block shipping. Informational is a note, not a defect. A finding an agent could not confirm is marked as needing validation, and it blocks a pass until a person checks it.",
+    text: "Critical is the worst rating. An attacker could do serious harm with it. High is nearly as bad. Fix both before shipping. Medium is worth fixing, and a few can ship. Low is minor and does not block shipping. Informational is a note, not a defect. If an agent could not confirm a finding, the report marks it as needing validation. It blocks a pass until a person checks it.",
   },
   {
-    title: "What it costs",
-    text: `Free is $0 for one person, needs no card and does not expire. It covers 1 repository, 1 Runner and 3 successful scans a month, and the count starts again on the 1st, in UTC. A queued or running scan holds one of the 3. A failed or stopped scan does not count. You can start at most 10 scans a day. Starter is $6 a month for up to 3 members and Business is $35 a month for up to 20. Neither has a monthly scan limit, and both can be billed yearly.${LIFETIME_COST} Scans run on your own AI subscription through a Runner, so you pay that provider directly. We add no per-scan charge. Coverage sets how deep a scan goes: Focused is one bounded pass, Balanced suits most repositories and Exhaustive covers the most and takes longest.`,
+    title: "How Free scans are counted",
+    text: "The count starts again on the 1st, in UTC. A queued or running scan holds one of the 3. A failed or stopped scan does not count. On Free you can start at most 10 scans a day.",
     more: { href: "#pricing", label: "See the plans under Pricing." },
   },
 ] as const;
+
+export const FACTS_NOTE = "Where your code goes, what the results mean and how scans are counted.";
 
 // Under "How it works": the pictures are real screens with made-up data.
 export const STEPS_NOTE =

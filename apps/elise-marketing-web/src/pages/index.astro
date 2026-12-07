@@ -1,10 +1,11 @@
 ---
 import Base from "../layouts/Base.astro";
+import Command from "../layouts/Command.astro";
 import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import RunnerScene from "../stageshow/RunnerScene";
 import { AuditStep, ConnectStep, ReportStep } from "../stageshow/Steps";
-import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
 ---
 
 <Base>
@@ -58,6 +59,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS,
               <h3>{STEPS[0].title}</h3>
               <p>{STEPS[0].text}</p>
               <ul>{STEPS[0].points.map((point) => <li>{point}</li>)}</ul>
+              <p class="step-link"><a href="#get-the-runner">{RUNNER.title}</a></p>
             </div>
             <div class="step-fig frame frame--connect" role="img" aria-label={PICTURE_LABELS.connect}><div aria-hidden="true"><ConnectStep client:visible /></div></div>
           </li>
@@ -81,25 +83,50 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS,
       </section>
 
       <section id="get-the-runner" aria-labelledby="runner-heading">
-        <h2 id="runner-heading">{RUNNER.title}</h2>
-        <p class="section-note">{RUNNER.note}</p>
-        <p class="runner-install__label" id="runner-downloads-label">{RUNNER.downloadsLabel}</p>
-        <div class="runner-downloads" role="group" aria-labelledby="runner-downloads-label">
-          {RUNNER.downloads.map((file) => <a class="button outline lg" href={file.href} rel="noopener">{file.label}</a>)}
+        <div>
+          <h2 id="runner-heading">{RUNNER.title}</h2>
+          <p class="section-note">{RUNNER.note}</p>
         </div>
-        <p class="section-note">{RUNNER.downloadNote.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
-        <div class="runner-install">
-          <p class="runner-install__label" id="runner-command-label">{RUNNER.commandLabel}</p>
-          <pre class="runner-install__command" tabindex="0" aria-labelledby="runner-command-label"><code>{RUNNER.command}</code></pre>
-        </div>
-        <div class="runner-install">
-          <p class="runner-install__label" id="runner-windows-command-label">{RUNNER.windowsCommandLabel}</p>
-          <pre class="runner-install__command" tabindex="0" aria-labelledby="runner-windows-command-label"><code>{RUNNER.windowsCommand}</code></pre>
-        </div>
-        <p class="section-note">{RUNNER.windowsNote}</p>
-        <p class="section-note">{RUNNER.after.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
-        <p class="section-note">{RUNNER.needs}</p>
-        <p class="section-note"><a href={RUNNER.releasesUrl} rel="noopener">{RUNNER.releasesLabel}</a></p>
+        <ol class="runner-steps">
+          <li>
+            <h3>{RUNNER.installTitle}</h3>
+            <div class="os">
+              <input class="sr-only" type="radio" name="os" id="os-unix" value="unix" checked />
+              <input class="sr-only" type="radio" name="os" id="os-windows" value="windows" />
+              <div class="os-toggle" role="group" aria-label={RUNNER.systemsLabel}>
+                <label for="os-unix">{RUNNER.unixTab}</label>
+                <label for="os-windows">{RUNNER.windowsTab}</label>
+              </div>
+              <div class="when-unix">
+                <Command label={RUNNER.commandLabel} text={RUNNER.command} />
+                <p class="runner-note">{RUNNER.installedTo.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
+              </div>
+              <div class="when-windows">
+                <Command label={RUNNER.windowsCommandLabel} text={RUNNER.windowsCommand} />
+                <p class="runner-note">{RUNNER.windowsInstalledTo} {RUNNER.windowsNote}</p>
+              </div>
+            </div>
+            <details class="runner-manual">
+              <summary>{RUNNER.downloadSummary}</summary>
+              <p class="runner-label" id="runner-downloads-label">{RUNNER.downloadsLabel}</p>
+              <div class="runner-downloads" role="group" aria-labelledby="runner-downloads-label">
+                {RUNNER.downloads.map((file) => <a class="button outline" href={file.href} rel="noopener">{file.label}</a>)}
+              </div>
+              <p class="runner-note">{RUNNER.downloadNote.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
+              <p class="runner-note"><a href={RUNNER.releasesUrl} rel="noopener">{RUNNER.releasesLabel}</a></p>
+            </details>
+          </li>
+          <li>
+            <h3>{RUNNER.signInTitle}</h3>
+            {RUNNER.signInCommands.map((command) => <Command text={command} />)}
+            <p class="runner-note">{RUNNER.needs}</p>
+          </li>
+          <li>
+            <h3>{RUNNER.agentTitle} <span class="runner-optional">{RUNNER.agentOptional}</span></h3>
+            <p class="runner-note">{RUNNER.agentNote}</p>
+            <Command label={RUNNER.agentPromptLabel} text={RUNNER.agentPrompt} wrap />
+          </li>
+        </ol>
       </section>
 
       <section id="pricing" aria-labelledby="pricing-heading">
@@ -173,7 +200,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS,
       <section id="open-source" aria-labelledby="open-source-heading">
         <h2 id="open-source-heading">{OPEN_SOURCE.title}</h2>
         <p class="section-note">{OPEN_SOURCE.note}</p>
-        <div class="facts">
+        <div class="facts facts--three">
           {
             OPEN_SOURCE.points.map((point) => (
               <div>
@@ -191,6 +218,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS,
 
       <section id="what-to-know" aria-labelledby="know-heading">
         <h2 id="know-heading">What to know</h2>
+        <p class="section-note">{FACTS_NOTE}</p>
         <div class="facts">
           {
             FACTS.map((fact) => (
@@ -245,5 +273,6 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, HERO_HINT, LEDE, LIFETIME_OFFERS,
       if (!island.hasAttribute("ssr")) reveal(island);
       else island.addEventListener("astro:hydrate", () => reveal(island), { once: true });
     });
+
   </script>
 </Base>
