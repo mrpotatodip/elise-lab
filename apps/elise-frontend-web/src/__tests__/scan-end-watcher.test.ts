@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SCAN_QUERY_ROOT } from "#/lib/query-roots";
 import { watchScanEnds } from "#/lib/scan-end-watcher";
 
 const VERDICT = ["scans", "verdict", "repo-a", "abc"] as const;
@@ -20,6 +21,11 @@ function watched() {
 }
 
 const verdictIsOld = (client: QueryClient) => client.getQueryState(VERDICT)?.isInvalidated === true;
+
+function countReports(client: QueryClient) {
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  return () => invalidate.mock.calls.filter(([filters]) => filters?.queryKey === SCAN_QUERY_ROOT).length;
+}
 
 describe("Scan ended", () => {
   it.each(["succeeded", "failed", "stopped"])("a running Scan that becomes %s reloads the reads", (ended) => {
@@ -72,6 +78,29 @@ describe("Scan ended", () => {
     client.setQueryData(DETAIL, scan("succeeded"));
     client.setQueryData(LIST, { scans: [scan("failed")] });
     expect(verdictIsOld(client)).toBe(false);
+  });
+
+  it("reports one ending once while another cached read still says running", () => {
+    const client = watched();
+    const reports = countReports(client);
+    client.setQueryData(LIST, { scans: [scan("running")] });
+    client.setQueryData(DETAIL, scan("running"));
+    client.setQueryData(DETAIL, scan("succeeded"));
+    expect(reports()).toBe(1);
+
+    client.setQueryData(DETAIL, scan("succeeded"));
+    client.setQueryData(LIST, { scans: [scan("running")] });
+    client.setQueryData(DETAIL, scan("succeeded"));
+    expect(reports()).toBe(1);
+  });
+
+  it("reports nothing for a Scan first seen already ended, even when an older read says running", () => {
+    const client = watched();
+    const reports = countReports(client);
+    client.setQueryData(DETAIL, scan("succeeded"));
+    client.setQueryData(LIST, { scans: [scan("running")] });
+    client.setQueryData(DETAIL, scan("succeeded"));
+    expect(reports()).toBe(0);
   });
 
   it("reports nothing while a Scan keeps running", () => {
