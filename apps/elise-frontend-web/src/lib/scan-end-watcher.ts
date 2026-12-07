@@ -19,7 +19,8 @@ const isPolledRead = (key: readonly unknown[]) =>
 const isActive = (status: string) => status === "queued" || status === "running";
 
 export function watchScanEnds(queryClient: QueryClient): () => void {
-  const lastSeen = new Map<string, string>();
+  const seenActive = new Set<string>();
+  const seenEnded = new Set<string>();
   const cache = queryClient.getQueryCache();
 
   const observe = (query: Query, report: boolean) => {
@@ -28,9 +29,13 @@ export function watchScanEnds(queryClient: QueryClient): () => void {
     if (!read.success) return;
 
     for (const scan of read.data) {
-      const before = lastSeen.get(scan.scanId);
-      lastSeen.set(scan.scanId, scan.status);
-      if (report && before !== undefined && isActive(before) && !isActive(scan.status)) {
+      if (seenEnded.has(scan.scanId)) continue;
+      if (isActive(scan.status)) {
+        seenActive.add(scan.scanId);
+        continue;
+      }
+      seenEnded.add(scan.scanId);
+      if (report && seenActive.has(scan.scanId)) {
         void reportEvent(queryClient, { type: "scan-changed", repoId: scan.repoId });
       }
     }
