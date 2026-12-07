@@ -15,6 +15,7 @@ import { fetchFiles } from "../api";
 import { FILE_LABELS } from "../constants";
 import { useSuspenseFiles } from "../hooks";
 import type { FileEntry, FilesSearch } from "../schemas";
+import { FileClearButton } from "./file-clear-button";
 import { FileDownloadButton } from "./file-download-button";
 import { FileFilters } from "./file-filters";
 import { FileListSkeleton } from "./file-list-skeleton";
@@ -167,9 +168,7 @@ function FileListView({ filters, onChange }: FileListViewProps) {
               </EmptyHeader>
               {filtered && (
                 <EmptyContent>
-                  <Button variant="outline" onClick={() => onChange({})}>
-                    Clear filters
-                  </Button>
+                  <FileClearButton variant="outline" onClick={() => onChange({})} />
                 </EmptyContent>
               )}
             </Empty>
