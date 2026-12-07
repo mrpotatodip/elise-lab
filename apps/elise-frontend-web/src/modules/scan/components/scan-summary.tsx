@@ -98,7 +98,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
                       ? "Comparing with the first Scan…"
                       : "Comparing with the last scan…"
                     : scan.fixCheckOf
-                      ? `${seenAgain} reported here are old problems or were seen before on that branch.`
+                      ? `Already known from that branch: ${seenAgain}.`
                       : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows what changed.`}
                 </p>
               </>
