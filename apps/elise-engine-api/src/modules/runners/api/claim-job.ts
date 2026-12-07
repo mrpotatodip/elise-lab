@@ -19,6 +19,7 @@ app.post("/claim", claimJobDoc, zValidator("json", RunnerClaimBodySchema), async
     claimSvc({
       mailbox: await runnerMailboxFor(c),
       sources: c.req.valid("json").sources,
+      scanId: c.req.valid("json").scanId,
       identify: () => deps.runnerIdentity(c, token),
       db: () => deps.runnerDb(c.env),
       previousMaps: r2TextStore(c.env.REPORTS),

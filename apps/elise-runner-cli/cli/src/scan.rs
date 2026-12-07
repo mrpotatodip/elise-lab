@@ -161,7 +161,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
             None => return usage(json, "bad_timeout", "`--timeout` takes a time such as 90, 30m or 2h"),
         },
     };
-    if args.timeout.is_some() && !args.wait {
+    if args.timeout.is_some() && !args.wait && !args.run {
         return usage(json, "timeout_needs_wait", "`--timeout` goes with `--wait`");
     }
     if let Some(text) = args.fail_on.as_deref() {
@@ -292,18 +292,17 @@ pub(crate) async fn started(
         return Exit::Ok;
     }
     let next = format!("elise scan show {}", queued.scan_id);
-    let finished = if args.run {
-        let exit = commands::run(store, true, 1, json).await;
-        if !matches!(exit, Exit::Ok | Exit::Error | Exit::StoppedFromElise) {
-            return exit;
-        }
-        follow(client, &queued.scan_id, AFTER_RUN_SECS, json).await
-    } else {
-        follow(client, &queued.scan_id, timeout, json).await
-    };
-    let done = match finished {
+    let ran_here = if args.run { commands::run_scan(store, &queued.scan_id, json).await } else { None };
+    if let Some(exit) = ran_here.filter(|exit| !matches!(exit, Exit::Ok | Exit::Error | Exit::StoppedFromElise)) {
+        return exit;
+    }
+    if args.run && ran_here.is_none() {
+        json::say(json, "Another process took this Scan, or it already ended. Following it.");
+    }
+    let wait_for = if ran_here.is_some() { AFTER_RUN_SECS } else { timeout };
+    let done = match follow(client, &queued.scan_id, wait_for, json).await {
         Ok(Followed::Over(done)) => done,
-        Ok(Followed::Open(status)) if args.run => {
+        Ok(Followed::Open(status)) if ran_here.is_some() => {
             shown["status"] = json!(status);
             let message = format!("The Runner stopped before the Scan finished. See it at {link}");
             return end(json, Exit::Error, shown, "scan_unfinished", &message, &next);

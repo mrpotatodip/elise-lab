@@ -171,13 +171,16 @@ pub async fn work_loop(store: &dyn TokenStore, tools: FindTools<'_>, settings_fi
 pub type FindTools<'a> = &'a (dyn Fn() -> Result<Tools, String> + Send + Sync);
 
 pub async fn claim(token: &str) -> Claimed {
+    ask_for_a_job(token, serde_json::json!({ "sources": JOB_SOURCES })).await
+}
+
+pub async fn claim_scan(token: &str, scan_id: &str) -> Claimed {
+    ask_for_a_job(token, serde_json::json!({ "sources": JOB_SOURCES, "scanId": scan_id })).await
+}
+
+async fn ask_for_a_job(token: &str, wanted: serde_json::Value) -> Claimed {
     remove_expired_now_and_then();
-    let answer = client()
-        .post(format!("{}/runners/claim", engine_url()))
-        .bearer_auth(token)
-        .json(&serde_json::json!({ "sources": JOB_SOURCES }))
-        .send()
-        .await;
+    let answer = client().post(format!("{}/runners/claim", engine_url())).bearer_auth(token).json(&wanted).send().await;
     let Ok(response) = answer else {
         return Claimed::Offline;
     };

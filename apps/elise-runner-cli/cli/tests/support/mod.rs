@@ -619,6 +619,16 @@ fn serve(mut stream: TcpStream, state: &Mutex<State>) {
     );
 }
 
+fn next_job(jobs: &mut VecDeque<String>, claim: &str) -> Option<String> {
+    let wanted = serde_json::from_str::<serde_json::Value>(claim).ok().and_then(|body| body["scanId"].as_str().map(str::to_string));
+    let Some(wanted) = wanted else {
+        return jobs.pop_front();
+    };
+    let at =
+        jobs.iter().position(|job| serde_json::from_str::<serde_json::Value>(job).is_ok_and(|job| job["scanId"] == wanted.as_str()))?;
+    jobs.remove(at)
+}
+
 fn hold_while_claims_are_held(state: &Mutex<State>) {
     until(|| {
         let mut state = state.lock().unwrap();
@@ -769,7 +779,7 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             let job_state = if state.cancelled.contains(&scan_id) { "cancelled" } else { "claimed" };
             (200, format!(r#"{{"data":{{"state":"{job_state}"}},"error":null}}"#))
         }
-        ("POST", "/runners/claim") if live => match state.jobs.pop_front() {
+        ("POST", "/runners/claim") if live => match next_job(&mut state.jobs, &request.body) {
             Some(job) => (200, format!(r#"{{"data":{job},"error":null}}"#)),
             None => (200, r#"{"data":null,"error":null}"#.to_string()),
         },
