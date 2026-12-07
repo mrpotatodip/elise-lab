@@ -15,6 +15,7 @@ mod git_token;
 mod hunt_packs;
 pub mod ledger;
 mod live;
+pub mod local_work;
 pub mod login;
 pub mod pairing;
 pub mod providers;

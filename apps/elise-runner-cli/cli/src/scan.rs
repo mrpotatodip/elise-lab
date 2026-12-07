@@ -2,6 +2,7 @@ use crate::access::{self, Resolved};
 use crate::archives;
 use crate::commands::{self, confirm, dollars, fail};
 use crate::json;
+use crate::local_work;
 use crate::repos;
 use crate::scan_args::ScanArgs;
 use crate::store::Store;
@@ -9,6 +10,7 @@ use crate::Exit;
 use elise_runner_core::cli_results;
 use elise_runner_core::engine::dashboard_url;
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
+use elise_runner_core::repo_name::{self, RepoName};
 use elise_runner_core::scan_start::{self, Choice, Progress, RunnerRow};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -255,6 +257,12 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     if let Some(exit) = archives::zip_flags_problem(args) {
         return exit;
     }
+    let text = args.repo.as_deref().unwrap_or(".");
+    let named = repo_name::parse(text);
+    if args.require_pushed && (args.zip.is_some() || named.as_ref().is_ok_and(|name| *name != RepoName::Current)) {
+        let message = "`--require-pushed` checks this checkout, so use it with `.` or no repo, and without `--zip`.";
+        return usage(json, "require_pushed_needs_checkout", message);
+    }
     if !args.yes && !interactive {
         let message = "`scan` asks before it starts a Scan, and no question can be asked here. Add `--yes` to start it.";
         return fail(json, Exit::Usage, "needs_yes", message, "elise scan --yes");
@@ -273,7 +281,6 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     if args.zip.is_some() {
         return archives::scan_zip(store, &client, args, &choices, timeout, fix_check.as_deref()).await;
     }
-    let text = args.repo.as_deref().unwrap_or(".");
     let (known, added, local_branch) = match access::resolve_repo(&client, text, json).await {
         Ok(Resolved::Known(target)) => (Some(target.repo), None, target.branch),
         Ok(Resolved::New { name, branch }) => match scan_start::new_repo(&name) {
@@ -291,6 +298,11 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         return usage(json, "upload_repo", &format!("`{shown_repo}` is an uploaded app. Scan it with `elise scan --zip FILE --app NAME`."));
     }
     let branch = args.branch.clone().or(local_branch);
+    if named == Ok(RepoName::Current) {
+        if let Err(exit) = local_work::check(branch.as_deref(), args.require_pushed, json) {
+            return exit;
+        }
+    }
     let runner = match choose_runner(store, &client, args).await {
         Ok(runner) => runner,
         Err(exit) => return exit,
