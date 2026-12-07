@@ -4,7 +4,7 @@ import { scanFindings, scanFindingTriage, scanRepoBranches, scanRepos, scans } f
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { isCommitId, normalizeBranchName } from "#/modules/branches/utils";
-import { repoIdentityOf, sameRepoIdentity } from "#/modules/scan-ledger";
+import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 import {
   DECIDED_PROBLEMS_LIMIT,
@@ -42,7 +42,7 @@ export const openProblemsEffect = (
 export const decidedBranchIdEffect = (
   db: AppDbType,
   tenantId: string,
-  repoUrl: string,
+  repoName: string,
   ref: string | undefined,
 ): Effect.Effect<string | null, DbError> =>
   Effect.tryPromise({
@@ -51,7 +51,7 @@ export const decidedBranchIdEffect = (
       const [repo] = await db
         .select({ id: scanRepos.id, defaultBranch: scanRepos.defaultBranch })
         .from(scanRepos)
-        .where(sameRepoIdentity(tenantId, repoIdentityOf(repoUrl)));
+        .where(sameRepoNamed(tenantId, repoName));
       if (repo === undefined) return null;
       const branches = await db
         .select({ id: scanRepoBranches.id, name: scanRepoBranches.name })
