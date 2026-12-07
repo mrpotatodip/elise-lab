@@ -3,10 +3,14 @@ use crate::table::{flags, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use crate::Exit;
 use std::path::PathBuf;
 
-const DESCRIPTION: &str = "Use the Elise CLI (`elise`) to pair a computer as a Runner, run security Scans on it and check its setup. Use when asked to run, resume or check an Elise Scan or Runner from a terminal, or to script it in CI.";
+const JOB: &str = include_str!("job.md");
 
-pub fn text() -> String {
-    let mut text = format!("---\nname: elise\ndescription: {DESCRIPTION}\n---\n\n# The Elise CLI\n\n");
+fn job() -> String {
+    JOB.replace("\r\n", "\n")
+}
+
+fn command_list() -> String {
+    let mut text = "# The Elise CLI\n\n".to_string();
     text.push_str(
         "`elise` is the command-line program of EliseLAB. It acts as a Runner: it claims Scans from Elise and runs them on this computer with the person's own Claude. This file is generated from the program's own command table. Run `elise commands <name> --json` for one command as a JSON object (`elise commands --json` for all of them), and `elise <command> --help` for a full page.\n\n",
     );
@@ -66,6 +70,7 @@ Never print a token. Run `elise skill install` to refresh the full skill file."
 }
 
 const SKILL_FILE: &str = "SKILL.md";
+const COMMANDS_FILE: &str = "commands.md";
 
 fn configured_dir() -> Option<PathBuf> {
     let claude = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|dir| !dir.is_empty()).map(PathBuf::from);
@@ -73,7 +78,7 @@ fn configured_dir() -> Option<PathBuf> {
 }
 
 fn files() -> Vec<(&'static str, String)> {
-    vec![(SKILL_FILE, text())]
+    vec![(SKILL_FILE, job()), (COMMANDS_FILE, command_list())]
 }
 
 pub enum Installed {
@@ -119,7 +124,9 @@ pub fn install(dir: Option<&str>, json: bool) -> Exit {
         let fields = serde_json::json!({ "path": file.display().to_string(), "snippet": snippet });
         return json::emit(Exit::Ok, fields, None);
     }
-    println!("Wrote {}", file.display());
+    for (name, _) in files() {
+        println!("Wrote {}", dir.join(name).display());
+    }
     println!("\nFor AGENTS.md or CLAUDE.md, add:\n\n{snippet}");
     Exit::Ok
 }
