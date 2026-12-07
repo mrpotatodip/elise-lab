@@ -42,7 +42,7 @@ export const openProblemsEffect = (
 export const decidedBranchIdEffect = (
   db: AppDbType,
   tenantId: string,
-  repoUrl: string,
+  repoName: string,
   ref: string | undefined,
 ): Effect.Effect<string | null, DbError> =>
   Effect.tryPromise({
@@ -51,7 +51,7 @@ export const decidedBranchIdEffect = (
       const [repo] = await db
         .select({ id: scanRepos.id, defaultBranch: scanRepos.defaultBranch })
         .from(scanRepos)
-        .where(sameRepoNamed(tenantId, repoUrl));
+        .where(sameRepoNamed(tenantId, repoName));
       if (repo === undefined) return null;
       const branches = await db
         .select({ id: scanRepoBranches.id, name: scanRepoBranches.name })
