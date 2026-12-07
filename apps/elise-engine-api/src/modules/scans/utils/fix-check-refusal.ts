@@ -1,5 +1,5 @@
+import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import type { FixCheckSource } from "#/modules/scan-ledger";
-import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 
 const refused = (why: string) => `fix_check_of: ${why}`;
 

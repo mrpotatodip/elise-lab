@@ -131,7 +131,7 @@ const claimNextJob = (
       ...(yield* scanHandoverFilesSvc(
         db,
         row.tenantId,
-        { scanId: row.scanId, repoUrl: row.repoUrl, ref: row.ref ?? undefined },
+        { scanId: row.scanId, repoUrl: row.repoUrl, ref: row.ref ?? undefined, folders: options.value.scopePaths },
         masterKey,
       )),
       ...(previousMaps === undefined

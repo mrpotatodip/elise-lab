@@ -170,6 +170,26 @@ fn an_unknown_topic_exits_2() {
     assert!(output.stderr.contains("no help for `nonsense`"), "{}", output.stderr);
 }
 
+#[test]
+fn the_scan_help_names_the_models_and_efforts_the_engine_takes() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/scan-settings/settings.json");
+    let shared: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let runner = offline_runner();
+    let table = table(&runner);
+    let scan = table["commands"].as_array().unwrap().iter().find(|command| command["name"] == "scan").unwrap();
+    let about = |flag: &str| scan["flags"].as_array().unwrap().iter().find(|known| known["name"] == flag).unwrap()["about"].clone();
+    let either = |mut names: Vec<String>| {
+        let last = names.pop().unwrap();
+        format!("{} or {last}.", names.join(", "))
+    };
+
+    let models = texts(&shared, "models").iter().map(|id| format!("{id} ({})", id.split('-').nth(1).unwrap())).collect();
+    let efforts = texts(&shared, "efforts").iter().map(|effort| effort.to_string()).collect();
+
+    assert_eq!(about("--model"), format!("The model that reads the code: {}", either(models)));
+    assert_eq!(about("--effort"), format!("How hard the model thinks: {}", either(efforts)));
+}
+
 const PINNED_EXIT_CODES: [(i64, &str, &str); 11] = [
     (0, "ok", "success; status: connected"),
     (1, "error", "an error"),

@@ -68,6 +68,7 @@ fn the_job_file_names_only_commands_and_flags_the_cli_has() {
     for span in body.split('`').skip(1).step_by(2) {
         let words: Vec<&str> = span.split_whitespace().collect();
         let (name, rest) = match words.as_slice() {
+            ["elise", "<command>", ..] => continue,
             ["elise", first, second, rest @ ..] if command(&format!("{first}-{second}")).is_some() => (format!("{first}-{second}"), rest),
             ["elise", first, rest @ ..] => (first.to_string(), rest),
             [flag, ..] if flag.starts_with("--") => ("scan".to_string(), words.as_slice()),
@@ -183,7 +184,25 @@ fn install_prints_a_snippet_for_agents_md_and_names_the_file_written() {
     let output = install(&runner, &dir);
     assert!(output.stdout.contains("AGENTS.md"), "{}", output.stdout);
     assert!(output.stdout.contains("elise commands --json"), "{}", output.stdout);
-    assert!(output.stdout.contains("SKILL.md"), "{}", output.stdout);
+    let (_, snippet) = output.stdout.split_once("add:\n").expect("the snippet follows");
+    let job = dir.join("SKILL.md").display().to_string();
+    assert!(snippet.contains(&job), "the snippet does not point to the job file: {snippet}");
+    assert!(snippet.contains("`--yes` only after"), "{snippet}");
+}
+
+#[test]
+fn the_help_form_the_job_file_names_works_for_a_command_of_two_words() {
+    let runner = runner();
+    let dir = target(&runner);
+    install(&runner, &dir);
+    let job = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+    let form = job.split('`').skip(1).step_by(2).find(|span| span.contains("<command>")).expect("a help form");
+
+    let words: Vec<&str> = form.replace("<command>", "repos add").leak().split_whitespace().skip(1).collect();
+    let output = runner.run(&words, "");
+
+    assert_eq!(output.code, 0, "{form}: {}", output.stderr);
+    assert!(output.stdout.contains("elise repos add <url>"), "{form}: {}", output.stdout);
 }
 
 #[test]

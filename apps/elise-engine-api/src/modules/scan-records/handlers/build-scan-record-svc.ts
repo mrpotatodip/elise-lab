@@ -9,9 +9,9 @@ import {
   SCAN_RECORDS_FINDINGS_FILE,
   SCAN_RECORDS_LEDGER_FILE,
   SCAN_RECORDS_METADATA_FILE,
-  SCAN_RECORDS_PROFILE_SKILL,
   SCAN_RECORDS_REPORT_FILE,
 } from "#/modules/scan-records/constants";
+import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import {
   FullFindingsSchema,
   OpenProblemChecksSchema,

@@ -4,7 +4,7 @@ import type { DiffEntry, ScanDiff, ScanFixCheck } from "@repo/contracts/elise";
 import { scanFindings, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
+import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import type { Unsealer } from "#/modules/sealed-data";
 
 export const entryOf = (row: {
@@ -76,24 +76,53 @@ export const fixCheckDiffEffect = (
     });
     const problems = scan.fixCheckProblems ?? [];
     const current = yield* diffRowsEffect(db, and(eq(scans.tenantId, tenantId), eq(scans.id, scan.id)), unsealer);
-    const fingerprints = [...problems, ...current].map((row) => row.fingerprint);
     const branchId = first?.branchId ?? null;
-    const known =
-      branchId === null || fingerprints.length === 0
+    const onTheBranch =
+      branchId === null
+        ? undefined
+        : and(
+            eq(scans.tenantId, tenantId),
+            eq(scans.branchId, branchId),
+            eq(scans.status, "succeeded"),
+            eq(scans.skill, SCAN_RECORDS_PROFILE_SKILL),
+          );
+    const listed =
+      onTheBranch === undefined || problems.length === 0
         ? []
         : yield* diffRowsEffect(
             db,
             and(
-              eq(scans.tenantId, tenantId),
-              eq(scans.branchId, branchId),
-              eq(scans.status, "succeeded"),
-              eq(scans.skill, SCAN_RECORDS_PROFILE_SKILL),
-              lt(scans.createdAt, scan.createdAt),
-              inArray(scanFindings.fingerprint, fingerprints),
+              onTheBranch,
+              inArray(
+                scanFindings.fingerprint,
+                problems.map((row) => row.fingerprint),
+              ),
             ),
             unsealer,
           );
-    const onBranch = new Map(known.map((row) => [row.fingerprint, row]));
+    const seenEarlier =
+      onTheBranch === undefined || current.length === 0
+        ? []
+        : yield* Effect.tryPromise({
+            try: () =>
+              db
+                .selectDistinct({ fingerprint: scanFindings.fingerprint })
+                .from(scanFindings)
+                .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+                .where(
+                  and(
+                    onTheBranch,
+                    lt(scans.createdAt, scan.createdAt),
+                    inArray(
+                      scanFindings.fingerprint,
+                      current.map((row) => row.fingerprint),
+                    ),
+                  ),
+                ),
+            catch: toDbError,
+          });
+    const onBranch = new Map(listed.map((row) => [row.fingerprint, row]));
+    const old = new Set([...problems, ...seenEarlier].map((row) => row.fingerprint));
     const here = new Map(current.map((row) => [row.fingerprint, row]));
     const answers = new Map((scan.openProblemChecks ?? []).map((check) => [check.fingerprint, check.answer]));
 
@@ -114,8 +143,8 @@ export const fixCheckDiffEffect = (
     return {
       scanId: scan.id,
       previousScanId: scan.fixCheckOf,
-      new: current.filter((row) => !onBranch.has(row.fingerprint)).map(entryOf),
-      stillOpen: current.filter((row) => onBranch.has(row.fingerprint)).map(entryOf),
+      new: current.filter((row) => !old.has(row.fingerprint)).map(entryOf),
+      stillOpen: current.filter((row) => old.has(row.fingerprint)).map(entryOf),
       regressed: [],
       fixed: [],
       notRechecked: fixCheck.notRechecked,

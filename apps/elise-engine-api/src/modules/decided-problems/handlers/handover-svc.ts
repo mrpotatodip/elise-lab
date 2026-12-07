@@ -11,7 +11,7 @@ import {
   saveFixCheckProblemsEffect,
 } from "#/modules/decided-problems/queries";
 import { unsealerEffect } from "#/modules/sealed-data";
-import { decidedProblemsHandover, openProblemsHandover } from "#/modules/decided-problems/utils";
+import { decidedProblemsHandover, isInFolders, openProblemsHandover } from "#/modules/decided-problems/utils";
 
 export const handoverFilesSvc = (
   db: AppDbType,
@@ -32,7 +32,7 @@ export const handoverFilesSvc = (
 export const scanHandoverFilesSvc = (
   db: AppDbType,
   tenantId: string,
-  scan: { scanId: string; repoUrl: string; ref: string | undefined },
+  scan: { scanId: string; repoUrl: string; ref: string | undefined; folders: readonly string[] | undefined },
   masterKey?: string,
 ): Effect.Effect<HandoverFile[], DbError> =>
   Effect.gen(function* () {
@@ -43,11 +43,13 @@ export const scanHandoverFilesSvc = (
     const unsealer = yield* unsealerEffect(db, masterKey, tenantId);
     const decided = yield* decidedProblemsEffect(db, tenantId, branchId, undefined, unsealer);
     const open = yield* openProblemsEffect(db, tenantId, branchId, Number.POSITIVE_INFINITY, unsealer);
+    const handed = open.filter(({ file }) => isInFolders(file, scan.folders)).slice(0, OPEN_PROBLEMS_LIMIT);
+    const given = new Set(handed.map(({ fingerprint }) => fingerprint));
     yield* saveFixCheckProblemsEffect(
       db,
       tenantId,
       scan.scanId,
-      open.map(({ fingerprint }, index) => ({ fingerprint, given: index < OPEN_PROBLEMS_LIMIT })),
+      open.map(({ fingerprint }) => ({ fingerprint, given: given.has(fingerprint) })),
     );
-    return [...decidedProblemsHandover(decided), ...openProblemsHandover(open.slice(0, OPEN_PROBLEMS_LIMIT))];
+    return [...decidedProblemsHandover(decided), ...openProblemsHandover(handed)];
   });

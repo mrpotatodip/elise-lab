@@ -133,14 +133,21 @@ const branchScan = async (letters: [string, "critical" | "high" | "low"][]) => {
 const startFixCheck = (firstScanId: string, over: Partial<StartBody> = {}) =>
   send("/scans", { repo: REPO, ref: "elise-fix/one", runner_id: runnerId, fix_check_of: firstScanId, ...over });
 
-const claim = async (scanId: string) => {
+const claim = async (scanId: string, scopePaths?: string[]) => {
   const [row] = await test.raw.select().from(scans).where(eq(scans.id, scanId));
   const params: ScanParams = {
     scanId,
     accountId: acme,
     repo: REPO,
     ref: row.ref ?? undefined,
-    options: { skill: "full", model: "claude-sonnet-5-5", effort: "high", profile: "quick", maxBudgetUsd: 2 },
+    options: {
+      skill: "full",
+      model: "claude-sonnet-5-5",
+      effort: "high",
+      profile: "quick",
+      maxBudgetUsd: 2,
+      scopePaths,
+    },
     keySource: "account",
     runnerId,
     createdAt: row.createdAt.toISOString(),
@@ -292,6 +299,69 @@ describe("a fix check", () => {
       notFound: fixCheck.notFound,
       listed: fixCheck.notRechecked.length,
     }).toEqual({ given: 50, notFound: [], listed: 51 });
+  });
+
+  it("lists a problem that a Branch Scan queued after it found before the Runner took the job", async () => {
+    const first = await branchScan([["a", "high"]]);
+    const scanId = await queuedBy(await startFixCheck(first));
+    const later = await branchScan([
+      ["b", "high"],
+      ["c", "high"],
+    ]);
+    await test.raw
+      .update(scans)
+      .set({ createdAt: new Date(Date.now() + 60_000) })
+      .where(eq(scans.id, later));
+    const { params } = await claim(scanId);
+
+    await finish(
+      params,
+      ["b"],
+      [
+        ["a", "gone"],
+        ["c", "gone"],
+      ],
+    );
+
+    const { new: added, fixCheck } = await diffOf(scanId);
+    expect({ added, fixCheck }).toEqual({
+      added: [],
+      fixCheck: {
+        firstScanId: first,
+        foundAgain: ["problem b"],
+        notFound: ["problem a", "problem c"],
+        notRechecked: [],
+      },
+    });
+  });
+
+  it("is not given a problem outside its folders, so that one is never not found", async () => {
+    const letters = ["a", "b", "c", "d"];
+    const first = await branchScan(letters.map((letter) => [letter, "high"]));
+    for (const [letter, file] of [
+      ["b", "web/b.ts"],
+      ["c", "src-old/c.ts"],
+      ["d", null],
+    ] as const)
+      await test.raw
+        .update(scanFindings)
+        .set({ file })
+        .where(eq(scanFindings.fingerprint, fp(letter)));
+    const scanId = await queuedBy(await startFixCheck(first));
+    const { params, job } = await claim(scanId, ["src"]);
+
+    await finish(
+      params,
+      [],
+      letters.map((letter) => [letter, "gone"]),
+    );
+
+    const { fixCheck } = await diffOf(scanId);
+    expect({ given: handedOver(job), notFound: fixCheck.notFound, notRechecked: fixCheck.notRechecked }).toEqual({
+      given: ["problem a"],
+      notFound: ["problem a"],
+      notRechecked: ["problem b", "problem c", "problem d"],
+    });
   });
 
   it("refuses to name a fix check, and says which Scan to name", async () => {

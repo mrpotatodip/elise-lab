@@ -29,7 +29,8 @@ import {
   summaryOf,
 } from "#/modules/scan-ledger/utils";
 import { requireRepoPlace, restoreRemovedRepo } from "./repo-place-queries";
-import { fixCheckSourceEffect, resumeSourceEffect } from "./resume-queries";
+import { fixCheckSourceEffect } from "./fix-check-queries";
+import { resumeSourceEffect } from "./resume-queries";
 import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
 type ScanRow = typeof scans.$inferSelect;
