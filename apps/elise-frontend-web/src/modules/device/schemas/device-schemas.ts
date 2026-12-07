@@ -31,13 +31,14 @@ export const DeviceFormSchema = z.object({
     .max(RUNNER_NAME_MAX, `Use ${RUNNER_NAME_MAX} characters or fewer.`),
   runScans: z.boolean(),
   cli: z.enum(["none", "read", "start", "admin"]),
+  mayRecordDecisions: z.boolean(),
 });
 
 export type DeviceCli = "none" | "read" | "start" | "admin";
 
 export type DeviceAccount = { id: string; name: string; runScans: boolean; maxCli: DeviceCli };
 
-export type DeviceChoices = { runScans: boolean; cli: DeviceCli };
+export type DeviceChoices = { runScans: boolean; cli: DeviceCli; mayRecordDecisions: boolean };
 
 export type DevicePlans = { sessionAccountId: string | null; planAdminOf: string[] };
 

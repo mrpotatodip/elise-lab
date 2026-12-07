@@ -343,10 +343,20 @@ fn describe_access(store: &Store, access: &AccessStatus) -> (String, serde_json:
             format!("CLI access: none in {place}. `elise login` can add it."),
             serde_json::json!({ "held": false, "state": "none", "scope": null, "place": null }),
         ),
-        AccessStatus::Valid { scope } => (
-            format!("CLI access{}: held, in {place}", scope_text(scope)),
-            serde_json::json!({ "held": true, "state": "valid", "scope": scope, "place": store.access.place_name() }),
-        ),
+        AccessStatus::Valid { scope, may_record_decisions } => {
+            let decisions = match may_record_decisions {
+                Some(true) => ". It may record decisions.",
+                Some(false) => ". It may not record decisions.",
+                None => "",
+            };
+            (
+                format!("CLI access{}: held, in {place}{decisions}", scope_text(scope)),
+                serde_json::json!({
+                    "held": true, "state": "valid", "scope": scope, "place": store.access.place_name(),
+                    "mayRecordDecisions": may_record_decisions,
+                }),
+            )
+        }
         AccessStatus::Offline { scope } => (
             format!("CLI access{}: held, in {place}, but Elise could not be reached to check it", scope_text(scope)),
             serde_json::json!({ "held": true, "state": "offline", "scope": scope, "place": store.access.place_name() }),

@@ -42,7 +42,7 @@ impl std::fmt::Debug for Grant {
 #[derive(Debug, PartialEq)]
 pub enum AccessStatus {
     None,
-    Valid { scope: Option<String> },
+    Valid { scope: Option<String>, may_record_decisions: Option<bool> },
     Revoked,
     Offline { scope: Option<String> },
 }
@@ -84,7 +84,11 @@ pub async fn status(store: &dyn TokenStore, read_only: bool) -> AccessStatus {
         return AccessStatus::Offline { scope: held.scope };
     };
     match response.status() {
-        StatusCode::OK => AccessStatus::Valid { scope: held.scope },
+        StatusCode::OK => {
+            let me = response.json::<serde_json::Value>().await.unwrap_or_default();
+            let may_record_decisions = me.pointer("/data/cliAccess/mayRecordDecisions").and_then(serde_json::Value::as_bool);
+            AccessStatus::Valid { scope: held.scope, may_record_decisions }
+        }
         StatusCode::UNAUTHORIZED => {
             if !read_only {
                 store.forget();

@@ -57,13 +57,34 @@ describe("what the page sends", () => {
     { runScans: true, cli: "read" as const, cliScope: "read" },
     { runScans: false, cli: "start" as const, cliScope: "start" },
   ])("runScans $runScans and CLI $cli sends cliScope $cliScope", ({ runScans, cli, cliScope }) => {
-    const body = approvalBody({ userCode: "K7QM-4TXD", name: "Build box", runScans, cli });
+    const body = approvalBody({ userCode: "K7QM-4TXD", name: "Build box", runScans, cli, mayRecordDecisions: false });
     expect(ApproveRunnerLoginBodySchema.parse(body)).toEqual({
       userCode: "K7QM-4TXD",
       name: "Build box",
       runScans,
       cliScope,
+      mayRecordDecisions: false,
     });
+  });
+
+  it("sends the choice to record decisions when the person made it", () => {
+    const choices = { runScans: false, cli: "start" as const, mayRecordDecisions: true };
+
+    const body = approvalBody({ userCode: "K7QM-4TXD", name: "Build box", ...choices });
+
+    expect(ApproveRunnerLoginBodySchema.parse(body).mayRecordDecisions).toBe(true);
+  });
+
+  it.each([
+    { maxCli: "admin" as const, cli: "admin" as const, kept: true },
+    { maxCli: "start" as const, cli: "start" as const, kept: true },
+    { maxCli: "start" as const, cli: "read" as const, kept: false },
+    { maxCli: "start" as const, cli: "none" as const, kept: false },
+    { maxCli: "read" as const, cli: "start" as const, kept: false },
+  ])("keeps the decisions choice for CLI $cli up to $maxCli: $kept", ({ maxCli, cli, kept }) => {
+    const sent = clampChoices({ runScans: true, maxCli }, { runScans: true, cli, mayRecordDecisions: true });
+
+    expect(sent.mayRecordDecisions).toBe(kept);
   });
 
   it.each([
@@ -98,7 +119,10 @@ describe("what the page sends", () => {
       sent: { runScans: true, cli: "admin" },
     },
   ])("clamps $asked to what the Account allows", ({ limits, asked, sent }) => {
-    expect(clampChoices(limits, asked)).toEqual(sent);
+    expect(clampChoices(limits, { ...asked, mayRecordDecisions: false })).toEqual({
+      ...sent,
+      mayRecordDecisions: false,
+    });
   });
 });
 

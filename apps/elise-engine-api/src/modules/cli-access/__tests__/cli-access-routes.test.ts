@@ -58,7 +58,9 @@ const call = async (path: string, init: Call = {}) => {
   return { status: res.status, body: Envelope.parse(await res.json()) };
 };
 
-const login = async (choices: { runScans?: boolean; cliScope: CliAccessGrantableScope | null }) => {
+type Choices = { runScans?: boolean; cliScope: CliAccessGrantableScope | null; mayRecordDecisions?: boolean };
+
+const login = async (choices: Choices) => {
   const started = await Effect.runPromise(
     startRunnerLoginSvc(
       test.http,
@@ -79,8 +81,8 @@ const login = async (choices: { runScans?: boolean; cliScope: CliAccessGrantable
   return { approval, collected: ApprovedRunnerLoginCheckSchema.safeParse(checked) };
 };
 
-const tokenFor = async (cliScope: CliAccessGrantableScope) => {
-  const { collected } = await login({ runScans: false, cliScope });
+const tokenFor = async (cliScope: CliAccessGrantableScope, mayRecordDecisions?: boolean) => {
+  const { collected } = await login({ runScans: false, cliScope, mayRecordDecisions });
   return collected.data?.cliAccess?.token ?? "";
 };
 
@@ -126,13 +128,22 @@ describe("CLI access on the routes a CLI may use", () => {
   });
 
   it.each([
-    ["PUT", "/findings/triage"],
-    ["POST", "/findings/signals/weak-reason"],
-  ])("reaches %s %s with a start token and refuses a read token", async (method, path) => {
-    const start = await call(path, { token: await tokenFor("start"), method, body: {} });
-    const read = await call(path, { token: await tokenFor("read"), method, body: {} });
+    ["PUT", "/findings/triage", "start"],
+    ["POST", "/findings/signals/weak-reason", "start"],
+    ["POST", `/findings/signals/${MISSING_SCAN}/dismiss`, "start"],
+    ["PUT", "/findings/triage", "admin"],
+  ] as const)("reaches %s %s with a %s token only when it may record decisions", async (method, path, scope) => {
+    const without = await call(path, { token: await tokenFor(scope), method, body: {} });
+    const allowed = await call(path, { token: await tokenFor(scope, true), method, body: {} });
+    const read = await call(path, { token: await tokenFor("read", true), method, body: {} });
 
-    expect(start.status).toBe(400);
+    expect(without.status).toBe(403);
+    expect(without.body.error).toEqual({
+      code: "CLI_NO_DECISIONS",
+      message: "This CLI access may not record decisions. Record it in the dashboard.",
+    });
+    expect(allowed.status).not.toBe(403);
+    expect(allowed.status).not.toBe(401);
     expect(read.status).toBe(403);
   });
 
@@ -142,7 +153,6 @@ describe("CLI access on the routes a CLI may use", () => {
     ["PATCH", `/findings/comments/${MISSING_SCAN}`],
     ["DELETE", `/findings/comments/${MISSING_SCAN}`],
     ["GET", "/findings/signals?repo=x"],
-    ["POST", `/findings/signals/${MISSING_SCAN}/dismiss`],
   ])("reaches %s %s with a start token and refuses a read token", async (method, path) => {
     const start = await call(path, { token: await tokenFor("start"), method, body: {} });
     const read = await call(path, { token: await tokenFor("read"), method, body: {} });

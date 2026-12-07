@@ -253,12 +253,16 @@ export const StartedRunnerLoginSchema = z.object({
 // Runner Power for runScans, and for a scope the Dashboard Power
 // (the Summary Power is enough for read, so a Watcher gets read at
 // most). The name labels the Runner and the CLI access alike.
+// mayRecordDecisions: let that CLI access record decisions on
+// Findings and dismiss a Signal. Off unless chosen, and it means
+// nothing with scope read or no CLI access.
 // -----
 export const ApproveRunnerLoginBodySchema = z.object({
   userCode: z.string().trim().min(1).max(RUNNER_LOGIN_USER_CODE_MAX),
   name: z.string().trim().min(1).max(RUNNER_NAME_MAX),
   runScans: z.boolean().default(true),
   cliScope: CliAccessGrantableScopeSchema.nullable().default(null),
+  mayRecordDecisions: z.boolean().default(false),
 });
 
 // -----

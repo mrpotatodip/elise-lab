@@ -14,6 +14,9 @@ export const DEVICE_COPY = {
   cliRead: "Read only",
   cliStart: "Read and start",
   cliAdmin: "Manage: start Scans, and change repos, Projects, budget and the Anthropic key",
+  decisionsLabel: "Let it record decisions",
+  decisionsHint:
+    "It can mark a Finding fixed, a false positive or an accepted risk, and dismiss a Signal, in your name. Leave this off if a coding agent works on this computer.",
   noChoice: "Choose at least one: run Scans on this computer, or give the Elise CLI access.",
   roleLimit: "Your role in this account does not allow this.",
   hint: "Check that this code matches the one in your terminal.",
