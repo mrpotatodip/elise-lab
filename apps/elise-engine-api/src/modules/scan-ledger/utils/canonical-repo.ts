@@ -1,6 +1,11 @@
 import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { scanRepos } from "@repo/db-elise/schema";
-import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf, type SourceProviderId } from "#/providers/registry";
+import {
+  DEFAULT_SOURCE_PROVIDER_ID,
+  SOURCE_PROVIDER_IDS,
+  sourceProviderOf,
+  type SourceProviderId,
+} from "#/providers/registry";
 
 const provider = sourceProviderOf(DEFAULT_SOURCE_PROVIDER_ID);
 
@@ -25,3 +30,9 @@ export const sameRepoIdentity = (accountId: string, identity: RepoIdentity): SQL
     identity.host === null ? isNull(scanRepos.host) : eq(scanRepos.host, identity.host),
     eq(scanRepos.canonical, identity.canonical),
   );
+
+const providerIdOfName = (name: string): SourceProviderId | undefined =>
+  SOURCE_PROVIDER_IDS.find((id) => sourceProviderOf(id).addressPattern.test(name));
+
+export const sameRepoNamed = (accountId: string, name: string): SQL | undefined =>
+  sameRepoIdentity(accountId, repoIdentityOf(name, providerIdOfName(name)));

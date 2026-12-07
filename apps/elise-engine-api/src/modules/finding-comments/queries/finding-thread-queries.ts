@@ -11,7 +11,7 @@ import { accessAuditLog } from "@repo/db-elise";
 import { partyPersons, scanFindingComments, scanFindingTriage, scanRepos } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-import { repoIdentityOf, sameRepoIdentity } from "#/modules/scan-ledger";
+import { sameRepoNamed } from "#/modules/scan-ledger";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 import { findingCommentView } from "./finding-comment-view";
 import { DECISION_ACTIONS, findingDecisionView } from "./finding-decision-view";
@@ -34,10 +34,7 @@ export const findingThreadEffect = (
 ): Effect.Effect<FindingThreadEvent[], DbError> =>
   Effect.tryPromise({
     try: async () => {
-      const repoIds = db
-        .select({ id: scanRepos.id })
-        .from(scanRepos)
-        .where(sameRepoIdentity(tenantId, repoIdentityOf(query.repo)));
+      const repoIds = db.select({ id: scanRepos.id }).from(scanRepos).where(sameRepoNamed(tenantId, query.repo));
       const commentRows = await db
         .select({ comment: scanFindingComments, person: partyPersons })
         .from(scanFindingComments)
