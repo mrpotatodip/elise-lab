@@ -46,6 +46,10 @@ _Avoid_: Database, S3
 The Claude Code program that runs inside the container and reads the repo.
 _Avoid_: Bot, AI
 
+**Coding agent**:
+An AI program a person works in on their own code, which drives the Elise CLI for them: it starts a Scan, reports the Findings, and may fix the code. It does not decide about risk; the person does.
+_Avoid_: Agent (that is the one inside a Scan), bot, assistant
+
 **Skill**:
 A folder of written instructions the agent follows. We have one, `full`. Every new Scan runs it, a Runner Scan included, whatever the request sent; the Profile sets how much it covers, not the Skill. `lite` was the first Skill and is gone from the code (#141, #178); it stays only as a value, with its display name, in old rows. Nothing starts, records or writes the History for a Scan of it.
 _Avoid_: Prompt, plugin
@@ -113,7 +117,7 @@ The command-line program `elise` (`apps/elise-runner-cli`), for people and for a
 _Avoid_: elise-runner (the old command name), headless Runner for the whole program (that is only its `run` mode)
 
 **CLI access**:
-What a person lets one Elise CLI do for them in one Account: a scope of `read` (list and read), `start` (read, plus start, stop and resume a Scan, add repos and Branches, upload and delete Archives) or `admin` (reserved for later: an approval cannot give it). It is its own credential, an `elc_` token the approval on the dashboard's `/device` page hands the CLI once, stored hashed and tied to one person and one Account. It works only on the repos, projects, Scans, findings, files, usage and current-user routes, acts as that person so their Role limits it (a Watcher gets `read` at most), and an admin can revoke it from the Runners area, where it is listed with who approved it and when. It is not behind the two-factor gate, because it is created from an approval by a signed-in member. ADR 0019 holds the reason, as an exception to ADR 0007.
+What a person lets one Elise CLI do for them in one Account: a scope of `read` (list and read), `start` (read, plus start, stop and resume a Scan, add repos and Branches, upload and delete Archives) or `admin` (`start`, plus managing repos, Projects, the budget, the Anthropic key and the Signals settings; given only to a person whose Role holds all those Powers, and never preselected). It is its own credential, an `elc_` token the approval on the dashboard's `/device` page hands the CLI once, stored hashed and tied to one person and one Account. It works only on the repos, projects, Scans, findings, files, usage and current-user routes, acts as that person so their Role limits it (a Watcher gets `read` at most), and an admin can revoke it from the Runners area, where it is listed with who approved it and when. It is not behind the two-factor gate, because it is created from an approval by a signed-in member. ADR 0019 holds the reason, as an exception to ADR 0007.
 _Avoid_: token (that is the Runner token), API key, session (a CLI never holds a person's session)
 
 **Runner login**:
