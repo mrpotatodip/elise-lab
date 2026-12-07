@@ -5,12 +5,12 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { repoName } from "#/modules/repo";
 import { repoQuery, reposQuery } from "#/lib/repo-reads";
 import { ShellFilterBar, ShellSearchField } from "#/modules/shell";
 import { FILE_LABELS, FILE_TIME_HINT } from "../constants";
 import { FILE_LISTED_NAMES, type FileCount, type FilesSearch } from "../schemas";
+import { FileTab, FileTabs } from "./file-tabs";
 
 const ALL = "all";
 
@@ -73,26 +73,24 @@ export function FileFilters({ filters, counts, showClear, onChange }: FileFilter
 
   return (
     <ShellFilterBar className="grid">
-      <Tabs
+      <FileTabs
         value={filters.name ?? ALL}
         onValueChange={(value) => {
           const next = FILE_LISTED_NAMES.find((name) => name === value);
           onChange({ ...filters, name: next });
         }}
       >
-        <TabsList aria-label="Filter files by type">
-          <TabsTrigger value={ALL}>
-            All files
-            <FileTabCount count={total} />
-          </TabsTrigger>
-          {FILE_LISTED_NAMES.map((name) => (
-            <TabsTrigger key={name} value={name} title={FILE_LABELS[name].hint}>
-              {FILE_LABELS[name].label}
-              <FileTabCount count={countOf(name)} />
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+        <FileTab value={ALL}>
+          All files
+          <FileTabCount count={total} />
+        </FileTab>
+        {FILE_LISTED_NAMES.map((name) => (
+          <FileTab key={name} value={name} title={FILE_LABELS[name].hint}>
+            {FILE_LABELS[name].label}
+            <FileTabCount count={countOf(name)} />
+          </FileTab>
+        ))}
+      </FileTabs>
       <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
         {filters.name ? `${FILE_LABELS[filters.name].hint}. ` : ""}
         {FILE_TIME_HINT}

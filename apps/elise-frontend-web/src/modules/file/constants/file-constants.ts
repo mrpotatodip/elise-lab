@@ -10,3 +10,5 @@ export const FILE_LABELS = {
 } as const satisfies Record<FileName, { label: string; hint: string }>;
 
 export const FILE_TIME_HINT = "Dates and times on this page are in UTC.";
+
+export const FILE_TABS_LABEL = "Filter files by type";
