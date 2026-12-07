@@ -31,6 +31,7 @@ const approveEffect = (userCode: string, name: string) =>
       name,
       runScans: true,
       cliScope: null,
+      mayRecordDecisions: false,
     }),
   );
 const approve = async (userCode: string, name = "Build box") => {

@@ -27,7 +27,7 @@ import type {
   StarterIsAdmin,
   SubmitScanDeps,
 } from "#/modules/scans/types";
-import { budgetCapOf, budgetRefusalHintOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
+import { budgetCapOf, budgetRefusalHintOf, fixCheckRefusalOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
 import {
   BILLING_FREE_ADMIN_ONLY_MESSAGE,
   effectivePlanOf,
@@ -41,6 +41,7 @@ import { budgetUsdOf, reservedUsdOf, type MonthSpend } from "#/modules/usage";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
 import {
+  SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE,
   SCANS_NO_CLOUD_MESSAGE,
   SCANS_RUNNER_ONLY_MESSAGE,
   SCANS_SCOPE_RUNNER_ONLY_MESSAGE,
@@ -81,6 +82,7 @@ export const queueScanSvc = (
     | "activeSince"
     | "freeUse"
     | "freeKeep"
+    | "fixCheckSource"
   >,
   accountId: string,
   input: CreateScanBody,
@@ -108,6 +110,10 @@ export const queueScanSvc = (
     const scopePaths = input.scope_paths?.length ? input.scope_paths : undefined;
     if (scopePaths !== undefined && input.runner_id === undefined)
       return yield* new Invalid({ message: SCANS_SCOPE_RUNNER_ONLY_MESSAGE });
+
+    const fixCheckOf = input.fix_check_of;
+    if (fixCheckOf !== undefined && input.runner_id === undefined)
+      return yield* new Invalid({ message: SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE });
 
     const options = yield* Effect.try(() =>
       ScanOptionsSchema.parse({
@@ -191,6 +197,11 @@ export const queueScanSvc = (
     if (onFree) yield* repo.lockFreePlaces(accountId);
     const record = yield* repo.ensureRepo(accountId, input.repo, input.provider, onFree ? places : undefined);
     yield* refusePickEffect(keep.repoId, record.id);
+    if (fixCheckOf !== undefined) {
+      const first = yield* repo.fixCheckSource(accountId, fixCheckOf);
+      const refused = fixCheckRefusalOf(fixCheckOf, first, record.id);
+      if (refused) return yield* new Invalid({ message: refused });
+    }
     const ref = input.ref === undefined ? undefined : (normalizeBranchName(input.ref) ?? undefined);
     const params: ScanParams = {
       scanId: newScanId(),
@@ -201,6 +212,7 @@ export const queueScanSvc = (
       keySource: usesOwnKey ? "account" : "platform",
       runnerId,
       resumesScanId,
+      fixCheckOf,
       createdAt: new Date().toISOString(),
     };
     yield* repo.create(params, record.id, Date.now());

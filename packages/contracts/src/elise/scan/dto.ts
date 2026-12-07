@@ -143,6 +143,7 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   // The chain of attempts (ADR 0016): the Scan this one resumes, and the Scan that resumed it.
   resumesScanId: z.string().nullish(),
   resumedByScanId: z.string().nullish(),
+  fixCheckOf: z.string().nullish(),
   profileMet: z.enum(PROFILE_MET_VALUES).nullish(),
   signalPairsSkipped: z.number().int().min(0).nullish(),
   partial: z.boolean().nullish(),
@@ -504,6 +505,13 @@ export const DiffEntrySchema = z.object({
   line: z.number().int().nullable(),
 });
 
+export const ScanFixCheckSchema = z.object({
+  firstScanId: z.string(),
+  foundAgain: z.array(DiffEntrySchema),
+  notFound: z.array(DiffEntrySchema),
+  notRechecked: z.array(DiffEntrySchema),
+});
+
 export const ScanDiffSchema = z.object({
   scanId: z.string(),
   previousScanId: z.string().nullable(),
@@ -512,6 +520,7 @@ export const ScanDiffSchema = z.object({
   regressed: z.array(DiffEntrySchema),
   fixed: z.array(DiffEntrySchema),
   notRechecked: z.array(DiffEntrySchema),
+  fixCheck: ScanFixCheckSchema.optional(),
 });
 
 export const ScanListQuerySchema = z.object({
@@ -533,4 +542,5 @@ export type RepoFinding = z.infer<typeof RepoFindingSchema>;
 export type RepoFindingsQuery = z.infer<typeof RepoFindingsQuerySchema>;
 export type RepoFindingList = z.infer<typeof RepoFindingListSchema>;
 export type DiffEntry = z.infer<typeof DiffEntrySchema>;
+export type ScanFixCheck = z.infer<typeof ScanFixCheckSchema>;
 export type ScanDiff = z.infer<typeof ScanDiffSchema>;

@@ -118,10 +118,15 @@ export const RunnerJobSourceSchema = z.discriminatedUnion("kind", [
 // What a Runner sends when it asks for a job: the job sources it
 // can read. An older Runner sends no body, which reads as git
 // only. A name this Worker does not know is ignored, not refused,
-// so a newer Runner still gets its jobs.
+// so a newer Runner still gets its jobs. With scanId the Runner
+// asks for that Scan's job only and never gets another.
 // -----
 export const RunnerClaimBodySchema = z.object({
   sources: z.array(z.string().max(RUNNER_JOB_SOURCE_NAME_MAX)).max(RUNNER_JOB_SOURCES_MAX).optional(),
+  scanId: z
+    .string()
+    .regex(/^[\w-]{1,100}$/)
+    .optional(),
 });
 
 // -----
@@ -248,12 +253,16 @@ export const StartedRunnerLoginSchema = z.object({
 // Runner Power for runScans, and for a scope the Dashboard Power
 // (the Summary Power is enough for read, so a Watcher gets read at
 // most). The name labels the Runner and the CLI access alike.
+// mayRecordDecisions: let that CLI access record decisions on
+// Findings and dismiss a Signal. Off unless chosen, and it means
+// nothing with scope read or no CLI access.
 // -----
 export const ApproveRunnerLoginBodySchema = z.object({
   userCode: z.string().trim().min(1).max(RUNNER_LOGIN_USER_CODE_MAX),
   name: z.string().trim().min(1).max(RUNNER_NAME_MAX),
   runScans: z.boolean().default(true),
   cliScope: CliAccessGrantableScopeSchema.nullable().default(null),
+  mayRecordDecisions: z.boolean().default(false),
 });
 
 // -----

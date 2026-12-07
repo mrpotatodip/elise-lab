@@ -6,8 +6,9 @@ import { useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
 import { SCAN_PROFILE_OPTIONS } from "../constants";
 import type { ScanStatus } from "../schemas";
-import { scanArchiveNote, scanDuration } from "../utils";
+import { hasScanComparison, scanArchiveNote, scanDuration } from "../utils";
 import { ScanChain } from "./scan-chain";
+import { ScanFirstLink } from "./scan-first-link";
 import { ScanStatusBadge } from "./scan-status-badge";
 import { ScanTime } from "./scan-time";
 
@@ -202,6 +203,11 @@ export function ScanHeaderMeta({ scan }: { scan: ScanStatus }) {
       <ScanBranchRow scan={scan} />
       <ScanStatusLine scan={scan} />
       <ScanChain scan={scan} />
+      {scan.fixCheckOf && !hasScanComparison(scan) && (
+        <p className="text-sm text-muted-foreground">
+          <ScanFirstLink scanId={scan.fixCheckOf} />
+        </p>
+      )}
     </div>
   );
 }

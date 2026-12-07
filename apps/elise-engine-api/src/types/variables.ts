@@ -6,7 +6,7 @@ import type { StripeGateway } from "#/modules/stripe/types";
 import type { TypeSafeGateway } from "#/modules/typesafe";
 import type { DbError, Invalid } from "#/lib/effect-query";
 import type { PlanState } from "#/modules/billing";
-import type { CliAccessIdentity } from "#/modules/cli-access";
+import type { CliAccessIdentity, CliCaller } from "#/modules/cli-access";
 import type { ScanArchiveLink } from "#/modules/archives/queries";
 import type { HoldResult, SettleResult } from "#/modules/credit";
 import type { RunnerMailboxObject } from "#/modules/runners/lib";
@@ -105,6 +105,6 @@ export type AppDeps = {
   typesafe: (env: Bindings) => TypeSafeGateway | null;
 };
 
-export type Variables = { userId?: string; cliAccountId?: string; deps: AppDeps };
+export type Variables = { userId?: string; cliCaller?: CliCaller; deps: AppDeps };
 
 export type AppEnv = { Bindings: Bindings; Variables: Variables };

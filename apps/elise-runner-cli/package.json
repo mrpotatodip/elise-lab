@@ -20,6 +20,7 @@
   "externalReads": [
     "apps/elise-engine-api/skills",
     "packages/contracts/fixtures/profile-check",
+    "packages/contracts/fixtures/scan-settings",
     "packages/contracts/fixtures/trace-classifier",
     "packages/contracts/src/elise/constants.ts"
   ]

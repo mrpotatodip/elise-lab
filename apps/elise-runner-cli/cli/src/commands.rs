@@ -1,5 +1,6 @@
 use crate::browser;
 use crate::json;
+use crate::skill;
 use crate::store::{settings_file, Store, CLI_ACCESS_VARIABLE, TOKEN_VARIABLE};
 use crate::tools::Skill;
 use crate::work;
@@ -9,7 +10,7 @@ use elise_runner_core::git_access;
 use elise_runner_core::login::{self, LoginError, Waited};
 use elise_runner_core::pairing::{self, Replaced, RunnerError, RunnerStatus};
 use elise_runner_core::providers::Settings;
-use elise_runner_core::scan::{self, Claimed, Event, JobEnd, Stop, Stopper};
+use elise_runner_core::scan::{self, Claimed, Event, Job, JobEnd, Stop, Stopper};
 use std::collections::HashMap;
 use std::future::{poll_fn, Future};
 use std::io::{BufRead, Write};
@@ -238,6 +239,7 @@ pub async fn login(store: &Store, no_browser: bool, json: bool) -> Exit {
             fields["cliAccess"] = serde_json::json!({ "stored": true, "scope": grant.scope, "place": store.access.place_name() });
         }
     }
+    say("To let a coding agent such as Claude Code use `elise`, run `elise skill install`.");
     next_step(runner_token_saved);
     if json {
         return json::emit(Exit::Ok, fields, None);
@@ -341,10 +343,20 @@ fn describe_access(store: &Store, access: &AccessStatus) -> (String, serde_json:
             format!("CLI access: none in {place}. `elise login` can add it."),
             serde_json::json!({ "held": false, "state": "none", "scope": null, "place": null }),
         ),
-        AccessStatus::Valid { scope } => (
-            format!("CLI access{}: held, in {place}", scope_text(scope)),
-            serde_json::json!({ "held": true, "state": "valid", "scope": scope, "place": store.access.place_name() }),
-        ),
+        AccessStatus::Valid { scope, may_record_decisions } => {
+            let decisions = match may_record_decisions {
+                Some(true) => ". It may record decisions.",
+                Some(false) => ". It may not record decisions.",
+                None => "",
+            };
+            (
+                format!("CLI access{}: held, in {place}{decisions}", scope_text(scope)),
+                serde_json::json!({
+                    "held": true, "state": "valid", "scope": scope, "place": store.access.place_name(),
+                    "mayRecordDecisions": may_record_decisions,
+                }),
+            )
+        }
         AccessStatus::Offline { scope } => (
             format!("CLI access{}: held, in {place}, but Elise could not be reached to check it", scope_text(scope)),
             serde_json::json!({ "held": true, "state": "offline", "scope": scope, "place": store.access.place_name() }),
@@ -519,6 +531,12 @@ pub async fn doctor(store: &Store, named: &[String], json: bool) -> Exit {
         };
         checks.report(host, result);
     }
+    let (status, detail) = match skill::installed() {
+        skill::Installed::Current(dir) => ("pass", format!("up to date, in {}", dir.display())),
+        skill::Installed::OutOfDate(dir) => ("skip", format!("out of date, in {}. Run `elise skill install` to update it.", dir.display())),
+        skill::Installed::No => ("skip", "not installed. For a coding agent such as Claude Code, run `elise skill install`.".to_string()),
+    };
+    checks.line(status, "agent skill", &detail);
     let exit = if checks.all_passed { Exit::Ok } else { Exit::Error };
     if json {
         let failure = (!checks.all_passed).then_some(json::Failure {
@@ -615,7 +633,38 @@ fn revoked_body(json: bool, message: &str) -> Exit {
     fail_quietly(json, Exit::Revoked, "revoked", message, "elise pair <code>")
 }
 
+fn forget_removed_runner(store: &Store) -> String {
+    store.tokens().forget();
+    let message = if store.is_read_only() {
+        format!("Elise rejected the token in {TOKEN_VARIABLE}: the Runner was removed. Pair again to get a new one.")
+    } else {
+        "Elise rejected the token: the Runner was removed in Elise, so the token was forgotten. Pair again with a new code.".to_string()
+    };
+    eprintln!("{message}");
+    message
+}
+
+pub(crate) async fn run_scan(store: &Store, scan_id: &str, json: bool) -> Option<Exit> {
+    let Some(token) = store.tokens().token() else {
+        let message = "This computer is not paired. Pair it with `elise pair <code>`.";
+        return Some(fail(json, Exit::Unpaired, "unpaired", message, "elise pair <code>"));
+    };
+    match scan::claim_scan(&token, scan_id).await {
+        Claimed::Job(job) => Some(work(store, true, 1, json, Some(job)).await),
+        Claimed::Nothing { .. } => None,
+        Claimed::Removed => Some(revoked_body(json, &forget_removed_runner(store))),
+        Claimed::Offline => {
+            let message = "Could not reach Elise. Check the connection and try again.";
+            Some(fail(json, Exit::Offline, "offline", message, &format!("elise scan show {scan_id}")))
+        }
+    }
+}
+
 pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit {
+    work(store, once, parallel, json, None).await
+}
+
+async fn work(store: &Store, once: bool, parallel: usize, json: bool, mut claimed_already: Option<Box<Job>>) -> Exit {
     let Some(stop) = stop_on_signal("Stopping.") else {
         let message = "Could not listen for Ctrl-C and stop signals, so a Scan could not be stopped cleanly.";
         return fail(json, Exit::Error, "signals_unavailable", message, "elise run");
@@ -676,7 +725,11 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
                 return fail(json, Exit::Unpaired, "unpaired", message, "elise pair <code>");
             };
             while running.len() < parallel {
-                match scan::claim(&token).await {
+                let claimed = match claimed_already.take() {
+                    Some(job) => Claimed::Job(job),
+                    None => scan::claim(&token).await,
+                };
+                match claimed {
                     Claimed::Job(job) => {
                         offline = false;
                         claimed_any = true;
@@ -686,14 +739,7 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
                         }));
                     }
                     Claimed::Removed => {
-                        store.tokens().forget();
-                        let message = if store.is_read_only() {
-                            format!("Elise rejected the token in {TOKEN_VARIABLE}: the Runner was removed. Pair again to get a new one.")
-                        } else {
-                            "Elise rejected the token: the Runner was removed in Elise, so the token was forgotten. Pair again with a new code."
-                                .to_string()
-                        };
-                        eprintln!("{message}");
+                        let message = forget_removed_runner(store);
                         ends.drain(store, &mut running).await;
                         return revoked_body(json, &message);
                     }

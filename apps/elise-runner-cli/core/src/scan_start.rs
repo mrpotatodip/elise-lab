@@ -18,6 +18,34 @@ pub fn profile_names() -> String {
     PROFILES.iter().map(|(name, alias)| format!("{name} ({alias})")).collect::<Vec<_>>().join(", ")
 }
 
+const MODELS: [(&str, &str); 2] = [("claude-sonnet-5-5", "sonnet"), ("claude-haiku-5-5", "haiku")];
+const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+
+pub fn model_of(text: &str) -> Option<&'static str> {
+    let text = text.trim().to_ascii_lowercase();
+    MODELS.iter().find(|(id, alias)| text == *id || text == *alias).map(|(id, _)| *id)
+}
+
+pub fn model_names() -> String {
+    MODELS.iter().map(|(id, alias)| format!("{id} ({alias})")).collect::<Vec<_>>().join(", ")
+}
+
+pub fn effort_of(text: &str) -> Option<&'static str> {
+    let text = text.trim().to_ascii_lowercase();
+    EFFORTS.into_iter().find(|effort| text == *effort)
+}
+
+pub fn effort_names() -> String {
+    EFFORTS.join(", ")
+}
+
+#[derive(Debug, Default, PartialEq)]
+pub struct Settings {
+    pub model: Option<&'static str>,
+    pub effort: Option<&'static str>,
+    pub folders: Vec<String>,
+}
+
 pub fn parse_timeout(text: &str) -> Option<u64> {
     let text = text.trim();
     let (digits, unit) = match text.char_indices().last()? {
@@ -119,6 +147,8 @@ pub struct Request<'a> {
     pub budget: Option<f64>,
     pub runner_id: &'a str,
     pub archive_id: Option<&'a str>,
+    pub fix_check_of: Option<&'a str>,
+    pub settings: &'a Settings,
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,6 +174,18 @@ pub async fn start(client: &EngineClient<'_>, request: &Request<'_>) -> Result<Q
     }
     if let Some(archive_id) = request.archive_id {
         body["archive_id"] = json!(archive_id);
+    }
+    if let Some(first) = request.fix_check_of {
+        body["fix_check_of"] = json!(first);
+    }
+    if let Some(model) = request.settings.model {
+        body["model"] = json!(model);
+    }
+    if let Some(effort) = request.settings.effort {
+        body["effort"] = json!(effort);
+    }
+    if !request.settings.folders.is_empty() {
+        body["scope_paths"] = json!(request.settings.folders);
     }
     client.post("/scans", &body).await
 }
@@ -249,7 +291,7 @@ pub async fn partial_of(client: &EngineClient<'_>, scan_id: &str, recorded: Opti
 
 #[cfg(test)]
 mod tests {
-    use super::{choose, new_repo, parse_timeout, profile_of, Choice, NewRepo, RunnerRow};
+    use super::{choose, new_repo, parse_timeout, profile_of, Choice, NewRepo, RunnerRow, EFFORTS, MODELS};
     use crate::repo_name::RepoName;
 
     fn runner(id: &str, name: &str, state: &str) -> RunnerRow {
@@ -262,6 +304,15 @@ mod tests {
         assert_eq!(profile_of("balanced"), Some("standard"));
         assert_eq!(profile_of("deep"), Some("deep"));
         assert_eq!(profile_of("fast"), None);
+    }
+
+    #[test]
+    fn the_models_and_efforts_offered_are_the_ones_the_engine_takes() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/scan-settings/settings.json");
+        let shared: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let models: Vec<&str> = MODELS.iter().map(|(id, _)| *id).collect();
+
+        assert_eq!(shared, serde_json::json!({ "models": models, "efforts": EFFORTS }));
     }
 
     #[test]

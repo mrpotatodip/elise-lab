@@ -46,7 +46,7 @@ mod tools;
 
 pub use claude_check::check_claude;
 pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
-pub use job::{claim, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
+pub use job::{claim, claim_scan, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;
 pub use resume::{check_kept, refused};
 pub use saved::{kept_folders, remove_kept, work_folder, KeptFolder, NotRemoved, KEPT_DAYS};

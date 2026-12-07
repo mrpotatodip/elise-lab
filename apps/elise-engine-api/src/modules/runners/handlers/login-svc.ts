@@ -13,7 +13,7 @@ import {
 } from "@repo/contracts/elise";
 import type { AppDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import type { FreeSwitch } from "#/modules/billing";
-import { generateCliAccessToken, hashCliAccessToken } from "#/modules/cli-access";
+import { cliMayRecordDecisions, generateCliAccessToken, hashCliAccessToken } from "#/modules/cli-access";
 import { Forbidden, type Conflict, type DbError } from "#/lib/effect-query";
 import { requireRunnerPlaceEffect } from "./runner-place-svc";
 import {
@@ -98,6 +98,7 @@ export const approveRunnerLoginSvc = (
       name: body.name,
       runScans: body.runScans,
       cliScope: body.cliScope,
+      mayRecordDecisions: cliMayRecordDecisions(body.cliScope, body.mayRecordDecisions),
       approverIp: ip,
       now: new Date(),
     });

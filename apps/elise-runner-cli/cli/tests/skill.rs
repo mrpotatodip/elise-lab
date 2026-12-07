@@ -34,16 +34,65 @@ fn install_writes_a_skill_file_with_frontmatter_into_the_folder_given() {
     assert_eq!(lines.next(), Some("---"));
     let front: Vec<&str> = lines.by_ref().take_while(|line| *line != "---").collect();
     assert!(front.contains(&"name: elise"), "{front:?}");
-    assert!(front.iter().any(|line| line.starts_with("description: ") && line.len() > 40), "{front:?}");
+    let description = front.iter().find_map(|line| line.strip_prefix("description: ")).expect("a description");
+    for word in ["scan", "audit", "check", "fix", "Elise"] {
+        assert!(description.contains(word), "the description does not load for `{word}`: {description}");
+    }
 }
 
 #[test]
-fn the_skill_text_covers_every_command_flag_exit_code_and_json_shape_of_the_table() {
+fn the_job_file_points_to_the_command_list_installed_beside_it() {
+    let runner = runner();
+    let dir = target(&runner);
+    install(&runner, &dir);
+    let job = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+    assert!(job.contains("](commands.md)"), "{job}");
+    assert!(dir.join("commands.md").is_file());
+}
+
+#[test]
+fn the_job_file_names_only_commands_and_flags_the_cli_has() {
     let runner = runner();
     let table = table(&runner);
     let dir = target(&runner);
     install(&runner, &dir);
-    let text = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+    let job = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+    let body = job.splitn(3, "---\n").nth(2).expect("a body after the frontmatter");
+    assert!(!body.replace("[the command list](commands.md)", "").contains('['), "a name is still a placeholder:\n{body}");
+
+    let command = |name: &str| table["commands"].as_array().unwrap().iter().find(|command| command["name"].as_str() == Some(name));
+    let takes = |name: &str, flag: &str| {
+        command(name).is_some_and(|command| command["flags"].as_array().unwrap().iter().any(|known| known["name"] == flag))
+    };
+    let mut named = Vec::new();
+    for span in body.split('`').skip(1).step_by(2) {
+        let words: Vec<&str> = span.split_whitespace().collect();
+        let (name, rest) = match words.as_slice() {
+            ["elise", "<command>", ..] => continue,
+            ["elise", first, second, rest @ ..] if command(&format!("{first}-{second}")).is_some() => (format!("{first}-{second}"), rest),
+            ["elise", first, rest @ ..] => (first.to_string(), rest),
+            [flag, ..] if flag.starts_with("--") => ("scan".to_string(), words.as_slice()),
+            _ => continue,
+        };
+        assert!(command(&name).is_some(), "`{span}` names no command");
+        for flag in rest.iter().filter(|word| word.starts_with("--")) {
+            assert!(takes(&name, flag), "`{span}`: `{name}` does not take {flag}");
+        }
+        named.extend(rest.iter().filter(|word| word.starts_with("--")).map(|flag| format!("{name} {flag}")));
+        named.push(name);
+    }
+    for needed in ["runners", "diff", "scan --run", "scan --require-pushed", "scan --fix-check"] {
+        assert!(named.iter().any(|found| found == needed), "the job file never names {needed}: {named:?}");
+    }
+}
+
+#[test]
+fn the_command_list_covers_every_command_flag_exit_code_and_json_shape_of_the_table() {
+    let runner = runner();
+    let table = table(&runner);
+    let dir = target(&runner);
+    install(&runner, &dir);
+    let text = std::fs::read_to_string(dir.join("commands.md")).expect("commands.md is beside SKILL.md");
     for command in table["commands"].as_array().unwrap() {
         let name = command["name"].as_str().unwrap();
         for field in ["summary", "usage", "json"] {
@@ -62,6 +111,57 @@ fn the_skill_text_covers_every_command_flag_exit_code_and_json_shape_of_the_tabl
         assert!(text.contains(code["meaning"].as_str().unwrap()), "skill lacks exit code {code}");
     }
     assert!(text.contains("--json") && text.contains("--no-input"));
+}
+
+#[test]
+fn install_writes_to_the_configured_claude_folder_else_to_the_home_folder() {
+    for configured in [true, false] {
+        let mut runner = runner();
+        let person = runner.home.join("person");
+        let claude = runner.home.join("other-claude");
+        runner.env.push(("HOME", person.display().to_string()));
+        let empty_means_unset = String::new();
+        runner.env.push(("CLAUDE_CONFIG_DIR", if configured { claude.display().to_string() } else { empty_means_unset }));
+        let home_cannot_be_moved_by_a_test = cfg!(windows);
+        if !configured && home_cannot_be_moved_by_a_test {
+            continue;
+        }
+
+        let output = runner.run(&["skill", "install"], "");
+
+        assert_eq!(output.code, 0, "{}", output.stderr);
+        let folder = if configured { claude } else { person.join(".claude") };
+        let file = folder.join("skills").join("elise").join("SKILL.md");
+        assert!(file.is_file(), "configured {configured}: {}", output.stdout);
+    }
+}
+
+#[test]
+fn an_installed_file_that_differs_is_named_with_the_update_command_and_left_alone() {
+    const WARNING: &str = "Your installed Elise skill is out of date. Run `elise skill install` to update it.";
+    for (installed, name, edited, told) in [
+        (false, "SKILL.md", false, false),
+        (true, "SKILL.md", false, false),
+        (true, "SKILL.md", true, true),
+        (true, "commands.md", true, true),
+    ] {
+        let runner = runner();
+        let file = runner.home.join("claude-config").join("skills").join("elise").join(name);
+        if installed {
+            assert_eq!(runner.run(&["skill", "install"], "").code, 0);
+        }
+        if edited {
+            std::fs::write(&file, "from an older elise").unwrap();
+        }
+
+        let output = runner.run(&["status", "--json"], "");
+
+        assert_eq!(output.stderr.contains(WARNING), told, "installed {installed}, {name} edited {edited}: {}", output.stderr);
+        serde_json::from_str::<Value>(&output.stdout).expect("standard output stays one JSON object");
+        if edited {
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "from an older elise");
+        }
+    }
 }
 
 #[test]
@@ -84,7 +184,25 @@ fn install_prints_a_snippet_for_agents_md_and_names_the_file_written() {
     let output = install(&runner, &dir);
     assert!(output.stdout.contains("AGENTS.md"), "{}", output.stdout);
     assert!(output.stdout.contains("elise commands --json"), "{}", output.stdout);
-    assert!(output.stdout.contains("SKILL.md"), "{}", output.stdout);
+    let (_, snippet) = output.stdout.split_once("add:\n").expect("the snippet follows");
+    let job = dir.join("SKILL.md").display().to_string();
+    assert!(snippet.contains(&job), "the snippet does not point to the job file: {snippet}");
+    assert!(snippet.contains("`--yes` only after"), "{snippet}");
+}
+
+#[test]
+fn the_help_form_the_job_file_names_works_for_a_command_of_two_words() {
+    let runner = runner();
+    let dir = target(&runner);
+    install(&runner, &dir);
+    let job = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+    let form = job.split('`').skip(1).step_by(2).find(|span| span.contains("<command>")).expect("a help form");
+
+    let words: Vec<&str> = form.replace("<command>", "repos add").leak().split_whitespace().skip(1).collect();
+    let output = runner.run(&words, "");
+
+    assert_eq!(output.code, 0, "{form}: {}", output.stderr);
+    assert!(output.stdout.contains("elise repos add <url>"), "{form}: {}", output.stdout);
 }
 
 #[test]

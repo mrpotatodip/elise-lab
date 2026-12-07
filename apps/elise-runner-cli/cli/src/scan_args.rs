@@ -9,13 +9,22 @@ pub struct ScanArgs {
     pub fail_on: Option<String>,
     pub zip: Option<String>,
     pub app: Option<String>,
+    pub fix_check: Option<String>,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub folders: Vec<String>,
+    pub require_pushed: bool,
     pub run: bool,
     pub wait: bool,
     pub yes: bool,
     pub json: bool,
 }
 
-const WITH_VALUE: [(&str, &str); 8] = [
+const WITH_VALUE: [(&str, &str); 12] = [
+    ("--model", "a model"),
+    ("--effort", "an effort level"),
+    ("--folder", "a folder, written from the repo's root"),
+    ("--fix-check", "the ID of the first Scan"),
     ("--fail-on", "a severity: critical, high, medium, low or informational"),
     ("--branch", "a branch name"),
     ("--profile", "a profile"),
@@ -41,7 +50,13 @@ pub fn take(rest: &[String], args: &mut ScanArgs) -> Result<Vec<String>, String>
         let Some(value) = value.filter(|value| !value.is_empty() && !value.starts_with("--")) else {
             return Err(format!("`{name}` takes {about}"));
         };
+        if *name == "--folder" {
+            args.folders.push(value.to_string());
+            continue;
+        }
         let slot = match *name {
+            "--model" => &mut args.model,
+            "--effort" => &mut args.effort,
             "--branch" => &mut args.branch,
             "--profile" => &mut args.profile,
             "--budget" => &mut args.budget,
@@ -49,6 +64,7 @@ pub fn take(rest: &[String], args: &mut ScanArgs) -> Result<Vec<String>, String>
             "--zip" => &mut args.zip,
             "--app" => &mut args.app,
             "--fail-on" => &mut args.fail_on,
+            "--fix-check" => &mut args.fix_check,
             _ => &mut args.timeout,
         };
         *slot = Some(value.to_string());

@@ -30,6 +30,7 @@ import { ScanChangeAlerts } from "./scan-change-alerts";
 import { ScanDiffSkeleton, ScanFindingsTableSkeleton } from "./scan-detail-skeleton";
 import { ScanDiffCard } from "./scan-diff-card";
 import { ScanFindingsTable } from "./scan-findings-table";
+import { ScanFixCheckCard } from "./scan-fix-check-card";
 import { ScanHeaderMeta } from "./scan-header-meta";
 import { ScanMarkdown } from "./scan-markdown";
 import { ScanNewDialog } from "./scan-new-dialog";
@@ -248,13 +249,17 @@ export function ScanDetail({ scanId }: { scanId: string }) {
       {succeeded && (
         <>
           <ScanSummary scan={scan} />
-          {hasScanComparison(scan) && <ScanChangeAlerts scanId={scanId} />}
+          {hasScanComparison(scan) && !scan.fixCheckOf && <ScanChangeAlerts scanId={scanId} />}
           {hasScanComparison(scan) && (
             <Suspense fallback={<ScanDiffSkeleton />}>
-              <ScanDiffCard scanId={scanId} full={scan.skill === "full"} />
+              {scan.fixCheckOf ? (
+                <ScanFixCheckCard scanId={scanId} />
+              ) : (
+                <ScanDiffCard scanId={scanId} full={scan.skill === "full"} />
+              )}
             </Suspense>
           )}
-          {scan.summary && !scan.branchId && (
+          {scan.summary && !scan.branchId && !scan.fixCheckOf && (
             <Card>
               <CardHeader className="gap-1.5">
                 <CardTitle>No history to compare with</CardTitle>

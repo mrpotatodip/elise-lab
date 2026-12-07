@@ -46,6 +46,10 @@ _Avoid_: Database, S3
 The Claude Code program that runs inside the container and reads the repo.
 _Avoid_: Bot, AI
 
+**Coding agent**:
+An AI program a person works in on their own code, which drives the Elise CLI for them: it starts a Scan, reports the Findings, and may fix the code. It does not decide about risk; the person does.
+_Avoid_: Agent (that is the one inside a Scan), bot, assistant
+
 **Skill**:
 A folder of written instructions the agent follows. We have one, `full`. Every new Scan runs it, a Runner Scan included, whatever the request sent; the Profile sets how much it covers, not the Skill. `lite` was the first Skill and is gone from the code (#141, #178); it stays only as a value, with its display name, in old rows. Nothing starts, records or writes the History for a Scan of it.
 _Avoid_: Prompt, plugin
@@ -113,7 +117,7 @@ The command-line program `elise` (`apps/elise-runner-cli`), for people and for a
 _Avoid_: elise-runner (the old command name), headless Runner for the whole program (that is only its `run` mode)
 
 **CLI access**:
-What a person lets one Elise CLI do for them in one Account: a scope of `read` (list and read), `start` (read, plus start, stop and resume a Scan, add repos and Branches, upload and delete Archives) or `admin` (reserved for later: an approval cannot give it). It is its own credential, an `elc_` token the approval on the dashboard's `/device` page hands the CLI once, stored hashed and tied to one person and one Account. It works only on the repos, projects, Scans, findings, files, usage and current-user routes, acts as that person so their Role limits it (a Watcher gets `read` at most), and an admin can revoke it from the Runners area, where it is listed with who approved it and when. It is not behind the two-factor gate, because it is created from an approval by a signed-in member. ADR 0019 holds the reason, as an exception to ADR 0007.
+What a person lets one Elise CLI do for them in one Account: a scope of `read` (list and read), `start` (read, plus start, stop and resume a Scan, add repos and Branches, upload and delete Archives) or `admin` (`start`, plus managing repos, Projects, the budget, the Anthropic key and the Signals settings; given only to a person whose Role holds all those Powers, and never preselected). It is its own credential, an `elc_` token the approval on the dashboard's `/device` page hands the CLI once, stored hashed and tied to one person and one Account. Whether it **may record decisions** (set or change a decision on a Finding, dismiss a Signal) is a separate choice at that approval, off by default and offered only with `start` or `admin`. Without it Elise refuses and says to record it in the dashboard; Comments still work. CLI access approved before the choice existed kept it. It works only on the repos, projects, Scans, findings, files, usage and current-user routes, acts as that person so their Role limits it (a Watcher gets `read` at most), and an admin can revoke it from the Runners area, where it is listed with who approved it and when. It is not behind the two-factor gate, because it is created from an approval by a signed-in member. ADR 0019 holds the reason, as an exception to ADR 0007.
 _Avoid_: token (that is the Runner token), API key, session (a CLI never holds a person's session)
 
 **Runner login**:
@@ -215,7 +219,11 @@ A line of code of a Repo (`scan_repo_branches`). It is known by its exact name, 
 _Avoid_: Ref (a ref can also be a tag or a commit)
 
 **One-off Scan**:
-A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake.
+A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake. A Fix check is always one.
+
+**Fix check**:
+A full one-off Scan that names a first Scan and looks again for the open problems of the Branch that Scan read. Each is answered found again, not found or not re-checked. It closes, reopens and decides nothing: "not found" is never "fixed". ADR 0004 holds the rules.
+_Avoid_: Verify, retest, rescan
 
 **History**:
 What the older `lite` Scans recorded about a Branch's problems (`scan_repo_findings`), one row per fingerprint. The state is `open`, `fixed_by_code` (a Scan checked and it was gone) or `regressed` (it was fixed and came back). It is frozen: no Scan writes it any more and its rows are never changed. It is read for state only: a Branch's finding that has a History row takes its state from it, even when a later Scan saw the problem again. Any other finding is `open`. The Branch's findings, not the History, are what the pages list and count (see Branch). The "not re-checked" flag stored on its rows is no longer read.

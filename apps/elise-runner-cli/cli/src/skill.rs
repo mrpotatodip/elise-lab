@@ -1,12 +1,16 @@
 use crate::json;
 use crate::table::{flags, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use crate::Exit;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-const DESCRIPTION: &str = "Use the Elise CLI (`elise`) to pair a computer as a Runner, run security Scans on it and check its setup. Use when asked to run, resume or check an Elise Scan or Runner from a terminal, or to script it in CI.";
+const JOB: &str = include_str!("job.md");
 
-pub fn text() -> String {
-    let mut text = format!("---\nname: elise\ndescription: {DESCRIPTION}\n---\n\n# The Elise CLI\n\n");
+fn job() -> String {
+    JOB.replace("\r\n", "\n")
+}
+
+fn command_list() -> String {
+    let mut text = "# The Elise CLI\n\n".to_string();
     text.push_str(
         "`elise` is the command-line program of EliseLAB. It acts as a Runner: it claims Scans from Elise and runs them on this computer with the person's own Claude. This file is generated from the program's own command table. Run `elise commands <name> --json` for one command as a JSON object (`elise commands --json` for all of them), and `elise <command> --help` for a full page.\n\n",
     );
@@ -55,34 +59,77 @@ fn command_section(text: &mut String, spec: &crate::table::Spec) {
     }
 }
 
-pub fn snippet() -> String {
-    "\
+pub fn snippet(job_file: &Path) -> String {
+    format!(
+        "\
 ## Elise CLI
 
-Use the `elise` command to run and check Elise Scans. Run `elise commands` for the list, then `elise commands <name> --json` for one command (`elise commands --json` prints all, which is long).
-Add `--json` to a command and read the exit code. Never answer a prompt: use `--yes` and `--no-input`.
-Never print a token. Run `elise skill install` to refresh the full skill file."
-        .to_string()
+To scan, report or fix with Elise, first read {} and follow it.
+For other work with the `elise` command, run `elise commands` for the list, then `elise commands <name> --json` for one command (`elise commands --json` prints all, which is long).
+Add `--json` and `--no-input` to a command and read the exit code. Ask the person before you start a Scan or change anything, and add `--yes` only after their yes.
+Never print a token. Run `elise skill install` to refresh the installed files.",
+        job_file.display()
+    )
+}
+
+const SKILL_FILE: &str = "SKILL.md";
+const COMMANDS_FILE: &str = "commands.md";
+
+fn configured_dir() -> Option<PathBuf> {
+    let claude = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|dir| !dir.is_empty()).map(PathBuf::from);
+    Some(claude.or_else(|| dirs::home_dir().map(|home| home.join(".claude")))?.join("skills").join("elise"))
+}
+
+fn files() -> Vec<(&'static str, String)> {
+    vec![(SKILL_FILE, job()), (COMMANDS_FILE, command_list())]
+}
+
+pub enum Installed {
+    No,
+    Current(PathBuf),
+    OutOfDate(PathBuf),
+}
+
+pub fn installed() -> Installed {
+    let Some(dir) = configured_dir() else {
+        return Installed::No;
+    };
+    let files = files();
+    if !files.iter().any(|(name, _)| dir.join(name).exists()) {
+        return Installed::No;
+    }
+    if files.iter().all(|(name, text)| std::fs::read(dir.join(name)).is_ok_and(|found| found == text.as_bytes())) {
+        Installed::Current(dir)
+    } else {
+        Installed::OutOfDate(dir)
+    }
+}
+
+pub fn warn_if_out_of_date() {
+    if let Installed::OutOfDate(_) = installed() {
+        eprintln!("Your installed Elise skill is out of date. Run `elise skill install` to update it.");
+    }
 }
 
 pub fn install(dir: Option<&str>, json: bool) -> Exit {
-    let dir = match dir {
-        Some(dir) => PathBuf::from(dir),
-        None => match dirs::home_dir() {
-            Some(home) => home.join(".claude").join("skills").join("elise"),
-            None => return failed(json, "this computer has no home folder; give one with --dir"),
-        },
+    let Some(dir) = dir.map(PathBuf::from).or_else(configured_dir) else {
+        return failed(json, "this computer has no home folder; give one with --dir");
     };
-    let file = dir.join("SKILL.md");
-    if let Err(why) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, text())) {
-        return failed(json, &format!("could not write {}: {why}", file.display()));
+    for (name, text) in files() {
+        let file = dir.join(name);
+        if let Err(why) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, text)) {
+            return failed(json, &format!("could not write {}: {why}", file.display()));
+        }
     }
-    let snippet = snippet();
+    let file = dir.join(SKILL_FILE);
+    let snippet = snippet(&file);
     if json {
         let fields = serde_json::json!({ "path": file.display().to_string(), "snippet": snippet });
         return json::emit(Exit::Ok, fields, None);
     }
-    println!("Wrote {}", file.display());
+    for (name, _) in files() {
+        println!("Wrote {}", dir.join(name).display());
+    }
     println!("\nFor AGENTS.md or CLAUDE.md, add:\n\n{snippet}");
     Exit::Ok
 }

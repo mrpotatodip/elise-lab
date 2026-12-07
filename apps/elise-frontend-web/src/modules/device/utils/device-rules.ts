@@ -1,6 +1,6 @@
 import { CLI_ADMIN_POWERS, hasAccessPower, type MeAccount } from "@repo/contracts/elise";
 import { DEVICE_DASHBOARD_POWER, DEVICE_RUNNER_POWER, DEVICE_SUMMARY_POWER } from "../constants";
-import type { DeviceAccount, DeviceChoices, DevicePlans } from "../schemas";
+import type { DeviceAccount, DeviceChoices, DeviceCli, DevicePlans } from "../schemas";
 
 const CLI_RANK = { none: 0, read: 1, start: 2, admin: 3 } satisfies Record<DeviceAccount["maxCli"], number>;
 
@@ -35,19 +35,26 @@ export const deviceLimitNext = (plans: DevicePlans, accountId: string) => {
   return accountId === plans.sessionAccountId ? ("upgrade" as const) : ("none" as const);
 };
 
+export const mayChooseDecisions = (cli: DeviceCli): boolean => CLI_RANK[cli] >= CLI_RANK.start;
+
 export const clampChoices = (
   limits: Pick<DeviceAccount, "runScans" | "maxCli">,
   asked: DeviceChoices,
-): DeviceChoices => ({
-  runScans: asked.runScans && limits.runScans,
-  cli: CLI_RANK[asked.cli] > CLI_RANK[limits.maxCli] ? limits.maxCli : asked.cli,
-});
+): DeviceChoices => {
+  const cli = CLI_RANK[asked.cli] > CLI_RANK[limits.maxCli] ? limits.maxCli : asked.cli;
+  return {
+    runScans: asked.runScans && limits.runScans,
+    cli,
+    mayRecordDecisions: asked.mayRecordDecisions && mayChooseDecisions(cli),
+  };
+};
 
 export const approvalBody = (input: DeviceChoices & { userCode: string; name: string }) => ({
   userCode: input.userCode,
   name: input.name,
   runScans: input.runScans,
   cliScope: input.cli === "none" ? null : input.cli,
+  mayRecordDecisions: input.mayRecordDecisions,
 });
 
 export const approvedMessage = (input: {

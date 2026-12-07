@@ -70,6 +70,7 @@ export function memoryScanRepo() {
           repoId,
           ref: params.ref ?? null,
           resumesScanId: params.resumesScanId ?? null,
+          fixCheckOf: params.fixCheckOf ?? null,
           branch: null,
           branchId: null,
           untrackedReason: null,
@@ -179,6 +180,7 @@ export function memoryScanRepo() {
           status: row.status,
           error: row.error,
           ref: row.ref ?? null,
+          fixCheckOf: row.fixCheckOf ?? null,
           maxBudgetUsd: row.maxBudgetUsd,
           repoUrl,
           provider: "github" as const,
@@ -198,6 +200,20 @@ export function memoryScanRepo() {
           resumedByScanId: resumedBy?.scanId ?? null,
           archive: null,
         };
+      }),
+    fixCheckSource: (accountId, scanId) =>
+      Effect.sync(() => {
+        const row = ownRow(accountId, scanId);
+        return row
+          ? {
+              repoId: row.repoId,
+              status: row.status,
+              skill: row.skill,
+              branchId: row.branchId ?? null,
+              untrackedReason: row.untrackedReason ?? null,
+              fixCheckOf: row.fixCheckOf ?? null,
+            }
+          : null;
       }),
     unsealer: () => Effect.succeed(PLAIN_ONLY),
   };
@@ -224,5 +240,6 @@ export const brokenScanRepo: ScanRepo = {
   stoppedUsage: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   runnerTokenHash: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   resumeSource: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  fixCheckSource: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   unsealer: () => Effect.fail(new DbError({ cause: new Error("db down") })),
 };

@@ -63,6 +63,7 @@ export const submitResumeSvc = (
           runner_id: runnerId,
           ref: source.ref ?? undefined,
           scope_paths: options.scopePaths,
+          fix_check_of: source.fixCheckOf ?? undefined,
         },
         spend,
         (newScanId, holdUsd) => deps.holdCredit(db, accountId, newScanId, holdUsd),

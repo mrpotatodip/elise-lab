@@ -24,6 +24,7 @@ export const MeSchema = z.object({
   // Optional while an older engine does not send them: whether the login has Two-factor, and whether it must set it up before using the dashboard.
   twoFactorEnabled: z.boolean().optional(),
   twoFactorSetupRequired: z.boolean().optional(),
+  cliAccess: z.object({ mayRecordDecisions: z.boolean() }).optional(),
 });
 
 export type MeAccount = z.infer<typeof MeAccountSchema>;

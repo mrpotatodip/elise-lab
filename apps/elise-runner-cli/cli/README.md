@@ -51,7 +51,7 @@ Connect through the browser, with no code.
 elise login [--no-browser]
 ```
 
-Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). Login keeps whichever you choose, each in its own place.
+Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). With scope start it can also be let record decisions, which is off unless you turn it on. Login keeps whichever you choose, each in its own place. It ends by naming `elise skill install`, which gives a coding agent its instructions.
 
 Needs: A person who can approve the login in Elise.
 
@@ -89,30 +89,54 @@ Exit codes: 0, 1, 3, 5. JSON shape: schemaVersion, ok, exitCode, wasPaired (a Ru
 Start a Scan of a git repo or an uploaded zip, and follow it with --wait.
 
 ```
-elise scan [repo] [--branch B] [--zip FILE --app NAME] [--profile P] [--budget USD] [--runner R] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]
+elise scan [repo] [--branch B] [--require-pushed] [--zip FILE --app NAME] [--profile P] [--budget USD] [--model M] [--effort E] [--folder PATH]... [--runner R] [--fix-check ID] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]
 ```
 
-Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. The profile is `standard` unless you pick one (`quick`, `standard`, `deep`, also `focused`, `balanced`, `exhaustive`). In a terminal it shows the repo, branch, profile, cap and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer, as `elise run --once` does, and follows it to the end.
+Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A Scan reads what is on origin, so with `.` elise first warns on standard error about commits that are not pushed (also a branch that is not on origin) and changes to tracked files, then goes on. Untracked files are only mentioned. With `--require-pushed` it starts nothing for those commits and changes, and exits 1. The check uses what git last saw of origin and does not fetch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. The profile is `standard` unless you pick one (`quick`, `standard`, `deep`, also `focused`, `balanced`, `exhaustive`). `--model` picks the model and `--effort` sets how hard it thinks. `--folder` limits the Scan to one folder. Give it up to 10 times for more. A Scan limited to folders is a Partial Scan, as in the dashboard. In a terminal it shows the repo, branch, profile, model, effort, cap, folders and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer and follows it to the end. It runs only the Scan it started, never others waiting for this computer. When another process of this Runner takes the Scan first, such as `elise run` in the background, it follows that one instead, with the exit codes of `--wait`. `--fix-check ID` makes a fix check: a full one-off Scan that looks again for the open problems of the branch that Scan ID read, so name the first Scan of a branch, also on a second try. It takes none of the repo's branch places, closes and decides nothing, and `elise diff` shows its answers.
 
 Needs: CLI access with scope start, from `elise login` or ELISE_TOKEN, and a connected Runner. `--run` also needs this computer's Runner token, git and `claude` signed in.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--branch` `<name>` | the checkout's branch for `.`, else the repo's default branch | none | Scan this branch, tag or commit. |
+| `--require-pushed` | off: warn and start | none | With `.`, start nothing when commits are not pushed or tracked files have changes. |
 | `--zip` `<file>` | none: scan a git repo | Uploads the zip to Elise, which deletes it 30 days after upload unless a Scan reads it. | Scan this .zip file instead of a git repo. Needs --app. |
 | `--app` `<name>` | none | A name that is new makes an upload app. | The upload app the zip goes under, by name or ID. Needs --zip. |
 | `--profile` `<profile>` | standard | A deeper profile looks longer and costs more of your Claude plan. | How deep the Scan looks: quick, standard or deep (focused, balanced and exhaustive also work). |
 | `--budget` `<USD>` | the profile's own cap | The most this Scan may spend, in dollars. | Set the Scan's cap. |
+| `--model` `<model>` | Elise's default | The model changes how much of your Claude plan the Scan uses. | The model that reads the code: claude-sonnet-5-5 (sonnet) or claude-haiku-5-5 (haiku). |
+| `--effort` `<level>` | Elise's default | More effort uses more of your Claude plan. | How hard the model thinks: low, medium, high, xhigh or max. |
+| `--folder` `<path>` | all folders | none beyond the Scan | Scan only this folder, written from the repo's root (apps/api). Repeat it for up to 10 folders. The Scan is a Partial Scan, and with --wait or --run it exits 9. |
 | `--runner` `<name>` | this computer's Runner, else the Account's only Runner | none | The Runner that takes the Scan, by name or ID. |
-| `--run` | off | The Scan runs on this computer and uses your Claude plan. | Run the Scan on this computer, with this computer's Runner, and follow it to the end. With --json the run's events come first, one per line, then the result object. |
+| `--fix-check` `<scan-id>` | off: an ordinary Scan | none beyond the Scan | Look again for the open problems of the branch this Scan read: its full ID, a prefix of 8 or more characters, or `latest`. |
+| `--run` | off | The Scan runs on this computer and uses your Claude plan. | Run the Scan on this computer, with this computer's Runner, and follow it to the end. Only this Scan is run. When another process of this Runner (such as `elise run`) takes it first, follow it there. With --json the run's events come first, one per line, then the result object. |
 | `--wait` | off | none | Follow the Scan and exit with its result. |
-| `--timeout` `<time>` | 1h | none | With --wait: stop waiting after this long (90, 30m or 2h). The Scan keeps running. |
+| `--timeout` `<time>` | 1h | none | With --wait, or with --run when another process takes the Scan: stop waiting after this long (90, 30m or 2h). The Scan keeps running. |
 | `--yes`, `-y` | off | Starts the Scan without asking. | Do not ask. Needed when there is no terminal. |
 | `--fail-on` `<severity>` | off: findings do not change the exit code | none | With --wait or --run: exit 10 when a succeeded Scan holds a finding at this severity or above (critical, high, medium, low, informational). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5, 7, 8, 9, 10. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile quick|standard|deep, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it}), error {code, message, next} unless the Scan succeeded and no finding matched. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, needs_yes, zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5, 7, 8, 9, 10. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile quick|standard|deep, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it}), error {code, message, next} unless the Scan succeeded and no finding matched. With --fix-check the scan also holds fixCheckOf (the first Scan's ID). With --model, --effort or --folder the scan also holds model, effort or folders: what you chose. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_model, bad_effort, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, needs_yes, bad_scan_id, scan_not_found, ambiguous_scan (with matches), zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, require_pushed_needs_checkout, work_not_pushed, pushed_check_failed, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+
+#### `elise runners`
+
+List the Runners of this Account.
+
+```
+elise runners [--json]
+```
+
+One line per Runner with its name, state (connected, waiting for its pairing code to be used, or expired) and ID, and which one is this computer's. Only a connected Runner can take a Scan: name it with `elise scan --runner`. Uses CLI access (scope read is enough).
+
+Needs: CLI access from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, runners (id, name, state connected|waiting|expired, thisComputer). Failure codes: no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
 #### `elise run`
 
@@ -693,7 +717,7 @@ Record a decision on a finding: fixed, a false positive or an accepted risk.
 elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--days <n>] [--repo <repo>] [--json]
 ```
 
-Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start.
+Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.
 
 Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
@@ -736,7 +760,7 @@ Show what changed since the Scan before it on the same branch.
 elise diff <scan-id> [--json]
 ```
 
-The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0.
+The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) is compared with the first Scan it names: each old problem is found again, not found or not re-checked (one it was not given or did not reach). Not found closes nothing.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 
@@ -745,7 +769,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, previousScanId (or null), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, previousScanId (or null), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, foundAgain, notFound, notRechecked}: the same entries); previousScanId is then the first Scan, and fixed and regressed are empty. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
 #### `elise verdict`
 
@@ -876,7 +900,7 @@ Clear one Signal.
 elise signals dismiss <signal-id> [--json]
 ```
 
-Takes the Signal ID that `elise signals` prints. A dismissed Signal is gone from the list for everyone in the Account. A Signal that is already dismissed, or not in this Account, exits 1. Needs CLI access with scope start.
+Takes the Signal ID that `elise signals` prints. A dismissed Signal is gone from the list for everyone in the Account. A Signal that is already dismissed, or not in this Account, exits 1. Needs CLI access with scope start that may record decisions; without it Elise refuses, and you dismiss it in the dashboard.
 
 Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
@@ -918,7 +942,7 @@ Say whether this Runner is unpaired, connected, revoked or offline, and what CLI
 elise status
 ```
 
-Also says where each credential is kept, the scope of the CLI access, and lists the kept work folders. A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.
+Also says where each credential is kept, the scope of the CLI access and whether it may record decisions, and lists the kept work folders.A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.
 
 Needs: Nothing. It works unpaired.
 
@@ -927,7 +951,7 @@ Needs: Nothing. It works unpaired.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, state (the Runner: connected, unpaired, revoked, offline), runnerTokenHeld, tokenPlace (variable, keychain, file), runner and account when connected, cliAccess (held, state none|valid|revoked|offline, scope read|start|admin or null, place variable|keychain|file or null), folders (scanId, path, resumable, phases). Failure codes: unpaired, revoked, offline, usage
+Exit codes: 0, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, state (the Runner: connected, unpaired, revoked, offline), runnerTokenHeld, tokenPlace (variable, keychain, file), runner and account when connected, cliAccess (held, state none|valid|revoked|offline, scope read|start|admin or null, place variable|keychain|file or null; with state valid also mayRecordDecisions true, false or null when Elise did not say), folders (scanId, path, resumable, phases). Failure codes: unpaired, revoked, offline, usage
 
 #### `elise doctor`
 
@@ -937,7 +961,7 @@ Check this computer's setup, one line per check.
 elise doctor [host...]
 ```
 
-Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix.
+Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix. A last line says whether the installed agent skill is current. A missing or old skill shows as skip and does not fail the command.
 
 Needs: Nothing. It works unpaired, and reports that.
 
@@ -1014,13 +1038,13 @@ Install the agent skill that teaches an AI agent to use the Elise CLI.
 elise skill install [--dir <path>] [--json]
 ```
 
-Writes SKILL.md, built from this command table, to ~/.claude/skills/elise (or the folder given) and prints a snippet for AGENTS.md or CLAUDE.md. Run it again after an update: it replaces the file.
+Writes two files to skills/elise in your Claude Code folder (or to the folder given): SKILL.md, the steps of a Scan job that a coding agent reads first, and commands.md, the command list built from this command table. Prints a snippet for AGENTS.md or CLAUDE.md. That folder is CLAUDE_CONFIG_DIR when it is set, else ~/.claude. When a file there differs from this version of elise, other commands say so on standard error. Nothing replaces it until you run this again. A folder given with --dir is not checked.
 
 Needs: Nothing. It works unpaired.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--dir` `<path>` | ~/.claude/skills/elise | none | Write SKILL.md into this folder instead, for an agent tool other than Claude Code. |
+| `--dir` `<path>` | skills/elise in the Claude Code folder | none | Write both files into this folder instead, for an agent tool other than Claude Code. |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 

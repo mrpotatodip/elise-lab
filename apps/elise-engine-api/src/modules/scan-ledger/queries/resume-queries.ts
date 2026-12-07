@@ -20,6 +20,7 @@ export const resumeSourceEffect = (
           status: scans.status,
           error: scans.error,
           ref: scans.ref,
+          fixCheckOf: scans.fixCheckOf,
           maxBudgetUsd: scans.maxBudgetUsd,
           repoUrl: scanRepos.url,
           provider: scanRepos.provider,

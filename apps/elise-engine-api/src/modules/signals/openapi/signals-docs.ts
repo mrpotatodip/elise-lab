@@ -87,7 +87,7 @@ export const checkAcceptedRiskDoc = describeRoute({
     context:
       "Before an accepted risk is saved, one yes/no question goes to TypeSafe: does the note give a reason the risk is acceptable for this Finding. It sends the Finding's title, description, severity and evidence text and the note, never source code. It never blocks: a weak reason only returns a Signal to show a warning, and the decision may be saved over it (send its ID as `signalId` on the triage request).",
     steps: [
-      "The Worker checks the session and that the login's Role holds `company:findings:accepted_risk:update`.",
+      "The Worker checks the session and that the login's Role holds `company:findings:accepted_risk:update`. CLI access that may not record decisions gets a 403 with `CLI_NO_DECISIONS`.",
       "The Worker answers 404 if the account has no such Finding. With Signals off, or no TypeSafe key, no question is asked and `signal` is null.",
       "The Worker asks TypeSafe. A weak reason (probability at or below the engine threshold) is stored and returned as `signal`; a good reason, a doubtful answer or a TypeSafe failure returns null.",
     ],
@@ -116,6 +116,7 @@ export const dismissSignalDoc = describeRoute({
     context: "A dismissed Signal is hidden for the whole account. The row is kept.",
     steps: [
       "The Worker checks the token or session and the account.",
+      "CLI access that may not record decisions gets a 403 with `CLI_NO_DECISIONS`.",
       "The Worker answers 404 if the account has no live Signal with this ID.",
       "The Worker hides the Signal.",
     ],

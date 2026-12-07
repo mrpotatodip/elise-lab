@@ -22,15 +22,16 @@ fn doctor_with_everything_in_order_prints_a_pass_line_per_check_and_exits_0() {
     let mut runner = paired(&engine);
     list_gitlab_host(&runner);
     let stubs = runner.stub_tools(&["claude", "node"]);
+    assert_eq!(runner.run(&["skill", "install"], "").code, 0);
 
     let output = runner.run(&["doctor", "github.com"], "");
 
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let lines: Vec<&str> = output.stdout.lines().collect();
     let checks: &[&str] = if cfg!(windows) {
-        &["git", "git for windows", "claude", "node", "paired", "github.com", "git.acme.dev"]
+        &["git", "git for windows", "claude", "node", "paired", "github.com", "git.acme.dev", "agent skill"]
     } else {
-        &["git", "claude", "paired", "github.com", "git.acme.dev"]
+        &["git", "claude", "paired", "github.com", "git.acme.dev", "agent skill"]
     };
     assert_eq!(lines.len(), checks.len(), "{}", output.stdout);
     for (line, check) in lines.iter().zip(checks) {
@@ -39,6 +40,30 @@ fn doctor_with_everything_in_order_prints_a_pass_line_per_check_and_exits_0() {
     let calls = stubs.git_calls();
     assert!(calls.contains("https://github.com/") && calls.contains("https://git.acme.dev/"), "{calls}");
     assert!(!calls.contains("clone"), "{calls}");
+}
+
+#[test]
+fn doctor_names_the_skill_install_command_until_the_skill_is_current_and_never_fails_for_it() {
+    for (installed, edited, status, names_it) in [(false, false, "skip", true), (true, true, "skip", true), (true, false, "pass", false)] {
+        let engine = Engine::start();
+        let mut runner = paired(&engine);
+        runner.stub_tools(&["claude", "node"]);
+        if installed {
+            assert_eq!(runner.run(&["skill", "install"], "").code, 0);
+        }
+        if edited {
+            let file = runner.home.join("claude-config").join("skills").join("elise").join("SKILL.md");
+            std::fs::write(file, "from an older elise").unwrap();
+        }
+
+        let output = runner.run(&["doctor", "github.com"], "");
+
+        assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+        let line = output.stdout.lines().find(|line| line.contains("agent skill:")).unwrap_or_default();
+        assert!(line.starts_with(status), "installed {installed}, edited {edited}: {}", output.stdout);
+        assert_eq!(line.contains("`elise skill install`"), names_it, "{line}");
+        assert!(!output.stderr.contains("out of date"), "{}", output.stderr);
+    }
 }
 
 #[test]

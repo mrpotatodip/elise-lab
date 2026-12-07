@@ -11,8 +11,9 @@ pub enum Command {
     Run { once: bool, parallel: usize, json: bool },
     Resume { scan_id: String, json: bool },
     Repos { json: bool },
+    Runners { json: bool },
     Repo { repo: String, json: bool },
-    Scan(ScanArgs),
+    Scan(Box<ScanArgs>),
     Scans { repo: Option<String>, json: bool },
     ScanShow { scan_id: String, json: bool },
     Trace { scan_id: String, summary: bool, json: bool },
@@ -227,15 +228,17 @@ pub fn parse(args: &[String]) -> Parsed {
         ("resume", [scan_id]) => Parsed::Command(Command::Resume { scan_id: scan_id.to_string(), json: has("--json") }),
         ("resume", []) => Parsed::Usage("`resume` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`".to_string()),
         ("repos", []) => Parsed::Command(Command::Repos { json: has("--json") }),
+        ("runners", []) => Parsed::Command(Command::Runners { json: has("--json") }),
         ("repo", [repo]) => Parsed::Command(Command::Repo { repo: repo.to_string(), json: has("--json") }),
         ("repo", []) => Parsed::Usage("`repo` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
         ("scan", [] | [_]) => {
             scan_args.repo = positional.first().map(|repo| repo.to_string());
+            scan_args.require_pushed = has("--require-pushed");
             scan_args.run = has("--run");
             scan_args.wait = has("--wait");
             scan_args.yes = has("--yes") || has("-y");
             scan_args.json = has("--json");
-            Parsed::Command(Command::Scan(scan_args))
+            Parsed::Command(Command::Scan(Box::new(scan_args)))
         }
         ("scans", []) => Parsed::Command(Command::Scans { repo, json: has("--json") }),
         ("scan-show", [scan_id]) => Parsed::Command(Command::ScanShow { scan_id: scan_id.to_string(), json: has("--json") }),

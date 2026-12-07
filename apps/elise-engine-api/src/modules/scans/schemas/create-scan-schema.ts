@@ -34,6 +34,10 @@ export const CreateScanBodySchema = z
         description:
           "Scan only these folders of the repository, written relative to its root, with no globs. At most 10. Runs on a Runner only. The Scan is a Partial Scan and never counts as a full pass in the Verdict. Leave it out to scan everything.",
       }),
+    fix_check_of: z.string().min(1).optional().meta({
+      description:
+        "Make this a fix check of that Scan: look again for the open problems of the Branch it read. The new Scan is a one-off Scan, takes no Branch place and decides nothing. Name a succeeded Scan of a Branch of the same repository. Runs on a Runner only.",
+    }),
     archive_id: z.uuid().optional().meta({
       description:
         "For provider upload only: the zip of the app to scan. An upload Scan runs on a Runner and takes no ref.",

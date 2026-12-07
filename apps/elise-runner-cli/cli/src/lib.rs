@@ -8,6 +8,7 @@ pub mod comments_args;
 pub mod completions;
 pub mod help;
 pub mod json;
+pub mod local_work;
 pub mod manage;
 pub mod manage_args;
 pub mod repos;
@@ -94,6 +95,9 @@ pub fn main(args: &[String]) -> Exit {
             return Exit::Usage;
         }
     };
+    if !matches!(command, Command::SkillInstall { .. } | Command::Doctor { .. }) {
+        skill::warn_if_out_of_date();
+    }
     let interactive = !args.iter().any(|arg| arg == "--no-input")
         && (std::io::stdin().is_terminal() || std::env::var_os("ELISE_TEST_TERMINAL").is_some());
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("the async runtime starts");
@@ -115,6 +119,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::ArchivesList { app, json } => archives::list(&store, &app, json).await,
             Command::ArchivesRemove { app, archive, yes, json } => archives::remove(&store, &app, &archive, yes, interactive, json).await,
             Command::Repos { json } => repos::repos(&store, json).await,
+            Command::Runners { json } => scan::runners(&store, json).await,
             Command::Repo { repo, json } => repos::repo(&store, &repo, json).await,
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,
             Command::SkillInstall { dir, json } => skill::install(dir.as_deref(), json),

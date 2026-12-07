@@ -16,6 +16,9 @@ const SCOPE_RANK = { read: 0, start: 1, admin: 2 } satisfies Record<CliAccessSco
 export const scopeCovers = (held: CliAccessScope, needed: CliAccessScope): boolean =>
   SCOPE_RANK[held] >= SCOPE_RANK[needed];
 
+export const cliMayRecordDecisions = (scope: CliAccessScope | null, chosen: boolean): boolean =>
+  chosen && scope !== null && scopeCovers(scope, "start");
+
 const START_POWERS = ["company:dashboard:read"] satisfies AccessPower[];
 const READ_POWERS = ["company:dashboard:read", "company:summary:read"] satisfies AccessPower[];
 

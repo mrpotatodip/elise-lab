@@ -48,6 +48,7 @@ export const claimRunnerJobEffect = (
   runnerId: string,
   now: Date,
   readsArchive = false,
+  onlyScanId?: string,
 ): Effect.Effect<TScanRunnerJob | null, DbError> =>
   Effect.tryPromise({
     try: () => {
@@ -65,10 +66,13 @@ export const claimRunnerJobEffect = (
           .from(scans)
           .where(and(eq(scans.id, scanRunnerJobs.scanId), eq(scans.status, "stopped"))),
       );
+      const asked = onlyScanId === undefined ? undefined : eq(scanRunnerJobs.scanId, onlyScanId);
       const next = db
         .select({ scanId: scanRunnerJobs.scanId })
         .from(scanRunnerJobs)
-        .where(and(eq(scanRunnerJobs.runnerId, runnerId), eq(scanRunnerJobs.state, "queued"), readable, stillWanted))
+        .where(
+          and(eq(scanRunnerJobs.runnerId, runnerId), eq(scanRunnerJobs.state, "queued"), asked, readable, stillWanted),
+        )
         .orderBy(asc(scanRunnerJobs.createdAt))
         .limit(1)
         .for("update", { skipLocked: true });
