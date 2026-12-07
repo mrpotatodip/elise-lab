@@ -97,6 +97,90 @@ fn scan_with_fix_check_names_the_first_scan_by_a_prefix_of_its_id() {
 }
 
 #[test]
+fn scan_shows_the_chosen_model_effort_and_folders_before_start_and_sends_them() {
+    let (engine, mut runner) = seeded();
+    asking(&mut runner);
+    let chosen = ["scan", "acme/widgets", "--model", "haiku", "--effort", "Max", "--folder", "apps/api", "--folder=packages/db"];
+
+    let declined = runner.run(&chosen, "n\n");
+    let plain = runner.run(&["scan", "acme/widgets"], "n\n");
+    let started = runner.run(&[&chosen[..], &["--yes", "--json"]].concat(), "");
+
+    assert_eq!((declined.code, plain.code, started.code), (1, 1, 0), "{}{}", started.stdout, started.stderr);
+    for line in ["Model:   claude-haiku-5-5", "Effort:  max", "Folders: apps/api, packages/db (a Partial Scan)"] {
+        assert!(declined.stdout.contains(line), "{line}: {}", declined.stdout);
+    }
+    for line in ["Model:   the default", "Effort:  the default", "Folders: all"] {
+        assert!(plain.stdout.contains(line), "{line}: {}", plain.stdout);
+    }
+    let sent = &engine.scan_posts()[0];
+    assert_eq!(
+        (&sent["model"], &sent["effort"], &sent["scope_paths"]),
+        (&json!("claude-haiku-5-5"), &json!("max"), &json!(["apps/api", "packages/db"]))
+    );
+    let shown = &json_of(&started)["scan"];
+    assert_eq!(
+        (&shown["model"], &shown["effort"], &shown["folders"]),
+        (&json!("claude-haiku-5-5"), &json!("max"), &json!(["apps/api", "packages/db"]))
+    );
+}
+
+#[test]
+fn a_model_or_effort_that_is_not_offered_exits_2_naming_the_ones_that_are() {
+    let (engine, runner) = seeded();
+
+    for (flag, code, allowed) in [
+        ("--model=opus", "bad_model", "claude-sonnet-5-5 (sonnet), claude-haiku-5-5 (haiku)"),
+        ("--effort=extreme", "bad_effort", "low, medium, high, xhigh, max"),
+    ] {
+        let output = runner.run(&["scan", "acme/widgets", flag, "--yes", "--json"], "");
+
+        assert_eq!(output.code, 2, "{}", output.stdout);
+        let failed = json_of(&output);
+        assert_eq!(failed["error"]["code"], code);
+        assert!(failed["error"]["message"].as_str().unwrap().contains(allowed), "{}", output.stdout);
+    }
+
+    assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
+}
+
+#[test]
+fn a_scan_of_some_folders_ends_as_a_partial_scan_that_names_the_folders_as_a_reason() {
+    let (engine, runner) = seeded();
+    engine.script_new_scan(&["succeeded"]);
+    engine.set_report(NEW_SCAN_ID, "# Report\n");
+
+    let output = runner.run(&["scan", "acme/widgets", "--folder", "apps/api", "--yes", "--wait"], "");
+
+    assert_eq!(output.code, 9, "{}{}", output.stdout, output.stderr);
+    assert!(output.stderr.contains("it was told to read only apps/api"), "{}", output.stderr);
+}
+
+#[test]
+fn runners_lists_the_accounts_runners_and_marks_this_computers() {
+    let (engine, runner) = seeded();
+    engine.add_runner(LAPTOP, "laptop", "waiting");
+    let before = runner.run(&["runners", "--json"], "");
+    paired(&engine, &runner);
+
+    let json = runner.run(&["runners", "--json"], "");
+    let text = runner.run(&["runners"], "");
+
+    assert_eq!((before.code, json.code, text.code), (0, 0, 0), "{}{}", json.stdout, json.stderr);
+    assert_eq!(json_of(&before)["runners"][0]["thisComputer"], json!(false));
+    assert_eq!(
+        json_of(&json)["runners"],
+        json!([
+            { "id": RUNNER_ID, "name": "build-box", "state": "connected", "thisComputer": true },
+            { "id": LAPTOP, "name": "laptop", "state": "waiting", "thisComputer": false },
+        ])
+    );
+    for word in ["build-box", "this computer", "laptop", "waiting"] {
+        assert!(text.stdout.contains(word), "{word}: {}", text.stdout);
+    }
+}
+
+#[test]
 fn scan_with_no_terminal_and_no_yes_exits_2_and_starts_nothing() {
     let (engine, runner) = seeded();
 

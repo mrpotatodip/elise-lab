@@ -1,5 +1,5 @@
 use crate::access;
-use crate::commands::{confirm, dollars, fail};
+use crate::commands::{confirm, fail};
 use crate::json;
 use crate::repos::{day, print_table};
 use crate::scan::{self, usage};
@@ -89,12 +89,11 @@ async fn send(client: &EngineClient<'_>, target: &Target, file: &Path, json: boo
     Ok(Sent { app_id, created, archive })
 }
 
-pub async fn scan_zip(
+pub(crate) async fn scan_zip(
     store: &Store,
     client: &EngineClient<'_>,
     args: &ScanArgs,
-    profile: &str,
-    budget: Option<f64>,
+    choices: &scan::Choices<'_>,
     timeout: u64,
     fix_check: Option<&str>,
 ) -> Exit {
@@ -118,9 +117,7 @@ pub async fn scan_zip(
     let new_note = if target.existing.is_none() { " (new: it will be added)" } else { "" };
     json::say(json, &format!("App:     {}{new_note}", target.name));
     json::say(json, &format!("Zip:     {} ({})", cli_archives::label_of(file), megabytes(size)));
-    json::say(json, &format!("Profile: {profile}"));
-    json::say(json, &format!("Cap:     {}", budget.map(dollars).unwrap_or_else(|| "the profile's default".to_string())));
-    json::say(json, &format!("Runner:  {}", runner.name));
+    choices.say(json, &runner.name);
     if !args.yes && !confirm("Upload this zip and start this Scan?") {
         return fail(json, Exit::Error, "declined", "Nothing was uploaded or started.", "elise scan");
     }
@@ -132,11 +129,12 @@ pub async fn scan_zip(
         provider: "upload",
         url: &target.name,
         branch: None,
-        profile,
-        budget,
+        profile: choices.profile,
+        budget: choices.budget,
         runner_id: &runner.id,
         archive_id: Some(&sent.archive.id),
         fix_check_of: fix_check,
+        settings: &choices.settings,
     };
     let queued = match scan_start::start(client, &request).await {
         Ok(queued) => queued,
@@ -146,12 +144,13 @@ pub async fn scan_zip(
         "id": queued.scan_id,
         "repo": target.name,
         "branch": null,
-        "profile": queued.profile.as_deref().unwrap_or(profile),
-        "capUsd": queued.max_budget_usd.or(budget),
+        "profile": queued.profile.as_deref().unwrap_or(choices.profile),
+        "capUsd": queued.max_budget_usd.or(choices.budget),
         "runner": { "id": runner.id, "name": runner.name },
         "app": { "id": sent.app_id, "created": sent.created },
         "archive": { "id": sent.archive.id, "label": sent.archive.label, "sizeBytes": sent.archive.size_bytes },
     });
+    choices.add_to(&mut shown);
     if let Some(first) = fix_check {
         shown["fixCheckOf"] = json!(first);
     }

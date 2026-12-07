@@ -2,6 +2,7 @@ use crate::access::{self, Resolved};
 use crate::archives;
 use crate::commands::{self, confirm, dollars, fail};
 use crate::json;
+use crate::repos;
 use crate::scan_args::ScanArgs;
 use crate::store::Store;
 use crate::Exit;
@@ -138,6 +139,70 @@ pub(crate) async fn choose_runner(store: &Store, client: &EngineClient<'_>, args
     }
 }
 
+pub async fn runners(store: &Store, json: bool) -> Exit {
+    let client = match access::client(store, Scope::Read, json) {
+        Ok(client) => client,
+        Err(exit) => return exit,
+    };
+    let listed = match scan_start::list_runners(&client).await {
+        Ok(listed) => listed,
+        Err(why) => return access::denied(json, why),
+    };
+    let here = scan_start::this_runner(store.tokens()).await;
+    let is_here = |runner: &RunnerRow| here.as_ref().is_some_and(|here| here.id == runner.id);
+    if json {
+        let shown: Vec<Value> = listed
+            .iter()
+            .map(|runner| json!({ "id": runner.id, "name": runner.name, "state": runner.state, "thisComputer": is_here(runner) }))
+            .collect();
+        return json::emit(Exit::Ok, json!({ "runners": shown }), None);
+    }
+    if listed.is_empty() {
+        println!("No Runners in this Account yet.");
+        return Exit::Ok;
+    }
+    let mut rows = vec![["NAME", "STATE", "WHERE", "ID"].map(String::from).to_vec()];
+    rows.extend(listed.iter().map(|runner| {
+        let place = if is_here(runner) { "this computer" } else { "" };
+        vec![runner.name.clone(), runner.state.clone(), place.to_string(), runner.id.clone()]
+    }));
+    repos::print_table(&rows);
+    Exit::Ok
+}
+
+pub(crate) struct Choices<'a> {
+    pub(crate) profile: &'a str,
+    pub(crate) budget: Option<f64>,
+    pub(crate) settings: scan_start::Settings,
+}
+
+impl Choices<'_> {
+    pub(crate) fn say(&self, json: bool, runner: &str) {
+        let folders = match self.settings.folders.as_slice() {
+            [] => "all".to_string(),
+            chosen => format!("{} (a Partial Scan)", chosen.join(", ")),
+        };
+        json::say(json, &format!("Profile: {}", self.profile));
+        json::say(json, &format!("Model:   {}", self.settings.model.unwrap_or("the default")));
+        json::say(json, &format!("Effort:  {}", self.settings.effort.unwrap_or("the default")));
+        json::say(json, &format!("Cap:     {}", self.budget.map(dollars).unwrap_or_else(|| "the profile's default".to_string())));
+        json::say(json, &format!("Folders: {folders}"));
+        json::say(json, &format!("Runner:  {runner}"));
+    }
+
+    pub(crate) fn add_to(&self, shown: &mut Value) {
+        if let Some(model) = self.settings.model {
+            shown["model"] = json!(model);
+        }
+        if let Some(effort) = self.settings.effort {
+            shown["effort"] = json!(effort);
+        }
+        if !self.settings.folders.is_empty() {
+            shown["folders"] = json!(self.settings.folders);
+        }
+    }
+}
+
 pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     let json = args.json;
     let profile = match args.profile.as_deref() {
@@ -154,6 +219,21 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
             None => return usage(json, "bad_budget", "`--budget` takes a number of dollars above 0"),
         },
     };
+    let model = match args.model.as_deref() {
+        None => None,
+        Some(text) => match scan_start::model_of(text) {
+            Some(model) => Some(model),
+            None => return usage(json, "bad_model", &format!("`--model` takes one of: {}", scan_start::model_names())),
+        },
+    };
+    let effort = match args.effort.as_deref() {
+        None => None,
+        Some(text) => match scan_start::effort_of(text) {
+            Some(effort) => Some(effort),
+            None => return usage(json, "bad_effort", &format!("`--effort` takes one of: {}", scan_start::effort_names())),
+        },
+    };
+    let choices = Choices { profile, budget, settings: scan_start::Settings { model, effort, folders: args.folders.clone() } };
     let timeout = match args.timeout.as_deref() {
         None => DEFAULT_TIMEOUT_SECS,
         Some(text) => match scan_start::parse_timeout(text) {
@@ -191,7 +271,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         },
     };
     if args.zip.is_some() {
-        return archives::scan_zip(store, &client, args, profile, budget, timeout, fix_check.as_deref()).await;
+        return archives::scan_zip(store, &client, args, &choices, timeout, fix_check.as_deref()).await;
     }
     let text = args.repo.as_deref().unwrap_or(".");
     let (known, added, local_branch) = match access::resolve_repo(&client, text, json).await {
@@ -219,9 +299,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     let new_note = if added.is_some() { " (new: it will be added)" } else { "" };
     json::say(json, &format!("Repo:    {shown_repo}{new_note}"));
     json::say(json, &format!("Branch:  {}", shown_branch.as_deref().unwrap_or("the default branch")));
-    json::say(json, &format!("Profile: {profile}"));
-    json::say(json, &format!("Cap:     {}", budget.map(dollars).unwrap_or_else(|| "the profile's default".to_string())));
-    json::say(json, &format!("Runner:  {}", runner.name));
+    choices.say(json, &runner.name);
     if let Some(first) = &fix_check {
         json::say(json, &format!("Check:   look again for the open problems of Scan {first}"));
     }
@@ -242,6 +320,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         runner_id: &runner.id,
         archive_id: None,
         fix_check_of: fix_check.as_deref(),
+        settings: &choices.settings,
     };
     let queued = match scan_start::start(&client, &request).await {
         Ok(queued) => queued,
@@ -255,6 +334,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         "capUsd": queued.max_budget_usd.or(budget),
         "runner": { "id": runner.id, "name": runner.name },
     });
+    choices.add_to(&mut shown);
     if let Some(first) = fix_check {
         shown["fixCheckOf"] = json!(first);
     }
@@ -346,7 +426,15 @@ pub(crate) async fn started(
             end(json, Exit::FindingsFound, shown, "findings_at_or_above", &message, &format!("elise findings {}", queued.scan_id))
         }
         ("succeeded", true) => {
-            let message = format!("The Scan ended as a Partial Scan: money or time ran out before it covered everything.{spent} {link}");
+            let why = match args.folders.as_slice() {
+                [] => "money or time ran out before it covered everything.".to_string(),
+                chosen => format!(
+                    "it was told to read only {}. `elise report {} --full` says what else was left out.",
+                    chosen.join(", "),
+                    queued.scan_id
+                ),
+            };
+            let message = format!("The Scan ended as a Partial Scan: {why}{spent} {link}");
             end(json, Exit::PartialScan, shown, "partial_scan", &message, &next)
         }
         ("failed", _) => {
