@@ -57,7 +57,17 @@ export type ScanRepo = {
   stoppedUsage: (accountId: string, scanId: string, usage: ScanUsage) => Effect.Effect<void, DbError>;
   runnerTokenHash: (accountId: string, runnerId: string) => Effect.Effect<string | null, DbError>;
   resumeSource: (accountId: string, scanId: string) => Effect.Effect<ResumeSource | null, DbError>;
+  fixCheckSource: (accountId: string, scanId: string) => Effect.Effect<FixCheckSource | null, DbError>;
   unsealer: (accountId: string) => Effect.Effect<Unsealer, DbError>;
+};
+
+export type FixCheckSource = {
+  repoId: string;
+  status: ScanState;
+  skill: string;
+  branchId: string | null;
+  untrackedReason: string | null;
+  fixCheckOf: string | null;
 };
 
 export type ResumeSource = {
@@ -65,6 +75,7 @@ export type ResumeSource = {
   status: ScanState;
   error: string | null;
   ref: string | null;
+  fixCheckOf: string | null;
   maxBudgetUsd: number;
   repoUrl: string;
   provider: SourceProviderId;

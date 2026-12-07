@@ -12,7 +12,7 @@ pub enum Command {
     Resume { scan_id: String, json: bool },
     Repos { json: bool },
     Repo { repo: String, json: bool },
-    Scan(ScanArgs),
+    Scan(Box<ScanArgs>),
     Scans { repo: Option<String>, json: bool },
     ScanShow { scan_id: String, json: bool },
     Trace { scan_id: String, summary: bool, json: bool },
@@ -235,7 +235,7 @@ pub fn parse(args: &[String]) -> Parsed {
             scan_args.wait = has("--wait");
             scan_args.yes = has("--yes") || has("-y");
             scan_args.json = has("--json");
-            Parsed::Command(Command::Scan(scan_args))
+            Parsed::Command(Command::Scan(Box::new(scan_args)))
         }
         ("scans", []) => Parsed::Command(Command::Scans { repo, json: has("--json") }),
         ("scan-show", [scan_id]) => Parsed::Command(Command::ScanShow { scan_id: scan_id.to_string(), json: has("--json") }),

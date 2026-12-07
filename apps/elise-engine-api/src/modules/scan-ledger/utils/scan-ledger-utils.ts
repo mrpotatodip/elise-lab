@@ -50,6 +50,7 @@ export const scanRowToStatus = (
   ScanStatusSchema.parse({
     resumesScanId: row.resumesScanId,
     resumedByScanId,
+    fixCheckOf: row.fixCheckOf,
     partial: row.partial,
     scanId: row.id,
     accountId: row.tenantId,

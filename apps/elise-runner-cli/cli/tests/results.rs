@@ -483,6 +483,39 @@ fn diff_shows_what_changed_and_json_is_the_engine_answer() {
 }
 
 #[test]
+fn diff_of_a_fix_check_shows_the_three_answers_against_the_first_scan_and_never_says_fixed() {
+    let (engine, runner) = seeded();
+    let entry = |print: &str, title: &str| json!({ "fingerprint": print, "status": "confirmed", "severity": "high", "title": title, "class": "injection", "file": "src/db.ts", "line": 12 });
+    engine.set_diff(
+        SCAN,
+        json!({
+            "scanId": SCAN,
+            "previousScanId": OLD,
+            "new": [entry("n1", "Added by the fix")],
+            "stillOpen": [entry("a1", "SQL built from input"), entry("s1", "Decided before")],
+            "regressed": [],
+            "fixed": [],
+            "notRechecked": [entry("c1", "Weak token")],
+            "fixCheck": {
+                "firstScanId": OLD,
+                "foundAgain": [entry("a1", "SQL built from input")],
+                "notFound": [entry("b1", "Open redirect")],
+                "notRechecked": [entry("c1", "Weak token")],
+            },
+        }),
+    );
+
+    let shown = json_of(&runner.run(&["diff", "000000001", "--json"], ""));
+    let text = runner.run(&["diff", "000000001"], "");
+
+    assert_eq!(titles(&shown["fixCheck"], "notFound"), ["Open redirect"]);
+    let wanted = format!(
+        "Scan {SCAN} is a fix check of {OLD}\nFound again (1):\n  high  SQL built from input  src/db.ts:12\nNot found (1):\n  high  Open redirect  src/db.ts:12\nElise looked again and did not find it. Elise still lists it as open.\nNot re-checked (1):\n  high  Weak token  src/db.ts:12\nNew (1):\n  high  Added by the fix  src/db.ts:12\nAlso reported, seen before on that branch (1):\n  high  Decided before  src/db.ts:12\n"
+    );
+    assert_eq!(text.stdout, wanted, "{}", text.stderr);
+}
+
+#[test]
 fn verdict_judges_the_latest_commit_of_the_default_branch() {
     let (engine, runner) = seeded();
 

@@ -56,9 +56,17 @@ export const neonScanResults = (
             const row = yield* lockedScanRowEffect(tx, params.accountId, params.scanId);
             if (!mayWrite(row.status)) return { written: false, status: row.status };
             const outcome: ScanBranchOutcome =
-              results.status === "succeeded"
-                ? yield* resolveScanBranchEffect(tx, params.accountId, row.repoId, { name: row.branch, ref: row.ref })
-                : { id: null, reason: null };
+              results.status !== "succeeded"
+                ? { id: null, reason: null }
+                : row.fixCheckOf !== null
+                  ? {
+                      id: null,
+                      reason: `this is a fix check of Scan ${row.fixCheckOf}, so it adds nothing to a branch`,
+                    }
+                  : yield* resolveScanBranchEffect(tx, params.accountId, row.repoId, {
+                      name: row.branch,
+                      ref: row.ref,
+                    });
             const branch = { ...outcome, name: outcome.name ?? row.branch };
             const record = scanRecordOf(
               params,

@@ -50,6 +50,10 @@ export const ScanStatusSchema = documentFields(ContractScanStatusSchema, {
     description:
       "How many candidate pairs the possible-duplicate Signal step left unasked because of its per-Scan cap. Null when the step did not run.",
   },
+  fixCheckOf: {
+    description:
+      "The first Scan this fix check looks again for. A fix check is a one-off Scan: its diff says which old problems it found again. Null for any other scan.",
+  },
   status: { example: "succeeded" },
   createdAt: { example: "2026-11-07T02:45:14.278Z" },
   files: { example: ["REPORT.md", "findings.json"] },

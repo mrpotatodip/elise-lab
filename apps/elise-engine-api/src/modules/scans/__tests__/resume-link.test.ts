@@ -44,6 +44,7 @@ describe("resuming a Scan of an uploaded zip", () => {
       status: "failed",
       error: "crashed",
       ref: null,
+      fixCheckOf: null,
       maxBudgetUsd: 7,
       repoUrl: "https://github.com/o/n",
       provider: "github",

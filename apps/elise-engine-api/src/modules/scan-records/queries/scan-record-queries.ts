@@ -6,11 +6,23 @@ import { toDbError, type DbError } from "#/lib/effect-query";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import type { ScanRecord } from "#/modules/scan-records/types";
 
-export type ScanRowOf = { repoId: string; status: ScanStateValue; branch: string | null; ref: string | null };
+export type ScanRowOf = {
+  repoId: string;
+  status: ScanStateValue;
+  branch: string | null;
+  ref: string | null;
+  fixCheckOf: string | null;
+};
 
 const scanRowQuery = (db: AppDbType, tenantId: string, scanId: string) =>
   db
-    .select({ repoId: scans.repoId, status: scans.status, branch: scans.branch, ref: scans.ref })
+    .select({
+      repoId: scans.repoId,
+      status: scans.status,
+      branch: scans.branch,
+      ref: scans.ref,
+      fixCheckOf: scans.fixCheckOf,
+    })
     .from(scans)
     .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId)));
 

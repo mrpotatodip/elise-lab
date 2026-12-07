@@ -89,7 +89,15 @@ async fn send(client: &EngineClient<'_>, target: &Target, file: &Path, json: boo
     Ok(Sent { app_id, created, archive })
 }
 
-pub async fn scan_zip(store: &Store, client: &EngineClient<'_>, args: &ScanArgs, profile: &str, budget: Option<f64>, timeout: u64) -> Exit {
+pub async fn scan_zip(
+    store: &Store,
+    client: &EngineClient<'_>,
+    args: &ScanArgs,
+    profile: &str,
+    budget: Option<f64>,
+    timeout: u64,
+    fix_check: Option<&str>,
+) -> Exit {
     let json = args.json;
     let file = Path::new(args.zip.as_deref().unwrap_or_default());
     let size = match cli_archives::check_file(file) {
@@ -128,12 +136,13 @@ pub async fn scan_zip(store: &Store, client: &EngineClient<'_>, args: &ScanArgs,
         budget,
         runner_id: &runner.id,
         archive_id: Some(&sent.archive.id),
+        fix_check_of: fix_check,
     };
     let queued = match scan_start::start(client, &request).await {
         Ok(queued) => queued,
         Err(why) => return access::denied(json, why),
     };
-    let shown = json!({
+    let mut shown = json!({
         "id": queued.scan_id,
         "repo": target.name,
         "branch": null,
@@ -143,6 +152,9 @@ pub async fn scan_zip(store: &Store, client: &EngineClient<'_>, args: &ScanArgs,
         "app": { "id": sent.app_id, "created": sent.created },
         "archive": { "id": sent.archive.id, "label": sent.archive.label, "sizeBytes": sent.archive.size_bytes },
     });
+    if let Some(first) = fix_check {
+        shown["fixCheckOf"] = json!(first);
+    }
     scan::started(store, client, args, &queued, shown, timeout).await
 }
 

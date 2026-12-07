@@ -83,6 +83,19 @@ fn scan_sends_the_branch_budget_and_profile_whatever_name_the_profile_goes_by() 
 }
 
 #[test]
+fn scan_with_fix_check_names_the_first_scan_by_a_prefix_of_its_id() {
+    let (engine, runner) = seeded();
+    let first = "0abcdef12-1111-4111-8111-111111111111";
+    engine.add_scan(support::scan_json(first, WIDGETS, "acme/widgets", "succeeded"));
+
+    let output = runner.run(&["scan", "acme/widgets", "--branch", "elise-fix/0abcdef1", "--fix-check", "0abcdef1", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert_eq!(engine.scan_posts()[0]["fix_check_of"], json!(first));
+    assert_eq!(json_of(&output)["scan"]["fixCheckOf"], json!(first));
+}
+
+#[test]
 fn scan_with_no_terminal_and_no_yes_exits_2_and_starts_nothing() {
     let (engine, runner) = seeded();
 

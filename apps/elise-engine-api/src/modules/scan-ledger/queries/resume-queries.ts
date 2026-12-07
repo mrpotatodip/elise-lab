@@ -4,7 +4,30 @@ import { scanArchiveLinks, scanRepos, scanRunnerJobs, scans } from "@repo/db-eli
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
-import type { ResumeSource } from "#/modules/scan-ledger/types";
+import type { FixCheckSource, ResumeSource } from "#/modules/scan-ledger/types";
+
+export const fixCheckSourceEffect = (
+  db: AppDbType,
+  accountId: string,
+  scanId: string,
+): Effect.Effect<FixCheckSource | null, DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const [row] = await db
+        .select({
+          repoId: scans.repoId,
+          status: scans.status,
+          skill: scans.skill,
+          branchId: scans.branchId,
+          untrackedReason: scans.untrackedReason,
+          fixCheckOf: scans.fixCheckOf,
+        })
+        .from(scans)
+        .where(and(eq(scans.tenantId, accountId), eq(scans.id, scanId)));
+      return row ?? null;
+    },
+    catch: toDbError,
+  });
 
 export const resumeSourceEffect = (
   db: AppDbType,
@@ -20,6 +43,7 @@ export const resumeSourceEffect = (
           status: scans.status,
           error: scans.error,
           ref: scans.ref,
+          fixCheckOf: scans.fixCheckOf,
           maxBudgetUsd: scans.maxBudgetUsd,
           repoUrl: scanRepos.url,
           provider: scanRepos.provider,
