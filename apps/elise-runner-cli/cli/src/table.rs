@@ -1232,7 +1232,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Help",
         summary: "Install the agent skill that teaches an AI agent to use the Elise CLI.",
         usage: "elise skill install [--dir <path>] [--json]",
-        about: "Writes SKILL.md, built from this command table, to skills/elise in your Claude Code folder (or to the folder given) and prints a snippet for AGENTS.md or CLAUDE.md. That folder is CLAUDE_CONFIG_DIR when it is set, else ~/.claude. When the file there differs from this version of elise, other commands say so on standard error. Nothing replaces it until you run this again. A folder given with --dir is not checked.",
+        about: "Writes two files to skills/elise in your Claude Code folder (or to the folder given): SKILL.md, the steps of a Scan job that a coding agent reads first, and commands.md, the command list built from this command table. Prints a snippet for AGENTS.md or CLAUDE.md. That folder is CLAUDE_CONFIG_DIR when it is set, else ~/.claude. When a file there differs from this version of elise, other commands say so on standard error. Nothing replaces it until you run this again. A folder given with --dir is not checked.",
         flags: &[
             Flag {
                 name: "--dir",
@@ -1240,7 +1240,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("path"),
                 default: "skills/elise in the Claude Code folder",
                 cost: "none",
-                about: "Write SKILL.md into this folder instead, for an agent tool other than Claude Code.",
+                about: "Write both files into this folder instead, for an agent tool other than Claude Code.",
             },
             JSON_FLAG,
         ],
