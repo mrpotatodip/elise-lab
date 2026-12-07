@@ -10,7 +10,7 @@ import { scanFindings, scanRepos, scanSignals, scans, tenants } from "@repo/db-e
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { repoIdentityOf, sameRepoIdentity } from "#/modules/scan-ledger";
+import { repoIdentityOf, sameRepoIdentity, sameRepoNamed } from "#/modules/scan-ledger";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 
 export const findSignalsSettingsEffect = (db: AppDbType, tenantId: string): Effect.Effect<SignalsSettings, DbError> =>
@@ -123,7 +123,7 @@ export const findReasonCheckInputEffect = (
         .where(
           and(
             eq(scanFindings.tenantId, tenantId),
-            sameRepoIdentity(tenantId, repoIdentityOf(body.repo)),
+            sameRepoNamed(tenantId, body.repo),
             isNull(scanRepos.removedAt),
             eq(scanFindings.fingerprint, body.fingerprint),
           ),

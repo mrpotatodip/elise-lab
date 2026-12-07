@@ -21,7 +21,7 @@ import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { branchFindingRowIds, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
-import { repoIdentityOf, sameRepoIdentity } from "#/modules/scan-ledger";
+import { repoIdentityOf, sameRepoIdentity, sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
 
@@ -144,7 +144,7 @@ const listRows = (
 export const findingRepoIdEffect = (
   db: Pick<AppDbType, "select">,
   tenantId: string,
-  repoUrl: string,
+  repoName: string,
   fingerprint: string,
 ): Effect.Effect<string | null, DbError> =>
   Effect.tryPromise({
@@ -158,7 +158,7 @@ export const findingRepoIdEffect = (
           and(
             eq(scanFindings.tenantId, tenantId),
             ne(scans.status, "running"),
-            sameRepoIdentity(tenantId, repoIdentityOf(repoUrl)),
+            sameRepoNamed(tenantId, repoName),
             eq(scanFindings.fingerprint, fingerprint),
           ),
         )
