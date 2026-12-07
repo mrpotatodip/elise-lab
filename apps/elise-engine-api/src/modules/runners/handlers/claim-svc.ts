@@ -25,7 +25,8 @@ export const claimSvc = (request: RunnerClaimRequest): Effect.Effect<RunnerClaim
       sources,
       request.previousMaps,
       request.masterKey,
+      request.scanId,
     );
-    if (job === null) yield* noteReadSvc(mailbox, note, sources);
+    if (job === null && request.scanId === undefined) yield* noteReadSvc(mailbox, note, sources);
     return { known: true as const, job };
   });

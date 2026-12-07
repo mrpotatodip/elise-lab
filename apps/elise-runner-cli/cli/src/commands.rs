@@ -10,7 +10,7 @@ use elise_runner_core::git_access;
 use elise_runner_core::login::{self, LoginError, Waited};
 use elise_runner_core::pairing::{self, Replaced, RunnerError, RunnerStatus};
 use elise_runner_core::providers::Settings;
-use elise_runner_core::scan::{self, Claimed, Event, JobEnd, Stop, Stopper};
+use elise_runner_core::scan::{self, Claimed, Event, Job, JobEnd, Stop, Stopper};
 use std::collections::HashMap;
 use std::future::{poll_fn, Future};
 use std::io::{BufRead, Write};
@@ -623,7 +623,38 @@ fn revoked_body(json: bool, message: &str) -> Exit {
     fail_quietly(json, Exit::Revoked, "revoked", message, "elise pair <code>")
 }
 
+fn forget_removed_runner(store: &Store) -> String {
+    store.tokens().forget();
+    let message = if store.is_read_only() {
+        format!("Elise rejected the token in {TOKEN_VARIABLE}: the Runner was removed. Pair again to get a new one.")
+    } else {
+        "Elise rejected the token: the Runner was removed in Elise, so the token was forgotten. Pair again with a new code.".to_string()
+    };
+    eprintln!("{message}");
+    message
+}
+
+pub(crate) async fn run_scan(store: &Store, scan_id: &str, json: bool) -> Option<Exit> {
+    let Some(token) = store.tokens().token() else {
+        let message = "This computer is not paired. Pair it with `elise pair <code>`.";
+        return Some(fail(json, Exit::Unpaired, "unpaired", message, "elise pair <code>"));
+    };
+    match scan::claim_scan(&token, scan_id).await {
+        Claimed::Job(job) => Some(work(store, true, 1, json, Some(job)).await),
+        Claimed::Nothing { .. } => None,
+        Claimed::Removed => Some(revoked_body(json, &forget_removed_runner(store))),
+        Claimed::Offline => {
+            let message = "Could not reach Elise. Check the connection and try again.";
+            Some(fail(json, Exit::Offline, "offline", message, &format!("elise scan show {scan_id}")))
+        }
+    }
+}
+
 pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit {
+    work(store, once, parallel, json, None).await
+}
+
+async fn work(store: &Store, once: bool, parallel: usize, json: bool, mut claimed_already: Option<Box<Job>>) -> Exit {
     let Some(stop) = stop_on_signal("Stopping.") else {
         let message = "Could not listen for Ctrl-C and stop signals, so a Scan could not be stopped cleanly.";
         return fail(json, Exit::Error, "signals_unavailable", message, "elise run");
@@ -684,7 +715,11 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
                 return fail(json, Exit::Unpaired, "unpaired", message, "elise pair <code>");
             };
             while running.len() < parallel {
-                match scan::claim(&token).await {
+                let claimed = match claimed_already.take() {
+                    Some(job) => Claimed::Job(job),
+                    None => scan::claim(&token).await,
+                };
+                match claimed {
                     Claimed::Job(job) => {
                         offline = false;
                         claimed_any = true;
@@ -694,14 +729,7 @@ pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit
                         }));
                     }
                     Claimed::Removed => {
-                        store.tokens().forget();
-                        let message = if store.is_read_only() {
-                            format!("Elise rejected the token in {TOKEN_VARIABLE}: the Runner was removed. Pair again to get a new one.")
-                        } else {
-                            "Elise rejected the token: the Runner was removed in Elise, so the token was forgotten. Pair again with a new code."
-                                .to_string()
-                        };
-                        eprintln!("{message}");
+                        let message = forget_removed_runner(store);
                         ends.drain(store, &mut running).await;
                         return revoked_body(json, &message);
                     }

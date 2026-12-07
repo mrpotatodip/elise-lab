@@ -6,6 +6,7 @@ use support::{finding_json, job, repo_json, Engine, Output, Runner, CODE, NEW_SC
 
 const WIDGETS: &str = "a1111111-1111-4111-8111-111111111111";
 const LAPTOP: &str = "c2222222-2222-4222-8222-222222222222";
+const WAITING_SCAN: &str = "d4444444-4444-4444-8444-444444444444";
 const PLAIN: [&str; 4] = ["phase=recon cost=1.5", "phase=hunt cost=4", "phase=check cost=2.5", "phase=report cost=1"];
 
 fn seeded() -> (Engine, Runner) {
@@ -266,6 +267,7 @@ fn run_claims_the_scan_on_this_computer_and_exits_with_its_result() {
     let (engine, mut runner) = seeded();
     paired(&engine, &runner);
     runner.stub_tools(&["claude", "node"]);
+    engine.queue_job(job(WAITING_SCAN, PLAIN));
     engine.queue_job(job(NEW_SCAN_ID, PLAIN));
 
     let output = runner.run(&["scan", "acme/widgets", "--run", "--yes"], "");
@@ -276,6 +278,34 @@ fn run_claims_the_scan_on_this_computer_and_exits_with_its_result() {
     assert_eq!((results[0].0.as_str(), results[0].1["state"].clone()), (NEW_SCAN_ID, json!("succeeded")));
     assert_eq!(engine.scan_posts()[0]["runner_id"], RUNNER_ID);
     assert!(output.stdout.contains("Scan succeeded."), "{}", output.stdout);
+}
+
+#[test]
+fn run_follows_a_scan_another_process_took_and_leaves_the_waiting_ones() {
+    let (engine, runner) = seeded();
+    paired(&engine, &runner);
+    engine.queue_job(job(WAITING_SCAN, PLAIN));
+    engine.script_new_scan(&["queued", "running", "succeeded"]);
+
+    let output = runner.run(&["scan", "acme/widgets", "--run", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let shown = json_of(&output);
+    assert_eq!((shown["scan"]["status"].clone(), shown["scan"]["costUsd"].clone()), (json!("succeeded"), json!(3.25)));
+    assert!(output.stderr.contains("Following it"), "{}", output.stderr);
+    assert!(engine.results().is_empty());
+}
+
+#[test]
+fn run_stops_following_after_the_timeout_and_leaves_the_scan_running() {
+    let (engine, runner) = seeded();
+    paired(&engine, &runner);
+    engine.script_new_scan(&["running"]);
+
+    let output = runner.run(&["scan", "acme/widgets", "--run", "--yes", "--timeout", "1", "--json"], "");
+
+    assert_eq!(output.code, 8, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "wait_timeout");
 }
 
 #[test]

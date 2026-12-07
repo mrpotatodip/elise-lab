@@ -38,6 +38,7 @@ export type RunnerJobNote = { scanId: string; untoldError: string; requeued?: bo
 export type RunnerClaimRequest = {
   mailbox: RunnerMailbox;
   sources: readonly string[] | undefined;
+  scanId: string | undefined;
   identify: () => Promise<RunnerIdentity | null>;
   db: () => DbConnectType;
   previousMaps: PreviousMapStore;

@@ -98,13 +98,13 @@ const startScan = async (runnerId: string) => {
   return { scanId, sandbox, params, launched };
 };
 
-const claim = async (token: string, sources: string[] = ["git"]) => {
+const claim = async (token: string, sources: string[] = ["git"], scanId?: string) => {
   const { env } = fakeBindings();
   const res = await app.fetch(
     new Request("http://localhost/runners/claim", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ sources }),
+      body: JSON.stringify({ sources, scanId }),
     }),
     env,
     testExecutionContext,
@@ -153,6 +153,21 @@ describe("a claim with no note", () => {
 
     const [row] = await test.raw.select().from(tenantRunners).where(eq(tenantRunners.id, runner.id));
     expect(row?.jobSources).toEqual(["git", "archive"]);
+  });
+});
+
+describe("a claim for one Scan", () => {
+  it("takes that Scan only, and leaves the others for the next claim", async () => {
+    const runner = await pairedRunner();
+    const older = await startScan(runner.id);
+    const wanted = await startScan(runner.id);
+
+    const first = ClaimEnvelope.parse((await claim(runner.token, ["git"], wanted.scanId)).body).data?.scanId;
+    const again = await claim(runner.token, ["git"], wanted.scanId);
+
+    expect(first).toBe(wanted.scanId);
+    expect(again).toEqual(IDLE);
+    expect(await claimedScan(runner.token)).toBe(older.scanId);
   });
 });
 
