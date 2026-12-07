@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { Effect } from "effect";
 import { scanFindings, scanFindingTriage, scanRepoBranches, scanRepos, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
@@ -38,6 +39,39 @@ export const openProblemsEffect = (
         })),
     ),
   );
+
+export const fixCheckBranchEffect = (
+  db: AppDbType,
+  tenantId: string,
+  scanId: string,
+): Effect.Effect<{ branchId: string | null } | null, DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const first = alias(scans, "first_scan");
+      const [row] = await db
+        .select({ branchId: first.branchId })
+        .from(scans)
+        .innerJoin(first, and(eq(first.id, scans.fixCheckOf), eq(first.tenantId, scans.tenantId)))
+        .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId)));
+      return row ?? null;
+    },
+    catch: toDbError,
+  });
+
+export const saveFixCheckProblemsEffect = (
+  db: AppDbType,
+  tenantId: string,
+  scanId: string,
+  fixCheckProblems: { fingerprint: string; given: boolean }[],
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(scans)
+        .set({ fixCheckProblems })
+        .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId))),
+    catch: toDbError,
+  }).pipe(Effect.asVoid);
 
 export const decidedBranchIdEffect = (
   db: AppDbType,

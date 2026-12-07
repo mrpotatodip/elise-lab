@@ -499,6 +499,10 @@ async fn diff(store: &Store, text: &str, json: bool) -> Exit {
     if json {
         return json::emit(Exit::Ok, diff, None);
     }
+    if let Some(answers) = diff.get("fixCheck") {
+        print_fix_check(&row.scan_id, &diff, answers);
+        return Exit::Ok;
+    }
     match diff.get("previousScanId").and_then(Value::as_str) {
         Some(previous) => println!("Scan {} compared with {previous}", row.scan_id),
         None => {
@@ -528,6 +532,36 @@ async fn diff(store: &Store, text: &str, json: bool) -> Exit {
         println!("No changes.");
     }
     Exit::Ok
+}
+
+fn print_group<'a>(heading: &str, items: impl IntoIterator<Item = &'a Value>) -> bool {
+    let items: Vec<&Value> = items.into_iter().collect();
+    if items.is_empty() {
+        return false;
+    }
+    println!("{heading} ({}):", items.len());
+    for item in &items {
+        println!("{}", problem_line(item));
+    }
+    true
+}
+
+fn print_fix_check(scan_id: &str, diff: &Value, answers: &Value) {
+    let first = answers.get("firstScanId").and_then(Value::as_str).unwrap_or("-");
+    println!("Scan {scan_id} is a fix check of {first}");
+    let found = list_of(answers, "foundAgain");
+    let mut shown = print_group("Found again", found);
+    if print_group("Not found", list_of(answers, "notFound")) {
+        println!("Elise looked again and did not find it. Elise still lists it as open.");
+        shown = true;
+    }
+    shown |= print_group("Not re-checked", list_of(answers, "notRechecked"));
+    if !shown {
+        println!("The first Scan's branch had no open problems to look for.");
+    }
+    print_group("New", list_of(diff, "new"));
+    let among_found = |item: &Value| found.iter().any(|other| other.get("fingerprint") == item.get("fingerprint"));
+    print_group("Also reported, seen before on that branch", list_of(diff, "stillOpen").iter().filter(|item| !among_found(item)));
 }
 
 async fn verdict(store: &Store, text: &str, commit: Option<&str>, json: bool) -> Exit {

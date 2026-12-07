@@ -119,6 +119,7 @@ pub struct Request<'a> {
     pub budget: Option<f64>,
     pub runner_id: &'a str,
     pub archive_id: Option<&'a str>,
+    pub fix_check_of: Option<&'a str>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,6 +145,9 @@ pub async fn start(client: &EngineClient<'_>, request: &Request<'_>) -> Result<Q
     }
     if let Some(archive_id) = request.archive_id {
         body["archive_id"] = json!(archive_id);
+    }
+    if let Some(first) = request.fix_check_of {
+        body["fix_check_of"] = json!(first);
     }
     client.post("/scans", &body).await
 }

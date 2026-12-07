@@ -11,6 +11,8 @@ export const SCANS_NO_CLOUD_MESSAGE =
   "runner_id: cloud Scans are not offered. Connect a Runner and pick it to start the Scan.";
 export const SCANS_SCOPE_RUNNER_ONLY_MESSAGE =
   "scope_paths: a Scan of some folders runs only on a Runner. Pick a connected Runner, or leave the folders out.";
+export const SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE =
+  "fix_check_of: a fix check runs only on a Runner. Pick a connected Runner.";
 export const SCANS_GIT_REF = /^[\w][\w./-]{0,99}$/;
 
 export const RESUME_CLOUD_MESSAGE =

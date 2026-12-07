@@ -11,7 +11,7 @@ import { NotFound, toExternalError, type DbError, type ExternalError } from "#/l
 import type { ScanFiles } from "#/lib/scan-file-types";
 import { ScanOptionsSchema } from "#/schemas";
 import { normalizeBranchName } from "#/modules/branches";
-import { handoverFilesSvc } from "#/modules/decided-problems";
+import { scanHandoverFilesSvc } from "#/modules/decided-problems";
 import { previousMapFilesSvc, type PreviousMapStore } from "#/modules/previous-map";
 import {
   SCAN_PHASES_ORDER,
@@ -125,7 +125,12 @@ const claimNextJob = (
       return yield* claimNextJob(db, mailbox, runnerId, readsArchive, previousMaps, masterKey);
     }
     const handoverFiles = [
-      ...(yield* handoverFilesSvc(db, row.tenantId, row.repoUrl, row.ref ?? undefined, masterKey)),
+      ...(yield* scanHandoverFilesSvc(
+        db,
+        row.tenantId,
+        { scanId: row.scanId, repoUrl: row.repoUrl, ref: row.ref ?? undefined },
+        masterKey,
+      )),
       ...(previousMaps === undefined
         ? []
         : yield* previousMapFilesSvc(db, previousMaps, row.tenantId, row.repoUrl, row.ref ?? undefined, masterKey)),

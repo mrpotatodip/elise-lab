@@ -29,7 +29,7 @@ import {
   summaryOf,
 } from "#/modules/scan-ledger/utils";
 import { requireRepoPlace, restoreRemovedRepo } from "./repo-place-queries";
-import { resumeSourceEffect } from "./resume-queries";
+import { fixCheckSourceEffect, resumeSourceEffect } from "./resume-queries";
 import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
 type ScanRow = typeof scans.$inferSelect;
@@ -266,6 +266,7 @@ const createStatements = (db: AppDbType, params: ScanParams, repoId: string, now
       repoId,
       ref: params.ref ?? null,
       resumesScanId: params.resumesScanId ?? null,
+      fixCheckOf: params.fixCheckOf ?? null,
       status: "queued",
       skill: params.options.skill,
       model: params.options.model,
@@ -512,6 +513,7 @@ const scanWrites = (
     Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
       resumeSourceEffect(db, accountId, scanId, unsealer),
     ),
+  fixCheckSource: (accountId, scanId) => fixCheckSourceEffect(db, accountId, scanId),
   unsealer: (accountId) => unsealerEffect(db, masterKey, accountId),
 });
 
