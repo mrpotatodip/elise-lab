@@ -24,7 +24,7 @@ import {
   type RepoPlaces,
 } from "#/modules/scan-ledger";
 import { sourceProviderOf, type SourceProviderId } from "#/providers/registry";
-import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
+import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { openFindingText, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 import { branchStateOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
 import { weighedScanWhere } from "#/modules/verdict/queries";

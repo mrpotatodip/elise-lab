@@ -4,7 +4,6 @@ import type { ProfileCheckRow } from "#/modules/scan-records/types";
 // Reading findings.json
 // -----
 export const SCAN_RECORDS_FINDINGS_FILE = "findings.json";
-export const SCAN_RECORDS_PROFILE_SKILL = "full";
 export const SCAN_RECORDS_FULL_CLASS = "full-audit";
 export const SCAN_RECORDS_REPORT_FILE = "REPORT.md";
 export const SCAN_RECORDS_LEDGER_FILE = "coverage-ledger.json";

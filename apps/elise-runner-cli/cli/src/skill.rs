@@ -1,7 +1,7 @@
 use crate::json;
 use crate::table::{flags, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use crate::Exit;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const JOB: &str = include_str!("job.md");
 
@@ -59,14 +59,17 @@ fn command_section(text: &mut String, spec: &crate::table::Spec) {
     }
 }
 
-pub fn snippet() -> String {
-    "\
+pub fn snippet(job_file: &Path) -> String {
+    format!(
+        "\
 ## Elise CLI
 
-Use the `elise` command to run and check Elise Scans. Run `elise commands` for the list, then `elise commands <name> --json` for one command (`elise commands --json` prints all, which is long).
-Add `--json` to a command and read the exit code. Never answer a prompt: use `--yes` and `--no-input`.
-Never print a token. Run `elise skill install` to refresh the full skill file."
-        .to_string()
+To scan, report or fix with Elise, first read {} and follow it.
+For other work with the `elise` command, run `elise commands` for the list, then `elise commands <name> --json` for one command (`elise commands --json` prints all, which is long).
+Add `--json` and `--no-input` to a command and read the exit code. Ask the person before you start a Scan or change anything, and add `--yes` only after their yes.
+Never print a token. Run `elise skill install` to refresh the installed files.",
+        job_file.display()
+    )
 }
 
 const SKILL_FILE: &str = "SKILL.md";
@@ -119,7 +122,7 @@ pub fn install(dir: Option<&str>, json: bool) -> Exit {
         }
     }
     let file = dir.join(SKILL_FILE);
-    let snippet = snippet();
+    let snippet = snippet(&file);
     if json {
         let fields = serde_json::json!({ "path": file.display().to_string(), "snippet": snippet });
         return json::emit(Exit::Ok, fields, None);

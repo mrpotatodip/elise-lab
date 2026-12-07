@@ -1,7 +1,14 @@
-import type { HandoverFile } from "@repo/contracts/elise";
+import { normalizeScopePath, type HandoverFile } from "@repo/contracts/elise";
 import { OPEN_PROBLEM_CHECKS_FILE } from "#/constants";
 import { DECIDED_PROBLEMS_FILE, OPEN_PROBLEMS_FILE } from "#/modules/decided-problems/constants";
 import type { DecidedProblem, OpenProblem } from "#/modules/decided-problems/types";
+
+export const isInFolders = (file: string | null, folders: readonly string[] | undefined): boolean => {
+  if (folders === undefined || folders.length === 0) return true;
+  if (file === null) return false;
+  const path = normalizeScopePath(file);
+  return folders.some((folder) => path === folder || path.startsWith(`${folder}/`));
+};
 
 export const decidedProblemsHandover = (problems: readonly DecidedProblem[]): HandoverFile[] =>
   problems.length === 0 ? [] : [{ name: DECIDED_PROBLEMS_FILE, content: JSON.stringify({ problems }) }];

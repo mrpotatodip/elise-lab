@@ -44,6 +44,8 @@ import { tenantProjects } from "./tenant-projects";
 
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
 
+export type FixCheckProblem = { fingerprint: string; given: boolean };
+
 // -----
 // One row per repo an Account scans, so a repo has
 // one history however its URL was spelled. Its
@@ -158,10 +160,8 @@ export const scans = pgTable(
     signalPairsSkipped: integer("signal_pairs_skipped"),
     // The Scan this one resumes (ADR 0016). Set once, at creation; the earlier Scan's own row never changes. At most one Scan resumes a given Scan.
     resumesScanId: text("resumes_scan_id"),
-    // The first Scan a fix check names (ADR 0004). Set once, at creation. A Scan with it is a one-off Scan, whatever it read.
     fixCheckOf: text("fix_check_of"),
-    // The open problems of the first Scan's Branch when the Runner took the job, worst first; given says whether the check was handed this one. Null: not a fix check, or no Runner has taken it.
-    fixCheckProblems: jsonb("fix_check_problems").$type<{ fingerprint: string; given: boolean }[]>(),
+    fixCheckProblems: jsonb("fix_check_problems").$type<FixCheckProblem[]>(),
     status: text("status").$type<ScanStateValue>().notNull(),
     step: text("step").$type<ScanStepValue>(),
     skill: text("skill").notNull(),

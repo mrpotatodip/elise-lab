@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { scanFiles, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
+import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { PREVIOUS_MAP_ARCHITECTURE_FILE, PREVIOUS_MAP_LEDGER_FILE } from "#/modules/previous-map/constants";
 
 export type PreviousMapKeys = { architectureKey: string; ledgerKey: string | null };

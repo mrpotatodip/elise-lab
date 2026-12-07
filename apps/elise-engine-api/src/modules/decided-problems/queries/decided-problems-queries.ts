@@ -1,12 +1,19 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Effect } from "effect";
-import { scanFindings, scanFindingTriage, scanRepoBranches, scanRepos, scans } from "@repo/db-elise/schema";
+import {
+  scanFindings,
+  scanFindingTriage,
+  scanRepoBranches,
+  scanRepos,
+  scans,
+  type FixCheckProblem,
+} from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { isCommitId, normalizeBranchName } from "#/modules/branches/utils";
 import { sameRepoNamed } from "#/modules/scan-ledger";
-import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
 import {
   DECIDED_PROBLEMS_LIMIT,
   DECIDED_PROBLEMS_STATUSES,
@@ -62,7 +69,7 @@ export const saveFixCheckProblemsEffect = (
   db: AppDbType,
   tenantId: string,
   scanId: string,
-  fixCheckProblems: { fingerprint: string; given: boolean }[],
+  fixCheckProblems: FixCheckProblem[],
 ): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
     try: () =>

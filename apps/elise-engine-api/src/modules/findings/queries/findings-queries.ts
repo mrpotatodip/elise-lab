@@ -22,7 +22,7 @@ import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type Exte
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { branchFindingRowIds, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
-import { SCAN_RECORDS_PROFILE_SKILL } from "#/modules/scan-records/constants";
+import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
 
 const severityRank = sql`case ${scanFindings.severity}

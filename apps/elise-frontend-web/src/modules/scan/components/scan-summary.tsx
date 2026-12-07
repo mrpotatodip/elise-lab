@@ -77,13 +77,15 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
                 ? "Nothing was reported. That does not prove the code is safe."
                 : summary.needsValidation > 0
                   ? `${scanPlural(summary.needsValidation, "finding is", "findings are")} likely but unverified. Check by hand before acting.`
-                  : "Every finding was verified."}
+                  : scan.fixCheckOf
+                    ? "Each finding this Scan reported is confirmed. The old problems have their own list below."
+                    : "Every finding was verified."}
             </p>
           </Column>
         )}
 
         {summary && (
-          <Column label="Compared with earlier scans">
+          <Column label={scan.fixCheckOf ? "Compared with the first Scan" : "Compared with earlier scans"}>
             {comparable && (diff === undefined || diff.previousScanId !== null) ? (
               <>
                 <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
@@ -92,8 +94,12 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
                 </p>
                 <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
                   {diff === undefined
-                    ? "Comparing with the last scan…"
-                    : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows what changed.`}
+                    ? scan.fixCheckOf
+                      ? "Comparing with the first Scan…"
+                      : "Comparing with the last scan…"
+                    : scan.fixCheckOf
+                      ? `Already known from that branch: ${seenAgain}.`
+                      : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows what changed.`}
                 </p>
               </>
             ) : (
