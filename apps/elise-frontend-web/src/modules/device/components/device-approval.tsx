@@ -37,6 +37,7 @@ import {
   deviceLimitNext,
   displayCode,
   ipDiffers,
+  mayChooseDecisions,
   preselectedAccountId,
 } from "../utils";
 import { DeviceUnusable } from "./device-unusable";
@@ -152,6 +153,7 @@ function DeviceAccountField({
 }
 
 const RUN_SCANS_ID = "device-run-scans";
+const DECISIONS_ID = "device-record-decisions";
 
 const CLI_OPTIONS = [
   { value: "none", label: DEVICE_COPY.cliNone },
@@ -218,6 +220,19 @@ function DeviceChoicesField({
             </label>
           ))}
         </RadioGroup>
+        {allowed(choices.cli) && mayChooseDecisions(choices.cli) && (
+          <div className="mt-1 flex items-start gap-3">
+            <Checkbox
+              id={DECISIONS_ID}
+              checked={choices.mayRecordDecisions}
+              onCheckedChange={(checked) => onChange({ ...choices, mayRecordDecisions: checked })}
+            />
+            <div className="grid gap-0.5">
+              <Label htmlFor={DECISIONS_ID}>{DEVICE_COPY.decisionsLabel}</Label>
+              <span className="text-sm text-muted-foreground">{DEVICE_COPY.decisionsHint}</span>
+            </div>
+          </div>
+        )}
       </div>
       <FieldError id={RUN_SCANS_ID} message={error ?? undefined} />
     </div>
@@ -237,7 +252,7 @@ export function DeviceApproval({ code }: { code: string }) {
       approveDeviceLogin({
         data: {
           accountId: input.accountId,
-          ...approvalBody({ userCode: code, name: input.name, runScans: input.runScans, cli: input.cli }),
+          ...approvalBody({ ...input, userCode: code }),
         },
       }),
     onSuccess: (result, input) =>
@@ -267,6 +282,7 @@ export function DeviceApproval({ code }: { code: string }) {
     name: data.login?.suggestedName ?? "",
     runScans: true,
     cli: "none",
+    mayRecordDecisions: false,
   };
   const form = useForm({
     defaultValues,
@@ -361,12 +377,17 @@ export function DeviceApproval({ code }: { code: string }) {
                 {(values) => (
                   <DeviceChoicesField
                     limits={data.accounts.find((account) => account.id === values.accountId)}
-                    choices={{ runScans: values.runScans, cli: values.cli }}
+                    choices={{
+                      runScans: values.runScans,
+                      cli: values.cli,
+                      mayRecordDecisions: values.mayRecordDecisions,
+                    }}
                     error={choiceError}
                     onChange={(next) => {
                       setChoiceError(null);
                       form.setFieldValue("runScans", next.runScans);
                       form.setFieldValue("cli", next.cli);
+                      form.setFieldValue("mayRecordDecisions", next.mayRecordDecisions);
                     }}
                   />
                 )}

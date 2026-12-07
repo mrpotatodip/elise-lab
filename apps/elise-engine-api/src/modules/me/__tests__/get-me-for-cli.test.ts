@@ -35,10 +35,18 @@ describe("getMeEffect for a CLI access", () => {
   });
 
   it("shows only the token's Account, no staff flag and no email", async () => {
-    const me = await Effect.runPromise(getMeEffect(test.http, "me-user", second));
+    const me = await Effect.runPromise(
+      getMeEffect(test.http, "me-user", { accountId: second, mayRecordDecisions: false }),
+    );
 
     expect(me.accounts.map((account) => account.id)).toEqual([second]);
     expect(me.isSuperuser).toBe(false);
     expect(me.user.email).toBe("");
+  });
+
+  it.each([true, false])("says that the CLI access may record decisions: %s", async (mayRecordDecisions) => {
+    const me = await Effect.runPromise(getMeEffect(test.http, "me-user", { accountId: second, mayRecordDecisions }));
+
+    expect(me.cliAccess).toEqual({ mayRecordDecisions });
   });
 });

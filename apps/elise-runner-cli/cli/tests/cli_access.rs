@@ -34,7 +34,10 @@ fn both_choices_store_both_credentials_and_status_shows_the_scope() {
     let (code, status) = status_json(&runner);
     assert_eq!(code, 0, "{status}");
     assert_eq!(status["runnerTokenHeld"], true);
-    assert_eq!(status["cliAccess"], serde_json::json!({ "held": true, "state": "valid", "scope": "start", "place": "file" }));
+    assert_eq!(
+        status["cliAccess"],
+        serde_json::json!({ "held": true, "state": "valid", "scope": "start", "place": "file", "mayRecordDecisions": null })
+    );
     assert_eq!(engine.access_calls(), [engine.access_tokens()[0].clone()]);
 }
 
@@ -53,6 +56,36 @@ fn a_cli_access_only_login_stores_no_runner_token_and_run_says_so() {
     let run = runner.run(&["run", "--once", "--json"], "");
     assert_eq!(run.code, 3, "{}{}", run.stdout, run.stderr);
     assert!(run.stderr.contains("CLI access but no Runner token"), "{}", run.stderr);
+}
+
+#[test]
+fn status_says_whether_this_computer_may_record_decisions() {
+    let engine = Engine::start();
+    let runner = Runner::new(&engine);
+    login_with(&runner, &engine, false, Some("start"));
+
+    for (may, line) in [(true, "It may record decisions."), (false, "It may not record decisions.")] {
+        engine.say_may_record_decisions(may);
+
+        let (_, status) = status_json(&runner);
+        let said = runner.run(&["status"], "");
+
+        assert_eq!(status["cliAccess"]["mayRecordDecisions"], may, "{status}");
+        assert!(said.stdout.contains(line), "{}", said.stdout);
+    }
+}
+
+#[test]
+fn status_says_nothing_about_decisions_when_elise_does_not_say() {
+    let engine = Engine::start();
+    let runner = Runner::new(&engine);
+    login_with(&runner, &engine, false, Some("start"));
+
+    let (_, status) = status_json(&runner);
+    let said = runner.run(&["status"], "");
+
+    assert_eq!(status["cliAccess"]["mayRecordDecisions"], Value::Null, "{status}");
+    assert!(!said.stdout.contains("decisions"), "{}", said.stdout);
 }
 
 #[test]
@@ -101,7 +134,10 @@ fn elise_token_is_used_and_never_written_or_removed() {
     given.env.push(("ELISE_TOKEN", token.clone()));
     let (code, status) = status_json(&given);
     assert_eq!(code, 0, "{status}");
-    assert_eq!(status["cliAccess"], serde_json::json!({ "held": true, "state": "valid", "scope": null, "place": "variable" }));
+    assert_eq!(
+        status["cliAccess"],
+        serde_json::json!({ "held": true, "state": "valid", "scope": null, "place": "variable", "mayRecordDecisions": null })
+    );
 
     let login = given.start(&["login", "--no-browser"]);
     login.wait_for_output(USER_CODE);

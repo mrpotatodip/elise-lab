@@ -15,14 +15,16 @@ import {
 import type { AccessPower, Me, MeAccount } from "@repo/contracts/elise";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { NotFound, toDbError, type DbError } from "#/lib/effect-query";
+import type { CliCaller } from "#/modules/cli-access";
 import { twoFactorStatusEffect } from "#/modules/two-factor";
 
 export const getMeEffect = (
   db: DbConnectType,
   userId: string,
-  onlyAccountId?: string,
+  cli?: CliCaller,
 ): Effect.Effect<Me, DbError | NotFound> =>
   Effect.gen(function* () {
+    const onlyAccountId = cli?.accountId;
     const [login] = yield* Effect.tryPromise({
       try: () =>
         db
@@ -105,6 +107,7 @@ export const getMeEffect = (
       partyType: login.partyType,
       isSuperuser: onlyAccountId === undefined && staff.length > 0,
       accounts,
+      cliAccess: cli && { mayRecordDecisions: cli.mayRecordDecisions },
     };
   });
 

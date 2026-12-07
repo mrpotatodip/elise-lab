@@ -40,13 +40,14 @@ export const platformRunnerDeviceLogins = pgTable(
     approvedBy: uuid("approved_by").references(() => partyPersons.partyId, { onDelete: "restrict" }),
     approverIp: text("approver_ip"),
     // -----
-    // The approval's choices: whether a Runner is connected, and the
-    // CLI access scope to give (null: none). approved_name is the
-    // name the member chose, for the CLI access made when the login
-    // is collected.
+    // The approval's choices: whether a Runner is connected, the CLI
+    // access scope to give (null: none) and whether that access may
+    // record decisions. approved_name is the name the member chose,
+    // for the CLI access made when the login is collected.
     // -----
     runScans: boolean("run_scans").notNull().default(true),
     cliScope: text("cli_scope").$type<CliAccessScopeValue>(),
+    cliMayRecordDecisions: boolean("cli_may_record_decisions").notNull().default(false),
     approvedName: text("approved_name"),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     collectedAt: timestamp("collected_at", { withTimezone: true }),

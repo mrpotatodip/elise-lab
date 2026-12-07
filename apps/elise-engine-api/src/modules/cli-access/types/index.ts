@@ -5,13 +5,17 @@ export type CliAccessIdentity = {
   userId: string;
   accountId: string;
   scope: CliAccessScope;
+  mayRecordDecisions: boolean;
 };
+
+export type CliCaller = Pick<CliAccessIdentity, "accountId" | "mayRecordDecisions">;
 
 export type NewCliAccess = {
   tenantId: string;
   personId: string;
   name: string;
   scope: CliAccessScope;
+  mayRecordDecisions: boolean;
   tokenHash: string;
   approvedAt: Date;
 };

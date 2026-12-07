@@ -55,6 +55,7 @@ export type AuditDetails = {
   approverIp?: string;
   runScans?: boolean;
   cliScope?: string | null;
+  mayRecordDecisions?: boolean;
 };
 
 export type AuditEntry = {
