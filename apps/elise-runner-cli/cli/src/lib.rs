@@ -118,6 +118,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::ArchivesList { app, json } => archives::list(&store, &app, json).await,
             Command::ArchivesRemove { app, archive, yes, json } => archives::remove(&store, &app, &archive, yes, interactive, json).await,
             Command::Repos { json } => repos::repos(&store, json).await,
+            Command::Runners { json } => scan::runners(&store, json).await,
             Command::Repo { repo, json } => repos::repo(&store, &repo, json).await,
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,
             Command::SkillInstall { dir, json } => skill::install(dir.as_deref(), json),

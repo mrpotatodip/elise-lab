@@ -1086,6 +1086,9 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             let mut scan = scan_json(NEW_SCAN_ID, "e1111111-1111-4111-8111-111111111111", "acme/widgets", "queued");
             scan["profile"] = profile.into();
             scan["maxBudgetUsd"] = cap.into();
+            if body.get("scope_paths").is_some() {
+                scan["partial"] = true.into();
+            }
             state.scans.push(scan.clone());
             (201, serde_json::json!({ "data": scan, "error": null }).to_string())
         }
