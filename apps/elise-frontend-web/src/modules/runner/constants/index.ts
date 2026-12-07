@@ -16,6 +16,11 @@ export const RUNNER_QUEUE_TIMEOUT_MINUTES = RUNNER_JOB_QUEUE_TIMEOUT_MS / 60_000
 export const RUNNER_LOGIN_COMMAND = "elise login";
 
 // -----
+// The terminal command that gives a coding agent its Elise instructions.
+// -----
+export const RUNNER_SKILL_INSTALL_COMMAND = "elise skill install";
+
+// -----
 // Where a private repository's access comes from, and what to run when it fails.
 // -----
 export const RUNNER_GIT_LOGIN_HINT =

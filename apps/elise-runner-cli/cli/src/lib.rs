@@ -94,6 +94,9 @@ pub fn main(args: &[String]) -> Exit {
             return Exit::Usage;
         }
     };
+    if !matches!(command, Command::SkillInstall { .. } | Command::Doctor { .. }) {
+        skill::warn_if_out_of_date();
+    }
     let interactive = !args.iter().any(|arg| arg == "--no-input")
         && (std::io::stdin().is_terminal() || std::env::var_os("ELISE_TEST_TERMINAL").is_some());
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("the async runtime starts");

@@ -22,7 +22,7 @@ import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitNotice } from "#/modules/plan";
 import { CopyCommand } from "#/modules/shared";
 import { createRunner } from "../api";
-import { RUNNER_LOGIN_COMMAND } from "../constants";
+import { RUNNER_LOGIN_COMMAND, RUNNER_SKILL_INSTALL_COMMAND } from "../constants";
 import { runnerKeys } from "../hooks";
 import { RunnerDetailsSchema, type CreatedRunner, type RunnerDetails } from "../schemas";
 import { runnerWhen } from "../utils";
@@ -78,6 +78,10 @@ export function RunnerAddDialog() {
               It opens this site so you can approve the computer. For CI and containers with no browser, make a pairing
               code below.
             </p>
+            <p className="text-xs text-muted-foreground">
+              Do you use a coding agent such as Claude Code? On the computer where it works, also run:
+            </p>
+            <CopyCommand command={RUNNER_SKILL_INSTALL_COMMAND} />
           </div>
         )}
         {created ? (
