@@ -4,7 +4,11 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { FILE_FILTER_LABELS } from "../constants";
 
-export function FileSearchField({ defaultValue }: { defaultValue: string }) {
+type FileSearchFieldProps = {
+  defaultValue: string;
+};
+
+export function FileSearchField({ defaultValue }: FileSearchFieldProps) {
   return (
     <div className="relative w-full">
       <Label htmlFor="file-search" className="sr-only">

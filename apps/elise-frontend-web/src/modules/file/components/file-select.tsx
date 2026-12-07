@@ -12,6 +12,8 @@ import {
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "#/lib/utils";
 
+const OFFSET_PAST_ITEM_INDICATOR = -24;
+
 type FileSelectProps = {
   id: string;
   value: string;
@@ -35,7 +37,7 @@ export function FileSelect({ id, value, items, onValueChange, className }: FileS
       </SelectTrigger>
       <SelectContent
         alignItemWithTrigger
-        alignOffset={-24}
+        alignOffset={OFFSET_PAST_ITEM_INDICATOR}
         className="z-50 max-h-[var(--available-height)] min-w-[var(--anchor-width)] overflow-y-auto overflow-x-hidden rounded-xl border bg-popover p-1 text-popover-foreground shadow-raised origin-[var(--transform-origin)] data-open:animate-in data-closed:animate-out data-ending-style:fade-out-0 data-starting-style:fade-in-0 data-ending-style:zoom-out-95 data-starting-style:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2"
       >
         <SelectScrollUpArrow className="flex cursor-default items-center justify-center py-1">

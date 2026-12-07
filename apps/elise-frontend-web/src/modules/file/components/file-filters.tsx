@@ -12,7 +12,8 @@ import { FILE_LISTED_NAMES, type FileCount, type FilesSearch } from "../schemas"
 import { FileClearButton } from "./file-clear-button";
 import { FileSearchField } from "./file-search-field";
 import { FileSelect } from "./file-select";
-import { FileTab, FileTabs } from "./file-tabs";
+import { FileTab } from "./file-tab";
+import { FileTabs } from "./file-tabs";
 
 const ALL = "all";
 

@@ -10,37 +10,24 @@ const tabsStep = {
 };
 
 describe("fileAgentAllows", () => {
-  it("lets an agent switch the file type tabs", () => {
-    expect(fileAgentAllows(tabsStep)).toBe(true);
-  });
-
-  it.each(["Repository", "Branch"])("lets an agent pick in the %s select", (label) => {
-    expect(fileAgentAllows({ ...tabsStep, component: "select", label })).toBe(true);
-  });
-
   const fromStep = { ...tabsStep, component: "input", label: "From (UTC)", args: ["2026-11-02"] };
+  const clearStep = { ...tabsStep, component: "button", label: "Clear filters", action: "press", args: [] };
 
   it.each([
-    ["the from date", fromStep],
-    ["the to date", { ...fromStep, label: "To (UTC)" }],
-    ["an emptied date", { ...fromStep, args: [""] }],
-  ])("lets an agent set %s", (_name, step) => {
+    ["switch the file type tabs", tabsStep],
+    ["pick in the Repository select", { ...tabsStep, component: "select", label: "Repository" }],
+    ["pick in the Branch select", { ...tabsStep, component: "select", label: "Branch" }],
+    ["set the from date", fromStep],
+    ["set the to date", { ...fromStep, label: "To (UTC)" }],
+    ["empty a date", { ...fromStep, args: [""] }],
+    ["type in the repository search", { ...fromStep, label: "Search files by repository", args: ["elise"] }],
+    ["clear the filters", clearStep],
+  ])("lets an agent %s", (_name, step) => {
     expect(fileAgentAllows(step)).toBe(true);
   });
 
   it.each(["8 December", "2026-13-01", "02/11/2026"])("refuses the date %s, which would drop every filter", (date) => {
     expect(fileAgentAllows({ ...fromStep, args: [date] })).toBe(false);
-  });
-
-  it("lets an agent type in the repository search", () => {
-    const step = { ...tabsStep, component: "input", label: "Search files by repository", args: ["elise"] };
-    expect(fileAgentAllows(step)).toBe(true);
-  });
-
-  const clearStep = { ...tabsStep, component: "button", label: "Clear filters", action: "press", args: [] };
-
-  it("lets an agent clear the filters", () => {
-    expect(fileAgentAllows(clearStep)).toBe(true);
   });
 
   it.each([
