@@ -4,7 +4,7 @@ Tests written with `@tanstack/oracles` (a model of the rule plus laws, checked a
 
 ## Oracles: Where they live
 
-**1.1 `[House]` One file per area, named `<area>.oracle.test.ts`, in that module's `__tests__/`.** Today: Verdict blocking, Finding identity, Scan ledger, Profile check, Repo identity and Scan start in the engine; Verdict blockers in the dashboard. List new ones here when you add them.
+**1.1 `[House]` One file per area, named `<area>.oracle.test.ts`, in that module's `__tests__/`.** Today: Verdict blocking, Finding identity, Scan ledger, Profile check, Repo identity, Scan start and Fix check in the engine; Verdict blockers in the dashboard. List new ones here when you add them.
 
 **1.2 `[House]` Use the package's skill for the step.** Trial a new oracle in the repo, in a worktree under `.claude/worktrees/`, not in a scratch folder.
 

@@ -33,23 +33,6 @@ const { env, store } = fakeBindings();
 
 const EnvelopeSchema = z.object({ data: z.unknown() });
 const QueuedSchema = z.object({ scanId: z.string() });
-const TitlesSchema = z
-  .array(z.object({ title: z.string() }))
-  .transform((entries) => entries.map((entry) => entry.title).toSorted());
-const DiffSchema = z.object({
-  previousScanId: z.string().nullable(),
-  new: TitlesSchema,
-  fixed: TitlesSchema,
-  fixCheck: z.object({
-    firstScanId: z.string(),
-    foundAgain: TitlesSchema,
-    notFound: TitlesSchema,
-    notRechecked: TitlesSchema,
-  }),
-});
-const BranchFindingsSchema = z.object({
-  findings: z.array(z.object({ title: z.string(), state: z.string(), triage: z.unknown() })),
-});
 
 beforeAll(async () => {
   test = await openTestDb();
@@ -206,13 +189,6 @@ const finish = async (
 
 const queuedBy = async (res: Response) => QueuedSchema.parse(await dataOf(res)).scanId;
 
-const diffOf = async (scanId: string) => DiffSchema.parse(await dataOf(await send(`/scans/${scanId}/diff`)));
-
-const branchFindings = async () =>
-  BranchFindingsSchema.parse(
-    await dataOf(await send(`/repos/${repoId}/findings?branch=main&limit=100`)),
-  ).findings.toSorted((a, b) => a.title.localeCompare(b.title));
-
 describe("a fix check", () => {
   it("hands the Runner the open problems of the first Scan's Branch, worst first", async () => {
     const first = await branchScan([
@@ -248,119 +224,6 @@ describe("a fix check", () => {
       scan: { status: "succeeded", branchId: null, reason: expect.stringContaining(first) },
       branches: [{ name: "main" }],
       repo: { defaultBranch: "main" },
-    });
-  });
-
-  it("answers each old problem found again, not found or not re-checked, and closes or decides none", async () => {
-    const first = await branchScan(["a", "b", "c", "d", "e"].map((letter) => [letter, "high"]));
-    const before = await branchFindings();
-    const scanId = await queuedBy(await startFixCheck(first));
-    const { params } = await claim(scanId);
-
-    await finish(
-      params,
-      ["a", "n"],
-      [
-        ["b", "still_there"],
-        ["c", "gone"],
-        ["d", "not_reached"],
-      ],
-    );
-
-    expect({ diff: await diffOf(scanId), branch: await branchFindings() }).toEqual({
-      diff: {
-        previousScanId: first,
-        new: ["problem n"],
-        fixed: [],
-        fixCheck: {
-          firstScanId: first,
-          foundAgain: ["problem a", "problem b"],
-          notFound: ["problem c"],
-          notRechecked: ["problem d", "problem e"],
-        },
-      },
-      branch: before,
-    });
-    expect(before).toHaveLength(5);
-  });
-
-  it("never says not found of a problem it was not given, whatever the check wrote", async () => {
-    const letters = Array.from({ length: 51 }, (_, index) => String.fromCharCode(0x100 + index));
-    const last = letters[50];
-    const first = await branchScan(letters.map((letter) => [letter, letter === last ? "low" : "high"]));
-    const scanId = await queuedBy(await startFixCheck(first));
-    const { params, job } = await claim(scanId);
-
-    await finish(params, [], [[last, "gone"]]);
-
-    const { fixCheck } = await diffOf(scanId);
-    expect({
-      given: handedOver(job).length,
-      notFound: fixCheck.notFound,
-      listed: fixCheck.notRechecked.length,
-    }).toEqual({ given: 50, notFound: [], listed: 51 });
-  });
-
-  it("lists a problem that a Branch Scan queued after it found before the Runner took the job", async () => {
-    const first = await branchScan([["a", "high"]]);
-    const scanId = await queuedBy(await startFixCheck(first));
-    const later = await branchScan([
-      ["b", "high"],
-      ["c", "high"],
-    ]);
-    await test.raw
-      .update(scans)
-      .set({ createdAt: new Date(Date.now() + 60_000) })
-      .where(eq(scans.id, later));
-    const { params } = await claim(scanId);
-
-    await finish(
-      params,
-      ["b"],
-      [
-        ["a", "gone"],
-        ["c", "gone"],
-      ],
-    );
-
-    const { new: added, fixCheck } = await diffOf(scanId);
-    expect({ added, fixCheck }).toEqual({
-      added: [],
-      fixCheck: {
-        firstScanId: first,
-        foundAgain: ["problem b"],
-        notFound: ["problem a", "problem c"],
-        notRechecked: [],
-      },
-    });
-  });
-
-  it("is not given a problem outside its folders, so that one is never not found", async () => {
-    const letters = ["a", "b", "c", "d"];
-    const first = await branchScan(letters.map((letter) => [letter, "high"]));
-    for (const [letter, file] of [
-      ["b", "web/b.ts"],
-      ["c", "src-old/c.ts"],
-      ["d", null],
-    ] as const)
-      await test.raw
-        .update(scanFindings)
-        .set({ file })
-        .where(eq(scanFindings.fingerprint, fp(letter)));
-    const scanId = await queuedBy(await startFixCheck(first));
-    const { params, job } = await claim(scanId, ["src"]);
-
-    await finish(
-      params,
-      [],
-      letters.map((letter) => [letter, "gone"]),
-    );
-
-    const { fixCheck } = await diffOf(scanId);
-    expect({ given: handedOver(job), notFound: fixCheck.notFound, notRechecked: fixCheck.notRechecked }).toEqual({
-      given: ["problem a"],
-      notFound: ["problem a"],
-      notRechecked: ["problem b", "problem c", "problem d"],
     });
   });
 
