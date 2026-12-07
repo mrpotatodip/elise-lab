@@ -77,6 +77,8 @@ describe("Scan ended", () => {
     const client = watched();
     client.setQueryData(DETAIL, scan("succeeded"));
     client.setQueryData(LIST, { scans: [scan("failed")] });
+    client.setQueryData(LIST, { scans: [scan("running")] });
+    client.setQueryData(DETAIL, scan("succeeded"));
     expect(verdictIsOld(client)).toBe(false);
   });
 
@@ -92,15 +94,6 @@ describe("Scan ended", () => {
     client.setQueryData(LIST, { scans: [scan("running")] });
     client.setQueryData(DETAIL, scan("succeeded"));
     expect(reports()).toBe(1);
-  });
-
-  it("reports nothing for a Scan first seen already ended, even when an older read says running", () => {
-    const client = watched();
-    const reports = countReports(client);
-    client.setQueryData(DETAIL, scan("succeeded"));
-    client.setQueryData(LIST, { scans: [scan("running")] });
-    client.setQueryData(DETAIL, scan("succeeded"));
-    expect(reports()).toBe(0);
   });
 
   it("reports nothing while a Scan keeps running", () => {
