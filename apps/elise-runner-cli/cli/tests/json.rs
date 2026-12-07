@@ -176,6 +176,7 @@ fn doctor_json_lists_each_check_and_fails_with_exit_1() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     let stubs = runner.stub_tools(&["claude", "node"]);
+    assert_eq!(runner.run(&["skill", "install"], "").code, 0);
 
     let output = runner.run(&["doctor", "github.com", "--json"], "");
 

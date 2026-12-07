@@ -65,18 +65,55 @@ Never print a token. Run `elise skill install` to refresh the full skill file."
         .to_string()
 }
 
-pub fn install(dir: Option<&str>, json: bool) -> Exit {
-    let dir = match dir {
-        Some(dir) => PathBuf::from(dir),
-        None => match dirs::home_dir() {
-            Some(home) => home.join(".claude").join("skills").join("elise"),
-            None => return failed(json, "this computer has no home folder; give one with --dir"),
-        },
+const SKILL_FILE: &str = "SKILL.md";
+
+fn configured_dir() -> Option<PathBuf> {
+    let claude = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|dir| !dir.is_empty()).map(PathBuf::from);
+    Some(claude.or_else(|| dirs::home_dir().map(|home| home.join(".claude")))?.join("skills").join("elise"))
+}
+
+fn files() -> Vec<(&'static str, String)> {
+    vec![(SKILL_FILE, text())]
+}
+
+pub enum Installed {
+    No,
+    Current(PathBuf),
+    OutOfDate(PathBuf),
+}
+
+pub fn installed() -> Installed {
+    let Some(dir) = configured_dir() else {
+        return Installed::No;
     };
-    let file = dir.join("SKILL.md");
-    if let Err(why) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, text())) {
-        return failed(json, &format!("could not write {}: {why}", file.display()));
+    let files = files();
+    if !files.iter().any(|(name, _)| dir.join(name).exists()) {
+        return Installed::No;
     }
+    if files.iter().all(|(name, text)| std::fs::read(dir.join(name)).is_ok_and(|found| found == text.as_bytes())) {
+        Installed::Current(dir)
+    } else {
+        Installed::OutOfDate(dir)
+    }
+}
+
+pub fn warn_if_out_of_date() {
+    if let Installed::OutOfDate(_) = installed() {
+        eprintln!("Your installed Elise skill is out of date. Run `elise skill install` to update it.");
+    }
+}
+
+pub fn install(dir: Option<&str>, json: bool) -> Exit {
+    let Some(dir) = dir.map(PathBuf::from).or_else(configured_dir) else {
+        return failed(json, "this computer has no home folder; give one with --dir");
+    };
+    for (name, text) in files() {
+        let file = dir.join(name);
+        if let Err(why) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, text)) {
+            return failed(json, &format!("could not write {}: {why}", file.display()));
+        }
+    }
+    let file = dir.join(SKILL_FILE);
     let snippet = snippet();
     if json {
         let fields = serde_json::json!({ "path": file.display().to_string(), "snippet": snippet });

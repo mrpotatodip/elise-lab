@@ -1419,6 +1419,7 @@ impl Runner {
             .env_remove("WAYLAND_DISPLAY")
             .env("ELISE_RUNNER_HOME", &self.home)
             .env("ELISE_ENGINE_URL", &self.url)
+            .env("CLAUDE_CONFIG_DIR", self.home.join("claude-config"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

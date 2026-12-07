@@ -4,7 +4,7 @@ import { Card } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useNow } from "#/lib/use-now";
-import { RUNNER_LOGIN_COMMAND, RUNNER_QUEUE_TIMEOUT_MINUTES } from "../constants";
+import { RUNNER_LOGIN_COMMAND, RUNNER_QUEUE_TIMEOUT_MINUTES, RUNNER_SKILL_INSTALL_COMMAND } from "../constants";
 import { runnersQuery } from "../hooks";
 import { runnerShownState } from "../utils";
 import { RunnerAddDialog } from "./runner-add-dialog";
@@ -114,6 +114,11 @@ export function RunnersSummary() {
               </span>
             </li>
           </ol>
+          <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+            For a coding agent such as Claude Code, run{" "}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{RUNNER_SKILL_INSTALL_COMMAND}</code> on
+            the computer where it works.
+          </p>
         </Column>
       </Card>
     </section>
