@@ -48,6 +48,7 @@ export const setFindingTriageDoc = describeRoute({
       "A person marks a finding as open, fixed, a false positive or an accepted risk. The decision is kept per repo and fingerprint, so a rescan that finds the same problem keeps it.",
     steps: [
       "The Worker checks the token or session and the account.",
+      "CLI access that may not record decisions gets a 403 with `CLI_NO_DECISIONS`.",
       "The Worker checks that the account has a finding with this repo and fingerprint. If not, the answer is 404.",
       "The Worker saves the decision, with the person who made it when the caller is signed in.",
     ],

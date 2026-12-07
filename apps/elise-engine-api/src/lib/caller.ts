@@ -2,6 +2,8 @@ import type { CliAccessScope } from "@repo/contracts/elise";
 import type { Context } from "hono";
 import { ForbiddenError } from "#/lib/errors";
 import {
+  CLI_ACCESS_NO_DECISIONS,
+  CLI_ACCESS_NO_DECISIONS_CODE,
   CLI_ACCESS_OTHER_ACCOUNT,
   CLI_ACCESS_REFUSED,
   CLI_ACCESS_ROUTE_REFUSED,
@@ -11,7 +13,7 @@ import { scopeCovers } from "#/modules/cli-access/utils";
 import { bearerTokenOf } from "#/modules/runners/utils";
 import type { AppEnv } from "#/types/variables";
 
-type CliRoute = { method: string; path: RegExp; scope: CliAccessScope };
+type CliRoute = { method: string; path: RegExp; scope: CliAccessScope; decides?: true };
 
 const CLI_ROUTES: readonly CliRoute[] = [
   { method: "GET", path: /^\/me\/?$/, scope: "read" },
@@ -31,13 +33,13 @@ const CLI_ROUTES: readonly CliRoute[] = [
   { method: "POST", path: /^\/repos\/?$/, scope: "start" },
   { method: "POST", path: /^\/repos\/[^/]+\/(branches|archives)\/?$/, scope: "start" },
   { method: "DELETE", path: /^\/repos\/[^/]+\/archives\/[^/]+\/?$/, scope: "start" },
-  { method: "PUT", path: /^\/findings\/triage\/?$/, scope: "start" },
-  { method: "POST", path: /^\/findings\/signals\/weak-reason\/?$/, scope: "start" },
+  { method: "PUT", path: /^\/findings\/triage\/?$/, scope: "start", decides: true },
+  { method: "POST", path: /^\/findings\/signals\/weak-reason\/?$/, scope: "start", decides: true },
   { method: "GET", path: /^\/findings\/(comments|signals)\/?$/, scope: "start" },
   { method: "POST", path: /^\/findings\/comments\/?$/, scope: "start" },
   { method: "PATCH", path: /^\/findings\/comments\/[^/]+\/?$/, scope: "start" },
   { method: "DELETE", path: /^\/findings\/comments\/[^/]+\/?$/, scope: "start" },
-  { method: "POST", path: /^\/findings\/signals\/[^/]+\/dismiss\/?$/, scope: "start" },
+  { method: "POST", path: /^\/findings\/signals\/[^/]+\/dismiss\/?$/, scope: "start", decides: true },
   { method: "DELETE", path: /^\/repos\/[^/]+\/?$/, scope: "admin" },
   { method: "POST", path: /^\/repos\/[^/]+\/restore\/?$/, scope: "admin" },
   { method: "PUT", path: /^\/repos\/[^/]+\/project\/?$/, scope: "admin" },
@@ -50,9 +52,12 @@ const CLI_ROUTES: readonly CliRoute[] = [
   { method: "DELETE", path: /^\/usage\/anthropic-key\/?$/, scope: "admin" },
 ];
 
+const cliRouteOf = (method: string, path: string): CliRoute | undefined =>
+  CLI_ROUTES.find((route) => route.method === method && route.path.test(path));
+
 export const cliRouteScopeOf = (method: string, path: string, removedOnly = false): CliRoute["scope"] | null => {
   if (method === "GET" && removedOnly && /^\/repos\/?$/.test(path)) return "admin";
-  return CLI_ROUTES.find((route) => route.method === method && route.path.test(path))?.scope ?? null;
+  return cliRouteOf(method, path)?.scope ?? null;
 };
 
 const cliAccessUserId = async (c: Context<AppEnv>): Promise<string | undefined> => {
@@ -65,7 +70,10 @@ const cliAccessUserId = async (c: Context<AppEnv>): Promise<string | undefined> 
   if (!scopeCovers(access.scope, needed)) throw new ForbiddenError(CLI_ACCESS_REFUSED);
   const accountId = c.req.header("x-account-id");
   if (accountId !== undefined && accountId !== access.accountId) throw new ForbiddenError(CLI_ACCESS_OTHER_ACCOUNT);
-  c.set("cliAccountId", access.accountId);
+  if (cliRouteOf(c.req.method, c.req.path)?.decides && !access.mayRecordDecisions) {
+    throw new ForbiddenError(CLI_ACCESS_NO_DECISIONS, CLI_ACCESS_NO_DECISIONS_CODE);
+  }
+  c.set("cliCaller", { accountId: access.accountId, mayRecordDecisions: access.mayRecordDecisions });
   return access.userId;
 };
 

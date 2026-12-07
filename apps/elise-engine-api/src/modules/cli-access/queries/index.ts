@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { authUser, partyPersons, tenantCliAccess } from "@repo/db-elise";
 import type { CliAccess, CliAccessScope } from "@repo/contracts/elise";
 import { CLI_ACCESS_TOUCH_INTERVAL_MS } from "#/modules/cli-access/constants";
-import { scopeCovers } from "#/modules/cli-access/utils";
+import { cliMayRecordDecisions, scopeCovers } from "#/modules/cli-access/utils";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
@@ -36,6 +36,7 @@ export const findCliAccessByTokenEffect = (
           personId: tenantCliAccess.personId,
           accountId: tenantCliAccess.tenantId,
           scope: tenantCliAccess.scope,
+          mayRecordDecisions: tenantCliAccess.mayRecordDecisions,
           lastUsedAt: tenantCliAccess.lastUsedAt,
         })
         .from(tenantCliAccess)
@@ -46,7 +47,8 @@ export const findCliAccessByTokenEffect = (
       const stale = row.lastUsedAt === null || now.getTime() - row.lastUsedAt.getTime() >= CLI_ACCESS_TOUCH_INTERVAL_MS;
       if (needed && scopeCovers(row.scope, needed) && stale)
         await db.update(tenantCliAccess).set({ lastUsedAt: now }).where(eq(tenantCliAccess.id, row.id));
-      return { id: row.id, userId: login.id, accountId: row.accountId, scope: row.scope };
+      const mayRecordDecisions = cliMayRecordDecisions(row.scope, row.mayRecordDecisions);
+      return { id: row.id, userId: login.id, accountId: row.accountId, scope: row.scope, mayRecordDecisions };
     },
     catch: toDbError,
   });

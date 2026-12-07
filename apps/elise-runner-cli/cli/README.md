@@ -51,7 +51,7 @@ Connect through the browser, with no code.
 elise login [--no-browser]
 ```
 
-Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). Login keeps whichever you choose, each in its own place. It ends by naming `elise skill install`, which gives a coding agent its instructions.
+Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). With scope start it can also be let record decisions, which is off unless you turn it on. Login keeps whichever you choose, each in its own place. It ends by naming `elise skill install`, which gives a coding agent its instructions.
 
 Needs: A person who can approve the login in Elise.
 
@@ -717,7 +717,7 @@ Record a decision on a finding: fixed, a false positive or an accepted risk.
 elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--days <n>] [--repo <repo>] [--json]
 ```
 
-Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start.
+Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.
 
 Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
@@ -900,7 +900,7 @@ Clear one Signal.
 elise signals dismiss <signal-id> [--json]
 ```
 
-Takes the Signal ID that `elise signals` prints. A dismissed Signal is gone from the list for everyone in the Account. A Signal that is already dismissed, or not in this Account, exits 1. Needs CLI access with scope start.
+Takes the Signal ID that `elise signals` prints. A dismissed Signal is gone from the list for everyone in the Account. A Signal that is already dismissed, or not in this Account, exits 1. Needs CLI access with scope start that may record decisions; without it Elise refuses, and you dismiss it in the dashboard.
 
 Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
@@ -942,7 +942,7 @@ Say whether this Runner is unpaired, connected, revoked or offline, and what CLI
 elise status
 ```
 
-Also says where each credential is kept, the scope of the CLI access, and lists the kept work folders. A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.
+Also says where each credential is kept, the scope of the CLI access and whether it may record decisions, and lists the kept work folders.A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.
 
 Needs: Nothing. It works unpaired.
 
@@ -951,7 +951,7 @@ Needs: Nothing. It works unpaired.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, state (the Runner: connected, unpaired, revoked, offline), runnerTokenHeld, tokenPlace (variable, keychain, file), runner and account when connected, cliAccess (held, state none|valid|revoked|offline, scope read|start|admin or null, place variable|keychain|file or null), folders (scanId, path, resumable, phases). Failure codes: unpaired, revoked, offline, usage
+Exit codes: 0, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, state (the Runner: connected, unpaired, revoked, offline), runnerTokenHeld, tokenPlace (variable, keychain, file), runner and account when connected, cliAccess (held, state none|valid|revoked|offline, scope read|start|admin or null, place variable|keychain|file or null; with state valid also mayRecordDecisions true, false or null when Elise did not say), folders (scanId, path, resumable, phases). Failure codes: unpaired, revoked, offline, usage
 
 #### `elise doctor`
 

@@ -90,6 +90,7 @@ export const approveLoginEffect = (
           approvedAt: approval.now,
           runScans: approval.runScans,
           cliScope: approval.cliScope,
+          cliMayRecordDecisions: approval.mayRecordDecisions,
           approvedName: approval.name,
         })
         .where(
@@ -128,6 +129,7 @@ export const approveLoginEffect = (
           approverIp: approval.approverIp,
           runScans: approval.runScans,
           cliScope: approval.cliScope,
+          mayRecordDecisions: approval.mayRecordDecisions,
         },
       });
       return { runnerId: runner?.id ?? null };
@@ -150,6 +152,7 @@ export const collectLoginEffect = (
           runnerId: platformRunnerDeviceLogins.runnerId,
           runScans: platformRunnerDeviceLogins.runScans,
           cliScope: platformRunnerDeviceLogins.cliScope,
+          cliMayRecordDecisions: platformRunnerDeviceLogins.cliMayRecordDecisions,
           approvedName: platformRunnerDeviceLogins.approvedName,
           suggestedName: platformRunnerDeviceLogins.suggestedName,
           approvedBy: platformRunnerDeviceLogins.approvedBy,
@@ -196,6 +199,7 @@ export const collectLoginEffect = (
               personId: approvedBy,
               name: cliName,
               scope: login.cliScope,
+              mayRecordDecisions: login.cliMayRecordDecisions,
               tokenHash: tokens.cliAccessTokenHash,
               approvedAt: login.approvedAt ?? now,
             })

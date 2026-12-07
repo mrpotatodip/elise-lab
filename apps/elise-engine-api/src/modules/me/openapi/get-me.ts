@@ -21,6 +21,7 @@ export const getMeDoc = describeRoute({
       "The Worker checks the session (a cookie, or `Authorization: Bearer <session token>`).",
       "The Worker reads the login, the type of its Party and the Accounts where the Party holds a Role.",
       "The Worker returns them with a flag that says if the login is platform staff.",
+      "A call with CLI access gets that access's one Account, and `cliAccess.mayRecordDecisions`.",
     ],
     example: [
       "Ask who is signed in:",

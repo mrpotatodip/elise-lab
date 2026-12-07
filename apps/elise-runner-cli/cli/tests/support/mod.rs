@@ -54,6 +54,7 @@ pub struct State {
     access_live: BTreeSet<String>,
     access_calls: Vec<String>,
     access_scopes: BTreeMap<String, String>,
+    may_record_decisions: Option<bool>,
     access_requests: Vec<String>,
     repos: Vec<serde_json::Value>,
     projects: Vec<serde_json::Value>,
@@ -255,6 +256,10 @@ impl Engine {
         state.access_live.insert(token.clone());
         state.access_scopes.insert(token.clone(), scope.to_string());
         token
+    }
+
+    pub fn say_may_record_decisions(&self, may: bool) {
+        self.state.lock().unwrap().may_record_decisions = Some(may);
     }
 
     pub fn access_requests(&self) -> Vec<String> {
@@ -993,12 +998,16 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
         ("GET", ["me"]) => {
             let accounts =
                 vec![serde_json::json!({ "id": ACCOUNT_ID, "name": ACCOUNT_NAME, "slug": "acme", "role": "admin", "roleLabel": "Admin" })];
-            data(serde_json::json!({
+            let mut me = serde_json::json!({
                 "user": { "id": "user-1", "name": "Dev", "email": "" },
                 "partyType": "person",
                 "isSuperuser": false,
                 "accounts": accounts,
-            }))
+            });
+            if let Some(may) = state.may_record_decisions {
+                me["cliAccess"] = serde_json::json!({ "mayRecordDecisions": may });
+            }
+            data(me)
         }
         ("GET", ["repos"]) => data(serde_json::json!({ "repos": state.repos })),
         ("GET", ["repos", id]) => match repo_of(state, id) {

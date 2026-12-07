@@ -66,6 +66,7 @@ export type RunnerLoginApproval = {
   name: string;
   runScans: boolean;
   cliScope: CliAccessGrantableScope | null;
+  mayRecordDecisions: boolean;
   approverIp: string;
   now: Date;
 };

@@ -9,7 +9,7 @@ app.route("/", revokeCliAccessAPI);
 
 export { cliAccessIdentitySvc } from "./handlers";
 export { insertCliAccessEffect } from "./queries";
-export { generateCliAccessToken, hashCliAccessToken } from "./utils";
-export type { CliAccessIdentity } from "./types";
+export { cliMayRecordDecisions, generateCliAccessToken, hashCliAccessToken } from "./utils";
+export type { CliAccessIdentity, CliCaller } from "./types";
 
 export default app;
