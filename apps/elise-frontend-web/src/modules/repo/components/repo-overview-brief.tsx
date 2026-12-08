@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { ArrowDown, ChevronDown, CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
@@ -167,8 +168,7 @@ type Kpi = { label: string; value: number; tone?: OverviewTone; note: ReactNode;
 function KpiTile({ kpi, onJump }: { kpi: Kpi; onJump: (key: string) => void }) {
   const target = kpi.target;
   return (
-    <button
-      type="button"
+    <AgentButton
       disabled={!target}
       onClick={() => target && onJump(target)}
       className="grid grid-rows-[auto_auto_1fr_auto] gap-3 p-6 text-left transition-colors enabled:hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default"
@@ -189,7 +189,7 @@ function KpiTile({ kpi, onJump }: { kpi: Kpi; onJump: (key: string) => void }) {
           <ArrowDown aria-hidden="true" className="size-3" />
         </span>
       )}
-    </button>
+    </AgentButton>
   );
 }
 

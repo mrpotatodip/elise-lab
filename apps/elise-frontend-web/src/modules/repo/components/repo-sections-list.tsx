@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTable } from "@tanstack/react-table";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { DataTable } from "#/components/ui/data-table";
 import { dataTableFeatures } from "#/lib/data-table";
@@ -32,17 +33,15 @@ export function RepoSectionsList({ sections, projects, canWrite }: RepoSectionsL
     <div className="divide-y">
       {sections.map((section) => {
         const folded = collapsed.includes(section.key);
-        const panelId = `repo-section-${section.key}`;
         return (
-          <section key={section.key} aria-label={section.name}>
+          <Collapsible
+            key={section.key}
+            open={!folded}
+            onOpenChange={() => toggle(section.key)}
+            render={<section aria-label={section.name} />}
+          >
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-muted/40 px-4 py-3">
-              <button
-                type="button"
-                aria-expanded={!folded}
-                aria-controls={panelId}
-                onClick={() => toggle(section.key)}
-                className="inline-flex min-h-8 items-center gap-2 rounded-sm text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <CollapsibleTrigger className="inline-flex min-h-8 items-center gap-2 rounded-sm text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {folded ? (
                   <ChevronRight aria-hidden="true" className="size-4" />
                 ) : (
@@ -52,7 +51,7 @@ export function RepoSectionsList({ sections, projects, canWrite }: RepoSectionsL
                 <span className="text-xs font-normal tabular-nums text-muted-foreground">
                   {section.repos.length} {section.repos.length === 1 ? "repository" : "repositories"}
                 </span>
-              </button>
+              </CollapsibleTrigger>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
                 {section.repos.length > 0 && <RepoOpenFindings open={section.totals} />}
                 {section.lastScanAt && (
@@ -68,14 +67,14 @@ export function RepoSectionsList({ sections, projects, canWrite }: RepoSectionsL
                 )}
               </div>
             </div>
-            <div id={panelId} hidden={folded}>
+            <CollapsiblePanel keepMounted>
               {section.repos.length === 0 ? (
                 <p className="px-4 py-6 text-sm text-muted-foreground">No repos yet</p>
               ) : (
                 <RepoTable repos={section.repos} projects={projects} canWrite={canWrite} />
               )}
-            </div>
-          </section>
+            </CollapsiblePanel>
+          </Collapsible>
         );
       })}
     </div>

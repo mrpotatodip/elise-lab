@@ -1,6 +1,7 @@
 import { Suspense, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { CircleAlert, FileText, LoaderCircle, OctagonX } from "lucide-react";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
+import { ChevronRight, CircleAlert, FileText, LoaderCircle, OctagonX } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { SkeletonBar } from "#/components/ui/skeleton";
@@ -83,14 +84,17 @@ function ScanStatusNotice({ scan }: { scan: ScanStatus }) {
             {failure.advice}
           </AlertDescription>
           {failure.detail && (
-            <details className="mt-1 text-xs">
-              <summary className="w-fit cursor-pointer rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Collapsible className="mt-1 text-xs">
+              <CollapsibleTrigger className="group flex min-h-6 w-fit cursor-pointer items-center gap-1 rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <ChevronRight aria-hidden="true" className="size-3 group-aria-expanded:rotate-90" />
                 Technical detail
-              </summary>
-              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-background/60 p-3 font-mono [overflow-wrap:anywhere]">
-                {failure.detail}
-              </pre>
-            </details>
+              </CollapsibleTrigger>
+              <CollapsiblePanel hiddenUntilFound>
+                <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-background/60 p-3 font-mono [overflow-wrap:anywhere]">
+                  {failure.detail}
+                </pre>
+              </CollapsiblePanel>
+            </Collapsible>
           )}
         </div>
       </Alert>

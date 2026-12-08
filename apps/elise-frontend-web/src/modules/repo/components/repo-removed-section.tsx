@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
@@ -55,24 +56,21 @@ export function RepoRemovedSection() {
 
   return (
     <Card>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-2 rounded-xl px-6 py-4 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Chevron aria-hidden="true" className="size-4 text-muted-foreground" />
-        Removed ({repos.length})
-      </button>
-      {open && (
-        <ul className="divide-y border-t">
-          {repos.length === 0 ? (
-            <li className="px-6 py-4 text-sm text-muted-foreground">No Removed Repos.</li>
-          ) : (
-            repos.map((repo) => <RemovedRow key={repo.id} repo={repo} />)
-          )}
-        </ul>
-      )}
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-xl px-6 py-4 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Chevron aria-hidden="true" className="size-4 text-muted-foreground" />
+          Removed ({repos.length})
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <ul className="divide-y border-t">
+            {repos.length === 0 ? (
+              <li className="px-6 py-4 text-sm text-muted-foreground">No Removed Repos.</li>
+            ) : (
+              repos.map((repo) => <RemovedRow key={repo.id} repo={repo} />)
+            )}
+          </ul>
+        </CollapsiblePanel>
+      </Collapsible>
     </Card>
   );
 }
