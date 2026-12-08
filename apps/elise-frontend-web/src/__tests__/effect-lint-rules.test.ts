@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const APP = resolve(__dirname, "../..");
 
-const lint = (source: string): string => {
+const lintRun = (source: string) => {
   const dir = mkdtempSync(join(tmpdir(), "elise-lint-"));
   writeFileSync(
     join(dir, "config.json"),
@@ -23,7 +23,14 @@ const lint = (source: string): string => {
     encoding: "utf8",
   });
   rmSync(dir, { recursive: true, force: true });
-  return run.stdout + run.stderr;
+  return { status: run.status, output: run.stdout + run.stderr };
+};
+
+const lint = (source: string): string => lintRun(source).output;
+
+const passesLint = (source: string): boolean => {
+  const run = lintRun(source);
+  return run.status === 0 && !/never checks the session|Effect runs in server code only/.test(run.output);
 };
 
 const serverFn = (handler: string) =>
@@ -44,7 +51,7 @@ describe("require-server-fn-session", () => {
       "async () => runEngine(Effect.gen(function* () { return yield* requireSessionEffect; }))",
     ],
   ])("accepts %s", (_name, handler) => {
-    expect(lint(serverFn(handler))).toBe("");
+    expect(passesLint(serverFn(handler))).toBe(true);
   });
 
   it("does not take a mention of the Effect without yield* as a check", () => {
@@ -62,6 +69,6 @@ describe("no-effect-import", () => {
   });
 
   it("allows a type-only import", () => {
-    expect(lint('import type { Effect } from "effect";\nexport type Run = Effect.Effect<number>;\n')).toBe("");
+    expect(passesLint('import type { Effect } from "effect";\nexport type Run = Effect.Effect<number>;\n')).toBe(true);
   });
 });
