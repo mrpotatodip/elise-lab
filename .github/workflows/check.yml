@@ -31,8 +31,7 @@ jobs:
           cat picked.txt
           cat picked.txt >> "$GITHUB_OUTPUT"
 
-  ubuntu:
-    needs: pick
+  scripts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,16 +42,47 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
-      - uses: Swatinem/rust-cache@aa7c1c80a07a27a84c0aa76d0cef0aad3830e330
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:scripts
+      - run: node scripts/check-changed.mjs $SELECTION --projects '[]'
+
+  # One machine per picked project, so the engine's vitest and the Runner's
+  # cargo build no longer share four cores.
+  ubuntu:
+    needs: pick
+    if: needs.pick.outputs.projects != '[]'
+    name: ubuntu (${{ matrix.project }})
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.pick.outputs.projects) }}
+    runs-on: ubuntu-latest
+    env:
+      RUST: ${{ matrix.project == 'apps/elise-runner-cli' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: env.RUST == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - if: env.RUST == 'true'
+        uses: Swatinem/rust-cache@aa7c1c80a07a27a84c0aa76d0cef0aad3830e330
         with:
           workspaces: apps/elise-runner-cli
           key: ${{ hashFiles('apps/elise-runner-cli/rust-toolchain.toml') }}
+      - if: env.RUST == 'true'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347
+        with:
+          tool: cargo-nextest
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:scripts
-      - run: node scripts/check-changed.mjs $SELECTION --projects "$PICKED"
+      - run: node scripts/check-changed.mjs $SELECTION --projects "$PROJECT"
         env:
-          PICKED: ${{ needs.pick.outputs.projects }}
+          PROJECT: '["${{ matrix.project }}"]'
 
   runner-windows:
     needs: pick
@@ -68,11 +98,13 @@ jobs:
         with:
           workspaces: apps/elise-runner-cli
           key: ${{ hashFiles('apps/elise-runner-cli/rust-toolchain.toml') }}
-      - run: cargo build --locked -p elise-runner-cli
-      - run: cargo test --locked -p elise-runner-cli
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --locked --no-fail-fast -p elise-runner-cli
 
   check:
-    needs: [pick, ubuntu, runner-windows]
+    needs: [pick, scripts, ubuntu, runner-windows]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -80,6 +112,8 @@ jobs:
       - run: node scripts/ci-result.mjs
         env:
           PICK: ${{ needs.pick.result }}
+          PROJECTS: ${{ needs.pick.outputs.projects }}
+          SCRIPTS: ${{ needs.scripts.result }}
           UBUNTU: ${{ needs.ubuntu.result }}
           WINDOWS: ${{ needs.runner-windows.result }}
           RUNNER: ${{ needs.pick.outputs.runner }}

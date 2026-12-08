@@ -7,7 +7,7 @@
     "app:dev": "tauri dev",
     "app:build": "tauri build",
     "runner:install-local": "node scripts/install-local.mjs",
-    "check": "tsc --noEmit && cargo fmt --check --quiet && cargo clippy --quiet -p elise-runner-core -p elise-runner-cli --all-targets -- -D warnings && cargo test --quiet --no-fail-fast -p elise-runner-core -p elise-runner-cli"
+    "check": "tsc --noEmit && cargo fmt --check --quiet && cargo clippy --quiet -p elise-runner-core -p elise-runner-cli --all-targets -- -D warnings && node scripts/cargo-test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4"
