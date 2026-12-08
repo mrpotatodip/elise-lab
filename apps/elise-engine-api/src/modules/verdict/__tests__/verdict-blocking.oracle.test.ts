@@ -33,7 +33,18 @@ type Scan = {
 type Sighting = { scan: number; severity: Severity };
 type Problem = { sightings: Sighting[]; decision: Decision; keeps: number };
 type History = { scans: Scan[]; problems: Problem[]; shuffle: number[] };
-type Entry = { id: string; severity: Severity; extra: string };
+const wordsOf = (index: number) => ({
+  title: `problem ${index}`,
+  class: `class ${index}`,
+  file: `src/${index}.ts`,
+  line: index + 1,
+  impact: `impact ${index}`,
+  evidence: `evidence ${index}`,
+  fix: `fix ${index}`,
+  needs: `needs ${index}`,
+});
+type Words = { [Key in keyof ReturnType<typeof wordsOf>]?: ReturnType<typeof wordsOf>[Key] | null };
+type Entry = Words & { id: string; severity: Severity; extra: string };
 type Answer = {
   commit: string;
   basis: string;
@@ -175,7 +186,7 @@ const model = ({ scans, problems }: History): Answer => {
   const dismissed: Entry[] = [];
   problems.forEach((problem, index) => {
     if (!present(index)) return;
-    const entry = { id: idOf(index), severity: worstOf(index), extra: "" };
+    const entry = { ...wordsOf(index), id: idOf(index), severity: worstOf(index), extra: "" };
     const { decision } = problem;
     if (decision === "false_positive") {
       dismissed.push(entry);
@@ -228,14 +239,24 @@ const model = ({ scans, problems }: History): Answer => {
   };
 };
 
-const entryOf = (item: {
-  fingerprint: string;
-  severity: Severity;
-  acceptanceExpiredAt?: string | null;
-  duplicateOf?: string | null;
-  note?: string;
-  acceptedUntil?: string;
-}): Entry => ({
+const entryOf = (
+  item: Words & {
+    fingerprint: string;
+    severity: Severity;
+    acceptanceExpiredAt?: string | null;
+    duplicateOf?: string | null;
+    note?: string;
+    acceptedUntil?: string;
+  },
+): Entry => ({
+  title: item.title,
+  class: item.class,
+  file: item.file,
+  line: item.line,
+  impact: item.impact,
+  evidence: item.evidence,
+  fix: item.fix,
+  needs: item.needs,
   id: item.fingerprint,
   severity: item.severity,
   extra: item.duplicateOf
@@ -271,10 +292,10 @@ oracleProperty<History, Answer>({
   id: "verdict-answer",
   law: {
     statement:
-      "Each Scan weighs 1 when it is a lite Scan, or a full Scan that is not Partial, not old and did not miss its profile; any other full Scan weighs 0, but is read when it is Partial or unmet. With no read Scan the Verdict cannot tell (not_scanned); with a weight below 1 it cannot tell (too_few_scans); a newest weighted Scan with unchecked Prior findings, or 50 or more given, makes it cannot tell. Otherwise one open critical, high or unrated problem, or more than 3 open medium ones, fails the commit, and the over-limit reason is listed even when the Verdict cannot tell. Every problem found is in exactly one list: open, accepted (before its end time) or dismissed (a false positive, or a duplicate whose original is found and is not a duplicate). A manual fixed is ignored, an expired acceptance is open with its end time, and each problem has the worst severity any Scan gave it. The counts are the open list's. Row order changes nothing.",
+      "Each Scan weighs 1 when it is a lite Scan, or a full Scan that is not Partial, not old and did not miss its profile; any other full Scan weighs 0, but is read when it is Partial or unmet. With no read Scan the Verdict cannot tell (not_scanned); with a weight below 1 it cannot tell (too_few_scans); a newest weighted Scan with unchecked Prior findings, or 50 or more given, makes it cannot tell. Otherwise one open critical, high or unrated problem, or more than 3 open medium ones, fails the commit, and the over-limit reason is listed even when the Verdict cannot tell. Every problem found is in exactly one list: open, accepted (before its end time) or dismissed (a false positive, or a duplicate whose original is found and is not a duplicate). A manual fixed is ignored, an expired acceptance is open with its end time, and each problem has the worst severity any Scan gave it. Each listed problem carries the title, class, file, line, impact, evidence, fix and needs its Findings recorded. The counts are the open list's. Row order changes nothing.",
     authority: "docs/adr/0003-ship-verdict.md: When it passes, Decisions by a person",
     limits:
-      "Scan times differ, no ties. Findings only in Scans that recorded them (no findings in old full Scans). Only the 20-Scan fetch limit, the order inside each list, the order of reasons and the message texts are not read. Every weight is 1 today, so a lesser Scan weighing less is not tested. The severity list is written out here on purpose: an oracle states its model on its own.",
+      "Scan times differ, no ties. Findings only in Scans that recorded them (no findings in old full Scans). Only the 20-Scan fetch limit, the order inside each list, the order of reasons and the message texts are not read. Every Scan words a problem the same way, so which Scan's words win is not checked. Every weight is 1 today, so a lesser Scan weighing less is not tested. The severity list is written out here on purpose: an oracle states its model on its own.",
   },
   owns: ["src/modules/verdict/utils/judge-commit.ts#judgeCommit", "src/modules/verdict/utils/scan-weight.ts"],
   histories: {
@@ -402,11 +423,8 @@ oracleProperty<History, Answer>({
       sightingsOf(scans, problem).map(({ scan, severity }) => ({
         scanId: `s${scan}`,
         fingerprint: idOf(index),
-        title: `problem ${index}`,
         severity,
-        class: "authz",
-        file: null,
-        line: null,
+        ...wordsOf(index),
       })),
     );
     observe(
@@ -452,6 +470,22 @@ oracleProperty<History, Answer>({
         trace.map((seen) => ({
           ...seen,
           value: { ...falseAnswer, dismissed: [{ id: "f0", severity: "high", extra: "" }] },
+        })),
+    },
+    {
+      name: "an open problem that lost its file is rejected",
+      law: "the answer follows the rules",
+      history: { fixed: "high" },
+      corrupt: (trace) =>
+        trace.map((seen) => ({
+          ...seen,
+          value: {
+            ...falseAnswer,
+            verdict: "fail",
+            reasons: ["over_limit"],
+            counts: { ...falseAnswer.counts, high: 1 },
+            open: [{ ...wordsOf(0), file: null, id: "f0", severity: "high", extra: "" }],
+          },
         })),
     },
   ],
