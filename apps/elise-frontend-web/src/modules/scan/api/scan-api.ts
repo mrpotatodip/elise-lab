@@ -1,143 +1,68 @@
 import { createServerFn } from "@tanstack/react-start";
+import { runEngine } from "#/lib/run-engine";
+import { withSession } from "#/modules/auth/server/session";
 import {
   CreateScanInputSchema,
-  FindingListSchema,
-  FindingsFileSchema,
-  RepoListSchema,
-  SEVERITIES,
-  fromRecorded,
-  type Finding,
-  OverviewSchema,
-  type Severity,
-  ScanQueuedSchema,
   ScanCursorInputSchema,
-  ScanDiffSchema,
   ScanFileInputSchema,
   ScanIdInputSchema,
-  ScanListSchema,
-  ScanStatusSchema,
   ScanTraceInputSchema,
-  TraceSchema,
   VerdictInputSchema,
-  VerdictSchema,
 } from "../schemas";
-import { EngineError, engineFetch, engineJson, jsonPost, type EngineAuth } from "#/lib/engine-client";
-import { engineAuth } from "#/modules/auth/server/session";
-import { scanCreateBodyOf } from "../utils";
+import {
+  createScanEffect,
+  fetchOverviewEffect,
+  fetchScanDiffEffect,
+  fetchScanEffect,
+  fetchScanFileEffect,
+  fetchScansEffect,
+  fetchScanTraceEffect,
+  fetchVerdictEffect,
+  readFindingsEffect,
+  resumeScanEffect,
+  stopScanEffect,
+} from "../server/scans";
 
 export const fetchScans = createServerFn({ method: "GET" })
   .validator(ScanCursorInputSchema)
-  .handler(async ({ data }) => {
-    const query = data.cursor ? `?cursor=${encodeURIComponent(data.cursor)}` : "";
-    return engineJson(ScanListSchema, `/scans${query}`, {}, await engineAuth());
-  });
+  .handler(async ({ data }) => runEngine(withSession((auth) => fetchScansEffect(auth, data))));
 
 export const fetchScan = createServerFn({ method: "GET" })
   .validator(ScanIdInputSchema)
-  .handler(async ({ data }) => {
-    return engineJson(ScanStatusSchema, `/scans/${data.scanId}`, {}, await engineAuth());
-  });
+  .handler(async ({ data }) => runEngine(withSession((auth) => fetchScanEffect(auth, data))));
 
 export const fetchScanTrace = createServerFn({ method: "GET" })
   .validator(ScanTraceInputSchema)
-  .handler(async ({ data }) => {
-    const query = data.after ? `?after=${encodeURIComponent(data.after)}` : "";
-    return engineJson(TraceSchema, `/scans/${data.scanId}/trace${query}`, {}, await engineAuth());
-  });
+  .handler(async ({ data }) => runEngine(withSession((auth) => fetchScanTraceEffect(auth, data))));
 
 export const stopScan = createServerFn({ method: "POST" })
   .validator(ScanIdInputSchema)
-  .handler(async ({ data }) =>
-    engineJson(ScanStatusSchema, `/scans/${data.scanId}/stop`, { method: "POST" }, await engineAuth()),
-  );
+  .handler(async ({ data }) => runEngine(withSession((auth) => stopScanEffect(auth, data))));
 
 export const resumeScan = createServerFn({ method: "POST" })
   .validator(ScanIdInputSchema)
-  .handler(async ({ data }) =>
-    engineJson(ScanQueuedSchema, `/scans/${data.scanId}/resume`, { method: "POST" }, await engineAuth()),
-  );
+  .handler(async ({ data }) => runEngine(withSession((auth) => resumeScanEffect(auth, data))));
 
 export const fetchScanFile = createServerFn({ method: "GET" })
   .validator(ScanFileInputSchema)
-  .handler(async ({ data }) => {
-    const res = await engineFetch(`/scans/${data.scanId}/files/${data.file}`, {}, await engineAuth());
-    return res.text();
-  });
+  .handler(async ({ data }) => runEngine(withSession((auth) => fetchScanFileEffect(auth, data))));
 
 export const createScan = createServerFn({ method: "POST" })
   .validator(CreateScanInputSchema)
-  .handler(async ({ data }) =>
-    engineJson(ScanQueuedSchema, "/scans", jsonPost(JSON.stringify(scanCreateBodyOf(data))), await engineAuth()),
-  );
-
-const RECORDED_PAGE = 100;
-
-// -----
-// A scan records its findings in Neon, except an older full-Skill scan,
-// whose findings.json is the only source. A missing file means nothing was
-// saved. Any other failure is raised, not shown as "No findings".
-// -----
-async function readFindings(auth: EngineAuth, scanId: string): Promise<Finding[]> {
-  const path = `/findings?scanId=${encodeURIComponent(scanId)}&limit=${RECORDED_PAGE}`;
-  let page = await engineJson(FindingListSchema, path, {}, auth);
-  const recorded = [...page.findings];
-  while (page.nextCursor !== null) {
-    page = await engineJson(FindingListSchema, `${path}&cursor=${page.nextCursor}`, {}, auth);
-    recorded.push(...page.findings);
-  }
-  if (recorded.length > 0) return recorded.map(fromRecorded);
-  try {
-    const res = await engineFetch(`/scans/${scanId}/files/findings.json`, {}, auth);
-    return FindingsFileSchema.parse(await res.json());
-  } catch (error) {
-    if (error instanceof EngineError && error.status === 404) return [];
-    throw error;
-  }
-}
+  .handler(async ({ data }) => runEngine(withSession((auth) => createScanEffect(auth, data))));
 
 export const fetchScanFindings = createServerFn({ method: "GET" })
   .validator(ScanIdInputSchema)
-  .handler(async ({ data }) => {
-    return readFindings(await engineAuth(), data.scanId);
-  });
+  .handler(async ({ data }) => runEngine(withSession((auth) => readFindingsEffect(auth, data.scanId))));
 
-// -----
-// Scan counts come from the newest page of scans. Open findings come from
-// the repo list, which counts every repo's open findings exactly.
-// -----
-export const fetchOverview = createServerFn({ method: "GET" }).handler(async () => {
-  const auth = await engineAuth();
-  const [list, repoList] = await Promise.all([
-    engineJson(ScanListSchema, "/scans", {}, auth),
-    engineJson(RepoListSchema, "/repos", {}, auth),
-  ]);
-
-  const byState = { queued: 0, running: 0, succeeded: 0, failed: 0 };
-  for (const scan of list.scans) if (scan.status !== "stopped") byState[scan.status] += 1;
-
-  const severity = { critical: 0, high: 0, medium: 0, low: 0, informational: 0 } satisfies Record<Severity, number>;
-  let needsValidation = 0;
-  for (const { open } of repoList.repos) {
-    needsValidation += open.needsValidation;
-    for (const key of SEVERITIES) severity[key] += open.severity[key];
-  }
-
-  return OverviewSchema.parse({
-    total: list.scans.length,
-    hasMore: list.nextCursor !== null,
-    byState,
-    severity,
-    needsValidation,
-    repos: repoList.repos.length,
-  });
-});
+export const fetchOverview = createServerFn({ method: "GET" }).handler(async () =>
+  runEngine(withSession((auth) => fetchOverviewEffect(auth))),
+);
 
 export const fetchScanDiff = createServerFn({ method: "GET" })
   .validator(ScanIdInputSchema)
-  .handler(async ({ data }) => engineJson(ScanDiffSchema, `/scans/${data.scanId}/diff`, {}, await engineAuth()));
+  .handler(async ({ data }) => runEngine(withSession((auth) => fetchScanDiffEffect(auth, data))));
 
 export const fetchVerdict = createServerFn({ method: "GET" })
   .validator(VerdictInputSchema)
-  .handler(async ({ data }) =>
-    engineJson(VerdictSchema, `/repos/${data.repoId}/verdict?commit=${data.commit}`, {}, await engineAuth()),
-  );
+  .handler(async ({ data }) => runEngine(withSession((auth) => fetchVerdictEffect(auth, data))));

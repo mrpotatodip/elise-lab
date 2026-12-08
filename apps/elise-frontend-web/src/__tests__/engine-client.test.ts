@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScanListSchema } from "@repo/contracts/elise";
-import { ENGINE_UPLOAD_TIMEOUT_MS, EngineError, engineFetch, engineJson } from "#/lib/engine-client";
+import { ENGINE_UPLOAD_TIMEOUT_MS, engineFetch, engineJson } from "#/lib/engine-client";
 import { EngineFailure } from "#/lib/engine-failure";
 
 const answer = (body: string, status = 200) =>
@@ -77,7 +77,11 @@ describe("engineFetch", () => {
 
   it("reads a Better Auth error body", async () => {
     answer(JSON.stringify({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }), 401);
-    await expect(engineFetch("/auth/sign-in/email")).rejects.toBeInstanceOf(EngineError);
+    await expect(engineFetch("/auth/sign-in/email")).rejects.toMatchObject({
+      kind: "EngineRefused",
+      status: 401,
+      code: "INVALID_EMAIL_OR_PASSWORD",
+    });
   });
 });
 
@@ -103,8 +107,7 @@ describe("the time limit on a call", () => {
     neverAnswers(runOut);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const failure = engineFetch("/scans", init);
-    await expect(failure).rejects.toBeInstanceOf(EngineError);
-    await expect(failure).rejects.toMatchObject({ status: 504, message: expect.stringContaining(advice) });
+    await expect(failure).rejects.toMatchObject({ kind: "EngineTimeout", message: expect.stringContaining(advice) });
   });
 
   it("does not call a caller's own abort a timeout", async () => {
@@ -115,7 +118,10 @@ describe("the time limit on a call", () => {
       init.signal?.throwIfAborted();
       return new Response(null);
     });
-    await expect(engineFetch("/scans", { signal: caller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    await expect(engineFetch("/scans", { signal: caller.signal })).rejects.toMatchObject({
+      kind: "EngineUnreachable",
+      cause: { name: "AbortError" },
+    });
   });
 
   it.each([200, 500])("covers reading the body of a %i answer", async (status) => {
@@ -126,14 +132,14 @@ describe("the time limit on a call", () => {
       vi.fn(async () => new Response(body, { status })),
     );
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(engineFetch("/scans")).rejects.toMatchObject({ name: "EngineError", status: 504 });
+    await expect(engineFetch("/scans")).rejects.toMatchObject({ kind: "EngineTimeout" });
   });
 
   it("logs the method and the path without its query", async () => {
     const { runOut } = timeLimit();
     neverAnswers(runOut);
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(engineFetch("/auth/verify-email?token=secret")).rejects.toThrow(EngineError);
+    await expect(engineFetch("/auth/verify-email?token=secret")).rejects.toMatchObject({ kind: "EngineTimeout" });
     expect(log).toHaveBeenCalledWith("engine: GET /auth/verify-email did not answer within 45 s");
   });
 });
@@ -152,7 +158,7 @@ describe("engineJson", () => {
   it("names the route and the missing field when the engine is older than the contract", async () => {
     answer(JSON.stringify({ data: { scans: [{ scanId: "s" }], nextCursor: null }, error: null }));
     const failure = engineJson(ScanListSchema, "/scans");
-    await expect(failure).rejects.toBeInstanceOf(EngineError);
+    await expect(failure).rejects.toMatchObject({ kind: "ContractBroken" });
     await expect(failure).rejects.toThrow(/unexpected response for \/scans: scans\.0\./);
     await expect(failure).rejects.toThrow("older than this dashboard");
   });

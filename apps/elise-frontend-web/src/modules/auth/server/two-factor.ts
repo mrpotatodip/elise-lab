@@ -8,7 +8,7 @@ import {
   type Engine,
   type EngineFailureTag,
 } from "#/lib/engine-effect";
-import { AUTH_COPY, TWO_FACTOR_REQUIRED_CODE } from "../constants";
+import { AUTH_COPY, TWO_FACTOR_REQUIRED_CODE, WRONG_PASSWORD_CODE } from "../constants";
 import {
   BackupCodesResponseSchema,
   EnableResponseSchema,
@@ -34,13 +34,12 @@ const asFailedStep = <A>(effect: Effect.Effect<A, EngineFailureTag, Engine>) =>
     }),
   );
 
-const PASSWORD_CODE = "INVALID_PASSWORD";
 const CODE_CODE = "INVALID_CODE";
 
 const withPlainMessage = <A>(effect: Effect.Effect<A, EngineFailureTag, Engine>) =>
   effect.pipe(
     Effect.catchTag("EngineRefused", (refused) => {
-      if (refused.code === PASSWORD_CODE)
+      if (refused.code === WRONG_PASSWORD_CODE)
         return Effect.fail(new EngineRefused({ ...refused, message: AUTH_COPY.twoFactor.wrongPassword }));
       if (refused.code === CODE_CODE)
         return Effect.fail(new EngineRefused({ ...refused, message: AUTH_COPY.twoFactor.wrong }));

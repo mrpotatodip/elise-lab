@@ -2,7 +2,7 @@ import { isNotFound, isRedirect, notFound, redirect } from "@tanstack/react-rout
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { engineJsonEffect } from "#/lib/engine-effect";
-import { EngineError, engineFetch } from "#/lib/engine-client";
+import { engineFetch } from "#/lib/engine-client";
 import { BUG_MESSAGE, runEngine } from "#/lib/run-engine";
 import { z } from "zod";
 
@@ -48,14 +48,13 @@ describe("runEngine", () => {
 });
 
 describe("the Promise wrappers old callers use", () => {
-  it("still throw an EngineError that `instanceof` finds", async () => {
+  it("throw an EngineFailure that carries a kind, status and code", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ error: { code: "NOPE", message: "No" } }), { status: 409 })),
     );
     const caught = await engineFetch("/scans").catch((error: Error) => error);
-    expect(caught).toBeInstanceOf(EngineError);
-    expect(caught).toMatchObject({ status: 409, code: "NOPE" });
+    expect(caught).toMatchObject({ kind: "EngineRefused", status: 409, code: "NOPE" });
   });
 });

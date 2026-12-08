@@ -53,8 +53,10 @@ export const isUnreadable = (error: Error): boolean => error instanceof EngineFa
 export const isRefusedWith = (error: EngineFailure, status: number): boolean =>
   error.kind === "EngineRefused" && error.status === status;
 
-export const isForbidden = (error: Error): boolean =>
-  error instanceof EngineFailure ? isRefusedWith(error, 403) : error.message === "Forbidden";
+export const isForbidden = (error: Error): boolean => error instanceof EngineFailure && isRefusedWith(error, 403);
+
+export const isRefusedWithCode = (error: Error, code: string): boolean =>
+  error instanceof EngineFailure && error.kind === "EngineRefused" && error.code === code;
 
 export const canRetryFailure = (error: EngineFailure): boolean =>
   error.kind === "EngineUnreachable" || (error.kind === "EngineRefused" && (error.status ?? 0) >= 500);

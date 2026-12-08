@@ -23,8 +23,7 @@ describe("isForbidden", () => {
   it.each([
     ["a 403 refusal, whatever it says", new EngineFailure("EngineRefused", "Reworded", { status: 403 }), true],
     ["a 404 refusal that says Forbidden", new EngineFailure("EngineRefused", "Forbidden", { status: 404 }), false],
-    ["an old error with the message", new Error("Forbidden"), true],
-    ["an old error with another message", new Error("Nope"), false],
+    ["a plain error that says Forbidden", new Error("Forbidden"), false],
   ])("decides on %s", (_name, error, forbidden) => {
     expect(isForbidden(error)).toBe(forbidden);
   });

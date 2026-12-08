@@ -70,7 +70,6 @@
   "apps/elise-frontend-web/src/modules/runner/hooks/runner-queries.ts": 1,
   "apps/elise-frontend-web/src/modules/runner/schemas/runner-schemas.ts": 1,
   "apps/elise-frontend-web/src/modules/runner/utils/runner-format.ts": 2,
-  "apps/elise-frontend-web/src/modules/scan/api/scan-api.ts": 2,
   "apps/elise-frontend-web/src/modules/scan/components/scan-branch-scans.tsx": 2,
   "apps/elise-frontend-web/src/modules/scan/components/scan-change-alerts.tsx": 1,
   "apps/elise-frontend-web/src/modules/scan/components/scan-detail.tsx": 1,
