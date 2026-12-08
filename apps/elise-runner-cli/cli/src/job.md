@@ -1,11 +1,11 @@
 ---
 name: elise
-description: Scan a repo for security problems with the Elise CLI (`elise`), report the Findings, fix them and have Elise look again. Use when the person says to scan, audit, check or fix this repo with Elise.
+description: Scan a repo or an app for security problems with the Elise CLI (`elise`), report the Findings, fix them and have Elise look again. Use when the person says to scan, audit, check or fix this repo, folder or zip with Elise.
 ---
 
 # Scan, report, fix, scan again
 
-Words: a Scan is one security audit of a repo. A Finding is one problem it reports. A Runner is the computer that does the Scan.
+Words: a Scan is one security audit of a repo. A Finding is one problem it reports. A Runner is the computer that does the Scan. An Upload app is code that is not on a git host: Elise gets it as a zip, and each later zip of the same code goes under the same app.
 
 Rules for the whole job:
 - ASK means: end your reply with the question and wait. Never answer for the person.
@@ -18,6 +18,8 @@ Rules for the whole job:
 Run `elise status --json`. This computer is connected only when `cliAccess.state` is `valid` and `cliAccess.scope` is not `read`; a Runner token alone is not enough. If it is not connected, ask the person to run `elise login` and to approve scope `start`, not `admin`, with "may record decisions" off. Stop.
 
 ## 2. Find the repo and branch
+First see where the code lives, with `git remote -v`. A remote on GitHub or GitLab (also a self-managed one): go on here. Not a git repo, or no remote: it is an Upload app, so follow "Upload app" at the end. Anything else, or the person speaks of a zip or an upload: ASK which it is.
+
 1. `elise repo .` says whether this repo is in Elise. `repo_not_found` means it is not.
 2. `git ls-remote --heads origin` lists the remote branches. `git status -sb` shows local work.
 3. A Scan reads the remote only. Name any commit that is not pushed and any tracked file that is not committed. Untracked files: only mention them.
@@ -58,3 +60,25 @@ Run `elise status --json`. This computer is connected only when `cliAccess.state
 5. Found again: say so, and ASK whether to try again.
 6. Not re-checked: say Elise did not look at it again. Never report it as not found.
 7. Remind the person to record `fixed` in the dashboard after the merge.
+
+## Upload app
+Steps 1, 3 and 5 are the same. The parts below take the place of steps 2, 4, 6 and 7. An Upload app has no commit, branch or push.
+
+### Pick the app
+`elise repos --json` lists what is in Elise; an Upload app has `provider` `upload`. ASK which one this code is, or what to call a new one.
+
+### Make the zip
+1. List the project's files, from its root folder. Leave out version control data (`.git`), installed dependencies, build output and files holding secrets (`.env` files, key and credential files, and any file with a real token or password in it; check without printing the value).
+2. Zip exactly that list into a new file outside the project, from the same root every time: `zip -y <new zip> -@ < <list>`, or the same with another tool where there is no `zip`. A zip name used before keeps its old files.
+3. Show what is in the zip (`unzip -Z1 <new zip>`; for a long list, each folder with its file count) and what you left out. ASK whether to upload it.
+
+### Start
+1. After a yes to the zip, settle the settings (step 3). Show app, zip and settings, and ASK "start?". A Scan uses the person's Claude plan.
+2. After a yes: `elise scan --zip <zip> --app <name> ... --yes --run`. This one command uploads the zip and starts the Scan. For a Runner that is not this computer's, use `--runner <name> --wait` in place of `--run`.
+3. Then follow step 4 from "Say the Scan started" to its end, and step 5.
+
+### Fix and look again
+1. Fix the picked Findings in the project's files and run its tests.
+2. Make a new zip as above, including its ASK. Then settle the settings (step 3) and ASK "start?".
+3. After a yes, upload to the same app as a fix check of the first Scan: `elise scan --zip <new zip> --app <same name> --fix-check <first Scan id> ... --yes --run`. On every later try, name the same first Scan.
+4. Answer as in step 7, from `elise diff` to "Not re-checked". Then remind the person to record `fixed` in the dashboard once the fixed version is the one in use.
