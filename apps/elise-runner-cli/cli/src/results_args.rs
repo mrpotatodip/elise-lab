@@ -4,7 +4,7 @@ use crate::table::{self, Spec};
 #[derive(Debug, PartialEq)]
 pub enum Request {
     Report { scan: String, full: bool, json: bool },
-    Findings { scan: Option<String>, repo: Option<String>, severity: Option<String>, status: Option<String>, json: bool },
+    Findings { scan: Option<String>, repo: Option<String>, severity: Option<String>, status: Option<String>, open: bool, json: bool },
     Files { scan: String, json: bool },
     FilesGet { scan: String, name: String, out: Option<String>, json: bool },
     Diff { scan: String, json: bool },
@@ -92,7 +92,12 @@ fn build(command: &str, taken: Taken) -> Result<Request, String> {
     match (command, positional.as_slice()) {
         ("report", [scan]) => Ok(Request::Report { scan: scan.to_string(), full: taken.has("--full"), json }),
         ("report", []) => Err("`report` needs a Scan: a Scan ID, a prefix of 8 or more characters, or `latest`".to_string()),
+        ("findings", []) if taken.has("--open") && taken.value("--scan").is_some() => Err(
+            "`--open` does not go with `--scan`: open is counted over all Scans of the default branch, and one Scan's Findings are not the Repo's open count"
+                .to_string(),
+        ),
         ("findings", []) => Ok(Request::Findings {
+            open: taken.has("--open"),
             scan: taken.value("--scan"),
             repo: taken.value("--repo"),
             severity: one_of(&taken, "--severity", &SEVERITIES)?,

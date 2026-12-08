@@ -301,8 +301,18 @@ export const FindingSchema = z.object({
   triage: FindingTriageSchema.nullable(),
 });
 
+// -----
+// open and latestScan come only in the list of the default
+// branches, not in the list of one Scan. open is the rule of a
+// Repo's open count.
+// -----
+export const ListedFindingSchema = FindingSchema.extend({
+  open: z.boolean().optional(),
+  latestScan: z.enum(["seen", "checked_not_found", "not_rechecked"]).optional(),
+});
+
 export const FindingListSchema = z.object({
-  findings: z.array(FindingSchema),
+  findings: z.array(ListedFindingSchema),
   nextCursor: z.string().nullable(),
   scanned: z.boolean().optional(),
 });
@@ -371,6 +381,7 @@ export type UsageBudgetChange = z.infer<typeof UsageBudgetChangeSchema>;
 export type SettingsChange = z.infer<typeof SettingsChangeSchema>;
 export type FindingTriage = z.infer<typeof FindingTriageSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
+export type ListedFinding = z.infer<typeof ListedFindingSchema>;
 export type FindingList = z.infer<typeof FindingListSchema>;
 export type FindingsQuery = z.infer<typeof FindingsQuerySchema>;
 export type FindingTriageBody = z.infer<typeof FindingTriageBodySchema>;

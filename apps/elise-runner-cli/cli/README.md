@@ -691,10 +691,10 @@ Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scan (id,
 List findings, for one Scan or for each repo's default branch.
 
 ```
-elise findings [--scan <id>] [--repo <repo>] [--severity <level>] [--status <status>] [--json]
+elise findings [--scan <id>] [--repo <repo>] [--severity <level>] [--status <status>] [--open] [--json]
 ```
 
-With --scan, every finding of that Scan (an old Scan that kept none in the database shows them through its findings.json). Without it, the findings of each repo's default branch, merged from all its Scans, one for each problem, with any decision on it. When there is no successful Scan of that branch to read, it says so. Worst first. A finding with no severity needs a person to check by hand.
+With --scan, every finding of that Scan (an old Scan that kept none in the database shows them through its findings.json). Without it, the findings of each repo's default branch, merged from all its Scans, one for each problem, with any decision on it. When there is no successful Scan of that branch to read, it says so. Worst first. A finding with no severity needs a person to check by hand. `--open` keeps only what the dashboard counts as open, so it leaves out findings decided fixed, false positive, accepted risk or duplicate; without it they are listed. Without --scan, a finding the latest Scan did not see is marked `checked, not found` or `not re-checked` (neither closes it), and the list ends with the open count and how many of those were not seen, counted over the findings listed.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 
@@ -704,10 +704,11 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--repo` `<repo>` | all repos | none | Only this repo (URL, owner/name, gitlab:owner/name, ID or `.`). With --scan it also narrows what `latest` or a prefix means. |
 | `--severity` `<level>` | all | none | Only critical, high, medium, low or informational. |
 | `--status` `<status>` | all | none | Only confirmed or needs_validation. |
+| `--open` | off: decided findings are listed too | none | Only the findings the dashboard counts as open. Not with --scan (exit 2): one Scan's Findings are not the Repo's open count. |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null: each or null; from an old findings.json only scanId, repo, status, severity, title, file and line are set). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set). Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
 #### `elise triage`
 

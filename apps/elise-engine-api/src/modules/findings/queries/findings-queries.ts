@@ -6,6 +6,7 @@ import {
   type FindingsQuery,
   type FindingTriage,
   type FindingTriageBody,
+  type ListedFinding,
 } from "@repo/contracts/elise";
 import {
   partyPersons,
@@ -20,7 +21,12 @@ import {
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { branchFindingRowIds, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
+import {
+  branchFindingFactsEffect,
+  branchFindingRowIds,
+  branchHasScanEffect,
+  defaultBranchIdsEffect,
+} from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
@@ -53,10 +59,15 @@ export const listFindingsEffect = (
   tenantId: string,
   query: FindingsQuery,
   unsealer: Unsealer = PLAIN_ONLY,
-): Effect.Effect<Finding[], DbError> =>
-  Effect.flatMap(query.scanId ? Effect.succeed([]) : defaultBranchIdsEffect(db, tenantId), (branchIds) =>
-    listRows(db, tenantId, query, unsealer, branchIds),
-  );
+): Effect.Effect<ListedFinding[], DbError> =>
+  query.scanId
+    ? listRows(db, tenantId, query, unsealer, [])
+    : Effect.gen(function* () {
+        const branchIds = yield* defaultBranchIdsEffect(db, tenantId);
+        const rows = yield* listRows(db, tenantId, query, unsealer, branchIds);
+        const facts = yield* branchFindingFactsEffect(db, tenantId, branchIds);
+        return rows.map((row) => ({ ...row, ...facts.get(row.id) }));
+      });
 
 const reposNamed = (db: AppDbType, tenantId: string, repo: string | undefined) =>
   repo
