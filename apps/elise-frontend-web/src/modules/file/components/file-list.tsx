@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { Suspense, useDeferredValue, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
@@ -23,6 +23,7 @@ import { FileListSummary } from "./file-list-summary";
 
 type FileListViewProps = {
   filters: FilesSearch;
+  listed: FilesSearch;
   onChange: (next: FilesSearch) => void;
 };
 
@@ -107,26 +108,35 @@ const columns = column.columns([
   }),
 ]);
 
-function FileListView({ filters, onChange }: FileListViewProps) {
-  const { data } = useSuspenseFiles(filters);
-  const [older, setOlder] = useState<readonly FileEntry[]>([]);
-  const [olderCursor, setOlderCursor] = useState<string | null | undefined>(undefined);
-  const filtered = Object.values(filters).some((value) => value !== undefined);
+type OlderPages = { key: string; files: readonly FileEntry[]; cursor: string | null };
+
+function FileListView({ filters, listed, onChange }: FileListViewProps) {
+  const { data } = useSuspenseFiles(listed);
+  const listedKey = JSON.stringify(listed);
+  const reloading = JSON.stringify(filters) !== listedKey;
+  const [pages, setPages] = useState<OlderPages | undefined>(undefined);
+  if (pages !== undefined && pages.key !== listedKey) setPages(undefined);
+  const current = pages?.key === listedKey ? pages : undefined;
+  const older = current?.files ?? [];
+  const filtered = Object.values(listed).some((value) => value !== undefined);
 
   const loadMore = useMutation({
-    mutationFn: (cursor: string) => fetchFiles({ data: { filters, cursor } }),
+    mutationFn: (cursor: string) => fetchFiles({ data: { filters: listed, cursor } }),
     onSuccess: (page) => {
-      setOlder((current) => [...current, ...page.files]);
-      setOlderCursor(page.nextCursor);
+      setPages((prev) => ({
+        key: listedKey,
+        files: [...(prev?.key === listedKey ? prev.files : []), ...page.files],
+        cursor: page.nextCursor,
+      }));
     },
   });
 
-  const nextCursor = olderCursor === undefined ? data.nextCursor : olderCursor;
+  const nextCursor = current === undefined ? data.nextCursor : current.cursor;
   const firstKeys = new Set(data.files.map(rowKey));
   const files = [...data.files, ...older.filter((file) => !firstKeys.has(rowKey(file)))];
   const table = useTable({ features: dataTableFeatures, columns, data: files, getRowId: rowKey });
   const counted = data.counts
-    ?.filter((entry) => filters.name === undefined || entry.name === filters.name)
+    ?.filter((entry) => listed.name === undefined || entry.name === listed.name)
     .reduce((sum, entry) => sum + entry.count, 0);
 
   return (
@@ -152,29 +162,31 @@ function FileListView({ filters, onChange }: FileListViewProps) {
           <FileFilters
             filters={filters}
             counts={data.counts}
-            showClear={filtered && files.length > 0}
+            showClear={Object.values(filters).some((value) => value !== undefined) && (files.length > 0 || reloading)}
             onChange={onChange}
           />
-          {files.length === 0 ? (
-            <Empty className="py-14">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">{filtered ? <Search /> : <FileText />}</EmptyMedia>
-                <EmptyTitle>{filtered ? "No files match" : "No files yet"}</EmptyTitle>
-                <EmptyDescription>
-                  {filtered
-                    ? "Try another repository, file type or date range, or clear the filters."
-                    : "The reports of your scans show up here once a scan saves them."}
-                </EmptyDescription>
-              </EmptyHeader>
-              {filtered && (
-                <EmptyContent>
-                  <FileClearButton variant="outline" onClick={() => onChange({})} />
-                </EmptyContent>
-              )}
-            </Empty>
-          ) : (
-            <DataTable table={table} />
-          )}
+          <div aria-busy={reloading} className={reloading ? "opacity-60 transition-opacity" : "transition-opacity"}>
+            {files.length === 0 ? (
+              <Empty className="py-14">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">{filtered ? <Search /> : <FileText />}</EmptyMedia>
+                  <EmptyTitle>{filtered ? "No files match" : "No files yet"}</EmptyTitle>
+                  <EmptyDescription>
+                    {filtered
+                      ? "Try another repository, file type or date range, or clear the filters."
+                      : "The reports of your scans show up here once a scan saves them."}
+                  </EmptyDescription>
+                </EmptyHeader>
+                {filtered && (
+                  <EmptyContent>
+                    <FileClearButton variant="outline" onClick={() => onChange({})} />
+                  </EmptyContent>
+                )}
+              </Empty>
+            ) : (
+              <DataTable table={table} />
+            )}
+          </div>
           {nextCursor && (
             <div className="flex flex-col items-center gap-2 border-t p-4">
               {loadMore.isError && (
@@ -202,11 +214,13 @@ export function FileList() {
   const filters = useSearch({ from: "/_app/files" });
   const navigate = useNavigate({ from: "/files" });
 
+  const listed = useDeferredValue(filters);
+
   return (
     <Suspense fallback={<FileListSkeleton />}>
       <FileListView
-        key={JSON.stringify(filters)}
         filters={filters}
+        listed={listed}
         onChange={(next) => void navigate({ search: next, replace: true })}
       />
     </Suspense>

@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Input as AgentInput } from "@ui-sdk/react/input";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
@@ -40,7 +39,8 @@ type FileBranchSelectProps = {
 };
 
 function FileBranchSelect({ repoId, branch, onPick }: FileBranchSelectProps) {
-  const { data } = useSuspenseQuery(repoQuery(repoId));
+  const { data } = useQuery(repoQuery(repoId));
+  if (data === undefined) return <Skeleton className="h-9 w-44" />;
   const items = [
     { value: ALL, label: "All branches" },
     ...data.branches.map((item) => ({ value: item.name, label: item.name })),
@@ -111,13 +111,11 @@ export function FileFilters({ filters, counts, showClear, onChange }: FileFilter
             <Label htmlFor="file-branch" className="text-xs text-muted-foreground">
               {FILE_FILTER_LABELS.branch}
             </Label>
-            <Suspense fallback={<Skeleton className="h-9 w-44" />}>
-              <FileBranchSelect
-                repoId={filters.repoId}
-                branch={filters.branch}
-                onPick={(branch) => onChange({ ...filters, branch })}
-              />
-            </Suspense>
+            <FileBranchSelect
+              repoId={filters.repoId}
+              branch={filters.branch}
+              onPick={(branch) => onChange({ ...filters, branch })}
+            />
           </div>
         )}
 
