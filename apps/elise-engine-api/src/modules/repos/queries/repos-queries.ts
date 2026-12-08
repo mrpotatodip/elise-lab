@@ -1,6 +1,12 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
-import { type Repo, type RepoBranch, type RepoFinding, type ScanDiff } from "@repo/contracts/elise";
+import {
+  type FindingListItem,
+  type Repo,
+  type RepoBranch,
+  type RepoFinding,
+  type ScanDiff,
+} from "@repo/contracts/elise";
 import {
   partyPersons,
   scanFindings,
@@ -26,7 +32,7 @@ import {
 import { sourceProviderOf, type SourceProviderId } from "#/providers/registry";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { openFindingText, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
-import { branchStateOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
+import { branchStateOf, isUnresolved, latestScanOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
 import { weighedScanWhere } from "#/modules/verdict/queries";
 import { diffRowsEffect, entryOf, fixCheckDiffEffect } from "./diff-rows-queries";
 
@@ -186,14 +192,16 @@ const repoOpenCountRowsEffect = (
   db: AppDbType,
   tenantId: string,
   scope: BranchScope,
-): Effect.Effect<Map<string, OpenCountRow[]>, DbError> =>
+): Effect.Effect<Map<string, (OpenCountRow & { rowId: string; checkedNotFound: boolean })[]>, DbError> =>
   Effect.tryPromise({
     try: () => {
       const latest = latestPerProblem(db, tenantId, scope);
       return db
         .select({
+          rowId: latest.rowId,
           branchId: latest.branchId,
           unchecked: latest.unchecked,
+          checkedNotFound: latest.checkedNotFound,
           severity: scanFindings.severity,
           history: { state: scanRepoFindings.state },
           triageStatus: scanFindingTriage.status,
@@ -206,14 +214,32 @@ const repoOpenCountRowsEffect = (
     catch: toDbError,
   }).pipe(
     Effect.map((rows) =>
-      byBranchOf(rows, (row): OpenCountRow => {
+      byBranchOf(rows, (row) => {
         return {
+          rowId: row.rowId,
           state: branchStateOf(row),
           unchecked: row.unchecked,
+          checkedNotFound: row.checkedNotFound,
           severity: row.severity,
           triage: row.triageStatus ? { status: row.triageStatus } : null,
         };
       }),
+    ),
+  );
+
+export const branchFindingFactsEffect = (
+  db: AppDbType,
+  tenantId: string,
+  branchIds: readonly string[],
+): Effect.Effect<Map<string, Pick<FindingListItem, "open" | "latestScan">>, DbError> =>
+  repoOpenCountRowsEffect(db, tenantId, { branchIds }).pipe(
+    Effect.map(
+      (byBranch) =>
+        new Map(
+          [...byBranch.values()]
+            .flat()
+            .map((row) => [row.rowId, { open: isUnresolved(row), latestScan: latestScanOf(row) }]),
+        ),
     ),
   );
 
@@ -243,11 +269,6 @@ export const defaultBranchIdsEffect = (db: AppDbType, tenantId: string): Effect.
     },
     catch: toDbError,
   });
-
-export const branchFindingRowIds = (db: AppDbType, tenantId: string, branchIds: readonly string[]) => {
-  const latest = latestPerProblem(db, tenantId, { branchIds });
-  return db.select({ id: latest.rowId }).from(latest);
-};
 
 export const branchHasScanEffect = (
   db: AppDbType,

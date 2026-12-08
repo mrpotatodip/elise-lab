@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
+  FINDING_LATEST_SCAN_VALUES,
   FINDING_SEVERITY_VALUES,
   FINDING_STATUS_VALUES,
   FINDING_TRIAGE_STATUS_VALUES,
@@ -301,8 +302,13 @@ export const FindingSchema = z.object({
   triage: FindingTriageSchema.nullable(),
 });
 
+export const FindingListItemSchema = FindingSchema.extend({
+  open: z.boolean().optional(),
+  latestScan: z.enum(FINDING_LATEST_SCAN_VALUES).optional(),
+});
+
 export const FindingListSchema = z.object({
-  findings: z.array(FindingSchema),
+  findings: z.array(FindingListItemSchema),
   nextCursor: z.string().nullable(),
   scanned: z.boolean().optional(),
 });
@@ -371,6 +377,7 @@ export type UsageBudgetChange = z.infer<typeof UsageBudgetChangeSchema>;
 export type SettingsChange = z.infer<typeof SettingsChangeSchema>;
 export type FindingTriage = z.infer<typeof FindingTriageSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
+export type FindingListItem = z.infer<typeof FindingListItemSchema>;
 export type FindingList = z.infer<typeof FindingListSchema>;
 export type FindingsQuery = z.infer<typeof FindingsQuerySchema>;
 export type FindingTriageBody = z.infer<typeof FindingTriageBodySchema>;

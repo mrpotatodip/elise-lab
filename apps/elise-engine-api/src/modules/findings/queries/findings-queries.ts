@@ -6,6 +6,7 @@ import {
   type FindingsQuery,
   type FindingTriage,
   type FindingTriageBody,
+  type FindingListItem,
 } from "@repo/contracts/elise";
 import {
   partyPersons,
@@ -20,7 +21,7 @@ import {
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { branchFindingRowIds, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
+import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
@@ -53,10 +54,15 @@ export const listFindingsEffect = (
   tenantId: string,
   query: FindingsQuery,
   unsealer: Unsealer = PLAIN_ONLY,
-): Effect.Effect<Finding[], DbError> =>
-  Effect.flatMap(query.scanId ? Effect.succeed([]) : defaultBranchIdsEffect(db, tenantId), (branchIds) =>
-    listRows(db, tenantId, query, unsealer, branchIds),
-  );
+): Effect.Effect<FindingListItem[], DbError> =>
+  query.scanId
+    ? listRows(db, tenantId, query, unsealer, [])
+    : Effect.gen(function* () {
+        const branchIds = yield* defaultBranchIdsEffect(db, tenantId);
+        const facts = yield* branchFindingFactsEffect(db, tenantId, branchIds);
+        const rows = yield* listRows(db, tenantId, query, unsealer, [...facts.keys()]);
+        return rows.map((row) => ({ ...row, ...facts.get(row.id) }));
+      });
 
 const reposNamed = (db: AppDbType, tenantId: string, repo: string | undefined) =>
   repo
@@ -77,7 +83,7 @@ const listRows = (
   tenantId: string,
   query: FindingsQuery,
   unsealer: Unsealer,
-  branchIds: readonly string[],
+  branchRowIds: readonly string[],
 ): Effect.Effect<Finding[], DbError> =>
   Effect.tryPromise({
     try: async () => {
@@ -99,7 +105,7 @@ const listRows = (
             eq(scanFindings.tenantId, tenantId),
             query.scanId
               ? eq(scanFindings.scanId, query.scanId)
-              : inArray(scanFindings.id, branchFindingRowIds(db, tenantId, branchIds)),
+              : sql`${scanFindings.id} = any(${sql.param(branchRowIds)}::uuid[])`,
             reposNamed(db, tenantId, query.repo),
             query.severity ? eq(scanFindings.severity, query.severity) : undefined,
             query.status ? eq(scanFindings.status, query.status) : undefined,

@@ -27,6 +27,11 @@ export const isUnresolved = (finding: OpenCountRow): boolean =>
   (finding.state === "open" || finding.state === "regressed") &&
   !(finding.triage && RESOLVED_BY_PERSON.has(finding.triage.status));
 
+export const latestScanOf = ({ unchecked, checkedNotFound }: { unchecked: boolean; checkedNotFound: boolean }) => {
+  if (!unchecked) return "seen";
+  return checkedNotFound ? "checked_not_found" : "not_rechecked";
+};
+
 const emptySeverity = (): SeverityCounts => ({ critical: 0, high: 0, medium: 0, low: 0, informational: 0 });
 
 export const openCountsOf = (findings: OpenCountRow[]): RepoOpen => {

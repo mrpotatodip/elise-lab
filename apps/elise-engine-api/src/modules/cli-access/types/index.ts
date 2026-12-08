@@ -8,7 +8,7 @@ export type CliAccessIdentity = {
   mayRecordDecisions: boolean;
 };
 
-export type CliCaller = Pick<CliAccessIdentity, "accountId" | "mayRecordDecisions">;
+export type CliCaller = Pick<CliAccessIdentity, "id" | "accountId" | "mayRecordDecisions">;
 
 export type NewCliAccess = {
   tenantId: string;

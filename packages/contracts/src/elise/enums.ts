@@ -58,6 +58,7 @@ export const FINDING_SEVERITY_VALUES = ["critical", "high", "medium", "low", "in
 export const FINDING_ORIGIN_VALUES = ["new", "carried"] as const;
 export const REPO_FINDING_STATE_VALUES = ["open", "fixed_by_code", "regressed"] as const;
 export const FINDING_TRIAGE_STATUS_VALUES = ["open", "fixed", "false_positive", "accepted_risk", "duplicate"] as const;
+export const FINDING_LATEST_SCAN_VALUES = ["seen", "checked_not_found", "not_rechecked"] as const;
 
 // -----
 // Which Anthropic key paid for a scan: the platform's, or the one
@@ -130,6 +131,7 @@ export type RepoFindingStateValue = (typeof REPO_FINDING_STATE_VALUES)[number];
 export type FindingStatusValue = (typeof FINDING_STATUS_VALUES)[number];
 export type FindingSeverityValue = (typeof FINDING_SEVERITY_VALUES)[number];
 export type FindingTriageStatusValue = (typeof FINDING_TRIAGE_STATUS_VALUES)[number];
+export type FindingLatestScanValue = (typeof FINDING_LATEST_SCAN_VALUES)[number];
 export type ScanKeySourceValue = (typeof SCAN_KEY_SOURCE_VALUES)[number];
 export type RunnerLoginStateValue = (typeof RUNNER_LOGIN_STATE_VALUES)[number];
 export type CliAccessScopeValue = (typeof CLI_ACCESS_SCOPE_VALUES)[number];

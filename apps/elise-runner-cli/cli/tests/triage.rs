@@ -179,6 +179,73 @@ fn an_unknown_finding_and_a_bad_status_are_refused() {
     assert_eq!(none.code, 2);
 }
 
+fn add_second(engine: &Engine, repo: &str) -> String {
+    let fingerprint = "cd".repeat(32);
+    let mut finding = finding_json(SCAN, repo, Some("high"), "confirmed", "SQL built in the same place");
+    finding["fingerprint"] = json!(fingerprint);
+    engine.add_finding(finding);
+    fingerprint
+}
+
+#[test]
+fn a_duplicate_names_the_finding_it_keeps_by_prefix() {
+    let (engine, runner) = seeded("start");
+    let kept = add_second(&engine, "acme/widgets");
+
+    let output = runner.run(&["triage", "abababab", "--status", "duplicate", "--of", "CDCDCDCD", "--reason", "same query", "--json"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let sent = &engine.triage_puts()[0];
+    assert_eq!((sent["fingerprint"].clone(), sent["duplicateOf"].clone()), (json!(FINGERPRINT), json!(kept)));
+    assert_eq!((sent["status"].clone(), sent["note"].clone()), (json!("duplicate"), json!("same query")));
+    let shown = json_of(&output);
+    assert_eq!(shown["triage"]["status"], "duplicate");
+    assert_eq!(shown["duplicateOf"], json!({ "repo": "acme/widgets", "fingerprint": kept, "title": "SQL built in the same place" }));
+}
+
+#[test]
+fn of_goes_with_duplicate_and_with_nothing_else() {
+    let (engine, runner) = seeded("start");
+    add_second(&engine, "acme/widgets");
+
+    let without = runner.run(&["triage", "abababab", "--status", "duplicate", "--json"], "");
+    let other = runner.run(&["triage", "abababab", "--status", "fixed", "--of", "cdcdcdcd", "--json"], "");
+
+    assert_eq!((without.code, json_of(&without)["error"]["code"].clone()), (2, json!("needs_of")));
+    assert_eq!((other.code, json_of(&other)["error"]["code"].clone()), (2, json!("of_not_allowed")));
+    assert!(engine.triage_puts().is_empty());
+}
+
+#[test]
+fn a_duplicate_of_a_finding_in_another_repo_is_refused() {
+    let (engine, runner) = seeded("start");
+    engine.add_repo(repo_json("a2222222-2222-4222-8222-222222222222", "github", None, "acme/gadgets"));
+    add_second(&engine, "acme/gadgets");
+
+    let output = runner.run(&["triage", "abababab", "--status", "duplicate", "--of", "cdcdcdcd", "--json"], "");
+
+    assert_eq!((output.code, json_of(&output)["error"]["code"].clone()), (1, json!("finding_not_found")), "{}", output.stderr);
+    assert!(output.stderr.contains("same repo"), "{}", output.stderr);
+    assert!(engine.triage_puts().is_empty());
+}
+
+#[test]
+fn a_refused_duplicate_shows_elises_message() {
+    let (engine, runner) = seeded("start");
+    add_second(&engine, "acme/widgets");
+    for (status, message) in [
+        (400, "That Finding is itself a duplicate; point to the Finding it keeps"),
+        (403, "This CLI access may not record decisions. Record it in the dashboard."),
+    ] {
+        engine.refuse_triage(status, message);
+
+        let output = runner.run(&["triage", "abababab", "--status", "duplicate", "--of", "cdcdcdcd", "--json"], "");
+
+        assert_eq!(output.code, 1, "{}", output.stderr);
+        assert_eq!(json_of(&output)["error"]["message"], message);
+    }
+}
+
 #[test]
 fn a_fingerprint_in_two_repos_asks_for_the_repo() {
     let (engine, runner) = seeded("start");

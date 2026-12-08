@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { authUser, tenantCliAccess } from "@repo/db-elise/schema";
+import { accessAuditLog, authUser, tenantCliAccess } from "@repo/db-elise/schema";
 import {
   ApprovedRunnerLoginCheckSchema,
   CliAccessListSchema,
@@ -307,6 +307,26 @@ describe("listing and revoking", () => {
     expect((await call("/repos", { token })).status).toBe(401);
     expect((await call(`/cli-access/${id}`, { session: true, method: "DELETE" })).status).toBe(404);
   });
+
+  it.each(["read", "start", "admin"] as const)(
+    "lets a %s access revoke itself and nothing else, even after its person lost the Role",
+    async (scope) => {
+      const other = await tokenFor("read");
+      const { collected } = await login({ runScans: false, cliScope: scope });
+      const token = collected.data?.cliAccess?.token ?? "";
+      const id = collected.data?.cliAccess?.id ?? "";
+      role = "none";
+
+      expect((await call("/cli-access/me", { token, method: "DELETE" })).status).toBe(200);
+
+      role = "admin";
+      expect((await call("/repos", { token })).status).toBe(401);
+      expect((await call("/cli-access/me", { token, method: "DELETE" })).status).toBe(401);
+      expect((await call("/repos", { token: other })).status).toBe(200);
+      const audit = await test.raw.select().from(accessAuditLog).where(eq(accessAuditLog.subjectId, id));
+      expect(audit.map((entry) => entry.action)).toContain("cli_access.revoke");
+    },
+  );
 
   it("refuses a revoke from a Role without the Runner delete Power", async () => {
     role = "watcher";
