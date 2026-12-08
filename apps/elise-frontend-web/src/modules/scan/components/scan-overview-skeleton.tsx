@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader } from "#/components/ui/card";
 import { SkeletonBar, SkeletonCard, SkeletonStatStrip } from "#/components/ui/skeleton";
 import { ShellPageHeader } from "#/modules/shell";
 
-function PanelCardSkeleton({ className }: { className?: string }) {
+function PanelCardSkeleton({ className }: { className: string }) {
   return (
     <Card className={className}>
       <CardHeader className="gap-1.5">
