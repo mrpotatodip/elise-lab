@@ -1178,7 +1178,7 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
                 "status": body["status"],
                 "note": body["note"],
                 "acceptedUntil": accepted_until,
-                "duplicateOf": null,
+                "duplicateOf": body["duplicateOf"],
                 "updatedAt": "2026-11-28T10:00:00.000Z",
                 "decidedBy": "user-1",
             });
