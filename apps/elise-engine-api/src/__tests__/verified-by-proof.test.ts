@@ -100,7 +100,7 @@ const verifiedOf = async (email: string) =>
 describe("a proof of ownership verifies the Login", () => {
   it.each([
     {
-      proof: "accepting an invite sent to its address, as a new Login over an unverified one",
+      proof: "invite taken over an unverified Login",
       email: "signed-in@example.com",
       run: async (email: string) => {
         await seedUnverified("u-invited", email);
@@ -110,7 +110,7 @@ describe("a proof of ownership verifies the Login", () => {
       },
     },
     {
-      proof: "accepting an invite sent to its address, as a new Login",
+      proof: "invite accepted as a new Login",
       email: "fresh@example.com",
       run: async (email: string) => {
         await acceptInvite(await invite(email), {
@@ -119,7 +119,7 @@ describe("a proof of ownership verifies the Login", () => {
       },
     },
     {
-      proof: "completing a password reset",
+      proof: "password reset completed",
       email: "reset@example.com",
       run: async (email: string) => {
         await seedUnverified("u-reset", email);
