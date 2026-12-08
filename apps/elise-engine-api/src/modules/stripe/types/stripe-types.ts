@@ -1,4 +1,8 @@
+import type { Effect } from "effect";
 import type { BillingIntervalValue } from "@repo/contracts/elise";
+import type { StripeBadResponse, StripeRefused, StripeTimeout, StripeUnreachable } from "#/modules/stripe/lib";
+
+export type StripeFailure = StripeTimeout | StripeUnreachable | StripeRefused | StripeBadResponse;
 
 export type StripeSubscription = {
   id: string;
@@ -43,14 +47,21 @@ export type LifetimeStanding = { payments: number; firstRecord: boolean };
 export type PricedPlan = { id: string; interval: BillingIntervalValue };
 
 export type StripeGateway = {
-  findCustomer: (input: { accountId: string }) => Promise<{ id: string } | null>;
-  createCustomer: (input: { name: string; email: string | null; accountId: string }) => Promise<{ id: string }>;
-  createCheckoutSession: (input: CheckoutInput) => Promise<{ url: string }>;
-  createPortalSession: (input: { customerId: string; returnUrl: string }) => Promise<{ url: string }>;
-  changeSubscriptionPrice: (input: { subscriptionId: string; priceId: string }) => Promise<void>;
-  retrieveSubscription: (subscriptionId: string) => Promise<StripeSubscription>;
-  retrievePayment: (paymentIntentId: string) => Promise<StripePayment>;
-  listSubscriptions: (customerId: string) => Promise<RenewingSubscription[]>;
-  endSubscriptionAtPeriodEnd: (subscriptionId: string) => Promise<void>;
-  cancelSubscription: (subscriptionId: string) => Promise<void>;
+  findCustomer: (input: { accountId: string }) => Effect.Effect<{ id: string } | null, StripeFailure>;
+  createCustomer: (input: {
+    name: string;
+    email: string | null;
+    accountId: string;
+  }) => Effect.Effect<{ id: string }, StripeFailure>;
+  createCheckoutSession: (input: CheckoutInput) => Effect.Effect<{ url: string }, StripeFailure>;
+  createPortalSession: (input: {
+    customerId: string;
+    returnUrl: string;
+  }) => Effect.Effect<{ url: string }, StripeFailure>;
+  changeSubscriptionPrice: (input: { subscriptionId: string; priceId: string }) => Effect.Effect<void, StripeFailure>;
+  retrieveSubscription: (subscriptionId: string) => Effect.Effect<StripeSubscription, StripeFailure>;
+  retrievePayment: (paymentIntentId: string) => Effect.Effect<StripePayment, StripeFailure>;
+  listSubscriptions: (customerId: string) => Effect.Effect<RenewingSubscription[], StripeFailure>;
+  endSubscriptionAtPeriodEnd: (subscriptionId: string) => Effect.Effect<void, StripeFailure>;
+  cancelSubscription: (subscriptionId: string) => Effect.Effect<void, StripeFailure>;
 };

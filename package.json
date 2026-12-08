@@ -7,6 +7,7 @@
     "build": "pnpm --recursive build",
     "lint:branch": "node scripts/lint-branch-name.mjs",
     "env:has": "node scripts/env-has.mjs",
+    "db:target": "node scripts/db-target.mjs",
     "prepare": "husky",
     "check": "pnpm --filter @repo/contracts --filter @repo/db-elise --filter elise-engine-api --filter elise-frontend-web check",
     "dev:stop": "node scripts/dev-stop.mjs",
@@ -16,6 +17,7 @@
     "test:scripts": "node --test \"scripts/__tests__/*.test.mjs\"",
     "check:apps": "node scripts/check-changed.mjs --all",
     "worktrees:prune": "node scripts/worktrees-prune.mjs",
+    "worktree:env": "node scripts/worktree-env.mjs",
     "format": "oxfmt --write \"**/*.{ts,tsx,js,mjs,css}\"",
     "format:check": "node scripts/format-check.mjs"
   },

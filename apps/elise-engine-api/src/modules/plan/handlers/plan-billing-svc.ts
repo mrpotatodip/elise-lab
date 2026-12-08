@@ -98,25 +98,22 @@ export const startPlanCheckoutSvc = (
     const { priceId } = target;
     const known =
       subscription?.stripeCustomerId ??
-      (yield* Effect.tryPromise({ try: () => stripe.findCustomer({ accountId }), catch: toExternalError }))?.id;
+      (yield* stripe.findCustomer({ accountId }).pipe(Effect.mapError(toExternalError)))?.id;
     const customerId =
       known ??
-      (yield* Effect.tryPromise({
-        try: () => stripe.createCustomer({ name: context.accountName, email: context.adminEmail, accountId }),
-        catch: toExternalError,
-      })).id;
-    return yield* Effect.tryPromise({
-      try: () =>
-        stripe.createCheckoutSession({
-          customerId,
-          accountId,
-          priceId,
-          lifetimePlanId: lifetime ? target.id : undefined,
-          successUrl: planPageUrl(dashboardUrl, "?checkout=success"),
-          cancelUrl: planPageUrl(dashboardUrl, "?checkout=cancelled"),
-        }),
-      catch: toExternalError,
-    });
+      (yield* stripe
+        .createCustomer({ name: context.accountName, email: context.adminEmail, accountId })
+        .pipe(Effect.mapError(toExternalError))).id;
+    return yield* stripe
+      .createCheckoutSession({
+        customerId,
+        accountId,
+        priceId,
+        lifetimePlanId: lifetime ? target.id : undefined,
+        successUrl: planPageUrl(dashboardUrl, "?checkout=success"),
+        cancelUrl: planPageUrl(dashboardUrl, "?checkout=cancelled"),
+      })
+      .pipe(Effect.mapError(toExternalError));
   });
 
 export const checkoutPlanSvc = (
@@ -180,10 +177,9 @@ export const changePlanSvc = (
     }
     if (!samePlan) yield* seatCapEffect(db, accountId, target, now);
     const subscriptionId = subscription.stripeSubscriptionId;
-    yield* Effect.tryPromise({
-      try: () => stripe.changeSubscriptionPrice({ subscriptionId, priceId: target.priceId }),
-      catch: toExternalError,
-    });
+    yield* stripe
+      .changeSubscriptionPrice({ subscriptionId, priceId: target.priceId })
+      .pipe(Effect.mapError(toExternalError));
     return { planKey: target.key };
   });
 
@@ -198,8 +194,7 @@ export const openBillingPortalSvc = (
     const { subscription } = yield* billingContextEffect(db, accountId, userId);
     const customerId = subscription?.stripeCustomerId;
     if (!customerId) return yield* Effect.fail(new NotFound({ message: "This account has no billing record yet" }));
-    return yield* Effect.tryPromise({
-      try: () => stripe.createPortalSession({ customerId, returnUrl: planPageUrl(dashboardUrl) }),
-      catch: toExternalError,
-    });
+    return yield* stripe
+      .createPortalSession({ customerId, returnUrl: planPageUrl(dashboardUrl) })
+      .pipe(Effect.mapError(toExternalError));
   });
