@@ -712,26 +712,27 @@ Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (t
 
 #### `elise triage`
 
-Record a decision on a finding: fixed, a false positive or an accepted risk.
+Record a decision on a finding: fixed, a false positive, an accepted risk or a duplicate.
 
 ```
-elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--days <n>] [--repo <repo>] [--json]
+elise triage <finding> --status fixed|false-positive|accepted-risk|duplicate [--of <finding>] [--reason <text>] [--days <n>] [--repo <repo>] [--json]
 ```
 
-Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.
+Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A duplicate needs `--of`, the finding that is kept (exit 2 without it, nothing sent), named the same way and in the same repo; Elise refuses, with its message, a finding as a duplicate of itself or of another duplicate, and marking one that others point to. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.
 
 Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--status` `<status>` | required | none | fixed, false-positive or accepted-risk. |
+| `--status` `<status>` | required | none | fixed, false-positive, accepted-risk or duplicate. |
+| `--of` `<finding>` | none | none | The finding a duplicate repeats: its fingerprint or a prefix of 8 or more characters, in the same repo. Required for duplicate, refused for any other status (exit 2). |
 | `--reason` `<text>` | none | none | Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status. |
 | `--days` `<n>` | none | none | How long an accepted risk lasts, in whole days from 1 to 90 (the dashboard offers 7, 14, 30, 60 and 90). Required for accepted-risk, refused for any other status (exit 2). |
 | `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk, note, acceptedUntil: each or null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage
 
 #### `elise files`
 

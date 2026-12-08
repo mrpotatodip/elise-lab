@@ -13,7 +13,7 @@ use elise_runner_core::engine_client::Scope;
 use serde_json::{json, Value};
 
 pub const COMMANDS: [&str; 1] = ["triage"];
-const STATUSES: [&str; 3] = ["fixed", "false-positive", "accepted-risk"];
+const STATUSES: [&str; 4] = ["fixed", "false-positive", "accepted-risk", "duplicate"];
 const MIN_PREFIX: usize = 8;
 const MAX_DAYS: u32 = 90;
 const WEAK: &str = "This reason may be too thin: a Signal suggests the note does not say why the risk is acceptable for this finding. It is only a hint, and the decision is saved with it recorded.";
@@ -24,8 +24,16 @@ pub struct Request {
     pub status: String,
     pub reason: Option<String>,
     pub days: Option<u32>,
+    pub of: Option<String>,
     pub repo: Option<String>,
     pub json: bool,
+}
+
+fn prefix(text: &str) -> Result<String, String> {
+    if text.len() >= MIN_PREFIX && text.len() <= 64 && text.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Ok(text.to_ascii_lowercase());
+    }
+    Err("a finding is named by its fingerprint: 8 to 64 hex characters (`elise findings --json`)".to_string())
 }
 
 pub fn parse(command: &str, spec: &Spec, rest: &[String]) -> Option<Parsed> {
@@ -42,10 +50,8 @@ pub fn parse(command: &str, spec: &Spec, rest: &[String]) -> Option<Parsed> {
                 "`triage` needs one finding: the fingerprint, or a prefix of 8 or more characters (`elise findings --json`)".to_string()
             );
         };
-        let prefix_ok = finding.len() >= MIN_PREFIX && finding.len() <= 64 && finding.chars().all(|c| c.is_ascii_hexdigit());
-        if !prefix_ok {
-            return Err("a finding is named by its fingerprint: 8 to 64 hex characters (`elise findings --json`)".to_string());
-        }
+        let finding = prefix(finding)?;
+        let of = taken.value("--of").map(|of| prefix(&of)).transpose()?;
         let days = match taken.value("--days") {
             None => None,
             Some(text) => match text.parse::<u32>() {
@@ -53,14 +59,7 @@ pub fn parse(command: &str, spec: &Spec, rest: &[String]) -> Option<Parsed> {
                 _ => return Err(format!("`--days` takes a whole number of days from 1 to {MAX_DAYS}")),
             },
         };
-        Ok(Request {
-            finding: finding.to_ascii_lowercase(),
-            status,
-            reason: taken.value("--reason"),
-            days,
-            repo: taken.value("--repo"),
-            json: taken.has("--json"),
-        })
+        Ok(Request { finding, status, reason: taken.value("--reason"), days, of, repo: taken.value("--repo"), json: taken.has("--json") })
     });
     Some(match built {
         Ok(request) => Parsed::Command(Command::Triage(request)),
@@ -70,6 +69,33 @@ pub fn parse(command: &str, spec: &Spec, rest: &[String]) -> Option<Parsed> {
 
 fn same_repo(repo: &RepoRow, finding: &FindingRow) -> bool {
     [repo.canonical.as_str(), repo.url.as_str()].contains(&finding.repo.as_str()) || repo.name() == finding.repo
+}
+
+fn matching<'a>(listed: &'a [FindingRow], prefix: &str, repo: Option<&str>) -> Vec<&'a FindingRow> {
+    let mut found: Vec<&FindingRow> = Vec::new();
+    for finding in listed.iter().filter(|finding| finding.fingerprint.as_ref().is_some_and(|fp| fp.starts_with(prefix))) {
+        let wanted = repo.is_none_or(|repo| finding.repo == repo);
+        if wanted && !found.iter().any(|known| known.repo == finding.repo && known.fingerprint == finding.fingerprint) {
+            found.push(finding);
+        }
+    }
+    found
+}
+
+fn named(finding: &FindingRow) -> Value {
+    json!({ "repo": finding.repo, "fingerprint": finding.fingerprint, "title": finding.title })
+}
+
+fn ambiguous(json: bool, prefix: &str, many: &[&FindingRow], advice: &str) -> Exit {
+    let mut message = format!("`{prefix}` matches {} findings. {advice}:", many.len());
+    let matches: Vec<Value> = many
+        .iter()
+        .map(|finding| {
+            message.push_str(&format!("\n  {}  {}", finding.repo, finding.title));
+            named(finding)
+        })
+        .collect();
+    access::refuse_with(json, Exit::Usage, "ambiguous_finding", &message, "elise findings", matches)
 }
 
 pub async fn run(store: &Store, request: Request) -> Exit {
@@ -88,6 +114,15 @@ pub async fn run(store: &Store, request: Request) -> Exit {
         let message = "Only an accepted risk takes `--days`: it is how long the acceptance lasts.";
         return fail(json, Exit::Usage, "days_not_allowed", message, "elise help triage");
     }
+    let duplicate = request.status == "duplicate";
+    if duplicate && request.of.is_none() {
+        let message = "A duplicate needs the finding it duplicates: add `--of <finding>`.";
+        return fail(json, Exit::Usage, "needs_of", message, "elise help triage");
+    }
+    if !duplicate && request.of.is_some() {
+        let message = "Only a duplicate takes `--of`: it names the finding that is kept.";
+        return fail(json, Exit::Usage, "of_not_allowed", message, "elise help triage");
+    }
     let client = match access::client(store, Scope::Start, json) {
         Ok(client) => client,
         Err(exit) => return exit,
@@ -104,31 +139,28 @@ pub async fn run(store: &Store, request: Request) -> Exit {
         Ok(listed) => listed,
         Err(why) => return access::denied(json, why),
     };
-    let mut found: Vec<&FindingRow> = Vec::new();
-    for finding in listed.iter().filter(|finding| finding.fingerprint.as_ref().is_some_and(|fp| fp.starts_with(&request.finding))) {
-        if !found.iter().any(|known| known.repo == finding.repo && known.fingerprint == finding.fingerprint) {
-            found.push(finding);
-        }
-    }
-    let finding = match found.as_slice() {
+    let finding = match matching(&listed, &request.finding, None).as_slice() {
         [] => {
             let message =
                 format!("No finding of this Account has a fingerprint starting `{}`. `elise findings --json` lists them.", request.finding);
             return fail(json, Exit::Error, "finding_not_found", &message, "elise findings");
         }
         [one] => *one,
-        many => {
-            let mut message =
-                format!("`{}` matches {} findings. Add `--repo`, or give more of the fingerprint:", request.finding, many.len());
-            let matches: Vec<Value> = many
-                .iter()
-                .map(|finding| {
-                    message.push_str(&format!("\n  {}  {}", finding.repo, finding.title));
-                    json!({ "repo": finding.repo, "fingerprint": finding.fingerprint, "title": finding.title })
-                })
-                .collect();
-            return access::refuse_with(json, Exit::Usage, "ambiguous_finding", &message, "elise findings", matches);
-        }
+        many => return ambiguous(json, &request.finding, many, "Add `--repo`, or give more of the fingerprint"),
+    };
+    let kept = match &request.of {
+        None => None,
+        Some(of) => match matching(&listed, of, Some(&finding.repo)).as_slice() {
+            [] => {
+                let message = format!(
+                    "No finding of {} has a fingerprint starting `{of}`. A duplicate and the finding it keeps are in the same repo.",
+                    finding.repo
+                );
+                return fail(json, Exit::Error, "finding_not_found", &message, "elise findings");
+            }
+            [one] => Some(*one),
+            many => return ambiguous(json, of, many, "Give more of the fingerprint"),
+        },
     };
     let fingerprint = finding.fingerprint.clone().unwrap_or_default();
     let repo = match wanted {
@@ -148,6 +180,9 @@ pub async fn run(store: &Store, request: Request) -> Exit {
     if let Some(days) = request.days {
         body["acceptDays"] = json!(days);
     }
+    if let Some(kept) = kept {
+        body["duplicateOf"] = json!(kept.fingerprint);
+    }
     let mut warning = None;
     if let Some(reason) = reason.filter(|_| accepting) {
         match cli_triage::check_reason(&client, &repo.url, &fingerprint, reason).await {
@@ -166,13 +201,15 @@ pub async fn run(store: &Store, request: Request) -> Exit {
     };
     if json {
         let fields = json!({
-            "finding": { "repo": finding.repo, "fingerprint": fingerprint, "title": finding.title },
+            "finding": named(finding),
             "triage": { "status": saved.status, "note": saved.note, "acceptedUntil": saved.accepted_until },
+            "duplicateOf": kept.map(named),
             "warning": warning,
         });
         return json::emit(Exit::Ok, fields, None);
     }
     let until = saved.accepted_until.as_deref().map(|at| format!(" until {}", at.get(..10).unwrap_or(at))).unwrap_or_default();
-    println!("{}: {}{until} ({})", finding.title, saved.status.replace('_', " "), finding.repo);
+    let of = kept.map(|kept| format!(" of {}", kept.title)).unwrap_or_default();
+    println!("{}: {}{of}{until} ({})", finding.title, saved.status.replace('_', " "), finding.repo);
     Exit::Ok
 }

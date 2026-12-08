@@ -779,9 +779,9 @@ pub const COMMANDS: &[Spec] = &[
     Spec {
         name: "triage",
         group: "Results",
-        summary: "Record a decision on a finding: fixed, a false positive or an accepted risk.",
-        usage: "elise triage <finding> --status fixed|false-positive|accepted-risk [--reason <text>] [--days <n>] [--repo <repo>] [--json]",
-        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.",
+        summary: "Record a decision on a finding: fixed, a false positive, an accepted risk or a duplicate.",
+        usage: "elise triage <finding> --status fixed|false-positive|accepted-risk|duplicate [--of <finding>] [--reason <text>] [--days <n>] [--repo <repo>] [--json]",
+        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A duplicate needs `--of`, the finding that is kept (exit 2 without it, nothing sent), named the same way and in the same repo; Elise refuses, with its message, a finding as a duplicate of itself or of another duplicate, and marking one that others point to. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.",
         flags: &[
             Flag {
                 name: "--status",
@@ -789,7 +789,15 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("status"),
                 default: "required",
                 cost: "none",
-                about: "fixed, false-positive or accepted-risk.",
+                about: "fixed, false-positive, accepted-risk or duplicate.",
+            },
+            Flag {
+                name: "--of",
+                short: None,
+                value: Some("finding"),
+                default: "none",
+                cost: "none",
+                about: "The finding a duplicate repeats: its fingerprint or a prefix of 8 or more characters, in the same repo. Required for duplicate, refused for any other status (exit 2).",
             },
             Flag {
                 name: "--reason",
@@ -821,11 +829,12 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
             "elise triage 3fa9c1d2 --status fixed",
+            "elise triage 3fa9c1d2 --status duplicate --of 91be44a0",
             "elise triage 3fa9c1d2 --status accepted-risk --reason \"internal tool, no customer data\" --days 30",
             "elise triage \"$FP\" --status false-positive --reason \"test fixture\" --json   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk, note, acceptedUntil: each or null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
+        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
     },
     Spec {
         name: "files",
