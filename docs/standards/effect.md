@@ -116,7 +116,7 @@ export type AppFailure = NotFound | Conflict | Forbidden | Invalid | DbError | E
 - Modules import these tags. They never define their own `DbError`: two classes with the same tag look identical to `catchTag` but not to `instanceof`, and each copy drifts.
 - A new tag joins the shared file only when it needs different handling at the boundary (a new status code, a new log level). Adding it breaks the exhaustive `switch` in 4.2 until the mapping exists, which is the point.
 
-**3.3 `[House]` A module-specific tag must earn its place, and stays inside the module.** Add one (`InsufficientFunds`) only when code in the module catches it by tag: a fallback, a retry, a different branch. Before the effect leaves the module, `mapError` it to a shared tag. The runner only accepts `Effect<A, AppFailure>` (4.1), so an unmapped local tag fails to compile at the run point.
+**3.3 `[House]` A module-specific tag must earn its place, and stays inside the module.** Add one (`InsufficientFunds`) only when code in the module catches it by tag (a fallback, a retry, a different branch), or when it tells a developer which outside call or encryption step failed (`StripeTimeout` against `StripeRefused`). Before the effect leaves the module, `mapError` it to a shared tag. The runner only accepts `Effect<A, AppFailure>` (4.1), so an unmapped local tag fails to compile at the run point.
 
 ```ts
 export const chargeEffect = (…): Effect.Effect<Receipt, Conflict | DbError> =>
@@ -220,3 +220,13 @@ Never call `Effect.run*` anywhere else. `runEffect` maps typed failures to `AppE
 | `no-effect-catch-all` | Effect 3.5 |
 | `require-return-yield-error` | Effect 3.4 |
 | `require-tagged-error-name` | Effect 3.1 |
+
+The three layer rules (6.1, 6.2, 6.4) are on for `handlers/` and `queries/`, and for the files listed in `apps/elise-engine-api/oxlint.config.ts` (the Stripe client, `modules/stripe/lib`, is the first).
+
+**6.6 `[House]` An outside-service client returns effects with named failures.** Each method of a client for a service we call (Stripe, for example) returns `Effect.Effect<A, E>`. `E` names what went wrong: a timeout, no connection, a refusal with its status, an answer we cannot use. Each failure keeps its `cause` where there is one (3.8); a refusal carries the status, not the response body. The caller maps them to `ExternalError` before the effect reaches a route (3.3), and does not wrap the method in `Effect.tryPromise`.
+
+**6.7 `[House]` Entry points stay `async`; the work inside can be an effect.** Routes, Cloudflare entry points and better-auth callbacks keep their `async` signature and run one effect through `runEffect` (6.3). Do not ban `async` at an outer edge.
+
+**6.8 `[House]` Queues, workflow steps and the sandbox's public methods may also run effects.** They are entry points the platform calls, like a route. A workflow step runs one effect, once, and adds no `Effect.retry` of its own: Cloudflare already retries the step (2.8).
+
+**6.9 `[House]` The engine does not use `Layer` or `Context.Tag`.** Pass dependencies as arguments or through the app's dependency object (`AppDeps`), as 5.2 says.

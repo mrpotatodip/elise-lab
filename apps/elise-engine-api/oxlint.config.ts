@@ -141,7 +141,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["src/modules/**/handlers/**", "src/modules/**/queries/**"],
+      files: ["src/modules/**/handlers/**", "src/modules/**/queries/**", "src/modules/stripe/lib/*.ts"],
       rules: {
         "anti-slop-effect/no-async-in-effect-layers": "error",
         "anti-slop-effect/no-run-effect-in-effect-layers": "error",

@@ -1,3 +1,5 @@
+export const isTimeout = (cause: unknown) => cause instanceof Error && cause.name === "TimeoutError";
+
 export const withTimeLimit = async <A>(
   call: string,
   limitMs: number,
@@ -6,7 +8,7 @@ export const withTimeLimit = async <A>(
   try {
     return await run(AbortSignal.timeout(limitMs));
   } catch (cause) {
-    if (cause instanceof Error && cause.name === "TimeoutError") {
+    if (isTimeout(cause)) {
       throw new Error(`${call} timed out after ${limitMs} ms`, { cause });
     }
     throw cause;

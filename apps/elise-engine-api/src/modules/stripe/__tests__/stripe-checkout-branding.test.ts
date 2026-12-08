@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stripeGateway } from "#/modules/stripe/lib";
 
@@ -7,13 +8,15 @@ const sentForm = async (brandingFiles?: { iconFileId?: string; logoFileId?: stri
     bodies.push(init.body);
     return Response.json({ url: "https://checkout.stripe.test/x" });
   });
-  await stripeGateway("sk_test", brandingFiles).createCheckoutSession({
-    customerId: "cus_1",
-    accountId: "acc_1",
-    priceId: "price_1",
-    successUrl: "https://app.test/ok",
-    cancelUrl: "https://app.test/no",
-  });
+  await Effect.runPromise(
+    stripeGateway("sk_test", brandingFiles).createCheckoutSession({
+      customerId: "cus_1",
+      accountId: "acc_1",
+      priceId: "price_1",
+      successUrl: "https://app.test/ok",
+      cancelUrl: "https://app.test/no",
+    }),
+  );
   return new URLSearchParams(bodies[0]);
 };
 
