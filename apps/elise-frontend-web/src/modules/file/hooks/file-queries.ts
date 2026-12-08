@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import { FILE_QUERY_ROOT } from "#/lib/query-roots";
 import { fetchFiles } from "../api";
 import type { FilesSearch } from "../schemas";
@@ -9,7 +9,9 @@ export const fileKeys = {
 };
 
 export const filesQuery = (filters: FilesSearch) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: fileKeys.list(filters),
-    queryFn: () => fetchFiles({ data: { filters } }),
+    queryFn: ({ pageParam }) => fetchFiles({ data: { filters, cursor: pageParam === "" ? undefined : pageParam } }),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });

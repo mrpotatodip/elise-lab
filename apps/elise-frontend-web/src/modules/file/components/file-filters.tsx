@@ -1,14 +1,13 @@
-import { Suspense } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Input as AgentInput } from "@ui-sdk/react/input";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { Skeleton } from "#/components/ui/skeleton";
 import { repoName } from "#/modules/repo";
 import { repoQuery, reposQuery } from "#/lib/repo-reads";
 import { ShellFilterBar } from "#/modules/shell";
 import { FILE_FILTER_LABELS, FILE_LABELS, FILE_TIME_HINT } from "../constants";
 import { FILE_LISTED_NAMES, type FileCount, type FilesSearch } from "../schemas";
+import { hasFilters } from "../utils";
 import { FileClearButton } from "./file-clear-button";
 import { FileSearchField } from "./file-search-field";
 import { FileSelect } from "./file-select";
@@ -40,11 +39,10 @@ type FileBranchSelectProps = {
 };
 
 function FileBranchSelect({ repoId, branch, onPick }: FileBranchSelectProps) {
-  const { data } = useSuspenseQuery(repoQuery(repoId));
-  const items = [
-    { value: ALL, label: "All branches" },
-    ...data.branches.map((item) => ({ value: item.name, label: item.name })),
-  ];
+  const { data } = useQuery(repoQuery(repoId));
+  const names = data?.branches.map((item) => item.name) ?? [];
+  if (branch !== undefined && !names.includes(branch)) names.push(branch);
+  const items = [{ value: ALL, label: "All branches" }, ...names.map((name) => ({ value: name, label: name }))];
   return (
     <FileSelect
       id="file-branch"
@@ -111,13 +109,11 @@ export function FileFilters({ filters, counts, showClear, onChange }: FileFilter
             <Label htmlFor="file-branch" className="text-xs text-muted-foreground">
               {FILE_FILTER_LABELS.branch}
             </Label>
-            <Suspense fallback={<Skeleton className="h-9 w-44" />}>
-              <FileBranchSelect
-                repoId={filters.repoId}
-                branch={filters.branch}
-                onPick={(branch) => onChange({ ...filters, branch })}
-              />
-            </Suspense>
+            <FileBranchSelect
+              repoId={filters.repoId}
+              branch={filters.branch}
+              onPick={(branch) => onChange({ ...filters, branch })}
+            />
           </div>
         )}
 
@@ -149,7 +145,7 @@ export function FileFilters({ filters, counts, showClear, onChange }: FileFilter
         </div>
 
         <form
-          key={filters.q ?? ""}
+          key={hasFilters(filters) ? (filters.q ?? "") : "none"}
           className="w-full sm:w-80"
           onSubmit={(event) => {
             event.preventDefault();
