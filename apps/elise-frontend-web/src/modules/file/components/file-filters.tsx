@@ -2,7 +2,6 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Input as AgentInput } from "@ui-sdk/react/input";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { Skeleton } from "#/components/ui/skeleton";
 import { repoName } from "#/modules/repo";
 import { repoQuery, reposQuery } from "#/lib/repo-reads";
 import { ShellFilterBar } from "#/modules/shell";
@@ -40,11 +39,9 @@ type FileBranchSelectProps = {
 
 function FileBranchSelect({ repoId, branch, onPick }: FileBranchSelectProps) {
   const { data } = useQuery(repoQuery(repoId));
-  if (data === undefined) return <Skeleton className="h-9 w-44" />;
-  const items = [
-    { value: ALL, label: "All branches" },
-    ...data.branches.map((item) => ({ value: item.name, label: item.name })),
-  ];
+  const names = data?.branches.map((item) => item.name) ?? [];
+  if (branch !== undefined && !names.includes(branch)) names.push(branch);
+  const items = [{ value: ALL, label: "All branches" }, ...names.map((name) => ({ value: name, label: name }))];
   return (
     <FileSelect
       id="file-branch"
