@@ -219,6 +219,7 @@ pub async fn login(store: &Store, no_browser: bool, json: bool) -> Exit {
         }
     }
     if let Some(grant) = approval.cli_access {
+        let previous_access = store.cli_access();
         if store.access.is_read_only() {
             eprintln!(
                 "{CLI_ACCESS_VARIABLE} is set, so the new CLI access was not saved here. Revoke \"{}\" in Elise's Runners list, or unset the variable and log in again.",
@@ -237,6 +238,17 @@ pub async fn login(store: &Store, no_browser: bool, json: bool) -> Exit {
         } else {
             say(&format!("CLI access ({}) for {account_name} is kept in {}.", grant.scope, store.access.describe()));
             fields["cliAccess"] = serde_json::json!({ "stored": true, "scope": grant.scope, "place": store.access.place_name() });
+            if let Some(old) = previous_access {
+                if !cli_access::revoke(&old).await {
+                    let other_account = match &old.account {
+                        Some(account) if grant.account_id.as_ref() != Some(account) => format!(" of the Account with ID {account}"),
+                        _ => String::new(),
+                    };
+                    eprintln!(
+                        "Could not revoke the CLI access this computer held before, so it is still valid. Revoke it in the Runners list{other_account} in Elise."
+                    );
+                }
+            }
         }
     }
     say("To let a coding agent such as Claude Code use `elise`, run `elise skill install`.");
@@ -571,15 +583,16 @@ pub async fn unpair(store: &Store, json: bool) -> Exit {
     } else if !access_stored {
         json::say(json, "This computer is not paired.");
     }
-    if access_stored {
-        store.access.tokens().forget();
-        json::say(
-            json,
-            &format!(
-                "CLI access was removed from {}. It stays valid in Elise until an admin revokes it in the Runners list.",
+    if let Some(held) = store.cli_access().filter(|_| access_stored) {
+        if !cli_access::revoke(&held).await {
+            let message = format!(
+                "Could not revoke the CLI access in Elise. It is kept in {}, so you can run `elise unpair` again.",
                 store.access.describe()
-            ),
-        );
+            );
+            return fail(json, Exit::Offline, "offline", &message, "elise unpair");
+        }
+        store.access.tokens().forget();
+        json::say(json, &format!("CLI access: Elise revoked it and it was removed from {}.", store.access.describe()));
     }
     if json {
         return json::emit(Exit::Ok, serde_json::json!({ "wasPaired": was_paired, "cliAccessRemoved": access_stored }), None);

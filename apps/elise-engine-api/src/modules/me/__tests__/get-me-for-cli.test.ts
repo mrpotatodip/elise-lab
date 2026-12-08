@@ -36,7 +36,7 @@ describe("getMeEffect for a CLI access", () => {
 
   it("shows only the token's Account, no staff flag and no email", async () => {
     const me = await Effect.runPromise(
-      getMeEffect(test.http, "me-user", { accountId: second, mayRecordDecisions: false }),
+      getMeEffect(test.http, "me-user", { id: "access", accountId: second, mayRecordDecisions: false }),
     );
 
     expect(me.accounts.map((account) => account.id)).toEqual([second]);
@@ -45,7 +45,8 @@ describe("getMeEffect for a CLI access", () => {
   });
 
   it.each([true, false])("says that the CLI access may record decisions: %s", async (mayRecordDecisions) => {
-    const me = await Effect.runPromise(getMeEffect(test.http, "me-user", { accountId: second, mayRecordDecisions }));
+    const cli = { id: "access", accountId: second, mayRecordDecisions };
+    const me = await Effect.runPromise(getMeEffect(test.http, "me-user", cli));
 
     expect(me.cliAccess).toEqual({ mayRecordDecisions });
   });

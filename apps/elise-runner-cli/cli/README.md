@@ -51,7 +51,7 @@ Connect through the browser, with no code.
 elise login [--no-browser]
 ```
 
-Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). With scope start it can also be let record decisions, which is off unless you turn it on. Login keeps whichever you choose, each in its own place. It ends by naming `elise skill install`, which gives a coding agent its instructions.
+Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). With scope start it can also be let record decisions, which is off unless you turn it on. Login keeps whichever you choose, each in its own place. When it stores new CLI access, it then revokes in Elise the one this computer held before, and says so if it cannot. It ends by naming `elise skill install`, which gives a coding agent its instructions.
 
 Needs: A person who can approve the login in Elise.
 
@@ -65,13 +65,13 @@ Exit codes: 0, 1, 2, 5. JSON shape: schemaVersion, ok, exitCode, account; runner
 
 #### `elise unpair`
 
-Tell Elise to drop this Runner's token, then forget it and any stored CLI access.
+Tell Elise to drop this Runner's token and stored CLI access, then forget both.
 
 ```
 elise unpair
 ```
 
-The Runner stops claiming Scans and disappears from the Runners list. Stored CLI access is removed from this computer, but only an admin can revoke it in Elise's Runners list.
+The Runner stops claiming Scans and disappears from the Runners list. Stored CLI access is revoked in Elise and removed from this computer. When Elise cannot be reached, what was not revoked stays on this computer, so you can run the command again.
 
 Needs: A paired Runner or stored CLI access.
 
@@ -80,7 +80,7 @@ Needs: A paired Runner or stored CLI access.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 5. JSON shape: schemaVersion, ok, exitCode, wasPaired (a Runner token was dropped), cliAccessRemoved (stored CLI access was removed). Failure codes: read_only_token, offline, usage
+Exit codes: 0, 1, 3, 5. JSON shape: schemaVersion, ok, exitCode, wasPaired (a Runner token was dropped), cliAccessRemoved (stored CLI access was revoked and removed). Failure codes: read_only_token, offline, usage
 
 ### Run Scans
 
