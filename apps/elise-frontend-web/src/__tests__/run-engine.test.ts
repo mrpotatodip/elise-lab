@@ -29,7 +29,7 @@ describe("runEngine", () => {
     expect(caught).toMatchObject({ message: BUG_MESSAGE });
     const logged = String(log.mock.calls[0]?.[0]);
     expect(logged).toContain("failed for");
-    expect(logged).not.toMatch(/jay@example\.com|abc123|opaque_0123);
+    expect(logged).not.toMatch(/jay@example\.com|abc123|opaque_0123/);
   });
 
   it("passes a redirect through unchanged", async () => {
