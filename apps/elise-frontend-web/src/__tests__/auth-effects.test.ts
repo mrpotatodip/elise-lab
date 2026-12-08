@@ -5,6 +5,7 @@ import {
   resendVerificationEffect,
   resetPasswordEffect,
   signInEffect,
+  signOutEffect,
   verifyEmailEffect,
 } from "#/modules/auth/server/sign-in";
 import {
@@ -128,6 +129,16 @@ describe("email links", () => {
     const { layer } = fakeEngine({ "/auth/reset-password": { status } });
     const caught = await failure(resetPasswordEffect({ token: "t", password: "long enough pw" }), layer);
     expect(caught).toMatchObject({ message });
+  });
+});
+
+describe("sign-out", () => {
+  it("sends the session token and a JSON body", async () => {
+    const { layer, asked } = fakeEngine({ "/auth/sign-out": {} });
+    await runEngine(signOutEffect("tok"), layer);
+    expect(asked).toMatchObject([
+      { path: "/auth/sign-out", token: "tok", init: { headers: { "Content-Type": "application/json" }, body: "{}" } },
+    ]);
   });
 });
 

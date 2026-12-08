@@ -107,4 +107,4 @@ export const resetPasswordEffect = (
   );
 
 export const signOutEffect = (token: string | undefined): Effect.Effect<void, never, Engine> =>
-  token ? engineFetchEffect("/auth/sign-out", { method: "POST" }, { token }).pipe(Effect.ignore) : Effect.void;
+  token ? engineFetchEffect("/auth/sign-out", jsonPost("{}"), { token }).pipe(Effect.ignore) : Effect.void;
