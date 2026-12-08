@@ -1,5 +1,7 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button as AgentButton } from "@ui-sdk/react/button";
+import { FileInput, FileInputTrigger } from "@ui-sdk/react/file-input";
 import { FileArchive, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -54,7 +56,6 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
   const archives = data?.archives ?? [];
   const [problem, setProblem] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
   const upload = useMutation({
@@ -107,29 +108,22 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
             ({archives.length} of {UPLOAD_ARCHIVES_PER_APP_MAX})
           </span>
         </span>
-        <input
-          ref={input}
-          type="file"
+        <FileInput
           accept=".zip,application/zip"
-          className="sr-only"
-          aria-label="Choose a zip to upload"
-          tabIndex={-1}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) void send(file);
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
           disabled={busy || isPending}
-          onClick={() => input.current?.click()}
+          value={[]}
+          onValueChange={([file]) => {
+            if (file instanceof File) void send(file);
+          }}
+          onReject={([rejected]) => {
+            if (rejected?.file instanceof File) void send(rejected.file);
+          }}
         >
-          <Upload aria-hidden="true" className="size-4" />
-          {checking ? "Checking…" : upload.isPending ? "Uploading…" : "Upload a zip"}
-        </Button>
+          <FileInputTrigger render={<Button variant="outline" size="sm" />}>
+            <Upload aria-hidden="true" className="size-4" />
+            {checking ? "Checking…" : upload.isPending ? "Uploading…" : "Upload a zip"}
+          </FileInputTrigger>
+        </FileInput>
       </div>
 
       {problem !== null && (
@@ -163,8 +157,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
                 )}
               >
                 {onSelect ? (
-                  <button
-                    type="button"
+                  <AgentButton
                     aria-pressed={selected}
                     onClick={() => onSelect(archive)}
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -174,7 +167,7 @@ export function UploadZipList({ repoId, selectedId, onSelect }: UploadZipListPro
                       <span className="truncate text-sm font-medium">{archive.label}</span>
                       <span className="truncate text-xs text-muted-foreground">{details}</span>
                     </span>
-                  </button>
+                  </AgentButton>
                 ) : (
                   <span className="flex min-w-0 flex-1 items-center gap-2">
                     <FileArchive aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

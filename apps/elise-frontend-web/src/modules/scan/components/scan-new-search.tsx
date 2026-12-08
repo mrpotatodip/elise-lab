@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { Globe, Link2, Lock, Search } from "lucide-react";
 import { Input } from "#/components/ui/input";
 import type { GitSourceProvider } from "#/providers/port";
@@ -83,8 +84,7 @@ export function ScanNewSearch({ provider, picks, onPick, hint }: ScanNewSearchPr
           return (
             <div key={row.url} className="grid gap-0.5">
               {startsGroup && <p className="px-3 pb-0.5 pt-2 text-xs text-muted-foreground">{group}</p>}
-              <button
-                type="button"
+              <AgentButton
                 data-stop
                 onClick={() => onPick(row)}
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -94,7 +94,7 @@ export function ScanNewSearch({ provider, picks, onPick, hint }: ScanNewSearchPr
                   <span className="truncate text-sm font-medium">{row.fromLink ? `Scan ${row.label}` : row.label}</span>
                   <span className="truncate text-xs text-muted-foreground">{row.note}</span>
                 </span>
-              </button>
+              </AgentButton>
             </div>
           );
         })}

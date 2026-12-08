@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { hasAccessPower } from "@repo/contracts/elise";
@@ -151,22 +152,20 @@ export function FindingTriageSelect({
             Possible duplicate of <span className="font-medium text-foreground">{possibleDuplicate.title}</span>
           </span>
           <span className="flex gap-3">
-            <button
-              type="button"
+            <AgentButton
               className="inline-flex min-h-6 items-center rounded-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Review possible duplicate of ${possibleDuplicate.title}`}
               onClick={() => setMarking(true)}
             >
               Review
-            </button>
-            <button
-              type="button"
+            </AgentButton>
+            <AgentButton
               className="inline-flex min-h-6 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Dismiss possible duplicate of ${possibleDuplicate.title}`}
               onClick={possibleDuplicate.onDismiss}
             >
               Dismiss
-            </button>
+            </AgentButton>
           </span>
         </p>
       )}

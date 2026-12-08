@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTable } from "@tanstack/react-table";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { ChevronRight, ExternalLink, GitBranch, Search, ShieldCheck, Undo2 } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
@@ -217,14 +218,13 @@ const titleColumn = findingColumn.display({
   meta: { head: "w-[36%]" },
   cell: ({ row }) => (
     <>
-      <button
-        type="button"
+      <AgentButton
         aria-haspopup="dialog"
         onClick={row.original.open}
         className="rounded-sm text-left font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {row.original.finding.title}
-      </button>
+      </AgentButton>
       {row.original.finding.unchecked && (
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Not in the latest full scan</p>
       )}
