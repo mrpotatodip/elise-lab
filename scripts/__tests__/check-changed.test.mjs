@@ -325,21 +325,25 @@ describe("check-changed", () => {
       });
     }
 
-    const result = (PICK, UBUNTU, WINDOWS, RUNNER) =>
-      script(scriptsDir + "/..", "ci-result", { env: { PICK, UBUNTU, WINDOWS, RUNNER } }).status;
+    const result = (PICK, PROJECTS, SCRIPTS, UBUNTU, WINDOWS, RUNNER) =>
+      script(scriptsDir + "/..", "ci-result", { env: { PICK, PROJECTS, SCRIPTS, UBUNTU, WINDOWS, RUNNER } }).status;
 
+    const some = '["apps/a"]';
     for (const [jobs, status] of [
-      [["success", "success", "success", "true"], 0],
-      [["success", "success", "skipped", "false"], 0],
-      [["success", "success", "skipped", "true"], 1],
-      [["success", "success", "skipped", ""], 1],
-      [["success", "success", "failure", "true"], 1],
-      [["success", "success", "cancelled", "true"], 1],
-      [["success", "failure", "success", "true"], 1],
-      [["success", "skipped", "skipped", "false"], 1],
-      [["failure", "success", "skipped", "false"], 1],
+      [["success", some, "success", "success", "success", "true"], 0],
+      [["success", some, "success", "success", "skipped", "false"], 0],
+      [["success", "[]", "success", "skipped", "skipped", "false"], 0],
+      [["success", some, "success", "success", "skipped", "true"], 1],
+      [["success", some, "success", "success", "skipped", ""], 1],
+      [["success", some, "success", "success", "failure", "true"], 1],
+      [["success", some, "success", "success", "cancelled", "true"], 1],
+      [["success", some, "success", "failure", "success", "true"], 1],
+      [["success", some, "success", "skipped", "skipped", "false"], 1],
+      [["success", some, "failure", "success", "skipped", "false"], 1],
+      [["success", "[]", "failure", "skipped", "skipped", "false"], 1],
+      [["failure", "[]", "success", "skipped", "skipped", "false"], 1],
     ]) {
-      it(`the final job ${status ? "fails" : "passes"} for pick, ubuntu, windows, runner: ${jobs.join(" ")}`, () => {
+      it(`the final job ${status ? "fails" : "passes"} for pick, projects, scripts, ubuntu, windows, runner: ${jobs.join(" ")}`, () => {
         assert.equal(result(...jobs), status);
       });
     }
