@@ -1,5 +1,4 @@
-import { Suspense, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { Suspense, useDeferredValue } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
 import { FileText, Search } from "lucide-react";
@@ -8,13 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
+import { cn } from "#/lib/utils";
 import { repoName } from "#/modules/repo";
 import { ScanRepoLink, ScanStatusBadge, ScanTime, scanBytes } from "#/modules/scan";
 import { ShellListCount } from "#/modules/shell";
-import { fetchFiles } from "../api";
 import { FILE_LABELS } from "../constants";
 import { useSuspenseFiles } from "../hooks";
 import type { FileEntry, FilesSearch } from "../schemas";
+import { hasFilters } from "../utils";
 import { FileClearButton } from "./file-clear-button";
 import { FileDownloadButton } from "./file-download-button";
 import { FileFilters } from "./file-filters";
@@ -23,7 +23,17 @@ import { FileListSummary } from "./file-list-summary";
 
 type FileListViewProps = {
   filters: FilesSearch;
+  listed: FilesSearch;
   onChange: (next: FilesSearch) => void;
+};
+
+type FileRowsProps = Omit<FileListViewProps, "filters"> & {
+  files: readonly FileEntry[];
+  reloading: boolean;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  loadFailed: boolean;
+  onLoadMore: () => void;
 };
 
 const rowKey = (file: FileEntry) => `${file.scanId}/${file.name}`;
@@ -107,31 +117,78 @@ const columns = column.columns([
   }),
 ]);
 
-function FileListView({ filters, onChange }: FileListViewProps) {
-  const { data } = useSuspenseFiles(filters);
-  const [older, setOlder] = useState<readonly FileEntry[]>([]);
-  const [olderCursor, setOlderCursor] = useState<string | null | undefined>(undefined);
-  const filtered = Object.values(filters).some((value) => value !== undefined);
-
-  const loadMore = useMutation({
-    mutationFn: (cursor: string) => fetchFiles({ data: { filters, cursor } }),
-    onSuccess: (page) => {
-      setOlder((current) => [...current, ...page.files]);
-      setOlderCursor(page.nextCursor);
-    },
-  });
-
-  const nextCursor = olderCursor === undefined ? data.nextCursor : olderCursor;
-  const firstKeys = new Set(data.files.map(rowKey));
-  const files = [...data.files, ...older.filter((file) => !firstKeys.has(rowKey(file)))];
+function FileRows({
+  files,
+  listed,
+  reloading,
+  hasNextPage,
+  isFetchingNextPage,
+  loadFailed,
+  onLoadMore,
+  onChange,
+}: FileRowsProps) {
   const table = useTable({ features: dataTableFeatures, columns, data: files, getRowId: rowKey });
-  const counted = data.counts
-    ?.filter((entry) => filters.name === undefined || entry.name === filters.name)
-    .reduce((sum, entry) => sum + entry.count, 0);
+  const filtered = hasFilters(listed);
 
   return (
     <>
-      <FileListSummary files={files} counts={data.counts} more={Boolean(nextCursor)} />
+      <div aria-busy={reloading} className={cn("transition-opacity", reloading && "opacity-60")}>
+        {files.length === 0 ? (
+          <Empty className="py-14">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">{filtered ? <Search /> : <FileText />}</EmptyMedia>
+              <EmptyTitle>{filtered ? "No files match" : "No files yet"}</EmptyTitle>
+              <EmptyDescription>
+                {filtered
+                  ? "Try another repository, file type or date range, or clear the filters."
+                  : "The reports of your scans show up here once a scan saves them."}
+              </EmptyDescription>
+            </EmptyHeader>
+            {filtered && (
+              <EmptyContent>
+                <FileClearButton variant="outline" onClick={() => onChange({})} />
+              </EmptyContent>
+            )}
+          </Empty>
+        ) : (
+          <DataTable table={table} />
+        )}
+      </div>
+      {hasNextPage && (
+        <div className="flex flex-col items-center gap-2 border-t p-4">
+          {loadFailed && (
+            <p role="alert" className="text-xs text-status-danger">
+              We could not load more files. Try again.
+            </p>
+          )}
+          <Button variant="outline" size="sm" disabled={isFetchingNextPage} onClick={onLoadMore}>
+            {isFetchingNextPage ? "Loading" : "Load more files"}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function FileListView({ filters, listed, onChange }: FileListViewProps) {
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = useSuspenseFiles(listed);
+  const reloading = filters !== listed;
+  const dim = cn("transition-opacity", reloading && "opacity-60");
+  const counts = data.pages[0]?.counts;
+  const seen = new Set<string>();
+  const files = data.pages
+    .flatMap((page) => page.files)
+    .filter((file) => !seen.has(rowKey(file)) && seen.add(rowKey(file)));
+  const counted = counts
+    ?.filter((entry) => listed.name === undefined || entry.name === listed.name)
+    .reduce((sum, entry) => sum + entry.count, 0);
+  const emptyDrawsClear = files.length === 0 && hasFilters(listed);
+
+  return (
+    <>
+      <div aria-busy={reloading} className={dim}>
+        <FileListSummary files={files} counts={counts} more={hasNextPage} />
+      </div>
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <div className="grid gap-1.5">
@@ -140,58 +197,33 @@ function FileListView({ filters, onChange }: FileListViewProps) {
               Reports and finding lists saved by each scan. Filter by type, repository or date.
             </p>
           </div>
-          <ShellListCount
-            shown={files.length}
-            total={Math.max(counted ?? 0, files.length)}
-            more={counted === undefined && Boolean(nextCursor)}
-            noun="file"
-            plural="files"
-          />
+          <div aria-busy={reloading} className={dim}>
+            <ShellListCount
+              shown={files.length}
+              total={Math.max(counted ?? 0, files.length)}
+              more={counted === undefined && hasNextPage}
+              noun="file"
+              plural="files"
+            />
+          </div>
         </CardHeader>
         <CardContent className="overflow-hidden p-0">
           <FileFilters
             filters={filters}
-            counts={data.counts}
-            showClear={filtered && files.length > 0}
+            counts={counts}
+            showClear={hasFilters(filters) && !emptyDrawsClear}
             onChange={onChange}
           />
-          {files.length === 0 ? (
-            <Empty className="py-14">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">{filtered ? <Search /> : <FileText />}</EmptyMedia>
-                <EmptyTitle>{filtered ? "No files match" : "No files yet"}</EmptyTitle>
-                <EmptyDescription>
-                  {filtered
-                    ? "Try another repository, file type or date range, or clear the filters."
-                    : "The reports of your scans show up here once a scan saves them."}
-                </EmptyDescription>
-              </EmptyHeader>
-              {filtered && (
-                <EmptyContent>
-                  <FileClearButton variant="outline" onClick={() => onChange({})} />
-                </EmptyContent>
-              )}
-            </Empty>
-          ) : (
-            <DataTable table={table} />
-          )}
-          {nextCursor && (
-            <div className="flex flex-col items-center gap-2 border-t p-4">
-              {loadMore.isError && (
-                <p role="alert" className="text-xs text-status-danger">
-                  We could not load more files. Try again.
-                </p>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={loadMore.isPending}
-                onClick={() => loadMore.mutate(nextCursor)}
-              >
-                {loadMore.isPending ? "Loading" : "Load more files"}
-              </Button>
-            </div>
-          )}
+          <FileRows
+            files={files}
+            listed={listed}
+            reloading={reloading}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            loadFailed={isFetchNextPageError}
+            onLoadMore={() => void fetchNextPage()}
+            onChange={onChange}
+          />
         </CardContent>
       </Card>
     </>
@@ -202,11 +234,13 @@ export function FileList() {
   const filters = useSearch({ from: "/_app/files" });
   const navigate = useNavigate({ from: "/files" });
 
+  const listed = useDeferredValue(filters);
+
   return (
     <Suspense fallback={<FileListSkeleton />}>
       <FileListView
-        key={JSON.stringify(filters)}
         filters={filters}
+        listed={listed}
         onChange={(next) => void navigate({ search: next, replace: true })}
       />
     </Suspense>
