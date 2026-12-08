@@ -18,7 +18,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 ## Tools
 
-Load the deferred T3 tools with ToolSearch before the first call: `t3_background_wait` takes `taskIds` (an array), and `set_issue_state` takes a state from `read_issue`'s `states` (GitHub has no "closed" state). Wait on CI with `watch_pull_request` or a Monitor until-loop; the harness blocks `sleep N; gh pr checks`.
+Load the deferred T3 tools with ToolSearch before the first call: `t3_background_wait` takes `taskIds` (an array) of Bash or Monitor tasks only (an `Agent` subagent sends its own notice when it ends), and `set_issue_state` takes a state from `read_issue`'s `states` (GitHub has no "closed" state). Wait on CI with `watch_pull_request` or a Monitor until-loop; the harness blocks `sleep N; gh pr checks`.
 
 ## Steps
 
@@ -30,6 +30,7 @@ Load the deferred T3 tools with ToolSearch before the first call: `t3_background
 
 4. Use **implementer subagents** to implement each ticket, each in its own worktree on its own branch. Give each one the ticket number, the spec's path in the integration branch, and the tracker CLI's full path (a subagent's `PATH` may lack it; the tracker doc names it). Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
+   - runs `pnpm worktree:env` before any dev server, browser check or db script;
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
    - reports, for each new test, the failing output from before the change (a test never seen red is reported as such)
