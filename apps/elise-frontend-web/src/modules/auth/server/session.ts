@@ -91,6 +91,9 @@ export const engineAuthEffect = requireSessionEffect.pipe(
   Effect.map(({ token, accountId }): EngineAuth => ({ token, accountId })),
 );
 
+export const withSession = <A, E, R>(use: (session: ServerSession) => Effect.Effect<A, E, R>) =>
+  Effect.flatMap(requireSessionEffect, use);
+
 export const findSession = () => runLegacy(findSessionEffect);
 
 export const requireSession = () => runLegacy(requireSessionEffect);

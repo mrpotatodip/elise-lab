@@ -138,3 +138,15 @@ export const engineJsonEffect = <T>(schema: Parser<T>, path: string, init: Engin
     console.error(`engine: ${path} broke the contract`, JSON.stringify(broken.data.issues));
     return yield* brokenBody(path, `${first.path.join(".") || "body"} ${first.message}${more}`);
   });
+
+export const engineBodyEffect = <T>(schema: Parser<T>, res: Response, path: string) =>
+  Effect.gen(function* () {
+    const raw = yield* Effect.tryPromise({
+      try: () => res.json(),
+      catch: () => brokenBody(path, "body is not JSON"),
+    });
+    return yield* Effect.try({
+      try: () => schema.parse(raw),
+      catch: () => brokenBody(path, "body has an unexpected shape"),
+    });
+  });

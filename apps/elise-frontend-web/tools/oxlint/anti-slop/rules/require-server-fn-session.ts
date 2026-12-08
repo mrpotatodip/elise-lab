@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 
-const SESSION_CALL = /\b(?:engineAuth|requireSession)\s*\(|\byield\*\s*(?:engineAuth|requireSession)Effect\b/;
+const SESSION_CALL =
+  /\b(?:engineAuth|requireSession|withSession)\s*\(|\byield\*\s*(?:engineAuth|requireSession)Effect\b/;
 
 /** A server function is a public endpoint, so its handler checks the session itself (CODING_STANDARDS Worker frontend 2.1). */
 export const requireServerFnSessionRule = defineRule({

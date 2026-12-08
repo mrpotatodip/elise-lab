@@ -36,6 +36,7 @@ describe("require-server-fn-session", () => {
   it.each([
     ["engineAuth()", "async () => { const auth = await engineAuth(); return auth; }"],
     ["requireSession()", "async () => requireSession()"],
+    ["withSession()", "async () => runEngine(withSession((session) => doIt(session.token)))"],
     ["yield* engineAuthEffect", "async () => runEngine(Effect.gen(function* () { return yield* engineAuthEffect; }))"],
     [
       "yield* requireSessionEffect",
