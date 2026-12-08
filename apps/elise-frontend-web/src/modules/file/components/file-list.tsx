@@ -1,5 +1,4 @@
-import { Suspense, useDeferredValue, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { Suspense, useDeferredValue } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTable } from "@tanstack/react-table";
 import { FileText, Search } from "lucide-react";
@@ -12,7 +11,6 @@ import { cn } from "#/lib/utils";
 import { repoName } from "#/modules/repo";
 import { ScanRepoLink, ScanStatusBadge, ScanTime, scanBytes } from "#/modules/scan";
 import { ShellListCount } from "#/modules/shell";
-import { fetchFiles } from "../api";
 import { FILE_LABELS } from "../constants";
 import { useSuspenseFiles } from "../hooks";
 import type { FileEntry, FilesSearch } from "../schemas";
@@ -30,8 +28,12 @@ type FileListViewProps = {
 };
 
 type FileRowsProps = Omit<FileListViewProps, "filters"> & {
-  data: Awaited<ReturnType<typeof fetchFiles>>;
+  files: readonly FileEntry[];
   reloading: boolean;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  loadFailed: boolean;
+  onLoadMore: () => void;
 };
 
 const rowKey = (file: FileEntry) => `${file.scanId}/${file.name}`;
@@ -115,20 +117,16 @@ const columns = column.columns([
   }),
 ]);
 
-type OlderPages = { files: readonly FileEntry[]; cursor: string | null };
-
-function FileRows({ data, listed, reloading, onChange }: FileRowsProps) {
-  const [pages, setPages] = useState<OlderPages | undefined>(undefined);
-  const loadMore = useMutation({
-    mutationFn: (cursor: string) => fetchFiles({ data: { filters: listed, cursor } }),
-    onSuccess: (page) => {
-      setPages((prev) => ({ files: [...(prev?.files ?? []), ...page.files], cursor: page.nextCursor }));
-    },
-  });
-
-  const nextCursor = pages === undefined ? data.nextCursor : pages.cursor;
-  const firstKeys = new Set(data.files.map(rowKey));
-  const files = [...data.files, ...(pages?.files ?? []).filter((file) => !firstKeys.has(rowKey(file)))];
+function FileRows({
+  files,
+  listed,
+  reloading,
+  hasNextPage,
+  isFetchingNextPage,
+  loadFailed,
+  onLoadMore,
+  onChange,
+}: FileRowsProps) {
   const table = useTable({ features: dataTableFeatures, columns, data: files, getRowId: rowKey });
   const filtered = hasFilters(listed);
 
@@ -156,15 +154,15 @@ function FileRows({ data, listed, reloading, onChange }: FileRowsProps) {
           <DataTable table={table} />
         )}
       </div>
-      {nextCursor && (
+      {hasNextPage && (
         <div className="flex flex-col items-center gap-2 border-t p-4">
-          {loadMore.isError && (
+          {loadFailed && (
             <p role="alert" className="text-xs text-status-danger">
               We could not load more files. Try again.
             </p>
           )}
-          <Button variant="outline" size="sm" disabled={loadMore.isPending} onClick={() => loadMore.mutate(nextCursor)}>
-            {loadMore.isPending ? "Loading" : "Load more files"}
+          <Button variant="outline" size="sm" disabled={isFetchingNextPage} onClick={onLoadMore}>
+            {isFetchingNextPage ? "Loading" : "Load more files"}
           </Button>
         </div>
       )}
@@ -173,18 +171,23 @@ function FileRows({ data, listed, reloading, onChange }: FileRowsProps) {
 }
 
 function FileListView({ filters, listed, onChange }: FileListViewProps) {
-  const { data } = useSuspenseFiles(listed);
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError } = useSuspenseFiles(listed);
   const reloading = filters !== listed;
   const dim = cn("transition-opacity", reloading && "opacity-60");
-  const counted = data.counts
+  const counts = data.pages[0]?.counts;
+  const seen = new Set<string>();
+  const files = data.pages
+    .flatMap((page) => page.files)
+    .filter((file) => !seen.has(rowKey(file)) && seen.add(rowKey(file)));
+  const counted = counts
     ?.filter((entry) => listed.name === undefined || entry.name === listed.name)
     .reduce((sum, entry) => sum + entry.count, 0);
-  const emptyDrawsClear = data.files.length === 0 && hasFilters(listed);
+  const emptyDrawsClear = files.length === 0 && hasFilters(listed);
 
   return (
     <>
       <div aria-busy={reloading} className={dim}>
-        <FileListSummary files={data.files} counts={data.counts} more={Boolean(data.nextCursor)} />
+        <FileListSummary files={files} counts={counts} more={hasNextPage} />
       </div>
       <Card>
         <CardHeader className="flex-row items-center justify-between">
@@ -196,9 +199,9 @@ function FileListView({ filters, listed, onChange }: FileListViewProps) {
           </div>
           <div aria-busy={reloading} className={dim}>
             <ShellListCount
-              shown={data.files.length}
-              total={Math.max(counted ?? 0, data.files.length)}
-              more={counted === undefined && Boolean(data.nextCursor)}
+              shown={files.length}
+              total={Math.max(counted ?? 0, files.length)}
+              more={counted === undefined && hasNextPage}
               noun="file"
               plural="files"
             />
@@ -207,15 +210,18 @@ function FileListView({ filters, listed, onChange }: FileListViewProps) {
         <CardContent className="overflow-hidden p-0">
           <FileFilters
             filters={filters}
-            counts={data.counts}
+            counts={counts}
             showClear={hasFilters(filters) && !emptyDrawsClear}
             onChange={onChange}
           />
           <FileRows
-            key={JSON.stringify(listed)}
-            data={data}
+            files={files}
             listed={listed}
             reloading={reloading}
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            loadFailed={isFetchNextPageError}
+            onLoadMore={() => void fetchNextPage()}
             onChange={onChange}
           />
         </CardContent>

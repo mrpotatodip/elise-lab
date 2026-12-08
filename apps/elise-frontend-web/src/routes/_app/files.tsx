@@ -8,7 +8,7 @@ export const Route = createFileRoute("/_app/files")({
   validateSearch: FilesSearchSchema,
   loaderDeps: ({ search }) => ({ filters: search }),
   loader: ({ context, deps }) => {
-    const read = context.queryClient.query({ ...filesQuery(deps.filters), staleTime: "static" });
+    const read = context.queryClient.infiniteQuery({ ...filesQuery(deps.filters), staleTime: "static" });
     if (import.meta.env.SSR) return read;
     read.catch(noop);
   },
