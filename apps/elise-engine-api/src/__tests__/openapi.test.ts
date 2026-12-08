@@ -32,6 +32,7 @@ describe("GET /openapi.json", () => {
         .map(({ route }) => route)
         .toSorted(),
     ).toEqual([
+      "DELETE /cli-access/me",
       "DELETE /cli-access/{cliAccessId}",
       "DELETE /findings/comments/{commentId}",
       "DELETE /groups/{groupId}",

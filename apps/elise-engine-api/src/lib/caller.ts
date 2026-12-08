@@ -28,6 +28,7 @@ const CLI_ROUTES: readonly CliRoute[] = [
   { method: "GET", path: /^\/findings\/?$/, scope: "read" },
   { method: "GET", path: /^\/files\/?$/, scope: "read" },
   { method: "GET", path: /^\/usage\/?$/, scope: "read" },
+  { method: "DELETE", path: /^\/cli-access\/me\/?$/, scope: "read" },
   { method: "POST", path: /^\/scans\/?$/, scope: "start" },
   { method: "POST", path: /^\/scans\/[^/]+\/(stop|resume)\/?$/, scope: "start" },
   { method: "POST", path: /^\/repos\/?$/, scope: "start" },
@@ -73,7 +74,7 @@ const cliAccessUserId = async (c: Context<AppEnv>): Promise<string | undefined> 
   if (cliRouteOf(c.req.method, c.req.path)?.decides && !access.mayRecordDecisions) {
     throw new ForbiddenError(CLI_ACCESS_NO_DECISIONS, CLI_ACCESS_NO_DECISIONS_CODE);
   }
-  c.set("cliCaller", { accountId: access.accountId, mayRecordDecisions: access.mayRecordDecisions });
+  c.set("cliCaller", { id: access.id, accountId: access.accountId, mayRecordDecisions: access.mayRecordDecisions });
   return access.userId;
 };
 

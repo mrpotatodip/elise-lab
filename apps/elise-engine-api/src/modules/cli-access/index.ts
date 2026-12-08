@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import type { AppEnv } from "#/types/variables";
-import { listCliAccessAPI, revokeCliAccessAPI } from "./api";
+import { listCliAccessAPI, revokeCliAccessAPI, revokeOwnCliAccessAPI } from "./api";
 
 const app = new Hono<AppEnv>();
 
 app.route("/", listCliAccessAPI);
+app.route("/", revokeOwnCliAccessAPI);
 app.route("/", revokeCliAccessAPI);
 
 export { cliAccessIdentitySvc } from "./handlers";

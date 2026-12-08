@@ -52,6 +52,7 @@ pub struct State {
     login_choice: Option<(bool, Option<String>)>,
     access_issued: usize,
     access_live: BTreeSet<String>,
+    access_revokes_fail: bool,
     access_calls: Vec<String>,
     access_scopes: BTreeMap<String, String>,
     may_record_decisions: Option<bool>,
@@ -243,6 +244,14 @@ impl Engine {
 
     pub fn revoke_all_cli_access(&self) {
         self.state.lock().unwrap().access_live.clear();
+    }
+
+    pub fn live_access(&self) -> Vec<String> {
+        self.state.lock().unwrap().access_live.iter().cloned().collect()
+    }
+
+    pub fn fail_access_revokes(&self, fail: bool) {
+        self.state.lock().unwrap().access_revokes_fail = fail;
     }
 
     pub fn access_calls(&self) -> Vec<String> {
@@ -968,6 +977,13 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
         return (REJECTED.0, REJECTED.1.to_string());
     }
     state.access_requests.push(format!("{} {}", request.method, request.path));
+    if request.method == "DELETE" && route == "/cli-access/me" {
+        if state.access_revokes_fail {
+            return refusal(503, "unavailable");
+        }
+        state.access_live.remove(&token);
+        return (200, r#"{"data":{"revoked":true},"error":null}"#.to_string());
+    }
     let scope = state.access_scopes.get(&token).cloned().unwrap_or_else(|| "start".to_string());
     let scope = scope.as_str();
     let segments: Vec<&str> = route.trim_matches('/').split('/').collect();

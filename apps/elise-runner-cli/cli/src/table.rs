@@ -90,7 +90,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Connect this computer",
         summary: "Connect through the browser, with no code.",
         usage: "elise login [--no-browser]",
-        about: "Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). With scope start it can also be let record decisions, which is off unless you turn it on. Login keeps whichever you choose, each in its own place. It ends by naming `elise skill install`, which gives a coding agent its instructions.",
+        about: "Prints a link and a code, opens the link when this computer has a desktop session, and waits up to 10 minutes for you to approve it in Elise. The approval page has two choices: run Scans on this computer (a Runner token) and start and read Scans from this CLI (CLI access, scope read or start). With scope start it can also be let record decisions, which is off unless you turn it on. Login keeps whichever you choose, each in its own place. When it stores new CLI access, it then revokes in Elise the one this computer held before, and says so if it cannot. It ends by naming `elise skill install`, which gives a coding agent its instructions.",
         flags: &[
             Flag {
                 name: "--no-browser",
@@ -114,18 +114,18 @@ pub const COMMANDS: &[Spec] = &[
     Spec {
         name: "unpair",
         group: "Connect this computer",
-        summary: "Tell Elise to drop this Runner's token, then forget it and any stored CLI access.",
+        summary: "Tell Elise to drop this Runner's token and stored CLI access, then forget both.",
         usage: "elise unpair",
-        about: "The Runner stops claiming Scans and disappears from the Runners list. Stored CLI access is removed from this computer, but only an admin can revoke it in Elise's Runners list.",
+        about: "The Runner stops claiming Scans and disappears from the Runners list. Stored CLI access is revoked in Elise and removed from this computer. When Elise cannot be reached, what was not revoked stays on this computer, so you can run the command again.",
         flags: ONLY_JSON,
         needs: "A paired Runner or stored CLI access.",
         env: &[
             ("ELISE_RUNNER_TOKEN", "If set, unpair does not touch that Runner token: it is read only."),
-            ("ELISE_TOKEN", "Never removed: CLI access from the variable is read only."),
+            ("ELISE_TOKEN", "Never revoked or removed: CLI access from the variable is read only."),
         ],
         examples: &["elise unpair", "elise unpair --json", "elise unpair && echo gone   # CI cleanup"],
         exits: &[0, 1, 3, 5],
-        json: "schemaVersion, ok, exitCode, wasPaired (a Runner token was dropped), cliAccessRemoved (stored CLI access was removed). Failure codes: read_only_token, offline, usage",
+        json: "schemaVersion, ok, exitCode, wasPaired (a Runner token was dropped), cliAccessRemoved (stored CLI access was revoked and removed). Failure codes: read_only_token, offline, usage",
     },
     Spec {
         name: "scan",

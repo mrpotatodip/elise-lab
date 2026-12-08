@@ -103,6 +103,70 @@ fn a_runner_only_login_stores_no_cli_access() {
 }
 
 #[test]
+fn a_new_login_revokes_the_access_this_computer_held_even_for_another_account() {
+    let engine = Engine::start();
+    let runner = Runner::new(&engine);
+    let old = engine.grant_cli_access("start");
+    std::fs::write(runner.home.join("cli-access"), format!("start:11111111-2222-4333-8444-555555555555:{old}")).unwrap();
+
+    login_with(&runner, &engine, false, Some("read"));
+
+    assert_eq!(engine.live_access(), [engine.access_tokens()[1].clone()]);
+    assert_eq!(status_json(&runner).1["cliAccess"]["state"], "valid");
+}
+
+#[test]
+fn login_keeps_the_old_access_when_the_new_one_cannot_be_stored() {
+    let engine = Engine::start();
+    let runner = Runner::new(&engine);
+    login_with(&runner, &engine, false, Some("read"));
+    std::fs::create_dir(runner.home.join("cli-access.new")).unwrap();
+
+    let login = runner.start(&["login", "--no-browser"]);
+    login.wait_for_output(USER_CODE);
+    engine.approve_login_with(false, Some("read"));
+    let done = login.finish();
+
+    assert_eq!(done.code, 1, "{}{}", done.stdout, done.stderr);
+    assert!(engine.live_access().contains(&engine.access_tokens()[0]));
+}
+
+#[test]
+fn login_succeeds_and_says_what_to_revoke_when_the_old_access_cannot_be_revoked() {
+    let engine = Engine::start();
+    let runner = Runner::new(&engine);
+    login_with(&runner, &engine, false, Some("read"));
+    engine.fail_access_revokes(true);
+
+    let login = runner.start(&["login", "--no-browser"]);
+    login.wait_for_output(USER_CODE);
+    engine.approve_login_with(false, Some("read"));
+    let done = login.finish();
+
+    assert_eq!(done.code, 0, "{}{}", done.stdout, done.stderr);
+    assert!(done.stderr.contains("still valid") && done.stderr.contains("Runners list"), "{}", done.stderr);
+}
+
+#[test]
+fn unpair_keeps_the_access_it_could_not_revoke_so_it_can_run_again() {
+    let engine = Engine::start();
+    let runner = Runner::new(&engine);
+    login_with(&runner, &engine, true, Some("read"));
+    engine.fail_access_revokes(true);
+
+    let failed = runner.run(&["unpair"], "");
+
+    assert_eq!(failed.code, 5, "{}{}", failed.stdout, failed.stderr);
+    assert_eq!(names_in_home(&runner), ["cli-access"]);
+
+    engine.fail_access_revokes(false);
+    let done = runner.run(&["unpair"], "");
+
+    assert_eq!(done.code, 0, "{}{}", done.stdout, done.stderr);
+    assert!(names_in_home(&runner).is_empty() && engine.live_access().is_empty());
+}
+
+#[test]
 fn unpair_removes_both_and_a_revoked_cli_access_is_forgotten_by_status() {
     let engine = Engine::start();
     let runner = Runner::new(&engine);
@@ -115,6 +179,7 @@ fn unpair_removes_both_and_a_revoked_cli_access_is_forgotten_by_status() {
     assert_eq!((value["wasPaired"].as_bool(), value["cliAccessRemoved"].as_bool()), (Some(true), Some(true)));
     assert!(names_in_home(&runner).is_empty());
     assert!(engine.live().is_empty());
+    assert!(engine.live_access().is_empty());
 
     login_with(&runner, &engine, false, Some("read"));
     engine.revoke_all_cli_access();
@@ -152,6 +217,7 @@ fn elise_token_is_used_and_never_written_or_removed() {
     let value: Value = serde_json::from_str(&unpaired.stdout).unwrap();
     assert_eq!(value["cliAccessRemoved"], false);
     assert!(names_in_home(&given).is_empty());
+    assert!(engine.live_access().contains(&token));
     let (code, status) = status_json(&given);
     assert_eq!((code, status["cliAccess"]["state"].as_str()), (0, Some("valid")));
 }

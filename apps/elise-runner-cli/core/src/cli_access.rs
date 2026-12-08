@@ -75,6 +75,13 @@ pub fn save(store: &dyn TokenStore, grant: &Grant) -> Result<(), StoreFailed> {
     }
 }
 
+pub async fn revoke(held: &Held) -> bool {
+    match client().delete(format!("{}/cli-access/me", engine_url())).bearer_auth(&held.token).send().await {
+        Ok(response) => response.status().is_success() || response.status() == StatusCode::UNAUTHORIZED,
+        Err(_) => false,
+    }
+}
+
 pub async fn status(store: &dyn TokenStore, read_only: bool) -> AccessStatus {
     let Some(held) = held(store) else {
         return AccessStatus::None;
