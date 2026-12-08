@@ -101,8 +101,32 @@ export default defineConfig({
     correctness: "error",
     suspicious: "error",
   },
-  jsPlugins: [{ name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" }],
+  jsPlugins: [
+    { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
+    { name: "anti-slop-effect", specifier: "@repo/oxlint-effect" },
+  ],
   overrides: [
+    {
+      // -----
+      // Effect runs in server code only (spec #693): a module's `server/` folder, the engine service and the one runner.
+      // -----
+      files: [
+        "src/modules/*/server/**",
+        "src/providers/*/server/**",
+        "src/lib/engine-effect.ts",
+        "src/lib/engine-client.ts",
+        "src/lib/run-engine.ts",
+        "**/__tests__/**",
+      ],
+      rules: { "anti-slop-effect/no-effect-import": "off" },
+    },
+    {
+      // -----
+      // The shared runner itself, and tests that need the raw exit.
+      // -----
+      files: ["src/lib/run-engine.ts", "**/__tests__/**"],
+      rules: { "anti-slop-effect/no-effect-run-outside-runner": "off" },
+    },
     forbidModules(
       "src/modules/shell/**",
       ["scan", "repo", "finding", "team", "usage", "summary"],
@@ -253,6 +277,17 @@ export default defineConfig({
     "typescript/no-explicit-any": "error",
     "import/no-default-export": "error",
     "no-restricted-imports": ["error", { paths: [FORBID_HONO_RPC], patterns: CORE_IMPORT_RULES }],
+    "anti-slop-effect/no-effect-catch-all": "error",
+    "anti-slop-effect/no-effect-import": "error",
+    "anti-slop-effect/no-effect-run-outside-runner": "error",
+    "anti-slop-effect/no-throw-in-effect-gen": "error",
+    "anti-slop-effect/require-return-yield-error": "error",
+    "anti-slop-effect/require-tagged-error-name": "error",
+    "anti-slop-effect/require-try-promise-catch": "error",
+    // -----
+    // Effect's tagged errors discriminate on its own `_tag` field.
+    // -----
+    "no-underscore-dangle": ["error", { allow: ["_tag"] }],
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-conditional-empty-object-spread": "error",
     "anti-slop/no-deprecated-query-client-calls": "error",

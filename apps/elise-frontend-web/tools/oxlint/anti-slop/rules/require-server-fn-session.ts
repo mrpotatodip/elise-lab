@@ -1,13 +1,14 @@
 import { defineRule } from "@oxlint/plugins";
 
-const SESSION_CALL = /\b(?:engineAuth|requireSession)\s*\(/;
+const SESSION_CALL = /\b(?:engineAuth|requireSession)\s*\(|\byield\*\s*(?:engineAuth|requireSession)Effect\b/;
 
 /** A server function is a public endpoint, so its handler checks the session itself (CODING_STANDARDS Worker frontend 2.1). */
 export const requireServerFnSessionRule = defineRule({
   meta: {
     type: "problem",
     docs: {
-      description: "Require a `createServerFn` handler to call `engineAuth()` or `requireSession()`.",
+      description:
+        "Require a `createServerFn` handler to call `engineAuth()` or `requireSession()`, or `yield*` `engineAuthEffect` or `requireSessionEffect`.",
     },
     messages: {
       missingSession:
