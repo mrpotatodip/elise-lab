@@ -42,6 +42,38 @@ describe("the five ways an engine call fails", () => {
     expect(failure).toMatchObject({ kind: "EngineTimeout", message: expect.stringContaining("did not answer") });
   });
 
+  it("a refusal is logged without the query, so a token or code in the path stays out of the log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    answer(JSON.stringify({ data: null, error: { code: "FORBIDDEN", message: "No" } }), 403);
+    await failureOf(engineFetchEffect("/auth/verify-email?token=secret-token"));
+    expect(log).toHaveBeenCalledWith("engine: GET /auth/verify-email answered 403");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret-token");
+  });
+
+  it("a broken contract is logged and reported without the query", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    answer(JSON.stringify({ data: [{ id: 1 }], error: null }));
+    const failure = await failureOf(engineJsonEffect(ScanListSchema, "/scans?code=secret-code"));
+    expect(failure.message).toContain("/scans:");
+    expect(`${failure.message}${JSON.stringify(log.mock.calls)}`).not.toContain("secret-code");
+  });
+
+  it("an unreachable engine is logged once, redacted, with the path and no query", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("connect ECONNREFUSED for jay@example.com");
+      }),
+    );
+    await failureOf(engineFetchEffect("/auth/verify-email?token=secret-token"));
+    expect(log).toHaveBeenCalledTimes(1);
+    const logged = String(log.mock.calls[0]?.[0]);
+    expect(logged).toContain("/auth/verify-email");
+    expect(logged).toContain("ECONNREFUSED");
+    expect(logged).not.toMatch(/jay@example\.com|secret-token/);
+  });
+
   it("EngineUnreachable: the connection fails, and the cause stays out of the message", async () => {
     vi.stubGlobal(
       "fetch",

@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { z } from "zod";
-import { jsonPost } from "#/lib/engine-client";
 import {
   engineBodyEffect,
   engineFetchEffect,
-  EngineRefused,
+  jsonPost,
+  withRefusalMessage,
   type Engine,
   type EngineFailureTag,
 } from "#/lib/engine-effect";
@@ -36,16 +36,11 @@ const asFailedStep = <A>(effect: Effect.Effect<A, EngineFailureTag, Engine>) =>
 
 const CODE_CODE = "INVALID_CODE";
 
-const withPlainMessage = <A>(effect: Effect.Effect<A, EngineFailureTag, Engine>) =>
-  effect.pipe(
-    Effect.catchTag("EngineRefused", (refused) => {
-      if (refused.code === WRONG_PASSWORD_CODE)
-        return Effect.fail(new EngineRefused({ ...refused, message: AUTH_COPY.twoFactor.wrongPassword }));
-      if (refused.code === CODE_CODE)
-        return Effect.fail(new EngineRefused({ ...refused, message: AUTH_COPY.twoFactor.wrong }));
-      return Effect.fail(refused);
-    }),
-  );
+const withPlainMessage = withRefusalMessage((refused) => {
+  if (refused.code === WRONG_PASSWORD_CODE) return AUTH_COPY.twoFactor.wrongPassword;
+  if (refused.code === CODE_CODE) return AUTH_COPY.twoFactor.wrong;
+  return undefined;
+});
 
 export const verifySecondStepEffect = (input: {
   code: string;

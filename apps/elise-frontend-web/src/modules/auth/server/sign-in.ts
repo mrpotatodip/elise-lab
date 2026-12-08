@@ -1,11 +1,11 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import type { ResendVerificationBodySchema } from "@repo/contracts/elise";
-import { jsonPost } from "#/lib/engine-client";
 import {
   engineBodyEffect,
   engineFetchEffect,
-  EngineRefused,
+  jsonPost,
+  withRefusalMessage,
   type Engine,
   type EngineFailureTag,
 } from "#/lib/engine-effect";
@@ -40,6 +40,7 @@ const setupRequiredFor = (token: string) =>
 
 export const signInEffect = (
   input: z.infer<typeof SignInSchema>,
+  onSession: (token: string) => void,
 ): Effect.Effect<SignInResult, EngineFailureTag, Engine> =>
   Effect.gen(function* () {
     const res = yield* engineFetchEffect(SIGN_IN_PATH, jsonPost(JSON.stringify(input))).pipe(
@@ -52,6 +53,7 @@ export const signInEffect = (
     if ("twoFactorRedirect" in body) {
       return { outcome: "challenge", challengeCookies: res.headers.getSetCookie() } as const;
     }
+    yield* Effect.sync(() => onSession(body.token));
     const setupRequired = yield* setupRequiredFor(body.token);
     return { outcome: "session", token: body.token, setupRequired } as const;
   });
@@ -68,11 +70,7 @@ export const resendVerificationEffect = (
 ): Effect.Effect<void, EngineFailureTag, Engine> =>
   engineFetchEffect("/sign-up/resend-verification", jsonPost(JSON.stringify(input))).pipe(
     Effect.asVoid,
-    Effect.catchTag("EngineRefused", (refused) =>
-      refused.status === 429
-        ? Effect.fail(new EngineRefused({ message: AUTH_COPY.verify.wait, status: 429, code: refused.code }))
-        : Effect.fail(refused),
-    ),
+    withRefusalMessage((refused) => (refused.status === 429 ? AUTH_COPY.verify.wait : undefined)),
   );
 
 export type VerifyEmailResult = { verified: false } | { verified: true; token: string };
@@ -105,11 +103,7 @@ export const resetPasswordEffect = (
     jsonPost(JSON.stringify({ token: input.token, newPassword: input.password })),
   ).pipe(
     Effect.asVoid,
-    Effect.catchTag("EngineRefused", (refused) =>
-      refused.status === 400
-        ? Effect.fail(new EngineRefused({ message: AUTH_COPY.reset.expired, status: 400, code: refused.code }))
-        : Effect.fail(refused),
-    ),
+    withRefusalMessage((refused) => (refused.status === 400 ? AUTH_COPY.reset.expired : undefined)),
   );
 
 export const signOutEffect = (token: string | undefined): Effect.Effect<void, never, Engine> =>

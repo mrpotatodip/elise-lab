@@ -30,9 +30,8 @@ export const fetchSession = createServerFn({ method: "GET" }).handler(async () =
 export const signIn = createServerFn({ method: "POST" })
   .validator(SignInSchema)
   .handler(async ({ data }): Promise<{ outcome: SignInOutcome; setupRequired: boolean }> => {
-    const result = await runEngine(signInEffect(data));
+    const result = await runEngine(signInEffect(data, saveSessionToken));
     if (result.outcome === "challenge") saveChallenge(result.challengeCookies);
-    if (result.outcome === "session") saveSessionToken(result.token);
     return { outcome: result.outcome, setupRequired: result.outcome === "session" && result.setupRequired };
   });
 

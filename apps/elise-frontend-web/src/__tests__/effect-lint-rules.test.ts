@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -22,6 +22,7 @@ const lint = (source: string): string => {
   const run = spawnSync(join(APP, "node_modules/.bin/oxlint"), ["-c", join(dir, "config.json"), join(dir, "file.ts")], {
     encoding: "utf8",
   });
+  rmSync(dir, { recursive: true, force: true });
   return run.stdout + run.stderr;
 };
 

@@ -1,13 +1,14 @@
 import { Effect } from "effect";
 import { z } from "zod";
-import { jsonPost } from "#/lib/engine-client";
 import {
   engineBodyEffect,
   engineFetchEffect,
   engineJsonEffect,
+  EngineUnreachable,
+  jsonPost,
   type Engine,
   type EngineAuth,
-  type EngineFailureTag,
+  type EngineCallFailure,
 } from "#/lib/engine-effect";
 import {
   CreateScanInputSchema,
@@ -29,42 +30,65 @@ import {
   VerdictSchema,
   fromRecorded,
   type Finding,
+  type Overview,
   type Severity,
 } from "../schemas";
 import { scanCreateBodyOf } from "../utils";
 
-type Call<A> = Effect.Effect<A, EngineFailureTag, Engine>;
-
-export const fetchScansEffect = (auth: EngineAuth, input: z.infer<typeof ScanCursorInputSchema>) => {
+export const fetchScansEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof ScanCursorInputSchema>,
+): Effect.Effect<z.infer<typeof ScanListSchema>, EngineCallFailure, Engine> => {
   const query = input.cursor ? `?cursor=${encodeURIComponent(input.cursor)}` : "";
   return engineJsonEffect(ScanListSchema, `/scans${query}`, {}, auth);
 };
 
-export const fetchScanEffect = (auth: EngineAuth, input: z.infer<typeof ScanIdInputSchema>) =>
+export const fetchScanEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof ScanIdInputSchema>,
+): Effect.Effect<z.infer<typeof ScanStatusSchema>, EngineCallFailure, Engine> =>
   engineJsonEffect(ScanStatusSchema, `/scans/${input.scanId}`, {}, auth);
 
-export const fetchScanTraceEffect = (auth: EngineAuth, input: z.infer<typeof ScanTraceInputSchema>) => {
+export const fetchScanTraceEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof ScanTraceInputSchema>,
+): Effect.Effect<z.infer<typeof TraceSchema>, EngineCallFailure, Engine> => {
   const query = input.after ? `?after=${encodeURIComponent(input.after)}` : "";
   return engineJsonEffect(TraceSchema, `/scans/${input.scanId}/trace${query}`, {}, auth);
 };
 
-export const stopScanEffect = (auth: EngineAuth, input: z.infer<typeof ScanIdInputSchema>) =>
+export const stopScanEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof ScanIdInputSchema>,
+): Effect.Effect<z.infer<typeof ScanStatusSchema>, EngineCallFailure, Engine> =>
   engineJsonEffect(ScanStatusSchema, `/scans/${input.scanId}/stop`, { method: "POST" }, auth);
 
-export const resumeScanEffect = (auth: EngineAuth, input: z.infer<typeof ScanIdInputSchema>) =>
+export const resumeScanEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof ScanIdInputSchema>,
+): Effect.Effect<z.infer<typeof ScanQueuedSchema>, EngineCallFailure, Engine> =>
   engineJsonEffect(ScanQueuedSchema, `/scans/${input.scanId}/resume`, { method: "POST" }, auth);
 
-export const fetchScanFileEffect = (auth: EngineAuth, input: z.infer<typeof ScanFileInputSchema>): Call<string> =>
+export const fetchScanFileEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof ScanFileInputSchema>,
+): Effect.Effect<string, EngineCallFailure, Engine> =>
   Effect.flatMap(engineFetchEffect(`/scans/${input.scanId}/files/${input.file}`, {}, auth), (res) =>
-    Effect.promise(() => res.text()),
+    Effect.tryPromise({ try: () => res.text(), catch: (cause) => new EngineUnreachable({ cause }) }),
   );
 
-export const createScanEffect = (auth: EngineAuth, input: z.infer<typeof CreateScanInputSchema>) =>
+export const createScanEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof CreateScanInputSchema>,
+): Effect.Effect<z.infer<typeof ScanQueuedSchema>, EngineCallFailure, Engine> =>
   engineJsonEffect(ScanQueuedSchema, "/scans", jsonPost(JSON.stringify(scanCreateBodyOf(input))), auth);
 
 const RECORDED_PAGE = 100;
 
-export const readFindingsEffect = (auth: EngineAuth, scanId: string): Call<Finding[]> =>
+export const readFindingsEffect = (
+  auth: EngineAuth,
+  scanId: string,
+): Effect.Effect<Finding[], EngineCallFailure, Engine> =>
   Effect.gen(function* () {
     const path = `/findings?scanId=${encodeURIComponent(scanId)}&limit=${RECORDED_PAGE}`;
     let page = yield* engineJsonEffect(FindingListSchema, path, {}, auth);
@@ -84,7 +108,7 @@ export const readFindingsEffect = (auth: EngineAuth, scanId: string): Call<Findi
     return olderScanFile ? yield* engineBodyEffect(FindingsFileSchema, olderScanFile, filePath) : [];
   });
 
-export const fetchOverviewEffect = (auth: EngineAuth) =>
+export const fetchOverviewEffect = (auth: EngineAuth): Effect.Effect<Overview, EngineCallFailure, Engine> =>
   Effect.gen(function* () {
     const [list, repoList] = yield* Effect.all(
       [engineJsonEffect(ScanListSchema, "/scans", {}, auth), engineJsonEffect(RepoListSchema, "/repos", {}, auth)],
@@ -101,18 +125,26 @@ export const fetchOverviewEffect = (auth: EngineAuth) =>
       for (const key of SEVERITIES) severity[key] += open.severity[key];
     }
 
-    return OverviewSchema.parse({
-      total: list.scans.length,
-      hasMore: list.nextCursor !== null,
-      byState,
-      severity,
-      needsValidation,
-      repos: repoList.repos.length,
-    });
+    return yield* Effect.try(() =>
+      OverviewSchema.parse({
+        total: list.scans.length,
+        hasMore: list.nextCursor !== null,
+        byState,
+        severity,
+        needsValidation,
+        repos: repoList.repos.length,
+      }),
+    ).pipe(Effect.orDie);
   });
 
-export const fetchScanDiffEffect = (auth: EngineAuth, input: z.infer<typeof ScanIdInputSchema>) =>
+export const fetchScanDiffEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof ScanIdInputSchema>,
+): Effect.Effect<z.infer<typeof ScanDiffSchema>, EngineCallFailure, Engine> =>
   engineJsonEffect(ScanDiffSchema, `/scans/${input.scanId}/diff`, {}, auth);
 
-export const fetchVerdictEffect = (auth: EngineAuth, input: z.infer<typeof VerdictInputSchema>) =>
+export const fetchVerdictEffect = (
+  auth: EngineAuth,
+  input: z.infer<typeof VerdictInputSchema>,
+): Effect.Effect<z.infer<typeof VerdictSchema>, EngineCallFailure, Engine> =>
   engineJsonEffect(VerdictSchema, `/repos/${input.repoId}/verdict?commit=${input.commit}`, {}, auth);

@@ -121,6 +121,10 @@ export default defineConfig({
       rules: { "anti-slop-effect/no-effect-import": "off" },
     },
     {
+      files: ["src/modules/*/server/**", "src/providers/*/server/**", "src/lib/engine-effect.ts"],
+      rules: { "anti-slop-effect/require-effect-return-type": "error" },
+    },
+    {
       // -----
       // The shared runner itself, and tests that need the raw exit.
       // -----

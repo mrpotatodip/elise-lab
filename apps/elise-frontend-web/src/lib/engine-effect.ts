@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { Context, Data, Effect, Either, Layer } from "effect";
 import { z } from "zod";
 import { READ_TIMEOUT_MESSAGE, WRITE_TIMEOUT_MESSAGE } from "#/lib/engine-timeout";
+import { redactForLog } from "#/lib/redact-log";
 
 export class EngineTimeout extends Data.TaggedError("EngineTimeout")<{ message: string }> {}
 export class EngineUnreachable extends Data.TaggedError("EngineUnreachable")<{ cause: unknown }> {}
@@ -53,12 +54,20 @@ const EXTERNAL_SERVICE_MESSAGE =
 export const ENGINE_TIMEOUT_MS = 45_000;
 export const ENGINE_UPLOAD_TIMEOUT_MS = 120_000;
 
+export const jsonPost = (body: string): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body,
+});
+
+const pathOnly = (path: string): string => path.split("?")[0] ?? path;
+
 const fetchBuffered = async (url: string, init: RequestInit) => {
   const res = await fetch(url, init);
   return res.body ? new Response(await res.arrayBuffer(), res) : res;
 };
 
-const refusalOf = (res: Response) =>
+const refusalOf = (res: Response): Effect.Effect<EngineRefused> =>
   Effect.promise(() => res.json().catch(() => null)).pipe(
     Effect.map((raw) => {
       const body = ErrorBodySchema.safeParse(raw);
@@ -73,7 +82,11 @@ const refusalOf = (res: Response) =>
     }),
   );
 
-const callEngine = (path: string, init: EngineInit, auth: EngineAuth) =>
+const callEngine = (
+  path: string,
+  init: EngineInit,
+  auth: EngineAuth,
+): Effect.Effect<Response, EngineTimeout | EngineUnreachable | EngineRefused> =>
   Effect.gen(function* () {
     const { timeoutMs = ENGINE_TIMEOUT_MS, changesState, ...request } = init;
     const method = request.method ?? "GET";
@@ -93,18 +106,28 @@ const callEngine = (path: string, init: EngineInit, auth: EngineAuth) =>
     }).pipe(
       Effect.tapErrorTag("EngineTimeout", () =>
         Effect.sync(() =>
-          console.error(`engine: ${method} ${path.split("?")[0]} did not answer within ${timeoutMs / 1000} s`),
+          console.error(`engine: ${method} ${pathOnly(path)} did not answer within ${timeoutMs / 1000} s`),
+        ),
+      ),
+      Effect.tapErrorTag("EngineUnreachable", (unreachable) =>
+        Effect.sync(() =>
+          console.error(redactForLog(`engine: ${method} ${pathOnly(path)} unreachable: ${String(unreachable.cause)}`)),
         ),
       ),
     );
     if (res.ok) return res;
-    console.error(`engine: ${method} ${path} answered ${res.status}`);
-    return yield* yield* refusalOf(res);
+    console.error(`engine: ${method} ${pathOnly(path)} answered ${res.status}`);
+    const refused = yield* refusalOf(res);
+    return yield* refused;
   });
 
 export const EngineLive = Layer.succeed(Engine, { fetch: callEngine });
 
-export const engineFetchEffect = (path: string, init: EngineInit = {}, auth: EngineAuth = {}) =>
+export const engineFetchEffect = (
+  path: string,
+  init: EngineInit = {},
+  auth: EngineAuth = {},
+): Effect.Effect<Response, EngineTimeout | EngineUnreachable | EngineRefused, Engine> =>
   Effect.flatMap(Engine, (engine) => engine.fetch(path, init, auth));
 
 // -----
@@ -115,10 +138,15 @@ export type Parser<T> = Pick<z.ZodType<T>, "parse">;
 
 const brokenBody = (path: string, detail: string) =>
   new ContractBroken({
-    message: `The engine sent an unexpected response for ${path}: ${detail}. The engine may be older than this dashboard.`,
+    message: `The engine sent an unexpected response for ${pathOnly(path)}: ${detail}. The engine may be older than this dashboard.`,
   });
 
-export const engineJsonEffect = <T>(schema: Parser<T>, path: string, init: EngineInit = {}, auth: EngineAuth = {}) =>
+export const engineJsonEffect = <T>(
+  schema: Parser<T>,
+  path: string,
+  init: EngineInit = {},
+  auth: EngineAuth = {},
+): Effect.Effect<T, EngineCallFailure, Engine> =>
   Effect.gen(function* () {
     const res = yield* engineFetchEffect(path, init, auth);
     const raw = yield* Effect.tryPromise({
@@ -135,11 +163,11 @@ export const engineJsonEffect = <T>(schema: Parser<T>, path: string, init: Engin
     const [first] = broken.success ? broken.data.issues : [];
     if (!broken.success || !first) return yield* Effect.die(parsed.left);
     const more = broken.data.issues.length > 1 ? ` (and ${broken.data.issues.length - 1} more)` : "";
-    console.error(`engine: ${path} broke the contract`, JSON.stringify(broken.data.issues));
+    console.error(`engine: ${pathOnly(path)} broke the contract`, JSON.stringify(broken.data.issues));
     return yield* brokenBody(path, `${first.path.join(".") || "body"} ${first.message}${more}`);
   });
 
-export const engineBodyEffect = <T>(schema: Parser<T>, res: Response, path: string) =>
+export const engineBodyEffect = <T>(schema: Parser<T>, res: Response, path: string): Effect.Effect<T, ContractBroken> =>
   Effect.gen(function* () {
     const raw = yield* Effect.tryPromise({
       try: () => res.json(),
@@ -150,3 +178,13 @@ export const engineBodyEffect = <T>(schema: Parser<T>, res: Response, path: stri
       catch: () => brokenBody(path, "body has an unexpected shape"),
     });
   });
+
+export const withRefusalMessage =
+  (messageFor: (refused: EngineRefused) => string | undefined) =>
+  <A, R>(effect: Effect.Effect<A, EngineFailureTag, R>): Effect.Effect<A, EngineFailureTag, R> =>
+    Effect.catchTag(effect, "EngineRefused", (refused) => {
+      const message = messageFor(refused);
+      return Effect.fail(
+        message === undefined ? refused : new EngineRefused({ message, status: refused.status, code: refused.code }),
+      );
+    });

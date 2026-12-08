@@ -30,17 +30,28 @@ describe("reading a Scan's Findings", () => {
 
   it("does not ask for findings.json when Findings are recorded", async () => {
     const finding = {
-      id: "f1",
-      title: "T",
+      id: "11111111-1111-4111-8111-111111111111",
+      scanId: "s1",
+      repo: "o/n",
+      findingId: "F-1",
+      fingerprint: "fp",
+      status: "confirmed",
       severity: "high",
-      status: "open",
+      title: "T",
       class: "c",
-      actor: "a",
       file: null,
       line: null,
+      actor: "a",
+      impact: null,
+      evidence: null,
+      fix: null,
+      needs: null,
+      createdAt: "2026-01-01T00:00:00Z",
+      triage: null,
     };
     const { layer, asked } = fakeEngine({ "/findings": { body: { data: { findings: [finding], nextCursor: null } } } });
-    await runEngine(readFindingsEffect(auth, "s1"), layer).catch(() => undefined);
+    const found = await runEngine(readFindingsEffect(auth, "s1"), layer);
+    expect(found).toHaveLength(1);
     expect(asked.map((call) => call.path.split("?")[0])).toEqual(["/findings"]);
   });
 });

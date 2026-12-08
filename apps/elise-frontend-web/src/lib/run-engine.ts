@@ -26,11 +26,7 @@ export const failureForBrowser = (failure: EngineFailureTag): EngineFailure => {
   }
 };
 
-export async function runEngine<A>(
-  effect: Effect.Effect<A, EngineFailureTag, Engine>,
-  engine: Layer.Layer<Engine> = EngineLive,
-): Promise<A> {
-  const exit = await runEngineExit(effect, engine);
+export const valueOrThrow = <A>(exit: Exit.Exit<A, EngineFailureTag>): A => {
   if (Exit.isSuccess(exit)) return exit.value;
   const failure = Cause.failureOption(exit.cause);
   if (Option.isSome(failure)) throw failureForBrowser(failure.value);
@@ -38,4 +34,11 @@ export async function runEngine<A>(
   if (isRedirect(defect) || isNotFound(defect)) throw defect;
   console.error(redactForLog(Cause.pretty(exit.cause)));
   throw new Error(BUG_MESSAGE);
+};
+
+export async function runEngine<A>(
+  effect: Effect.Effect<A, EngineFailureTag, Engine>,
+  engine: Layer.Layer<Engine> = EngineLive,
+): Promise<A> {
+  return valueOrThrow(await runEngineExit(effect, engine));
 }

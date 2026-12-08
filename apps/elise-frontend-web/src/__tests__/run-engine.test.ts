@@ -2,7 +2,7 @@ import { isNotFound, isRedirect, notFound, redirect } from "@tanstack/react-rout
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { engineJsonEffect } from "#/lib/engine-effect";
-import { engineFetch } from "#/lib/engine-client";
+import { engineFetch, runLegacy } from "#/lib/engine-client";
 import { BUG_MESSAGE, runEngine } from "#/lib/run-engine";
 import { z } from "zod";
 
@@ -56,5 +56,14 @@ describe("the Promise wrappers old callers use", () => {
     );
     const caught = await engineFetch("/scans").catch((error: Error) => error);
     expect(caught).toMatchObject({ kind: "EngineRefused", status: 409, code: "NOPE" });
+  });
+
+  it("treat a bug like runEngine does: a plain message for the browser, a redacted log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const caught = await runLegacy(Effect.die(new Error("failed for jay@example.com"))).catch((error: Error) => error);
+    expect(caught).toMatchObject({ message: BUG_MESSAGE });
+    const logged = String(log.mock.calls[0]?.[0]);
+    expect(logged).toContain("failed for");
+    expect(logged).not.toContain("jay@example.com");
   });
 });

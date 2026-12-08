@@ -1,6 +1,5 @@
 import { defineRule } from "@oxlint/plugins";
 
-/** Effect belongs to server code: the app's config turns this rule on everywhere, then off for its server files. */
 export const noEffectImportRule = defineRule({
   meta: {
     type: "problem",

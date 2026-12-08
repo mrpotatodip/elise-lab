@@ -44,23 +44,14 @@ describe("engineFetch", () => {
     expect(headers.get("x-account-id")).toBe("a");
   });
 
-  it("reads the engine error envelope", async () => {
-    answer(JSON.stringify({ data: null, error: { code: "FORBIDDEN", message: "No role" } }), 403);
-    await expect(engineFetch("/scans")).rejects.toMatchObject({ status: 403, code: "FORBIDDEN", message: "No role" });
-  });
-
-  it.each([
-    "FREE_MEMBER_LIMIT",
-    "FREE_REPO_LIMIT",
-    "FREE_RUNNER_LIMIT",
-    "FREE_ZIP_LIMIT",
-    "FREE_SCAN_LIMIT",
-    "FREE_DAILY_START_LIMIT",
-    "FREE_PLAN_PAUSED",
-  ])("throws %s in the form whose code reaches the browser", async (code) => {
-    answer(JSON.stringify({ data: null, error: { code, message: "Free holds 1" } }), 409);
+  it("throws a refusal in the form whose code reaches the browser", async () => {
+    answer(JSON.stringify({ data: null, error: { code: "FREE_REPO_LIMIT", message: "Free holds 1" } }), 409);
     await expect(engineFetch("/repos")).rejects.toBeInstanceOf(EngineFailure);
-    await expect(engineFetch("/repos")).rejects.toMatchObject({ kind: "EngineRefused", status: 409, code });
+    await expect(engineFetch("/repos")).rejects.toMatchObject({
+      kind: "EngineRefused",
+      status: 409,
+      code: "FREE_REPO_LIMIT",
+    });
   });
 
   it("replaces the engine's generic text on an outside-service failure", async () => {
@@ -72,15 +63,6 @@ describe("engineFetch", () => {
       status: 502,
       code: "EXTERNAL_SERVICE_ERROR",
       message: expect.stringContaining("outside service"),
-    });
-  });
-
-  it("reads a Better Auth error body", async () => {
-    answer(JSON.stringify({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }), 401);
-    await expect(engineFetch("/auth/sign-in/email")).rejects.toMatchObject({
-      kind: "EngineRefused",
-      status: 401,
-      code: "INVALID_EMAIL_OR_PASSWORD",
     });
   });
 });
@@ -134,32 +116,11 @@ describe("the time limit on a call", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(engineFetch("/scans")).rejects.toMatchObject({ kind: "EngineTimeout" });
   });
-
-  it("logs the method and the path without its query", async () => {
-    const { runOut } = timeLimit();
-    neverAnswers(runOut);
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(engineFetch("/auth/verify-email?token=secret")).rejects.toMatchObject({ kind: "EngineTimeout" });
-    expect(log).toHaveBeenCalledWith("engine: GET /auth/verify-email did not answer within 45 s");
-  });
 });
 
 describe("engineJson", () => {
   it("unwraps data and parses it with the contract schema", async () => {
     answer(JSON.stringify({ data: { scans: [], nextCursor: null }, error: null }));
     expect(await engineJson(ScanListSchema, "/scans")).toEqual({ scans: [], nextCursor: null });
-  });
-
-  it("rejects a body that breaks the contract", async () => {
-    answer(JSON.stringify({ data: { scans: "nope" }, error: null }));
-    await expect(engineJson(ScanListSchema, "/scans")).rejects.toThrow("scans");
-  });
-
-  it("names the route and the missing field when the engine is older than the contract", async () => {
-    answer(JSON.stringify({ data: { scans: [{ scanId: "s" }], nextCursor: null }, error: null }));
-    const failure = engineJson(ScanListSchema, "/scans");
-    await expect(failure).rejects.toMatchObject({ kind: "ContractBroken" });
-    await expect(failure).rejects.toThrow(/unexpected response for \/scans: scans\.0\./);
-    await expect(failure).rejects.toThrow("older than this dashboard");
   });
 });

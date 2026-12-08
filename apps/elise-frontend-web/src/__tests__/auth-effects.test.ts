@@ -28,6 +28,8 @@ const ME = {
   error: null,
 };
 
+const ignoreToken = (): void => undefined;
+
 const failure = (effect: Parameters<typeof runEngine>[0], layer: Parameters<typeof runEngine>[1]) =>
   runEngine(effect, layer).catch((error: Error) => error);
 
@@ -36,12 +38,14 @@ describe("sign-in", () => {
 
   it("an unverified email asks for the email step", async () => {
     const { layer } = fakeEngine({ "/auth/sign-in/email": { status: 403, code: "EMAIL_NOT_VERIFIED" } });
-    await expect(runEngine(signInEffect(credentials), layer)).resolves.toEqual({ outcome: "unverified" });
+    await expect(runEngine(signInEffect(credentials, ignoreToken), layer)).resolves.toEqual({
+      outcome: "unverified",
+    });
   });
 
   it("any other refusal reaches the browser with its status and code", async () => {
     const { layer } = fakeEngine({ "/auth/sign-in/email": { status: 401, code: "INVALID_EMAIL_OR_PASSWORD" } });
-    expect(await failure(signInEffect(credentials), layer)).toMatchObject({
+    expect(await failure(signInEffect(credentials, ignoreToken), layer)).toMatchObject({
       kind: "EngineRefused",
       status: 401,
       code: "INVALID_EMAIL_OR_PASSWORD",
@@ -52,7 +56,7 @@ describe("sign-in", () => {
     const { layer } = fakeEngine({
       "/auth/sign-in/email": { body: { twoFactorRedirect: true }, setCookies: ["better-auth.two_factor=abc; Path=/"] },
     });
-    await expect(runEngine(signInEffect(credentials), layer)).resolves.toEqual({
+    await expect(runEngine(signInEffect(credentials, ignoreToken), layer)).resolves.toEqual({
       outcome: "challenge",
       challengeCookies: ["better-auth.two_factor=abc; Path=/"],
     });
@@ -60,7 +64,7 @@ describe("sign-in", () => {
 
   it("a token says if Two-factor setup is required, asking /me with that token", async () => {
     const { layer, asked } = fakeEngine({ "/auth/sign-in/email": { body: { token: "tok" } }, "/me": { body: ME } });
-    await expect(runEngine(signInEffect(credentials), layer)).resolves.toEqual({
+    await expect(runEngine(signInEffect(credentials, ignoreToken), layer)).resolves.toEqual({
       outcome: "session",
       token: "tok",
       setupRequired: true,
@@ -68,9 +72,19 @@ describe("sign-in", () => {
     expect(asked.find(({ path }) => path === "/me")?.token).toBe("tok");
   });
 
+  it("the token is handed over as soon as the session exists, before /me is asked", async () => {
+    const { layer, asked } = fakeEngine({ "/auth/sign-in/email": { body: { token: "tok" } }, "/me": { status: 500 } });
+    const askedWhenSaved: string[][] = [];
+    const save = (token: string) => {
+      askedWhenSaved.push([token, ...asked.map(({ path }) => path)]);
+    };
+    await failure(signInEffect(credentials, save), layer);
+    expect(askedWhenSaved).toEqual([["tok", "/auth/sign-in/email"]]);
+  });
+
   it("an answer of the wrong shape is a broken contract, not a bug", async () => {
     const { layer } = fakeEngine({ "/auth/sign-in/email": { body: { nothing: 1 } } });
-    expect(await failure(signInEffect(credentials), layer)).toMatchObject({ kind: "ContractBroken" });
+    expect(await failure(signInEffect(credentials, ignoreToken), layer)).toMatchObject({ kind: "ContractBroken" });
   });
 });
 
@@ -173,9 +187,13 @@ describe("turning Two-factor on and off", () => {
     { code: "INVALID_PASSWORD", message: AUTH_COPY.twoFactor.wrongPassword },
     { code: "INVALID_CODE", message: AUTH_COPY.twoFactor.wrong },
     { code: "SOMETHING_ELSE", message: "engine said no" },
-  ])("a $code refusal shows: $message", async ({ code, message }) => {
+  ])("a $code refusal shows: $message and keeps its code and status", async ({ code, message }) => {
     const { layer } = fakeEngine({ "/auth/two-factor/enable": { status: 400, code } });
-    expect(await failure(startTwoFactorEffect("tok", { password: "pw" }), layer)).toMatchObject({ message });
+    expect(await failure(startTwoFactorEffect("tok", { password: "pw" }), layer)).toMatchObject({
+      message,
+      code,
+      status: 400,
+    });
   });
 
   it("an Account that requires Two-factor says so instead of failing", async () => {

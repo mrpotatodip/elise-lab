@@ -18,10 +18,6 @@ export const answering = (answer: Answer): Response => {
   });
 };
 
-// -----
-// An engine that answers each path from a table, and records what it was asked.
-// A status of 400 or more fails the way the real client does: EngineRefused.
-// -----
 export const fakeEngine = (routes: Record<string, Answer>) => {
   const asked: { path: string; init: RequestInit; token: string | undefined }[] = [];
   const layer = Layer.succeed(Engine, {

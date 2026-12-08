@@ -5,7 +5,9 @@ import { runLegacy } from "#/lib/engine-client";
 import {
   engineJsonEffect,
   NotSignedIn,
+  type Engine,
   type EngineAuth,
+  type EngineCallFailure,
   type EngineFailureTag,
   type EngineRefused,
 } from "#/lib/engine-effect";
@@ -37,7 +39,9 @@ export type ServerSession = { token: string; accountId: string; user: SessionUse
 // Asks the engine who a token belongs to. The first account is the one
 // scans run under. A rejected token surfaces as `EngineRefused` 401.
 // -----
-export const sessionFor = (token: string | undefined) =>
+export const sessionFor = (
+  token: string | undefined,
+): Effect.Effect<ServerSession, EngineCallFailure | NotSignedIn, Engine> =>
   Effect.gen(function* () {
     if (!token) return yield* new NotSignedIn();
     const me = yield* engineJsonEffect(MeSchema, "/me", {}, { token });
@@ -75,24 +79,28 @@ const dropRejectedToken = () => {
 const isRejectedToken = (failure: EngineFailureTag): failure is EngineRefused =>
   failure._tag === "EngineRefused" && failure.status === 401;
 
-export const requireSessionEffect = Effect.suspend(() => sessionFor(readSessionToken())).pipe(
+export const requireSessionEffect: Effect.Effect<ServerSession, EngineFailureTag, Engine> = Effect.suspend(() =>
+  sessionFor(readSessionToken()),
+).pipe(
   Effect.catchIf(isRejectedToken, () =>
     Effect.sync(dropRejectedToken).pipe(Effect.zipRight(Effect.fail(new NotSignedIn()))),
   ),
 );
 
-export const findSessionEffect = requireSessionEffect.pipe(Effect.catchTag("NotSignedIn", () => Effect.succeed(null)));
+export const findSessionEffect: Effect.Effect<ServerSession | null, EngineCallFailure, Engine> =
+  requireSessionEffect.pipe(Effect.catchTag("NotSignedIn", () => Effect.succeed(null)));
 
 // -----
 // The token and account every engine call sends. Take the account from
 // the session, never from input.
 // -----
-export const engineAuthEffect = requireSessionEffect.pipe(
+export const engineAuthEffect: Effect.Effect<EngineAuth, EngineFailureTag, Engine> = requireSessionEffect.pipe(
   Effect.map(({ token, accountId }): EngineAuth => ({ token, accountId })),
 );
 
-export const withSession = <A, E, R>(use: (session: ServerSession) => Effect.Effect<A, E, R>) =>
-  Effect.flatMap(requireSessionEffect, use);
+export const withSession = <A, E, R>(
+  use: (session: ServerSession) => Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | EngineFailureTag, R | Engine> => Effect.flatMap(requireSessionEffect, use);
 
 export const findSession = () => runLegacy(findSessionEffect);
 
