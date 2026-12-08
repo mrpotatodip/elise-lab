@@ -1,6 +1,8 @@
 import type { Effect } from "effect";
 import type { BillingIntervalValue } from "@repo/contracts/elise";
-import type { StripeFailure } from "#/modules/stripe/lib";
+import type { StripeBadResponse, StripeRefused, StripeTimeout, StripeUnreachable } from "#/modules/stripe/lib";
+
+export type StripeFailure = StripeTimeout | StripeUnreachable | StripeRefused | StripeBadResponse;
 
 export type StripeSubscription = {
   id: string;

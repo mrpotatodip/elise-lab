@@ -221,9 +221,9 @@ Never call `Effect.run*` anywhere else. `runEffect` maps typed failures to `AppE
 | `require-return-yield-error` | Effect 3.4 |
 | `require-tagged-error-name` | Effect 3.1 |
 
-The three layer rules (6.1, 6.2, 6.4) are on for `handlers/` and `queries/`, and for each other folder or file in `apps/elise-engine-api/oxlint.config.ts` that the PR converting it lists (the Stripe client, `modules/stripe/lib`, is the first).
+The three layer rules (6.1, 6.2, 6.4) are on for `handlers/` and `queries/`, and for the files listed in `apps/elise-engine-api/oxlint.config.ts` (the Stripe client, `modules/stripe/lib`, is the first).
 
-**6.6 `[House]` An outside-service client returns effects with named failures.** Each method of a client for a service we call (Stripe, for example) returns `Effect.Effect<A, E>`. `E` names what went wrong: a timeout, no connection, a refusal with its status, an answer we cannot use. Each failure keeps its `cause` (3.8). The caller maps them to `ExternalError` before the effect reaches a route (3.3), and does not wrap the method in `Effect.tryPromise`.
+**6.6 `[House]` An outside-service client returns effects with named failures.** Each method of a client for a service we call (Stripe, for example) returns `Effect.Effect<A, E>`. `E` names what went wrong: a timeout, no connection, a refusal with its status, an answer we cannot use. Each failure keeps its `cause` where there is one (3.8); a refusal carries the status, not the response body. The caller maps them to `ExternalError` before the effect reaches a route (3.3), and does not wrap the method in `Effect.tryPromise`.
 
 **6.7 `[House]` Entry points stay `async`; the work inside can be an effect.** Routes, Cloudflare entry points and better-auth callbacks keep their `async` signature and run one effect through `runEffect` (6.3). Do not ban `async` at an outer edge.
 

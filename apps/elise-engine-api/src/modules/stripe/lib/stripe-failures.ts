@@ -36,5 +36,3 @@ export class StripeBadResponse extends Data.TaggedError("StripeBadResponse")<{
     return `${this.call} sent an answer we cannot use`;
   }
 }
-
-export type StripeFailure = StripeTimeout | StripeUnreachable | StripeRefused | StripeBadResponse;

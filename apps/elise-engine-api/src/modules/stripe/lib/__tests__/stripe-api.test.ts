@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stripeGateway, type StripeFailure } from "#/modules/stripe/lib";
-import type { StripeGateway } from "#/modules/stripe/types";
+import { stripeGateway } from "#/modules/stripe/lib";
+import type { StripeFailure, StripeGateway } from "#/modules/stripe/types";
 
 type Sent = { url: string; method: string; headers: Record<string, string>; body: string | undefined };
 
@@ -34,7 +34,7 @@ const failureOf = (call: (stripe: StripeGateway) => Effect.Effect<unknown, Strip
 const portal = (stripe: StripeGateway) =>
   stripe.createPortalSession({ customerId: "cus_1", returnUrl: "https://app.test/plan" });
 
-const subscription = { id: "sub_1", items: { data: [{ id: "si_1", price: { id: "price_old" } }] } };
+const CLOCK = new Date("2030-01-01T00:00:00.000Z");
 const subscriptionBody = {
   id: "sub_1",
   customer: "cus_1",
@@ -45,6 +45,7 @@ const subscriptionBody = {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -173,9 +174,7 @@ describe("Stripe requests", () => {
   });
 
   it("changeSubscriptionPrice reads the subscription, then posts its item and the new price", async () => {
-    const sent = fakeNetwork(({ method }) =>
-      Response.json(method === "GET" ? { ...subscriptionBody, ...subscription } : { id: "sub_1" }),
-    );
+    const sent = fakeNetwork(({ method }) => Response.json(method === "GET" ? subscriptionBody : { id: "sub_1" }));
 
     await Effect.runPromise(gateway().changeSubscriptionPrice({ subscriptionId: "sub_1", priceId: "price_new" }));
 
@@ -185,7 +184,29 @@ describe("Stripe requests", () => {
     ]);
   });
 
-  it("createCheckoutSession sends a subscription checkout for the Account", async () => {
+  it.each([
+    {
+      name: "a subscription",
+      lifetimePlanId: undefined,
+      expected: {
+        mode: "subscription",
+        "subscription_data[metadata][accountId]": "acc_1",
+      },
+    },
+    {
+      name: "a lifetime payment, expiring one hour from now",
+      lifetimePlanId: "plan_1",
+      expected: {
+        mode: "payment",
+        "payment_intent_data[metadata][accountId]": "acc_1",
+        "payment_intent_data[metadata][lifetimePlanId]": "plan_1",
+        "invoice_creation[enabled]": "true",
+        expires_at: String(Math.floor(CLOCK.getTime() / 1000) + 3600),
+      },
+    },
+  ])("createCheckoutSession sends $name for the Account", async ({ lifetimePlanId, expected }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(CLOCK);
     const sent = fakeNetwork(() => Response.json({ url: "https://checkout.test" }));
 
     await Effect.runPromise(
@@ -193,6 +214,7 @@ describe("Stripe requests", () => {
         customerId: "cus_1",
         accountId: "acc_1",
         priceId: "price_1",
+        lifetimePlanId,
         successUrl: "https://app.test/ok",
         cancelUrl: "https://app.test/no",
       }),
@@ -204,12 +226,40 @@ describe("Stripe requests", () => {
       "application/x-www-form-urlencoded",
       undefined,
     ]);
-    expect([
-      body.get("mode"),
-      body.get("customer"),
-      body.get("line_items[0][price]"),
-      body.get("client_reference_id"),
-    ]).toEqual(["subscription", "cus_1", "price_1", "acc_1"]);
+    expect(Object.fromEntries(body)).toEqual({
+      ...expected,
+      customer: "cus_1",
+      client_reference_id: "acc_1",
+      "line_items[0][price]": "price_1",
+      "line_items[0][quantity]": "1",
+      "payment_method_types[0]": "card",
+      allow_promotion_codes: "false",
+      "tax_id_collection[enabled]": "true",
+      "customer_update[name]": "auto",
+      "customer_update[address]": "auto",
+      success_url: "https://app.test/ok",
+      cancel_url: "https://app.test/no",
+      "branding_settings[display_name]": "EliseLAB",
+    });
+  });
+
+  it("builds a lifetime checkout's expiry when the effect runs, not when it is made", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(CLOCK);
+    const sent = fakeNetwork(() => Response.json({ url: "https://checkout.test" }));
+    const checkout = gateway().createCheckoutSession({
+      customerId: "cus_1",
+      accountId: "acc_1",
+      priceId: "price_1",
+      lifetimePlanId: "plan_1",
+      successUrl: "https://app.test/ok",
+      cancelUrl: "https://app.test/no",
+    });
+
+    vi.setSystemTime(new Date(CLOCK.getTime() + 60_000));
+    await Effect.runPromise(checkout);
+
+    expect(new URLSearchParams(sent[0].body).get("expires_at")).toBe(String(CLOCK.getTime() / 1000 + 60 + 3600));
   });
 
   it("retrievePayment reads the payment, then its disputes", async () => {

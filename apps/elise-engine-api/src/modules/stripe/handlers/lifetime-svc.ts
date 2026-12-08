@@ -52,8 +52,8 @@ export const syncLifetimePaymentSvc = (
   now: Date,
 ): Effect.Effect<{ handled: boolean }, DbError | ExternalError> =>
   Effect.gen(function* () {
-    const readPayment = stripe.retrievePayment(paymentIntentId).pipe(Effect.mapError(toExternalError));
-    const payment = yield* readPayment;
+    const paymentRead = stripe.retrievePayment(paymentIntentId).pipe(Effect.mapError(toExternalError));
+    const payment = yield* paymentRead;
     const { lifetimePlanId, customerId } = payment;
     if (!lifetimePlanId || payment.status !== "succeeded") return { handled: false };
 
@@ -71,7 +71,7 @@ export const syncLifetimePaymentSvc = (
     const { payments, firstRecord } = yield* recordLifetimePaymentEffect(
       db,
       { paymentIntentId, tenantId: accountId, planId: lifetimePlanId, stripeCustomerId: customerId },
-      Effect.map(readPayment, revokedOf),
+      Effect.map(paymentRead, revokedOf),
       now,
     );
     if (firstRecord) {

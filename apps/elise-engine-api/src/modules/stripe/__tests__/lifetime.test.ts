@@ -13,6 +13,7 @@ const MONTHLY = "price_business_test";
 const LIFETIME = "price_business_lifetime_test";
 const USER = "lifetime-admin";
 const env = { DASHBOARD_URL: "https://dashboard.example.test" };
+const FAILED_BODY = { data: null, error: { message: "Internal server error", code: "EXTERNAL_SERVICE_ERROR" } };
 
 let test: TestDb;
 let accountId: string;
@@ -267,17 +268,18 @@ describe("a paid Lifetime", () => {
     expect((await rowOf()).status).toBe("canceled");
   });
 
-  it("records nothing, and answers an error, when Stripe fails during the transaction", async () => {
+  it("records nothing, and answers 502, when Stripe fails during the transaction", async () => {
     pay("pi_1");
     stripe.holdNextPaymentRead(async () => {
-      stripe.payments.delete("pi_1");
+      stripe.failOn("retrievePayment");
     });
     const response = await completed("pi_1");
-    expect([response.ok, await rowOf(), await test.raw.select().from(tenantLifetimePurchases)]).toEqual([
-      false,
-      undefined,
-      [],
-    ]);
+    expect([
+      response.status,
+      await response.json(),
+      await rowOf(),
+      await test.raw.select().from(tenantLifetimePurchases),
+    ]).toEqual([502, FAILED_BODY, undefined, []]);
   });
 
   it.each([
@@ -301,6 +303,46 @@ describe("a paid Lifetime", () => {
     pay("pi_2", { refunded: true });
     await deliver("charge.refunded", { id: "ch_2", payment_intent: "pi_2" });
     expect((await rowOf()).status).toBe("active");
+  });
+});
+
+describe("when Stripe cannot be reached", () => {
+  it.each([
+    {
+      name: "a webhook for a Subscription",
+      run: async () => {
+        subscription("sub_1", "active");
+        stripe.failOn("retrieveSubscription");
+        return subscriptionChanged("sub_1");
+      },
+    },
+    {
+      name: "a webhook for a payment",
+      run: async () => {
+        pay("pi_1");
+        stripe.failOn("retrievePayment");
+        return completed("pi_1");
+      },
+    },
+    {
+      name: "a checkout",
+      run: async () => {
+        stripe.failOn("findCustomer");
+        return checkout("month");
+      },
+    },
+    {
+      name: "a Plan change",
+      run: async () => {
+        subscription("sub_1", "active");
+        await subscriptionChanged("sub_1");
+        stripe.failOn("changeSubscriptionPrice");
+        return callAs(app, accountId, "/usage/plan/change", { method: "POST", body: { planKey: "solo" }, env });
+      },
+    },
+  ])("$name answers 502 with the error envelope, so Stripe sends the event again", async ({ run }) => {
+    const response = await run();
+    expect([response.status, await response.json()]).toEqual([502, FAILED_BODY]);
   });
 });
 
