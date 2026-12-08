@@ -46,8 +46,6 @@ jobs:
       - run: pnpm test:scripts
       - run: node scripts/check-changed.mjs $SELECTION --projects '[]'
 
-  # One machine per picked project, so the engine's vitest and the Runner's
-  # cargo build no longer share four cores.
   ubuntu:
     needs: pick
     if: needs.pick.outputs.projects != '[]'

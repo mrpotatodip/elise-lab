@@ -8,8 +8,6 @@ import * as schema from "./schema";
 // tests of queries. Each call is a fresh database. The
 // migrations seed the master roles and party types. The
 // caller names the folder, so this file needs no Node types.
-// The first call in a test file runs the migrations and keeps
-// a copy of the data folder; later calls start from the copy.
 // -----
 const migrated = new Map<string, Promise<File | Blob>>();
 
@@ -18,10 +16,12 @@ const migrateOnce = (migrationsFolder: string) => {
   if (known) return known;
   const made = (async () => {
     const client = new PGlite();
-    await migrate(drizzle(client, { schema }), { migrationsFolder });
-    const copy = await client.dumpDataDir("none");
-    await client.close();
-    return copy;
+    try {
+      await migrate(drizzle(client, { schema }), { migrationsFolder });
+      return await client.dumpDataDir("none");
+    } finally {
+      await client.close();
+    }
   })();
   migrated.set(migrationsFolder, made);
   made.catch(() => migrated.delete(migrationsFolder));

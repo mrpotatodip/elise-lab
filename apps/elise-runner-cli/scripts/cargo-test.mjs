@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Runs the core and cli tests. With cargo-nextest installed every test
-// binary runs at once (about twice as fast); without it, plain cargo test.
 import { spawnSync } from "node:child_process";
 
 const crates = ["-p", "elise-runner-core", "-p", "elise-runner-cli"];
