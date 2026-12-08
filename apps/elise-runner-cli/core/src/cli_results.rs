@@ -1,9 +1,10 @@
 use crate::engine_client::{Denied, EngineClient};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 const PAGE: usize = 100;
 const MAX_PAGES: usize = 50;
+pub const MAX_LISTED: usize = PAGE * MAX_PAGES;
 pub const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -71,6 +72,16 @@ pub struct Triage {
     pub note: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum LatestScan {
+    Seen,
+    CheckedNotFound,
+    NotRechecked,
+    #[serde(other)]
+    Unknown,
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FindingRow {
@@ -90,7 +101,7 @@ pub struct FindingRow {
     pub needs: Option<String>,
     pub triage: Option<Triage>,
     pub open: Option<bool>,
-    pub latest_scan: Option<String>,
+    pub latest_scan: Option<LatestScan>,
 }
 
 #[derive(Deserialize)]
@@ -105,6 +116,7 @@ struct FindingPage {
 pub struct BranchFindings {
     pub findings: Vec<FindingRow>,
     pub scanned: Option<bool>,
+    pub cut: bool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -158,12 +170,12 @@ async fn recorded(client: &EngineClient<'_>, query: &[(&str, String)]) -> Result
         let page: FindingPage = client.get("/findings", &page_query).await?;
         found.extend(page.findings);
         scanned = scanned.or(page.scanned);
-        match page.next_cursor {
-            Some(next) => cursor = Some(next),
-            None => break,
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
         }
     }
-    Ok(BranchFindings { findings: found, scanned })
+    Ok(BranchFindings { findings: found, scanned, cut: cursor.is_some() })
 }
 
 pub async fn findings_of_branches(client: &EngineClient<'_>, filter: &Filter) -> Result<Vec<FindingRow>, Denied> {

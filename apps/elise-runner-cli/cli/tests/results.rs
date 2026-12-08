@@ -415,6 +415,37 @@ fn findings_open_keeps_what_elise_counts_as_open_and_says_what_the_latest_scan_d
 }
 
 #[test]
+fn a_latest_scan_answer_this_version_does_not_know_does_not_read_as_seen() {
+    let (engine, runner) = branch_list();
+    let mut finding = finding_json(SCAN, "acme/widgets", Some("low"), "confirmed", "Newer answer");
+    finding["open"] = json!(true);
+    finding["latestScan"] = json!("file_removed");
+    engine.add_finding(finding);
+
+    let output = runner.run(&["findings"], "");
+
+    let line = output.stdout.lines().find(|line| line.contains("Newer answer")).unwrap_or_default();
+    assert!(line.contains("unknown"), "{}{}", output.stdout, output.stderr);
+}
+
+#[test]
+fn a_cut_list_gives_no_open_count() {
+    let (engine, runner) = branch_list();
+    for number in 0..5000 {
+        let mut finding = finding_json(SCAN, "acme/widgets", Some("low"), "confirmed", &format!("More {number}"));
+        finding["open"] = json!(true);
+        engine.add_finding(finding);
+    }
+
+    let open = runner.run(&["findings", "--open", "--json"], "");
+    let all = runner.run(&["findings"], "");
+
+    assert_eq!((open.code, json_of(&open)["error"]["code"].clone()), (1, json!("list_cut")));
+    let last = all.stdout.lines().last().unwrap_or_default();
+    assert!(last.contains("list is cut") && !last.contains(" open"), "{last}");
+}
+
+#[test]
 fn findings_open_is_refused_with_a_scan_and_when_elise_does_not_say_what_is_open() {
     let (_engine, runner) = seeded();
 

@@ -6,7 +6,7 @@ use crate::results_args::Request;
 use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_repos;
-use elise_runner_core::cli_results::{self, Filter, FindingRow, ScanDetail, SeverityCounts, Summary};
+use elise_runner_core::cli_results::{self, Filter, FindingRow, LatestScan, ScanDetail, SeverityCounts, Summary};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan_start::{self, Partial};
 use serde_json::{json, Value};
@@ -68,10 +68,11 @@ fn finding_json(finding: &FindingRow) -> Value {
 }
 
 fn not_seen(finding: &FindingRow) -> Option<&'static str> {
-    match finding.latest_scan.as_deref() {
-        Some("checked_not_found") => Some("checked, not found"),
-        Some("not_rechecked") => Some("not re-checked"),
-        _ => None,
+    match finding.latest_scan {
+        Some(LatestScan::CheckedNotFound) => Some("checked, not found"),
+        Some(LatestScan::NotRechecked) => Some("not re-checked"),
+        Some(LatestScan::Unknown) => Some("unknown, update elise"),
+        Some(LatestScan::Seen) | None => None,
     }
 }
 
@@ -359,6 +360,7 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
     };
     let scan_id;
     let mut scanned = None;
+    let mut cut = false;
     let mut found = match scan {
         Some(text) => {
             let detail = match detail_of(&client, text, target.as_ref().map(|target| &target.repo), json).await {
@@ -377,6 +379,7 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
             match cli_results::branch_findings(&client, &filter).await {
                 Ok(listed) => {
                     scanned = listed.scanned;
+                    cut = listed.cut;
                     listed.findings
                 }
                 Err(why) => return access::denied(json, why),
@@ -384,6 +387,13 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
         }
     };
     if open {
+        if cut {
+            let message = format!(
+                "There are more than {} Findings, so the list is cut and `--open` is refused. Narrow it with `--repo` or `--severity`.",
+                cli_results::MAX_LISTED
+            );
+            return fail(json, Exit::Error, "list_cut", &message, "elise findings --open --repo <repo>");
+        }
         if found.iter().any(|finding| finding.open.is_none()) {
             let message = "This Elise does not say which Findings are open, so `--open` is refused. `elise findings` lists them all.";
             return fail(json, Exit::Error, "open_unknown", message, "elise findings");
@@ -393,7 +403,7 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
     cli_results::sort_worst_first(&mut found);
     if json {
         let listed: Vec<Value> = found.iter().map(finding_json).collect();
-        return json::emit(Exit::Ok, json!({ "scanId": scan_id, "scanned": scanned, "findings": listed }), None);
+        return json::emit(Exit::Ok, json!({ "scanId": scan_id, "scanned": scanned, "cut": cut, "findings": listed }), None);
     }
     if found.is_empty() {
         if scanned == Some(false) {
@@ -409,7 +419,9 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
         return Exit::Ok;
     }
     print_findings(&found, scan_id.is_none());
-    if found.iter().all(|finding| finding.open.is_some()) {
+    if cut {
+        println!("The list is cut at {} Findings. Narrow it with `--repo` or `--severity`.", cli_results::MAX_LISTED);
+    } else if found.iter().all(|finding| finding.open.is_some()) {
         let counted: Vec<&FindingRow> = found.iter().filter(|finding| finding.open == Some(true)).collect();
         let unseen = counted.iter().filter(|finding| not_seen(finding).is_some()).count();
         println!("{} open, {unseen} of them not seen by the latest Scan.", counted.len());

@@ -586,7 +586,7 @@ pub async fn unpair(store: &Store, json: bool) -> Exit {
     if let Some(held) = store.cli_access().filter(|_| access_stored) {
         if !cli_access::revoke(&held).await {
             let message = format!(
-                "Could not revoke the CLI access in Elise. It is kept in {}, so you can run `elise unpair` again.",
+                "Could not revoke the CLI access in Elise. It is kept in {}, so you can run `elise unpair` again, or revoke it in the Runners list in Elise.",
                 store.access.describe()
             );
             return fail(json, Exit::Offline, "offline", &message, "elise unpair");

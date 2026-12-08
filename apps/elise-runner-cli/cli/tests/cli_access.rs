@@ -157,6 +157,7 @@ fn unpair_keeps_the_access_it_could_not_revoke_so_it_can_run_again() {
     let failed = runner.run(&["unpair"], "");
 
     assert_eq!(failed.code, 5, "{}{}", failed.stdout, failed.stderr);
+    assert!(failed.stderr.contains("Runners list"), "{}", failed.stderr);
     assert_eq!(names_in_home(&runner), ["cli-access"]);
 
     engine.fail_access_revokes(false);

@@ -1,6 +1,12 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
-import { type ListedFinding, type Repo, type RepoBranch, type RepoFinding, type ScanDiff } from "@repo/contracts/elise";
+import {
+  type FindingListItem,
+  type Repo,
+  type RepoBranch,
+  type RepoFinding,
+  type ScanDiff,
+} from "@repo/contracts/elise";
 import {
   partyPersons,
   scanFindings,
@@ -225,7 +231,7 @@ export const branchFindingFactsEffect = (
   db: AppDbType,
   tenantId: string,
   branchIds: readonly string[],
-): Effect.Effect<Map<string, Pick<ListedFinding, "open" | "latestScan">>, DbError> =>
+): Effect.Effect<Map<string, Pick<FindingListItem, "open" | "latestScan">>, DbError> =>
   repoOpenCountRowsEffect(db, tenantId, { branchIds }).pipe(
     Effect.map(
       (byBranch) =>
@@ -263,11 +269,6 @@ export const defaultBranchIdsEffect = (db: AppDbType, tenantId: string): Effect.
     },
     catch: toDbError,
   });
-
-export const branchFindingRowIds = (db: AppDbType, tenantId: string, branchIds: readonly string[]) => {
-  const latest = latestPerProblem(db, tenantId, { branchIds });
-  return db.select({ id: latest.rowId }).from(latest);
-};
 
 export const branchHasScanEffect = (
   db: AppDbType,

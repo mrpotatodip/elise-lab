@@ -43,6 +43,7 @@ export const revokeOwnCliAccessDoc = describeRoute({
       "The Elise CLI calls this to drop the CLI access it holds, on a new login and on `elise unpair`. It works at every scope and whatever the person's Role is now, because it only removes access. No other CLI access can be named.",
     steps: [
       "The Worker checks the `elc_` bearer token. A session or a revoked token gets 401.",
+      "An `x-account-id` header that names another account than the token's gets 403. The header is not needed.",
       "The Worker revokes that CLI access and writes one Audit trail entry.",
     ],
     example: [
@@ -52,7 +53,7 @@ export const revokeOwnCliAccessDoc = describeRoute({
   }),
   responses: {
     200: jsonResponse("The CLI access is revoked.", envelope(CliAccessRevokedSchema)),
-    ...errorResponses(401, 404),
+    ...errorResponses(401, 403, 404),
   },
 });
 
