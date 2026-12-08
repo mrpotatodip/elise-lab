@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { GitBranch, LoaderCircle, Lock } from "lucide-react";
 import { cn } from "#/lib/utils";
 import { useRouteNames, type SidebarBranch } from "../hooks";
@@ -148,14 +149,13 @@ function RepoBranches({
       ))}
       {(hidden > 0 || expanded) && branches.length > VISIBLE_BRANCHES && (
         <li className="min-w-0 pl-5">
-          <button
-            type="button"
+          <AgentButton
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
             className={cn(BRANCH_LINK, "w-full")}
           >
             {expanded ? "Show fewer" : `Show ${hidden} more`}
-          </button>
+          </AgentButton>
         </li>
       )}
     </ul>

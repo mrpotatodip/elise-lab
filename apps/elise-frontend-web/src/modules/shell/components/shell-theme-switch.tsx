@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { Check, Leaf, Moon, MoonStar, Palette, Sun, type LucideIcon } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import {
@@ -123,9 +124,8 @@ export function ShellThemeSwitch({ collapsed = false, tooltipSide = "right" }: S
               const copy = THEME_COPY[value];
               const selected = value === theme;
               return (
-                <button
+                <AgentButton
                   key={value}
-                  type="button"
                   aria-pressed={selected}
                   onClick={() => {
                     setTheme(value);
@@ -162,7 +162,7 @@ export function ShellThemeSwitch({ collapsed = false, tooltipSide = "right" }: S
                     </span>
                     {selected && <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} />}
                   </span>
-                </button>
+                </AgentButton>
               );
             })}
           </fieldset>

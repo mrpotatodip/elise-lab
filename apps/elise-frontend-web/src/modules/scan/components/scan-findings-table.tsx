@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { Badge } from "#/components/ui/badge";
 import { DataTable } from "#/components/ui/data-table";
@@ -52,14 +53,13 @@ const columns = column.columns([
       const { finding, open } = row.original;
       if (!finding.detail) return <span className="font-medium">{finding.title}</span>;
       return (
-        <button
-          type="button"
+        <AgentButton
           aria-haspopup="dialog"
           onClick={open}
           className="min-h-6 rounded-sm text-left font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {finding.title}
-        </button>
+        </AgentButton>
       );
     },
   }),

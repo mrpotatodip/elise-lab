@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient, useSuspenseQueries } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { Layers, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { GROUP_NAME_MAX } from "@repo/contracts/elise";
@@ -200,14 +201,13 @@ function GroupNameCell({ group }: { group: Group }) {
   return (
     <span className="flex items-center gap-2">
       <span className="font-medium">{group.name}</span>
-      <button
-        type="button"
+      <AgentButton
         aria-label={`Rename the group ${group.name}`}
         onClick={() => setRenaming(true)}
         className="grid size-6 place-items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Pencil aria-hidden="true" className="size-3.5" />
-      </button>
+      </AgentButton>
     </span>
   );
 }
@@ -232,15 +232,14 @@ function GroupPeopleCell({ group, members }: { group: Group; members: readonly T
       {inGroup.map((m) => (
         <Badge key={m.partyId} variant="secondary" className="gap-1">
           {m.name}
-          <button
-            type="button"
+          <AgentButton
             aria-label={`Remove ${m.name} from ${group.name}`}
             disabled={remove.isPending}
             onClick={() => remove.mutate(m.partyId)}
             className="-mr-1.5 grid size-6 place-items-center rounded-full transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             <X className="size-3" />
-          </button>
+          </AgentButton>
         </Badge>
       ))}
       {inGroup.length === 0 && <span className="text-muted-foreground">No one yet.</span>}
