@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { disableTwoFactor, regenerateBackupCodes } from "../api";
-import { AUTH_COPY } from "../constants";
+import { isRefusedWithCode } from "#/lib/engine-failure";
+import { WRONG_PASSWORD_CODE } from "../constants";
 import { authKeys } from "../hooks";
 import { canTurnOff } from "../utils";
 import { BackupCodes, TwoFactorSetup } from "./two-factor-setup";
@@ -78,7 +79,8 @@ function RegenerateForm({ onCodes }: { onCodes: (codes: string[]) => void }) {
 function DisableForm({ onDone, onRequired }: { onDone: () => void; onRequired: () => void }) {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Error | null>(null);
+  const message = failed?.message ?? null;
   const disable = useMutation({
     mutationFn: () => disableTwoFactor({ data: { password, code } }),
     onSuccess: ({ accountRequires }) => {
@@ -90,15 +92,15 @@ function DisableForm({ onDone, onRequired }: { onDone: () => void; onRequired: (
       toast.success("Two-factor sign-in is off.");
       onDone();
     },
-    onError: (error: Error) => setMessage(error.message),
+    onError: setFailed,
   });
-  const wrongPassword = message === AUTH_COPY.twoFactor.wrongPassword;
+  const wrongPassword = failed !== null && isRefusedWithCode(failed, WRONG_PASSWORD_CODE);
   return (
     <form
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        setMessage(null);
+        setFailed(null);
         if (password !== "" && code.trim() !== "") disable.mutate();
       }}
       className="grid max-w-sm gap-4"

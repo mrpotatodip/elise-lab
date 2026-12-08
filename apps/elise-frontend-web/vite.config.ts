@@ -6,6 +6,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { redact } from "@tanstack/redact/vite";
+import { noEffectInBrowser } from "./tools/vite/no-effect-in-browser";
 
 // Redact swaps React's runtime for a smaller one (spec #447). Production build only: dev keeps real React.
 const config = defineConfig(({ command }) => ({
@@ -15,6 +16,7 @@ const config = defineConfig(({ command }) => ({
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart(),
     viteReact(),
+    noEffectInBrowser(),
     command === "build" ? redact() : null,
   ],
 }));
