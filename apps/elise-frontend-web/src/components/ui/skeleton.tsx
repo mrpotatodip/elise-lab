@@ -39,9 +39,9 @@ function SkeletonCard({
   );
 }
 
-function SkeletonStatStrip() {
+function SkeletonStatStrip({ className }: { className?: string }) {
   return (
-    <Card className="grid h-47 divide-x md:grid-cols-4">
+    <Card className={cn("grid h-47 divide-x md:grid-cols-4", className)}>
       {range(4).map((cell) => (
         <div key={cell} className="grid content-start gap-4 p-7">
           <SkeletonBar className="h-4 w-24" />
