@@ -7,6 +7,7 @@ import { repoQuery, reposQuery } from "#/lib/repo-reads";
 import { ShellFilterBar } from "#/modules/shell";
 import { FILE_FILTER_LABELS, FILE_LABELS, FILE_TIME_HINT } from "../constants";
 import { FILE_LISTED_NAMES, type FileCount, type FilesSearch } from "../schemas";
+import { hasFilters } from "../utils";
 import { FileClearButton } from "./file-clear-button";
 import { FileSearchField } from "./file-search-field";
 import { FileSelect } from "./file-select";
@@ -144,7 +145,7 @@ export function FileFilters({ filters, counts, showClear, onChange }: FileFilter
         </div>
 
         <form
-          key={filters.q ?? ""}
+          key={hasFilters(filters) ? (filters.q ?? "") : "none"}
           className="w-full sm:w-80"
           onSubmit={(event) => {
             event.preventDefault();
