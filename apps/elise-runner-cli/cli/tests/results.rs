@@ -369,6 +369,65 @@ fn findings_without_a_scan_to_read_says_so_and_not_that_none_were_found() {
     assert_eq!(shown["scanned"], false);
 }
 
+fn branch_list() -> (Engine, Runner) {
+    let engine = Engine::start();
+    for (title, severity, open, latest, decision) in [
+        ("Seen again", "high", true, "seen", None),
+        ("Gone on a second look", "medium", true, "checked_not_found", None),
+        ("Not looked at", "low", true, "not_rechecked", None),
+        ("Decided", "low", false, "not_rechecked", Some("false_positive")),
+    ] {
+        let mut finding = finding_json(SCAN, "acme/widgets", Some(severity), "confirmed", title);
+        finding["open"] = json!(open);
+        finding["latestScan"] = json!(latest);
+        finding["triage"] = json!(decision.map(|status| json!({ "status": status, "note": null })));
+        engine.add_finding(finding);
+    }
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+    (engine, runner)
+}
+
+#[test]
+fn findings_open_keeps_what_elise_counts_as_open_and_says_what_the_latest_scan_did_not_see() {
+    let (_engine, runner) = branch_list();
+
+    let open = runner.run(&["findings", "--open"], "");
+    let all = runner.run(&["findings"], "");
+    let shown = json_of(&runner.run(&["findings", "--open", "--json"], ""));
+
+    assert_eq!(titles(&shown, "findings"), ["Seen again", "Gone on a second look", "Not looked at"]);
+    let facts: Vec<(&Value, &Value)> =
+        shown["findings"].as_array().unwrap().iter().map(|finding| (&finding["open"], &finding["latestScan"])).collect();
+    assert_eq!(
+        facts,
+        [(&json!(true), &json!("seen")), (&json!(true), &json!("checked_not_found")), (&json!(true), &json!("not_rechecked"))]
+    );
+    let line_of = |title: &str| open.stdout.lines().find(|line| line.contains(title)).unwrap_or_default().to_string();
+    assert!(!line_of("Seen again").contains("not "), "{}", open.stdout);
+    assert!(line_of("Gone on a second look").contains("checked, not found"), "{}", open.stdout);
+    assert!(line_of("Not looked at").contains("not re-checked"), "{}", open.stdout);
+    assert!(!open.stdout.contains("Decided"), "{}", open.stdout);
+    assert!(all.stdout.contains("Decided"), "{}", all.stdout);
+    for output in [&open, &all] {
+        assert_eq!(output.stdout.lines().last(), Some("3 open, 2 of them not seen by the latest Scan."), "{}", output.stdout);
+    }
+}
+
+#[test]
+fn findings_open_is_refused_with_a_scan_and_when_elise_does_not_say_what_is_open() {
+    let (_engine, runner) = seeded();
+
+    let of_scan = runner.run(&["findings", "--open", "--scan", SCAN], "");
+    let old_engine = runner.run(&["findings", "--open", "--json"], "");
+
+    assert_eq!(of_scan.code, 2, "{}", of_scan.stdout);
+    assert!(of_scan.stderr.contains("one Scan's Findings are not the Repo's open count"), "{}", of_scan.stderr);
+    let failed = json_of(&old_engine);
+    assert_eq!((old_engine.code, failed["error"]["code"].clone()), (1, json!("open_unknown")), "{}", old_engine.stdout);
+    assert!(failed.get("findings").is_none(), "{failed}");
+}
+
 #[test]
 fn findings_refuses_a_filter_value_it_does_not_know() {
     let (_engine, runner) = seeded();

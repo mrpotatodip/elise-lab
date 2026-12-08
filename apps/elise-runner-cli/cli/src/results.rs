@@ -19,8 +19,8 @@ const NO_FINDINGS: &str = "No findings recorded. That is not proof the code is s
 pub async fn run(store: &Store, request: Request) -> Exit {
     match request {
         Request::Report { scan, full, json } => report(store, &scan, full, json).await,
-        Request::Findings { scan, repo, severity, status, json } => {
-            findings(store, scan.as_deref(), repo.as_deref(), Filter { repo: None, severity, status }, json).await
+        Request::Findings { scan, repo, severity, status, open, json } => {
+            findings(store, scan.as_deref(), repo.as_deref(), Filter { repo: None, severity, status }, open, json).await
         }
         Request::Files { scan, json } => files(store, &scan, json).await,
         Request::FilesGet { scan, name, out, json } => files_get(store, &scan, &name, out.as_deref(), json).await,
@@ -62,7 +62,17 @@ fn finding_json(finding: &FindingRow) -> Value {
         "fix": finding.fix,
         "needs": finding.needs,
         "triage": finding.triage.as_ref().map(|triage| json!({ "status": triage.status, "note": triage.note })),
+        "open": finding.open,
+        "latestScan": finding.latest_scan,
     })
+}
+
+fn not_seen(finding: &FindingRow) -> Option<&'static str> {
+    match finding.latest_scan.as_deref() {
+        Some("checked_not_found") => Some("checked, not found"),
+        Some("not_rechecked") => Some("not re-checked"),
+        _ => None,
+    }
 }
 
 fn counts_text(counts: &SeverityCounts) -> String {
@@ -105,7 +115,7 @@ fn summary_of(findings: &[FindingRow]) -> Summary {
     Summary { total: kept.len() as u64, severity: counts, needs_validation, new: 0, carried: 0 }
 }
 
-fn finding_row(finding: &FindingRow, with_repo: bool) -> Vec<String> {
+fn finding_row(finding: &FindingRow, with_repo: bool, with_latest: bool) -> Vec<String> {
     let mut row = vec![
         finding.severity.clone().unwrap_or_else(|| "-".to_string()),
         status_text(&finding.status),
@@ -116,6 +126,9 @@ fn finding_row(finding: &FindingRow, with_repo: bool) -> Vec<String> {
         row.push(finding.repo.clone());
     }
     row.push(finding.triage.as_ref().map(|triage| status_text(&triage.status)).unwrap_or_default());
+    if with_latest {
+        row.push(not_seen(finding).unwrap_or_default().to_string());
+    }
     row.push(finding.fingerprint.as_deref().and_then(|fingerprint| fingerprint.get(..8)).unwrap_or_default().to_string());
     row
 }
@@ -126,9 +139,13 @@ fn print_findings(findings: &[FindingRow], with_repo: bool) {
         header.push("REPO");
     }
     header.push("DECISION");
+    let with_latest = findings.iter().any(|finding| not_seen(finding).is_some());
+    if with_latest {
+        header.push("LATEST SCAN");
+    }
     header.push("ID");
     let mut rows = vec![header.into_iter().map(String::from).collect::<Vec<String>>()];
-    rows.extend(findings.iter().map(|finding| finding_row(finding, with_repo)));
+    rows.extend(findings.iter().map(|finding| finding_row(finding, with_repo, with_latest)));
     print_table(&rows);
 }
 
@@ -328,7 +345,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
     Exit::Ok
 }
 
-async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter: Filter, json: bool) -> Exit {
+async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter: Filter, open: bool, json: bool) -> Exit {
     let client = match access::client(store, Scope::Read, json) {
         Ok(client) => client,
         Err(exit) => return exit,
@@ -366,6 +383,13 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
             }
         }
     };
+    if open {
+        if found.iter().any(|finding| finding.open.is_none()) {
+            let message = "This Elise does not say which Findings are open, so `--open` is refused. `elise findings` lists them all.";
+            return fail(json, Exit::Error, "open_unknown", message, "elise findings");
+        }
+        found.retain(|finding| finding.open == Some(true));
+    }
     cli_results::sort_worst_first(&mut found);
     if json {
         let listed: Vec<Value> = found.iter().map(finding_json).collect();
@@ -377,12 +401,19 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
             let none = if target.is_some() { "successful Scan" } else { "a successful Scan" };
             println!("No Scan to read: {whose} {none} of its default branch.");
             println!("`elise scans` lists the Scans, `elise findings --scan <id>` reads one, and `elise scan <repo>` starts one.");
+        } else if open {
+            println!("No open findings. That is not proof the code is safe: it only covers what the review looked at.");
         } else {
             println!("{NO_FINDINGS}");
         }
         return Exit::Ok;
     }
     print_findings(&found, scan_id.is_none());
+    if found.iter().all(|finding| finding.open.is_some()) {
+        let counted: Vec<&FindingRow> = found.iter().filter(|finding| finding.open == Some(true)).collect();
+        let unseen = counted.iter().filter(|finding| not_seen(finding).is_some()).count();
+        println!("{} open, {unseen} of them not seen by the latest Scan.", counted.len());
+    }
     Exit::Ok
 }
 

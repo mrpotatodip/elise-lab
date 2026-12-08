@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeBindings } from "#/__tests__/fake-bindings";
 import { openTestDb, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { resolveScanBranchEffect } from "#/modules/branches";
+import { listFindingsSvc } from "#/modules/findings/handlers";
 import { addBranchSvc, listRepoFindingsSvc } from "#/modules/repos/handlers";
 import { listRepoBranchesEffect, listReposEffect } from "#/modules/repos/queries";
 import type { ScanParams } from "#/schemas";
@@ -405,6 +406,41 @@ describe("what the check's answers show on the Branch", () => {
       "problem c": false,
       "problem d": false,
     });
+  });
+
+  it("marks each finding of the default branch list open or not, in step with the Repo's open count, and says how the latest Scan saw it", async () => {
+    const decided = ["fixed", "false_positive", "accepted_risk", "duplicate"] as const;
+    const titles = ["seen", "gone", "silent", ...decided];
+    await recordScan("s1", { findings: titles.map((title) => confirmed(title, title)) });
+    await recordScan("s2", { findings: [confirmed("seen", "seen")], checks: await answers(["gone", "gone"]) });
+    const byTitle = new Map((await listed()).map((finding) => [finding.title, finding.fingerprint]));
+    await test.raw.insert(scanFindingTriage).values(
+      decided.map((status) => ({
+        tenantId,
+        repoId,
+        fingerprint: byTitle.get(status) ?? "",
+        status,
+        note: status === "accepted_risk" ? "behind the VPN" : null,
+        acceptedUntil: status === "accepted_risk" ? new Date(Date.UTC(2027, 0, 1)) : null,
+        duplicateOf: status === "duplicate" ? byTitle.get("seen") : null,
+      })),
+    );
+
+    const { findings } = await run(listFindingsSvc(test.http, tenantId, { limit: 50 }, undefined));
+    const [repo] = await run(listReposEffect(test.http, tenantId));
+
+    expect(Object.fromEntries(findings.map((found) => [found.title, [found.open, found.latestScan]]))).toEqual({
+      seen: [true, "seen"],
+      gone: [true, "checked_not_found"],
+      silent: [true, "not_rechecked"],
+      fixed: [false, "not_rechecked"],
+      false_positive: [false, "not_rechecked"],
+      accepted_risk: [false, "not_rechecked"],
+      duplicate: [false, "not_rechecked"],
+    });
+    expect(repo.open.total).toBe(3);
+    const oneScan = await run(listFindingsSvc(test.http, tenantId, { limit: 50, scanId: ownId("s1") }, undefined));
+    expect(oneScan.findings.filter((found) => "open" in found || "latestScan" in found)).toEqual([]);
   });
 
   it("changes no state, no decision and no open count", async () => {

@@ -89,6 +89,8 @@ pub struct FindingRow {
     pub fix: Option<String>,
     pub needs: Option<String>,
     pub triage: Option<Triage>,
+    pub open: Option<bool>,
+    pub latest_scan: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -240,6 +242,8 @@ fn finding_of_file(scan_id: &str, repo: &str, item: &Value) -> Option<FindingRow
         fix: None,
         needs: None,
         triage: None,
+        open: None,
+        latest_scan: None,
     })
 }
 
