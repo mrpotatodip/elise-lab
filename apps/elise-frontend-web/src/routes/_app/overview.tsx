@@ -13,6 +13,7 @@ export const Route = createFileRoute("/_app/overview")({
       context.queryClient.query({ ...scansQuery(), staleTime: "static" }),
       context.queryClient.query({ ...reposQuery(), staleTime: "static" }),
     ]),
+  pendingComponent: ScanOverviewSkeleton,
   component: OverviewPage,
 });
 
