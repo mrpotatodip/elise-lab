@@ -57,10 +57,7 @@ export const handleStripeEventSvc = (
       : (object.subscription ?? object.parent?.subscription_details?.subscription);
     if (!subscriptionId) return { handled: false };
 
-    const subscription = yield* Effect.tryPromise({
-      try: () => stripe.retrieveSubscription(subscriptionId),
-      catch: toExternalError,
-    });
+    const subscription = yield* stripe.retrieveSubscription(subscriptionId).pipe(Effect.mapError(toExternalError));
     if (!subscription.priceId) return { handled: false };
     const plan = yield* planOfPriceEffect(db, subscription.priceId);
     if (!plan) {

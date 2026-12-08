@@ -1,5 +1,5 @@
+import { Effect } from "effect";
 import { z } from "zod";
-import { withTimeLimit } from "#/lib/with-time-limit";
 import {
   STRIPE_API_BASE_URL,
   STRIPE_API_VERSION,
@@ -17,10 +17,39 @@ import {
 } from "#/modules/stripe/schemas";
 import type { CheckoutInput, StripeGateway } from "#/modules/stripe/types";
 
-const parse = async <S extends z.ZodType>(response: Response, schema: S, what: string): Promise<z.infer<S>> => {
-  if (!response.ok) throw new Error(`Stripe ${what} answered ${response.status}`);
-  return schema.parse(await response.json());
-};
+import {
+  StripeBadResponse,
+  StripeRefused,
+  StripeTimeout,
+  StripeUnreachable,
+  type StripeFailure,
+} from "./stripe-failures";
+
+const failedWith = (call: string, otherwise: typeof StripeUnreachable | typeof StripeBadResponse) => (cause: unknown) =>
+  cause instanceof Error && cause.name === "TimeoutError"
+    ? new StripeTimeout({ call, limitMs: STRIPE_REQUEST_TIMEOUT_MS, cause })
+    : new otherwise({ call, cause });
+
+const send = <S extends z.ZodType>(
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  schema: S,
+  init: RequestInit,
+): Effect.Effect<z.infer<S>, StripeFailure> =>
+  Effect.gen(function* () {
+    const call = `Stripe ${method} ${path.split("?")[0]}`;
+    const signal = AbortSignal.timeout(STRIPE_REQUEST_TIMEOUT_MS);
+    const response = yield* Effect.tryPromise({
+      try: () => fetch(`${STRIPE_API_BASE_URL}${path}`, { ...init, method, signal }),
+      catch: failedWith(call, StripeUnreachable),
+    });
+    if (!response.ok) return yield* new StripeRefused({ call, status: response.status });
+    const body = yield* Effect.tryPromise({ try: () => response.json(), catch: failedWith(call, StripeBadResponse) });
+    return yield* Effect.try({
+      try: () => schema.parse(body),
+      catch: (cause) => new StripeBadResponse({ call, cause }),
+    });
+  });
 
 export type StripeBrandingFiles = { iconFileId?: string; logoFileId?: string };
 
@@ -48,23 +77,14 @@ const purchaseFields = ({ accountId, lifetimePlanId }: CheckoutInput) =>
 
 export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFiles = {}): StripeGateway => {
   const headers = { authorization: `Bearer ${secretKey}`, "stripe-version": STRIPE_API_VERSION };
-  const send = <S extends z.ZodType>(
-    method: "GET" | "POST" | "DELETE",
-    path: string,
-    schema: S,
-    init: RequestInit,
-  ): Promise<z.infer<S>> =>
-    withTimeLimit(`Stripe ${method} ${path.split("?")[0]}`, STRIPE_REQUEST_TIMEOUT_MS, async (signal) =>
-      parse(await fetch(`${STRIPE_API_BASE_URL}${path}`, { ...init, method, signal }), schema, `${method} ${path}`),
-    );
-  const get = <S extends z.ZodType>(path: string, schema: S): Promise<z.infer<S>> =>
+  const get = <S extends z.ZodType>(path: string, schema: S): Effect.Effect<z.infer<S>, StripeFailure> =>
     send("GET", path, schema, { headers });
   const post = <S extends z.ZodType>(
     path: string,
     schema: S,
     form: URLSearchParams,
     idempotencyKey?: string,
-  ): Promise<z.infer<S>> => {
+  ): Effect.Effect<z.infer<S>, StripeFailure> => {
     const postHeaders = new Headers(headers);
     postHeaders.set("content-type", "application/x-www-form-urlencoded");
     if (idempotencyKey) postHeaders.set("idempotency-key", idempotencyKey);
@@ -75,13 +95,11 @@ export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFi
     get(`/subscriptions/${encodeURIComponent(subscriptionId)}`, StripeSubscriptionResponseSchema);
 
   return {
-    findCustomer: async ({ accountId }) => {
-      const found = await get(
+    findCustomer: ({ accountId }) =>
+      get(
         `/customers/search?query=${encodeURIComponent(`metadata['accountId']:'${accountId}'`)}&limit=1`,
         StripeCustomerSearchResponseSchema,
-      );
-      return found.data[0] ?? null;
-    },
+      ).pipe(Effect.map((found) => found.data[0] ?? null)),
     createCustomer: ({ name, email, accountId }) => {
       const form = new URLSearchParams({ name, "metadata[accountId]": accountId });
       if (email) form.set("email", email);
@@ -115,64 +133,71 @@ export const stripeGateway = (secretKey: string, brandingFiles: StripeBrandingFi
         StripeUrlResponseSchema,
         new URLSearchParams({ customer: customerId, return_url: returnUrl }),
       ),
-    changeSubscriptionPrice: async ({ subscriptionId, priceId }) => {
-      const found = await lookup(subscriptionId);
-      const item = found.items.data[0];
-      if (!item) throw new Error(`Stripe subscription ${subscriptionId} has no item`);
-      await post(
-        `/subscriptions/${encodeURIComponent(subscriptionId)}`,
-        StripeIdResponseSchema,
-        new URLSearchParams({ "items[0][id]": item.id, "items[0][price]": priceId }),
-      );
-    },
-    retrieveSubscription: async (subscriptionId) => {
-      const found = await lookup(subscriptionId);
-      const item = found.items.data[0];
-      const periodEnd = item?.current_period_end ?? found.current_period_end;
-      return {
-        id: found.id,
-        customerId: found.customer,
-        status: found.status,
-        priceId: item?.price.id ?? null,
-        currentPeriodEnd: periodEnd === undefined ? null : new Date(periodEnd * 1000),
-        cancelAtPeriodEnd: found.cancel_at_period_end,
-        accountId: found.metadata.accountId ?? null,
-      };
-    },
-    retrievePayment: async (paymentIntentId) => {
-      const id = encodeURIComponent(paymentIntentId);
-      const found = await get(`/payment_intents/${id}?expand[]=latest_charge`, StripePaymentIntentResponseSchema);
-      const disputes = await get(`/disputes?payment_intent=${id}&limit=100`, StripeDisputeListResponseSchema);
-      return {
-        id: found.id,
-        status: found.status,
-        customerId: found.customer ?? null,
-        accountId: found.metadata.accountId ?? null,
-        lifetimePlanId: found.metadata.lifetimePlanId ?? null,
-        refunded: found.latest_charge?.refunded ?? false,
-        disputeStatuses: disputes.data.map((dispute) => dispute.status),
-      };
-    },
-    listSubscriptions: async (customerId) => {
-      const found = await get(
+    changeSubscriptionPrice: ({ subscriptionId, priceId }) =>
+      Effect.gen(function* () {
+        const found = yield* lookup(subscriptionId);
+        const item = found.items.data[0];
+        if (!item) {
+          const cause = new Error(`Stripe subscription ${subscriptionId} has no item`);
+          return yield* new StripeBadResponse({ call: "Stripe GET /subscriptions", cause });
+        }
+        yield* post(
+          `/subscriptions/${encodeURIComponent(subscriptionId)}`,
+          StripeIdResponseSchema,
+          new URLSearchParams({ "items[0][id]": item.id, "items[0][price]": priceId }),
+        );
+      }),
+    retrieveSubscription: (subscriptionId) =>
+      Effect.map(lookup(subscriptionId), (found) => {
+        const item = found.items.data[0];
+        const periodEnd = item?.current_period_end ?? found.current_period_end;
+        return {
+          id: found.id,
+          customerId: found.customer,
+          status: found.status,
+          priceId: item?.price.id ?? null,
+          currentPeriodEnd: periodEnd === undefined ? null : new Date(periodEnd * 1000),
+          cancelAtPeriodEnd: found.cancel_at_period_end,
+          accountId: found.metadata.accountId ?? null,
+        };
+      }),
+    retrievePayment: (paymentIntentId) =>
+      Effect.gen(function* () {
+        const id = encodeURIComponent(paymentIntentId);
+        const found = yield* get(`/payment_intents/${id}?expand[]=latest_charge`, StripePaymentIntentResponseSchema);
+        const disputes = yield* get(`/disputes?payment_intent=${id}&limit=100`, StripeDisputeListResponseSchema);
+        return {
+          id: found.id,
+          status: found.status,
+          customerId: found.customer ?? null,
+          accountId: found.metadata.accountId ?? null,
+          lifetimePlanId: found.metadata.lifetimePlanId ?? null,
+          refunded: found.latest_charge?.refunded ?? false,
+          disputeStatuses: disputes.data.map((dispute) => dispute.status),
+        };
+      }),
+    listSubscriptions: (customerId) =>
+      get(
         `/subscriptions?customer=${encodeURIComponent(customerId)}&limit=100`,
         StripeSubscriptionListResponseSchema,
-      );
-      return found.data.map((subscription) => ({
-        id: subscription.id,
-        status: subscription.status,
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
-      }));
-    },
-    endSubscriptionAtPeriodEnd: async (subscriptionId) => {
-      await post(
+      ).pipe(
+        Effect.map((found) =>
+          found.data.map((subscription) => ({
+            id: subscription.id,
+            status: subscription.status,
+            cancelAtPeriodEnd: subscription.cancel_at_period_end,
+          })),
+        ),
+      ),
+    endSubscriptionAtPeriodEnd: (subscriptionId) =>
+      post(
         `/subscriptions/${encodeURIComponent(subscriptionId)}`,
         StripeIdResponseSchema,
         new URLSearchParams({ cancel_at_period_end: "true" }),
-      );
-    },
-    cancelSubscription: async (subscriptionId) => {
-      await send("DELETE", `/subscriptions/${encodeURIComponent(subscriptionId)}`, StripeIdResponseSchema, { headers });
-    },
+      ).pipe(Effect.asVoid),
+    cancelSubscription: (subscriptionId) =>
+      send("DELETE", `/subscriptions/${encodeURIComponent(subscriptionId)}`, StripeIdResponseSchema, {
+        headers,
+      }).pipe(Effect.asVoid),
   };
 };

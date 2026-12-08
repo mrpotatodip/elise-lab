@@ -267,6 +267,19 @@ describe("a paid Lifetime", () => {
     expect((await rowOf()).status).toBe("canceled");
   });
 
+  it("records nothing, and answers an error, when Stripe fails during the transaction", async () => {
+    pay("pi_1");
+    stripe.holdNextPaymentRead(async () => {
+      stripe.payments.delete("pi_1");
+    });
+    const response = await completed("pi_1");
+    expect([response.ok, await rowOf(), await test.raw.select().from(tenantLifetimePurchases)]).toEqual([
+      false,
+      undefined,
+      [],
+    ]);
+  });
+
   it.each([
     { others: CREDIT_LIFETIME_PLACES - 1, warnings: 0 },
     { others: CREDIT_LIFETIME_PLACES, warnings: 1 },
