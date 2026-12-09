@@ -8,6 +8,7 @@ import {
   UPLOAD_PATH_DEPTH_MAX,
   UPLOAD_STORAGE_PER_TENANT_MAX_MB,
   UPLOAD_UNPACKED_MAX_MB,
+  type RenamedUploadApp,
   type UploadArchive,
   type UploadArchiveList,
   type UploadArchiveRemoved,
@@ -39,6 +40,7 @@ import {
   insertArchiveEffect,
   listArchivesEffect,
   removeUploadAppEffect,
+  renameUploadAppEffect,
 } from "#/modules/archives/queries";
 import { SEALED_OBJECT_METADATA, sealerEffect, unsealerEffect } from "#/modules/sealed-data";
 import { archiveKeyOf, archivePrefixOf, isZip, sha256HexOf, zipContentsOf } from "#/modules/archives/utils";
@@ -124,6 +126,15 @@ export const removeArchiveSvc = (
     yield* Effect.tryPromise({ try: () => reports.delete(r2Key), catch: toExternalError });
     return { removed: true as const };
   });
+
+export const renameUploadAppSvc = (
+  db: AppDbType,
+  accountId: string,
+  repoId: string,
+  userId: string,
+  name: string,
+): Effect.Effect<RenamedUploadApp, NotFound | Conflict | DbError> =>
+  renameUploadAppEffect(db, accountId, repoId, userId, name);
 
 export const removeUploadAppSvc = (
   db: AppDbType,

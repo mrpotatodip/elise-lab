@@ -1,9 +1,22 @@
-import { and, asc, desc, eq, inArray, isNull, lt, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
-import type { ScanArchiveRef, UploadArchive } from "@repo/contracts/elise";
-import { scanArchiveLinks, scanRepos, scans, scanUploadArchives, type TScanUploadArchive } from "@repo/db-elise/schema";
+import {
+  UPLOAD_APP_CODES,
+  type RenamedUploadApp,
+  type ScanArchiveRef,
+  type UploadArchive,
+} from "@repo/contracts/elise";
+import {
+  scanArchiveLinks,
+  scanRepos,
+  scanRunnerJobs,
+  scans,
+  scanUploadArchives,
+  type TScanUploadArchive,
+} from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
+import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { liveScansSql } from "#/modules/scan-lifecycle";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
@@ -12,6 +25,10 @@ export const REPO_HAS_ACTIVE_SCAN = "A Scan of this Repo is queued or running; s
 export const UPLOAD_APP_NOT_FOUND = "Upload app not found";
 export const REPO_NOT_FOUND = "Repo not found";
 export const UPLOAD_ARCHIVE_NOT_FOUND = "Upload not found";
+export const NOT_AN_UPLOAD_APP = "Only an Upload app can be renamed";
+export const UPLOAD_APP_NAME_TAKEN = "Another Upload app in this Account already has that name";
+export const UPLOAD_APP_NAME_TAKEN_BY_REMOVED =
+  "A removed Upload app in this Account has that name: restore it with `elise repos restore`, or pick another name";
 
 export const archiveViewOf = (row: TScanUploadArchive): UploadArchive => ({
   id: row.id,
@@ -86,6 +103,106 @@ export const removeUploadAppEffect = (
       if (result === "missing") return Effect.fail(new NotFound({ message: REPO_NOT_FOUND }));
       if (result === "live") return Effect.fail(new Conflict({ message: REPO_HAS_ACTIVE_SCAN }));
       return Effect.succeed(result);
+    }),
+  );
+
+const NAME_CONSTRAINT = "uq_scan_repos_tenant_identity";
+
+export const renameUploadAppEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repoId: string,
+  userId: string,
+  name: string,
+): Effect.Effect<RenamedUploadApp, NotFound | Conflict | DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const [locked] = await db
+        .select({ id: scanRepos.id, provider: scanRepos.provider, url: scanRepos.url })
+        .from(scanRepos)
+        .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId), isNull(scanRepos.removedAt)))
+        .for("update");
+      if (!locked) return { kind: "missing" } as const;
+      if (locked.provider !== "upload") return { kind: "git" } as const;
+      if (locked.url === name) return { kind: "renamed", id: repoId, name } as const;
+      const [holder] = await db
+        .select({ removedAt: scanRepos.removedAt })
+        .from(scanRepos)
+        .where(
+          and(
+            eq(scanRepos.tenantId, tenantId),
+            eq(scanRepos.provider, "upload"),
+            isNull(scanRepos.host),
+            eq(scanRepos.canonical, name.toLowerCase()),
+            ne(scanRepos.id, repoId),
+          ),
+        )
+        .limit(1);
+      if (holder) return { kind: "taken", holderRemoved: holder.removedAt !== null } as const;
+      const [live] = await db
+        .select({ id: scans.id })
+        .from(scans)
+        .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId), liveScansSql(Date.now())))
+        .limit(1);
+      if (live) return { kind: "live" } as const;
+      const actorPartyId = await actorPartyOf(db, userId);
+      await db
+        .update(scanRepos)
+        .set({ url: name, canonical: name.toLowerCase() })
+        .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId)));
+      await db
+        .update(scans)
+        .set({ repo: name })
+        .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId)));
+      await db
+        .update(scanRunnerJobs)
+        .set({ repoUrl: name })
+        .where(
+          and(
+            eq(scanRunnerJobs.tenantId, tenantId),
+            inArray(
+              scanRunnerJobs.scanId,
+              db
+                .select({ id: scans.id })
+                .from(scans)
+                .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId))),
+            ),
+          ),
+        );
+      // SAFETY: the tenant transaction's insert answers like the pool's one AuditDb names, and access_audit_log has no row-level security.
+      await insertAuditEntry(db as never, {
+        actorPartyId,
+        action: "repo.renamed",
+        subjectId: repoId,
+        tenantId,
+        before: { name: locked.url },
+        after: { name },
+      });
+      return { kind: "renamed", id: repoId, name } as const;
+    },
+    catch: (cause) =>
+      pgErrorCode(cause) === PG_UNIQUE_VIOLATION && pgErrorConstraint(cause) === NAME_CONSTRAINT
+        ? new Conflict({ message: UPLOAD_APP_NAME_TAKEN, code: UPLOAD_APP_CODES.nameTaken })
+        : toDbError(cause),
+  }).pipe(
+    Effect.flatMap((result): Effect.Effect<RenamedUploadApp, NotFound | Conflict | DbError> => {
+      switch (result.kind) {
+        case "missing":
+          return Effect.fail(new NotFound({ message: REPO_NOT_FOUND }));
+        case "git":
+          return Effect.fail(new Conflict({ message: NOT_AN_UPLOAD_APP, code: UPLOAD_APP_CODES.notUploadApp }));
+        case "live":
+          return Effect.fail(new Conflict({ message: REPO_HAS_ACTIVE_SCAN }));
+        case "taken":
+          return Effect.fail(
+            new Conflict({
+              message: result.holderRemoved ? UPLOAD_APP_NAME_TAKEN_BY_REMOVED : UPLOAD_APP_NAME_TAKEN,
+              code: UPLOAD_APP_CODES.nameTaken,
+            }),
+          );
+        case "renamed":
+          return Effect.succeed({ id: result.id, name: result.name });
+      }
     }),
   );
 
