@@ -1,5 +1,6 @@
 use crate::args::Parsed;
-use crate::line::{typed_name, Line};
+use crate::line::{self, Line};
+use crate::table::Spec;
 
 #[derive(Debug, PartialEq)]
 pub enum Request {
@@ -28,11 +29,10 @@ fn amount_of(text: &str) -> Result<Option<f64>, String> {
     Ok(Some(usd))
 }
 
-fn build(command: &str, line: &Line) -> Result<Request, String> {
+fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
     let (json, yes) = (line.switch("--json"), line.switch("--yes"));
-    let words = line.words();
-    let positional: Vec<&str> = words.iter().map(String::as_str).collect();
-    match (command, positional.as_slice()) {
+    let positional = line.positional();
+    match (spec.name, positional.as_slice()) {
         ("usage", []) => Ok(Request::Usage { json }),
         ("usage-budget-set", [amount]) => Ok(Request::BudgetSet { usd: amount_of(amount)?, json }),
         ("usage-budget-set", []) => Err("`usage budget set` needs an amount in dollars, or `default`".to_string()),
@@ -40,18 +40,15 @@ fn build(command: &str, line: &Line) -> Result<Request, String> {
         ("key-set", []) => Ok(Request::KeySet { json }),
         ("key-set", _) => Err(KEY_ARGUMENT.to_string()),
         ("key-remove", []) => Ok(Request::KeyRemove { yes, json }),
-        _ => Err(format!("too many arguments for `{}`", typed_name(command))),
+        _ => Err(line::too_many(spec, &positional)),
     }
 }
 
-pub fn parse(command: &str, line: &Line) -> Option<Parsed> {
-    if !COMMANDS.contains(&command) {
-        return None;
-    }
-    Some(match build(command, line) {
+pub fn parse(spec: &Spec, line: &Line) -> Parsed {
+    match build(spec, line) {
         Ok(request) => Parsed::Command(crate::args::Command::Usage(request)),
         Err(problem) => Parsed::Usage(problem),
-    })
+    }
 }
 
 #[cfg(test)]

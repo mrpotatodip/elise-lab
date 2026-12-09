@@ -1,4 +1,4 @@
-use crate::line;
+use crate::line::{self, Line};
 use crate::scan_args::ScanArgs;
 use crate::table::{self, Spec, Topic};
 
@@ -45,6 +45,16 @@ pub enum Parsed {
 
 pub const MAX_PARALLEL: usize = 3;
 
+type Area = (&'static [&'static str], fn(&Spec, &Line) -> Parsed);
+
+const AREAS: [Area; 5] = [
+    (&crate::results_args::COMMANDS, crate::results_args::parse),
+    (&crate::comments_args::COMMANDS, crate::comments_args::parse),
+    (&crate::manage_args::COMMANDS, crate::manage_args::parse),
+    (&crate::triage::COMMANDS, crate::triage::parse),
+    (&crate::usage_args::COMMANDS, crate::usage_args::parse),
+];
+
 fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut row: Vec<usize> = (0..=b.len()).collect();
@@ -80,19 +90,8 @@ fn help_for(wanted: &str) -> Parsed {
     }
 }
 
-const NEEDS_SUBCOMMAND: [(&str, &str); 5] = [
-    ("archives", "`archives` needs a subcommand: `elise archives add`, `list` or `remove`"),
-    ("branches", "`branches` needs a subcommand: `elise branches add`"),
-    (
-        "projects",
-        "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename`, `elise projects delete`",
-    ),
-    ("work", "`work` needs a subcommand: `elise work list`, `elise work remove`"),
-    ("key", "`key` needs a subcommand: `elise key status`, `set` or `remove`"),
-];
-
 fn joined_command(args: &[String]) -> Option<Vec<String>> {
-    (2..=3).rev().find_map(|count| {
+    (2..=table::longest_command()).rev().find_map(|count| {
         let words = args.get(..count)?;
         let name = words.join("-");
         (words.iter().all(|word| !word.starts_with('-')) && table::command(&name).is_some())
@@ -101,17 +100,32 @@ fn joined_command(args: &[String]) -> Option<Vec<String>> {
 }
 
 fn missing_subcommand(args: &[String]) -> Option<String> {
-    let first = args.first()?;
-    if args.get(1).is_some_and(|second| first == "usage" && second == "budget") {
-        return Some("`usage budget` needs `set`: `elise usage budget set <usd>`".to_string());
-    }
-    NEEDS_SUBCOMMAND.iter().find(|(name, _)| name == first).map(|(_, message)| message.to_string())
+    let words: Vec<&str> = args.iter().take_while(|arg| !arg.starts_with('-')).map(String::as_str).collect();
+    (1..=words.len().min(table::longest_command())).find_map(|count| {
+        let group = words[..count].join("-");
+        if table::command(&group).is_some() {
+            return None;
+        }
+        table::needs_subcommand(&group)
+    })
+}
+
+fn takes_value(spec: &Spec, argument: &str) -> bool {
+    table::flags(spec).any(|flag| flag.value.is_some() && (flag.name == argument || flag.short == Some(argument)))
+}
+
+fn wants_help(args: &[String]) -> bool {
+    let spec = args.iter().find(|arg| !arg.starts_with('-')).and_then(|first| table::command(first));
+    args.iter().enumerate().any(|(index, arg)| {
+        let given_as_a_value = index > 0 && spec.is_some_and(|spec| takes_value(spec, &args[index - 1]));
+        (arg == "--help" || arg == "-h") && !given_as_a_value
+    })
 }
 
 pub fn parse(args: &[String]) -> Parsed {
     let joined = joined_command(args);
     let args = joined.as_deref().unwrap_or(args);
-    let wants_help = args.iter().any(|arg| arg == "--help" || arg == "-h");
+    let wants_help = wants_help(args);
     if !wants_help {
         if let Some(problem) = missing_subcommand(args) {
             return Parsed::Usage(problem);
@@ -137,23 +151,17 @@ pub fn parse(args: &[String]) -> Parsed {
         Ok(line) => line,
         Err(problem) => return Parsed::Usage(problem),
     };
-    let area = crate::results_args::parse(command, &line)
-        .or_else(|| crate::comments_args::parse(command, &line))
-        .or_else(|| crate::manage_args::parse(command, &line))
-        .or_else(|| crate::triage::parse(command, &line))
-        .or_else(|| crate::usage_args::parse(command, &line));
-    if let Some(parsed) = area {
-        return parsed;
+    if let Some((_, parse)) = AREAS.iter().find(|(names, _)| names.contains(&command.as_str())) {
+        return parse(spec, &line);
     }
     let parallel = match line.value("--parallel").map(str::parse::<usize>) {
         None => 1,
         Some(Ok(count)) if (1..=MAX_PARALLEL).contains(&count) => count,
         Some(_) => return Parsed::Usage(line::missing_value(spec, "--parallel")),
     };
-    let dir = line.value("--dir").map(str::to_string);
-    let repo = line.value("--repo").map(str::to_string);
-    let words = line.words();
-    let positional: Vec<&String> = words.iter().collect();
+    let dir = line.text("--dir");
+    let repo = line.text("--repo");
+    let positional = line.positional();
     let has = |name: &str| line.switch(name);
     match (command.as_str(), positional.as_slice()) {
         ("pair", [code]) => Parsed::Command(Command::Pair {
@@ -219,9 +227,9 @@ pub fn parse(args: &[String]) -> Parsed {
         ("help", [wanted]) => help_for(wanted),
         ("completions", [shell]) => Parsed::Completions(shell.to_string()),
         ("completions", []) => Parsed::Usage(format!("`completions` needs a shell: {}", crate::completions::supported())),
-        ("skill", [sub]) if sub.as_str() == "install" => Parsed::Command(Command::SkillInstall { dir, json: has("--json") }),
+        ("skill", ["install"]) => Parsed::Command(Command::SkillInstall { dir, json: has("--json") }),
         ("skill", []) => Parsed::Usage("`skill` needs a subcommand: `elise skill install`".to_string()),
-        ("skill", [other, ..]) if other.as_str() != "install" => {
+        ("skill", [other, ..]) if *other != "install" => {
             Parsed::Usage(format!("unknown `skill` subcommand `{other}`. Use `elise skill install`"))
         }
         ("commands", []) if has("--json") && has("--markdown") => {
@@ -233,6 +241,6 @@ pub fn parse(args: &[String]) -> Parsed {
             None => Parsed::Usage(format!("no command `{wanted}`. Run `elise commands` for the list")),
         },
         ("commands", [_]) => Parsed::Usage("`commands <name>` needs `--json`; `elise <command> --help` prints the page".to_string()),
-        _ => Parsed::Usage(format!("too many arguments for `{}`", line::typed(spec))),
+        _ => Parsed::Usage(line::too_many(spec, &positional)),
     }
 }

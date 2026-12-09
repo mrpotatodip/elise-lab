@@ -24,7 +24,7 @@ pub struct ScanArgs {
 
 impl ScanArgs {
     pub fn from_line(line: &Line, repo: Option<String>) -> Self {
-        let text = |flag: &str| line.value(flag).map(str::to_string);
+        let text = |flag: &str| line.text(flag);
         Self {
             repo,
             branch: text("--branch"),

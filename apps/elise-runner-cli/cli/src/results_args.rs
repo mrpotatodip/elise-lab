@@ -1,5 +1,6 @@
 use crate::args::Parsed;
-use crate::line::{typed_name, Line};
+use crate::line::{self, Line};
+use crate::table::Spec;
 
 #[derive(Debug, PartialEq)]
 pub enum Request {
@@ -11,7 +12,9 @@ pub enum Request {
     Verdict { repo: String, commit: Option<String>, json: bool },
 }
 
-const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
+pub const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
+const COMMIT_LENGTH: usize = 40;
+const UPLOAD_COMMIT_LENGTH: usize = 64;
 const STATUSES: [&str; 2] = ["confirmed", "needs_validation"];
 pub const COMMANDS: [&str; 5] = ["report", "findings", "files", "diff", "verdict"];
 
@@ -22,10 +25,17 @@ fn one_of(line: &Line, flag: &str, allowed: &[&str]) -> Result<Option<String>, S
     }
 }
 
+pub fn commit_about() -> String {
+    format!("a full commit: {COMMIT_LENGTH} hex digits ({UPLOAD_COMMIT_LENGTH} for an upload)")
+}
+
 fn commit_of(line: &Line) -> Result<Option<String>, String> {
     match line.value("--commit") {
-        Some(commit) if !matches!(commit.len(), 40 | 64) || !commit.chars().all(|character| character.is_ascii_hexdigit()) => {
-            Err("`--commit` takes a full commit: 40 hex digits (64 for an upload)".to_string())
+        Some(commit)
+            if ![COMMIT_LENGTH, UPLOAD_COMMIT_LENGTH].contains(&commit.len())
+                || !commit.chars().all(|character| character.is_ascii_hexdigit()) =>
+        {
+            Err(format!("`--commit` takes {}", commit_about()))
         }
         other => Ok(other.map(str::to_ascii_lowercase)),
     }
@@ -38,12 +48,11 @@ fn file_name_of(name: &str) -> Result<String, String> {
     Ok(name.to_string())
 }
 
-fn build(command: &str, line: &Line) -> Result<Request, String> {
+fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
     let json = line.switch("--json");
-    let words = line.words();
-    let positional: Vec<&str> = words.iter().map(String::as_str).collect();
-    let text = |flag: &str| line.value(flag).map(str::to_string);
-    match (command, positional.as_slice()) {
+    let positional = line.positional();
+    let text = |flag: &str| line.text(flag);
+    match (spec.name, positional.as_slice()) {
         ("report", [scan]) => Ok(Request::Report { scan: scan.to_string(), full: line.switch("--full"), json }),
         ("report", []) => Err("`report` needs a Scan: a Scan ID, a prefix of 8 or more characters, or `latest`".to_string()),
         ("findings", []) if line.switch("--open") && line.value("--scan").is_some() => Err(
@@ -68,16 +77,13 @@ fn build(command: &str, line: &Line) -> Result<Request, String> {
         ("diff", []) => Err("`diff` needs a Scan: a Scan ID, a prefix of 8 or more characters, or `latest`".to_string()),
         ("verdict", [repo]) => Ok(Request::Verdict { repo: repo.to_string(), commit: commit_of(line)?, json }),
         ("verdict", []) => Err("`verdict` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
-        _ => Err(format!("too many arguments for `{}`", typed_name(command))),
+        _ => Err(line::too_many(spec, &positional)),
     }
 }
 
-pub fn parse(command: &str, line: &Line) -> Option<Parsed> {
-    if !COMMANDS.contains(&command) {
-        return None;
-    }
-    Some(match build(command, line) {
+pub fn parse(spec: &Spec, line: &Line) -> Parsed {
+    match build(spec, line) {
         Ok(request) => Parsed::Command(crate::args::Command::Results(request)),
         Err(problem) => Parsed::Usage(problem),
-    })
+    }
 }

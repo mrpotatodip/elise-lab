@@ -1,5 +1,6 @@
 use crate::args::{Command, Parsed};
-use crate::line::{typed_name, Line};
+use crate::line::{self, Line};
+use crate::table::Spec;
 
 #[derive(Debug, PartialEq)]
 pub enum Request {
@@ -22,12 +23,12 @@ fn message_of(line: &Line, command: &str) -> Result<String, String> {
     }
 }
 
-fn build(command: &str, line: &Line) -> Result<Request, String> {
+fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
     let json = line.switch("--json");
-    let words = line.words();
-    let positional: Vec<&str> = words.iter().map(String::as_str).collect();
+    let positional = line.positional();
     let name = |text: &str| text.to_string();
-    let repo = || line.value("--repo").map(str::to_string);
+    let repo = || line.text("--repo");
+    let command = spec.name;
     match (command, positional.as_slice()) {
         ("comments", [finding]) => Ok(Request::Comments { finding: name(finding), repo: repo(), json }),
         ("comments", []) => Err("`comments` needs a finding: its fingerprint, or a prefix of 8 or more characters".to_string()),
@@ -46,16 +47,13 @@ fn build(command: &str, line: &Line) -> Result<Request, String> {
             (true, true) => Err("`signals settings` takes `--on` or `--off`, not both".to_string()),
             (on, off) => Ok(Request::SignalsSettings { enabled: (on || off).then_some(on), json }),
         },
-        _ => Err(format!("too many arguments for `{}`", typed_name(command))),
+        _ => Err(line::too_many(spec, &positional)),
     }
 }
 
-pub fn parse(command: &str, line: &Line) -> Option<Parsed> {
-    if !COMMANDS.contains(&command) {
-        return None;
-    }
-    Some(match build(command, line) {
+pub fn parse(spec: &Spec, line: &Line) -> Parsed {
+    match build(spec, line) {
         Ok(request) => Parsed::Command(Command::Comments(request)),
         Err(problem) => Parsed::Usage(problem),
-    })
+    }
 }

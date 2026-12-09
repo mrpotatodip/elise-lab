@@ -4,6 +4,7 @@ use crate::commands::fail;
 use crate::json;
 use crate::line::Line;
 use crate::store::Store;
+use crate::table::Spec;
 use crate::Exit;
 use elise_runner_core::cli_repos::{self, RepoRow};
 use elise_runner_core::cli_results::{self, Filter, FindingRow};
@@ -14,7 +15,7 @@ use serde_json::{json, Value};
 pub const COMMANDS: [&str; 1] = ["triage"];
 const STATUSES: [&str; 4] = ["fixed", "false-positive", "accepted-risk", "duplicate"];
 const MIN_PREFIX: usize = 8;
-const MAX_DAYS: u32 = 90;
+pub const MAX_DAYS: u32 = 90;
 const WEAK: &str = "This reason may be too thin: a Signal suggests the note does not say why the risk is acceptable for this finding. It is only a hint, and the decision is saved with it recorded.";
 
 #[derive(Debug, PartialEq)]
@@ -35,37 +36,34 @@ fn prefix(text: &str) -> Result<String, String> {
     Err("a finding is named by its fingerprint: 8 to 64 hex characters (`elise findings --json`)".to_string())
 }
 
-pub fn parse(command: &str, line: &Line) -> Option<Parsed> {
-    if !COMMANDS.contains(&command) {
-        return None;
-    }
-    let text = |flag: &str| line.value(flag).map(str::to_string);
-    let built = (|| {
-        let status = match line.value("--status") {
-            Some(status) if STATUSES.contains(&status) => status.replace('-', "_"),
-            _ => return Err(format!("`--status` is needed and takes one of: {}", STATUSES.join(", "))),
-        };
-        let words = line.words();
-        let [finding] = words.as_slice() else {
-            return Err(
-                "`triage` needs one finding: the fingerprint, or a prefix of 8 or more characters (`elise findings --json`)".to_string()
-            );
-        };
-        let finding = prefix(finding)?;
-        let of = text("--of").map(|of| prefix(&of)).transpose()?;
-        let days = match line.value("--days") {
-            None => None,
-            Some(text) => match text.parse::<u32>() {
-                Ok(days) if (1..=MAX_DAYS).contains(&days) => Some(days),
-                _ => return Err(format!("`--days` takes a whole number of days from 1 to {MAX_DAYS}")),
-            },
-        };
-        Ok(Request { finding, status, reason: text("--reason"), days, of, repo: text("--repo"), json: line.switch("--json") })
-    })();
-    Some(match built {
+fn build(line: &Line) -> Result<Request, String> {
+    let status = match line.value("--status") {
+        Some(status) if STATUSES.contains(&status) => status.replace('-', "_"),
+        _ => return Err(format!("`--status` is needed and takes one of: {}", STATUSES.join(", "))),
+    };
+    let positional = line.positional();
+    let [finding] = positional.as_slice() else {
+        return Err(
+            "`triage` needs one finding: the fingerprint, or a prefix of 8 or more characters (`elise findings --json`)".to_string()
+        );
+    };
+    let finding = prefix(finding)?;
+    let of = line.text("--of").map(|of| prefix(&of)).transpose()?;
+    let days = match line.value("--days") {
+        None => None,
+        Some(text) => match text.parse::<u32>() {
+            Ok(days) if (1..=MAX_DAYS).contains(&days) => Some(days),
+            _ => return Err(format!("`--days` takes a whole number of days from 1 to {MAX_DAYS}")),
+        },
+    };
+    Ok(Request { finding, status, reason: line.text("--reason"), days, of, repo: line.text("--repo"), json: line.switch("--json") })
+}
+
+pub fn parse(_spec: &Spec, line: &Line) -> Parsed {
+    match build(line) {
         Ok(request) => Parsed::Command(Command::Triage(request)),
         Err(problem) => Parsed::Usage(problem),
-    })
+    }
 }
 
 fn same_repo(repo: &RepoRow, finding: &FindingRow) -> bool {

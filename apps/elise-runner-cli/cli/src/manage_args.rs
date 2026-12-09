@@ -1,5 +1,6 @@
 use crate::args::Parsed;
-use crate::line::{typed_name, Line};
+use crate::line::{self, Line};
+use crate::table::Spec;
 
 #[derive(Debug, PartialEq)]
 pub enum Request {
@@ -26,13 +27,12 @@ pub const COMMANDS: [&str; 9] = [
     "projects-delete",
 ];
 
-fn build(command: &str, line: &Line) -> Result<Request, String> {
+fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
     let json = line.switch("--json");
     let yes = line.switch("--yes");
-    let words = line.words();
-    let positional: Vec<&str> = words.iter().map(String::as_str).collect();
+    let positional = line.positional();
     let usage = |text: &str| Err(text.to_string());
-    match (command, positional.as_slice()) {
+    match (spec.name, positional.as_slice()) {
         ("repos-add", [url]) => Ok(Request::ReposAdd { url: url.to_string(), json }),
         ("repos-add", _) => usage("`repos add` needs one repo address: `elise repos add <url>`"),
         ("repos-remove", [repo]) => Ok(Request::ReposRemove { repo: repo.to_string(), yes, json }),
@@ -53,16 +53,13 @@ fn build(command: &str, line: &Line) -> Result<Request, String> {
         ("projects-rename", _) => usage("`projects rename` needs a Project and a new name: `elise projects rename <project> <name>`"),
         ("projects-delete", [project]) => Ok(Request::ProjectsDelete { project: project.to_string(), yes, json }),
         ("projects-delete", _) => usage("`projects delete` needs one Project: `elise projects delete <project>`"),
-        _ => Err(format!("too many arguments for `{}`", typed_name(command))),
+        _ => Err(line::too_many(spec, &positional)),
     }
 }
 
-pub fn parse(command: &str, line: &Line) -> Option<Parsed> {
-    if !COMMANDS.contains(&command) {
-        return None;
-    }
-    Some(match build(command, line) {
+pub fn parse(spec: &Spec, line: &Line) -> Parsed {
+    match build(spec, line) {
         Ok(request) => Parsed::Command(crate::args::Command::Manage(request)),
         Err(problem) => Parsed::Usage(problem),
-    })
+    }
 }

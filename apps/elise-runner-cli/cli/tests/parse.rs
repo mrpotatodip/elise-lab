@@ -1,9 +1,10 @@
 use elise_runner_cli::args::{self, Command, Parsed};
 use elise_runner_cli::comments_args::Request as Comments;
+use elise_runner_cli::line;
 use elise_runner_cli::manage_args::Request as Manage;
 use elise_runner_cli::results_args::Request as Results;
 use elise_runner_cli::scan_args::ScanArgs;
-use elise_runner_cli::table;
+use elise_runner_cli::table::{self, Words};
 use elise_runner_cli::triage::Request as Triage;
 use elise_runner_cli::usage_args::Request as Usage;
 
@@ -167,7 +168,7 @@ fn non_command_results_come_back_as_their_own_kind() {
 }
 
 #[test]
-fn every_value_flag_takes_both_forms() {
+fn every_value_flag_takes_both_forms_and_names_what_it_takes_when_missing() {
     let findings = |severity: Option<&str>, status: Option<&str>, scan: Option<&str>, repo: Option<&str>| {
         Command::Results(Results::Findings {
             scan: scan.map(word),
@@ -292,57 +293,63 @@ fn every_value_flag_takes_both_forms() {
             }),
         ),
     ];
+    let severity = "a severity: critical, high, medium, low or informational";
+    let repo = "a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`";
+    let takes = [
+        ("--model", "a model"),
+        ("--effort", "an effort level"),
+        ("--folder", "a folder, written from the repo's root"),
+        ("--fix-check", "the ID of the first Scan"),
+        ("--fail-on", severity),
+        ("--branch", "a branch name"),
+        ("--profile", "a profile"),
+        ("--budget", "a number of dollars"),
+        ("--runner", "a Runner name or ID"),
+        ("--zip", "the path of a .zip file"),
+        ("--app", "an upload app's name or ID"),
+        ("--timeout", "a time such as 90, 30m or 2h"),
+        ("--repo", repo),
+        ("--dir", "a folder path"),
+        ("--parallel", "a number from 1 to 3"),
+        ("--out", "a file path"),
+        ("--severity", severity),
+        ("--status", "a status"),
+        ("--scan", "a Scan ID"),
+        ("--commit", "a full commit: 40 hex digits (64 for an upload)"),
+        ("--message", "the comment text"),
+        ("--days", "a whole number of days from 1 to 90"),
+        ("--of", "the fingerprint of the finding that is kept"),
+        ("--reason", "the reason for the decision"),
+    ];
     for (words, flag, value, expected) in cases {
         let spaced: Vec<&str> = words.iter().copied().chain([flag, value]).collect();
         let joined = format!("{flag}={value}");
         let equals: Vec<&str> = words.iter().copied().chain([joined.as_str()]).collect();
+        let missing: Vec<&str> = words.iter().copied().chain([flag]).collect();
+        let (_, about) = takes.iter().find(|(name, _)| *name == flag).expect(flag);
         assert_eq!(command(&spaced), expected, "{spaced:?}");
         assert_eq!(command(&equals), expected, "{equals:?}");
+        assert_eq!(usage(&missing), format!("`{flag}` takes {about}"), "{missing:?}");
     }
 }
 
 #[test]
 fn a_value_flag_without_a_usable_value_is_refused_naming_the_flag() {
     let cases: Vec<(Vec<&str>, &str)> = vec![
-        (vec!["scan", "--model"], "`--model` takes a model"),
-        (vec!["scan", "--effort"], "`--effort` takes an effort level"),
-        (vec!["scan", "--folder"], "`--folder` takes a folder, written from the repo's root"),
-        (vec!["scan", "--fix-check"], "`--fix-check` takes the ID of the first Scan"),
-        (vec!["scan", "--fail-on"], "`--fail-on` takes a severity: critical, high, medium, low or informational"),
-        (vec!["scan", "--branch"], "`--branch` takes a branch name"),
-        (vec!["scan", "--profile"], "`--profile` takes a profile"),
-        (vec!["scan", "--budget"], "`--budget` takes a number of dollars"),
-        (vec!["scan", "--runner"], "`--runner` takes a Runner name or ID"),
-        (vec!["scan", "--zip"], "`--zip` takes the path of a .zip file"),
-        (vec!["scan", "--app"], "`--app` takes an upload app's name or ID"),
-        (vec!["scan", "--timeout"], "`--timeout` takes a time such as 90, 30m or 2h"),
         (vec!["scan", "--branch", "--json"], "`--branch` takes a branch name"),
         (vec!["scan", "--branch", ""], "`--branch` takes a branch name"),
         (vec!["scan", "--branch="], "`--branch` takes a branch name"),
         (vec!["scan", "--branch=--json"], "`--branch` takes a branch name"),
-        (vec!["scans", "--repo"], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
         (vec!["scans", "--repo", "--json"], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
         (vec!["scans", "--repo="], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
-        (vec!["skill", "install", "--dir"], "`--dir` takes a folder path"),
         (vec!["skill", "install", "--dir", ""], "`--dir` takes a folder path"),
         (vec!["skill", "install", "--dir="], "`--dir` takes a folder path"),
         (vec!["skill", "install", "--dir", "--json"], "`--dir` takes a folder path"),
-        (vec!["run", "--parallel"], "`--parallel` takes a number from 1 to 3"),
         (vec!["run", "--parallel", "--json"], "`--parallel` takes a number from 1 to 3"),
-        (vec!["findings", "--severity"], "`--severity` takes a severity: critical, high, medium, low or informational"),
         (vec!["findings", "--severity", "--json"], "`--severity` takes a severity: critical, high, medium, low or informational"),
         (vec!["findings", "--severity", ""], "`--severity` takes a severity: critical, high, medium, low or informational"),
         (vec!["findings", "--severity="], "`--severity` takes a severity: critical, high, medium, low or informational"),
-        (vec!["findings", "--scan"], "`--scan` takes a Scan ID"),
-        (vec!["files", "get", "a", "b", "--out"], "`--out` takes a file path"),
-        (vec!["verdict", ".", "--commit"], "`--commit` takes a full commit: 40 hex digits (64 for an upload)"),
-        (vec!["comments", "abcdef12", "--repo"], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
-        (vec!["comment", "abcdef12", "--message"], "`--message` takes the comment text"),
         (vec!["comment", "abcdef12", "-m"], "`--message` takes the comment text"),
-        (vec!["triage", "abcdef12", "--status"], "`--status` takes a status"),
-        (vec!["triage", "abcdef12", "--status", "fixed", "--days"], "`--days` takes a whole number of days from 1 to 90"),
-        (vec!["triage", "abcdef12", "--status", "fixed", "--of"], "`--of` takes the fingerprint of the finding that is kept"),
-        (vec!["triage", "abcdef12", "--status", "fixed", "--reason"], "`--reason` takes the reason for the decision"),
     ];
     for (args, expected) in cases {
         assert_eq!(usage(&args), expected, "{args:?}");
@@ -429,6 +436,15 @@ fn a_flag_the_command_does_not_take_is_refused() {
         (vec!["triage", "abcdef12", "--nope"], "`triage` does not take `--nope`"),
         (vec!["repos", "add", "o/n", "--nope"], "`repos add` does not take `--nope`"),
         (vec!["projects", "list", "-y"], "`projects list` does not take `-y`"),
+        (vec!["scan", "show", "a", "--nope"], "`scan show` does not take `--nope`"),
+        (vec!["work", "list", "--nope"], "`work list` does not take `--nope`"),
+        (vec!["work", "remove", "a", "--nope"], "`work remove` does not take `--nope`"),
+        (vec!["archives", "list", "a", "--nope"], "`archives list` does not take `--nope`"),
+        (vec!["archives", "add", "a", "b", "--nope"], "`archives add` does not take `--nope`"),
+        (vec!["comment", "edit", "c", "--nope"], "`comment edit` does not take `--nope`"),
+        (vec!["signals", "settings", "--nope"], "`signals settings` does not take `--nope`"),
+        (vec!["usage", "budget", "set", "1", "--nope"], "`usage budget set` does not take `--nope`"),
+        (vec!["key", "status", "--nope"], "`key status` does not take `--nope`"),
         (vec!["usage", "--nope"], "`usage` does not take `--nope`"),
         (vec!["key", "set", "--nope"], "`key set` does not take `--nope`"),
         (vec!["help", "--nope"], "`help` does not take `--nope`"),
@@ -465,6 +481,7 @@ fn an_unknown_command_gets_a_suggestion_within_two_edits() {
         (vec!["Scan"], "unknown command `Scan`. Did you mean `elise scan`?"),
         (vec!["doctr"], "unknown command `doctr`. Did you mean `elise doctor`?"),
         (vec!["repoz"], "unknown command `repoz`. Did you mean `elise repo`?"),
+        (vec!["scan-sho"], "unknown command `scan-sho`. Did you mean `elise scan show`?"),
         (vec!["xyzzy"], "unknown command `xyzzy`"),
         (vec!["nothing-close-at-all"], "unknown command `nothing-close-at-all`"),
         (vec!["--json", "status"], "unknown command `--json`"),
@@ -495,6 +512,7 @@ fn a_missing_positional_names_what_the_command_needs() {
         (vec!["archives", "remove", "app"], "`archives remove` needs an upload app and a zip: `elise archives remove <app> <label or ID>`"),
         (vec!["work", "remove"], "`work remove` needs one Scan ID, or `--all`: `elise work remove <scan-id>`"),
         (vec!["work", "remove", "abc", "--all"], "`work remove` needs one Scan ID, or `--all`: `elise work remove <scan-id>`"),
+        (vec!["comment", "edit", "c"], "`comment edit` needs `--message <text>`"),
         (vec!["completions"], "`completions` needs a shell: zsh, bash, fish"),
         (vec!["skill"], "`skill` needs a subcommand: `elise skill install`"),
         (vec!["skill", "remove"], "unknown `skill` subcommand `remove`. Use `elise skill install`"),
@@ -548,7 +566,6 @@ fn extra_positional_arguments_are_refused() {
         (vec!["run", "x"], "too many arguments for `run`"),
         (vec!["pair", "a", "b"], "too many arguments for `pair`"),
         (vec!["resume", "a", "b"], "too many arguments for `resume`"),
-        (vec!["repos", "x"], "too many arguments for `repos`"),
         (vec!["runners", "x"], "too many arguments for `runners`"),
         (vec!["repo", "a", "b"], "too many arguments for `repo`"),
         (vec!["scan", "a", "b"], "too many arguments for `scan`"),
@@ -564,8 +581,6 @@ fn extra_positional_arguments_are_refused() {
         (vec!["diff", "a", "b"], "too many arguments for `diff`"),
         (vec!["verdict", "a", "b"], "too many arguments for `verdict`"),
         (vec!["comments", "a", "b"], "too many arguments for `comments`"),
-        (vec!["signals", "x"], "too many arguments for `signals`"),
-        (vec!["usage", "x"], "too many arguments for `usage`"),
         (vec!["key", "status", "x"], "too many arguments for `key status`"),
         (vec!["key", "remove", "x"], "too many arguments for `key remove`"),
         (vec!["repos", "add", "a", "b"], "`repos add` needs one repo address: `elise repos add <url>`"),
@@ -583,18 +598,22 @@ fn extra_positional_arguments_are_refused() {
 #[test]
 fn a_command_that_needs_a_subcommand_lists_them() {
     let cases: Vec<(Vec<&str>, &str)> = vec![
-        (vec!["archives"], "`archives` needs a subcommand: `elise archives add`, `list` or `remove`"),
-        (vec!["archives", "nope"], "`archives` needs a subcommand: `elise archives add`, `list` or `remove`"),
-        (vec!["archives", "--json"], "`archives` needs a subcommand: `elise archives add`, `list` or `remove`"),
+        (vec!["archives"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
+        (vec!["archives", "nope"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
+        (vec!["archives", "--json"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
         (vec!["branches"], "`branches` needs a subcommand: `elise branches add`"),
         (vec!["branches", "nope"], "`branches` needs a subcommand: `elise branches add`"),
-        (vec!["projects"], "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename`, `elise projects delete`"),
-        (vec!["work"], "`work` needs a subcommand: `elise work list`, `elise work remove`"),
-        (vec!["work", "nope"], "`work` needs a subcommand: `elise work list`, `elise work remove`"),
-        (vec!["key"], "`key` needs a subcommand: `elise key status`, `set` or `remove`"),
-        (vec!["key", "nope"], "`key` needs a subcommand: `elise key status`, `set` or `remove`"),
-        (vec!["usage", "budget"], "`usage budget` needs `set`: `elise usage budget set <usd>`"),
-        (vec!["usage", "budget", "--json"], "`usage budget` needs `set`: `elise usage budget set <usd>`"),
+        (vec!["projects"], "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename` or `elise projects delete`"),
+        (vec!["work"], "`work` needs a subcommand: `elise work list` or `elise work remove`"),
+        (vec!["work", "nope"], "`work` needs a subcommand: `elise work list` or `elise work remove`"),
+        (vec!["key"], "`key` needs a subcommand: `elise key status`, `elise key set` or `elise key remove`"),
+        (vec!["key", "nope"], "`key` needs a subcommand: `elise key status`, `elise key set` or `elise key remove`"),
+        (vec!["usage", "budget"], "`usage budget` needs a subcommand: `elise usage budget set`"),
+        (vec!["usage", "budget", "--json"], "`usage budget` needs a subcommand: `elise usage budget set`"),
+        (vec!["usage", "budget", "nope"], "`usage budget` needs a subcommand: `elise usage budget set`"),
+        (vec!["repos", "nope"], "`repos` needs a subcommand: `elise repos add`, `elise repos remove`, `elise repos restore` or `elise repos move`"),
+        (vec!["signals", "nope"], "`signals` needs a subcommand: `elise signals dismiss` or `elise signals settings`"),
+        (vec!["usage", "nope"], "`usage` needs a subcommand: `elise usage budget set`"),
     ];
     for (args, expected) in cases {
         assert_eq!(usage(&args), expected, "{args:?}");
@@ -609,7 +628,6 @@ fn help_anywhere_shows_the_commands_page() {
         (vec!["status", "--help"], "page status"),
         (vec!["status", "-h"], "page status"),
         (vec!["--help", "status"], "page status"),
-        (vec!["scan", "--branch", "--help"], "page scan"),
         (vec!["scan", "o/n", "--wait", "-h"], "page scan"),
         (vec!["status", "--nope", "--help"], "page status"),
         (vec!["pair", "--help"], "page pair"),
@@ -804,27 +822,7 @@ fn the_short_yes_with_an_equals_sign_is_refused_in_every_command() {
 }
 
 #[test]
-fn a_two_word_core_command_is_named_with_a_space_in_messages() {
-    assert_eq!(usage(&["scan", "show", "a", "--nope"]), "`scan show` does not take `--nope`");
-    assert_eq!(usage(&["work", "list", "--nope"]), "`work list` does not take `--nope`");
-    assert_eq!(usage(&["work", "remove", "a", "--nope"]), "`work remove` does not take `--nope`");
-    assert_eq!(usage(&["archives", "list", "a", "--nope"]), "`archives list` does not take `--nope`");
-    assert_eq!(usage(&["archives", "add", "a", "b", "--nope"]), "`archives add` does not take `--nope`");
-    assert_eq!(usage(&["scan-sho"]), "unknown command `scan-sho`. Did you mean `elise scan show`?");
-}
-
-#[test]
-fn every_two_word_command_is_named_with_a_space_in_messages() {
-    assert_eq!(usage(&["comment", "edit", "c", "--nope"]), "`comment edit` does not take `--nope`");
-    assert_eq!(usage(&["signals", "settings", "--nope"]), "`signals settings` does not take `--nope`");
-    assert_eq!(usage(&["comment", "edit", "c"]), "`comment edit` needs `--message <text>`");
-    assert_eq!(usage(&["projects", "list", "--nope"]), "`projects list` does not take `--nope`");
-    assert_eq!(usage(&["usage", "budget", "set", "1", "--nope"]), "`usage budget set` does not take `--nope`");
-    assert_eq!(usage(&["key", "status", "--nope"]), "`key status` does not take `--nope`");
-}
-
-#[test]
-fn inconsistency_the_hidden_hyphenated_names_work_and_are_suggested() {
+fn the_hidden_hyphenated_names_stay_for_scripts_and_are_suggested() {
     assert_eq!(command(&["scan-show", "abc"]), Command::ScanShow { scan_id: word("abc"), json: false });
     assert_eq!(command(&["work-list"]), Command::WorkList { json: false });
     assert_eq!(command(&["archives-list", "app"]), Command::ArchivesList { app: word("app"), json: false });
@@ -834,7 +832,7 @@ fn inconsistency_the_hidden_hyphenated_names_work_and_are_suggested() {
 }
 
 #[test]
-fn inconsistency_values_are_checked_by_the_parser_for_results_and_later_for_scan() {
+fn scan_values_are_checked_when_the_scan_starts_to_keep_their_own_error_codes() {
     assert_eq!(command(&["scan", "--fail-on", "bogus"]), scan(ScanArgs { fail_on: text("bogus"), ..ScanArgs::default() }));
     assert_eq!(
         command(&["scan", "--profile", "bogus", "--budget", "abc"]),
@@ -844,20 +842,36 @@ fn inconsistency_values_are_checked_by_the_parser_for_results_and_later_for_scan
 }
 
 #[test]
-fn the_missing_value_message_says_what_the_flag_takes_in_every_command() {
-    assert_eq!(usage(&["scan", "--branch"]), "`--branch` takes a branch name");
-    assert_eq!(usage(&["findings", "--scan"]), "`--scan` takes a Scan ID");
-    assert_eq!(usage(&["run", "--parallel"]), "`--parallel` takes a number from 1 to 3");
+fn every_takes_text_names_a_value_flag_of_the_table_and_every_value_flag_has_one() {
+    let table_flags: Vec<&str> =
+        table::COMMANDS.iter().flat_map(|spec| spec.flags).filter(|flag| flag.value.is_some()).map(|flag| flag.name).collect();
+    for (name, _) in line::TAKES {
+        assert!(table_flags.contains(&name), "{name} is described but no command takes it");
+    }
+    for name in table_flags {
+        assert!(line::TAKES.iter().any(|(known, _)| *known == name), "{name} takes a value but has no text");
+    }
 }
 
 #[test]
-fn inconsistency_repos_with_an_unknown_word_says_too_many_where_its_siblings_name_the_subcommands() {
-    assert_eq!(usage(&["repos", "nope"]), "too many arguments for `repos`");
+fn the_commands_with_special_words_are_in_the_table() {
+    let named = |words| table::COMMANDS.iter().filter(|spec| spec.words == words).map(|spec| spec.name).collect::<Vec<_>>();
+    assert_eq!(named(Words::Amounts), ["usage-budget-set"]);
+    assert_eq!(named(Words::Secret), ["key-set"]);
+}
+
+#[test]
+fn a_group_word_after_the_command_names_the_subcommands_for_repos_as_for_branches() {
+    assert_eq!(
+        usage(&["repos", "nope"]),
+        "`repos` needs a subcommand: `elise repos add`, `elise repos remove`, `elise repos restore` or `elise repos move`"
+    );
     assert_eq!(usage(&["branches", "nope"]), "`branches` needs a subcommand: `elise branches add`");
+    assert_eq!(usage(&["scans", "nope"]), "too many arguments for `scans`");
 }
 
 #[test]
-fn inconsistency_a_flag_before_the_command_is_an_unknown_command() {
+fn a_flag_before_the_command_is_an_unknown_command() {
     assert_eq!(usage(&["--json", "status"]), "unknown command `--json`");
     assert_eq!(usage(&["--no-input", "status"]), "unknown command `--no-input`");
 }
@@ -879,9 +893,14 @@ fn the_results_commands_report_the_first_bad_argument_from_the_left() {
 }
 
 #[test]
-fn inconsistency_help_wins_over_a_missing_value_and_a_flag_value_can_be_help() {
-    assert_eq!(shown(&["scan", "--branch", "-h"]), "page scan");
-    assert_eq!(shown(&["findings", "--severity", "--help"]), "page findings");
+fn a_help_flag_given_as_a_flags_value_is_a_missing_value_and_help_elsewhere_still_wins() {
+    assert_eq!(usage(&["scan", "--branch", "-h"]), "`--branch` takes a branch name");
+    assert_eq!(usage(&["scan", "--branch", "--help"]), "`--branch` takes a branch name");
+    assert_eq!(usage(&["findings", "--severity", "--help"]), "`--severity` takes a severity: critical, high, medium, low or informational");
+    assert_eq!(usage(&["findings", "--severity", "-h"]), "`--severity` takes a severity: critical, high, medium, low or informational");
+    assert_eq!(shown(&["scan", "--branch", "dev", "-h"]), "page scan");
+    assert_eq!(shown(&["scan", "-h", "--branch"]), "page scan");
+    assert_eq!(shown(&["scan", "--branch", "-h", "--help"]), "page scan");
 }
 
 #[test]
