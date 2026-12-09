@@ -240,8 +240,7 @@ pub async fn rename(store: &Store, app: &str, name: &str, json: bool) -> Exit {
         Err(why) => return access::denied(json, why),
     };
     let Some(found) = cli_archives::find_app(&repos, app) else {
-        let git_repo = repo_name::parse(app).is_ok_and(|named| !matches!(repo_name::find(&repos, &named), repo_name::Found::None));
-        if git_repo {
+        if cli_archives::names_git_repo(&repos, app) {
             let message = format!("Only an Upload app can be renamed, and `{app}` is a git repo.");
             return fail(json, Exit::Error, "not_an_upload_app", &message, "elise repos");
         }

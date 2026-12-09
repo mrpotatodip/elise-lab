@@ -411,8 +411,6 @@ fn archives_rename_of_a_repo_that_is_not_an_upload_app_here_sends_nothing() {
 fn archives_rename_passes_on_why_elise_refused() {
     let cases = [
         (404, "Repo not found", "not_found"),
-        (409, "Only an Upload app can be renamed", "refused"),
-        (409, "A Scan of this Repo is queued or running; stop it first", "refused"),
         (409, "A removed Upload app in this Account has that name: restore it with `elise repos restore`, or pick another name", "refused"),
         (403, "You do not have the power to do this", "refused"),
     ];

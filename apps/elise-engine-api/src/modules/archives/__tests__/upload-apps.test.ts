@@ -1,6 +1,14 @@
 import { eq } from "drizzle-orm";
 import { authUser, scanRunnerJobs, tenantProjects, tenantRunners } from "@repo/db-elise";
-import { accessAuditLog, scanRepoBranches, scanRepos, scans, scanUploadArchives } from "@repo/db-elise/schema";
+import {
+  accessAuditLog,
+  scanFiles,
+  scanRepoBranches,
+  scanRepos,
+  scans,
+  scanUploadArchives,
+  tenants,
+} from "@repo/db-elise/schema";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { AccessPower } from "@repo/contracts/elise";
@@ -418,7 +426,15 @@ describe("renaming an upload app", () => {
   const RefusalSchema = z.object({ error: z.object({ code: z.string().optional(), message: z.string() }) });
   const refusalOf = async (res: Response) => RefusalSchema.parse(await res.json()).error;
 
-  it("changes the name on the Repo, its past Scans and its Scan jobs, and keeps its zips and Project", async () => {
+  const filesFound = async (account: string, q: string) =>
+    z
+      .object({ data: z.object({ files: z.array(z.object({ repo: z.string() })) }) })
+      .parse(await (await call(account, `/files?q=${q}`)).json())
+      .data.files.map((file) => file.repo);
+  const freePickOf = async (tenantId: string) =>
+    (await test.raw.select({ repoId: tenants.freeRepoId }).from(tenants).where(eq(tenants.id, tenantId)))[0]?.repoId;
+
+  it("changes the name on the Repo, its past Scans, files and Scan jobs, and keeps its zips, Project and Free pick", async () => {
     const { env } = fakeBindings();
     const tenantId = accountOf.get("acme") ?? "";
     const appId = await newApp("acme", "Biling");
@@ -442,6 +458,15 @@ describe("renaming an upload app", () => {
       optionsJson: "{}",
       priorsJson: "",
     });
+    await test.raw.insert(scanFiles).values({
+      tenantId,
+      scanId: "rename-scan",
+      name: "REPORT.md",
+      r2Key: `accounts/${tenantId}/scans/rename-scan/REPORT.md`,
+      sizeBytes: 1,
+      contentType: "text/markdown",
+    });
+    await test.raw.update(tenants).set({ freeRepoId: appId }).where(eq(tenants.id, tenantId));
 
     const res = await rename("acme", appId, "Billing");
     const [job] = await test.raw
@@ -463,6 +488,9 @@ describe("renaming an upload app", () => {
       scan: await scanRepoOf("rename-scan"),
       job: job.repoUrl,
       zips: zips.length,
+      foundByNewName: await filesFound("acme", "Billing"),
+      foundByOldName: await filesFound("acme", "Biling"),
+      freePick: await freePickOf(tenantId),
     }).toEqual({
       status: 200,
       data: { id: appId, name: "Billing" },
@@ -472,6 +500,21 @@ describe("renaming an upload app", () => {
       scan: "Billing",
       job: "Billing",
       zips: 1,
+      foundByNewName: ["Billing"],
+      foundByOldName: [],
+      freePick: appId,
+    });
+  });
+
+  it("brings a removed app back through the restore route", async () => {
+    const appId = await newApp("acme", "Comes back");
+    await call("acme", `/repos/${appId}`, { method: "DELETE" });
+
+    const res = await call("acme", `/repos/${appId}/restore`, { method: "POST" });
+
+    expect({ status: res.status, listed: (await reposListed("acme")).includes("Comes back") }).toEqual({
+      status: 200,
+      listed: true,
     });
   });
 

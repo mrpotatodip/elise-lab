@@ -624,7 +624,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Repos",
         summary: "Bring a removed repo back with its Scans.",
         usage: "elise repos restore <repo> [--json]",
-        about: "Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.",
+        about: "Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed.The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",

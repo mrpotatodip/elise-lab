@@ -25,7 +25,6 @@ export const UploadArchiveQuerySchema = z.object({ label: z.string().trim().min(
 
 export const UploadArchiveRemovedSchema = z.object({ removed: z.literal(true) });
 
-// PATCH /repos/:repoId: the same name rule as creating an Upload app.
 export const RenameUploadAppBodySchema = z.object({
   name: z.string().trim().regex(UPLOAD_APP_NAME_PATTERN, UPLOAD_APP_NAME_MESSAGE),
 });

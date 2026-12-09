@@ -8,7 +8,7 @@ use crate::Exit;
 use elise_runner_core::cli_manage::{self, FoundProject};
 use elise_runner_core::cli_repos::{self, ProjectRow, RepoRow};
 use elise_runner_core::engine_client::{EngineClient, Scope};
-use elise_runner_core::repo_name::{self, Found, RepoName};
+use elise_runner_core::repo_name::Found;
 use elise_runner_core::scan_start;
 use serde_json::{json, Value};
 
@@ -121,7 +121,8 @@ async fn repos_remove(store: &Store, text: &str, yes: bool, interactive: bool, j
     if let Err(why) = cli_manage::remove_repo(&client, &repo.id).await {
         return access::denied(json, why);
     }
-    json::say(json, &format!("Removed {name}. `elise repos restore {name}` brings it back."));
+    let typed = if name.contains(char::is_whitespace) { format!("\"{name}\"") } else { name.clone() };
+    json::say(json, &format!("Removed {name}. `elise repos restore {typed}` brings it back."));
     if json {
         return json::emit(Exit::Ok, json!({ "repo": short_repo(&repo), "removed": true }), None);
     }
@@ -133,24 +134,15 @@ async fn repos_restore(store: &Store, text: &str, json: bool) -> Exit {
         Ok(client) => client,
         Err(exit) => return exit,
     };
-    let name = match repo_name::parse(text) {
-        Ok(RepoName::Current) => {
-            return fail(
-                json,
-                Exit::Usage,
-                "bad_repo_name",
-                "`.` cannot name a removed repo. Name it by URL, owner/name or ID.",
-                "elise help repos",
-            )
-        }
-        Ok(name) => name,
-        Err(message) => return fail(json, Exit::Usage, "bad_repo_name", &message, "elise help repos"),
-    };
     let removed = match cli_manage::list_removed_repos(&client).await {
         Ok(removed) => removed,
         Err(why) => return access::denied(json, why),
     };
-    let repo = match repo_name::find(&removed, &name) {
+    let found = match cli_manage::find_removed(&removed, text) {
+        Ok(found) => found,
+        Err(message) => return fail(json, Exit::Usage, "bad_repo_name", &message, "elise help repos"),
+    };
+    let repo = match found {
         Found::One(repo) => repo.clone(),
         Found::None => {
             let message = format!("No removed repo matches `{text}`. Removed repos are the ones `elise repos` no longer lists.");

@@ -4,7 +4,6 @@ import {
   FREE_ZIPS_MAX,
   UPLOAD_ARCHIVES_PER_APP_MAX,
   UPLOAD_FILES_MAX,
-  UPLOAD_NOT_A_ZIP_MESSAGE,
   UPLOAD_PATH_DEPTH_MAX,
   UPLOAD_STORAGE_PER_TENANT_MAX_MB,
   UPLOAD_UNPACKED_MAX_MB,
@@ -26,6 +25,7 @@ import {
 import {
   FREE_ZIPS_FULL,
   MB,
+  NOT_A_ZIP,
   PATH_TOO_DEEP,
   STORAGE_FULL,
   TOO_MANY_ARCHIVES,
@@ -44,8 +44,6 @@ import {
 } from "#/modules/archives/queries";
 import { SEALED_OBJECT_METADATA, sealerEffect, unsealerEffect } from "#/modules/sealed-data";
 import { archiveKeyOf, archivePrefixOf, isZip, sha256HexOf, zipContentsOf } from "#/modules/archives/utils";
-
-export const NOT_A_ZIP = UPLOAD_NOT_A_ZIP_MESSAGE;
 
 export const listArchivesSvc = (
   db: AppDbType,
