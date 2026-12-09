@@ -1,7 +1,9 @@
+import { CHEF_PROTOCOL_OLDEST } from "@repo/contracts/chef";
 import { parties, partyMasterTypes } from "@repo/db-elise/schema";
 import { createTestDb } from "@repo/db-elise/test-db";
 import { eq } from "drizzle-orm";
 import { createChefApp } from "#/app";
+import helloFixture from "../../../../packages/contracts/fixtures/chef-helper/hello.json";
 import type { HelperLines } from "#/deps";
 import { createChangeSignal } from "#/line/change-signal";
 import type { HelperImport, HelperJob } from "#/modules/helper/helper-messages";
@@ -21,6 +23,7 @@ const memoryLines = () => {
 
 const memoryHelpers = () => {
   const online = new Set<string>();
+  const protocols = new Map<string, number>();
   const jobs: HelperJob[] = [];
   const imports: HelperImport[] = [];
   const faults = { loseNextSend: false };
@@ -30,6 +33,7 @@ const memoryHelpers = () => {
       return new Response(null);
     },
     connected: async (helperId) => online.has(helperId),
+    protocol: async (helperId) => protocols.get(helperId) ?? CHEF_PROTOCOL_OLDEST,
     send: async (helperId, job) => {
       if (faults.loseNextSend) {
         faults.loseNextSend = false;
@@ -44,7 +48,7 @@ const memoryHelpers = () => {
       online.delete(helperId);
     },
   };
-  return { online, jobs, imports, faults, lines };
+  return { online, protocols, jobs, imports, faults, lines };
 };
 
 export const HELPER_ID = "0198f0a2-0000-4000-8000-000000000001";
@@ -176,9 +180,10 @@ export async function openChef({ waitMs = 20_000, pickupMs = 20_000 } = {}) {
       }),
     );
 
-  const connectHelper = async () => {
+  const connectHelper = async ({ protocol = helloFixture.protocol }: { protocol?: number | null } = {}) => {
     const made = await makeToken("mac", "helper");
     await openHelperLine(made.token);
+    if (protocol !== null) helpers.protocols.set(HELPER_ID, protocol);
     const line = { helperId: HELPER_ID, ownerPartyId: owner.id };
     await app.helperMessage(line, JSON.stringify({ type: "checkouts", checkouts: [CHECKOUT] }));
     const failJob = (sessionId: string, message: string) =>

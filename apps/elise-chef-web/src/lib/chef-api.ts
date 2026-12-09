@@ -9,6 +9,7 @@ import {
 } from "@repo/contracts/chef";
 import { env } from "cloudflare:workers";
 import { Option, Schema } from "effect";
+import { FAILURE_TEXT } from "./failure-text";
 
 export type ChefRequestBody =
   | ChefActionBody
@@ -29,7 +30,7 @@ async function request(path: string, body?: ChefRequestBody) {
   });
   if (response.ok) return response;
   const failure = readFailure(await response.json().catch(() => null));
-  throw new Error(Option.isSome(failure) ? failure.value.error.message : "Chef could not do that. Try again.");
+  throw new Error(FAILURE_TEXT[Option.isSome(failure) ? failure.value.error.code : "OTHER"]);
 }
 
 export async function chefRead<Answer extends { readonly data: unknown }, Encoded>(

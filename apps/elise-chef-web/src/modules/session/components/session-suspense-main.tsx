@@ -42,18 +42,11 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
       }
       docsSetup={<SessionDocsSetup sessionId={sessionId} />}
       decisions={
-        <>
-          <DecisionTree
-            decisions={session.decisions}
-            onReopen={(id) => reopenDecision.mutate(id)}
-            reopening={reopenDecision.isPending}
-          />
-          {reopenDecision.error ? (
-            <p role="alert" className="mt-2 text-sm text-destructive">
-              {reopenDecision.error.message}
-            </p>
-          ) : null}
-        </>
+        <DecisionTree
+          decisions={session.decisions}
+          onReopen={(id) => reopenDecision.mutate(id)}
+          reopening={reopenDecision.isPending}
+        />
       }
     >
       {session.helperId ? <HelperStatus helperId={session.helperId} /> : null}

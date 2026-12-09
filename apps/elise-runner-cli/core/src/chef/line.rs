@@ -1,5 +1,5 @@
 use super::claude::{self, Job};
-use super::{docs, find_checkouts, Settings};
+use super::{docs, find_checkouts, Settings, CHEF_PROTOCOL};
 use futures_util::{SinkExt, StreamExt};
 use reqwest::Url;
 use serde::Deserialize;
@@ -153,6 +153,10 @@ impl Jobs {
 
 async fn serve(socket: Socket, helper: &Helper, jobs: &mut Jobs, replies: &mut UnboundedReceiver<String>) {
     let (mut sink, mut stream) = socket.split();
+    let hello = json!({ "type": "hello", "protocol": CHEF_PROTOCOL });
+    if sink.send(Message::text(hello.to_string())).await.is_err() {
+        return;
+    }
     let mut rescan = interval(RESCAN_EVERY);
     let mut ping = interval(PING_EVERY);
     let mut heard = Instant::now();

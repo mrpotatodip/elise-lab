@@ -5,7 +5,6 @@ type SessionDocsSetupProps = { sessionId: string };
 
 export function SessionDocsSetup({ sessionId }: SessionDocsSetupProps) {
   const { importDocs, confirmNoDocs } = useSessionActions(sessionId);
-  const failed = importDocs.error ?? confirmNoDocs.error;
   const busy = importDocs.isPending || confirmNoDocs.isPending;
 
   return (
@@ -22,11 +21,6 @@ export function SessionDocsSetup({ sessionId }: SessionDocsSetupProps) {
           This Codebase has no docs
         </Button>
       </div>
-      {failed ? (
-        <p role="alert" className="text-sm text-destructive">
-          {failed.message}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -44,7 +44,6 @@ function TokenView() {
       await createToken.mutateAsync(body, { onSuccess: () => form.reset() }).catch(() => {});
     },
   });
-  const failed = createToken.error ?? revokeToken.error;
 
   return (
     <>
@@ -103,11 +102,6 @@ function TokenView() {
             </p>
           ) : null}
         </Card>
-      ) : null}
-      {failed ? (
-        <p role="alert" className="text-sm text-destructive">
-          {failed.message}
-        </p>
       ) : null}
       <ul className="divide-y divide-border rounded-xl border border-border bg-card empty:hidden">
         {tokens.map((token) => (

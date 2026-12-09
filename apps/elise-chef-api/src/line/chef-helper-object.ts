@@ -1,11 +1,12 @@
+import { CHEF_PROTOCOL_OLDEST } from "@repo/contracts/chef";
 import { DurableObject } from "cloudflare:workers";
 import { chefApp, type ChefEnv } from "#/chef-env";
 import type { HelperLine } from "#/deps";
-import type { HelperRequest } from "#/modules/helper/helper-messages";
+import { readHelperHello, type HelperRequest } from "#/modules/helper/helper-messages";
 
 const SILENT_MS = 60_000;
 
-type Attached = HelperLine & { openedAt: number };
+type Attached = HelperLine & { openedAt: number; protocol: number };
 
 export class ChefHelperObject extends DurableObject<ChefEnv> {
   constructor(ctx: DurableObjectState, env: ChefEnv) {
@@ -17,7 +18,7 @@ export class ChefHelperObject extends DurableObject<ChefEnv> {
     this.drop();
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ ...line, openedAt: Date.now() } satisfies Attached);
+    server.serializeAttachment({ ...line, openedAt: Date.now(), protocol: CHEF_PROTOCOL_OLDEST } satisfies Attached);
     return client;
   }
 
@@ -43,6 +44,12 @@ export class ChefHelperObject extends DurableObject<ChefEnv> {
     return this.live() !== undefined;
   }
 
+  protocol() {
+    const socket = this.live();
+    // SAFETY: `open` is the only writer of the attachment, and `webSocketMessage` only changes its protocol.
+    return socket ? (socket.deserializeAttachment() as Attached).protocol : CHEF_PROTOCOL_OLDEST;
+  }
+
   send(request: HelperRequest) {
     const socket = this.live();
     socket?.send(JSON.stringify(request));
@@ -56,7 +63,13 @@ export class ChefHelperObject extends DurableObject<ChefEnv> {
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer) {
     if (typeof message !== "string") return;
     // SAFETY: `open` is the only writer of the attachment.
-    const { helperId, ownerPartyId } = socket.deserializeAttachment() as Attached;
+    const attached = socket.deserializeAttachment() as Attached;
+    const protocol = readHelperHello(message);
+    if (protocol !== undefined) {
+      socket.serializeAttachment({ ...attached, protocol } satisfies Attached);
+      return;
+    }
+    const { helperId, ownerPartyId } = attached;
     await chefApp(this.env).helperMessage({ helperId, ownerPartyId }, message);
   }
 

@@ -1,3 +1,4 @@
+import { chefHelperTooOldFor, chefTooOldText } from "@repo/contracts/chef";
 import { Effect, Option } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, type NotFound } from "#/errors";
@@ -11,14 +12,16 @@ const NO_ANSWER = "The agent did not answer the Import. Update `elise` on your M
 const helperForSvc = (deps: ChefDeps, { helperId, codebase }: StoredSession) =>
   Effect.gen(function* () {
     if (helperId) {
-      yield* requireAgentSvc(deps, helperId, codebase);
+      yield* requireAgentSvc(deps, helperId, codebase, "import");
       return helperId;
     }
     const connected = (yield* listHelpersSvc(deps)).filter((helper) => helper.connected);
-    const reporting = connected.find((helper) =>
+    const reporting = connected.filter((helper) =>
       helper.checkouts.some(({ path, remote }) => path === codebase.path && remote === codebase.remote),
     );
-    if (reporting) return reporting.id;
+    const current = reporting.find((helper) => !chefHelperTooOldFor(helper.protocol).includes("import"));
+    if (current) return current.id;
+    if (reporting.length > 0) return yield* new Conflict({ message: chefTooOldText("import") });
     const message = connected.length > 0 ? `No connected Mac reports ${codebase.path} as this checkout.` : NO_AGENT;
     return yield* new Conflict({ message });
   });

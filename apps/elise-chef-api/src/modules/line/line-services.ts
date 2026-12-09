@@ -1,3 +1,4 @@
+import { CHEF_PROTOCOL_OLDEST } from "@repo/contracts/chef";
 import { Effect, Option } from "effect";
 import type { ChefDeps } from "#/deps";
 import { LineError } from "#/errors";
@@ -19,6 +20,9 @@ export const tellSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect
 
 export const helperConnectedSvc = (deps: ChefDeps, helperId: string): Effect.Effect<boolean> =>
   reach(() => deps.helpers.connected(helperId)).pipe(orElse(false));
+
+export const helperProtocolSvc = (deps: ChefDeps, helperId: string): Effect.Effect<number> =>
+  reach(() => deps.helpers.protocol(helperId)).pipe(orElse(CHEF_PROTOCOL_OLDEST));
 
 export const sendToHelperSvc = (deps: ChefDeps, helperId: string, request: HelperRequest): Effect.Effect<boolean> =>
   reach(() => deps.helpers.send(helperId, request)).pipe(orElse(false));

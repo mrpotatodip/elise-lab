@@ -16,6 +16,8 @@ use std::path::PathBuf;
 
 pub const CHEF_TOKEN_VARIABLE: &str = "ELISE_CHEF_TOKEN";
 
+pub const CHEF_PROTOCOL: u32 = 2;
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {

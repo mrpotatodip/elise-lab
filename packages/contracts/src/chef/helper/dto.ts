@@ -5,6 +5,7 @@ export const ChefHelperSchema = Schema.Struct({
   id: Schema.UUID,
   name: Schema.String,
   connected: Schema.Boolean,
+  protocol: Schema.Int,
   checkouts: Schema.Array(ChefCodebaseSchema),
 });
 

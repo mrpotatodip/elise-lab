@@ -76,11 +76,6 @@ export function SessionNewForm() {
             </div>
           )}
         </form.Field>
-        {startSession.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {startSession.error.message}
-          </p>
-        ) : null}
         <Button type="submit" className="self-start" disabled={choices.length === 0 || startSession.isPending}>
           New Session
         </Button>

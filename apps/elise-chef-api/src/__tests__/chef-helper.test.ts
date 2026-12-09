@@ -1,3 +1,4 @@
+import helloFixture from "../../../../packages/contracts/fixtures/chef-helper/hello.json";
 import jobFixture from "../../../../packages/contracts/fixtures/chef-helper/job.json";
 import { CHECKOUT, HELPER_ID, openChef } from "./chef-session";
 
@@ -228,7 +229,9 @@ describe("a helper's line", () => {
     expect(await chef.listHelpers()).toEqual([]);
 
     const { tokenId } = await chef.connectHelper();
-    expect(await chef.listHelpers()).toEqual([{ id: HELPER_ID, name: "mac", connected: true, checkouts: [CHECKOUT] }]);
+    expect(await chef.listHelpers()).toEqual([
+      { id: HELPER_ID, name: "mac", connected: true, protocol: helloFixture.protocol, checkouts: [CHECKOUT] },
+    ]);
 
     await chef.revokeToken(tokenId);
 

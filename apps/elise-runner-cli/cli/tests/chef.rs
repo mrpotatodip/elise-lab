@@ -12,6 +12,7 @@ use tungstenite::{Message, WebSocket};
 
 const TOKEN: &str = "chef_0123abcd";
 const SESSION: &str = "0198f0a2-7c1e-4b57-9a43-2f6d1c9e5b10";
+const HELLO: &str = include_str!("../../../../packages/contracts/fixtures/chef-helper/hello.json");
 const JOB: &str = include_str!("../../../../packages/contracts/fixtures/chef-helper/job.json");
 
 struct Mac {
@@ -113,6 +114,7 @@ struct Line {
     socket: WebSocket<TcpStream>,
     path: String,
     authorization: String,
+    hello: Value,
 }
 
 impl Chef {
@@ -142,7 +144,11 @@ impl Chef {
             Ok(response)
         })
         .unwrap();
-        Line { socket, path, authorization }
+        let mut line = Line { socket, path, authorization, hello: Value::Null };
+        if let Ok(Message::Text(text)) = line.socket.read() {
+            line.hello = serde_json::from_str(text.as_str()).unwrap();
+        }
+        line
     }
 }
 
@@ -238,6 +244,19 @@ fn a_glossary_path_from_chef_that_could_widen_the_write_rules_is_left_out() {
     let runs = mac.wait_for_claude(1);
     let settings: Value = serde_json::from_str(value_after(&args_of(&runs[0]), "--settings").unwrap()).unwrap();
     assert_eq!(settings["permissions"]["allow"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn the_helper_says_hello_with_its_protocol_before_anything_else() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+
+    let mut line = chef.accept();
+
+    let fixture: Value = serde_json::from_str(HELLO).unwrap();
+    assert_eq!(line.hello, fixture);
+    assert_eq!(line.read()["type"], "checkouts");
 }
 
 #[test]

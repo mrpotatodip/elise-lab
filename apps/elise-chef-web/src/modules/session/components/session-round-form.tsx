@@ -74,11 +74,6 @@ export function SessionRoundForm({ sessionId, round }: SessionRoundFormProps) {
           </>
         )}
       </form.Field>
-      {submitRound.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {submitRound.error.message}
-        </p>
-      ) : null}
       <Button type="submit" className="self-start" disabled={submitRound.isPending}>
         Submit round
       </Button>

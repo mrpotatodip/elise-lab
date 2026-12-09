@@ -1,5 +1,5 @@
-import { ChefCodebaseSchema } from "@repo/contracts/chef";
-import { Schema } from "effect";
+import { ChefCodebaseSchema, ChefHelperHelloSchema } from "@repo/contracts/chef";
+import { Option, Schema } from "effect";
 import { DocFilesSchema } from "#/modules/doc/utils/doc-files-schema";
 
 export const HelperJobSchema = Schema.Struct({
@@ -37,6 +37,10 @@ export const HelperMessageSchema = Schema.parseJson(
     Schema.Struct({ type: Schema.Literal("import_failed"), sessionId: Schema.UUID, message: Schema.String }),
   ),
 );
+
+const readHello = Schema.decodeUnknownOption(Schema.parseJson(ChefHelperHelloSchema));
+
+export const readHelperHello = (text: string): number | undefined => Option.getOrUndefined(readHello(text))?.protocol;
 
 export type HelperJob = Schema.Schema.Type<typeof HelperJobSchema>;
 export type HelperImport = Schema.Schema.Type<typeof HelperImportSchema>;

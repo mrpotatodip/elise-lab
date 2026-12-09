@@ -27,7 +27,6 @@ export function InstructionsForm({ instructions }: InstructionsFormProps) {
     },
   });
   const { title, when } = LABELS[kind];
-  const failed = saveInstructions.error ?? resetInstructions.error;
   const id = `instructions-${kind}`;
 
   return (
@@ -61,11 +60,6 @@ export function InstructionsForm({ instructions }: InstructionsFormProps) {
             </>
           )}
         </form.Field>
-        {failed ? (
-          <p role="alert" className="text-sm text-destructive">
-            {failed.message}
-          </p>
-        ) : null}
         <div className="flex flex-wrap gap-2">
           <form.Subscribe selector={(state) => state.values.body === body}>
             {(unchanged) => (

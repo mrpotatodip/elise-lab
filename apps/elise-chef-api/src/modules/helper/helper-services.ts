@@ -1,4 +1,11 @@
-import type { ChefCodebase, ChefHelper, ChefInstructionsKindValue } from "@repo/contracts/chef";
+import {
+  chefHelperTooOldFor,
+  chefTooOldText,
+  type ChefCodebase,
+  type ChefHelper,
+  type ChefInstructionsKindValue,
+  type ChefJobKind,
+} from "@repo/contracts/chef";
 import { Effect, Option, Schema } from "effect";
 import type { ChefDeps, HelperLine } from "#/deps";
 import { Conflict, type DbError, type NotFound } from "#/errors";
@@ -6,7 +13,7 @@ import { countJobEffect, dropLostJobsEffect } from "#/modules/action/action-quer
 import { findCodebaseEffect, listContextsEffect } from "#/modules/doc/doc-queries";
 import { receiveImportSvc } from "#/modules/doc/import-receive-services";
 import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
-import { helperConnectedSvc, sendToHelperSvc, tellSessionSvc } from "#/modules/line/line-services";
+import { helperConnectedSvc, helperProtocolSvc, sendToHelperSvc, tellSessionSvc } from "#/modules/line/line-services";
 import { setAgentErrorEffect } from "#/modules/session/session-queries";
 import { HelperMessageSchema } from "./helper-messages";
 import { findHelperEffect, listHelpersEffect, saveCheckoutsEffect, upsertHelperEffect } from "./helper-queries";
@@ -50,7 +57,11 @@ export const listHelpersSvc = (deps: ChefDeps): Effect.Effect<ChefHelper[], DbEr
     const helpers = yield* listHelpersEffect(deps.db, deps.ownerPartyId);
     return yield* Effect.forEach(
       helpers,
-      (helper) => helperConnectedSvc(deps, helper.id).pipe(Effect.map((connected) => ({ ...helper, connected }))),
+      (helper) =>
+        Effect.all({
+          connected: helperConnectedSvc(deps, helper.id),
+          protocol: helperProtocolSvc(deps, helper.id),
+        }).pipe(Effect.map((line) => ({ ...helper, ...line }))),
       { concurrency: "unbounded" },
     );
   });
@@ -71,10 +82,14 @@ export const requireAgentSvc = (
   deps: ChefDeps,
   helperId: string,
   codebase: ChefCodebase,
+  kind: ChefJobKind = "job",
 ): Effect.Effect<void, Conflict | DbError> =>
   Effect.gen(function* () {
     if (!(yield* helperConnectedSvc(deps, helperId))) {
       return yield* new Conflict({ message: NO_AGENT });
+    }
+    if (chefHelperTooOldFor(yield* helperProtocolSvc(deps, helperId)).includes(kind)) {
+      return yield* new Conflict({ message: chefTooOldText(kind) });
     }
     if (!(yield* reportsCheckoutSvc(deps, helperId, codebase))) {
       return yield* new Conflict({ message: notReported(codebase) });

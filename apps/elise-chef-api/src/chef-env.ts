@@ -36,6 +36,7 @@ export const chefApp = (env: ChefEnv) => {
       return helperOf(env, helperId).fetch(new Request(request, { headers }));
     },
     connected: async (helperId) => await helperOf(env, helperId).connected(),
+    protocol: async (helperId) => await helperOf(env, helperId).protocol(),
     send: async (helperId, job) => await helperOf(env, helperId).send(job),
     drop: async (helperId) => {
       await helperOf(env, helperId).drop();

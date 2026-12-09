@@ -88,11 +88,6 @@ export function SessionNextStep({ session }: SessionNextStepProps) {
         ) : null}
       </div>
       {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
-      {sendAction.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {sendAction.error.message}
-        </p>
-      ) : null}
     </Card>
   );
 }
