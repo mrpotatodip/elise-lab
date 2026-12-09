@@ -98,7 +98,8 @@ pub async fn resolve_repo(client: &EngineClient<'_>, text: &str, json: bool) -> 
         Err(message) if cli_archives::app_name_problem(text.trim()).is_some() => return Err(usage(&message)),
         Err(message) => {
             let repos = cli_repos::list_repos(client).await.map_err(|why| denied(json, why))?;
-            let app = cli_archives::find_app(&repos, text.trim()).ok_or_else(|| usage(&message))?;
+            let app = cli_archives::find_app(&repos, text.trim())
+                .ok_or_else(|| usage(&format!("{message}. No upload app is named `{}` either.", text.trim())))?;
             return Ok(Resolved::Known(Box::new(Target { repo: app.clone(), branch: None })));
         }
     };

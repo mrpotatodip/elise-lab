@@ -48,7 +48,7 @@ async fn target(client: &EngineClient<'_>, text: &str, json: bool, help: &str) -
     let repos = cli_archives::list_repos(client).await.map_err(|why| access::denied(json, why))?;
     if let Some(app) = cli_archives::find_app(&repos, text) {
         let zips = cli_archives::list(client, &app.id).await.map_err(|why| access::denied(json, why))?.len();
-        return Ok(Target { existing: Some(app.clone()), name: cli_archives::app_name(app).to_string(), zips });
+        return Ok(Target { existing: Some(app.clone()), name: app.name(), zips });
     }
     if matches!(repo_name::parse(text), Ok(RepoName::Id(_))) {
         return Err(app_not_found(json, text));
@@ -209,7 +209,7 @@ pub async fn list(store: &Store, app: &str, json: bool) -> Exit {
         Ok(archives) => archives,
         Err(why) => return access::denied(json, why),
     };
-    let name = cli_archives::app_name(&app);
+    let name = app.name();
     if json {
         let listed: Vec<_> = archives.iter().map(|archive| archive.to_json()).collect();
         return json::emit(Exit::Ok, json!({ "app": { "id": app.id, "name": name }, "archives": listed }), None);
@@ -246,7 +246,7 @@ pub async fn rename(store: &Store, app: &str, name: &str, json: bool) -> Exit {
         }
         return app_not_found(json, app);
     };
-    let previous = cli_archives::app_name(found);
+    let previous = found.name();
     let renamed = match cli_archives::rename_app(&client, &found.id, name).await {
         Ok(renamed) => renamed,
         Err(why) => return access::denied(json, why),
@@ -272,7 +272,7 @@ pub async fn remove(store: &Store, app: &str, archive: &str, yes: bool, interact
         Ok(app) => app,
         Err(exit) => return exit,
     };
-    let name = cli_archives::app_name(&app).to_string();
+    let name = app.name();
     let archives = match cli_archives::list(&client, &app.id).await {
         Ok(archives) => archives,
         Err(why) => return access::denied(json, why),
