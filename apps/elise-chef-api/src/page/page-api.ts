@@ -1,5 +1,7 @@
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup, HttpServer } from "@effect/platform";
 import {
+  AddChefTicketBodySchema,
+  AddChefTicketResponseSchema,
   ChefActionBodySchema,
   ChefFailureResponseSchema,
   type ChefFailureCodeValue,
@@ -36,6 +38,7 @@ import {
   submitRoundSvc,
 } from "#/modules/session/session-services";
 import { listTokensEffect } from "#/modules/token/token-queries";
+import { addTicketSvc } from "#/modules/ticket/ticket-services";
 import { createTokenSvc, revokeTokenSvc } from "#/modules/token/token-services";
 
 export const failureOf = <Code extends ChefFailureCodeValue>(code: Code) =>
@@ -78,6 +81,12 @@ const session = HttpApiGroup.make("session")
     HttpApiEndpoint.post("importDocs", "/sessions/:sessionId/docs/import")
       .setPath(Schema.Struct({ sessionId: Schema.UUID }))
       .addSuccess(Schema.Struct({ data: Schema.Struct({ imported: Schema.Boolean }), error: Schema.Null })),
+  )
+  .add(
+    HttpApiEndpoint.post("addTicket", "/sessions/:sessionId/tickets")
+      .setPath(Schema.Struct({ sessionId: Schema.UUID }))
+      .setPayload(AddChefTicketBodySchema)
+      .addSuccess(AddChefTicketResponseSchema),
   )
   .add(
     HttpApiEndpoint.post("start", "/sessions")
@@ -170,6 +179,7 @@ export const pageWebHandler = (deps: ChefDeps) =>
               )
               .handle("noDocs", ({ path }) => forPage(confirmNoDocsSvc(deps, path.sessionId)))
               .handle("importDocs", ({ path }) => forPage(requestImportSvc(deps, path.sessionId)))
+              .handle("addTicket", ({ path, payload }) => forPage(addTicketSvc(deps, path.sessionId, payload)))
               .handle("start", ({ payload }) => forPage(startHelperSessionSvc(deps, payload))),
           ),
           HttpApiBuilder.group(pageApi, "instructions", (handlers) =>

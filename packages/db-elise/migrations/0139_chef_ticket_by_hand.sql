@@ -1,0 +1,1 @@
+ALTER TABLE "chef_tickets" ADD COLUMN "by_hand" boolean DEFAULT false NOT NULL;

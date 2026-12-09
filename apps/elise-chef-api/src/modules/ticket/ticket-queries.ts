@@ -23,6 +23,7 @@ export type StoredTicket = {
   status: ChefTicketStatusValue;
   branch: string | null;
   pullRequest: string | null;
+  byHand: boolean;
   blockedBy: number[];
   decisions: string[];
   criteria: ChefCriterion[];
@@ -60,7 +61,7 @@ export const listTicketsEffect = (db: ChefDb, sessionId: string): Effect.Effect<
       catch: toDbError,
     });
     const numberOf = new Map(rows.map(({ id, number }) => [id, number]));
-    return rows.map(({ id, number, revision, title, description, status, branch, pullRequest }) => ({
+    return rows.map(({ id, number, revision, title, description, status, branch, pullRequest, byHand }) => ({
       rowId: id,
       number,
       revision,
@@ -69,6 +70,7 @@ export const listTicketsEffect = (db: ChefDb, sessionId: string): Effect.Effect<
       status,
       branch,
       pullRequest,
+      byHand,
       blockedBy: edges
         .filter((edge) => edge.ticketId === id)
         .map((edge) => numberOf.get(edge.dependsOnId)!)
@@ -132,6 +134,35 @@ export const saveTicketsEffect = (
         db.delete(chefTicketDependencies).where(inArray(chefTicketDependencies.ticketId, written)),
         db.delete(chefTicketDecisions).where(inArray(chefTicketDecisions.ticketId, written)),
         ...links,
+      ]),
+    catch: toDbError,
+  });
+};
+
+export const addTicketEffect = (
+  db: ChefDb,
+  sessionId: string,
+  revision: number,
+  draft: Omit<TicketDraft, "isNew">,
+): Effect.Effect<void, DbError> => {
+  const { rowId, number, title, description, criteria, blockedByIds, decisionIds } = draft;
+  return Effect.tryPromise({
+    try: () =>
+      db.batch([
+        db.insert(chefTickets).values({ id: rowId, sessionId, number, revision, title, description, byHand: true }),
+        db
+          .insert(chefTicketCriteria)
+          .values(criteria.map((text, index) => ({ ticketId: rowId, number: index + 1, text }))),
+        ...(blockedByIds.length > 0
+          ? [
+              db
+                .insert(chefTicketDependencies)
+                .values(blockedByIds.map((dependsOnId) => ({ ticketId: rowId, dependsOnId }))),
+            ]
+          : []),
+        ...(decisionIds.length > 0
+          ? [db.insert(chefTicketDecisions).values(decisionIds.map((decisionId) => ({ ticketId: rowId, decisionId })))]
+          : []),
       ]),
     catch: toDbError,
   });

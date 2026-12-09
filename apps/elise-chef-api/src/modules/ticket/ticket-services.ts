@@ -1,4 +1,10 @@
-import type { ChefSpecRevision, ChefTicket, ChefTicketStatusValue } from "@repo/contracts/chef";
+import {
+  CHEF_TICKETS_MAX,
+  type AddChefTicketBody,
+  type ChefSpecRevision,
+  type ChefTicket,
+  type ChefTicketStatusValue,
+} from "@repo/contracts/chef";
 import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
@@ -7,7 +13,13 @@ import { tellSessionSvc } from "#/modules/line/line-services";
 import { findSessionEffect } from "#/modules/session/session-queries";
 import { listRevisionsEffect } from "#/modules/spec/spec-queries";
 import { isCurrent, isUnderstood } from "#/modules/spec/utils/understanding";
-import { finishTicketEffect, listTicketsEffect, saveTicketsEffect, startTicketEffect } from "./ticket-queries";
+import {
+  addTicketEffect,
+  finishTicketEffect,
+  listTicketsEffect,
+  saveTicketsEffect,
+  startTicketEffect,
+} from "./ticket-queries";
 import { loopedTicket, toChefTickets } from "./utils/ticket-graph";
 
 export const readTicketsSvc = (
@@ -75,6 +87,45 @@ export const writeTicketsSvc = (
     yield* tellSessionSvc(deps, sessionId);
     const written = open.map(({ number }) => number);
     return { written, kept: tickets.map(({ number }) => number).filter((number) => !written.includes(number)) };
+  });
+
+export const addTicketSvc = (
+  deps: ChefDeps,
+  sessionId: string,
+  body: AddChefTicketBody,
+): Effect.Effect<{ number: number }, NotFound | Conflict | Invalid | DbError> =>
+  Effect.gen(function* () {
+    yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
+    const [latest] = yield* listRevisionsEffect(deps.db, sessionId);
+    if (!latest)
+      return yield* new Conflict({ message: "The Session has no Spec yet, so there is nothing to add a Ticket to." });
+    const existing = yield* listTicketsEffect(deps.db, sessionId);
+    const number = existing.reduce((highest, one) => Math.max(highest, one.number), 0) + 1;
+    if (number > CHEF_TICKETS_MAX) {
+      return yield* new Conflict({ message: `A Session holds at most ${CHEF_TICKETS_MAX} Tickets.` });
+    }
+    const rowIds = new Map(existing.map((one) => [one.number, one.rowId]));
+    const graph = new Map<number, readonly number[]>(existing.map((one) => [one.number, one.blockedBy]));
+    graph.set(number, body.blockedBy);
+    const unknown = body.blockedBy.find((other) => !graph.has(other));
+    if (unknown !== undefined) return yield* new Invalid({ message: `There is no Ticket ${unknown} to wait for` });
+    const looped = loopedTicket(graph);
+    if (looped !== undefined) return yield* new Invalid({ message: `Ticket ${looped} would wait for itself` });
+    const decisions = new Map((yield* listDecisionsEffect(deps.db, sessionId)).map(({ id, rowId }) => [id, rowId]));
+    const missing = body.decisions.find((id) => !decisions.has(id));
+    if (missing) return yield* new Invalid({ message: `The Session has no Decision ${missing}` });
+
+    yield* addTicketEffect(deps.db, sessionId, latest.number, {
+      rowId: crypto.randomUUID(),
+      number,
+      title: body.title,
+      description: body.description,
+      criteria: body.criteria,
+      blockedByIds: [...new Set(body.blockedBy)].map((other) => rowIds.get(other)!),
+      decisionIds: [...new Set(body.decisions)].map((id) => decisions.get(id)!),
+    });
+    yield* tellSessionSvc(deps, sessionId);
+    return { number };
   });
 
 const findTicketSvc = (deps: ChefDeps, sessionId: string, number: number) =>

@@ -158,6 +158,7 @@ export const chefTickets = pgTable(
       .default("open"),
     branch: text("branch"),
     pullRequest: text("pull_request"),
+    byHand: boolean("by_hand").notNull().default(false),
   },
   (t) => ({
     uqSessionNumber: uniqueIndex("uq_chef_tickets_session_number").on(t.sessionId, t.number),

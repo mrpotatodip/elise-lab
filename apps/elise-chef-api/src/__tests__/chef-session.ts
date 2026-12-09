@@ -101,6 +101,7 @@ export async function openChef({ waitMs = 20_000, pickupMs = 20_000 } = {}) {
         understood: boolean;
         answersUnconfirmed: boolean;
         docs: { imported: boolean; terms: unknown[]; adrs: unknown[] };
+        tickets: { number: number; byHand: boolean }[];
       };
     };
     return body.data;

@@ -974,6 +974,13 @@
       "when": 1796787243343,
       "tag": "0138_chef_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796804631737,
+      "tag": "0139_chef_ticket_by_hand",
+      "breakpoints": true
     }
   ]
 }

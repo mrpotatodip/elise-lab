@@ -89,6 +89,7 @@ export const ListTickets = Tool.make("list_tickets", {
   description: [
     "The Tickets of a Session. `ready` ones are open and every Ticket they wait for is done: build them, at the same time if you can.",
     "`affected` marks a started Ticket whose Decisions changed since it was written.",
+    "`byHand` marks a Ticket the owner added on the page.",
   ].join(" "),
   parameters: { sessionId: Schema.UUID },
   success: Schema.Struct({ tickets: Schema.Array(ChefTicketSchema) }),
