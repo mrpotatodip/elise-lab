@@ -19,6 +19,8 @@ A button (Make spec, Make tickets, Keep going) is `POST /sessions/:id/actions` a
 - A Session the Helper runs: a connected Helper with no job running is the waiting agent, and the Action is a job with its own instructions. The Helper reports `job_done` or `job_failed`, and on each new connection the jobs it still runs.
 - An agent started by hand: it waits only inside `wait_for_action`. The page offers the Action and takes it back when no call picks it up within `pickupMs`.
 
+The owner can also add a Ticket by hand on a Session's page (`POST /sessions/:id/tickets`, `addTicketSvc`): no agent, nothing queued. It takes the next number, starts `open`, is marked `byHand`, and is refused with no Spec, an unknown Ticket to wait for, a loop or an unknown Decision. An agent that rewrites an open Ticket under the same number with `write_tickets` overwrites a by-hand one too.
+
 Reopening a Decision takes the Shared understanding back, and in a Helper Session with no open Round starts the agent again. With that Mac off it only reopens: nothing is queued, and the next button's job names the reopened Decisions. A Spec revision keeps the Decisions it was written from; a started Ticket is "affected" when the latest revision answers one of its Decisions differently from the revision its text was written for. `/implement-spec-ui` builds the Tickets.
 
 ## Helper jobs
