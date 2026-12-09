@@ -51,6 +51,9 @@ export type StoredSession = {
   codebase: ChefCodebase;
   helperId: string | null;
   agentError: string | null;
+  understoodAt: Date | null;
+  jobsRunning: number;
+  listeningUntil: Date | null;
 };
 
 export const findSessionEffect = (
@@ -67,6 +70,9 @@ export const findSessionEffect = (
             topic: chefSessions.topic,
             helperId: chefSessions.helperId,
             agentError: chefSessions.agentError,
+            understoodAt: chefSessions.understoodAt,
+            jobsRunning: chefSessions.jobsRunning,
+            listeningUntil: chefSessions.listeningUntil,
             remote: chefCodebases.remote,
             path: chefCodebases.path,
           })
@@ -181,6 +187,7 @@ export const insertRoundEffect = (
           .insert(chefQuestions)
           .values(questions.map(({ id, ...question }, position) => ({ ...question, roundId, key: id, position }))),
         openDecisionsStatement(db, sessionId, questions),
+        db.update(chefSessions).set({ understoodAt: null }).where(eq(chefSessions.id, sessionId)),
       ]),
     catch: (cause) =>
       pgCode(cause) === "23505"

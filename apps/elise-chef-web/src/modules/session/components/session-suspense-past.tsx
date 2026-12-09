@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { DecisionTree } from "#/modules/decision";
+import { SpecView } from "#/modules/spec";
+import { TicketList } from "#/modules/ticket";
 import { useSuspenseSession } from "../hooks/use-session";
 import { SessionAside } from "./session-aside";
 import { SessionColumns } from "./session-columns";
@@ -42,6 +44,8 @@ function PastView({ sessionId }: SessionSuspensePastProps) {
         ) : (
           session.rounds.map((round) => <SessionRoundRecord key={round.number} round={round} />)
         )}
+        <SpecView revisions={session.specs} />
+        <TicketList tickets={session.tickets} />
       </SessionColumns>
     </>
   );

@@ -10,7 +10,12 @@ import type {
 import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
+import { agentStateSvc } from "#/modules/action/action-services";
 import { listDecisionsEffect } from "#/modules/decision/decision-queries";
+import { listRevisionsEffect } from "#/modules/spec/spec-queries";
+import { toRevision } from "#/modules/spec/spec-services";
+import { actionsFor, isUnderstood } from "#/modules/spec/utils/understanding";
+import { readTicketsSvc } from "#/modules/ticket/ticket-services";
 import { toChefDecision } from "#/modules/decision/decision-services";
 import { readSessionDocsSvc } from "#/modules/doc/doc-services";
 import { findHelperEffect } from "#/modules/helper/helper-queries";
@@ -85,11 +90,20 @@ export const readSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect
     const session = yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
     const rounds = yield* listRoundsEffect(deps.db, sessionId);
     const decisions = yield* listDecisionsEffect(deps.db, sessionId);
+    const revisions = yield* listRevisionsEffect(deps.db, sessionId);
+    const { understoodAt } = session;
+    const roundOpen = rounds.some((round) => !round.answers);
+    const state = { asked: rounds.length > 0, roundOpen, decisions, understoodAt, latest: revisions[0] };
     return {
       ...session,
       rounds: rounds.map(({ number, questions, answers, comment }) => ({ number, questions, answers, comment })),
       decisions: decisions.map(toChefDecision),
       docs: yield* readSessionDocsSvc(deps, sessionId),
+      agent: yield* agentStateSvc(deps, session),
+      understood: isUnderstood(understoodAt, decisions),
+      actions: actionsFor(state),
+      specs: revisions.map(toRevision),
+      tickets: yield* readTicketsSvc(deps, sessionId, revisions),
     };
   });
 

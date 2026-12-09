@@ -1,6 +1,6 @@
-import type { SubmitChefRoundBody } from "@repo/contracts/chef";
+import type { ChefActionBody, SubmitChefRoundBody } from "@repo/contracts/chef";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { reopenDecisionFn, submitRoundFn } from "../api/session-fns";
+import { reopenDecisionFn, sendActionFn, submitRoundFn } from "../api/session-fns";
 import { sessionKeys } from "./session-queries";
 
 export function useSessionActions(sessionId: string) {
@@ -14,5 +14,9 @@ export function useSessionActions(sessionId: string) {
     mutationFn: (id: string) => reopenDecisionFn({ data: { sessionId, body: { id } } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: sessionKeys.one(sessionId) }),
   });
-  return { submitRound, reopenDecision };
+  const sendAction = useMutation({
+    mutationFn: (body: ChefActionBody) => sendActionFn({ data: { sessionId, body } }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: sessionKeys.one(sessionId) }),
+  });
+  return { submitRound, reopenDecision, sendAction };
 }

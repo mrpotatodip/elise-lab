@@ -83,6 +83,10 @@ fn failed(session_id: &str, message: &str) -> String {
 }
 
 impl Jobs {
+    fn running(&self) -> Vec<&String> {
+        self.sessions.iter().filter(|(_, turn)| Arc::strong_count(turn) > 1).map(|(session_id, _)| session_id).collect()
+    }
+
     fn refusal(&self, job: &Job) -> Option<&'static str> {
         let canonical = uuid::Uuid::parse_str(&job.session_id).is_ok_and(|id| id.to_string() == job.session_id);
         if !canonical {
@@ -104,7 +108,10 @@ impl Jobs {
             let _turn = turn.lock().await;
             println!("elise chef: Claude Code starts in {} for Session {}", job.path, job.session_id);
             match claude::run(&claude, &url, &token, &job).await {
-                Ok(()) => println!("elise chef: Claude Code is done for Session {}", job.session_id),
+                Ok(()) => {
+                    println!("elise chef: Claude Code is done for Session {}", job.session_id);
+                    let _ = replies.send(json!({ "type": "job_done", "sessionId": job.session_id }).to_string());
+                }
                 Err(why) => {
                     eprintln!("elise chef: {why}");
                     let _ = replies.send(failed(&job.session_id, &why));
@@ -119,13 +126,18 @@ async fn serve(socket: Socket, helper: &Helper, jobs: &mut Jobs, replies: &mut U
     let mut rescan = interval(RESCAN_EVERY);
     let mut ping = interval(PING_EVERY);
     let mut heard = Instant::now();
+    let mut opening = true;
     loop {
         let outgoing = tokio::select! {
             biased;
             _ = rescan.tick() => {
                 let checkouts = find_checkouts(&helper.settings.dirs);
                 jobs.reported = checkouts.iter().map(|checkout| checkout.path.clone()).collect();
-                json!({ "type": "checkouts", "checkouts": checkouts }).to_string()
+                let mut report = json!({ "type": "checkouts", "checkouts": checkouts });
+                if std::mem::take(&mut opening) {
+                    report["running"] = json!(jobs.running());
+                }
+                report.to_string()
             }
             message = stream.next() => match message {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
@@ -146,7 +158,7 @@ async fn serve(socket: Socket, helper: &Helper, jobs: &mut Jobs, replies: &mut U
             }
         };
         if sink.send(Message::text(outgoing.clone())).await.is_err() {
-            if outgoing.contains("job_failed") {
+            if outgoing.contains(r#""type":"job_"#) {
                 let _ = jobs.replies.send(outgoing);
             }
             return;

@@ -79,7 +79,7 @@ A step the user starts from a button in Chef, such as Make spec or Make tickets,
 _Avoid_: command, job, task
 
 **Spec**:
-What a Session's Shared understanding becomes: the plan for the work, kept in Chef. A Session has at most one Spec.
+What a Session's Shared understanding becomes: the plan for the work, kept in Chef. A Session has at most one Spec, with a new revision each time it is made again.
 _Avoid_: PRD, parent issue
 
 **Ticket**:

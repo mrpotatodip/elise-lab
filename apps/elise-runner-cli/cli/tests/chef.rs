@@ -179,7 +179,7 @@ fn a_job_starts_claude_in_the_checkout_and_each_round_continues_that_session() {
     assert_eq!(line.authorization, format!("Bearer {TOKEN}"));
     assert_eq!(
         line.read(),
-        json!({ "type": "checkouts", "checkouts": [
+        json!({ "type": "checkouts", "running": [], "checkouts": [
             { "path": mac.checkout.to_str().unwrap(), "remote": "https://github.com/owner/thing.git" }
         ] })
     );
@@ -210,6 +210,19 @@ fn a_job_starts_claude_in_the_checkout_and_each_round_continues_that_session() {
     assert!(!args_of(&runs[0]).contains(&"--resume"));
     assert_eq!(value_after(&args_of(&runs[1]), "--resume"), Some(SESSION));
     assert!(!args_of(&runs[1]).contains(&"--session-id"));
+}
+
+#[test]
+fn a_claude_that_ends_is_reported_to_chef() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+    let mut line = chef.accept();
+    assert_eq!(line.read()["running"], json!([]));
+
+    line.send(&mac.job(false));
+
+    assert_eq!(line.read(), json!({ "type": "job_done", "sessionId": SESSION }));
 }
 
 #[test]

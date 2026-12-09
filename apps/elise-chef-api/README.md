@@ -12,6 +12,15 @@ Chef's Worker (spec #815, ADR 0033): MCP tools for the coding agent, an Effect H
 - `src/modules/doc/utils/doc-files.ts`: the ADR, glossary and glossary map files of an Export (`export_docs`). Import has to read exactly what it writes.
 - `src/line/`: the open lines. `deps.lines.changed(sessionId)` wakes a waiting `ask_round` and tells the page to read the Session again. `ChefHelperObject` holds a Mac's WebSocket; `deps.helpers.send` is the only way to that Mac.
 
+## Actions, Spec and Tickets
+
+A button (Make spec, Make tickets, Keep going) is `POST /sessions/:id/actions` and reaches only a waiting agent; nothing is queued (`modules/action/action-services.ts`).
+
+- A Session the Helper runs: a connected Helper with no job running is the waiting agent, and the Action is a job with its own instructions. The Helper reports `job_done` or `job_failed`, and on each new connection the jobs it still runs.
+- An agent started by hand: it waits only inside `wait_for_action`. The page offers the Action and takes it back when no call picks it up within `pickupMs`.
+
+Reopening a Decision takes the Shared understanding back, and in a Helper Session with no open Round starts the agent again. A Spec revision keeps the Decisions it was written from; a started Ticket is "affected" when the latest revision answers one of its Decisions differently from the revision its text was written for. `/implement-spec-ui` builds the Tickets.
+
 ## Helper jobs
 
 New Session in the page, and each submitted Round of such a Session, is a job (`modules/helper/helper-messages.ts`; the shape both sides test is `packages/contracts/fixtures/chef-helper/job.json`). A job carries the instructions (`modules/instructions/instructions-text.ts`, replaced per owner by a `chef_instructions` row), a message, the checkout's path and whether to resume. The Chef Session id is also the Claude session id. For such a Session `ask_round` answers `asked` and the agent ends its turn. A job is never queued: with no Helper connected, New Session and submit are refused.

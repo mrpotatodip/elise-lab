@@ -1,5 +1,12 @@
 import type { ChefDecision, ChefQuestion, SubmitChefRoundBody } from "@repo/contracts/chef";
-import { chefAnswers, chefDecisionDependencies, chefDecisions, chefQuestions } from "@repo/db-elise/schema";
+import {
+  chefAnswers,
+  chefDecisionDependencies,
+  chefDecisions,
+  chefQuestions,
+  chefRounds,
+  chefSessions,
+} from "@repo/db-elise/schema";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
@@ -56,6 +63,7 @@ export const saveDecisionEffect = (
 
 export const reopenDecisionEffect = (
   db: ChefDb,
+  sessionId: string,
   rowId: string,
   underRowIds: string[],
   reason: string | null,
@@ -71,11 +79,13 @@ export const reopenDecisionEffect = (
           .update(chefDecisions)
           .set({ state: "to_check" })
           .where(and(inArray(chefDecisions.id, underRowIds), eq(chefDecisions.state, "settled"))),
+        db.update(chefSessions).set({ understoodAt: null }).where(eq(chefSessions.id, sessionId)),
       ]),
     catch: toDbError,
   });
 
-export type StoredDecision = ChefDecision & { rowId: string };
+// comment is what the user said on the Round that settled it.
+export type StoredDecision = ChefDecision & { rowId: string; comment: string };
 
 const answerOf = (
   question: typeof chefQuestions.$inferSelect | null,
@@ -94,10 +104,11 @@ export const listDecisionsEffect = (db: ChefDb, sessionId: string): Effect.Effec
     const rows = yield* Effect.tryPromise({
       try: () =>
         db
-          .select({ decision: chefDecisions, question: chefQuestions, answer: chefAnswers })
+          .select({ decision: chefDecisions, question: chefQuestions, answer: chefAnswers, round: chefRounds })
           .from(chefDecisions)
           .leftJoin(chefQuestions, eq(chefQuestions.id, chefDecisions.answerQuestionId))
           .leftJoin(chefAnswers, eq(chefAnswers.questionId, chefQuestions.id))
+          .leftJoin(chefRounds, eq(chefRounds.id, chefQuestions.roundId))
           .where(eq(chefDecisions.sessionId, sessionId))
           .orderBy(asc(chefDecisions.createdAt)),
       catch: toDbError,
@@ -120,8 +131,9 @@ export const listDecisionsEffect = (db: ChefDb, sessionId: string): Effect.Effec
         (a, b) =>
           a.decision.createdAt.getTime() - b.decision.createdAt.getTime() || byKey(a.decision.key, b.decision.key),
       )
-      .map(({ decision, question, answer }) => ({
+      .map(({ decision, question, answer, round }) => ({
         rowId: decision.id,
+        comment: round?.comment ?? "",
         id: decision.key,
         title: decision.title,
         state: decision.state,

@@ -25,4 +25,6 @@ export type ChefDeps = {
   lines: SessionLines;
   helpers: HelperLines;
   waitMs: number;
+  // How long an Action waits for a waiting agent to take it before it is refused.
+  pickupMs: number;
 };

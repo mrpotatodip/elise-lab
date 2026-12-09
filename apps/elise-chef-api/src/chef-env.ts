@@ -13,6 +13,7 @@ export type ChefEnv = {
 };
 
 const ASK_ROUND_WAIT_MS = 45_000;
+const ACTION_PICKUP_MS = 10_000;
 
 export const lineOf = (env: ChefEnv, sessionId: string) => env.CHEF_SESSION.get(env.CHEF_SESSION.idFromName(sessionId));
 
@@ -47,5 +48,6 @@ export const chefApp = (env: ChefEnv) => {
     lines,
     helpers,
     waitMs: ASK_ROUND_WAIT_MS,
+    pickupMs: ACTION_PICKUP_MS,
   });
 };

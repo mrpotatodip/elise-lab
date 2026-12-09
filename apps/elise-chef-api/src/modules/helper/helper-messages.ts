@@ -23,7 +23,10 @@ export const HelperMessageSchema = Schema.parseJson(
     Schema.Struct({
       type: Schema.Literal("checkouts"),
       checkouts: Schema.Array(ChefCodebaseSchema).pipe(Schema.maxItems(HELPER_CHECKOUTS_MAX)),
+      // Sent once per connection: the Sessions whose jobs this helper still runs.
+      running: Schema.optional(Schema.Array(Schema.UUID).pipe(Schema.maxItems(HELPER_CHECKOUTS_MAX))),
     }),
+    Schema.Struct({ type: Schema.Literal("job_done"), sessionId: Schema.UUID }),
     Schema.Struct({
       type: Schema.Literal("job_failed"),
       sessionId: Schema.UUID,

@@ -1,5 +1,6 @@
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup, HttpServer } from "@effect/platform";
 import {
+  ChefActionBodySchema,
   ChefFailureResponseSchema,
   type ChefFailureCodeValue,
   ChefHelpersResponseSchema,
@@ -16,7 +17,7 @@ import {
 import { Effect, Layer, Schema } from "effect";
 import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
-import { reopenDecisionSvc } from "#/modules/decision/decision-services";
+import { reopenFromPageSvc, sendActionSvc } from "#/modules/action/action-services";
 import { listHelpersSvc } from "#/modules/helper/helper-services";
 import {
   listSessionsSvc,
@@ -51,6 +52,12 @@ const session = HttpApiGroup.make("session")
       .setPath(Schema.Struct({ sessionId: Schema.UUID }))
       .setPayload(ReopenChefDecisionBodySchema)
       .addSuccess(Schema.Struct({ data: Schema.Struct({ id: Schema.String }), error: Schema.Null })),
+  )
+  .add(
+    HttpApiEndpoint.post("act", "/sessions/:sessionId/actions")
+      .setPath(Schema.Struct({ sessionId: Schema.UUID }))
+      .setPayload(ChefActionBodySchema)
+      .addSuccess(Schema.Struct({ data: Schema.Struct({ action: Schema.String }), error: Schema.Null })),
   )
   .add(
     HttpApiEndpoint.post("start", "/sessions")
@@ -115,9 +122,8 @@ export const pageWebHandler = (deps: ChefDeps) =>
             handlers
               .handle("list", () => forPage(listSessionsSvc(deps)))
               .handle("read", ({ path }) => forPage(readSessionSvc(deps, path.sessionId)))
-              .handle("reopen", ({ path, payload }) =>
-                forPage(reopenDecisionSvc(deps, path.sessionId, payload.id, null)),
-              )
+              .handle("reopen", ({ path, payload }) => forPage(reopenFromPageSvc(deps, path.sessionId, payload.id)))
+              .handle("act", ({ path, payload }) => forPage(sendActionSvc(deps, path.sessionId, payload)))
               .handle("submit", ({ path, payload }) =>
                 forPage(submitRoundSvc(deps, path.sessionId, path.round, payload)),
               )

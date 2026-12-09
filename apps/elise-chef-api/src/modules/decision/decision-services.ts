@@ -9,7 +9,8 @@ export type ChefFrontier = { frontier: ChefDecision[]; toCheck: ChefDecision[] }
 
 export const isSettled = (decision: ChefDecision) => decision.state === "settled" || decision.state === "to_check";
 
-export const toChefDecision = ({ rowId: _rowId, ...decision }: StoredDecision): ChefDecision => decision;
+export const toChefDecision = ({ rowId: _rowId, comment: _comment, ...decision }: StoredDecision): ChefDecision =>
+  decision;
 
 export type RecordDecisionRequest = {
   sessionId: string;
@@ -69,7 +70,7 @@ export const reopenDecisionSvc = (
     if (!isSettled(decision)) return yield* new Conflict({ message: `${id} is not settled, so it is open already` });
     const under = idsUnder(decisions, id);
     const underRowIds = decisions.filter((other) => under.has(other.id)).map(({ rowId }) => rowId);
-    yield* reopenDecisionEffect(deps.db, decision.rowId, underRowIds, reason);
+    yield* reopenDecisionEffect(deps.db, sessionId, decision.rowId, underRowIds, reason);
     yield* Effect.promise(() => deps.lines.changed(sessionId));
     return { id };
   });

@@ -4,6 +4,10 @@ import { CHEF_ROUND_QUESTIONS_MAX, CHEF_SESSION_TOPIC_MAX } from "@repo/contract
 import { Effect, Schema } from "effect";
 import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
+import { waitForActionSvc } from "#/modules/action/action-services";
+import { getSpecSvc, writeSpecSvc } from "#/modules/spec/spec-services";
+import { finishTicketSvc, listTicketsSvc, startTicketSvc, writeTicketsSvc } from "#/modules/ticket/ticket-services";
+import { FinishTicket, GetSpec, ListTickets, StartTicket, WaitForAction, WriteSpec, WriteTickets } from "./build-tools";
 import { readFrontierSvc, recordDecisionSvc, reopenDecisionSvc } from "#/modules/decision/decision-services";
 import { addGlossaryTermSvc, exportDocsSvc, writeAdrSvc } from "#/modules/doc/doc-services";
 import { askRoundSvc, startSessionSvc } from "#/modules/session/session-services";
@@ -69,6 +73,13 @@ export const chefToolkit = Toolkit.make(
   AddGlossaryTerm,
   WriteAdr,
   ExportDocs,
+  WaitForAction,
+  WriteSpec,
+  GetSpec,
+  WriteTickets,
+  ListTickets,
+  StartTicket,
+  FinishTicket,
 );
 
 const forAgent = <A>(effect: Effect.Effect<A, ChefFailure | DbError>) =>
@@ -87,4 +98,11 @@ export const chefToolHandlers = (deps: ChefDeps) =>
     add_glossary_term: (request) => forAgent(addGlossaryTermSvc(deps, request)),
     write_adr: (request) => forAgent(writeAdrSvc(deps, request)),
     export_docs: ({ sessionId }) => forAgent(exportDocsSvc(deps, sessionId)),
+    wait_for_action: ({ sessionId }) => forAgent(waitForActionSvc(deps, sessionId)),
+    write_spec: (request) => forAgent(writeSpecSvc(deps, request)),
+    get_spec: (request) => forAgent(getSpecSvc(deps, request)),
+    write_tickets: (request) => forAgent(writeTicketsSvc(deps, request)),
+    list_tickets: ({ sessionId }) => forAgent(listTicketsSvc(deps, sessionId)),
+    start_ticket: (request) => forAgent(startTicketSvc(deps, request)),
+    finish_ticket: (request) => forAgent(finishTicketSvc(deps, request)),
   });

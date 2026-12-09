@@ -42,7 +42,7 @@ const memoryHelpers = () => {
 export const HELPER_ID = "0198f0a2-0000-4000-8000-000000000001";
 export const CHECKOUT = { remote: "git@github.com:owner/thing.git", path: "/work/thing" };
 
-export async function openChef({ waitMs = 20_000 } = {}) {
+export async function openChef({ waitMs = 20_000, pickupMs = 20_000 } = {}) {
   const { db, close } = await createTestDb(MIGRATIONS_DIR);
   const [type] = await db.select().from(partyMasterTypes).where(eq(partyMasterTypes.key, "person"));
   const [owner] = await db.insert(parties).values({ masterTypeId: type.id }).returning();
@@ -56,6 +56,7 @@ export async function openChef({ waitMs = 20_000 } = {}) {
     lines: memoryLines(),
     helpers: helpers.lines,
     waitMs,
+    pickupMs,
   });
 
   const tool = async (name: string, args: object) => {
@@ -84,6 +85,8 @@ export async function openChef({ waitMs = 20_000 } = {}) {
         rounds: { number: number; answers: unknown }[];
         decisions: { id: string; state: string; answer: unknown; reopenReason: string | null }[];
         agentError: string | null;
+        agent: string;
+        understood: boolean;
         docs: { terms: unknown[]; adrs: unknown[] };
       };
     };
@@ -172,8 +175,11 @@ export async function openChef({ waitMs = 20_000 } = {}) {
     await app.helperMessage(line, JSON.stringify({ type: "checkouts", checkouts: [CHECKOUT] }));
     const failJob = (sessionId: string, message: string) =>
       app.helperMessage(line, JSON.stringify({ type: "job_failed", sessionId, message }));
-    return { tokenId: made.id, failJob };
+    const finishJob = (sessionId: string) => app.helperMessage(line, JSON.stringify({ type: "job_done", sessionId }));
+    return { tokenId: made.id, failJob, finishJob };
   };
+
+  const act = (sessionId: string, body: object) => postPage(`/sessions/${sessionId}/actions`, body);
 
   const startFromPage = (body: object) => postPage("/sessions", body);
 
@@ -195,6 +201,7 @@ export async function openChef({ waitMs = 20_000 } = {}) {
     revokeToken,
     openHelperLine,
     connectHelper,
+    act,
     startFromPage,
     listHelpers,
     jobs: helpers.jobs,

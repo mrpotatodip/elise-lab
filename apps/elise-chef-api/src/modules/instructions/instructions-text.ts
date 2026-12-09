@@ -23,10 +23,14 @@ Chef is the record of the codebase's glossary and ADRs. Change those files only 
 - A settled decision that passes the three ADR tests of write_adr: call it with the decision's id.
 - Then, and after any later change: export_docs, and write each file at its path in the checkout. If a file there holds ADRs or terms the Export lacks, it was never Imported: leave it as it is and tell the user.
 
-When frontier and toCheck are both empty, ask one last Round with a single question: have we reached a shared understanding? Once the user accepts it, reply with a short summary of the decisions and end your turn. A reopened decision takes that back until both are empty again.`;
+When frontier and toCheck are both empty, don't ask whether you have reached a shared understanding: the page asks the user, who then presses a button (Make spec, Make tickets or Keep going). Call wait_for_action:
+- "end_turn": reply with a short summary of the decisions and end your turn. A button press starts you again.
+- "waiting": call it again at once, and never give up.
+- "action": do what its instructions say, with the user's note, then call wait_for_action again.
+A reopened decision takes the shared understanding back until both are empty again.`;
 
-const SPEC = `Write the Spec for this Session from its decisions and the code you read: the problem, the solution, the user stories, the implementation decisions, the testing decisions and what is out of scope. Do not interview the user again. Use the codebase's glossary words. Record it with Chef's tools and change no file.`;
+const SPEC = `Write the Spec for this Session from its decisions and the code you read: the problem, the solution, the user stories, the implementation decisions, the testing decisions and what is out of scope. Do not interview the user again. Use the codebase's glossary words. Record it with write_spec (markdown) and change no file.`;
 
-const TICKETS = `Split this Session's Spec into Tickets in build order. Each Ticket is a thin slice that works end to end, with a title, what to build, acceptance criteria as separate items, the Tickets it waits for and the decisions it carries out. Record them with Chef's tools and change no file.`;
+const TICKETS = `Split this Session's Spec into Tickets in build order. Read it with get_spec, and the Tickets there are with list_tickets. Each Ticket is a thin slice that works end to end, with a title, what to build, acceptance criteria as separate items, the Tickets it waits for and the decisions it carries out. A Ticket that is in progress, in review or done is never changed: add a new Ticket for what a changed decision still needs. Record them in one write_tickets call and change no file.`;
 
 export const DEFAULT_INSTRUCTIONS: Record<InstructionsKind, string> = { grill: GRILL, spec: SPEC, tickets: TICKETS };

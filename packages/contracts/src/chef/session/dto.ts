@@ -2,7 +2,10 @@ import { Schema } from "effect";
 import { CHEF_SESSION_TOPIC_MAX } from "../constants";
 import { ChefDecisionSchema } from "../decision";
 import { ChefDocsSchema } from "../doc";
+import { CHEF_ACTION_VALUES, CHEF_AGENT_STATE_VALUES } from "../enums";
 import { ChefRoundSchema } from "../round";
+import { ChefSpecRevisionSchema } from "../spec";
+import { ChefTicketSchema } from "../ticket";
 
 export const ChefCodebaseSchema = Schema.Struct({
   remote: Schema.NonEmptyTrimmedString.annotations({ description: "The git remote URL of the checkout" }),
@@ -19,6 +22,14 @@ export const ChefSessionSchema = Schema.Struct({
   // The helper that runs the agent; null when an agent was started by hand.
   helperId: Schema.NullOr(Schema.UUID),
   agentError: Schema.NullOr(Schema.String),
+  agent: Schema.Literal(...CHEF_AGENT_STATE_VALUES),
+  // The owner confirmed Shared understanding and nothing has taken it back.
+  understood: Schema.Boolean,
+  // The Actions that make sense now; one reaches the agent only while `agent` is "waiting".
+  actions: Schema.Array(Schema.Literal(...CHEF_ACTION_VALUES)),
+  // Newest revision first.
+  specs: Schema.Array(ChefSpecRevisionSchema),
+  tickets: Schema.Array(ChefTicketSchema),
 });
 
 export const StartChefSessionBodySchema = Schema.Struct({

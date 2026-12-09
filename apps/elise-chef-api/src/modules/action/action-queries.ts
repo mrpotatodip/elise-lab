@@ -1,0 +1,107 @@
+import type { ChefActionValue } from "@repo/contracts/chef";
+import { chefSessions } from "@repo/db-elise/schema";
+import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { Effect } from "effect";
+import type { ChefDb } from "#/deps";
+import { DbError } from "#/errors";
+
+const toDbError = (cause: unknown) => new DbError({ cause });
+
+const NO_ACTION = { actionId: null, actionKind: null, actionNote: null };
+
+export type SentAction = { actionId: string; action: ChefActionValue; note: string };
+
+export const setUnderstoodEffect = (
+  db: ChefDb,
+  sessionId: string,
+  understoodAt: Date | null,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () => db.update(chefSessions).set({ understoodAt }).where(eq(chefSessions.id, sessionId)),
+    catch: toDbError,
+  });
+
+export const setListeningEffect = (
+  db: ChefDb,
+  sessionId: string,
+  listeningUntil: Date | null,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () => db.update(chefSessions).set({ listeningUntil }).where(eq(chefSessions.id, sessionId)),
+    catch: toDbError,
+  });
+
+export const offerActionEffect = (
+  db: ChefDb,
+  sessionId: string,
+  { actionId, action, note }: SentAction,
+): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(chefSessions)
+        .set({ actionId, actionKind: action, actionNote: note })
+        .where(and(eq(chefSessions.id, sessionId), isNull(chefSessions.actionId)))
+        .returning({ id: chefSessions.id }),
+    catch: toDbError,
+  }).pipe(Effect.map((rows) => rows.length > 0));
+
+// True when the Action was still there: nobody had taken it.
+export const removeActionEffect = (db: ChefDb, sessionId: string, actionId: string): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(chefSessions)
+        .set(NO_ACTION)
+        .where(and(eq(chefSessions.id, sessionId), eq(chefSessions.actionId, actionId)))
+        .returning({ id: chefSessions.id }),
+    catch: toDbError,
+  }).pipe(Effect.map((rows) => rows.length > 0));
+
+export const findActionEffect = (db: ChefDb, sessionId: string): Effect.Effect<SentAction | undefined, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ actionId: chefSessions.actionId, action: chefSessions.actionKind, note: chefSessions.actionNote })
+        .from(chefSessions)
+        .where(eq(chefSessions.id, sessionId)),
+    catch: toDbError,
+  }).pipe(
+    Effect.map(([row]) =>
+      row?.actionId && row.action ? { actionId: row.actionId, action: row.action, note: row.note ?? "" } : undefined,
+    ),
+  );
+
+export const countJobEffect = (
+  db: ChefDb,
+  { sessionId, helperId }: { sessionId: string; helperId: string },
+  by: 1 | -1,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(chefSessions)
+        .set({ jobsRunning: sql`greatest(${chefSessions.jobsRunning} + ${by}, 0)` })
+        .where(and(eq(chefSessions.id, sessionId), eq(chefSessions.helperId, helperId))),
+    catch: toDbError,
+  });
+
+// A helper that restarted lost its jobs and will never report them.
+export const dropLostJobsEffect = (
+  db: ChefDb,
+  helperId: string,
+  running: readonly string[],
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(chefSessions)
+        .set({ jobsRunning: 0 })
+        .where(
+          and(
+            eq(chefSessions.helperId, helperId),
+            running.length > 0 ? notInArray(chefSessions.id, [...running]) : undefined,
+          ),
+        ),
+    catch: toDbError,
+  });

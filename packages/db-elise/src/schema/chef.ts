@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -105,10 +106,108 @@ export const chefSessions = pgTable(
     // Set when the page started the Session: this helper runs the agent.
     helperId: uuid("helper_id").references(() => chefHelpers.id, { onDelete: "set null" }),
     agentError: text("agent_error"),
+    // When the owner confirmed Shared understanding; a new Round or a reopened Decision clears it.
+    understoodAt: timestamp("understood_at", { withTimezone: true }),
+    // Jobs the helper has been given and has not reported as ended.
+    jobsRunning: integer("jobs_running").notNull().default(0),
+    // Until then, an agent started by hand is taken to be inside wait_for_action.
+    listeningUntil: timestamp("listening_until", { withTimezone: true }),
+    // An Action on its way to that agent. It is withdrawn when nobody takes it.
+    actionId: uuid("action_id"),
+    actionKind: text("action_kind", { enum: ["make_spec", "make_tickets", "keep_going"] }),
+    actionNote: text("action_note"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
     idxCodebase: index("idx_chef_sessions_codebase").on(t.codebaseId, t.createdAt),
+  }),
+);
+
+// -----
+// A revision keeps the Decisions as they were when it was written,
+// so old revisions stay readable and a change can be seen.
+// -----
+export const chefSpecRevisions = pgTable(
+  "chef_spec_revisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => chefSessions.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    decisions: jsonb("decisions")
+      .$type<
+        {
+          id: string;
+          title: string;
+          answer: { kind: "accept" | "own"; text: string; note?: string };
+          comment: string;
+        }[]
+      >()
+      .notNull(),
+    writtenAt: timestamp("written_at", { withTimezone: true }).notNull(),
+    ticketsWritten: boolean("tickets_written").notNull().default(false),
+  },
+  (t) => ({
+    uqSessionNumber: uniqueIndex("uq_chef_spec_revisions_session_number").on(t.sessionId, t.number),
+  }),
+);
+
+// -----
+// revision is the Spec revision the Ticket's text was written for.
+// -----
+export const chefTickets = pgTable(
+  "chef_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => chefSessions.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    revision: integer("revision").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    status: text("status", { enum: ["open", "in_progress", "in_review", "done"] })
+      .notNull()
+      .default("open"),
+    branch: text("branch"),
+    pullRequest: text("pull_request"),
+  },
+  (t) => ({
+    uqSessionNumber: uniqueIndex("uq_chef_tickets_session_number").on(t.sessionId, t.number),
+    chkStatus: check("chef_tickets_status", sql`${t.status} in ('open', 'in_progress', 'in_review', 'done')`),
+  }),
+);
+
+export const chefTicketDependencies = pgTable(
+  "chef_ticket_dependencies",
+  {
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => chefTickets.id, { onDelete: "cascade" }),
+    dependsOnId: uuid("depends_on_id")
+      .notNull()
+      .references(() => chefTickets.id, { onDelete: "cascade" }),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.ticketId, t.dependsOnId] }),
+  }),
+);
+
+export const chefTicketCriteria = pgTable(
+  "chef_ticket_criteria",
+  {
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => chefTickets.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    text: text("text").notNull(),
+    met: boolean("met"),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.ticketId, t.number] }),
   }),
 );
 
@@ -264,6 +363,21 @@ export const chefAdrs = pgTable(
     uqCodebaseNumber: uniqueIndex("uq_chef_adrs_codebase_number").on(t.codebaseId, t.number),
     uqDecision: uniqueIndex("uq_chef_adrs_decision").on(t.decisionId),
     idxSession: index("idx_chef_adrs_session").on(t.sessionId),
+  }),
+);
+
+export const chefTicketDecisions = pgTable(
+  "chef_ticket_decisions",
+  {
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => chefTickets.id, { onDelete: "cascade" }),
+    decisionId: uuid("decision_id")
+      .notNull()
+      .references(() => chefDecisions.id, { onDelete: "cascade" }),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.ticketId, t.decisionId] }),
   }),
 );
 

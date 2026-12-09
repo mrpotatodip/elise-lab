@@ -74,6 +74,48 @@ describe("a Session started from the page", () => {
   });
 });
 
+const settledByHelper = async (chef: Awaited<ReturnType<typeof openChef>>) => {
+  const helper = await startedByHelper(chef);
+  await chef.tool("ask_round", { sessionId: helper.sessionId, questions: QUESTIONS });
+  await chef.submit(helper.sessionId, 1, ACCEPT);
+  return helper;
+};
+
+describe("an Action on a Session the helper runs", () => {
+  it("is refused while the agent is still working, and starts it again once it has finished", async () => {
+    const chef = await openChef();
+    const { sessionId, finishJob } = await settledByHelper(chef);
+    await finishJob(sessionId);
+    expect((await chef.readSession(sessionId)).agent).toBe("working");
+
+    expect((await chef.act(sessionId, { action: "make_spec" })).status).toBe(409);
+    expect(chef.jobs).toHaveLength(2);
+
+    await finishJob(sessionId);
+    expect((await chef.readSession(sessionId)).agent).toBe("waiting");
+    expect((await chef.act(sessionId, { action: "make_spec" })).status).toBe(200);
+
+    expect(chef.jobs).toHaveLength(3);
+    expect(chef.jobs[2]).toMatchObject({ sessionId, resume: true });
+    expect(chef.jobs[2].instructions).toContain("write_spec");
+    await chef.close();
+  });
+
+  it("starts the agent again when the user reopens a Decision", async () => {
+    const chef = await openChef();
+    const { sessionId, finishJob } = await settledByHelper(chef);
+    await finishJob(sessionId);
+    await finishJob(sessionId);
+
+    expect((await chef.reopen(sessionId, "Q1")).status).toBe(200);
+
+    expect(chef.jobs).toHaveLength(3);
+    expect(chef.jobs[2]).toMatchObject({ sessionId, resume: true });
+    expect(chef.jobs[2].message).toContain("reopened Decision Q1");
+    await chef.close();
+  });
+});
+
 describe("a helper's line", () => {
   it("is refused without a live Chef token, and is dropped when its token is revoked", async () => {
     const chef = await openChef();
