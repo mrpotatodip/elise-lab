@@ -18,7 +18,7 @@ type DecisionTreeProps = {
 export function DecisionTree({ decisions, onReopen, reopening }: DecisionTreeProps) {
   return (
     <section aria-labelledby="decision-tree-title" className="flex flex-col gap-3">
-      <h2 id="decision-tree-title" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <h2 id="decision-tree-title" className="sr-only">
         Decisions
       </h2>
       {decisions.length === 0 ? (

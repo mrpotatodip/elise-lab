@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { DecisionTree } from "#/modules/decision";
 import { useSuspenseSession } from "../hooks/use-session";
+import { SessionAside } from "./session-aside";
 import { SessionColumns } from "./session-columns";
 import { SessionRoundRecord } from "./session-round-record";
 
@@ -29,7 +30,13 @@ function PastView({ sessionId }: SessionSuspensePastProps) {
           </Link>
         </p>
       </header>
-      <SessionColumns aside={<DecisionTree decisions={session.decisions} />}>
+      <SessionColumns
+        aside={
+          <SessionAside docs={session.docs}>
+            <DecisionTree decisions={session.decisions} />
+          </SessionAside>
+        }
+      >
         {session.rounds.length === 0 ? (
           <p className="text-sm text-muted-foreground">This Session has not asked a Round.</p>
         ) : (

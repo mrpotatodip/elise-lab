@@ -18,7 +18,12 @@ Chef keeps the decision tree and the user watches it. A decision's id is the id 
 - Before you write a Round, call get_frontier: the user can reopen a decision in the page. Ask what is on frontier, and ask each decision on toCheck again with its old answer.text as the recommendation.
 - When something shows a settled decision was wrong, call reopen_decision with the reason.
 
-When frontier and toCheck are both empty, ask one last Round with a single question: have we reached a shared understanding? Once the user accepts it, reply with a short summary of the decisions and end your turn.`;
+Chef is the record of the codebase's glossary and ADRs. Change those files only by writing an Export:
+- A resolved term: add_glossary_term, with the Context it belongs to. Use the Context names of the checkout's GLOSSARY-MAP.md, and give contextPath and contextDescription from it.
+- A settled decision that passes the three ADR tests of write_adr: call it with the decision's id.
+- Then, and after any later change: export_docs, and write each file at its path in the checkout. If a file there holds ADRs or terms the Export lacks, it was never Imported: leave it as it is and tell the user.
+
+When frontier and toCheck are both empty, ask one last Round with a single question: have we reached a shared understanding? Once the user accepts it, reply with a short summary of the decisions and end your turn. A reopened decision takes that back until both are empty again.`;
 
 const SPEC = `Write the Spec for this Session from its decisions and the code you read: the problem, the solution, the user stories, the implementation decisions, the testing decisions and what is out of scope. Do not interview the user again. Use the codebase's glossary words. Record it with Chef's tools and change no file.`;
 

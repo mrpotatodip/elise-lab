@@ -1,0 +1,155 @@
+import { chefAdrs, chefContexts, chefGlossaryTerms, chefSessions } from "@repo/db-elise/schema";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { Effect } from "effect";
+import type { ChefDb } from "#/deps";
+import { Conflict, DbError, NotFound, pgCode } from "#/errors";
+import type { DocContext, DocTerm } from "./utils/doc-files";
+
+const toDbError = (cause: unknown) => new DbError({ cause });
+
+const takenAtOnce = (cause: unknown) =>
+  pgCode(cause) === "23505"
+    ? new Conflict({ message: "Something else wrote the same entry at the same time. Call again." })
+    : toDbError(cause);
+
+export const findCodebaseIdEffect = (
+  db: ChefDb,
+  ownerPartyId: string,
+  sessionId: string,
+): Effect.Effect<string, NotFound | DbError> =>
+  Effect.gen(function* () {
+    const [row] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ codebaseId: chefSessions.codebaseId })
+          .from(chefSessions)
+          .where(and(eq(chefSessions.id, sessionId), eq(chefSessions.ownerPartyId, ownerPartyId))),
+      catch: toDbError,
+    });
+    if (!row) return yield* new NotFound({ message: "No such Session" });
+    return row.codebaseId;
+  });
+
+export const listContextsEffect = (db: ChefDb, codebaseId: string): Effect.Effect<DocContext[], DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db.select().from(chefContexts).where(eq(chefContexts.codebaseId, codebaseId)).orderBy(asc(chefContexts.position)),
+    catch: toDbError,
+  });
+
+export const insertContextEffect = (
+  db: ChefDb,
+  codebaseId: string,
+  context: { name: string; path: string; description: string },
+): Effect.Effect<string, Conflict | DbError> =>
+  Effect.gen(function* () {
+    const [{ id }] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .insert(chefContexts)
+          .values({
+            codebaseId,
+            name: context.name,
+            path: context.path,
+            title: context.name,
+            intro: context.description,
+            summary: context.description,
+            position: sql`(select coalesce(max(${chefContexts.position}), 0) + 1 from ${chefContexts} where ${chefContexts.codebaseId} = ${codebaseId})`,
+          })
+          .returning({ id: chefContexts.id }),
+      catch: takenAtOnce,
+    });
+    return id;
+  });
+
+export type TermWrite = {
+  contextId: string;
+  sessionId: string;
+  term: string;
+  definition: string;
+  avoid?: string;
+  heading?: string;
+};
+
+export const saveTermEffect = (db: ChefDb, write: TermWrite): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const { sessionId, definition, avoid, heading } = write;
+      await db
+        .insert(chefGlossaryTerms)
+        .values({
+          ...write,
+          heading: heading ?? "Language",
+          position: sql`(select coalesce(max(${chefGlossaryTerms.position}), 0) + 1 from ${chefGlossaryTerms} where ${chefGlossaryTerms.contextId} = ${write.contextId})`,
+        })
+        .onConflictDoUpdate({
+          target: [chefGlossaryTerms.contextId, chefGlossaryTerms.term],
+          set: { sessionId, definition, avoid, heading },
+        });
+    },
+    catch: toDbError,
+  });
+
+export type StoredTerm = DocTerm & { context: string; sessionId: string | null };
+
+export const listTermsEffect = (db: ChefDb, codebaseId: string): Effect.Effect<StoredTerm[], DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({
+          contextId: chefGlossaryTerms.contextId,
+          context: chefContexts.name,
+          sessionId: chefGlossaryTerms.sessionId,
+          term: chefGlossaryTerms.term,
+          definition: chefGlossaryTerms.definition,
+          avoid: chefGlossaryTerms.avoid,
+          heading: chefGlossaryTerms.heading,
+          preface: chefGlossaryTerms.preface,
+        })
+        .from(chefGlossaryTerms)
+        .innerJoin(chefContexts, eq(chefContexts.id, chefGlossaryTerms.contextId))
+        .where(eq(chefContexts.codebaseId, codebaseId))
+        .orderBy(asc(chefContexts.position), asc(chefGlossaryTerms.position)),
+    catch: toDbError,
+  });
+
+export type StoredAdr = typeof chefAdrs.$inferSelect;
+
+export const listAdrsEffect = (db: ChefDb, codebaseId: string): Effect.Effect<StoredAdr[], DbError> =>
+  Effect.tryPromise({
+    try: () => db.select().from(chefAdrs).where(eq(chefAdrs.codebaseId, codebaseId)).orderBy(asc(chefAdrs.number)),
+    catch: toDbError,
+  });
+
+export type AdrWrite = {
+  codebaseId: string;
+  decisionId: string;
+  sessionId: string;
+  slug: string;
+  title: string;
+  body: string;
+  status?: string;
+  contextId?: string;
+};
+
+// -----
+// One ADR per Decision: writing it again keeps its number and its
+// file name. A new one takes the next number of the Codebase.
+// -----
+export const saveAdrEffect = (db: ChefDb, write: AdrWrite): Effect.Effect<StoredAdr, Conflict | DbError> =>
+  Effect.gen(function* () {
+    const { sessionId, title, body, status, contextId } = write;
+    const [saved] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .insert(chefAdrs)
+          .values({
+            ...write,
+            number: sql`(select coalesce(max(${chefAdrs.number}), 0) + 1 from ${chefAdrs} where ${chefAdrs.codebaseId} = ${write.codebaseId})`,
+          })
+          .onConflictDoUpdate({ target: chefAdrs.decisionId, set: { sessionId, title, body, status, contextId } })
+          .returning(),
+      catch: takenAtOnce,
+    });
+    return saved;
+  });

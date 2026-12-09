@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { CHEF_SESSION_TOPIC_MAX } from "../constants";
 import { ChefDecisionSchema } from "../decision";
+import { ChefDocsSchema } from "../doc";
 import { ChefRoundSchema } from "../round";
 
 export const ChefCodebaseSchema = Schema.Struct({
@@ -14,6 +15,7 @@ export const ChefSessionSchema = Schema.Struct({
   codebase: ChefCodebaseSchema,
   rounds: Schema.Array(ChefRoundSchema),
   decisions: Schema.Array(ChefDecisionSchema),
+  docs: ChefDocsSchema,
   // The helper that runs the agent; null when an agent was started by hand.
   helperId: Schema.NullOr(Schema.UUID),
   agentError: Schema.NullOr(Schema.String),

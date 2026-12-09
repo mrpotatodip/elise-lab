@@ -4,11 +4,11 @@ description: A grilling with docs whose Rounds the user answers in the Chef page
 disable-model-invocation: true
 ---
 
-Call the Skill tool twice, for "grilling" and "domain-modeling". Follow both, except that every Round goes through Chef, never through the chat. How a Round is asked and the Decision tree kept comes from Chef itself.
+Call the Skill tool twice, for "grilling" and "domain-modeling". Follow both, except that every Round goes through Chef, never through the chat. How a Round is asked, the Decision tree kept and the docs written comes from Chef itself, also where "domain-modeling" says to edit `GLOSSARY.md` or `docs/adr/`.
 
 ## Setup
 
-The tools are `start_session`, `ask_round`, `record_decision`, `reopen_decision` and `get_frontier` of the `chef` MCP server. If they are missing, tell the user to start Chef (`apps/elise-chef-api/README.md`), make a Chef token on its Tokens page, run this once in their own terminal with that token, and start Claude Code again. Then stop, and never ask them to paste the token into the chat.
+The tools are `start_session`, `ask_round`, `record_decision`, `reopen_decision`, `get_frontier`, `add_glossary_term`, `write_adr` and `export_docs` of the `chef` MCP server. If they are missing, tell the user to start Chef (`apps/elise-chef-api/README.md`), make a Chef token on its Tokens page, run this once in their own terminal with that token, and start Claude Code again. Then stop, and never ask them to paste the token into the chat.
 
 ```bash
 claude mcp add --transport http chef http://localhost:3401/mcp --header "Authorization: Bearer <chef token>"

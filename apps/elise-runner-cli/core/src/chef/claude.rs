@@ -22,6 +22,11 @@ const SECRET_FILES: [&str; 8] = [
     "Read(**/.git/config)",
 ];
 
+fn export_write_rules(checkout: &str) -> [String; 4] {
+    let only_at_the_root = format!("/{checkout}/GLOSSARY-MAP.md");
+    ["docs/adr/**", "**/docs/adr/**", "**/GLOSSARY.md", &only_at_the_root].map(|path| format!("Edit({path})"))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Job {
@@ -32,17 +37,17 @@ pub(super) struct Job {
     pub message: String,
 }
 
-fn args(chef_url: &str, session_id: &str, resume: bool) -> Vec<String> {
+fn args(chef_url: &str, job: &Job) -> Vec<String> {
     let header = format!("Bearer ${{{CHEF_TOKEN_VARIABLE}}}");
     let mcp =
         json!({ "mcpServers": { "chef": { "type": "http", "url": format!("{chef_url}/mcp"), "headers": { "Authorization": header } } } });
-    let settings = json!({ "permissions": { "deny": SECRET_FILES } });
-    let session = if resume { "--resume" } else { "--session-id" };
+    let settings = json!({ "permissions": { "allow": export_write_rules(&job.path), "deny": SECRET_FILES } });
+    let session = if job.resume { "--resume" } else { "--session-id" };
     [
         "--print",
         "--restricted",
         "--tools",
-        "Read,Glob,Grep",
+        "Read,Glob,Grep,Write,Edit",
         "--allowedTools",
         "mcp__chef",
         "--permission-mode",
@@ -55,7 +60,7 @@ fn args(chef_url: &str, session_id: &str, resume: bool) -> Vec<String> {
         "--disable-slash-commands",
         "--no-chrome",
         session,
-        session_id,
+        &job.session_id,
     ]
     .map(String::from)
     .to_vec()
@@ -70,7 +75,7 @@ fn tail(text: &[u8]) -> String {
 
 pub(super) async fn run(claude: &Path, chef_url: &str, token: &str, job: &Job) -> Result<(), String> {
     let mut child = Command::new(claude)
-        .args(args(chef_url, &job.session_id, job.resume))
+        .args(args(chef_url, job))
         .current_dir(&job.path)
         .env(CHEF_TOKEN_VARIABLE, token)
         .env_remove(TOKEN_VARIABLE)

@@ -196,9 +196,13 @@ fn a_job_starts_claude_in_the_checkout_and_each_round_continues_that_session() {
         assert!(!args.iter().any(|arg| arg.contains(TOKEN)), "the token is on the command line");
         assert!(args.contains(&"--restricted") && args.contains(&"--strict-mcp-config"));
         assert!(!args.iter().any(|arg| arg.contains("dangerously") || arg.contains("bypass")));
-        assert_eq!(value_after(&args, "--tools"), Some("Read,Glob,Grep"));
+        assert_eq!(value_after(&args, "--tools"), Some("Read,Glob,Grep,Write,Edit"));
         assert_eq!(value_after(&args, "--allowedTools"), Some("mcp__chef"));
         assert_eq!(value_after(&args, "--permission-mode"), Some("dontAsk"));
+        let settings: Value = serde_json::from_str(value_after(&args, "--settings").unwrap()).unwrap();
+        let map = format!("Edit(/{}/GLOSSARY-MAP.md)", mac.checkout.display());
+        assert_eq!(settings["permissions"]["allow"], json!(["Edit(docs/adr/**)", "Edit(**/docs/adr/**)", "Edit(**/GLOSSARY.md)", map]));
+        assert!(settings["permissions"]["deny"].as_array().unwrap().contains(&json!("Read(**/.env)")));
         assert!(value_after(&args, "--mcp-config").unwrap().contains(&format!("{}/mcp", chef.url)));
         assert!(run["stdin"].as_str().unwrap().starts_with("Ask one Round.\n\nChef Session"));
     }

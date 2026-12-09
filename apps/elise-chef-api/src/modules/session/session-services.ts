@@ -12,6 +12,7 @@ import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
 import { listDecisionsEffect } from "#/modules/decision/decision-queries";
 import { toChefDecision } from "#/modules/decision/decision-services";
+import { readSessionDocsSvc } from "#/modules/doc/doc-services";
 import { findHelperEffect } from "#/modules/helper/helper-queries";
 import { sendJobSvc } from "#/modules/helper/helper-services";
 import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
@@ -88,6 +89,7 @@ export const readSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect
       ...session,
       rounds: rounds.map(({ number, questions, answers, comment }) => ({ number, questions, answers, comment })),
       decisions: decisions.map(toChefDecision),
+      docs: yield* readSessionDocsSvc(deps, sessionId),
     };
   });
 

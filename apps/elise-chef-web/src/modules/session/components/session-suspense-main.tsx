@@ -4,6 +4,7 @@ import { useHelpers } from "#/modules/helper";
 import { useSessionActions } from "../hooks/use-session-actions";
 import { useSessionLine } from "../hooks/use-session-line";
 import { useSuspenseSession } from "../hooks/use-session";
+import { SessionAside } from "./session-aside";
 import { SessionColumns } from "./session-columns";
 import { SessionRoundForm } from "./session-round-form";
 
@@ -35,7 +36,7 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
       </header>
       <SessionColumns
         aside={
-          <>
+          <SessionAside docs={session.docs}>
             <DecisionTree
               decisions={session.decisions}
               onReopen={(id) => reopenDecision.mutate(id)}
@@ -46,7 +47,7 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
                 {reopenDecision.error.message}
               </p>
             ) : null}
-          </>
+          </SessionAside>
         }
       >
         {session.agentError ? (
