@@ -82,6 +82,32 @@ impl Mac {
         self.claude_runs()
     }
 
+    fn start_helper_with(&self, env: &[(&str, &str)]) -> Helper {
+        let mut command = self.command(&["chef", "run"]);
+        command.envs(env.iter().copied());
+        Helper(command.spawn().unwrap())
+    }
+
+    fn job_with(&self, session: &str, message: &str) -> Value {
+        let mut job = self.job(false);
+        job["sessionId"] = json!(session);
+        job["message"] = json!(message);
+        job
+    }
+
+    fn live_log(&self) -> String {
+        std::fs::read_to_string(self.root.join("record/chef-live.log")).unwrap_or_default()
+    }
+
+    fn peak_running(&self) -> i32 {
+        let (mut now, mut peak) = (0, 0);
+        for mark in self.live_log().chars() {
+            now += if mark == '+' { 1 } else { -1 };
+            peak = peak.max(now);
+        }
+        peak
+    }
+
     fn job(&self, resume: bool) -> Value {
         let mut job: Value = serde_json::from_str(JOB).unwrap();
         job["path"] = json!(self.checkout.to_str().unwrap());
@@ -456,6 +482,234 @@ fn install_writes_a_launch_agent_that_runs_the_helper() {
     assert!(plist.contains("<string>chef</string>\n    <string>run</string>"), "{plist}");
     assert!(plist.contains("<key>KeepAlive</key>\n  <true/>") && plist.contains("<key>RunAtLoad</key>\n  <true/>"));
     assert!(!plist.contains(TOKEN));
+}
+
+fn session(n: usize) -> String {
+    format!("0198f0a2-7c1e-4b57-9a43-2f6d1c9e5b1{n}")
+}
+
+fn started_helper(mac: &Mac, env: &[(&str, &str)]) -> (Chef, Helper, Line) {
+    let chef = Chef::start();
+    mac.login(&chef);
+    let helper = mac.start_helper_with(env);
+    let mut line = chef.accept();
+    line.read();
+    (chef, helper, line)
+}
+
+#[test]
+fn claude_is_told_to_load_no_settings_files() {
+    let mac = Mac::new();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[]);
+
+    line.send(&mac.job(false));
+
+    let runs = mac.wait_for_claude(1);
+    assert_eq!(value_after(&args_of(&runs[0]), "--setting-sources"), Some(""));
+}
+
+#[test]
+fn a_claude_without_an_option_chef_needs_stops_the_helper_with_one_message() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+    std::fs::write(mac.root.join("record/claude-lacks"), "--restricted").unwrap();
+
+    let output = mac.run(&["chef", "run"], "");
+
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(said.contains("--restricted") && said.contains("claude update"), "{said}");
+}
+
+#[test]
+fn at_most_two_claudes_run_at_once_and_one_session_queues_a_few_jobs() {
+    let mac = Mac::new();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[]);
+    for n in 0..5 {
+        line.send(&mac.job_with(&session(n), "SLEEP:600"));
+    }
+    let done = (0..5).filter(|_| line.read()["type"] == "job_done").count();
+    assert_eq!(done, 5);
+    assert_eq!(mac.peak_running(), 2);
+
+    for _ in 0..6 {
+        line.send(&mac.job_with(&session(9), "SLEEP:300"));
+    }
+    let replies: Vec<Value> = (0..6).map(|_| line.read()).collect();
+    let refused: Vec<&Value> = replies.iter().filter(|reply| reply["type"] == "job_failed").collect();
+    assert_eq!(refused.len(), 3, "{replies:?}");
+    assert!(refused[0]["message"].as_str().unwrap().contains("waiting"), "{refused:?}");
+}
+
+#[test]
+fn a_job_over_the_time_limit_is_killed_and_reported() {
+    let mac = Mac::new();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[("ELISE_CHEF_JOB_LIMIT_MS", "800")]);
+
+    line.send(&mac.job_with(SESSION, "SLEEP:600000"));
+
+    let reply = line.read();
+    assert_eq!(reply["type"], "job_failed", "{reply}");
+    assert!(reply["message"].as_str().unwrap().contains("stopped"), "{reply}");
+    let pid = std::fs::read_to_string(mac.root.join("record/chef-pids.txt")).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let alive = Command::new("kill").args(["-0", pid.trim()]).stderr(Stdio::null()).status().unwrap().success();
+    assert!(!alive, "claude {pid} still runs");
+}
+
+#[test]
+fn a_claude_that_never_reads_its_input_is_stopped_at_the_time_limit() {
+    let mac = Mac::new();
+    std::fs::write(mac.root.join("record/chef-noread"), "").unwrap();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[("ELISE_CHEF_JOB_LIMIT_MS", "800")]);
+
+    line.send(&mac.job_with(SESSION, &"x".repeat(500_000)));
+
+    let reply = line.read();
+    assert_eq!(reply["type"], "job_failed", "{reply}");
+}
+
+#[test]
+fn a_job_that_does_not_parse_is_answered_with_job_failed() {
+    let mac = Mac::new();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[]);
+
+    line.send(&json!({ "type": "job", "sessionId": SESSION, "resume": "yes" }));
+
+    let reply = line.read();
+    assert_eq!(reply["type"], "job_failed", "{reply}");
+    assert_eq!(reply["sessionId"], SESSION);
+    assert!(mac.claude_runs().is_empty());
+}
+
+#[test]
+fn a_message_over_a_mebibyte_drops_the_line_and_it_opens_again() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+    let mut first = chef.accept();
+    first.read();
+
+    let _ = first.socket.send(Message::text(" ".repeat(2 * 1024 * 1024)));
+
+    let mut second = chef.accept();
+    assert_eq!(second.read()["type"], "checkouts");
+}
+
+#[test]
+fn a_reply_made_while_the_line_is_down_is_sent_on_the_next_line() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+    let mut first = chef.accept();
+    first.read();
+    first.send(&mac.job_with(SESSION, "SLEEP:1500"));
+    mac.wait_for_claude(1);
+    drop(first);
+
+    let mut second = chef.accept();
+
+    assert_eq!(second.read()["type"], "checkouts");
+    assert_eq!(second.read(), json!({ "type": "job_done", "sessionId": SESSION }));
+}
+
+#[test]
+fn a_folder_with_glob_characters_in_its_path_is_not_reported_as_a_checkout() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    std::fs::create_dir_all(mac.root.join("code/we[ird]/.git")).unwrap();
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+
+    let mut line = chef.accept();
+
+    let report = line.read();
+    let paths: Vec<&str> = report["checkouts"].as_array().unwrap().iter().map(|c| c["path"].as_str().unwrap()).collect();
+    assert_eq!(paths, [mac.checkout.to_str().unwrap()]);
+}
+
+#[test]
+fn an_import_that_is_too_big_has_too_many_files_or_is_not_text_sends_nothing() {
+    type Change = fn(&Mac);
+    let cases: [(Change, &str); 4] = [
+        (
+            |mac| {
+                for n in 0..4 {
+                    std::fs::write(mac.checkout.join(adr(&format!("01{n}0-big.md"))), "y".repeat(200 * 1024)).unwrap();
+                }
+            },
+            "768 KB",
+        ),
+        (
+            |mac| {
+                for n in 0..501 {
+                    std::fs::write(mac.checkout.join(adr(&format!("{:04}-many.md", 1000 + n))), "z").unwrap();
+                }
+            },
+            "more than 500",
+        ),
+        (|mac| std::fs::write(mac.checkout.join(adr("0009-binary.md")), [0xff, 0xfe, 0x00]).unwrap(), "not UTF-8"),
+        (
+            |mac| {
+                let map = "# Glossary Map\n\n- [Dep](./node_modules/pkg/GLOSSARY.md)\n";
+                std::fs::write(mac.checkout.join("GLOSSARY-MAP.md"), map).unwrap();
+                std::fs::create_dir_all(mac.checkout.join("node_modules/pkg")).unwrap();
+                std::fs::write(mac.checkout.join("node_modules/pkg/GLOSSARY.md"), "# Dep\n").unwrap();
+            },
+            "not a glossary",
+        ),
+    ];
+
+    for (change, why) in cases {
+        let mac = Mac::new();
+        let reply = asked_to_import(&mac, change);
+        assert_eq!(reply["type"], "import_failed", "{why}: {reply}");
+        assert!(reply["message"].as_str().unwrap().contains(why), "{why}: {reply}");
+    }
+}
+
+#[test]
+fn an_import_with_dots_in_the_folder_path_reads_nothing() {
+    let mac = Mac::new();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[]);
+    let mut import: Value = serde_json::from_str(IMPORT).unwrap();
+    import["path"] = json!(format!("{}/../notes", mac.checkout.display()));
+
+    line.send(&import);
+
+    assert_eq!(line.read()["type"], "import_failed");
+}
+
+#[test]
+fn the_token_file_is_private_to_the_person() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mac, chef) = (Mac::new(), Chef::start());
+
+    mac.login(&chef);
+
+    let mode = std::fs::metadata(mac.root.join("home/chef-token")).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn the_launch_agent_gets_only_the_path_and_the_claude_folder_and_waits_between_restarts() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+
+    let mut command = mac.command(&["chef", "install"]);
+    command.env("ANTHROPIC_API_KEY", "sk-secret").env("ELISE_CHEF_TOKEN", "leaky").env("GITHUB_TOKEN", "ghp_secret");
+    let output = command.spawn().unwrap().wait_with_output().unwrap();
+
+    assert!(output.status.success());
+    let plist = std::fs::read_to_string(mac.root.join("home/LaunchAgents/com.eliselab.chef.plist")).unwrap();
+    for secret in ["sk-secret", "leaky", "ghp_secret", "ANTHROPIC_API_KEY", "GITHUB_TOKEN"] {
+        assert!(!plist.contains(secret), "{secret} is in the plist");
+    }
+    assert!(plist.contains("<key>PATH</key>"));
+    assert!(plist.contains("<key>ThrottleInterval</key>\n  <integer>60</integer>"), "{plist}");
+    assert!(plist.contains("<key>SuccessfulExit</key>\n    <false/>"), "{plist}");
+    let log = std::fs::metadata(mac.root.join("home/Logs/elise-chef.log")).unwrap();
+    assert_eq!(log.permissions().mode() & 0o777, 0o600);
 }
 
 #[test]
