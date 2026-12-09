@@ -1,0 +1,46 @@
+{
+  "name": "elise-chef-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "vite dev --port 3400 --strictPort",
+    "dev:log": "vite dev --port 3400 --strictPort > .dev.log 2>&1",
+    "build": "vite build",
+    "lint": "oxlint src",
+    "cf-typegen": "wrangler types --include-runtime=false",
+    "check": "tsc --noEmit && oxlint src"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.5.0",
+    "@repo/contracts": "workspace:*",
+    "@tailwindcss/vite": "^4.1.18",
+    "@tanstack/react-form": "^1.33.5",
+    "@tanstack/react-query": "^5.107.1",
+    "@tanstack/react-router": "^1.170.44",
+    "@tanstack/react-router-ssr-query": "^1.167.3",
+    "@tanstack/react-start": "^1.169.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "effect": "^3.22.6",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwind-merge": "^3.6.0",
+    "tailwindcss": "^4.1.18"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.47.0",
+    "@cloudflare/workers-types": "^5.20261106.1",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.1",
+    "oxlint": "1.79.0",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.0",
+    "wrangler": "^4.114.0"
+  }
+}

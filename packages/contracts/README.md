@@ -11,6 +11,9 @@ Depends on `zod` and `@repo/chat-bot-api`. There is no build step: `exports` poi
 | `@repo/contracts/elise`     | Everything EliseLAB: scans, repos, verdicts, files, teams, groups, credit, runners, Scan Traces, sign-up. |
 | `@repo/contracts/response`  | `ResponseEnvelope<T>` and `PaginatedResponse<T>`.                                                         |
 | `@repo/contracts/chat-bots` | The chat-bot output and turn shapes.                                                                      |
+| `@repo/contracts/chef`      | Chef's Sessions, Rounds and Answers, as Effect Schema (not Zod).                                          |
+
+`CHEF_ANSWER_KIND_VALUES` has a twin in `packages/db-elise/src/schema/chef.ts` (`chef_answers.kind` and its check constraint): change both and add a migration.
 
 Every response uses the `{ data, error }` envelope. Success has `error: null`, failure has `data: null`.
 

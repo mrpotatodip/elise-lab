@@ -5,7 +5,8 @@
 **Doesn't cover:** app-only schemas. Those follow the Hono JS or React scope of the app that owns them.
 
 **Packages:**
-- `zod`: the only dependency (§1.2).
+- `zod`: the only schema library (§1.2).
+- `effect`: Effect Schema, for the `chef` family only (§1.2).
 
 **What it is:** one package of Zod schemas and the TypeScript types inferred from them. It describes the JSON that travels between workspaces: a backend's response, a frontend's request body, the values of an enum. Both sides import the same schema, so they agree on the shape. For example, `CreateProjectBodySchema` (`name: z.string().trim().min(1)`) is the rule the web form checks against *and* the rule the API's `zValidator` checks against.
 
@@ -33,7 +34,7 @@
 
 **1.1 `[House]` A contract is a shape that crosses a workspace boundary.** Put a schema here only when two or more workspaces need it. The usual case is a backend and the frontend that calls it. A shape used by one app stays in that app's `schemas/` folder.
 
-**1.2 `[House]` Contracts depend on `zod` and nothing else.** No imports from database packages, `hono`, `react`, shared packages, or any app. Every app can import contracts without pulling in a database driver or a UI library. The arrow only goes the other way: a shared package may import contracts (Shared packages 2.5).
+**1.2 `[House]` Contracts depend on `zod` and nothing else.** The one exception is the `chef` family (`src/chef/`): Chef's api and page share Effect Schema, so it imports `effect` and no `zod`, and 3.1 to 3.8 apply to it with `Schema.*` in place of `z.*`. No imports from database packages, `hono`, `react`, shared packages, or any app. Every app can import contracts without pulling in a database driver or a UI library. The arrow only goes the other way: a shared package may import contracts (Shared packages 2.5).
 
 **1.3 `[House]` Consumers use the same Zod major version as the package.** An app on an older major version must not import contracts until it upgrades, because schemas from two major versions don't mix.
 

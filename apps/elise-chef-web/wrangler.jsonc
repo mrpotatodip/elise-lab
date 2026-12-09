@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "elise-chef-web",
+  "main": "src/server.ts",
+  "compatibility_date": "2026-07-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Not deployed yet: Cloudflare Access must be in front of it first (spec #815).
+  "workers_dev": false,
+  "preview_urls": false,
+  // The only way to the api's page routes.
+  "services": [{ "binding": "CHEF_API", "service": "elise-chef-api", "entrypoint": "ChefPageEntrypoint" }],
+}

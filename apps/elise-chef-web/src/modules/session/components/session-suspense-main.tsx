@@ -1,0 +1,40 @@
+import { Suspense } from "react";
+import { useSessionLine } from "../hooks/use-session-line";
+import { useSuspenseSession } from "../hooks/use-session";
+import { SessionRoundForm } from "./session-round-form";
+
+type SessionSuspenseMainProps = { sessionId: string };
+
+export function SessionSuspenseMain({ sessionId }: SessionSuspenseMainProps) {
+  return (
+    <Suspense fallback={<p className="p-8 text-sm text-muted-foreground">Loading the Session…</p>}>
+      <SessionView sessionId={sessionId} />
+    </Suspense>
+  );
+}
+
+function SessionView({ sessionId }: SessionSuspenseMainProps) {
+  const session = useSuspenseSession(sessionId);
+  const connected = useSessionLine(sessionId);
+  const open = session.rounds.find((round) => round.answers === null);
+
+  return (
+    <>
+      <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-3">
+        <h1 className="text-base font-semibold">Chef · {session.topic}</h1>
+        <output className="text-sm text-muted-foreground">
+          {connected ? (open ? `Your turn · Round ${open.number}` : "Waiting for the agent…") : "Reconnecting…"}
+        </output>
+      </header>
+      <main className="mx-auto max-w-3xl px-6 py-6">
+        {open ? (
+          <SessionRoundForm key={open.number} sessionId={sessionId} round={open} />
+        ) : (
+          <p className="py-10 text-sm text-muted-foreground">
+            No open Round. The agent is thinking, or the Session has not asked one yet.
+          </p>
+        )}
+      </main>
+    </>
+  );
+}
