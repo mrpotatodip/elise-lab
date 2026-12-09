@@ -18,6 +18,7 @@ import { Effect, Layer, Schema } from "effect";
 import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
 import { reopenFromPageSvc, sendActionSvc } from "#/modules/action/action-services";
+import { confirmNoDocsSvc } from "#/modules/doc/doc-services";
 import { listHelpersSvc } from "#/modules/helper/helper-services";
 import {
   listSessionsSvc,
@@ -58,6 +59,11 @@ const session = HttpApiGroup.make("session")
       .setPath(Schema.Struct({ sessionId: Schema.UUID }))
       .setPayload(ChefActionBodySchema)
       .addSuccess(Schema.Struct({ data: Schema.Struct({ action: Schema.String }), error: Schema.Null })),
+  )
+  .add(
+    HttpApiEndpoint.post("noDocs", "/sessions/:sessionId/docs/none")
+      .setPath(Schema.Struct({ sessionId: Schema.UUID }))
+      .addSuccess(Schema.Struct({ data: Schema.Struct({ imported: Schema.Boolean }), error: Schema.Null })),
   )
   .add(
     HttpApiEndpoint.post("start", "/sessions")
@@ -127,6 +133,7 @@ export const pageWebHandler = (deps: ChefDeps) =>
               .handle("submit", ({ path, payload }) =>
                 forPage(submitRoundSvc(deps, path.sessionId, path.round, payload)),
               )
+              .handle("noDocs", ({ path }) => forPage(confirmNoDocsSvc(deps, path.sessionId)))
               .handle("start", ({ payload }) => forPage(startHelperSessionSvc(deps, payload))),
           ),
           HttpApiBuilder.group(pageApi, "helper", (handlers) =>
@@ -135,7 +142,7 @@ export const pageWebHandler = (deps: ChefDeps) =>
           HttpApiBuilder.group(pageApi, "token", (handlers) =>
             handlers
               .handle("list", () => forPage(listTokensEffect(deps.db, deps.ownerPartyId)))
-              .handle("create", ({ payload }) => forPage(createTokenSvc(deps, payload.name)))
+              .handle("create", ({ payload }) => forPage(createTokenSvc(deps, payload)))
               .handle("revoke", ({ path }) => forPage(revokeTokenSvc(deps, path.tokenId))),
           ),
         ]),

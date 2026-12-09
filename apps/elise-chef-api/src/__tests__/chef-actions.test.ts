@@ -17,6 +17,20 @@ describe("an Action", () => {
     await chef.close();
   });
 
+  it("reaches a waiting agent once when its button is pressed twice", async () => {
+    const chef = await openChef({ waitMs: 5_000, pickupMs: 5_000 });
+    const sessionId = await settledSession(chef);
+    const waiting = chef.tool("wait_for_action", { sessionId });
+    await expect.poll(async () => (await chef.readSession(sessionId)).agent).toBe("waiting");
+
+    const pressed = await Promise.all([1, 2].map(() => chef.act(sessionId, { action: "make_spec" })));
+
+    expect(pressed.map((response) => response.status).toSorted()).toEqual([200, 409]);
+    expect((await waiting).value).toMatchObject({ status: "action", action: "make_spec" });
+    expect((await chef.readSession(sessionId)).understood).toBe(true);
+    await chef.close();
+  });
+
   it("reaches the agent that is waiting, with its note and instructions", async () => {
     const chef = await openChef({ waitMs: 5_000, pickupMs: 5_000 });
     const sessionId = await settledSession(chef);

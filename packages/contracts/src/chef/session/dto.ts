@@ -19,15 +19,12 @@ export const ChefSessionSchema = Schema.Struct({
   rounds: Schema.Array(ChefRoundSchema),
   decisions: Schema.Array(ChefDecisionSchema),
   docs: ChefDocsSchema,
-  // The helper that runs the agent; null when an agent was started by hand.
   helperId: Schema.NullOr(Schema.UUID),
   agentError: Schema.NullOr(Schema.String),
   agent: Schema.Literal(...CHEF_AGENT_STATE_VALUES),
-  // The owner confirmed Shared understanding and nothing has taken it back.
+  answersUnconfirmed: Schema.Boolean,
   understood: Schema.Boolean,
-  // The Actions that make sense now; one reaches the agent only while `agent` is "waiting".
   actions: Schema.Array(Schema.Literal(...CHEF_ACTION_VALUES)),
-  // Newest revision first.
   specs: Schema.Array(ChefSpecRevisionSchema),
   tickets: Schema.Array(ChefTicketSchema),
 });

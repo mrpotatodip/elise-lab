@@ -14,16 +14,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { parties } from "./party";
 
-// -----
-// Chef, the owner's planning tool (ADR 0033). These rows belong to
-// an owner Party and carry no tenant_id, so row-level security does
-// not apply to them.
-// -----
-//
-// docs_imported_at is set by Import; until then Chef writes no doc
-// for the Codebase, so an Export cannot replace files it never read.
-// glossary_map_notes is what GLOSSARY-MAP.md holds under its list.
-// -----
 export const chefCodebases = pgTable(
   "chef_codebases",
   {
@@ -42,10 +32,6 @@ export const chefCodebases = pgTable(
   }),
 );
 
-// -----
-// What /mcp and a helper's line sign in with. Only the SHA-256
-// hash is kept: the token is shown once, when it is made.
-// -----
 export const chefTokens = pgTable(
   "chef_tokens",
   {
@@ -55,18 +41,18 @@ export const chefTokens = pgTable(
       .references(() => parties.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     tokenHash: text("token_hash").notNull(),
+    scope: text("scope", { enum: ["mcp", "helper"] })
+      .notNull()
+      .default("mcp"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => ({
     uqHash: uniqueIndex("uq_chef_tokens_hash").on(t.tokenHash),
+    chkScope: check("chef_tokens_scope", sql`${t.scope} in ('mcp', 'helper')`),
   }),
 );
 
-// -----
-// One Mac that runs `elise chef run`. It chooses its own id, and
-// reports the git checkouts a Session can be started in.
-// -----
 export const chefHelpers = pgTable("chef_helpers", {
   id: uuid("id").primaryKey(),
   ownerPartyId: uuid("owner_party_id")
@@ -80,10 +66,6 @@ export const chefHelpers = pgTable("chef_helpers", {
   seenAt: timestamp("seen_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-// -----
-// The owner's own wording of the instructions sent with a job.
-// With no row, the api's built-in text is used.
-// -----
 export const chefInstructions = pgTable(
   "chef_instructions",
   {
@@ -110,16 +92,13 @@ export const chefSessions = pgTable(
       .notNull()
       .references(() => chefCodebases.id, { onDelete: "cascade" }),
     topic: text("topic").notNull(),
-    // Set when the page started the Session: this helper runs the agent.
+    path: text("path").notNull(),
     helperId: uuid("helper_id").references(() => chefHelpers.id, { onDelete: "set null" }),
     agentError: text("agent_error"),
-    // When the owner confirmed Shared understanding; a new Round or a reopened Decision clears it.
     understoodAt: timestamp("understood_at", { withTimezone: true }),
-    // Jobs the helper has been given and has not reported as ended.
     jobsRunning: integer("jobs_running").notNull().default(0),
-    // Until then, an agent started by hand is taken to be inside wait_for_action.
+    unconfirmedAnswers: text("unconfirmed_answers"),
     listeningUntil: timestamp("listening_until", { withTimezone: true }),
-    // An Action on its way to that agent. It is withdrawn when nobody takes it.
     actionId: uuid("action_id"),
     actionKind: text("action_kind", { enum: ["make_spec", "make_tickets", "keep_going"] }),
     actionNote: text("action_note"),
@@ -127,13 +106,13 @@ export const chefSessions = pgTable(
   },
   (t) => ({
     idxCodebase: index("idx_chef_sessions_codebase").on(t.codebaseId, t.createdAt),
+    chkActionKind: check(
+      "chef_sessions_action_kind",
+      sql`${t.actionKind} in ('make_spec', 'make_tickets', 'keep_going')`,
+    ),
   }),
 );
 
-// -----
-// A revision keeps the Decisions as they were when it was written,
-// so old revisions stay readable and a change can be seen.
-// -----
 export const chefSpecRevisions = pgTable(
   "chef_spec_revisions",
   {
@@ -162,9 +141,6 @@ export const chefSpecRevisions = pgTable(
   }),
 );
 
-// -----
-// revision is the Spec revision the Ticket's text was written for.
-// -----
 export const chefTickets = pgTable(
   "chef_tickets",
   {
@@ -218,10 +194,6 @@ export const chefTicketCriteria = pgTable(
   }),
 );
 
-// -----
-// A Round is open until submitted_at is set. A Session
-// has at most one open Round.
-// -----
 export const chefRounds = pgTable(
   "chef_rounds",
   {
@@ -275,10 +247,6 @@ export const chefAnswers = pgTable(
   }),
 );
 
-// -----
-// A Decision's key is the id of the Question that asks it.
-// answer_question_id is the Question whose Answer settled it.
-// -----
 export const chefDecisions = pgTable(
   "chef_decisions",
   {
@@ -301,13 +269,6 @@ export const chefDecisions = pgTable(
   }),
 );
 
-// -----
-// A Codebase's glossary and ADRs (Chef's record; repo files are
-// Exports). path is where the Context's glossary file is written.
-// session_id is the Session that wrote the row last; an Imported
-// row has none. A term's preface and a Context's notes keep the
-// prose of an Imported file: before that term, and at the end.
-// -----
 export const chefContexts = pgTable(
   "chef_contexts",
   {

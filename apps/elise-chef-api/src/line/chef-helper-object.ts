@@ -3,19 +3,13 @@ import { chefApp, type ChefEnv } from "#/chef-env";
 import type { HelperLine } from "#/deps";
 import type { HelperJob } from "#/modules/helper/helper-messages";
 
-// The helper pings every 20s; a Mac that slept stops, and its socket is not noticed closing.
 const SILENT_MS = 60_000;
 
 type Attached = HelperLine & { openedAt: number };
 
-// -----
-// One per helper (per Mac). It holds that Mac's only WebSocket, so
-// a job can be handed over before any Session's object exists.
-// -----
 export class ChefHelperObject extends DurableObject<ChefEnv> {
   constructor(ctx: DurableObjectState, env: ChefEnv) {
     super(ctx, env);
-    // Answered without waking the object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 

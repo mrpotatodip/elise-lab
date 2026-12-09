@@ -13,7 +13,6 @@ const securityHeaders = createMiddleware().server(({ next }) => {
   return next();
 });
 
-// With a createStart of our own, TanStack adds no CSRF check; a server function here can start an agent on the Mac.
 const csrf = createCsrfMiddleware({ filter: (context) => context.handlerType === "serverFn" });
 
 export const startInstance = createStart(() => ({ requestMiddleware: [csrf, securityHeaders] }));

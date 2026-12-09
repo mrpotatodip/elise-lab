@@ -7,7 +7,7 @@ import type {
   StartChefSessionBody,
   SubmitChefRoundBody,
 } from "@repo/contracts/chef";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
 import { agentStateSvc } from "#/modules/action/action-services";
@@ -19,8 +19,9 @@ import { readTicketsSvc } from "#/modules/ticket/ticket-services";
 import { toChefDecision } from "#/modules/decision/decision-services";
 import { readSessionDocsSvc } from "#/modules/doc/doc-services";
 import { findHelperEffect } from "#/modules/helper/helper-queries";
-import { sendJobSvc } from "#/modules/helper/helper-services";
+import { requireAgentSvc, sendJobSvc } from "#/modules/helper/helper-services";
 import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
+import { tellSessionSvc, untilChangedSvc } from "#/modules/line/line-services";
 import {
   findSessionEffect,
   insertRoundEffect,
@@ -37,7 +38,6 @@ export type AskRoundRequest = {
 };
 
 export type AskRoundOutcome =
-  // A helper's agent does not wait: the submit starts it again with the Answers.
   | { status: "asked"; round: number }
   | { status: "waiting"; round: number }
   | { status: "answered"; round: number; answers: readonly ChefAnswer[]; comment: string };
@@ -53,16 +53,6 @@ export const startSessionSvc = (
     return { sessionId, url: `${deps.webUrl}/sessions/${sessionId}`, instructions };
   });
 
-const requireAgentSvc = (deps: ChefDeps, helperId: string) =>
-  Effect.gen(function* () {
-    const connected = yield* Effect.promise(() => deps.helpers.connected(helperId));
-    if (!connected) {
-      return yield* new Conflict({
-        message: "No agent is connected. Start `elise chef run` on your Mac, then try again.",
-      });
-    }
-  });
-
 export const startHelperSessionSvc = (
   deps: ChefDeps,
   { helperId, path, topic }: StartChefSessionBody,
@@ -72,13 +62,13 @@ export const startHelperSessionSvc = (
     if (!helper) return yield* new NotFound({ message: "No such agent" });
     const codebase = helper.checkouts.find((checkout) => checkout.path === path);
     if (!codebase) return yield* new Invalid({ message: "The agent did not report that folder as a Codebase" });
-    yield* requireAgentSvc(deps, helperId);
+    yield* requireAgentSvc(deps, helperId, codebase);
     const sessionId = yield* insertSessionEffect(deps.db, deps.ownerPartyId, codebase, topic, helperId);
     const message = [
       `Chef Session ${sessionId}. Topic: ${topic}`,
       "The Session is already started, so don't call start_session. Ask the first Round with ask_round.",
     ].join("\n");
-    yield* sendJobSvc(deps, { helperId, sessionId, resume: false, path, message });
+    yield* sendJobSvc(deps, { helperId, sessionId, resume: false, codebase, message });
     return { sessionId };
   });
 
@@ -94,12 +84,14 @@ export const readSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect
     const { understoodAt } = session;
     const roundOpen = rounds.some((round) => !round.answers);
     const state = { asked: rounds.length > 0, roundOpen, decisions, understoodAt, latest: revisions[0] };
+    const agent = yield* agentStateSvc(deps, session);
     return {
       ...session,
       rounds: rounds.map(({ number, questions, answers, comment }) => ({ number, questions, answers, comment })),
       decisions: decisions.map(toChefDecision),
       docs: yield* readSessionDocsSvc(deps, sessionId),
-      agent: yield* agentStateSvc(deps, session),
+      agent,
+      answersUnconfirmed: session.unconfirmedAnswers !== null && agent !== "working",
       understood: isUnderstood(understoodAt, decisions),
       actions: actionsFor(state),
       specs: revisions.map(toRevision),
@@ -129,28 +121,22 @@ const askNewRoundSvc = (deps: ChefDeps, sessionId: string, questions: readonly C
     return number;
   });
 
-const tellSessionSvc = (deps: ChefDeps, sessionId: string) => Effect.promise(() => deps.lines.changed(sessionId));
-
 const awaitAnswersSvc = (
   deps: ChefDeps,
   sessionId: string,
   number: number,
   byHelper: boolean,
-): Effect.Effect<AskRoundOutcome, NotFound | DbError> =>
-  Effect.gen(function* () {
-    const deadline = Date.now() + deps.waitMs;
-    while (true) {
-      const left = deadline - Date.now();
-      const changed = deps.lines.next(sessionId, Math.max(left, 0));
-      const round = yield* findRoundSvc(deps, sessionId, number);
-      if (round.answers) {
-        return { status: "answered" as const, round: number, answers: round.answers, comment: round.comment };
-      }
-      if (byHelper) return { status: "asked" as const, round: number };
-      if (left <= 0) return { status: "waiting" as const, round: number };
-      yield* Effect.promise(() => changed);
-    }
-  });
+): Effect.Effect<AskRoundOutcome, NotFound | DbError> => {
+  const look = findRoundSvc(deps, sessionId, number).pipe(
+    Effect.map(({ answers, comment }): Option.Option<AskRoundOutcome> => {
+      if (answers) return Option.some({ status: "answered" as const, round: number, answers, comment });
+      return byHelper ? Option.some({ status: "asked" as const, round: number }) : Option.none();
+    }),
+  );
+  return untilChangedSvc(deps, sessionId, deps.waitMs, look).pipe(
+    Effect.map(Option.getOrElse((): AskRoundOutcome => ({ status: "waiting", round: number }))),
+  );
+};
 
 export const askRoundSvc = (
   deps: ChefDeps,
@@ -178,16 +164,13 @@ export const submitRoundSvc = (
     const eachOnce =
       body.answers.length === round.questions.length && round.questions.every((question) => answered.has(question.id));
     if (!eachOnce) return yield* new Invalid({ message: "Every Question of the Round needs exactly one Answer" });
-    // Answers the agent could not be given are not saved: the page keeps the draft.
-    if (helperId) yield* requireAgentSvc(deps, helperId);
-    yield* saveAnswersEffect(deps.db, sessionId, round, body);
-    if (helperId) {
-      const message = [
-        `The user submitted Round ${number} of Chef Session ${sessionId}:`,
-        JSON.stringify({ answers: body.answers, comment: body.comment }),
-      ].join("\n");
-      yield* sendJobSvc(deps, { helperId, sessionId, resume: true, path: codebase.path, message });
-    }
+    if (helperId) yield* requireAgentSvc(deps, helperId, codebase);
+    const message = [
+      `The user submitted Round ${number} of Chef Session ${sessionId}:`,
+      JSON.stringify({ answers: body.answers, comment: body.comment }),
+    ].join("\n");
+    yield* saveAnswersEffect(deps.db, sessionId, round, body, helperId ? message : null);
+    if (helperId) yield* sendJobSvc(deps, { helperId, sessionId, resume: true, codebase, message });
     yield* tellSessionSvc(deps, sessionId);
     return { round: number };
   });

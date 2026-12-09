@@ -1,15 +1,15 @@
 import type { ChefActionValue } from "@repo/contracts/chef";
 import { chefSessions } from "@repo/db-elise/schema";
-import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, notInArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { DbError } from "#/errors";
+import { type DbError, toDbError } from "#/errors";
 
-const toDbError = (cause: unknown) => new DbError({ cause });
-
-const NO_ACTION = { actionId: null, actionKind: null, actionNote: null };
+const NO_ACTION = { actionId: null, actionKind: null, actionNote: null, listeningUntil: null };
 
 export type SentAction = { actionId: string; action: ChefActionValue; note: string };
+
+export type HelperTarget = { sessionId: string; helperId: string };
 
 export const setUnderstoodEffect = (
   db: ChefDb,
@@ -21,11 +21,7 @@ export const setUnderstoodEffect = (
     catch: toDbError,
   });
 
-export const setListeningEffect = (
-  db: ChefDb,
-  sessionId: string,
-  listeningUntil: Date | null,
-): Effect.Effect<void, DbError> =>
+export const setListeningEffect = (db: ChefDb, sessionId: string, listeningUntil: Date): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
     try: () => db.update(chefSessions).set({ listeningUntil }).where(eq(chefSessions.id, sessionId)),
     catch: toDbError,
@@ -35,18 +31,24 @@ export const offerActionEffect = (
   db: ChefDb,
   sessionId: string,
   { actionId, action, note }: SentAction,
+  understoodAt: Date | null,
 ): Effect.Effect<boolean, DbError> =>
   Effect.tryPromise({
     try: () =>
       db
         .update(chefSessions)
-        .set({ actionId, actionKind: action, actionNote: note })
-        .where(and(eq(chefSessions.id, sessionId), isNull(chefSessions.actionId)))
+        .set({ actionId, actionKind: action, actionNote: note, understoodAt })
+        .where(
+          and(
+            eq(chefSessions.id, sessionId),
+            isNull(chefSessions.actionId),
+            gt(chefSessions.listeningUntil, new Date()),
+          ),
+        )
         .returning({ id: chefSessions.id }),
     catch: toDbError,
   }).pipe(Effect.map((rows) => rows.length > 0));
 
-// True when the Action was still there: nobody had taken it.
 export const removeActionEffect = (db: ChefDb, sessionId: string, actionId: string): Effect.Effect<boolean, DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -72,21 +74,44 @@ export const findActionEffect = (db: ChefDb, sessionId: string): Effect.Effect<S
     ),
   );
 
+const ofHelper = ({ sessionId, helperId }: HelperTarget) =>
+  and(eq(chefSessions.id, sessionId), eq(chefSessions.helperId, helperId));
+
+export const claimJobEffect = (
+  db: ChefDb,
+  target: HelperTarget,
+  understoodAt: Date | null,
+): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(chefSessions)
+        .set({ jobsRunning: 1, understoodAt })
+        .where(and(ofHelper(target), eq(chefSessions.jobsRunning, 0)))
+        .returning({ id: chefSessions.id }),
+    catch: toDbError,
+  }).pipe(Effect.map((rows) => rows.length > 0));
+
 export const countJobEffect = (
   db: ChefDb,
-  { sessionId, helperId }: { sessionId: string; helperId: string },
+  target: HelperTarget,
   by: 1 | -1,
+  succeeded = false,
 ): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
     try: () =>
       db
         .update(chefSessions)
-        .set({ jobsRunning: sql`greatest(${chefSessions.jobsRunning} + ${by}, 0)` })
-        .where(and(eq(chefSessions.id, sessionId), eq(chefSessions.helperId, helperId))),
+        .set({
+          jobsRunning: sql`greatest(${chefSessions.jobsRunning} + ${by}, 0)`,
+          unconfirmedAnswers: succeeded
+            ? sql`case when ${chefSessions.jobsRunning} <= 1 then null else ${chefSessions.unconfirmedAnswers} end`
+            : undefined,
+        })
+        .where(ofHelper(target)),
     catch: toDbError,
   });
 
-// A helper that restarted lost its jobs and will never report them.
 export const dropLostJobsEffect = (
   db: ChefDb,
   helperId: string,

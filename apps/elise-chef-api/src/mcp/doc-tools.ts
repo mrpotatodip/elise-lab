@@ -1,8 +1,7 @@
 import { Tool } from "@effect/ai";
 import { CHEF_QUESTION_TITLE_MAX, CHEF_TEXT_MAX, ChefCodebaseSchema, ChefQuestionSchema } from "@repo/contracts/chef";
 import { Schema } from "effect";
-
-const ToolFailureSchema = Schema.Struct({ message: Schema.String });
+import { ToolFailureSchema } from "./tool-failure";
 
 const OneLine = Schema.NonEmptyTrimmedString.pipe(Schema.pattern(/^[^\r\n]*$/));
 const Line = OneLine.pipe(Schema.maxLength(CHEF_QUESTION_TITLE_MAX));
@@ -56,7 +55,8 @@ export const ImportDocs = Tool.make("import_docs", {
   description: [
     "Import: read a Codebase's existing docs into Chef, once. Give every docs/adr/NNNN-*.md file, GLOSSARY-MAP.md",
     "and each GLOSSARY.md the map lists (or the root GLOSSARY.md), each with its path from the checkout's root",
-    "and its content copied byte for byte. Give an empty list only when the checkout has none of these.",
+    "and its content copied byte for byte. An empty list is refused: when the checkout has none of these,",
+    "the user says so with the button in the Docs tab of the Session's page.",
     "Refused when Chef could not Export one of the files back unchanged. A second Import changes nothing.",
   ].join(" "),
   parameters: { ...ChefCodebaseSchema.fields, files: Schema.Array(DocFileSchema) },

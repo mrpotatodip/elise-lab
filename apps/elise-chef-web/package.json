@@ -12,7 +12,8 @@
     "build": "vite build",
     "lint": "oxlint src",
     "cf-typegen": "wrangler types --include-runtime=false",
-    "check": "tsc --noEmit && oxlint src"
+    "test": "vitest run",
+    "check": "tsc --noEmit && oxlint src && vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -26,6 +27,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "effect": "^3.22.6",
+    "jose": "^6.2.12",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwind-merge": "^3.6.0",
@@ -41,6 +43,7 @@
     "oxlint": "1.79.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
+    "vitest": "^4.1.7",
     "wrangler": "^4.114.0"
   }
 }

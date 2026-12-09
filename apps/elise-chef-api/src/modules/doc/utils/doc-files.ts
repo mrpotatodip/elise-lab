@@ -1,7 +1,3 @@
-// -----
-// The ADR, glossary and glossary map formats of the grilling skills
-// (.claude/skills/domain-modeling). Import must read what these write.
-// -----
 export type DocFile = { path: string; content: string };
 
 export type DocContext = {
@@ -37,10 +33,6 @@ export const adrSlug = (title: string) =>
     .slice(0, 60)
     .replace(/^-+|-+$/g, "") || "adr";
 
-// -----
-// The agent writes an Export into the checkout, so a path
-// must not point outside it.
-// -----
 export const isGlossaryPath = (path: string) =>
   /(^|\/)GLOSSARY\.md$/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 

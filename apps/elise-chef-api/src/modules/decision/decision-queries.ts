@@ -10,9 +10,8 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { DbError } from "#/errors";
+import { type DbError, toDbError } from "#/errors";
 
-const toDbError = (cause: unknown) => new DbError({ cause });
 const byKey = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
 export const openDecisionsStatement = (db: ChefDb, sessionId: string, questions: readonly ChefQuestion[]) =>
@@ -84,7 +83,6 @@ export const reopenDecisionEffect = (
     catch: toDbError,
   });
 
-// comment is what the user said on the Round that settled it.
 export type StoredDecision = ChefDecision & { rowId: string; comment: string };
 
 const answerOf = (

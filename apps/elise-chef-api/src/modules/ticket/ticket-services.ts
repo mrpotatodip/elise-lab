@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
 import { listDecisionsEffect } from "#/modules/decision/decision-queries";
+import { tellSessionSvc } from "#/modules/line/line-services";
 import { findSessionEffect } from "#/modules/session/session-queries";
 import { listRevisionsEffect } from "#/modules/spec/spec-queries";
 import { isCurrent, isUnderstood } from "#/modules/spec/utils/understanding";
@@ -48,7 +49,6 @@ export const writeTicketsSvc = (
     }
     const existing = new Map((yield* listTicketsEffect(deps.db, sessionId)).map((one) => [one.number, one]));
     const graph = new Map<number, readonly number[]>([...existing.values()].map((one) => [one.number, one.blockedBy]));
-    // A started Ticket is never changed.
     const open = tickets.filter(({ number }) => (existing.get(number)?.status ?? "open") === "open");
     if (new Set(tickets.map(({ number }) => number)).size !== tickets.length) {
       return yield* new Invalid({ message: "Two Tickets have the same number" });
@@ -72,7 +72,7 @@ export const writeTicketsSvc = (
       decisionIds: [...new Set(one.decisions)].map((id) => decisionRows.get(id)!),
     }));
     yield* saveTicketsEffect(deps.db, sessionId, latest.number, drafts);
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     const written = open.map(({ number }) => number);
     return { written, kept: tickets.map(({ number }) => number).filter((number) => !written.includes(number)) };
   });
@@ -100,7 +100,7 @@ export const startTicketSvc = (
       return yield* new Conflict({ message: `Ticket ${number} waits for Ticket ${blocker}, which is not done` });
     }
     yield* startTicketEffect(deps.db, ticket.rowId, branch);
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     return { status: "in_progress" as const };
   });
 
@@ -133,6 +133,6 @@ export const finishTicketSvc = (
     const next: ChefTicketStatusValue = status === "done" && unmet ? "in_progress" : status;
     const change = { status: next, pullRequest: pullRequest ?? ticket.pullRequest };
     yield* finishTicketEffect(deps.db, ticket.rowId, change, criteria);
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     return { status: next };
   });

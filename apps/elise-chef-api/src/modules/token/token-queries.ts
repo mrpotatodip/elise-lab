@@ -1,20 +1,23 @@
-import type { ChefToken } from "@repo/contracts/chef";
+import type { ChefToken, ChefTokenScopeValue } from "@repo/contracts/chef";
 import { chefTokens } from "@repo/db-elise/schema";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { DbError } from "#/errors";
+import { type DbError, toDbError } from "#/errors";
 
-const toDbError = (cause: unknown) => new DbError({ cause });
+export type LiveToken = { tokenId: string; ownerPartyId: string; scope: ChefTokenScopeValue };
 
 export const insertTokenEffect = (
   db: ChefDb,
   ownerPartyId: string,
-  name: string,
-  tokenHash: string,
+  token: { name: string; scope: ChefTokenScopeValue; tokenHash: string },
 ): Effect.Effect<string, DbError> =>
   Effect.tryPromise({
-    try: () => db.insert(chefTokens).values({ ownerPartyId, name, tokenHash }).returning({ id: chefTokens.id }),
+    try: () =>
+      db
+        .insert(chefTokens)
+        .values({ ownerPartyId, ...token })
+        .returning({ id: chefTokens.id }),
     catch: toDbError,
   }).pipe(Effect.map(([saved]) => saved.id));
 
@@ -25,6 +28,7 @@ export const listTokensEffect = (db: ChefDb, ownerPartyId: string): Effect.Effec
         .select({
           id: chefTokens.id,
           name: chefTokens.name,
+          scope: chefTokens.scope,
           createdAt: chefTokens.createdAt,
           revokedAt: chefTokens.revokedAt,
         })
@@ -42,14 +46,11 @@ export const listTokensEffect = (db: ChefDb, ownerPartyId: string): Effect.Effec
     ),
   );
 
-export const findLiveTokenEffect = (
-  db: ChefDb,
-  tokenHash: string,
-): Effect.Effect<{ tokenId: string; ownerPartyId: string } | undefined, DbError> =>
+export const findLiveTokenEffect = (db: ChefDb, tokenHash: string): Effect.Effect<LiveToken | undefined, DbError> =>
   Effect.tryPromise({
     try: () =>
       db
-        .select({ tokenId: chefTokens.id, ownerPartyId: chefTokens.ownerPartyId })
+        .select({ tokenId: chefTokens.id, ownerPartyId: chefTokens.ownerPartyId, scope: chefTokens.scope })
         .from(chefTokens)
         .where(and(eq(chefTokens.tokenHash, tokenHash), isNull(chefTokens.revokedAt))),
     catch: toDbError,

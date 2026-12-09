@@ -116,6 +116,88 @@ describe("an Action on a Session the helper runs", () => {
   });
 });
 
+describe("a job", () => {
+  it("runs in the Session's own checkout, even after another Session started elsewhere in the Codebase", async () => {
+    const chef = await openChef();
+    const { sessionId } = await startedByHelper(chef);
+    await chef.tool("start_session", { remote: CHECKOUT.remote, path: "/work/other", topic: "Elsewhere" });
+    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+
+    await chef.submit(sessionId, 1, ACCEPT);
+
+    expect(chef.jobs[1]).toMatchObject({ sessionId, path: CHECKOUT.path });
+    await chef.close();
+  });
+
+  it("is not sent, and the Round stays open, once the Mac no longer reports that checkout", async () => {
+    const chef = await openChef();
+    const { sessionId, report } = await startedByHelper(chef);
+    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    await report({ type: "checkouts", checkouts: [{ ...CHECKOUT, path: "/work/moved" }] });
+
+    expect((await chef.submit(sessionId, 1, ACCEPT)).status).toBe(409);
+
+    expect(chef.jobs).toHaveLength(1);
+    expect((await chef.readSession(sessionId)).rounds[0].answers).toBeNull();
+    await chef.close();
+  });
+
+  it("is started once for a button pressed twice", async () => {
+    const chef = await openChef();
+    const { sessionId, finishJob } = await settledByHelper(chef);
+    await finishJob(sessionId);
+    await finishJob(sessionId);
+
+    const pressed = await Promise.all([1, 2].map(() => chef.act(sessionId, { action: "make_spec" })));
+
+    expect(pressed.map((response) => response.status).toSorted()).toEqual([200, 409]);
+    expect(chef.jobs).toHaveLength(3);
+    expect((await chef.readSession(sessionId)).understood).toBe(true);
+    await chef.close();
+  });
+
+  it.each([
+    ["the line drops before the job is sent", true],
+    ["the job is lost on the way and the Mac reconnects", false],
+  ])("carries the Answers again when %s", async (_why, notSent) => {
+    const chef = await openChef();
+    const { sessionId, finishJob, report } = await startedByHelper(chef);
+    await finishJob(sessionId);
+    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    chef.faults.loseNextSend = notSent;
+    expect((await chef.submit(sessionId, 1, ACCEPT)).status).toBe(200);
+    await report({ type: "checkouts", checkouts: [CHECKOUT], running: [] });
+    expect((await chef.readSession(sessionId)).answersUnconfirmed).toBe(true);
+
+    expect((await chef.act(sessionId, { action: "keep_going" })).status).toBe(200);
+
+    expect(chef.jobs.at(-1)?.message).toContain(JSON.stringify(ACCEPT));
+    await finishJob(sessionId);
+    expect((await chef.readSession(sessionId)).answersUnconfirmed).toBe(false);
+    await chef.close();
+  });
+
+  it("names the glossaries of the Codebase, which are all Claude may write besides ADRs and the map", async () => {
+    const chef = await openChef();
+    const { sessionId, finishJob } = await startedByHelper(chef);
+    await chef.confirmNoDocs(sessionId);
+    await chef.tool("add_glossary_term", {
+      sessionId,
+      context: "Billing",
+      contextPath: "apps/billing/GLOSSARY.md",
+      term: "Invoice",
+      definition: "A request for payment.",
+    });
+    await finishJob(sessionId);
+    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+
+    await chef.submit(sessionId, 1, ACCEPT);
+
+    expect(chef.jobs[1].glossaries).toEqual(["apps/billing/GLOSSARY.md"]);
+    await chef.close();
+  });
+});
+
 describe("a helper's line", () => {
   it("is refused without a live Chef token, and is dropped when its token is revoked", async () => {
     const chef = await openChef();

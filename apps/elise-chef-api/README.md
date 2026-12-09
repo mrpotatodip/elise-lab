@@ -4,7 +4,7 @@ Chef's Worker (spec #815, ADR 0033): MCP tools for the coding agent, an Effect H
 
 ## Layout
 
-- `src/index.ts`: the Worker. The default export is public and serves only `/mcp` and `/helper/line`, each behind a Chef token. `ChefPageEntrypoint` serves the page routes and the Session's WebSocket, and only `elise-chef-web`'s service binding reaches it. Never add a page route to the default export: it has no sign-in.
+- `src/index.ts`: the Worker. The default export is public and serves only `/mcp` and `/helper/line`, each behind a Chef token: `/helper/line` takes only a `helper` token, `/mcp` takes either kind (the Helper's `claude` uses the Helper's). `ChefPageEntrypoint` serves the page routes and the Session's WebSocket, and only `elise-chef-web`'s service binding reaches it. Never add a page route to the default export: it has no sign-in.
 - `src/app.ts`: `createChefApp(deps)` gives `{ mcp, page, helperLine, helperMessage }`. `src/chef-env.ts` builds the deps from the Worker's bindings. Each request builds its own Effect web handler, so nothing is shared between two requests of a Worker.
 - `src/mcp/mcp-tools.ts`: the MCP tools (`@effect/ai` `McpServer`). A new tool is a `Tool.make`, added to `chefToolkit`, with its handler in `chefToolHandlers`.
 - `src/page/page-api.ts`: the page routes. Answers are `{ data, error }`.
@@ -23,21 +23,21 @@ Reopening a Decision takes the Shared understanding back, and in a Helper Sessio
 
 ## Helper jobs
 
-New Session in the page, and each submitted Round of such a Session, is a job (`modules/helper/helper-messages.ts`; the shape both sides test is `packages/contracts/fixtures/chef-helper/job.json`). A job carries the instructions (`modules/instructions/instructions-text.ts`, replaced per owner by a `chef_instructions` row), a message, the checkout's path and whether to resume. The Chef Session id is also the Claude session id. For such a Session `ask_round` answers `asked` and the agent ends its turn. A job is never queued: with no Helper connected, New Session and submit are refused.
+New Session in the page, and each submitted Round of such a Session, is a job (`modules/helper/helper-messages.ts`; the shape both sides test is `packages/contracts/fixtures/chef-helper/job.json`). A job carries the instructions (`modules/instructions/instructions-text.ts`, replaced per owner by a `chef_instructions` row), a message, the Session's checkout path, the Contexts' glossary paths and whether to resume. Chef sends none for a checkout the Mac no longer reports. Answers stay on the Session until a job ends well, and the next button's job carries them again. The Chef Session id is also the Claude session id. For such a Session `ask_round` answers `asked` and the agent ends its turn. A job is never queued: with no Helper connected, New Session and submit are refused.
 
-The Helper is `apps/elise-runner-cli/core/src/chef/`. On the Mac: `pbpaste | elise chef login --url <Chef's address> [--dir <folder of checkouts>]`, then `elise chef run`, or `elise chef install` for a launch agent (`~/Library/Logs/elise-chef.log`). Without `--dir` it looks in `~/Dev`, `~/Developer`, `~/Projects`, `~/Code` and `~/src`.
+The Helper is `apps/elise-runner-cli/core/src/chef/`. On the Mac, with a helper token copied: `pbpaste | elise chef login --url <Chef's address> [--dir <folder of checkouts>]`, then `elise chef run`, or `elise chef install` for a launch agent (`~/Library/Logs/elise-chef.log`). Without `--dir` it looks in `~/Dev`, `~/Developer`, `~/Projects`, `~/Code` and `~/src`.
 
-The Helper's `claude` reads the checkout and writes only an Export's files in it: `docs/adr/**`, any `GLOSSARY.md` and `GLOSSARY-MAP.md` (`core/src/chef/claude.rs`). Instructions replaced by a `chef_instructions` row have to say what to do with `export_docs`.
+The Helper's `claude` reads the checkout and writes only an Export's files in it: `docs/adr/NNNN-*.md`, `GLOSSARY-MAP.md`, the root `GLOSSARY.md` and the glossaries the job names, never a `CLAUDE.md` (`core/src/chef/claude.rs`). So a Context created during a job gets its glossary file written by a later job. Instructions replaced by a `chef_instructions` row have to say what to do with `export_docs`.
 
 ## Import
 
-Chef writes no term or ADR, and gives no Export, until the Codebase's files are Imported, once. With Chef running, in your own terminal: `CHEF_TOKEN=<chef token> node apps/elise-chef-api/scripts/import-docs.mjs <checkout> [Chef's address]`. A checkout with no docs needs only `import_docs` with an empty list, which the agent does itself.
+Chef writes no term or ADR, and gives no Export, until the Codebase's files are Imported, once. With Chef running, in your own terminal: `CHEF_TOKEN=<chef token> node apps/elise-chef-api/scripts/import-docs.mjs <checkout> [Chef's address]`. For a checkout with no docs, press "This Codebase has no docs" in the Docs tab of a Session; `import_docs` refuses an empty list, so an agent cannot say it for you.
 
 An Import is refused whole when a file would not Export back unchanged, such as ADR frontmatter other than `status`, a term above the first `##` heading, or a glossary map with one Context. ADRs in a Context's own `docs/adr/` are not read.
 
 ## Run it
 
-`.dev.vars.example` names the three values. `pnpm db:target dev` writes `DATABASE_URL` into `.dev.vars` once that file exists. Then `pnpm --filter elise-chef-api dev` (port 3401) and `pnpm --filter elise-chef-web dev` (port 3400). By hand in Claude Code: make a token on the page's Tokens screen, once run `claude mcp add --transport http chef http://localhost:3401/mcp --header "Authorization: Bearer <token>"`, then `/grill-with-docs-ui`.
+`.dev.vars.example` names the three values. `pnpm db:target dev` writes `DATABASE_URL` into `.dev.vars` once that file exists. Then `pnpm --filter elise-chef-api dev` (port 3401) and `pnpm --filter elise-chef-web dev` (port 3400). By hand in Claude Code: make a "Coding agent" token on the page's Tokens screen, once run `claude mcp add --transport http chef http://localhost:3401/mcp --header "Authorization: Bearer <token>"`, then `/grill-with-docs-ui`.
 
 ## Tests
 

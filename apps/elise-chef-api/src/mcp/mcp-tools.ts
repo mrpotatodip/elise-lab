@@ -13,8 +13,7 @@ import { addGlossaryTermSvc, exportDocsSvc, importDocsSvc, writeAdrSvc } from "#
 import { askRoundSvc, startSessionSvc } from "#/modules/session/session-services";
 import { GetFrontier, RecordDecision, ReopenDecision } from "./decision-tools";
 import { AddGlossaryTerm, ExportDocs, ImportDocs, WriteAdr } from "./doc-tools";
-
-const ToolFailureSchema = Schema.Struct({ message: Schema.String });
+import { ToolFailureSchema } from "./tool-failure";
 
 const QuestionListSchema = Schema.Array(ChefQuestionSchema).pipe(
   Schema.minItems(1),

@@ -5,7 +5,7 @@ The words used by Chef, the planning tool where an agent asks a grilling Session
 ## Parts
 
 **Chef**:
-The local app, a web page plus an api, where the user answers the Rounds of a Session.
+The user's hosted planning tool, a web page plus an api, where they answer the Rounds of a Session.
 _Avoid_: grill UI, grilling app
 
 **Helper**:
@@ -13,7 +13,7 @@ The hidden `elise chef run` command on the user's Mac. It reports the git checko
 _Avoid_: daemon, Runner (the engine's word)
 
 **Chef token**:
-What a Helper, or a coding agent started by hand, signs in to Chef with. Made and revoked in the page; Chef stores only its hash.
+What a Helper, or a coding agent started by hand, signs in to Chef with. A helper token opens a Helper's line and the MCP tools; an agent's token opens only the tools. Made and revoked in the page; Chef stores only its hash.
 _Avoid_: API key, access token (the engine's word)
 
 **Codebase**:

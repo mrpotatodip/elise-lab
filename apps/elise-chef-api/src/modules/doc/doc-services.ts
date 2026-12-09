@@ -4,6 +4,7 @@ import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
 import { listDecisionsEffect } from "#/modules/decision/decision-queries";
 import { isSettled } from "#/modules/decision/decision-services";
+import { tellSessionSvc } from "#/modules/line/line-services";
 import { upsertCodebaseEffect } from "#/modules/session/session-queries";
 import {
   findCodebaseEffect,
@@ -20,7 +21,13 @@ import { parseDocFiles } from "./utils/doc-parse";
 
 const NEVER_IMPORTED = [
   "This Codebase's docs were never Imported, so an Export could overwrite files Chef has not read.",
-  "Call import_docs first, with an empty list if the checkout has no docs/adr files and no glossary.",
+  "Only the user can Import them: with the import script, or, if the checkout has none, with the button",
+  "in the Docs tab of the Session's page.",
+].join(" ");
+
+const NOTHING_TO_IMPORT = [
+  "Nothing was Imported: only the user can say a Codebase has no docs, with the button in the Docs tab",
+  "of the Session's page.",
 ].join(" ");
 
 const findImportedCodebase = (deps: ChefDeps, sessionId: string) =>
@@ -68,7 +75,7 @@ export const addGlossaryTermSvc = (
         description: contextDescription ?? "",
       }));
     yield* saveTermEffect(deps.db, { contextId, sessionId, term, definition, avoid, heading });
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     return { path };
   });
 
@@ -109,7 +116,7 @@ export const writeAdrSvc = (
       status,
       contextId,
     });
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     return { number: saved.number, path: adrPath(saved) };
   });
 
@@ -122,6 +129,7 @@ export const importDocsSvc = (
   { files, ...codebase }: ImportDocsRequest,
 ): Effect.Effect<Imported, Conflict | Invalid | DbError> =>
   Effect.gen(function* () {
+    if (files.length === 0) return yield* new Invalid({ message: NOTHING_TO_IMPORT });
     const { lost, ...docs } = parseDocFiles(files, () => crypto.randomUUID());
     if (lost.length > 0) {
       const message = `Nothing was Imported: Chef could not Export these back unchanged: ${lost.join(", ")}.`;
@@ -133,12 +141,25 @@ export const importDocsSvc = (
     return { imported: true, adrs: docs.adrs.length, contexts: docs.contexts.length, terms: docs.terms.length };
   });
 
+export const confirmNoDocsSvc = (
+  deps: ChefDeps,
+  sessionId: string,
+): Effect.Effect<{ imported: boolean }, NotFound | Conflict | DbError> =>
+  Effect.gen(function* () {
+    const codebase = yield* findCodebaseEffect(deps.db, deps.ownerPartyId, sessionId);
+    if (codebase.docsImportedAt) return { imported: false };
+    yield* insertImportEffect(deps.db, codebase.id, { adrs: [], contexts: [], terms: [], mapNotes: "" });
+    yield* tellSessionSvc(deps, sessionId);
+    return { imported: true };
+  });
+
 export const readSessionDocsSvc = (deps: ChefDeps, sessionId: string): Effect.Effect<ChefDocs, NotFound | DbError> =>
   Effect.gen(function* () {
-    const { id: codebaseId } = yield* findCodebaseEffect(deps.db, deps.ownerPartyId, sessionId);
+    const { id: codebaseId, docsImportedAt } = yield* findCodebaseEffect(deps.db, deps.ownerPartyId, sessionId);
     const terms = yield* listTermsEffect(deps.db, codebaseId);
     const adrs = yield* listAdrsEffect(deps.db, codebaseId);
     return {
+      imported: docsImportedAt !== null,
       terms: terms
         .filter((term) => term.sessionId === sessionId)
         .map(({ context, term, definition, avoid }) => ({ context, term, definition, avoid })),

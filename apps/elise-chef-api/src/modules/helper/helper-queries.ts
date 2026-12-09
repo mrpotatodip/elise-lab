@@ -3,15 +3,12 @@ import { chefHelpers } from "@repo/db-elise/schema";
 import { and, asc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { DbError } from "#/errors";
-
-const toDbError = (cause: unknown) => new DbError({ cause });
+import { type DbError, toDbError } from "#/errors";
 
 export type StoredHelper = { id: string; name: string; checkouts: ChefCodebase[] };
 
 const columns = { id: chefHelpers.id, name: chefHelpers.name, checkouts: chefHelpers.checkouts };
 
-// False when the id already belongs to another owner.
 export const upsertHelperEffect = (
   db: ChefDb,
   helper: { id: string; ownerPartyId: string; tokenId: string; name: string },

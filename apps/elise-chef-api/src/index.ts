@@ -6,10 +6,6 @@ export { ChefSessionObject } from "#/line/chef-session-object";
 
 const LINE_PATH = /^\/sessions\/([0-9a-f-]{36})\/line$/;
 
-// -----
-// What only the Chef page may reach: it has no public
-// address, only elise-chef-web's service binding.
-// -----
 export class ChefPageEntrypoint extends WorkerEntrypoint<ChefEnv> {
   override async fetch(request: Request) {
     const line = LINE_PATH.exec(new URL(request.url).pathname);
@@ -18,7 +14,10 @@ export class ChefPageEntrypoint extends WorkerEntrypoint<ChefEnv> {
   }
 }
 
-// Public: both routes sign in with a Chef token (src/app.ts).
+// -----
+// Public: both routes sign in
+// with a Chef token.
+// -----
 export default {
   fetch(request: Request, env: ChefEnv) {
     const { pathname } = new URL(request.url);

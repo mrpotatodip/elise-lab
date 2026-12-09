@@ -13,7 +13,15 @@ Depends on `zod` and `@repo/chat-bot-api`. There is no build step: `exports` poi
 | `@repo/contracts/chat-bots` | The chat-bot output and turn shapes.                                                                      |
 | `@repo/contracts/chef`      | Chef's Sessions, Rounds, Answers, helpers and Chef tokens, as Effect Schema (not Zod).                    |
 
-`CHEF_ANSWER_KIND_VALUES` has a twin in `packages/db-elise/src/schema/chef.ts` (`chef_answers.kind` and its check constraint): change both and add a migration.
+Each of these Chef lists has a twin in `packages/db-elise/src/schema/chef.ts` (the column and its check constraint): change both and add a migration.
+
+| Contract (`chef/enums.ts`)   | Database                    |
+| ---------------------------- | --------------------------- |
+| `CHEF_ANSWER_KIND_VALUES`    | `chef_answers.kind`         |
+| `CHEF_DECISION_STATE_VALUES` | `chef_decisions.state`      |
+| `CHEF_TICKET_STATUS_VALUES`  | `chef_tickets.status`       |
+| `CHEF_ACTION_VALUES`         | `chef_sessions.action_kind` |
+| `CHEF_TOKEN_SCOPE_VALUES`    | `chef_tokens.scope`         |
 
 Every response uses the `{ data, error }` envelope. Success has `error: null`, failure has `data: null`.
 

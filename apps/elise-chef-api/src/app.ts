@@ -1,3 +1,4 @@
+import type { ChefFailureCodeValue } from "@repo/contracts/chef";
 import { Schema } from "effect";
 import type { ChefDeps, HelperLine } from "#/deps";
 import { mcpWebHandler } from "#/mcp/mcp-app";
@@ -24,19 +25,15 @@ const answerOnce = async (web: WebHandler, request: Request) => {
   }
 };
 
-const refused = (status: number, code: string, message: string) =>
+const refused = (status: number, code: ChefFailureCodeValue, message: string) =>
   Response.json({ data: null, error: { code, message } }, { status });
 
 const signedIn = (deps: ChefDeps, request: Request) =>
   runChef(signInSvc(deps.db, request.headers.get("authorization")));
 
-const unauthorized = () => refused(401, "UNAUTHORIZED", "A Chef token is needed. Make one in the Chef page.");
+const unauthorized = (message = "A Chef token is needed. Make one in the Chef page.") =>
+  refused(401, "UNAUTHORIZED", message);
 
-// -----
-// `mcp` and `helperLine` are public, so each signs in with a Chef
-// token and acts as that token's owner. `page` has no sign-in of its
-// own and must stay behind the page's service binding.
-// -----
 export const createChefApp = (deps: ChefDeps) => ({
   mcp: async (request: Request) => {
     const token = await signedIn(deps, request);
@@ -47,6 +44,7 @@ export const createChefApp = (deps: ChefDeps) => ({
   helperLine: async (request: Request) => {
     const token = await signedIn(deps, request);
     if (!token) return unauthorized();
+    if (token.scope !== "helper") return unauthorized("This token is for a coding agent. Make a helper token.");
     const query = new URL(request.url).searchParams;
     const helperId = query.get("helper") ?? "";
     if (!isUuid(helperId)) return refused(400, "INVALID", "The helper id is not a UUID");

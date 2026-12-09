@@ -8,7 +8,7 @@ Agreed 2026-12-09 in a grilling Session; replaces ADR 0032. Chef is the owner's 
 
 ## The shape
 
-- **`apps/elise-chef-api`** is a Cloudflare Worker: an Effect HttpApi, an MCP endpoint and one Durable Object per Session. That Durable Object holds the open lines to the page and to the owner's Mac.
+- **`apps/elise-chef-api`** is a Cloudflare Worker: an Effect HttpApi, an MCP endpoint and two kinds of Durable Object. One per Session holds the open lines to the page; one per Helper holds the line to that Mac, so a job can be handed over before a Session's object exists.
 - **`apps/elise-chef-web`** is TanStack Start on Workers, behind Cloudflare Access. Only the owner signs in.
 - **`elise chef`**, a hidden command in the Elise CLI (`apps/elise-runner-cli`), is the helper on the owner's Mac:
   - `elise chef login` stores a Chef token in its own keychain entry.

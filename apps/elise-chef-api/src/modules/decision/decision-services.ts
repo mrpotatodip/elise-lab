@@ -2,6 +2,7 @@ import type { ChefDecision } from "@repo/contracts/chef";
 import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
+import { tellSessionSvc } from "#/modules/line/line-services";
 import { findSessionEffect } from "#/modules/session/session-queries";
 import { listDecisionsEffect, reopenDecisionEffect, saveDecisionEffect, type StoredDecision } from "./decision-queries";
 
@@ -52,7 +53,7 @@ export const recordDecisionSvc = (
       title,
       needed.map(({ rowId }) => rowId),
     );
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     return { id };
   });
 
@@ -71,7 +72,7 @@ export const reopenDecisionSvc = (
     const under = idsUnder(decisions, id);
     const underRowIds = decisions.filter((other) => under.has(other.id)).map(({ rowId }) => rowId);
     yield* reopenDecisionEffect(deps.db, sessionId, decision.rowId, underRowIds, reason);
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     return { id };
   });
 

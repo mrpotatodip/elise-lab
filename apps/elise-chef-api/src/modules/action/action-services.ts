@@ -1,16 +1,18 @@
 import type { ChefActionBody, ChefActionValue, ChefAgentStateValue } from "@repo/contracts/chef";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, type NotFound } from "#/errors";
 import { listDecisionsEffect } from "#/modules/decision/decision-queries";
 import { reopenDecisionSvc } from "#/modules/decision/decision-services";
-import { sendJobSvc } from "#/modules/helper/helper-services";
+import { requireAgentSvc, sendJobSvc } from "#/modules/helper/helper-services";
 import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
 import type { InstructionsKind } from "#/modules/instructions/instructions-text";
+import { helperConnectedSvc, tellSessionSvc, untilChangedSvc } from "#/modules/line/line-services";
 import { findSessionEffect, listRoundsEffect, type StoredSession } from "#/modules/session/session-queries";
 import { listRevisionsEffect } from "#/modules/spec/spec-queries";
 import { actionsFor } from "#/modules/spec/utils/understanding";
 import {
+  claimJobEffect,
   findActionEffect,
   offerActionEffect,
   removeActionEffect,
@@ -37,17 +39,11 @@ const NOT_WAITING: Record<Exclude<ChefAgentStateValue, "waiting">, string> = {
   none: "No agent is waiting. Ask the agent to call wait_for_action, then try again.",
 };
 
-// -----
-// A helper that is connected and idle can resume the Claude session,
-// so it counts as the waiting agent. An agent started by hand waits
-// only while it is inside wait_for_action.
-// -----
 export const agentStateSvc = (deps: ChefDeps, session: StoredSession): Effect.Effect<ChefAgentStateValue> =>
   Effect.gen(function* () {
     const { helperId, jobsRunning, listeningUntil } = session;
     if (!helperId) return listeningUntil && listeningUntil.getTime() > Date.now() ? "waiting" : "none";
-    const connected = yield* Effect.promise(() => deps.helpers.connected(helperId));
-    if (!connected) return "disconnected";
+    if (!(yield* helperConnectedSvc(deps, helperId))) return "disconnected";
     return jobsRunning > 0 ? "working" : "waiting";
   });
 
@@ -55,45 +51,70 @@ const requireWaitingSvc = (deps: ChefDeps, session: StoredSession) =>
   Effect.gen(function* () {
     const state = yield* agentStateSvc(deps, session);
     if (state !== "waiting") return yield* new Conflict({ message: NOT_WAITING[state] });
+    if (session.helperId) yield* requireAgentSvc(deps, session.helperId, session.codebase);
   });
 
-// Hands an Action to the agent inside wait_for_action, and takes it back when none picks it up.
-const handOverSvc = (deps: ChefDeps, sessionId: string, sent: SentAction): Effect.Effect<boolean, DbError> =>
+type Delivery = {
+  action: ChefActionValue;
+  note: string;
+  understoodAt: Date | null;
+  message?: string;
+};
+
+type Delivered = "delivered" | "taken_by_another" | "not_picked_up";
+
+const handOverSvc = (
+  deps: ChefDeps,
+  sessionId: string,
+  sent: SentAction,
+  understoodAt: Date | null,
+): Effect.Effect<Delivered, DbError> =>
   Effect.gen(function* () {
-    if (!(yield* offerActionEffect(deps.db, sessionId, sent))) return false;
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
-    const deadline = Date.now() + deps.pickupMs;
-    while (true) {
-      const left = deadline - Date.now();
-      const changed = deps.lines.next(sessionId, Math.max(left, 0));
-      const offered = yield* findActionEffect(deps.db, sessionId);
-      if (offered?.actionId !== sent.actionId) return true;
-      if (left <= 0) break;
-      yield* Effect.promise(() => changed);
-    }
-    if (!(yield* removeActionEffect(deps.db, sessionId, sent.actionId))) return true;
-    yield* setListeningEffect(deps.db, sessionId, null);
-    return false;
+    if (!(yield* offerActionEffect(deps.db, sessionId, sent, understoodAt))) return "taken_by_another" as const;
+    yield* tellSessionSvc(deps, sessionId);
+    const pickedUp = findActionEffect(deps.db, sessionId).pipe(
+      Effect.map((offered) => (offered?.actionId === sent.actionId ? Option.none() : Option.some(true))),
+    );
+    if (Option.isSome(yield* untilChangedSvc(deps, sessionId, deps.pickupMs, pickedUp))) return "delivered" as const;
+    const withdrawn = yield* removeActionEffect(deps.db, sessionId, sent.actionId);
+    return withdrawn ? ("not_picked_up" as const) : ("delivered" as const);
+  });
+
+const startJobSvc = (
+  deps: ChefDeps,
+  session: StoredSession,
+  helperId: string,
+  { action, note, understoodAt, message = JOB_MESSAGE[action] }: Delivery,
+): Effect.Effect<Delivered, NotFound | DbError> =>
+  Effect.gen(function* () {
+    const { id: sessionId, codebase, unconfirmedAnswers } = session;
+    if (!(yield* claimJobEffect(deps.db, { sessionId, helperId }, understoodAt))) return "taken_by_another" as const;
+    const lines = [
+      `Chef Session ${sessionId}. ${message}`,
+      ...(note ? [`Their note: ${note}`] : []),
+      ...(unconfirmedAnswers ? ["You may not have received this yet:", unconfirmedAnswers] : []),
+    ];
+    const sent = yield* sendJobSvc(deps, {
+      helperId,
+      sessionId,
+      codebase,
+      resume: true,
+      message: lines.join("\n"),
+      kind: INSTRUCTIONS_FOR[action],
+      claimed: true,
+    });
+    return sent ? ("delivered" as const) : ("not_picked_up" as const);
   });
 
 const deliverSvc = (
   deps: ChefDeps,
   session: StoredSession,
-  action: ChefActionValue,
-  note: string,
-  message = JOB_MESSAGE[action],
-): Effect.Effect<boolean, DbError> => {
-  const { id: sessionId, helperId, codebase } = session;
-  if (!helperId) return handOverSvc(deps, sessionId, { actionId: crypto.randomUUID(), action, note });
-  const lines = [`Chef Session ${sessionId}. ${message}`, ...(note ? [`Their note: ${note}`] : [])];
-  return sendJobSvc(deps, {
-    helperId,
-    sessionId,
-    resume: true,
-    path: codebase.path,
-    message: lines.join("\n"),
-    kind: INSTRUCTIONS_FOR[action],
-  });
+  delivery: Delivery,
+): Effect.Effect<Delivered, NotFound | DbError> => {
+  const { id: sessionId, helperId } = session;
+  if (helperId) return startJobSvc(deps, session, helperId, delivery);
+  const { action, note, understoodAt } = delivery;
+  return handOverSvc(deps, sessionId, { actionId: crypto.randomUUID(), action, note }, understoodAt);
 };
 
 export const sendActionSvc = (
@@ -112,23 +133,16 @@ export const sendActionSvc = (
       return yield* new Conflict({ message: "The Session is not ready for that. Look at it again." });
     }
     yield* requireWaitingSvc(deps, session);
-    // Saved before the agent gets the Action: write_spec reads it.
     const understoodAt = { make_spec: new Date(), make_tickets: session.understoodAt, keep_going: null }[action];
-    yield* setUnderstoodEffect(deps.db, sessionId, understoodAt);
-    if (!(yield* deliverSvc(deps, session, action, note.trim()))) {
-      yield* setUnderstoodEffect(deps.db, sessionId, session.understoodAt);
-      yield* Effect.promise(() => deps.lines.changed(sessionId));
-      return yield* new Conflict({ message: NOT_WAITING.none });
+    const delivered = yield* deliverSvc(deps, session, { action, note: note.trim(), understoodAt });
+    if (delivered === "not_picked_up") yield* setUnderstoodEffect(deps.db, sessionId, session.understoodAt);
+    yield* tellSessionSvc(deps, sessionId);
+    if (delivered !== "delivered") {
+      return yield* new Conflict({ message: session.helperId ? NOT_WAITING.working : NOT_WAITING.none });
     }
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
     return { action };
   });
 
-// -----
-// The owner reopening a Decision starts the agent again. With a Round
-// open there is nothing to start: the agent reads the Frontier after
-// the submit.
-// -----
 export const reopenFromPageSvc = (
   deps: ChefDeps,
   sessionId: string,
@@ -143,7 +157,8 @@ export const reopenFromPageSvc = (
     const listening = session.helperId !== null || (yield* agentStateSvc(deps, session)) === "waiting";
     if (!roundOpen && listening) {
       const message = `The user reopened Decision ${id} in the page. Call get_frontier and ask it again.`;
-      yield* deliverSvc(deps, session, "keep_going", session.helperId ? "" : message, message);
+      const note = session.helperId ? "" : message;
+      yield* deliverSvc(deps, session, { action: "keep_going", note, understoodAt: null, message });
     }
     return reopened;
   });
@@ -153,35 +168,34 @@ export type WaitOutcome =
   | { status: "waiting" }
   | { status: "action"; action: ChefActionValue; note: string; instructions: string };
 
+const takeActionSvc = (deps: ChefDeps, sessionId: string) =>
+  Effect.gen(function* () {
+    const offered = yield* findActionEffect(deps.db, sessionId);
+    if (!offered || !(yield* removeActionEffect(deps.db, sessionId, offered.actionId))) {
+      return Option.none<SentAction>();
+    }
+    return Option.some(offered);
+  });
+
 export const waitForActionSvc = (
   deps: ChefDeps,
   sessionId: string,
 ): Effect.Effect<WaitOutcome, NotFound | Conflict | DbError> =>
   Effect.gen(function* () {
     const session = yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
-    // The helper starts the agent again for each Action.
     if (session.helperId) return { status: "end_turn" as const };
     const open = (yield* listRoundsEffect(deps.db, sessionId)).find((round) => !round.answers);
     if (open) {
       const message = `Round ${open.number} is still open. Call ask_round with round ${open.number} to wait for it.`;
       return yield* new Conflict({ message });
     }
-    const deadline = Date.now() + deps.waitMs;
-    // Longer than the wait, to cover the moment between this call and the next.
-    yield* setListeningEffect(deps.db, sessionId, new Date(deadline + deps.pickupMs));
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
-    while (true) {
-      const left = deadline - Date.now();
-      const changed = deps.lines.next(sessionId, Math.max(left, 0));
-      const offered = yield* findActionEffect(deps.db, sessionId);
-      if (offered && (yield* removeActionEffect(deps.db, sessionId, offered.actionId))) {
-        yield* setListeningEffect(deps.db, sessionId, null);
-        yield* Effect.promise(() => deps.lines.changed(sessionId));
-        const kind = INSTRUCTIONS_FOR[offered.action];
-        const instructions = yield* readInstructionsEffect(deps.db, deps.ownerPartyId, kind);
-        return { status: "action" as const, action: offered.action, note: offered.note, instructions };
-      }
-      if (left <= 0) return { status: "waiting" as const };
-      yield* Effect.promise(() => changed);
-    }
+    const listeningUntil = new Date(Date.now() + deps.waitMs + deps.pickupMs);
+    yield* setListeningEffect(deps.db, sessionId, listeningUntil);
+    yield* tellSessionSvc(deps, sessionId);
+    const taken = yield* untilChangedSvc(deps, sessionId, deps.waitMs, takeActionSvc(deps, sessionId));
+    if (Option.isNone(taken)) return { status: "waiting" as const };
+    yield* tellSessionSvc(deps, sessionId);
+    const { action, note } = taken.value;
+    const instructions = yield* readInstructionsEffect(deps.db, deps.ownerPartyId, INSTRUCTIONS_FOR[action]);
+    return { status: "action" as const, action, note, instructions };
   });

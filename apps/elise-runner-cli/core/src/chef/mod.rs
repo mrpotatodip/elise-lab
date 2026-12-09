@@ -2,10 +2,12 @@ mod checkouts;
 mod claude;
 mod launch_agent;
 mod line;
+mod setup;
 
 pub use checkouts::{default_dirs, find_checkouts, Checkout};
 pub use launch_agent::{launch_agent_plist, LAUNCH_AGENT_LABEL};
 pub use line::{check_line, run_helper, Helper, LineRefused};
+pub use setup::{install, login, login_settings, mac_name, saved_settings, Installed, LoginFailed};
 
 use reqwest::Url;
 use serde::{Deserialize, Serialize};

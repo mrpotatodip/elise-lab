@@ -9,8 +9,7 @@ import {
   ChefTicketSchema,
 } from "@repo/contracts/chef";
 import { Schema } from "effect";
-
-const ToolFailureSchema = Schema.Struct({ message: Schema.String });
+import { ToolFailureSchema } from "./tool-failure";
 
 export const WaitForAction = Tool.make("wait_for_action", {
   description: [

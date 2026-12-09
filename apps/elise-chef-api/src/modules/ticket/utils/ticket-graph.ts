@@ -6,7 +6,6 @@ const answerIn = (revision: ChefSpecRevision | undefined, decisionId: string) =>
   return answer ? JSON.stringify([answer.text, answer.note ?? ""]) : null;
 };
 
-// revisions: newest first.
 export const toChefTickets = (
   tickets: readonly StoredTicket[],
   revisions: readonly ChefSpecRevision[],
@@ -24,7 +23,6 @@ export const toChefTickets = (
   });
 };
 
-// A Ticket that ends up waiting for itself, if any.
 export const loopedTicket = (blockedBy: ReadonlyMap<number, readonly number[]>): number | undefined => {
   const clear = new Set<number>();
   const reaches = (number: number, path: ReadonlySet<number>): number | undefined => {

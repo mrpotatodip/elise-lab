@@ -1,8 +1,7 @@
 import { Tool } from "@effect/ai";
 import { ChefDecisionSchema, ChefQuestionSchema } from "@repo/contracts/chef";
 import { Schema } from "effect";
-
-const ToolFailureSchema = Schema.Struct({ message: Schema.String });
+import { ToolFailureSchema } from "./tool-failure";
 
 const DecisionId = ChefQuestionSchema.fields.id;
 

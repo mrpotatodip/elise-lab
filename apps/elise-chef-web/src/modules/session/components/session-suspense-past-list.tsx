@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { Suspense } from "react";
+import { Skeleton } from "#/components/ui/skeleton";
 import { useSuspenseSessions } from "../hooks/use-session";
 
 export function SessionSuspensePastList() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading past Sessions…</p>}>
+    <Suspense fallback={<Skeleton className="mt-8 h-32" />}>
       <PastList />
     </Suspense>
   );

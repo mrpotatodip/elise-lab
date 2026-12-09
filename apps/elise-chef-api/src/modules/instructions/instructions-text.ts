@@ -19,7 +19,7 @@ Chef keeps the decision tree and the user watches it. A decision's id is the id 
 - When something shows a settled decision was wrong, call reopen_decision with the reason.
 
 Chef is the record of the codebase's glossary and ADRs. It writes none until the codebase's files are Imported. If add_glossary_term, write_adr or export_docs says they never were:
-- The checkout has no docs/adr file and no GLOSSARY.md or GLOSSARY-MAP.md: call import_docs with an empty list, then go on.
+- The checkout has no docs/adr file and no GLOSSARY.md or GLOSSARY-MAP.md: say in the body of your next question that the user has to press "This Codebase has no docs" in the Docs tab. Write the terms and ADRs after they have.
 - It has some: leave them alone, and say in the body of your next question that the user has to Import them with apps/elise-chef-api/scripts/import-docs.mjs from the EliseLAB checkout. Do not retype them into import_docs: one changed word would be Exported back over the file.
 
 Change those files only by writing an Export:

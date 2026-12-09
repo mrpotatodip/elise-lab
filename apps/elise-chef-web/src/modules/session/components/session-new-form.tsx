@@ -1,12 +1,12 @@
 import { CHEF_SESSION_TOPIC_MAX } from "@repo/contracts/chef";
 import { useForm } from "@tanstack/react-form";
-import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
+import { Select } from "#/components/ui/select";
 import { useHelpers } from "#/modules/helper";
-import { startSessionFn } from "../api/session-fns";
+import { useSessionStartActions } from "../hooks/use-session-actions";
 
 export function SessionNewForm() {
   const navigate = useNavigate();
@@ -16,17 +16,18 @@ export function SessionNewForm() {
     .flatMap((helper) =>
       helper.checkouts.map(({ path }) => ({ key: `${helper.id} ${path}`, helperId: helper.id, path })),
     );
-  const startSession = useMutation({
-    mutationFn: (body: { helperId: string; path: string; topic: string }) => startSessionFn({ data: body }),
-    onSuccess: ({ sessionId }) => navigate({ to: "/sessions/$sessionId", params: { sessionId } }),
-  });
+  const { startSession } = useSessionStartActions();
   const form = useForm({
     defaultValues: { codebase: "", topic: "" },
     onSubmit: async ({ value }) => {
       const choice = choices.find((candidate) => candidate.key === value.codebase) ?? choices[0];
       if (!choice) return;
       const body = { helperId: choice.helperId, path: choice.path, topic: value.topic.trim() };
-      await startSession.mutateAsync(body).catch(() => {});
+      await startSession
+        .mutateAsync(body, {
+          onSuccess: ({ sessionId }) => navigate({ to: "/sessions/$sessionId", params: { sessionId } }),
+        })
+        .catch(() => {});
     },
   });
 
@@ -42,9 +43,8 @@ export function SessionNewForm() {
       >
         <form.Field name="codebase">
           {(field) => (
-            <select
+            <Select
               aria-label="Codebase"
-              className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               disabled={choices.length === 0}
               value={field.state.value}
               onChange={(event) => field.handleChange(event.target.value)}
@@ -55,7 +55,7 @@ export function SessionNewForm() {
                   {choice.path}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </form.Field>
         <form.Field name="topic">

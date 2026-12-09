@@ -2,11 +2,9 @@ import { chefAdrs, chefCodebases, chefContexts, chefGlossaryTerms, chefSessions 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { Conflict, DbError, NotFound, pgCode } from "#/errors";
+import { Conflict, type DbError, NotFound, pgCode, toDbError } from "#/errors";
 import type { DocContext, DocTerm } from "./utils/doc-files";
 import type { ParsedDocs } from "./utils/doc-parse";
-
-const toDbError = (cause: unknown) => new DbError({ cause });
 
 const takenAtOnce = (cause: unknown) =>
   pgCode(cause) === "23505"
@@ -45,9 +43,6 @@ export const listContextsEffect = (db: ChefDb, codebaseId: string): Effect.Effec
     catch: toDbError,
   });
 
-// -----
-// One batch, so an Import is whole or not at all.
-// -----
 export const insertImportEffect = (
   db: ChefDb,
   codebaseId: string,
@@ -163,10 +158,6 @@ export type AdrWrite = {
   contextId?: string;
 };
 
-// -----
-// One ADR per Decision: writing it again keeps its number and its
-// file name. A new one takes the next number of the Codebase.
-// -----
 export const saveAdrEffect = (db: ChefDb, write: AdrWrite): Effect.Effect<StoredAdr, Conflict | DbError> =>
   Effect.gen(function* () {
     const { sessionId, title, body, status, contextId } = write;

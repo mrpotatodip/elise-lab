@@ -1,17 +1,44 @@
-import { ChefFailureResponseSchema } from "@repo/contracts/chef";
+import {
+  type ChefActionBody,
+  ChefFailureResponseSchema,
+  type CreateChefTokenBody,
+  type ReopenChefDecisionBody,
+  type StartChefSessionBody,
+  type SubmitChefRoundBody,
+} from "@repo/contracts/chef";
 import { env } from "cloudflare:workers";
 import { Option, Schema } from "effect";
 
+export type ChefRequestBody =
+  | ChefActionBody
+  | CreateChefTokenBody
+  | ReopenChefDecisionBody
+  | StartChefSessionBody
+  | SubmitChefRoundBody
+  | Record<string, never>;
+
 const readFailure = Schema.decodeUnknownOption(ChefFailureResponseSchema);
 
-export async function chefApi(path: string, body?: object): Promise<unknown> {
+async function request(path: string, body?: ChefRequestBody) {
   const response = await env.CHEF_API.fetch(`https://chef-api${path}`, {
     method: body ? "POST" : "GET",
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const answer: unknown = await response.json().catch(() => null);
-  if (response.ok) return answer;
-  const failure = readFailure(answer);
+  if (response.ok) return response;
+  const failure = readFailure(await response.json().catch(() => null));
   throw new Error(Option.isSome(failure) ? failure.value.error.message : "Chef could not do that. Try again.");
+}
+
+export async function chefRead<Answer extends { readonly data: unknown }, Encoded>(
+  path: string,
+  schema: Schema.Schema<Answer, Encoded>,
+  body?: ChefRequestBody,
+): Promise<Answer["data"]> {
+  const response = await request(path, body);
+  return Schema.decodeUnknownSync(schema)(await response.json()).data;
+}
+
+export async function chefSend(path: string, body: ChefRequestBody): Promise<void> {
+  await request(path, body);
 }

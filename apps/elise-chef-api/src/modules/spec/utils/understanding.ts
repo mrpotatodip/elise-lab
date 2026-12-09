@@ -5,7 +5,6 @@ export const allSettled = (decisions: readonly ChefDecision[]) => decisions.ever
 export const isUnderstood = (understoodAt: Date | null, decisions: readonly ChefDecision[]) =>
   understoodAt !== null && allSettled(decisions);
 
-// Written since the user last confirmed shared understanding.
 export const isCurrent = (revision: { writtenAt: string }, understoodAt: Date | null) =>
   understoodAt !== null && Date.parse(revision.writtenAt) >= understoodAt.getTime();
 

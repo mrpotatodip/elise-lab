@@ -16,6 +16,7 @@ export const ChefAdrSchema = Schema.Struct({
 });
 
 export const ChefDocsSchema = Schema.Struct({
+  imported: Schema.Boolean,
   terms: Schema.Array(ChefGlossaryTermSchema),
   adrs: Schema.Array(ChefAdrSchema),
 });

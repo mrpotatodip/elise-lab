@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, NotFound } from "#/errors";
 import { listDecisionsEffect } from "#/modules/decision/decision-queries";
+import { tellSessionSvc } from "#/modules/line/line-services";
 import { findSessionEffect } from "#/modules/session/session-queries";
 import { listRevisionsEffect, saveRevisionEffect, type StoredRevision } from "./spec-queries";
 import { isCurrent, isUnderstood } from "./utils/understanding";
@@ -28,13 +29,12 @@ export const writeSpecSvc = (
       });
     }
     const [latest] = yield* listRevisionsEffect(deps.db, sessionId);
-    // One Make spec makes one revision: writing again before the next one rewrites it.
     const number = latest ? (isCurrent(latest, understoodAt) ? latest.number : latest.number + 1) : 1;
     const settled = decisions.flatMap(({ id, title: name, answer, comment }) =>
       answer ? [{ id, title: name, answer, comment }] : [],
     );
     yield* saveRevisionEffect(deps.db, sessionId, number, { title, body, decisions: settled });
-    yield* Effect.promise(() => deps.lines.changed(sessionId));
+    yield* tellSessionSvc(deps, sessionId);
     return { revision: number };
   });
 

@@ -1,60 +1,105 @@
-import { CHEF_TOKEN_NAME_MAX } from "@repo/contracts/chef";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { CHEF_TOKEN_NAME_MAX, CHEF_TOKEN_SCOPE_VALUES, type ChefTokenScopeValue } from "@repo/contracts/chef";
+import { useForm } from "@tanstack/react-form";
+import { Suspense } from "react";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
-import { createTokenFn, revokeTokenFn } from "../api/token-fns";
-import { tokenQueries } from "../hooks/token-queries";
+import { Select } from "#/components/ui/select";
+import { Skeleton } from "#/components/ui/skeleton";
+import { useSuspenseTokens } from "../hooks/use-token";
+import { useTokenActions } from "../hooks/use-token-actions";
+
+const SCOPE_LABELS: Record<ChefTokenScopeValue, string> = {
+  mcp: "Coding agent",
+  helper: "Helper on a Mac",
+};
 
 export function TokenSuspenseMain() {
-  const queryClient = useQueryClient();
-  const tokens = useSuspenseQuery(tokenQueries.list()).data;
-  const [name, setName] = useState("");
-  const reload = () => queryClient.invalidateQueries(tokenQueries.list());
-  const createToken = useMutation({
-    mutationFn: (tokenName: string) => createTokenFn({ data: { name: tokenName } }),
-    onSuccess: () => setName(""),
-    onSettled: reload,
-  });
-  const revokeToken = useMutation({
-    mutationFn: (tokenId: string) => revokeTokenFn({ data: { tokenId } }),
-    onSettled: reload,
-  });
-  const failed = createToken.error ?? revokeToken.error;
-
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-10">
       <h1 className="text-base font-semibold">Chef tokens</h1>
       <p className="text-sm text-muted-foreground">
-        The helper on your Mac and a coding agent started by hand sign in with one. Revoking it cuts them off at once.
+        The helper on your Mac and a coding agent started by hand each sign in with their own kind. Revoking a token
+        cuts its user off at once.
       </p>
+      <Suspense fallback={<Skeleton className="h-40" />}>
+        <TokenView />
+      </Suspense>
+    </main>
+  );
+}
+
+function TokenView() {
+  const tokens = useSuspenseTokens();
+  const { createToken, revokeToken } = useTokenActions();
+  const defaultValues: { name: string; scope: ChefTokenScopeValue } = { name: "", scope: "mcp" };
+  const form = useForm({
+    defaultValues,
+    onSubmit: async ({ value }) => {
+      const name = value.name.trim();
+      if (!name) return;
+      await createToken.mutateAsync({ name, scope: value.scope }, { onSuccess: () => form.reset() }).catch(() => {});
+    },
+  });
+  const failed = createToken.error ?? revokeToken.error;
+
+  return (
+    <>
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (name.trim()) createToken.mutate(name.trim());
+          void form.handleSubmit();
         }}
       >
-        <Input
-          aria-label="Token name"
-          placeholder="Name, such as laptop"
-          maxLength={CHEF_TOKEN_NAME_MAX}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Button type="submit" disabled={!name.trim() || createToken.isPending}>
-          Make token
-        </Button>
+        <form.Field name="name">
+          {(field) => (
+            <Input
+              aria-label="Token name"
+              className="min-w-48 flex-1"
+              placeholder="Name, such as laptop"
+              maxLength={CHEF_TOKEN_NAME_MAX}
+              value={field.state.value}
+              onChange={(event) => field.handleChange(event.target.value)}
+            />
+          )}
+        </form.Field>
+        <form.Field name="scope">
+          {(field) => (
+            <Select
+              aria-label="What the token is for"
+              className="w-48"
+              value={field.state.value}
+              onChange={(event) =>
+                field.handleChange(CHEF_TOKEN_SCOPE_VALUES.find((scope) => scope === event.target.value) ?? "mcp")
+              }
+            >
+              {CHEF_TOKEN_SCOPE_VALUES.map((scope) => (
+                <option key={scope} value={scope}>
+                  {SCOPE_LABELS[scope]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(state) => state.values.name.trim() !== ""}>
+          {(named) => (
+            <Button type="submit" disabled={!named || createToken.isPending}>
+              Make token
+            </Button>
+          )}
+        </form.Subscribe>
       </form>
       {createToken.data ? (
         <Card>
           <p className="text-sm">Copy this token now. Chef does not show it again.</p>
           <code className="select-all rounded-lg bg-muted px-3 py-2 text-sm">{createToken.data.token}</code>
-          <p className="text-sm text-muted-foreground">
-            On your Mac, with the token copied: <code>pbpaste | elise chef login --url &lt;Chef's address&gt;</code>,
-            then <code>elise chef install</code>.
-          </p>
+          {createToken.variables.scope === "helper" ? (
+            <p className="text-sm text-muted-foreground">
+              On your Mac, with the token copied: <code>pbpaste | elise chef login --url &lt;Chef's address&gt;</code>,
+              then <code>elise chef install</code>.
+            </p>
+          ) : null}
         </Card>
       ) : null}
       {failed ? (
@@ -67,7 +112,9 @@ export function TokenSuspenseMain() {
           <li key={token.id} className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
             <span>
               {token.name}
-              <span className="ml-3 text-muted-foreground">made {token.createdAt.slice(0, 10)}</span>
+              <span className="ml-3 text-muted-foreground">
+                {SCOPE_LABELS[token.scope]} · made {token.createdAt.slice(0, 10)}
+              </span>
             </span>
             {token.revokedAt ? (
               <span className="text-muted-foreground">Revoked</span>
@@ -79,6 +126,6 @@ export function TokenSuspenseMain() {
           </li>
         ))}
       </ul>
-    </main>
+    </>
   );
 }

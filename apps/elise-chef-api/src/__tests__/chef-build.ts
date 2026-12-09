@@ -34,7 +34,6 @@ export const settledSession = async (chef: Chef) => {
   return sessionId;
 };
 
-// The agent waits, and the user presses the button.
 export const press = async (chef: Chef, sessionId: string, action: string) => {
   const waiting = chef.tool("wait_for_action", { sessionId });
   await expect.poll(async () => (await chef.readSession(sessionId)).agent).toBe("waiting");

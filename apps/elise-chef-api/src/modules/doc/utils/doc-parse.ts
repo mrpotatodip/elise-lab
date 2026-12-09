@@ -1,9 +1,5 @@
 import { type DocAdr, type DocContext, type DocFile, docFiles, type DocTerm, isGlossaryPath } from "./doc-files";
 
-// -----
-// The inverse of doc-files.ts. A file this cannot read whole shows
-// up in `lost`: its Export would not give the same file back.
-// -----
 export type ParsedDocs = {
   adrs: DocAdr[];
   contexts: DocContext[];

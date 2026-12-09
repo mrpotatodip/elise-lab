@@ -4,6 +4,9 @@ export class DbError extends Data.TaggedError("DbError")<{ cause: unknown }> {}
 export class NotFound extends Data.TaggedError("NotFound")<{ message: string }> {}
 export class Conflict extends Data.TaggedError("Conflict")<{ message: string }> {}
 export class Invalid extends Data.TaggedError("Invalid")<{ message: string }> {}
+export class LineError extends Data.TaggedError("LineError")<{ cause: unknown }> {}
+
+export const toDbError = (cause: unknown) => new DbError({ cause });
 
 export type ChefFailure = NotFound | Conflict | Invalid;
 

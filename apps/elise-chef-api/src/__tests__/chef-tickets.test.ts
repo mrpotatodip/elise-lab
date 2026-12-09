@@ -59,6 +59,51 @@ describe("a Spec and its Tickets", () => {
     await chef.close();
   });
 
+  it.each([
+    ["two of them have one number", [ticket(1), ticket(1)], "same number"],
+    ["one waits for a Ticket that is not there", [ticket(1, [7])], "no Ticket 7"],
+    ["they wait for each other", [ticket(1, [2]), ticket(2, [1])], "wait for itself"],
+  ])("refuses Tickets when %s, and stores none", async (_why, tickets, message) => {
+    const chef = await openChef();
+    const sessionId = await settledSession(chef);
+    await makeSpec(chef, sessionId);
+
+    const refused = await makeTickets(chef, sessionId, tickets);
+
+    expect(refused.isError).toBe(true);
+    expect(refused.value.message).toContain(message);
+    expect(await listTickets(chef, sessionId)).toEqual([]);
+    await chef.close();
+  });
+
+  it("starts no Ticket before the one it waits for is done, and finishes none that is not started", async () => {
+    const chef = await openChef();
+    const sessionId = await settledSession(chef);
+    await makeSpec(chef, sessionId);
+    await makeTickets(chef, sessionId, [ticket(1), ticket(2, [1])]);
+
+    const early = await chef.tool("start_ticket", { sessionId, ticket: 2, branch: "t/2" });
+    expect(early.value.message).toContain("waits for Ticket 1");
+    expect((await finish(chef, sessionId, 1, [true, true])).value.message).toContain("not started");
+
+    await chef.tool("start_ticket", { sessionId, ticket: 1, branch: "t/1" });
+    expect((await finish(chef, sessionId, 1, [true])).value.message).toContain("each of the 2 criteria");
+
+    expect((await listTickets(chef, sessionId)).map((one) => one.status)).toEqual(["in_progress", "open"]);
+    await chef.close();
+  });
+
+  it("has no Spec to give before one is written", async () => {
+    const chef = await openChef();
+    const sessionId = await settledSession(chef);
+
+    const refused = await chef.tool("get_spec", { sessionId });
+
+    expect(refused.isError).toBe(true);
+    expect(refused.value.message).toContain("no such Spec revision");
+    await chef.close();
+  });
+
   it("marks a started Ticket affected when a new revision changes one of its Decisions", async () => {
     const chef = await openChef();
     const sessionId = await settledSession(chef);

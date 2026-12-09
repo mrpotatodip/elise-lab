@@ -5,7 +5,6 @@ export const ChefSpecDecisionSchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   answer: ChefDecisionAnswerSchema,
-  // The owner's comment on the Round that settled it.
   comment: Schema.String,
 });
 

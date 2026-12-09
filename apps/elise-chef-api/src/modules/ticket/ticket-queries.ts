@@ -10,9 +10,8 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { DbError } from "#/errors";
+import { type DbError, toDbError } from "#/errors";
 
-const toDbError = (cause: unknown) => new DbError({ cause });
 const byKey = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
 export type StoredTicket = {
@@ -128,7 +127,6 @@ export const saveTicketsEffect = (
     try: () =>
       db.batch([
         ticketsWritten,
-        // Every Ticket row exists before the links, which may point at a later one.
         ...rows,
         db.delete(chefTicketCriteria).where(inArray(chefTicketCriteria.ticketId, written)),
         db.delete(chefTicketDependencies).where(inArray(chefTicketDependencies.ticketId, written)),

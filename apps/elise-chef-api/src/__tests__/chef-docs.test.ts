@@ -2,16 +2,14 @@ import { openChef } from "./chef-session";
 
 type Chef = Awaited<ReturnType<typeof openChef>>;
 
-// -----
-// The ADR files of the tests' own Codebases: spelled whole, each
-// would read as a citation of this repo's ADRs.
-// -----
 const adr = (file: string) => `docs/adr/${file}`;
 
-const importNothing = (chef: Chef, name: string) =>
-  chef.tool("import_docs", { remote: `git@github.com:owner/${name}.git`, path: `/work/${name}`, files: [] });
+const importNothing = async (chef: Chef, name: string) => {
+  const codebase = { remote: `git@github.com:owner/${name}.git`, path: `/work/${name}` };
+  const { value } = await chef.tool("start_session", { ...codebase, topic: "Docs" });
+  await chef.confirmNoDocs(value.sessionId);
+};
 
-// A Chef whose test Codebase has no docs yet.
 const openDocs = async () => {
   const chef = await openChef({ waitMs: 50 });
   await importNothing(chef, "thing");
@@ -239,6 +237,7 @@ describe("the docs of a Codebase", () => {
     const { docs } = await chef.readSession(sessionId);
 
     expect(docs).toEqual({
+      imported: true,
       terms: [{ context: "Ordering", term: "Refund", definition: "Money back.", avoid: null }],
       adrs: [
         {

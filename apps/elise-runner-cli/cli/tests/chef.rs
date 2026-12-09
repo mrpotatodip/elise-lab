@@ -200,9 +200,19 @@ fn a_job_starts_claude_in_the_checkout_and_each_round_continues_that_session() {
         assert_eq!(value_after(&args, "--allowedTools"), Some("mcp__chef"));
         assert_eq!(value_after(&args, "--permission-mode"), Some("dontAsk"));
         let settings: Value = serde_json::from_str(value_after(&args, "--settings").unwrap()).unwrap();
-        let map = format!("Edit(/{}/GLOSSARY-MAP.md)", mac.checkout.display());
-        assert_eq!(settings["permissions"]["allow"], json!(["Edit(docs/adr/**)", "Edit(**/docs/adr/**)", "Edit(**/GLOSSARY.md)", map]));
-        assert!(settings["permissions"]["deny"].as_array().unwrap().contains(&json!("Read(**/.env)")));
+        let inside = |path: &str| format!("Edit(/{}/{path})", mac.checkout.display());
+        assert_eq!(
+            settings["permissions"]["allow"],
+            json!([
+                inside("docs/adr/[0-9][0-9][0-9][0-9]-*.md"),
+                inside("GLOSSARY-MAP.md"),
+                inside("GLOSSARY.md"),
+                inside("apps/billing/GLOSSARY.md")
+            ])
+        );
+        let deny = settings["permissions"]["deny"].as_array().unwrap();
+        assert!(deny.contains(&json!("Read(**/.env)")) && deny.contains(&json!("Edit(**/CLAUDE.md)")));
+        assert!(deny.contains(&json!(inside("docs/adr/[0-9][0-9][0-9][0-9]-*.md/*"))));
         assert!(value_after(&args, "--mcp-config").unwrap().contains(&format!("{}/mcp", chef.url)));
         assert!(run["stdin"].as_str().unwrap().starts_with("Ask one Round.\n\nChef Session"));
     }
@@ -210,6 +220,24 @@ fn a_job_starts_claude_in_the_checkout_and_each_round_continues_that_session() {
     assert!(!args_of(&runs[0]).contains(&"--resume"));
     assert_eq!(value_after(&args_of(&runs[1]), "--resume"), Some(SESSION));
     assert!(!args_of(&runs[1]).contains(&"--session-id"));
+}
+
+#[test]
+fn a_glossary_path_from_chef_that_could_widen_the_write_rules_is_left_out() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+    let mut line = chef.accept();
+    line.read();
+    let mut job = mac.job(false);
+    job["glossaries"] =
+        json!(["**/GLOSSARY.md", "../GLOSSARY.md", "/etc/GLOSSARY.md", ".claude/GLOSSARY.md", "a/CLAUDE.md", "a),Edit(**/GLOSSARY.md"]);
+
+    line.send(&job);
+
+    let runs = mac.wait_for_claude(1);
+    let settings: Value = serde_json::from_str(value_after(&args_of(&runs[0]), "--settings").unwrap()).unwrap();
+    assert_eq!(settings["permissions"]["allow"].as_array().unwrap().len(), 3);
 }
 
 #[test]

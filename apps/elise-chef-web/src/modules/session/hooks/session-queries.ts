@@ -1,7 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { readSessionFn, readSessionsFn } from "../api/session-fns";
 
-// An agent that stops waiting, or a Mac that sleeps, says nothing, so the page asks.
 const REFETCH_MS = 5_000;
 
 export const sessionKeys = {

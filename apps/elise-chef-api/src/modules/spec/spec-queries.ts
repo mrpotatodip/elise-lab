@@ -3,9 +3,7 @@ import { chefSpecRevisions } from "@repo/db-elise/schema";
 import { desc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { DbError } from "#/errors";
-
-const toDbError = (cause: unknown) => new DbError({ cause });
+import { type DbError, toDbError } from "#/errors";
 
 export type StoredRevision = ChefSpecRevision & { ticketsWritten: boolean };
 

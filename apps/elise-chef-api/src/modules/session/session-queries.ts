@@ -9,10 +9,8 @@ import { chefAnswers, chefCodebases, chefQuestions, chefRounds, chefSessions } f
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { Conflict, DbError, NotFound, pgCode } from "#/errors";
+import { Conflict, type DbError, NotFound, pgCode, toDbError } from "#/errors";
 import { answerDecisionsStatements, openDecisionsStatement } from "#/modules/decision/decision-queries";
-
-const toDbError = (cause: unknown) => new DbError({ cause });
 
 export const upsertCodebaseEffect = (
   db: ChefDb,
@@ -48,7 +46,7 @@ export const insertSessionEffect = (
       try: () =>
         db
           .insert(chefSessions)
-          .values({ ownerPartyId, codebaseId, topic, helperId })
+          .values({ ownerPartyId, codebaseId, topic, helperId, path: codebase.path })
           .returning({ id: chefSessions.id }),
       catch: toDbError,
     });
@@ -63,6 +61,7 @@ export type StoredSession = {
   agentError: string | null;
   understoodAt: Date | null;
   jobsRunning: number;
+  unconfirmedAnswers: string | null;
   listeningUntil: Date | null;
 };
 
@@ -82,9 +81,10 @@ export const findSessionEffect = (
             agentError: chefSessions.agentError,
             understoodAt: chefSessions.understoodAt,
             jobsRunning: chefSessions.jobsRunning,
+            unconfirmedAnswers: chefSessions.unconfirmedAnswers,
             listeningUntil: chefSessions.listeningUntil,
             remote: chefCodebases.remote,
-            path: chefCodebases.path,
+            path: chefSessions.path,
           })
           .from(chefSessions)
           .innerJoin(chefCodebases, eq(chefCodebases.id, chefSessions.codebaseId))
@@ -96,7 +96,6 @@ export const findSessionEffect = (
     return { ...session, codebase: { remote, path } };
   });
 
-// Matched on the helper too, so one Mac cannot write to a Session another one runs.
 export const setAgentErrorEffect = (
   db: ChefDb,
   { sessionId, helperId }: { sessionId: string; helperId: string },
@@ -211,11 +210,13 @@ export const saveAnswersEffect = (
   sessionId: string,
   round: StoredRound,
   { answers, comment }: SubmitChefRoundBody,
+  unconfirmedAnswers: string | null,
 ): Effect.Effect<void, Conflict | DbError> =>
   Effect.tryPromise({
     try: () =>
       db.batch([
         db.update(chefRounds).set({ comment, submittedAt: new Date() }).where(eq(chefRounds.id, round.id)),
+        db.update(chefSessions).set({ unconfirmedAnswers }).where(eq(chefSessions.id, sessionId)),
         db.insert(chefAnswers).values(
           answers.map(({ id, kind, text, note }) => ({
             questionId: round.questionIds.get(id)!,

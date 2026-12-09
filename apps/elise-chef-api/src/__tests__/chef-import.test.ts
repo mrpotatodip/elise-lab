@@ -1,9 +1,5 @@
 import { CHECKOUT, openChef } from "./chef-session";
 
-// -----
-// The ADR files of the tests' own Codebases: spelled whole, each
-// would read as a citation of this repo's ADRs.
-// -----
 const adr = (file: string) => `docs/adr/${file}`;
 
 const lines = (...all: string[]) => `${all.join("\n")}\n`;
@@ -108,6 +104,23 @@ describe("Import", () => {
 
     expect(refused.isError).toBe(true);
     expect(refused.value.message).toContain("never Imported");
+    await chef.close();
+  });
+
+  it("of nothing is the owner's to confirm, never the agent's", async () => {
+    const chef = await openChef({ waitMs: 50 });
+    const sessionId = await chef.startSession();
+
+    const refused = await importDocs(chef, []);
+
+    expect(refused.isError).toBe(true);
+    expect((await chef.readSession(sessionId)).docs.imported).toBe(false);
+    expect((await chef.tool("export_docs", { sessionId })).isError).toBe(true);
+
+    expect((await chef.confirmNoDocs(sessionId)).status).toBe(200);
+
+    expect((await chef.readSession(sessionId)).docs.imported).toBe(true);
+    expect((await chef.tool("export_docs", { sessionId })).value.files).toEqual([]);
     await chef.close();
   });
 

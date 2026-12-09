@@ -22,6 +22,7 @@ const memoryLines = () => {
 const memoryHelpers = () => {
   const online = new Set<string>();
   const jobs: HelperJob[] = [];
+  const faults = { loseNextSend: false };
   const lines: HelperLines = {
     accept: async (_request, { helperId }) => {
       online.add(helperId);
@@ -29,6 +30,10 @@ const memoryHelpers = () => {
     },
     connected: async (helperId) => online.has(helperId),
     send: async (helperId, job) => {
+      if (faults.loseNextSend) {
+        faults.loseNextSend = false;
+        return false;
+      }
       if (online.has(helperId)) jobs.push(job);
       return online.has(helperId);
     },
@@ -36,7 +41,7 @@ const memoryHelpers = () => {
       online.delete(helperId);
     },
   };
-  return { online, jobs, lines };
+  return { online, jobs, faults, lines };
 };
 
 export const HELPER_ID = "0198f0a2-0000-4000-8000-000000000001";
@@ -87,7 +92,8 @@ export async function openChef({ waitMs = 20_000, pickupMs = 20_000 } = {}) {
         agentError: string | null;
         agent: string;
         understood: boolean;
-        docs: { terms: unknown[]; adrs: unknown[] };
+        answersUnconfirmed: boolean;
+        docs: { imported: boolean; terms: unknown[]; adrs: unknown[] };
       };
     };
     return body.data;
@@ -153,8 +159,8 @@ export async function openChef({ waitMs = 20_000, pickupMs = 20_000 } = {}) {
       }),
     );
 
-  const makeToken = async (name: string) => {
-    const response = await postPage("/tokens", { name });
+  const makeToken = async (name: string, scope: "mcp" | "helper" = "mcp") => {
+    const response = await postPage("/tokens", { name, scope });
     return ((await response.json()) as { data: { id: string; token: string } }).data;
   };
 
@@ -167,16 +173,16 @@ export async function openChef({ waitMs = 20_000, pickupMs = 20_000 } = {}) {
       }),
     );
 
-  // A helper that signed in and reported one checkout.
   const connectHelper = async () => {
-    const made = await makeToken("mac");
+    const made = await makeToken("mac", "helper");
     await openHelperLine(made.token);
     const line = { helperId: HELPER_ID, ownerPartyId: owner.id };
     await app.helperMessage(line, JSON.stringify({ type: "checkouts", checkouts: [CHECKOUT] }));
     const failJob = (sessionId: string, message: string) =>
       app.helperMessage(line, JSON.stringify({ type: "job_failed", sessionId, message }));
     const finishJob = (sessionId: string) => app.helperMessage(line, JSON.stringify({ type: "job_done", sessionId }));
-    return { tokenId: made.id, failJob, finishJob };
+    const report = (message: object) => app.helperMessage(line, JSON.stringify(message));
+    return { tokenId: made.id, failJob, finishJob, report };
   };
 
   const act = (sessionId: string, body: object) => postPage(`/sessions/${sessionId}/actions`, body);
@@ -188,7 +194,12 @@ export async function openChef({ waitMs = 20_000, pickupMs = 20_000 } = {}) {
     return ((await response.json()) as { data: unknown[] }).data;
   };
 
+  const confirmNoDocs = (sessionId: string) => postPage(`/sessions/${sessionId}/docs/none`);
+
   return {
+    db,
+    faults: helpers.faults,
+    confirmNoDocs,
     tool,
     readSession,
     listSessions,

@@ -1,7 +1,7 @@
 use super::CHEF_TOKEN_VARIABLE;
 use crate::store::{CLI_ACCESS_VARIABLE, TOKEN_VARIABLE};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
@@ -22,9 +22,27 @@ const SECRET_FILES: [&str; 8] = [
     "Read(**/.git/config)",
 ];
 
-fn export_write_rules(checkout: &str) -> [String; 4] {
-    let only_at_the_root = format!("/{checkout}/GLOSSARY-MAP.md");
-    ["docs/adr/**", "**/docs/adr/**", "**/GLOSSARY.md", &only_at_the_root].map(|path| format!("Edit({path})"))
+const AGENT_FILES: [&str; 3] = ["Edit(**/CLAUDE.md)", "Edit(**/CLAUDE.local.md)", "Edit(**/AGENTS.md)"];
+
+fn is_glossary(path: &str) -> bool {
+    let plain = |part: &str| {
+        !part.is_empty() && !part.starts_with('.') && part.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    };
+    path.split('/').all(plain) && path.rsplit('/').next() == Some("GLOSSARY.md")
+}
+
+fn export_files(glossaries: &[String]) -> Vec<&str> {
+    let mut files = vec!["docs/adr/[0-9][0-9][0-9][0-9]-*.md", "GLOSSARY-MAP.md", "GLOSSARY.md"];
+    files.extend(glossaries.iter().map(String::as_str).filter(|path| is_glossary(path) && *path != "GLOSSARY.md"));
+    files
+}
+
+fn permissions(checkout: &str, glossaries: &[String]) -> Value {
+    let files = export_files(glossaries);
+    let allow: Vec<String> = files.iter().map(|file| format!("Edit(/{checkout}/{file})")).collect();
+    let beneath = files.iter().map(|file| format!("Edit(/{checkout}/{file}/*)"));
+    let deny: Vec<String> = SECRET_FILES.into_iter().chain(AGENT_FILES).map(String::from).chain(beneath).collect();
+    json!({ "allow": allow, "deny": deny })
 }
 
 #[derive(Deserialize)]
@@ -33,6 +51,8 @@ pub(super) struct Job {
     pub session_id: String,
     pub resume: bool,
     pub path: String,
+    #[serde(default)]
+    pub glossaries: Vec<String>,
     pub instructions: String,
     pub message: String,
 }
@@ -41,7 +61,7 @@ fn args(chef_url: &str, job: &Job) -> Vec<String> {
     let header = format!("Bearer ${{{CHEF_TOKEN_VARIABLE}}}");
     let mcp =
         json!({ "mcpServers": { "chef": { "type": "http", "url": format!("{chef_url}/mcp"), "headers": { "Authorization": header } } } });
-    let settings = json!({ "permissions": { "allow": export_write_rules(&job.path), "deny": SECRET_FILES } });
+    let settings = json!({ "permissions": permissions(&job.path, &job.glossaries) });
     let session = if job.resume { "--resume" } else { "--session-id" };
     [
         "--print",

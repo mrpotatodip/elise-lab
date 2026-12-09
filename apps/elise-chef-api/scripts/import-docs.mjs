@@ -1,6 +1,3 @@
-// Import a checkout's ADR files, glossary map and glossaries into Chef.
-//   CHEF_TOKEN=<chef token> node apps/elise-chef-api/scripts/import-docs.mjs <checkout> [Chef's address]
-// The files are read here, so their content reaches Chef byte for byte.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -26,6 +23,11 @@ const map = has("GLOSSARY-MAP.md") ? read("GLOSSARY-MAP.md").content : undefined
 const listed = [...(map ?? "").matchAll(/\]\(\.\/(.*?GLOSSARY\.md)\)/g)].map(([, path]) => path);
 const glossaries = map === undefined ? ["GLOSSARY.md"] : [...new Set(listed)];
 const paths = [...adrs, ...(map === undefined ? [] : ["GLOSSARY-MAP.md"]), ...glossaries.filter(has)];
+
+if (paths.length === 0) {
+  console.error('No docs found. In the Session\'s Docs tab, press "This Codebase has no docs".');
+  process.exit(1);
+}
 
 const remoteOf = () => {
   try {
@@ -53,6 +55,10 @@ if (!response.ok) {
   console.error(`Chef answered ${response.status}`);
   process.exit(1);
 }
-const { result } = await response.json();
+const { result, error } = await response.json();
+if (error || !result) {
+  console.error(`Chef refused the call: ${error?.message ?? "no result"}`);
+  process.exit(1);
+}
 console.log(`${paths.length} files read: ${result.content[0].text}`);
 process.exit(result.isError ? 1 : 0);
