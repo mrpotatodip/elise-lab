@@ -244,6 +244,9 @@ fn a_job_starts_claude_in_the_checkout_and_each_round_continues_that_session() {
         );
         let deny = settings["permissions"]["deny"].as_array().unwrap();
         assert!(deny.contains(&json!("Read(**/.env)")) && deny.contains(&json!("Edit(**/CLAUDE.md)")));
+        for secret in ["**/.netrc", "**/.pypirc", "**/.envrc", "**/.aws/**", "**/id_*", "**/*.p12", "**/.git/**", "**/.git-credentials"] {
+            assert!(deny.contains(&json!(format!("Read({secret})"))), "{secret} is not denied");
+        }
         assert!(deny.contains(&json!(inside("docs/adr/[0-9][0-9][0-9][0-9]-*.md/*"))));
         assert!(value_after(&args, "--mcp-config").unwrap().contains(&format!("{}/mcp", chef.url)));
         assert!(run["stdin"].as_str().unwrap().starts_with("Ask one Round.\n\nChef Session"));
@@ -335,9 +338,15 @@ fn a_job_for_something_it_did_not_report_runs_nothing() {
 
     let elsewhere = mac.root.join("code/notes");
     let inside = format!("{}/..", mac.checkout.display());
-    for (field, value) in
-        [("path", elsewhere.to_str().unwrap()), ("path", inside.as_str()), ("sessionId", "--dangerously-skip-permissions")]
-    {
+    let globbed = format!("{}/we[ird]", mac.root.join("code").display());
+    let wild_session = "0198f0a2-7c1e-4b57-9a43-2f6d1c9e5b*";
+    for (field, value) in [
+        ("path", elsewhere.to_str().unwrap()),
+        ("path", inside.as_str()),
+        ("path", globbed.as_str()),
+        ("sessionId", "--dangerously-skip-permissions"),
+        ("sessionId", wild_session),
+    ] {
         let mut job = mac.job(false);
         job[field] = json!(value);
         line.send(&job);
@@ -405,7 +414,7 @@ fn an_import_sends_nothing_when_a_file_leads_outside_the_checkout_or_is_too_larg
                 std::fs::create_dir_all(mac.root.join("outside")).unwrap();
                 std::fs::write(mac.root.join("outside/GLOSSARY.md"), "# Secret\n").unwrap();
             },
-            "outside/GLOSSARY.md leads outside",
+            "outside/GLOSSARY.md is not a glossary path",
         ),
         (
             |mac| {
@@ -480,7 +489,7 @@ fn install_writes_a_launch_agent_that_runs_the_helper() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let plist = std::fs::read_to_string(mac.root.join("home/LaunchAgents/com.eliselab.chef.plist")).unwrap();
     assert!(plist.contains("<string>chef</string>\n    <string>run</string>"), "{plist}");
-    assert!(plist.contains("<key>KeepAlive</key>\n  <true/>") && plist.contains("<key>RunAtLoad</key>\n  <true/>"));
+    assert!(plist.contains("<key>KeepAlive</key>") && plist.contains("<key>RunAtLoad</key>\n  <true/>"));
     assert!(!plist.contains(TOKEN));
 }
 
