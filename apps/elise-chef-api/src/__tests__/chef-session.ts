@@ -50,6 +50,7 @@ export async function openChef({ waitMs = 20_000 } = {}) {
       data: {
         rounds: { number: number; answers: unknown }[];
         decisions: { id: string; state: string; answer: unknown; reopenReason: string | null }[];
+        docs: { terms: unknown[]; adrs: unknown[] };
       };
     };
     return body.data;

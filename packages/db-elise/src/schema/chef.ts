@@ -124,6 +124,76 @@ export const chefDecisions = pgTable(
   }),
 );
 
+// -----
+// A Codebase's glossary and ADRs (Chef's record; repo files are
+// Exports). path is where the Context's glossary file is written.
+// session_id is the Session that wrote the row last; an Imported
+// row has none.
+// -----
+export const chefContexts = pgTable(
+  "chef_contexts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    codebaseId: uuid("codebase_id")
+      .notNull()
+      .references(() => chefCodebases.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    path: text("path").notNull(),
+    title: text("title").notNull(),
+    intro: text("intro").notNull().default(""),
+    summary: text("summary").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    position: integer("position").notNull(),
+  },
+  (t) => ({
+    uqCodebaseName: uniqueIndex("uq_chef_contexts_codebase_name").on(t.codebaseId, t.name),
+    uqCodebasePath: uniqueIndex("uq_chef_contexts_codebase_path").on(t.codebaseId, t.path),
+  }),
+);
+
+export const chefGlossaryTerms = pgTable(
+  "chef_glossary_terms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contextId: uuid("context_id")
+      .notNull()
+      .references(() => chefContexts.id, { onDelete: "cascade" }),
+    sessionId: uuid("session_id").references(() => chefSessions.id, { onDelete: "set null" }),
+    term: text("term").notNull(),
+    definition: text("definition").notNull(),
+    avoid: text("avoid"),
+    heading: text("heading").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => ({
+    uqContextTerm: uniqueIndex("uq_chef_glossary_terms_context_term").on(t.contextId, t.term),
+    idxSession: index("idx_chef_glossary_terms_session").on(t.sessionId),
+  }),
+);
+
+export const chefAdrs = pgTable(
+  "chef_adrs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    codebaseId: uuid("codebase_id")
+      .notNull()
+      .references(() => chefCodebases.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    status: text("status"),
+    body: text("body").notNull(),
+    contextId: uuid("context_id").references(() => chefContexts.id, { onDelete: "set null" }),
+    decisionId: uuid("decision_id").references(() => chefDecisions.id, { onDelete: "set null" }),
+    sessionId: uuid("session_id").references(() => chefSessions.id, { onDelete: "set null" }),
+  },
+  (t) => ({
+    uqCodebaseNumber: uniqueIndex("uq_chef_adrs_codebase_number").on(t.codebaseId, t.number),
+    uqDecision: uniqueIndex("uq_chef_adrs_decision").on(t.decisionId),
+    idxSession: index("idx_chef_adrs_session").on(t.sessionId),
+  }),
+);
+
 export const chefDecisionDependencies = pgTable(
   "chef_decision_dependencies",
   {

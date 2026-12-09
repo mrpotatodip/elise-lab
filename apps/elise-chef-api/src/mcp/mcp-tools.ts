@@ -5,8 +5,10 @@ import { Effect, Schema } from "effect";
 import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
 import { readFrontierSvc, recordDecisionSvc, reopenDecisionSvc } from "#/modules/decision/decision-services";
+import { addGlossaryTermSvc, exportDocsSvc, writeAdrSvc } from "#/modules/doc/doc-services";
 import { askRoundSvc, startSessionSvc } from "#/modules/session/session-services";
 import { GetFrontier, RecordDecision, ReopenDecision } from "./decision-tools";
+import { AddGlossaryTerm, ExportDocs, WriteAdr } from "./doc-tools";
 
 const ToolFailureSchema = Schema.Struct({ message: Schema.String });
 
@@ -55,7 +57,16 @@ const AskRound = Tool.make("ask_round", {
   failure: ToolFailureSchema,
 });
 
-export const chefToolkit = Toolkit.make(StartSession, AskRound, RecordDecision, ReopenDecision, GetFrontier);
+export const chefToolkit = Toolkit.make(
+  StartSession,
+  AskRound,
+  RecordDecision,
+  ReopenDecision,
+  GetFrontier,
+  AddGlossaryTerm,
+  WriteAdr,
+  ExportDocs,
+);
 
 const forAgent = <A>(effect: Effect.Effect<A, ChefFailure | DbError>) =>
   effect.pipe(
@@ -70,4 +81,7 @@ export const chefToolHandlers = (deps: ChefDeps) =>
     record_decision: (request) => forAgent(recordDecisionSvc(deps, request)),
     reopen_decision: ({ sessionId, id, reason }) => forAgent(reopenDecisionSvc(deps, sessionId, id, reason)),
     get_frontier: ({ sessionId }) => forAgent(readFrontierSvc(deps, sessionId)),
+    add_glossary_term: (request) => forAgent(addGlossaryTermSvc(deps, request)),
+    write_adr: (request) => forAgent(writeAdrSvc(deps, request)),
+    export_docs: ({ sessionId }) => forAgent(exportDocsSvc(deps, sessionId)),
   });

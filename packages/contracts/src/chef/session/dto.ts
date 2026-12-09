@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { ChefDecisionSchema } from "../decision";
+import { ChefDocsSchema } from "../doc";
 import { ChefRoundSchema } from "../round";
 
 export const ChefCodebaseSchema = Schema.Struct({
@@ -13,6 +14,7 @@ export const ChefSessionSchema = Schema.Struct({
   codebase: ChefCodebaseSchema,
   rounds: Schema.Array(ChefRoundSchema),
   decisions: Schema.Array(ChefDecisionSchema),
+  docs: ChefDocsSchema,
 });
 
 export const ChefSessionResponseSchema = Schema.Struct({ data: ChefSessionSchema, error: Schema.Null });

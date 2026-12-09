@@ -9,6 +9,7 @@ Chef's Worker (spec #815, ADR 0033): MCP tools for the coding agent, an Effect H
 - `src/mcp/mcp-tools.ts`: the MCP tools (`@effect/ai` `McpServer`). A new tool is a `Tool.make`, added to `chefToolkit`, with its handler in `chefToolHandlers`.
 - `src/page/page-api.ts`: the page routes. Answers are `{ data, error }`.
 - `src/modules/<name>/`: `*-services.ts` (the rules) and `*-queries.ts` (the database). Both return Effects.
+- `src/modules/doc/utils/doc-files.ts`: the ADR, glossary and glossary map files of an Export (`export_docs`). Import has to read exactly what it writes.
 - `src/line/`: the open lines of a Session. `deps.lines.changed(sessionId)` wakes a waiting `ask_round` and tells the page to read the Session again.
 
 ## Run it

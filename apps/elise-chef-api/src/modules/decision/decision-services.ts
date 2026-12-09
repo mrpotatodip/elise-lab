@@ -7,7 +7,7 @@ import { listDecisionsEffect, reopenDecisionEffect, saveDecisionEffect, type Sto
 
 export type ChefFrontier = { frontier: ChefDecision[]; toCheck: ChefDecision[] };
 
-const isSettled = (decision: ChefDecision) => decision.state === "settled" || decision.state === "to_check";
+export const isSettled = (decision: ChefDecision) => decision.state === "settled" || decision.state === "to_check";
 
 export const toChefDecision = ({ rowId: _rowId, ...decision }: StoredDecision): ChefDecision => decision;
 
