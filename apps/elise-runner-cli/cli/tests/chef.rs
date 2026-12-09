@@ -101,7 +101,7 @@ impl Mac {
 
     fn peak_running(&self) -> i32 {
         let (mut now, mut peak) = (0, 0);
-        for mark in self.live_log().chars() {
+        for mark in self.live_log().chars().filter(|mark| matches!(mark, '+' | '-')) {
             now += if mark == '+' { 1 } else { -1 };
             peak = peak.max(now);
         }

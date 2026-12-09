@@ -1026,7 +1026,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "tungstenite",
- "uuid",
  "zip",
 ]
 

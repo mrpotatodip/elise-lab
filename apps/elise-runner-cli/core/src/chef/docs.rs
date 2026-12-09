@@ -1,3 +1,4 @@
+use super::claude::is_glossary;
 use serde::Serialize;
 use std::fs::{self, File};
 use std::io::Read;
@@ -5,6 +6,7 @@ use std::path::Path;
 
 const FILE_BYTES_MAX: usize = 256 * 1024;
 const BYTES_MAX: usize = 768 * 1024;
+const FILES_MAX: usize = 500;
 const MAP: &str = "GLOSSARY-MAP.md";
 const LINK: &str = "](./";
 const GLOSSARY_END: &str = "GLOSSARY.md)";
@@ -18,6 +20,7 @@ pub(super) struct DocFile {
 struct Checkout<'a> {
     root: &'a Path,
     bytes: usize,
+    files: usize,
 }
 
 impl Checkout<'_> {
@@ -36,6 +39,10 @@ impl Checkout<'_> {
         File::open(&real).and_then(|file| file.take(FILE_BYTES_MAX as u64 + 1).read_to_end(&mut bytes)).map_err(unreadable)?;
         if bytes.len() > FILE_BYTES_MAX {
             return Err(format!("{path} is larger than 256 KB"));
+        }
+        self.files += 1;
+        if self.files > FILES_MAX {
+            return Err(format!("There are more than {FILES_MAX} docs"));
         }
         self.bytes += bytes.len();
         if self.bytes > BYTES_MAX {
@@ -84,7 +91,7 @@ fn listed_glossaries(map: &str) -> Vec<&str> {
 
 pub(super) fn read_docs(root: &Path) -> Result<Vec<DocFile>, String> {
     let root = root.canonicalize().map_err(|error| format!("The checkout could not be opened: {error}"))?;
-    let mut checkout = Checkout { root: &root, bytes: 0 };
+    let mut checkout = Checkout { root: &root, bytes: 0, files: 0 };
     let mut files = adr_paths(&root)?.iter().map(|path| checkout.read(path)).collect::<Result<Vec<_>, _>>()?;
     let map = checkout.has(MAP).then(|| checkout.read(MAP)).transpose()?;
     let glossaries: Vec<String> = match &map {
@@ -93,6 +100,9 @@ pub(super) fn read_docs(root: &Path) -> Result<Vec<DocFile>, String> {
     };
     files.extend(map);
     for path in glossaries {
+        if !is_glossary(&path) {
+            return Err(format!("{path} is not a glossary path the Runner reads"));
+        }
         if checkout.has(&path) {
             files.push(checkout.read(&path)?);
         }

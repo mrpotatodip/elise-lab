@@ -1,32 +1,74 @@
 use super::CHEF_TOKEN_VARIABLE;
+use crate::scan::defined_options;
 use crate::store::{CLI_ACCESS_VARIABLE, TOKEN_VARIABLE};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
 const JOB_LIMIT: Duration = Duration::from_secs(30 * 60);
 const ERROR_TAIL: usize = 1000;
+const ASK_LIMIT: Duration = Duration::from_secs(30);
 
-const SECRET_FILES: [&str; 8] = [
+const NEEDED_OPTIONS: [&str; 13] = [
+    "--print",
+    "--restricted",
+    "--tools",
+    "--allowedTools",
+    "--permission-mode",
+    "--strict-mcp-config",
+    "--mcp-config",
+    "--settings",
+    "--setting-sources",
+    "--disable-slash-commands",
+    "--no-chrome",
+    "--session-id",
+    "--resume",
+];
+
+const SECRET_FILES: [&str; 18] = [
     "Read(**/.env)",
     "Read(**/.env.*)",
+    "Read(**/.envrc)",
     "Read(**/.dev.vars)",
     "Read(**/.dev.vars.*)",
     "Read(**/*.pem)",
     "Read(**/*.key)",
+    "Read(**/*.p12)",
+    "Read(**/id_*)",
     "Read(**/.npmrc)",
+    "Read(**/.netrc)",
+    "Read(**/.pypirc)",
+    "Read(**/.aws/**)",
+    "Read(**/.git/**)",
     "Read(**/.git/config)",
+    "Read(**/.git-credentials)",
+    "Read(**/credentials*)",
+    "Read(**/secrets.*)",
 ];
+
+#[cfg(debug_assertions)]
+fn job_limit() -> Duration {
+    let millis = std::env::var("ELISE_CHEF_JOB_LIMIT_MS").ok().and_then(|millis| millis.parse().ok());
+    millis.map_or(JOB_LIMIT, Duration::from_millis)
+}
+
+#[cfg(not(debug_assertions))]
+fn job_limit() -> Duration {
+    JOB_LIMIT
+}
 
 const AGENT_FILES: [&str; 3] = ["Edit(**/CLAUDE.md)", "Edit(**/CLAUDE.local.md)", "Edit(**/AGENTS.md)"];
 
-fn is_glossary(path: &str) -> bool {
+pub(super) fn is_glossary(path: &str) -> bool {
     let plain = |part: &str| {
-        !part.is_empty() && !part.starts_with('.') && part.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        !part.is_empty()
+            && !part.starts_with('.')
+            && part != "node_modules"
+            && part.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'))
     };
     path.split('/').all(plain) && path.rsplit('/').next() == Some("GLOSSARY.md")
 }
@@ -77,6 +119,8 @@ fn args(chef_url: &str, job: &Job) -> Vec<String> {
         &mcp.to_string(),
         "--settings",
         &settings.to_string(),
+        "--setting-sources",
+        "",
         "--disable-slash-commands",
         "--no-chrome",
         session,
@@ -107,16 +151,78 @@ pub(super) async fn run(claude: &Path, chef_url: &str, token: &str, job: &Job) -
         .spawn()
         .map_err(|error| format!("Claude Code did not start: {error}"))?;
     let mut stdin = child.stdin.take().ok_or("Claude Code has no input")?;
+    let stdout = tokio::spawn(drain(child.stdout.take().ok_or("Claude Code has no output")?));
+    let stderr = tokio::spawn(drain(child.stderr.take().ok_or("Claude Code has no output")?));
     let prompt = format!("{}\n\n{}", job.instructions, job.message);
-    stdin.write_all(prompt.as_bytes()).await.map_err(|error| format!("Claude Code did not take the job: {error}"))?;
-    drop(stdin);
-    let output = tokio::time::timeout(JOB_LIMIT, child.wait_with_output())
-        .await
-        .map_err(|_| "Claude Code ran for 30 minutes and was stopped".to_string())?
-        .map_err(|error| format!("Claude Code could not be waited for: {error}"))?;
-    if output.status.success() {
+    let limit = job_limit();
+    let finished = tokio::time::timeout(limit, async {
+        stdin.write_all(prompt.as_bytes()).await.map_err(|error| format!("Claude Code did not take the job: {error}"))?;
+        drop(stdin);
+        child.wait().await.map_err(|error| format!("Claude Code could not be waited for: {error}"))
+    })
+    .await;
+    let status = match finished {
+        Ok(status) => status,
+        Err(_) => {
+            let _ = child.kill().await;
+            stdout.abort();
+            stderr.abort();
+            return Err(format!("Claude Code did not finish within {} and was stopped", spoken(limit)));
+        }
+    };
+    let (stdout, stderr) = (stdout.await.unwrap_or_default(), stderr.await.unwrap_or_default());
+    let status = match status {
+        Ok(status) => status,
+        Err(why) => {
+            let _ = child.kill().await;
+            return Err(why);
+        }
+    };
+    if status.success() {
         return Ok(());
     }
-    let said = if output.stderr.is_empty() { tail(&output.stdout) } else { tail(&output.stderr) };
-    Err(format!("Claude Code ended with {}: {said}", output.status))
+    let said = if stderr.is_empty() { tail(&stdout) } else { tail(&stderr) };
+    Err(format!("Claude Code ended with {status}: {said}"))
+}
+
+fn spoken(limit: Duration) -> String {
+    match limit.as_secs() {
+        0 => format!("{} ms", limit.as_millis()),
+        seconds if seconds < 120 => format!("{seconds} seconds"),
+        seconds => format!("{} minutes", seconds / 60),
+    }
+}
+
+async fn drain(mut pipe: impl AsyncRead + Unpin) -> Vec<u8> {
+    let (mut kept, mut chunk) = (Vec::new(), [0u8; 8192]);
+    while let Ok(count) = pipe.read(&mut chunk).await {
+        if count == 0 {
+            break;
+        }
+        kept.extend_from_slice(&chunk[..count]);
+        if kept.len() > ERROR_TAIL * 4 {
+            kept.drain(..kept.len() - ERROR_TAIL * 4);
+        }
+    }
+    kept
+}
+
+pub async fn check_claude(claude: &Path) -> Result<(), String> {
+    let update = "Update it with `claude update`, then run `elise chef run` again.";
+    let mut command = Command::new(claude);
+    command.arg("--help").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    let output = match tokio::time::timeout(ASK_LIMIT, command.output()).await {
+        Ok(Ok(output)) if output.status.success() => output,
+        _ => return Err(format!("Claude Code did not answer `claude --help`, so Chef cannot tell what it supports. {update}")),
+    };
+    let help = String::from_utf8_lossy(&output.stdout);
+    let listed = defined_options(&help);
+    let lacking: Vec<&str> = NEEDED_OPTIONS.into_iter().filter(|option| !listed.contains(option)).collect();
+    if lacking.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "Claude Code on this computer has no {} option, and Chef needs it to limit what Claude may do. {update}",
+        lacking.join(", ")
+    ))
 }

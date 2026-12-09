@@ -1,21 +1,23 @@
+use super::checkouts::has_no_pattern_characters;
 use super::claude::{self, Job};
 use super::{docs, find_checkouts, Settings, CHEF_PROTOCOL};
 use futures_util::{SinkExt, StreamExt};
 use reqwest::Url;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex as StdMutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore};
 use tokio::time::{interval, sleep, timeout, Instant};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::header::AUTHORIZATION;
+use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{Error, Message};
-use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{connect_async_with_config, MaybeTlsStream, WebSocketStream};
 
 const CONNECT_LIMIT: Duration = Duration::from_secs(30);
 const PING_EVERY: Duration = Duration::from_secs(20);
@@ -24,6 +26,10 @@ const RESCAN_EVERY: Duration = Duration::from_secs(5 * 60);
 const FIRST_RETRY: Duration = Duration::from_secs(1);
 const LAST_RETRY: Duration = Duration::from_secs(30);
 const REFUSED_RETRY: Duration = Duration::from_secs(60);
+const STEADY_AFTER: Duration = Duration::from_secs(60);
+const MESSAGE_MAX: usize = 1024 * 1024;
+const CLAUDES_AT_ONCE: usize = 2;
+const JOBS_PER_SESSION: usize = 3;
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -32,6 +38,37 @@ pub struct Helper {
     pub token: String,
     pub name: String,
     pub claude: PathBuf,
+    pub log: fn(&str),
+}
+
+struct Backoff {
+    failures: u32,
+}
+
+impl Backoff {
+    fn steady(&mut self, up_for: Duration) {
+        if up_for >= STEADY_AFTER {
+            self.failures = 0;
+        }
+    }
+
+    fn next(&mut self, refused: bool) -> Duration {
+        let doubled = FIRST_RETRY.saturating_mul(2u32.saturating_pow(self.failures));
+        self.failures = (self.failures + 1).min(16);
+        if refused {
+            REFUSED_RETRY
+        } else {
+            doubled.min(LAST_RETRY)
+        }
+    }
+}
+
+fn jittered(wait: Duration, unit: f64) -> Duration {
+    wait.mul_f64(1.0 + 0.25 * unit.clamp(0.0, 1.0))
+}
+
+fn unit() -> f64 {
+    f64::from(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.subsec_nanos())) / 1e9
 }
 
 #[derive(Debug)]
@@ -49,7 +86,8 @@ async fn open(settings: &Settings, token: &str, name: &str) -> Result<Socket, Li
     let mut request = url.as_str().into_client_request().map_err(|error| unreachable(error.to_string()))?;
     let bearer = format!("Bearer {token}").parse().map_err(|_| LineRefused::Token)?;
     request.headers_mut().insert(AUTHORIZATION, bearer);
-    match timeout(CONNECT_LIMIT, connect_async(request)).await {
+    let limits = WebSocketConfig::default().max_message_size(Some(MESSAGE_MAX)).max_frame_size(Some(MESSAGE_MAX));
+    match timeout(CONNECT_LIMIT, connect_async_with_config(request, Some(limits), false)).await {
         Ok(Ok((socket, _))) => Ok(socket),
         Ok(Err(Error::Http(response))) if response.status().as_u16() == 401 => Err(LineRefused::Token),
         Ok(Err(error)) => Err(unreachable(error.to_string())),
@@ -82,17 +120,51 @@ struct Jobs {
     url: String,
     token: String,
     reported: HashSet<String>,
-    sessions: HashMap<String, Arc<Mutex<()>>>,
+    sessions: Arc<StdMutex<HashMap<String, Waiting>>>,
+    capacity: Arc<Semaphore>,
     replies: UnboundedSender<String>,
+    log: fn(&str),
 }
+
+#[derive(Default)]
+struct Waiting {
+    turn: Arc<Mutex<()>>,
+    jobs: usize,
+}
+
+type Sessions = Arc<StdMutex<HashMap<String, Waiting>>>;
 
 fn failed(session_id: &str, message: &str) -> String {
     json!({ "type": "job_failed", "sessionId": session_id, "message": message }).to_string()
 }
 
+fn lock(sessions: &Sessions) -> std::sync::MutexGuard<'_, HashMap<String, Waiting>> {
+    sessions.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn leave(sessions: &Sessions, session_id: &str) {
+    let mut sessions = lock(sessions);
+    if let Some(waiting) = sessions.get_mut(session_id) {
+        waiting.jobs = waiting.jobs.saturating_sub(1);
+        if waiting.jobs == 0 {
+            sessions.remove(session_id);
+        }
+    }
+}
+
 impl Jobs {
-    fn running(&self) -> Vec<&String> {
-        self.sessions.iter().filter(|(_, turn)| Arc::strong_count(turn) > 1).map(|(session_id, _)| session_id).collect()
+    fn running(&self) -> Vec<String> {
+        lock(&self.sessions).keys().cloned().collect()
+    }
+
+    fn enter(&self, session_id: &str) -> Result<Arc<Mutex<()>>, &'static str> {
+        let mut sessions = lock(&self.sessions);
+        let waiting = sessions.entry(session_id.to_string()).or_default();
+        if waiting.jobs >= JOBS_PER_SESSION {
+            return Err("This Session already has jobs waiting for Claude Code, so this one was not queued");
+        }
+        waiting.jobs += 1;
+        Ok(waiting.turn.clone())
     }
 
     fn refusal(&self, session_id: &str, path: &str) -> Option<&'static str> {
@@ -100,53 +172,89 @@ impl Jobs {
         if !canonical {
             return Some("The job's Session id is not an id");
         }
+        if !has_no_pattern_characters(path) {
+            return Some("The folder's path has characters that Claude Code's permission rules read as patterns");
+        }
         (!self.reported.contains(path)).then_some("This agent did not report that folder as a Codebase")
     }
 
     fn import(&self, Import { session_id, path }: Import) {
-        let read = match self.refusal(&session_id, &path) {
-            Some(why) => Err(why.to_string()),
-            None => docs::read_docs(Path::new(&path)),
-        };
-        let reply = match read {
-            Ok(files) => {
-                println!("elise chef: sending {} docs of {path}", files.len());
-                json!({ "type": "import_files", "sessionId": session_id, "files": files })
+        let refused = self.refusal(&session_id, &path);
+        let (replies, log) = (self.replies.clone(), self.log);
+        tokio::spawn(async move {
+            let read = match refused {
+                Some(why) => Err(why.to_string()),
+                None => {
+                    let folder = PathBuf::from(&path);
+                    let read = tokio::task::spawn_blocking(move || docs::read_docs(Path::new(&folder))).await;
+                    read.unwrap_or_else(|_| Err("The docs could not be read".to_string()))
+                }
+            };
+            let reply = match read {
+                Ok(files) => {
+                    log(&format!("sending {} docs of {path}", files.len()));
+                    json!({ "type": "import_files", "sessionId": session_id, "files": files })
+                }
+                Err(why) => {
+                    log(&format!("nothing was Imported. {why}"));
+                    json!({ "type": "import_failed", "sessionId": session_id, "message": why })
+                }
+            };
+            let _ = replies.send(reply.to_string());
+        });
+    }
+
+    fn unreadable(&self, text: &str) {
+        let Ok(value) = serde_json::from_str::<Value>(text) else { return };
+        let Some(session_id) = value["sessionId"].as_str() else { return };
+        let reply = match value["type"].as_str() {
+            Some("job") => failed(session_id, "The job could not be read by this agent"),
+            Some("import") => {
+                json!({ "type": "import_failed", "sessionId": session_id, "message": "The Import could not be read by this agent" })
+                    .to_string()
             }
-            Err(why) => {
-                eprintln!("elise chef: nothing was Imported. {why}");
-                json!({ "type": "import_failed", "sessionId": session_id, "message": why })
-            }
+            _ => return,
         };
-        let _ = self.replies.send(reply.to_string());
+        (self.log)("a message from Chef could not be read");
+        let _ = self.replies.send(reply);
     }
 
     fn take(&mut self, text: &str) {
         let job = match serde_json::from_str(text) {
             Ok(Incoming::Job(job)) => job,
             Ok(Incoming::Import(import)) => return self.import(import),
-            Err(_) => return,
+            Err(_) => return self.unreadable(text),
         };
         if let Some(why) = self.refusal(&job.session_id, &job.path) {
-            eprintln!("elise chef: a job was refused. {why}");
+            (self.log)(&format!("a job was refused. {why}"));
             let _ = self.replies.send(failed(&job.session_id, why));
             return;
         }
-        let turn = self.sessions.entry(job.session_id.clone()).or_default().clone();
+        let turn = match self.enter(&job.session_id) {
+            Ok(turn) => turn,
+            Err(why) => {
+                (self.log)(&format!("a job was refused. {why}"));
+                let _ = self.replies.send(failed(&job.session_id, why));
+                return;
+            }
+        };
         let (claude, url, token, replies) = (self.claude.clone(), self.url.clone(), self.token.clone(), self.replies.clone());
+        let (sessions, capacity, log) = (self.sessions.clone(), self.capacity.clone(), self.log);
         tokio::spawn(async move {
             let _turn = turn.lock().await;
-            println!("elise chef: Claude Code starts in {} for Session {}", job.path, job.session_id);
+            let _slot = capacity.acquire_owned().await;
+            log(&format!("Claude Code starts in {} for Session {}", job.path, job.session_id));
             match claude::run(&claude, &url, &token, &job).await {
                 Ok(()) => {
-                    println!("elise chef: Claude Code is done for Session {}", job.session_id);
+                    log(&format!("Claude Code is done for Session {}", job.session_id));
                     let _ = replies.send(json!({ "type": "job_done", "sessionId": job.session_id }).to_string());
                 }
                 Err(why) => {
-                    eprintln!("elise chef: {why}");
+                    log(&why);
                     let _ = replies.send(failed(&job.session_id, &why));
                 }
             }
+            leave(&sessions, &job.session_id);
         });
     }
 }
@@ -165,13 +273,14 @@ async fn serve(socket: Socket, helper: &Helper, jobs: &mut Jobs, replies: &mut U
         let outgoing = tokio::select! {
             biased;
             _ = rescan.tick() => {
-                let checkouts = find_checkouts(&helper.settings.dirs);
+                let dirs = helper.settings.dirs.clone();
+                let checkouts = tokio::task::spawn_blocking(move || find_checkouts(&dirs)).await.unwrap_or_default();
                 jobs.reported = checkouts.iter().map(|checkout| checkout.path.clone()).collect();
                 let mut report = json!({ "type": "checkouts", "checkouts": checkouts });
                 if std::mem::take(&mut opening) {
                     report["running"] = json!(jobs.running());
                 }
-                report.to_string()
+                Outgoing::Fresh(report.to_string())
             }
             message = stream.next() => match message {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
@@ -183,21 +292,30 @@ async fn serve(socket: Socket, helper: &Helper, jobs: &mut Jobs, replies: &mut U
                     continue;
                 }
             },
-            Some(reply) = replies.recv() => reply,
+            Some(reply) = replies.recv() => Outgoing::Reply(reply),
             _ = ping.tick() => {
                 if heard.elapsed() > SILENT_LIMIT {
                     return;
                 }
-                "ping".to_string()
+                Outgoing::Fresh("ping".to_string())
             }
         };
-        if sink.send(Message::text(outgoing.clone())).await.is_err() {
-            if outgoing.contains(r#""type":"job_"#) {
-                let _ = jobs.replies.send(outgoing);
+        let (text, reply) = match outgoing {
+            Outgoing::Fresh(text) => (text, false),
+            Outgoing::Reply(text) => (text, true),
+        };
+        if sink.send(Message::text(text.clone())).await.is_err() {
+            if reply {
+                let _ = jobs.replies.send(text);
             }
             return;
         }
     }
+}
+
+enum Outgoing {
+    Fresh(String),
+    Reply(String),
 }
 
 pub async fn run_helper(helper: Helper) {
@@ -207,25 +325,65 @@ pub async fn run_helper(helper: Helper) {
         url: helper.settings.url.clone(),
         token: helper.token.clone(),
         reported: HashSet::new(),
-        sessions: HashMap::new(),
+        sessions: Arc::default(),
+        capacity: Arc::new(Semaphore::new(CLAUDES_AT_ONCE)),
         replies: sender,
+        log: helper.log,
     };
-    let mut retry = FIRST_RETRY;
+    let log = helper.log;
+    let mut backoff = Backoff { failures: 0 };
     loop {
-        match open(&helper.settings, &helper.token, &helper.name).await {
+        let refused = match open(&helper.settings, &helper.token, &helper.name).await {
             Ok(socket) => {
-                println!("elise chef: connected to {}", helper.settings.url);
+                log(&format!("connected to {}", helper.settings.url));
+                let opened = Instant::now();
                 serve(socket, &helper, &mut jobs, &mut replies).await;
-                eprintln!("elise chef: the line closed, opening it again");
-                retry = FIRST_RETRY;
+                backoff.steady(opened.elapsed());
+                log("the line closed, opening it again");
+                false
             }
             Err(LineRefused::Token) => {
-                eprintln!("elise chef: Chef refused this token. Make a new one and run `elise chef login`.");
-                retry = REFUSED_RETRY;
+                log("Chef refused this token. Make a new one and run `elise chef login`.");
+                true
             }
-            Err(LineRefused::Unreachable(why)) => eprintln!("elise chef: cannot reach {}: {why}", helper.settings.url),
-        }
-        sleep(retry).await;
-        retry = (retry * 2).min(LAST_RETRY);
+            Err(LineRefused::Unreachable(why)) => {
+                log(&format!("cannot reach {}: {why}", helper.settings.url));
+                false
+            }
+        };
+        sleep(jittered(backoff.next(refused), unit())).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retries_double_to_a_ceiling_and_start_over_only_after_a_steady_line() {
+        let mut backoff = Backoff { failures: 0 };
+        let waits: Vec<u64> = (0..7).map(|_| backoff.next(false).as_secs()).collect();
+        assert_eq!(waits, [1, 2, 4, 8, 16, 30, 30]);
+
+        backoff.steady(Duration::from_secs(5));
+        assert_eq!(backoff.next(false).as_secs(), 30);
+
+        backoff.steady(STEADY_AFTER);
+        assert_eq!(backoff.next(false).as_secs(), 1);
+    }
+
+    #[test]
+    fn a_refused_token_waits_the_same_long_time_every_time() {
+        let mut backoff = Backoff { failures: 0 };
+        let waits: Vec<u64> = (0..3).map(|_| backoff.next(true).as_secs()).collect();
+        assert_eq!(waits, [60, 60, 60]);
+    }
+
+    #[test]
+    fn jitter_only_adds_up_to_a_quarter() {
+        let wait = Duration::from_secs(8);
+        assert_eq!(jittered(wait, 0.0), wait);
+        assert_eq!(jittered(wait, 1.0), Duration::from_secs(10));
+        assert_eq!(jittered(wait, 7.0), Duration::from_secs(10));
     }
 }

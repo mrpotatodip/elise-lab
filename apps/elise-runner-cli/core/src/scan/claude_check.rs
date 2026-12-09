@@ -43,7 +43,7 @@ fn version_of(text: &str) -> Option<[u32; 3]> {
     Some([parts.next()??, parts.next()??, parts.next()??])
 }
 
-fn defined_options(help: &str) -> Vec<&str> {
+pub(crate) fn defined_options(help: &str) -> Vec<&str> {
     help.lines()
         .filter_map(|line| line.strip_prefix("  ").filter(|rest| rest.starts_with('-')))
         .flat_map(|rest| rest.split_whitespace().take_while(|word| word.starts_with('-')))

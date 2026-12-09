@@ -71,10 +71,23 @@ pub fn install(test_library: Option<PathBuf>) -> Result<Installed, String> {
         .try_for_each(fs::create_dir_all)
         .and_then(|()| fs::write(&plist, text))
         .map_err(|_| format!("{} could not be written", plist.display()))?;
+    private_file(&log).map_err(|_| format!("{} could not be made private", log.display()))?;
     if load_it {
         load(&plist)?;
     }
     Ok(Installed { plist, log })
+}
+
+#[cfg(unix)]
+fn private_file(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    fs::OpenOptions::new().create(true).append(true).mode(0o600).open(path)?;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+}
+
+#[cfg(not(unix))]
+fn private_file(_path: &Path) -> std::io::Result<()> {
+    Ok(())
 }
 
 fn load(plist: &Path) -> Result<(), String> {

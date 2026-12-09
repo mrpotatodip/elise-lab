@@ -103,8 +103,19 @@ async fn run() -> Exit {
     let Some(claude) = crate::tools::find_claude() else {
         return problem(Exit::Error, "`claude` (Claude Code) was not found on this computer");
     };
-    run_helper(Helper { settings, token, name: chef::mac_name(), claude }).await;
+    if let Err(why) = chef::check_claude(&claude).await {
+        return problem(Exit::Error, &why);
+    }
+    run_helper(Helper { settings, token, name: chef::mac_name(), claude, log }).await;
     Exit::Ok
+}
+
+fn log(line: &str) {
+    eprintln!("elise chef: {line}");
+}
+
+fn shell_quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 fn install() -> Exit {
@@ -117,6 +128,16 @@ fn install() -> Exit {
     };
     let plist = installed.plist.display();
     println!("Installed {plist}. It runs `elise chef run` from now on; its output goes to {}.", installed.log.display());
-    println!("To remove it: launchctl bootout gui/$(id -u)/{LAUNCH_AGENT_LABEL} && rm '{plist}'");
+    println!("To remove it: launchctl bootout gui/$(id -u)/{LAUNCH_AGENT_LABEL} && rm {}", shell_quoted(&plist.to_string()));
     Exit::Ok
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shell_quoted;
+
+    #[test]
+    fn a_quote_in_a_path_cannot_end_the_quoting_of_the_remove_command() {
+        assert_eq!(shell_quoted("/Users/o'neil/a.plist"), r"'/Users/o'\''neil/a.plist'");
+    }
 }

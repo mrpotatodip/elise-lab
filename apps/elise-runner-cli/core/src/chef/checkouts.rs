@@ -31,9 +31,13 @@ pub fn find_checkouts(dirs: &[PathBuf]) -> Vec<Checkout> {
     found
 }
 
+pub(super) fn has_no_pattern_characters(path: &str) -> bool {
+    path.trim() == path && !path.contains(['[', ']', '(', ')', '*', '?', '{', '}', '\\'])
+}
+
 fn walk(dir: &Path, depth: usize, found: &mut Vec<Checkout>) {
     if dir.join(".git").is_dir() {
-        if let Some(path) = dir.to_str().filter(|path| path.trim() == *path) {
+        if let Some(path) = dir.to_str().filter(|path| has_no_pattern_characters(path)) {
             let remote = origin_of(dir).unwrap_or_else(|| path.to_string());
             found.push(Checkout { path: path.to_string(), remote });
         }
