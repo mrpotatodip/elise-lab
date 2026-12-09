@@ -1,4 +1,5 @@
 import {
+  type AddChefTicketBody,
   type ChefActionBody,
   ChefFailureResponseSchema,
   type CreateChefTokenBody,
@@ -12,6 +13,7 @@ import { Option, Schema } from "effect";
 import { FAILURE_TEXT } from "./failure-text";
 
 export type ChefRequestBody =
+  | AddChefTicketBody
   | ChefActionBody
   | CreateChefTokenBody
   | ReopenChefDecisionBody

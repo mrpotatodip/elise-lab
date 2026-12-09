@@ -1,5 +1,6 @@
-import type { ChefSession } from "@repo/contracts/chef";
+import type { AddChefTicketBody, ChefSession } from "@repo/contracts/chef";
 import type { ReactNode } from "react";
+import { ShellPageHeader } from "#/modules/shell";
 import { SpecView } from "#/modules/spec";
 import { TicketList } from "#/modules/ticket";
 import { SessionAside } from "./session-aside";
@@ -10,16 +11,16 @@ type SessionFrameProps = {
   status: ReactNode;
   decisions: ReactNode;
   docsSetup?: ReactNode;
+  onAddTicket?: (body: AddChefTicketBody) => Promise<unknown>;
   children: ReactNode;
 };
 
-export function SessionFrame({ session, status, decisions, docsSetup, children }: SessionFrameProps) {
+export function SessionFrame({ session, status, decisions, docsSetup, onAddTicket, children }: SessionFrameProps) {
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-3">
-        <h1 className="text-base font-semibold">Chef · {session.topic}</h1>
+      <ShellPageHeader title={session.topic} description={session.codebase.path}>
         {status}
-      </header>
+      </ShellPageHeader>
       <SessionColumns
         aside={
           <SessionAside docs={session.docs} docsSetup={docsSetup}>
@@ -29,7 +30,12 @@ export function SessionFrame({ session, status, decisions, docsSetup, children }
       >
         {children}
         <SpecView revisions={session.specs} />
-        <TicketList tickets={session.tickets} />
+        <TicketList
+          tickets={session.tickets}
+          decisions={session.decisions}
+          hasSpec={session.specs.length > 0}
+          onAdd={onAddTicket}
+        />
       </SessionColumns>
     </>
   );

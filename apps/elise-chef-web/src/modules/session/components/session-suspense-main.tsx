@@ -1,4 +1,9 @@
+import { MessageCircleQuestion, TriangleAlert } from "lucide-react";
 import { Suspense } from "react";
+import { Alert, AlertDescription } from "#/components/ui/alert";
+import { Badge } from "#/components/ui/badge";
+import { Card } from "#/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { DecisionTree } from "#/modules/decision";
 import { HelperStatus } from "#/modules/helper";
 import { useSessionActions } from "../hooks/use-session-actions";
@@ -23,7 +28,7 @@ export function SessionSuspenseMain({ sessionId }: SessionSuspenseMainProps) {
 function SessionView({ sessionId }: SessionSuspenseMainProps) {
   const session = useSuspenseSession(sessionId);
   const connected = useSessionLine(sessionId);
-  const { reopenDecision } = useSessionActions(sessionId);
+  const { reopenDecision, addTicket } = useSessionActions(sessionId);
   const open = session.rounds.find((round) => round.answers === null);
   const status = {
     working: "The agent is working…",
@@ -36,11 +41,15 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
     <SessionFrame
       session={session}
       status={
-        <output className="text-sm text-muted-foreground">
-          {connected ? (open ? `Your turn · Round ${open.number}` : status) : "Reconnecting…"}
-        </output>
+        <Badge variant={connected ? (open ? "warning" : session.agent === "working" ? "info" : "neutral") : "outline"}>
+          <output className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+            {connected ? (open ? `Your turn · Round ${open.number}` : status) : "Reconnecting…"}
+          </output>
+        </Badge>
       }
       docsSetup={<SessionDocsSetup sessionId={sessionId} />}
+      onAddTicket={(body) => addTicket.mutateAsync(body)}
       decisions={
         <DecisionTree
           decisions={session.decisions}
@@ -51,14 +60,20 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
     >
       {session.helperId ? <HelperStatus helperId={session.helperId} /> : null}
       {session.agentError ? (
-        <p role="alert" className="whitespace-pre-wrap text-sm text-destructive">
-          The agent could not do the last step. {session.agentError}
-        </p>
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertDescription className="whitespace-pre-wrap">
+            The agent could not do the last step. {session.agentError}
+          </AlertDescription>
+        </Alert>
       ) : null}
       {session.answersUnconfirmed ? (
-        <p role="alert" className="text-sm text-destructive">
-          Your Answers are saved, but the agent has not confirmed them. Keep going sends them again.
-        </p>
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertDescription>
+            Your Answers are saved, but the agent has not confirmed them. Keep going sends them again.
+          </AlertDescription>
+        </Alert>
       ) : null}
       {open ? (
         <SessionRoundForm key={open.number} sessionId={sessionId} round={open} />
@@ -66,7 +81,19 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
         <>
           <SessionNextStep session={session} />
           {session.rounds.length === 0 ? (
-            <p className="py-10 text-sm text-muted-foreground">The Session has not asked a Round yet.</p>
+            <Card>
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <MessageCircleQuestion />
+                  </EmptyMedia>
+                  <EmptyTitle>No Round yet</EmptyTitle>
+                  <EmptyDescription>
+                    The Session has not asked a Round. Its questions show up here as soon as the agent asks.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </Card>
           ) : null}
         </>
       )}

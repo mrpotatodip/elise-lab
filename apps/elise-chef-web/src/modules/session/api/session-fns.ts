@@ -1,4 +1,6 @@
 import {
+  AddChefTicketBodySchema,
+  AddChefTicketResponseSchema,
   ChefActionBodySchema,
   ChefSessionListResponseSchema,
   ChefSessionResponseSchema,
@@ -14,6 +16,7 @@ import { chefRead, chefSend } from "#/lib/chef-api";
 const SessionInput = Schema.Struct({ sessionId: Schema.UUID });
 const ReopenInput = Schema.Struct({ sessionId: Schema.UUID, body: ReopenChefDecisionBodySchema });
 const ActionInput = Schema.Struct({ sessionId: Schema.UUID, body: ChefActionBodySchema });
+const AddTicketInput = Schema.Struct({ sessionId: Schema.UUID, body: AddChefTicketBodySchema });
 const SubmitInput = Schema.Struct({
   sessionId: Schema.UUID,
   round: Schema.Int,
@@ -43,6 +46,10 @@ export const importDocsFn = createServerFn({ method: "POST" })
 export const sendActionFn = createServerFn({ method: "POST" })
   .validator(Schema.decodeUnknownSync(ActionInput))
   .handler(({ data }) => chefSend(`/sessions/${data.sessionId}/actions`, data.body));
+
+export const addTicketFn = createServerFn({ method: "POST" })
+  .validator(Schema.decodeUnknownSync(AddTicketInput))
+  .handler(({ data }) => chefRead(`/sessions/${data.sessionId}/tickets`, AddChefTicketResponseSchema, data.body));
 
 export const startSessionFn = createServerFn({ method: "POST" })
   .validator(Schema.decodeUnknownSync(StartChefSessionBodySchema))

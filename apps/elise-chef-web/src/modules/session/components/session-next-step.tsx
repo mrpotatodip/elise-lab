@@ -1,8 +1,9 @@
 import type { ChefActionValue, ChefSession } from "@repo/contracts/chef";
 import { useForm } from "@tanstack/react-form";
 import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { FieldError } from "#/components/ui/field-error";
+import { Label } from "#/components/ui/label";
 import { Textarea } from "#/components/ui/textarea";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { useSessionActions } from "../hooks/use-session-actions";
@@ -56,38 +57,41 @@ export function SessionNextStep({ session }: SessionNextStepProps) {
 
   return (
     <Card aria-labelledby="next-step-title">
-      <h2 id="next-step-title" className="text-sm font-semibold">
-        {step.title}
-      </h2>
-      {step.keepGoing ? (
-        <form.Field name="note">
-          {(field) => (
-            <>
-              <Textarea
-                {...fieldAria(fieldMessage(field), "next-step-note")}
-                aria-label="What is missing"
-                placeholder="What is missing? (for keep going, optional)"
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-              <FieldError id="next-step-note" message={fieldMessage(field)} />
-            </>
-          )}
-        </form.Field>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        {step.press ? (
-          <Button disabled={greyed} onClick={() => send(step.press)}>
-            {step.label}
-          </Button>
-        ) : null}
+      <CardHeader>
+        <CardTitle id="next-step-title">{step.title}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4">
         {step.keepGoing ? (
-          <Button variant="outline" disabled={greyed} onClick={() => send("keep_going")}>
-            {step.keepGoing}
-          </Button>
+          <form.Field name="note">
+            {(field) => (
+              <div className="grid gap-2">
+                <Label htmlFor="next-step-note">What is missing? (optional)</Label>
+                <Textarea
+                  {...fieldAria(fieldMessage(field), "next-step-note")}
+                  aria-label="What is missing"
+                  placeholder="Tell the agent what to look at next"
+                  value={field.state.value}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+                <FieldError id="next-step-note" message={fieldMessage(field)} />
+              </div>
+            )}
+          </form.Field>
         ) : null}
-      </div>
-      {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          {step.press ? (
+            <Button disabled={greyed} onClick={() => send(step.press)}>
+              {step.label}
+            </Button>
+          ) : null}
+          {step.keepGoing ? (
+            <Button variant="outline" disabled={greyed} onClick={() => send("keep_going")}>
+              {step.keepGoing}
+            </Button>
+          ) : null}
+        </div>
+        {why ? <p className="text-sm text-muted-foreground">{why}</p> : null}
+      </CardContent>
     </Card>
   );
 }

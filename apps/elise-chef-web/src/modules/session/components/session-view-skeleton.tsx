@@ -1,17 +1,17 @@
-import { Skeleton } from "#/components/ui/skeleton";
+import { SkeletonCard } from "#/components/ui/skeleton";
+import { ShellPageHeaderSkeleton } from "#/modules/shell";
 import { SessionColumns } from "./session-columns";
 
 export function SessionViewSkeleton() {
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-3">
-        <Skeleton className="h-6 w-64" />
-        <Skeleton className="h-5 w-40" />
-      </header>
-      <SessionColumns aside={<Skeleton className="h-64" />}>
-        <Skeleton className="h-48" />
-        <Skeleton className="h-48" />
-      </SessionColumns>
+      <ShellPageHeaderSkeleton />
+      <output className="contents" aria-label="Loading">
+        <SessionColumns aside={<SkeletonCard rows={4} rowClassName="h-8" />}>
+          <SkeletonCard rows={2} rowClassName="h-24" />
+          <SkeletonCard rows={2} rowClassName="h-24" />
+        </SessionColumns>
+      </output>
     </>
   );
 }

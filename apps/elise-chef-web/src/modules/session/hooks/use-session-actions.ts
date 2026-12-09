@@ -1,7 +1,13 @@
-import type { ChefActionBody, StartChefSessionBody, SubmitChefRoundBody } from "@repo/contracts/chef";
+import type {
+  AddChefTicketBody,
+  ChefActionBody,
+  StartChefSessionBody,
+  SubmitChefRoundBody,
+} from "@repo/contracts/chef";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toastFailure } from "#/lib/toast-failure";
 import {
+  addTicketFn,
   confirmNoDocsFn,
   importDocsFn,
   reopenDecisionFn,
@@ -48,5 +54,10 @@ export function useSessionActions(sessionId: string) {
     onSettled,
     onError: toastFailure,
   });
-  return { submitRound, reopenDecision, sendAction, confirmNoDocs, importDocs };
+  const addTicket = useMutation({
+    mutationFn: (body: AddChefTicketBody) => addTicketFn({ data: { sessionId, body } }),
+    onSettled,
+    onError: toastFailure,
+  });
+  return { submitRound, reopenDecision, sendAction, confirmNoDocs, importDocs, addTicket };
 }

@@ -1,14 +1,26 @@
 import type { ChefAdr, ChefDocs, ChefGlossaryTerm } from "@repo/contracts/chef";
+import { BookOpen } from "lucide-react";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Markdown } from "#/components/ui/markdown";
 
 type DocListProps = { docs: ChefDocs };
 
 export function DocList({ docs }: DocListProps) {
   if (docs.terms.length === 0 && docs.adrs.length === 0) {
-    return <p className="text-sm text-muted-foreground">No terms or ADRs from this Session yet.</p>;
+    return (
+      <Empty className="w-full p-2 md:p-4">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <BookOpen />
+          </EmptyMedia>
+          <EmptyTitle className="text-base">No terms or ADRs yet</EmptyTitle>
+          <EmptyDescription>Terms and ADRs this Session writes show up here.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   }
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex w-full flex-col gap-5">
       {[...new Set(docs.terms.map((term) => term.context))].map((context) => (
         <DocGlossary key={context} context={context} terms={docs.terms.filter((term) => term.context === context)} />
       ))}
@@ -48,11 +60,13 @@ function DocAdrs({ adrs }: { adrs: readonly ChefAdr[] }) {
         {adrs.map((adr) => (
           <li key={adr.number}>
             <details className="text-sm">
-              <summary className="cursor-pointer list-none rounded-md py-1 hover:bg-accent">
-                <span className="mr-2 text-muted-foreground">{String(adr.number).padStart(4, "0")}</span>
+              <summary className="cursor-pointer list-none rounded-md px-1 py-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="mr-2 font-mono text-xs text-muted-foreground">
+                  {String(adr.number).padStart(4, "0")}
+                </span>
                 {adr.title}
               </summary>
-              <div className="my-1 flex flex-col gap-2 rounded-lg bg-muted px-3 py-2">
+              <div className="my-1 flex flex-col gap-2 rounded-lg border bg-muted/50 px-3 py-2">
                 <Markdown>{adr.body}</Markdown>
                 <p className="break-all text-xs text-muted-foreground">
                   {adr.status ? `${adr.status} · ${adr.path}` : adr.path}

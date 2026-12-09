@@ -1,11 +1,19 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
+import { ShellRouteError, ShellRouteNotFound, ShellRoutePending } from "#/modules/shell/components/shell-route-states";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
   const queryClient = new QueryClient();
-  const router = createRouter({ routeTree, context: { queryClient }, scrollRestoration: true });
+  const router = createRouter({
+    routeTree,
+    context: { queryClient },
+    scrollRestoration: true,
+    defaultPendingComponent: ShellRoutePending,
+    defaultErrorComponent: ShellRouteError,
+    defaultNotFoundComponent: ShellRouteNotFound,
+  });
   setupRouterSsrQueryIntegration({ router, queryClient });
   return router;
 }

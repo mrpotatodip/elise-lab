@@ -1,7 +1,8 @@
 import type { ChefInstructions } from "@repo/contracts/chef";
 import { useForm } from "@tanstack/react-form";
 import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
+import { Badge } from "#/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { FieldError } from "#/components/ui/field-error";
 import { Textarea } from "#/components/ui/textarea";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
@@ -31,52 +32,54 @@ export function InstructionsForm({ instructions }: InstructionsFormProps) {
 
   return (
     <Card aria-labelledby={`${id}-title`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={`${id}-title`} className="text-sm font-semibold">
-          {title}
-        </h2>
-        <p className="text-xs text-muted-foreground">{isDefault ? "Default" : "Changed by you"}</p>
-      </div>
-      <p className="text-sm text-muted-foreground">{when}</p>
-      <form
-        noValidate
-        className="flex flex-col gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <form.Field name="body">
-          {(field) => (
-            <>
-              <Textarea
-                {...fieldAria(fieldMessage(field), id)}
-                aria-label={`${title} instructions`}
-                className="min-h-56 font-mono text-[13px] md:text-[13px]"
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-              <FieldError id={id} message={fieldMessage(field)} />
-            </>
-          )}
-        </form.Field>
-        <div className="flex flex-wrap gap-2">
-          <form.Subscribe selector={(state) => state.values.body === body}>
-            {(unchanged) => (
-              <Button type="submit" disabled={unchanged || saveInstructions.isPending}>
-                Save
-              </Button>
-            )}
-          </form.Subscribe>
-          <Button
-            variant="outline"
-            disabled={isDefault || resetInstructions.isPending}
-            onClick={() => resetInstructions.mutate()}
-          >
-            Reset to default
-          </Button>
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle id={`${id}-title`}>{title}</CardTitle>
+          <Badge variant={isDefault ? "neutral" : "info"}>{isDefault ? "Default" : "Changed by you"}</Badge>
         </div>
-      </form>
+        <CardDescription>{when}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
+        >
+          <form.Field name="body">
+            {(field) => (
+              <>
+                <Textarea
+                  {...fieldAria(fieldMessage(field), id)}
+                  aria-label={`${title} instructions`}
+                  className="min-h-56 font-mono text-[13px] md:text-[13px]"
+                  value={field.state.value}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+                <FieldError id={id} message={fieldMessage(field)} />
+              </>
+            )}
+          </form.Field>
+          <div className="flex flex-wrap gap-2">
+            <form.Subscribe selector={(state) => state.values.body === body}>
+              {(unchanged) => (
+                <Button type="submit" disabled={unchanged || saveInstructions.isPending}>
+                  Save
+                </Button>
+              )}
+            </form.Subscribe>
+            <Button
+              variant="outline"
+              disabled={isDefault || resetInstructions.isPending}
+              onClick={() => resetInstructions.mutate()}
+            >
+              Reset to default
+            </Button>
+          </div>
+        </form>
+      </CardContent>
     </Card>
   );
 }

@@ -4,6 +4,7 @@ import { SessionSuspenseMain, SessionSuspensePast, sessionQueries } from "#/modu
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (search): { readOnly?: boolean } => (search.readOnly === true ? { readOnly: true } : {}),
   loader: ({ context, params }) => context.queryClient.ensureQueryData(sessionQueries.one(params.sessionId)),
+  head: () => ({ meta: [{ title: "Session · Chef" }] }),
   component: SessionPage,
 });
 

@@ -3,5 +3,6 @@ import { InstructionsSuspenseMain, instructionsQueries } from "#/modules/instruc
 
 export const Route = createFileRoute("/instructions")({
   loader: ({ context }) => context.queryClient.ensureQueryData(instructionsQueries.list()),
+  head: () => ({ meta: [{ title: "Instructions · Chef" }] }),
   component: InstructionsSuspenseMain,
 });
