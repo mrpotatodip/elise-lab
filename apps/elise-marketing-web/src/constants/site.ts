@@ -103,11 +103,10 @@ export const STEPS = [
 // Under "Get the Runner". The command and the releases page are the ones the dashboard's Getting
 // started guide shows (GETTING_STARTED_INSTALL_COMMAND and GETTING_STARTED_DESKTOP_URL), so keep them equal.
 // The site offers only the terminal Runner (the `elise` binary), not the desktop app.
-// The download buttons point at one pinned release. When a new elise-runner-v* release is published,
-// change `version` (the file names come from .github/workflows/release-elise-runner.yml).
-const RUNNER_VERSION = "0.16.0";
+// The download buttons follow the newest release, as install.sh and install.ps1 do, so a release
+// needs no site change (the file names come from .github/workflows/release-elise-runner.yml).
 const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";
-const runnerFile = (asset: string) => `${RUNNER_RELEASES}/download/elise-runner-v${RUNNER_VERSION}/${asset}`;
+const runnerFile = (asset: string) => `${RUNNER_RELEASES}/latest/download/${asset}`;
 
 export const RUNNER = {
   title: "Get the Runner",
@@ -118,7 +117,7 @@ export const RUNNER = {
   unixTab: "macOS and Linux",
   windowsTab: "Windows",
   downloadSummary: "Or download the file for your system",
-  downloadsLabel: `Download the Runner ${RUNNER_VERSION}`,
+  downloadsLabel: "Download the latest Runner",
   // A browser cannot tell Apple silicon from Intel, so every build gets its own button.
   downloads: [
     { label: "macOS, Apple silicon", href: runnerFile("elise-runner-darwin-arm64") },
