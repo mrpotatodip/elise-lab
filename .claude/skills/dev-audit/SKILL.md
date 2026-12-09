@@ -78,7 +78,7 @@ Run every `elise` with this environment, so a command that parses runs nowhere l
 - `ELISE_ENGINE_URL=http://127.0.0.1:9`: every engine call fails at once.
 - `ELISE_PARSE_ONLY=1` for a check about how a command line is read: it prints the parsed result and exits.
 
-`node apps/elise-runner-cli/scripts/cli-compare.mjs <before> <after>` diffs the help, topics, `commands` and completions output of two builds, sets the first two variables itself, and takes `--inputs FILE` for a list of bad inputs to compare. Steps 2 to 5 apply only when the change also touches the engine or the dashboard.
+`node apps/elise-runner-cli/scripts/cli-compare.mjs <before> <after>` diffs the help, topics, `commands` and completions output of two builds, and takes `--inputs FILE` for a list of bad inputs to compare. It refuses a release build and sets up the environment itself, so prefer it to running `elise` by hand. Steps 2 to 5 apply only when the change also touches the engine or the dashboard.
 
 ## Local limits
 
