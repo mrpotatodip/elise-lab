@@ -114,8 +114,23 @@ fn a_removed_upload_app_is_restored_by_its_name_however_it_is_cased() {
         let restored = ok(&runner, &["repos", "restore", typed, "--json"]);
 
         assert_eq!(restored["repo"]["id"], LEDGER, "{typed}: {restored}");
-        assert!(listed(&runner).contains(&name.to_lowercase()), "{typed}");
+        assert!(listed(&runner).contains(&name.to_string()), "{typed}");
     }
+}
+
+#[test]
+fn an_upload_app_is_listed_as_typed_and_named_by_that_name_however_it_is_cased() {
+    let (engine, runner) = seeded("admin");
+    engine.add_repo(upload_app_json(LEDGER, "My App"));
+
+    let listed_names = listed(&runner);
+    let shown = ok(&runner, &["repo", "my APP", "--json"]);
+    let moved = ok(&runner, &["repos", "move", "My App", "Core platform", "--json"]);
+    let removed = ok(&runner, &["repos", "remove", "my app", "--yes", "--json"]);
+
+    assert!(listed_names.contains(&"My App".to_string()), "{listed_names:?}");
+    assert_eq!(shown["repo"]["id"], LEDGER, "{shown}");
+    assert_eq!((moved["repo"]["id"].as_str(), removed["repo"]["id"].as_str()), (Some(LEDGER), Some(LEDGER)));
 }
 
 #[test]
@@ -126,7 +141,7 @@ fn removing_a_repo_says_a_restore_command_that_can_be_pasted() {
     let spaced = runner.run(&["repos", "remove", LEDGER, "--yes"], "");
     let plain = runner.run(&["repos", "remove", "acme/widgets", "--yes"], "");
 
-    assert!(spaced.stdout.contains("`elise repos restore \"my app\"` brings it back"), "{}", spaced.stdout);
+    assert!(spaced.stdout.contains("`elise repos restore \"My App\"` brings it back"), "{}", spaced.stdout);
     assert!(plain.stdout.contains("`elise repos restore acme/widgets` brings it back"), "{}", plain.stdout);
 }
 

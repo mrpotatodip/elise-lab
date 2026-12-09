@@ -2,6 +2,7 @@ use crate::commands::fail;
 use crate::json;
 use crate::store::Store;
 use crate::Exit;
+use elise_runner_core::cli_archives;
 use elise_runner_core::cli_repos::{self, RepoRow};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::repo_name::{self, Found, RepoName};
@@ -92,7 +93,15 @@ fn repo_not_found(json: bool, text: &str) -> Exit {
 
 pub async fn resolve_repo(client: &EngineClient<'_>, text: &str, json: bool) -> Result<Resolved, Exit> {
     let usage = |message: &str| fail(json, Exit::Usage, "bad_repo_name", message, "elise help repos");
-    let mut name = repo_name::parse(text).map_err(|message| usage(&message))?;
+    let mut name = match repo_name::parse(text) {
+        Ok(name) => name,
+        Err(message) if cli_archives::app_name_problem(text.trim()).is_some() => return Err(usage(&message)),
+        Err(message) => {
+            let repos = cli_repos::list_repos(client).await.map_err(|why| denied(json, why))?;
+            let app = cli_archives::find_app(&repos, text.trim()).ok_or_else(|| usage(&message))?;
+            return Ok(Resolved::Known(Box::new(Target { repo: app.clone(), branch: None })));
+        }
+    };
     let mut branch = None;
     if name == RepoName::Current {
         let here = std::env::current_dir().map_err(|_| usage("This folder cannot be read."))?;

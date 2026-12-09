@@ -1411,6 +1411,7 @@ Naming a repo. Commands that take <repo> accept:
   https://github.com/acme/widgets   a URL (also .git, git@host:path and a link into the repo)
   acme/widgets                      owner/name, always GitHub
   gitlab:group/sub/app              GitLab (gitlab.com or a self-managed server): `gitlab:` then the path
+  \"My App\"                          an upload app's name; quote it when it has spaces
   5b0c3f0e-1d2a-4c3b-8e4f-6a7b8c9d0e1f   the repo's ID, as `elise repos --json` prints it
   .                                 the git checkout you are in: its `origin` remote, and its current branch
 Case does not matter. Only repos already in this Account match. If a name matches several repos
