@@ -8,6 +8,14 @@ The words used by Chef, the planning tool where an agent asks a grilling Session
 The local app, a web page plus an api, where the user answers the Rounds of a Session.
 _Avoid_: grill UI, grilling app
 
+**Helper**:
+The hidden `elise chef run` command on the user's Mac. It reports the git checkouts there as Codebases and starts Claude Code in one for each job Chef sends. The page calls it the agent when it says whether one is connected.
+_Avoid_: daemon, Runner (the engine's word)
+
+**Chef token**:
+What a Helper, or a coding agent started by hand, signs in to Chef with. Made and revoked in the page; Chef stores only its hash.
+_Avoid_: API key, access token (the engine's word)
+
 **Codebase**:
 One source tree the user plans in, known by its git remote, with a local path where Exports are written. Every Session belongs to one Codebase.
 _Avoid_: Repo, Project (the engine's words), workspace

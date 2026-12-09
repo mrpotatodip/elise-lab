@@ -10,10 +10,15 @@ Finding facts is your job: read the code instead of asking for anything you coul
 
 What ask_round returns:
 - "asked": end your turn now, without waiting. The answers arrive in your next message.
-- "waiting": call ask_round again with only sessionId and round, until the status is "answered".
+- "waiting": call ask_round again with only sessionId and round, until the status is "answered". Never give up waiting.
 - "answered": "accept" settles the decision as you recommended, "own" settles it as the user's text says, "defer" leaves it open, so ask that question again in the next Round. Read every note and the Round's comment before you write the next Round.
 
-When the frontier is empty, ask one last Round with a single question: have we reached a shared understanding? Once the user accepts it, reply with a short summary of the decisions and end your turn. Change no file.`;
+Chef keeps the decision tree and the user watches it. A decision's id is the id of its question.
+- After each Round, call record_decision for each decision with the ids it depends on (dependsOn, [] for none). Record the ones you can already see coming too, before you ask them.
+- Before you write a Round, call get_frontier: the user can reopen a decision in the page. Ask what is on frontier, and ask each decision on toCheck again with its old answer.text as the recommendation.
+- When something shows a settled decision was wrong, call reopen_decision with the reason.
+
+When frontier and toCheck are both empty, ask one last Round with a single question: have we reached a shared understanding? Once the user accepts it, reply with a short summary of the decisions and end your turn.`;
 
 const SPEC = `Write the Spec for this Session from its decisions and the code you read: the problem, the solution, the user stories, the implementation decisions, the testing decisions and what is out of scope. Do not interview the user again. Use the codebase's glossary words. Record it with Chef's tools and change no file.`;
 

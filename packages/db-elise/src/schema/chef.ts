@@ -1,5 +1,16 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { parties } from "./party";
 
 // -----
@@ -155,5 +166,46 @@ export const chefAnswers = pgTable(
   },
   (t) => ({
     chkKind: check("chef_answers_kind", sql`${t.kind} in ('accept', 'own', 'defer')`),
+  }),
+);
+
+// -----
+// A Decision's key is the id of the Question that asks it.
+// answer_question_id is the Question whose Answer settled it.
+// -----
+export const chefDecisions = pgTable(
+  "chef_decisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => chefSessions.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    state: text("state", { enum: ["open", "deferred", "settled", "to_check"] })
+      .notNull()
+      .default("open"),
+    answerQuestionId: uuid("answer_question_id").references(() => chefQuestions.id, { onDelete: "set null" }),
+    reopenReason: text("reopen_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    uqSessionKey: uniqueIndex("uq_chef_decisions_session_key").on(t.sessionId, t.key),
+    chkState: check("chef_decisions_state", sql`${t.state} in ('open', 'deferred', 'settled', 'to_check')`),
+  }),
+);
+
+export const chefDecisionDependencies = pgTable(
+  "chef_decision_dependencies",
+  {
+    decisionId: uuid("decision_id")
+      .notNull()
+      .references(() => chefDecisions.id, { onDelete: "cascade" }),
+    dependsOnId: uuid("depends_on_id")
+      .notNull()
+      .references(() => chefDecisions.id, { onDelete: "cascade" }),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.decisionId, t.dependsOnId] }),
   }),
 );

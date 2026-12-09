@@ -47,7 +47,11 @@ export const saveCheckoutsEffect = (
 export const listHelpersEffect = (db: ChefDb, ownerPartyId: string): Effect.Effect<StoredHelper[], DbError> =>
   Effect.tryPromise({
     try: () =>
-      db.select(columns).from(chefHelpers).where(eq(chefHelpers.ownerPartyId, ownerPartyId)).orderBy(asc(chefHelpers.name)),
+      db
+        .select(columns)
+        .from(chefHelpers)
+        .where(eq(chefHelpers.ownerPartyId, ownerPartyId))
+        .orderBy(asc(chefHelpers.name)),
     catch: toDbError,
   });
 

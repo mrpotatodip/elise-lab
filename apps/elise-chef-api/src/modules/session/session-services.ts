@@ -1,6 +1,7 @@
 import type {
   ChefAnswer,
   ChefCodebase,
+  ChefCodebaseSessions,
   ChefQuestion,
   ChefSession,
   StartChefSessionBody,
@@ -9,6 +10,8 @@ import type {
 import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
+import { listDecisionsEffect } from "#/modules/decision/decision-queries";
+import { toChefDecision } from "#/modules/decision/decision-services";
 import { findHelperEffect } from "#/modules/helper/helper-queries";
 import { sendJobSvc } from "#/modules/helper/helper-services";
 import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
@@ -17,6 +20,7 @@ import {
   insertRoundEffect,
   insertSessionEffect,
   listRoundsEffect,
+  listSessionsEffect,
   saveAnswersEffect,
 } from "./session-queries";
 
@@ -47,7 +51,9 @@ const requireAgentSvc = (deps: ChefDeps, helperId: string) =>
   Effect.gen(function* () {
     const connected = yield* Effect.promise(() => deps.helpers.connected(helperId));
     if (!connected) {
-      return yield* new Conflict({ message: "No agent is connected. Start `elise chef run` on your Mac, then try again." });
+      return yield* new Conflict({
+        message: "No agent is connected. Start `elise chef run` on your Mac, then try again.",
+      });
     }
   });
 
@@ -70,13 +76,18 @@ export const startHelperSessionSvc = (
     return { sessionId };
   });
 
+export const listSessionsSvc = (deps: ChefDeps): Effect.Effect<ChefCodebaseSessions[], DbError> =>
+  listSessionsEffect(deps.db, deps.ownerPartyId);
+
 export const readSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect<ChefSession, NotFound | DbError> =>
   Effect.gen(function* () {
     const session = yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
     const rounds = yield* listRoundsEffect(deps.db, sessionId);
+    const decisions = yield* listDecisionsEffect(deps.db, sessionId);
     return {
       ...session,
       rounds: rounds.map(({ number, questions, answers, comment }) => ({ number, questions, answers, comment })),
+      decisions: decisions.map(toChefDecision),
     };
   });
 
@@ -153,7 +164,7 @@ export const submitRoundSvc = (
     if (!eachOnce) return yield* new Invalid({ message: "Every Question of the Round needs exactly one Answer" });
     // Answers the agent could not be given are not saved: the page keeps the draft.
     if (helperId) yield* requireAgentSvc(deps, helperId);
-    yield* saveAnswersEffect(deps.db, round, body);
+    yield* saveAnswersEffect(deps.db, sessionId, round, body);
     if (helperId) {
       const message = [
         `The user submitted Round ${number} of Chef Session ${sessionId}:`,

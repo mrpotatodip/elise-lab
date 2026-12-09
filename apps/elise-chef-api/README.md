@@ -1,19 +1,25 @@
 # elise-chef-api
 
-Chef's Worker (spec #815, ADR 0033): MCP tools for the coding agent, an Effect HttpApi for the page, one Durable Object per Session. Words: `GLOSSARY.md`. Rules: `docs/standards/effect.md`, `docs/standards/contracts.md`, `docs/standards/database.md`. Not a product app, and not deployed: ask the owner first.
+Chef's Worker (spec #815, ADR 0033): MCP tools for the coding agent, an Effect HttpApi for the page, one Durable Object per Session and one per Helper. Words: `GLOSSARY.md`. Rules: `docs/standards/effect.md`, `docs/standards/contracts.md`, `docs/standards/database.md`. Not a product app, and not deployed: ask the owner first.
 
 ## Layout
 
-- `src/index.ts`: the Worker. The default export serves only `/mcp`. `ChefPageEntrypoint` serves the page routes and the Session's WebSocket, and only `elise-chef-web`'s service binding reaches it. Never add a page route to the default export: it has no sign-in.
-- `src/app.ts`: `createChefApp(deps)` gives `{ mcp, page }`. Each request builds its own Effect web handler, so nothing is shared between two requests of a Worker.
+- `src/index.ts`: the Worker. The default export is public and serves only `/mcp` and `/helper/line`, each behind a Chef token. `ChefPageEntrypoint` serves the page routes and the Session's WebSocket, and only `elise-chef-web`'s service binding reaches it. Never add a page route to the default export: it has no sign-in.
+- `src/app.ts`: `createChefApp(deps)` gives `{ mcp, page, helperLine, helperMessage }`. `src/chef-env.ts` builds the deps from the Worker's bindings. Each request builds its own Effect web handler, so nothing is shared between two requests of a Worker.
 - `src/mcp/mcp-tools.ts`: the MCP tools (`@effect/ai` `McpServer`). A new tool is a `Tool.make`, added to `chefToolkit`, with its handler in `chefToolHandlers`.
 - `src/page/page-api.ts`: the page routes. Answers are `{ data, error }`.
 - `src/modules/<name>/`: `*-services.ts` (the rules) and `*-queries.ts` (the database). Both return Effects.
-- `src/line/`: the open lines of a Session. `deps.lines.changed(sessionId)` wakes a waiting `ask_round` and tells the page to read the Session again.
+- `src/line/`: the open lines. `deps.lines.changed(sessionId)` wakes a waiting `ask_round` and tells the page to read the Session again. `ChefHelperObject` holds a Mac's WebSocket; `deps.helpers.send` is the only way to that Mac.
+
+## Helper jobs
+
+New Session in the page, and each submitted Round of such a Session, is a job (`modules/helper/helper-messages.ts`; the shape both sides test is `packages/contracts/fixtures/chef-helper/job.json`). A job carries the instructions (`modules/instructions/instructions-text.ts`, replaced per owner by a `chef_instructions` row), a message, the checkout's path and whether to resume. The Chef Session id is also the Claude session id. For such a Session `ask_round` answers `asked` and the agent ends its turn. A job is never queued: with no Helper connected, New Session and submit are refused.
+
+The Helper is `apps/elise-runner-cli/core/src/chef/`. On the Mac: `pbpaste | elise chef login --url <Chef's address> [--dir <folder of checkouts>]`, then `elise chef run`, or `elise chef install` for a launch agent (`~/Library/Logs/elise-chef.log`). Without `--dir` it looks in `~/Dev`, `~/Developer`, `~/Projects`, `~/Code` and `~/src`.
 
 ## Run it
 
-`.dev.vars.example` names the three values. `pnpm db:target dev` writes `DATABASE_URL` into `.dev.vars` once that file exists. Then `pnpm --filter elise-chef-api dev` (port 3401) and `pnpm --filter elise-chef-web dev` (port 3400). In Claude Code, once: `claude mcp add --transport http chef http://localhost:3401/mcp`, then `/grill-with-docs-ui`.
+`.dev.vars.example` names the three values. `pnpm db:target dev` writes `DATABASE_URL` into `.dev.vars` once that file exists. Then `pnpm --filter elise-chef-api dev` (port 3401) and `pnpm --filter elise-chef-web dev` (port 3400). By hand in Claude Code: make a token on the page's Tokens screen, once run `claude mcp add --transport http chef http://localhost:3401/mcp --header "Authorization: Bearer <token>"`, then `/grill-with-docs-ui`.
 
 ## Tests
 

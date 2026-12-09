@@ -48,10 +48,7 @@ export const listHelpersSvc = (deps: ChefDeps): Effect.Effect<ChefHelper[], DbEr
 export type JobRequest = { helperId: string; sessionId: string; resume: boolean; path: string; message: string };
 
 // A job is never queued: one that cannot be handed over now is shown as a failure.
-export const sendJobSvc = (
-  deps: ChefDeps,
-  { helperId, ...job }: JobRequest,
-): Effect.Effect<void, DbError> =>
+export const sendJobSvc = (deps: ChefDeps, { helperId, ...job }: JobRequest): Effect.Effect<void, DbError> =>
   Effect.gen(function* () {
     const instructions = yield* readInstructionsEffect(deps.db, deps.ownerPartyId, "grill");
     const target = { sessionId: job.sessionId, helperId };

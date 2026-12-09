@@ -3,10 +3,12 @@ import {
   ChefFailureResponseSchema,
   type ChefFailureCodeValue,
   ChefHelpersResponseSchema,
+  ChefSessionListResponseSchema,
   ChefSessionResponseSchema,
   ChefTokensResponseSchema,
   CreateChefTokenBodySchema,
   CreateChefTokenResponseSchema,
+  ReopenChefDecisionBodySchema,
   StartChefSessionBodySchema,
   StartChefSessionResponseSchema,
   SubmitChefRoundBodySchema,
@@ -14,8 +16,14 @@ import {
 import { Effect, Layer, Schema } from "effect";
 import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
+import { reopenDecisionSvc } from "#/modules/decision/decision-services";
 import { listHelpersSvc } from "#/modules/helper/helper-services";
-import { readSessionSvc, startHelperSessionSvc, submitRoundSvc } from "#/modules/session/session-services";
+import {
+  listSessionsSvc,
+  readSessionSvc,
+  startHelperSessionSvc,
+  submitRoundSvc,
+} from "#/modules/session/session-services";
 import { listTokensEffect } from "#/modules/token/token-queries";
 import { createTokenSvc, revokeTokenSvc } from "#/modules/token/token-services";
 
@@ -26,6 +34,7 @@ const failureOf = <Code extends ChefFailureCodeValue>(code: Code) =>
   });
 
 const session = HttpApiGroup.make("session")
+  .add(HttpApiEndpoint.get("list", "/sessions").addSuccess(ChefSessionListResponseSchema))
   .add(
     HttpApiEndpoint.get("read", "/sessions/:sessionId")
       .setPath(Schema.Struct({ sessionId: Schema.UUID }))
@@ -36,6 +45,12 @@ const session = HttpApiGroup.make("session")
       .setPath(Schema.Struct({ sessionId: Schema.UUID, round: Schema.NumberFromString }))
       .setPayload(SubmitChefRoundBodySchema)
       .addSuccess(Schema.Struct({ data: Schema.Struct({ round: Schema.Int }), error: Schema.Null })),
+  )
+  .add(
+    HttpApiEndpoint.post("reopen", "/sessions/:sessionId/decisions/reopen")
+      .setPath(Schema.Struct({ sessionId: Schema.UUID }))
+      .setPayload(ReopenChefDecisionBodySchema)
+      .addSuccess(Schema.Struct({ data: Schema.Struct({ id: Schema.String }), error: Schema.Null })),
   )
   .add(
     HttpApiEndpoint.post("start", "/sessions")
@@ -98,7 +113,11 @@ export const pageWebHandler = (deps: ChefDeps) =>
         Layer.provide([
           HttpApiBuilder.group(pageApi, "session", (handlers) =>
             handlers
+              .handle("list", () => forPage(listSessionsSvc(deps)))
               .handle("read", ({ path }) => forPage(readSessionSvc(deps, path.sessionId)))
+              .handle("reopen", ({ path, payload }) =>
+                forPage(reopenDecisionSvc(deps, path.sessionId, payload.id, null)),
+              )
               .handle("submit", ({ path, payload }) =>
                 forPage(submitRoundSvc(deps, path.sessionId, path.round, payload)),
               )

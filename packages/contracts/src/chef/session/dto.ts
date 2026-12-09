@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { CHEF_SESSION_TOPIC_MAX } from "../constants";
+import { ChefDecisionSchema } from "../decision";
 import { ChefRoundSchema } from "../round";
 
 export const ChefCodebaseSchema = Schema.Struct({
@@ -12,6 +13,7 @@ export const ChefSessionSchema = Schema.Struct({
   topic: Schema.String,
   codebase: ChefCodebaseSchema,
   rounds: Schema.Array(ChefRoundSchema),
+  decisions: Schema.Array(ChefDecisionSchema),
   // The helper that runs the agent; null when an agent was started by hand.
   helperId: Schema.NullOr(Schema.UUID),
   agentError: Schema.NullOr(Schema.String),
@@ -30,8 +32,26 @@ export const StartChefSessionResponseSchema = Schema.Struct({
 
 export const ChefSessionResponseSchema = Schema.Struct({ data: ChefSessionSchema, error: Schema.Null });
 
+export const ChefCodebaseSessionsSchema = Schema.Struct({
+  ...ChefCodebaseSchema.fields,
+  sessions: Schema.Array(
+    Schema.Struct({
+      id: Schema.UUID,
+      topic: Schema.String,
+      createdAt: Schema.String,
+      openRound: Schema.NullOr(Schema.Int),
+    }),
+  ),
+});
+
+export const ChefSessionListResponseSchema = Schema.Struct({
+  data: Schema.Array(ChefCodebaseSessionsSchema),
+  error: Schema.Null,
+});
+
 export type ChefCodebase = Schema.Schema.Type<typeof ChefCodebaseSchema>;
 export type ChefSession = Schema.Schema.Type<typeof ChefSessionSchema>;
+export type ChefCodebaseSessions = Schema.Schema.Type<typeof ChefCodebaseSessionsSchema>;
 export type ChefSessionResponse = Schema.Schema.Type<typeof ChefSessionResponseSchema>;
 export type StartChefSessionBody = Schema.Schema.Type<typeof StartChefSessionBodySchema>;
 export type StartChefSessionResponse = Schema.Schema.Type<typeof StartChefSessionResponseSchema>;

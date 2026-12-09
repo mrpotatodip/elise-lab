@@ -14,8 +14,7 @@ export type ChefEnv = {
 
 const ASK_ROUND_WAIT_MS = 45_000;
 
-export const lineOf = (env: ChefEnv, sessionId: string) =>
-  env.CHEF_SESSION.get(env.CHEF_SESSION.idFromName(sessionId));
+export const lineOf = (env: ChefEnv, sessionId: string) => env.CHEF_SESSION.get(env.CHEF_SESSION.idFromName(sessionId));
 
 const helperOf = (env: ChefEnv, helperId: string) => env.CHEF_HELPER.get(env.CHEF_HELPER.idFromName(helperId));
 
