@@ -167,7 +167,7 @@ List the newest Scans of this Account, newest first.
 elise scans [--repo <repo>] [--json]
 ```
 
-One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, ID or `.`). Uses CLI access (scope read is enough).
+One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
@@ -421,7 +421,7 @@ Show one repo with its branches and Verdict.
 elise repo <repo> [--json]
 ```
 
-Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.
+Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, upload app name, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
@@ -720,7 +720,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--scan` `<id>` | none | none | Only the findings of this Scan: a full ID, a prefix of 8 or more characters, or `latest`. |
-| `--repo` `<repo>` | all repos | none | Only this repo (URL, owner/name, gitlab:owner/name, ID or `.`). With --scan it also narrows what `latest` or a prefix means. |
+| `--repo` `<repo>` | all repos | none | Only this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means. |
 | `--severity` `<level>` | all | none | Only critical, high, medium, low or informational. |
 | `--status` `<status>` | all | none | Only confirmed or needs_validation. |
 | `--open` | off: decided findings are listed too | none | Only the findings the dashboard counts as open. Not with --scan (exit 2): one Scan's Findings are not the Repo's open count. |
@@ -747,7 +747,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--of` `<finding>` | none | none | The finding a duplicate repeats: its fingerprint or a prefix of 8 or more characters, in the same repo. Required for duplicate, refused for any other status (exit 2). |
 | `--reason` `<text>` | none | none | Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status. |
 | `--days` `<n>` | none | none | How long an accepted risk lasts, in whole days from 1 to 90 (the dashboard offers 7, 14, 30, 60 and 90). Required for accepted-risk, refused for any other status (exit 2). |
-| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -826,7 +826,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -847,7 +847,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--message`, `-m` `<text>` | none: required | none | The comment, 1 to 4000 characters. Visible to everyone in the Account. |
-| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -907,7 +907,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 

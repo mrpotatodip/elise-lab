@@ -356,7 +356,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Run Scans",
         summary: "List the newest Scans of this Account, newest first.",
         usage: "elise scans [--repo <repo>] [--json]",
-        about: "One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, ID or `.`). Uses CLI access (scope read is enough).",
+        about: "One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).",
         flags: &[
             Flag {
                 name: "--repo",
@@ -506,7 +506,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Repos",
         summary: "Show one repo with its branches and Verdict.",
         usage: "elise repo <repo> [--json]",
-        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.",
+        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, upload app name, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
@@ -787,7 +787,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none",
-                about: "Only this repo (URL, owner/name, gitlab:owner/name, ID or `.`). With --scan it also narrows what `latest` or a prefix means.",
+                about: "Only this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means.",
             },
             Flag {
                 name: "--severity",
@@ -872,7 +872,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none",
-                about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, ID or `.`).",
+                about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1056,7 +1056,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none",
-                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`).",
+                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1093,7 +1093,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none",
-                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`).",
+                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1169,7 +1169,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: ". (this checkout)",
                 cost: "none",
-                about: "The repo to list (URL, owner/name, gitlab:owner/name, ID or `.`).",
+                about: "The repo to list (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1411,11 +1411,12 @@ Naming a repo. Commands that take <repo> accept:
   https://github.com/acme/widgets   a URL (also .git, git@host:path and a link into the repo)
   acme/widgets                      owner/name, always GitHub
   gitlab:group/sub/app              GitLab (gitlab.com or a self-managed server): `gitlab:` then the path
+  \"My App\"                          an upload app's name; quote it when it has spaces
   5b0c3f0e-1d2a-4c3b-8e4f-6a7b8c9d0e1f   the repo's ID, as `elise repos --json` prints it
   .                                 the git checkout you are in: its `origin` remote, and its current branch
 Case does not matter. Only repos already in this Account match. If a name matches several repos
 (the same GitLab path on two servers), the command exits 2 and lists them with their IDs: name one by ID or URL.
-A name that matches none exits 1. `elise repos` lists the repos and the name to type for each.
+A name that matches none exits 1; a single word that no upload app has exits 2. `elise repos` lists the repos and the name to type for each.
 
 Reading a repo. A Scan clones a Repo on this computer, with this computer's git login.
 github.com and gitlab.com need no setup. For another GitLab server, list it in settings.json

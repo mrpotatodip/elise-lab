@@ -260,10 +260,6 @@ pub fn names_git_repo(repos: &[RepoRow], text: &str) -> bool {
     repo_name::parse(text).is_ok_and(|named| !matches!(repo_name::find(repos, &named), repo_name::Found::None))
 }
 
-pub fn app_name(app: &RepoRow) -> &str {
-    &app.url
-}
-
 pub async fn list_repos(client: &EngineClient<'_>) -> Result<Vec<RepoRow>, Denied> {
     cli_repos::list_repos(client).await
 }
