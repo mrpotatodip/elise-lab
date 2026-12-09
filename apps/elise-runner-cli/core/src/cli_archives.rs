@@ -1,5 +1,6 @@
 use crate::cli_repos::{self, RepoRow};
 use crate::engine_client::{Denied, EngineClient};
+use crate::repo_name;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::fs::File;
@@ -255,6 +256,10 @@ pub fn find_app<'a>(repos: &'a [RepoRow], text: &str) -> Option<&'a RepoRow> {
     apps.find(|repo| repo.id.eq_ignore_ascii_case(text) || repo.canonical == text.to_lowercase())
 }
 
+pub fn names_git_repo(repos: &[RepoRow], text: &str) -> bool {
+    repo_name::parse(text).is_ok_and(|named| !matches!(repo_name::find(repos, &named), repo_name::Found::None))
+}
+
 pub fn app_name(app: &RepoRow) -> &str {
     &app.url
 }
@@ -265,6 +270,15 @@ pub async fn list_repos(client: &EngineClient<'_>) -> Result<Vec<RepoRow>, Denie
 
 pub async fn create_app(client: &EngineClient<'_>, name: &str) -> Result<String, Denied> {
     Ok(client.post::<Created>("/repos", &json!({ "provider": "upload", "repo": name })).await?.id)
+}
+
+#[derive(Deserialize)]
+struct Renamed {
+    name: String,
+}
+
+pub async fn rename_app(client: &EngineClient<'_>, app_id: &str, name: &str) -> Result<String, Denied> {
+    Ok(client.patch::<Renamed>(&format!("/repos/{app_id}"), &json!({ "name": name })).await?.name)
 }
 
 pub async fn list(client: &EngineClient<'_>, app_id: &str) -> Result<Vec<ArchiveRow>, Denied> {

@@ -138,6 +138,13 @@ export const CROSS_ACCOUNT_CASES = {
     method: "DELETE",
     expect: "not-found",
   },
+  "PATCH /repos/:repoId": {
+    kind: "run",
+    path: `/repos/${OTHER_REPO_ID}`,
+    method: "PATCH",
+    body: { name: "Not mine" },
+    expect: "not-found",
+  },
   "DELETE /repos/:repoId": { kind: "run", path: `/repos/${OTHER_REPO_ID}`, method: "DELETE", expect: "not-found" },
   "GET /scans": { kind: "run", path: "/scans", expect: "empty" },
   "GET /scans/:scanId": { kind: "run", path: "/scans/theirs", expect: "not-found" },

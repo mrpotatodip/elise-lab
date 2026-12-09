@@ -24,6 +24,7 @@ export type AuditAction =
   | "finding.risk.accepted"
   | "finding.comment.deleted"
   | "repo.removed"
+  | "repo.renamed"
   | "repo.restored"
   | "usage.budget.updated"
   | "anthropic.key.set"

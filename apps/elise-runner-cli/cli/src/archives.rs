@@ -226,6 +226,39 @@ pub async fn list(store: &Store, app: &str, json: bool) -> Exit {
     Exit::Ok
 }
 
+pub async fn rename(store: &Store, app: &str, name: &str, json: bool) -> Exit {
+    let client = match access::client(store, Scope::Admin, json) {
+        Ok(client) => client,
+        Err(exit) => return exit,
+    };
+    let name = name.trim();
+    if let Some(message) = cli_archives::app_name_problem(name) {
+        return fail(json, Exit::Usage, "bad_app_name", message, "elise help archives-rename");
+    }
+    let repos = match cli_archives::list_repos(&client).await {
+        Ok(repos) => repos,
+        Err(why) => return access::denied(json, why),
+    };
+    let Some(found) = cli_archives::find_app(&repos, app) else {
+        if cli_archives::names_git_repo(&repos, app) {
+            let message = format!("Only an Upload app can be renamed, and `{app}` is a git repo.");
+            return fail(json, Exit::Error, "not_an_upload_app", &message, "elise repos");
+        }
+        return app_not_found(json, app);
+    };
+    let previous = cli_archives::app_name(found);
+    let renamed = match cli_archives::rename_app(&client, &found.id, name).await {
+        Ok(renamed) => renamed,
+        Err(why) => return access::denied(json, why),
+    };
+    json::say(json, &format!("Renamed {previous} to {renamed}."));
+    if json {
+        let shown = json!({ "app": { "id": found.id, "name": renamed }, "previousName": previous, "renamed": true });
+        return json::emit(Exit::Ok, shown, None);
+    }
+    Exit::Ok
+}
+
 pub async fn remove(store: &Store, app: &str, archive: &str, yes: bool, interactive: bool, json: bool) -> Exit {
     if !yes && !interactive {
         let message = "`archives remove` asks before it deletes a zip, and no question can be asked here. Add `--yes` to delete it.";

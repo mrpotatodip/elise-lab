@@ -490,6 +490,25 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archive (id, label), removed: true. Failure codes: app_not_found, archive_not_found, ambiguous_archive (with matches: [{id, label, uploadedAt}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise archives-rename`
+
+Rename an upload app.
+
+```
+elise archives rename <app> <name> [--json]
+```
+
+Name the upload app by its name or its ID. The app keeps its ID, zips, Scans, findings, History and Project, past Scans show the new name, and the old name is free again. A change of casing is a rename, and the name the app already has succeeds and changes nothing. The new name is checked here first: letters, digits, spaces, `.`, `-` and `_`, starting with a letter or digit, no slash, at most 80 characters. Elise refuses a name another upload app in the Account has, however it is cased, a removed app included (`elise repos restore` brings that one back), and an app with a Scan that is queued or running. A git repo cannot be renamed. It does not ask first. Needs CLI access with scope admin, and a Role that may remove repos.
+
+Needs: CLI access with scope admin, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name: the new name), previousName, renamed: true. Failure codes: bad_app_name (exit 2, sends nothing), app_not_found, not_an_upload_app, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the name is taken, a Scan is queued or running, or your Role may not), unreadable, usage
+
 #### `elise repos-add`
 
 Add a repo to this Account without scanning it.
@@ -537,7 +556,7 @@ Bring a removed repo back with its Scans.
 elise repos restore <repo> [--json]
 ```
 
-Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
+Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed.The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
 
 Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
 
