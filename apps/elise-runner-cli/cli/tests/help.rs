@@ -242,3 +242,33 @@ fn a_flag_before_the_command_still_shows_the_commands_page_and_skill_names_its_s
     assert_eq!(skill.code, 2);
     assert!(skill.stderr.contains("elise skill install"), "{}", skill.stderr);
 }
+
+#[cfg(debug_assertions)]
+fn parse_only(args: &[&str]) -> support::Output {
+    let mut runner = offline_runner();
+    runner.env.push(("ELISE_PARSE_ONLY", "1".to_string()));
+    runner.run(args, "")
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn parse_only_prints_the_parsed_command_and_runs_nothing() {
+    let output = parse_only(&["scan", "o/n", "--branch", "feature-x", "--json"]);
+
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    assert_eq!(output.stdout.trim_end().lines().count(), 1);
+    let line: Value = serde_json::from_str(output.stdout.trim_end()).expect("one JSON line");
+    let parsed = line["parsed"].as_str().expect("a parsed string");
+    assert!(parsed.contains("feature-x") && parsed.contains("o/n"), "{parsed}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn parse_only_keeps_a_usage_error_and_prints_help_as_usual() {
+    let bad = parse_only(&["status", "--nope"]);
+    let help = parse_only(&["status", "--help"]);
+
+    assert_eq!((bad.code, bad.stdout.as_str()), (2, ""));
+    assert!(bad.stderr.contains("does not take `--nope`"), "{}", bad.stderr);
+    assert!(help.stdout.contains("elise status"), "{}", help.stdout);
+}

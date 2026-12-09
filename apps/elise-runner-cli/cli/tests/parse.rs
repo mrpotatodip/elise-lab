@@ -947,3 +947,56 @@ fn every_table_row_is_wired_into_the_parser() {
         assert!(outcome.contains("does not take `--not-in-the-table`"), "{}: {outcome}", spec.name);
     }
 }
+
+fn marker(command: &str, flag: &str) -> (&'static str, &'static str) {
+    match (command, flag) {
+        ("triage", "--status") => ("accepted-risk", "accepted_risk"),
+        (_, flag) => marker_for(flag),
+    }
+}
+
+fn marker_for(flag: &str) -> (&'static str, &'static str) {
+    match flag {
+        "--parallel" => ("3", "parallel: 3"),
+        "--days" => ("17", "17"),
+        "--severity" | "--fail-on" => ("high", "\"high\""),
+        "--status" => ("needs_validation", "needs_validation"),
+        "--commit" => ("abcdef0123456789abcdef0123456789abcdef01", "abcdef0123456789abcdef0123456789abcdef01"),
+        "--of" | "--scan" => ("deadbeefcafe", "deadbeefcafe"),
+        "--timeout" => ("77m", "77m"),
+        "--budget" => ("61", "61"),
+        _ => ("marker-value", "marker-value"),
+    }
+}
+
+#[test]
+fn every_value_flag_of_every_table_command_is_read_by_the_parser() {
+    let extras: [&[&str]; 5] = [&[], &["install"], &["aaaaaaaa"], &["aaaaaaaa", "bbbbbbbb"], &["get", "aaaaaaaa", "report.md"]];
+    let bases: [&[&str]; 4] = [&[], &["--status", "confirmed"], &["--status", "fixed"], &["--message", "base-text"]];
+    for spec in table::COMMANDS {
+        let words: Vec<String> = spec.name.split('-').map(str::to_string).collect();
+        for flag in table::flags(spec).filter(|flag| flag.value.is_some()) {
+            let (value, needle) = marker(spec.name, flag.name);
+            let mut tried = Vec::new();
+            let mut read = false;
+            for base in bases {
+                for extra in extras {
+                    let mut args: Vec<&str> = words.iter().map(String::as_str).collect();
+                    args.extend(base);
+                    args.extend(extra);
+                    args.extend([flag.name, value]);
+                    let outcome = shown(&args);
+                    read |= outcome.contains(needle) && !outcome.starts_with("usage:");
+                    tried.push(outcome);
+                }
+            }
+            assert!(
+                read,
+                "{} {} is accepted but its value `{value}` shows in no parsed command. Tried:\n{}",
+                spec.name,
+                flag.name,
+                tried.join("\n")
+            );
+        }
+    }
+}
