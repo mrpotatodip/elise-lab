@@ -1,5 +1,5 @@
 {
-  "id": "df007a5d-5047-4c1c-84cc-833ff90e7c3c",
+  "id": "73fb9511-ba06-48ec-8955-4bb6db571b13",
   "prevId": "2bf665dd-6f45-432e-a6ed-f492443fa011",
   "version": "7",
   "dialect": "postgresql",
@@ -2247,6 +2247,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "preface": {
+          "name": "preface",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "position": {
           "name": "position",

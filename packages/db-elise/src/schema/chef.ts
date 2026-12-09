@@ -128,7 +128,8 @@ export const chefDecisions = pgTable(
 // A Codebase's glossary and ADRs (Chef's record; repo files are
 // Exports). path is where the Context's glossary file is written.
 // session_id is the Session that wrote the row last; an Imported
-// row has none.
+// row has none. A term's preface and a Context's notes keep the
+// prose of an Imported file: before that term, and at the end.
 // -----
 export const chefContexts = pgTable(
   "chef_contexts",
@@ -163,6 +164,7 @@ export const chefGlossaryTerms = pgTable(
     definition: text("definition").notNull(),
     avoid: text("avoid"),
     heading: text("heading").notNull(),
+    preface: text("preface").notNull().default(""),
     position: integer("position").notNull(),
   },
   (t) => ({

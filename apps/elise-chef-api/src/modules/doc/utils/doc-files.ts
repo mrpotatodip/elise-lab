@@ -20,6 +20,7 @@ export type DocTerm = {
   definition: string;
   avoid: string | null;
   heading: string;
+  preface: string;
 };
 
 export type DocAdr = { number: number; slug: string; title: string; status: string | null; body: string };
@@ -59,7 +60,10 @@ const glossaryFile = (context: DocContext, terms: readonly DocTerm[]): DocFile =
   const blocks = [
     `# ${context.title}`,
     context.intro,
-    ...[...headings].flatMap(([heading, under]) => [`## ${heading}`, ...under.map(termBlock)]),
+    ...[...headings].flatMap(([heading, under]) => [
+      `## ${heading}`,
+      ...under.flatMap((term) => [term.preface, termBlock(term)]),
+    ]),
     context.notes,
   ];
   return { path: context.path, content: `${blocks.filter(Boolean).join("\n\n")}\n` };

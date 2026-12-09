@@ -31,6 +31,7 @@ CREATE TABLE "chef_glossary_terms" (
 	"definition" text NOT NULL,
 	"avoid" text,
 	"heading" text NOT NULL,
+	"preface" text DEFAULT '' NOT NULL,
 	"position" integer NOT NULL
 );
 --> statement-breakpoint

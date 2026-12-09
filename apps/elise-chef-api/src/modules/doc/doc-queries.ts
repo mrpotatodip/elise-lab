@@ -104,6 +104,7 @@ export const listTermsEffect = (db: ChefDb, codebaseId: string): Effect.Effect<S
           definition: chefGlossaryTerms.definition,
           avoid: chefGlossaryTerms.avoid,
           heading: chefGlossaryTerms.heading,
+          preface: chefGlossaryTerms.preface,
         })
         .from(chefGlossaryTerms)
         .innerJoin(chefContexts, eq(chefContexts.id, chefGlossaryTerms.contextId))
