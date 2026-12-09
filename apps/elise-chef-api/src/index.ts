@@ -1,40 +1,10 @@
-import { createDb } from "@repo/db-elise/client";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { createChefApp } from "#/app";
-import type { SessionLines } from "#/deps";
-import type { ChefSessionObject } from "#/line/chef-session-object";
+import { chefApp, type ChefEnv, lineOf } from "#/chef-env";
 
+export { ChefHelperObject } from "#/line/chef-helper-object";
 export { ChefSessionObject } from "#/line/chef-session-object";
 
-type ChefEnv = {
-  DATABASE_URL: string;
-  CHEF_OWNER_PARTY_ID: string;
-  CHEF_WEB_URL: string;
-  CHEF_SESSION: DurableObjectNamespace<ChefSessionObject>;
-};
-
-const ASK_ROUND_WAIT_MS = 45_000;
 const LINE_PATH = /^\/sessions\/([0-9a-f-]{36})\/line$/;
-
-const lineOf = (env: ChefEnv, sessionId: string) => env.CHEF_SESSION.get(env.CHEF_SESSION.idFromName(sessionId));
-
-const chefApp = (env: ChefEnv) => {
-  const lines: SessionLines = {
-    next: async (sessionId, timeoutMs) => {
-      await lineOf(env, sessionId).next(timeoutMs);
-    },
-    changed: async (sessionId) => {
-      await lineOf(env, sessionId).changed();
-    },
-  };
-  return createChefApp({
-    db: createDb(env.DATABASE_URL),
-    ownerPartyId: env.CHEF_OWNER_PARTY_ID,
-    webUrl: env.CHEF_WEB_URL,
-    lines,
-    waitMs: ASK_ROUND_WAIT_MS,
-  });
-};
 
 // -----
 // What only the Chef page may reach: it has no public
@@ -48,9 +18,12 @@ export class ChefPageEntrypoint extends WorkerEntrypoint<ChefEnv> {
   }
 }
 
+// Public: both routes sign in with a Chef token (src/app.ts).
 export default {
   fetch(request: Request, env: ChefEnv) {
-    if (new URL(request.url).pathname !== "/mcp") return new Response("Not found", { status: 404 });
-    return chefApp(env).mcp(request);
+    const { pathname } = new URL(request.url);
+    if (pathname === "/mcp") return chefApp(env).mcp(request);
+    if (pathname === "/helper/line") return chefApp(env).helperLine(request);
+    return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<ChefEnv>;

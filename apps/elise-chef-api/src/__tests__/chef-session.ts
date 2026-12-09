@@ -2,7 +2,9 @@ import { parties, partyMasterTypes } from "@repo/db-elise/schema";
 import { createTestDb } from "@repo/db-elise/test-db";
 import { eq } from "drizzle-orm";
 import { createChefApp } from "#/app";
+import type { HelperLines } from "#/deps";
 import { createChangeSignal } from "#/line/change-signal";
+import type { HelperJob } from "#/modules/helper/helper-messages";
 
 const memoryLines = () => {
   const signals = new Map<string, ReturnType<typeof createChangeSignal>>();
@@ -17,24 +19,55 @@ const memoryLines = () => {
   };
 };
 
+const memoryHelpers = () => {
+  const online = new Set<string>();
+  const jobs: HelperJob[] = [];
+  const lines: HelperLines = {
+    accept: async (_request, { helperId }) => {
+      online.add(helperId);
+      return new Response(null);
+    },
+    connected: async (helperId) => online.has(helperId),
+    send: async (helperId, job) => {
+      if (online.has(helperId)) jobs.push(job);
+      return online.has(helperId);
+    },
+    drop: async (helperId) => {
+      online.delete(helperId);
+    },
+  };
+  return { online, jobs, lines };
+};
+
+export const HELPER_ID = "0198f0a2-0000-4000-8000-000000000001";
+export const CHECKOUT = { remote: "git@github.com:owner/thing.git", path: "/work/thing" };
+
 export async function openChef({ waitMs = 20_000 } = {}) {
   const { db, close } = await createTestDb(MIGRATIONS_DIR);
   const [type] = await db.select().from(partyMasterTypes).where(eq(partyMasterTypes.key, "person"));
   const [owner] = await db.insert(parties).values({ masterTypeId: type.id }).returning();
+  const helpers = memoryHelpers();
+  let agentToken: string | undefined;
   const app = createChefApp({
     // SAFETY: Chef's queries use select, insert, update and batch, which this PGlite db supports like Neon's HTTP driver.
     db: db as never,
     ownerPartyId: owner.id,
     webUrl: "http://chef.test",
     lines: memoryLines(),
+    helpers: helpers.lines,
     waitMs,
   });
 
   const tool = async (name: string, args: object) => {
+    agentToken ??= (await makeToken("agent")).token;
     const response = await app.mcp(
       new Request("http://chef.test/mcp", {
         method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${agentToken}`,
+        },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
       }),
     );
@@ -46,7 +79,9 @@ export async function openChef({ waitMs = 20_000 } = {}) {
 
   const readSession = async (sessionId: string) => {
     const response = await app.page(new Request(`http://chef.test/sessions/${sessionId}`));
-    const body = (await response.json()) as { data: { rounds: { number: number; answers: unknown }[] } };
+    const body = (await response.json()) as {
+      data: { rounds: { number: number; answers: unknown }[]; agentError: string | null };
+    };
     return body.data;
   };
 
@@ -72,5 +107,73 @@ export async function openChef({ waitMs = 20_000 } = {}) {
     await expect.poll(async () => (await readSession(sessionId)).rounds.length).toBe(number);
   };
 
-  return { tool, readSession, submit, startSession, waitForRound, close };
+  const mcpStatus = async (headers: Record<string, string>) => {
+    const response = await app.mcp(
+      new Request("http://chef.test/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+      }),
+    );
+    return response.status;
+  };
+
+  const postPage = (path: string, body: object = {}) =>
+    app.page(
+      new Request(`http://chef.test${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  const makeToken = async (name: string) => {
+    const response = await postPage("/tokens", { name });
+    return ((await response.json()) as { data: { id: string; token: string } }).data;
+  };
+
+  const revokeToken = (id: string) => postPage(`/tokens/${id}/revoke`);
+
+  const openHelperLine = (token?: string) =>
+    app.helperLine(
+      new Request(`http://chef.test/helper/line?helper=${HELPER_ID}&name=mac`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      }),
+    );
+
+  // A helper that signed in and reported one checkout.
+  const connectHelper = async () => {
+    const made = await makeToken("mac");
+    await openHelperLine(made.token);
+    const line = { helperId: HELPER_ID, ownerPartyId: owner.id };
+    await app.helperMessage(line, JSON.stringify({ type: "checkouts", checkouts: [CHECKOUT] }));
+    const failJob = (sessionId: string, message: string) =>
+      app.helperMessage(line, JSON.stringify({ type: "job_failed", sessionId, message }));
+    return { tokenId: made.id, failJob };
+  };
+
+  const startFromPage = (body: object) => postPage("/sessions", body);
+
+  const listHelpers = async () => {
+    const response = await app.page(new Request("http://chef.test/helpers"));
+    return ((await response.json()) as { data: unknown[] }).data;
+  };
+
+  return {
+    tool,
+    readSession,
+    submit,
+    startSession,
+    waitForRound,
+    mcpStatus,
+    makeToken,
+    revokeToken,
+    openHelperLine,
+    connectHelper,
+    startFromPage,
+    listHelpers,
+    jobs: helpers.jobs,
+    online: helpers.online,
+    close,
+  };
 }

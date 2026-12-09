@@ -40,6 +40,7 @@ pub enum Parsed {
     Completions(String),
     Version,
     Usage(String),
+    Chef(crate::chef::Request),
 }
 
 pub const MAX_PARALLEL: usize = 3;
@@ -118,6 +119,11 @@ fn help_for(wanted: &str) -> Parsed {
 }
 
 pub fn parse(args: &[String]) -> Parsed {
+    if let [first, rest @ ..] = args {
+        if first == "chef" {
+            return crate::chef::parse(rest).map_or_else(Parsed::Usage, Parsed::Chef);
+        }
+    }
     if let Some(parsed) = crate::usage_args::route(args) {
         return parsed;
     }

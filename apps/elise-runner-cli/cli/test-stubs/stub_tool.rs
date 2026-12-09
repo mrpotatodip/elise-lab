@@ -189,7 +189,26 @@ const HELP_OPTIONS: [&str; 9] = [
     "--tools",
 ];
 
+fn chef_claude(record: &Path, args: &[String]) {
+    let mut stdin = String::new();
+    std::io::stdin().read_to_string(&mut stdin).unwrap();
+    let run = serde_json::json!({
+        "cwd": std::env::current_dir().unwrap(),
+        "args": args,
+        "stdin": stdin,
+        "token": std::env::var("ELISE_CHEF_TOKEN").ok(),
+    });
+    append(&record.join("chef-claude.jsonl"), &run.to_string());
+    if stdin.ends_with("FAIL") {
+        eprintln!("the stub was told to fail");
+        std::process::exit(1);
+    }
+}
+
 fn claude(record: &Path, args: &[String]) {
+    if args.iter().any(|arg| arg == "mcp__chef") {
+        return chef_claude(record, args);
+    }
     if args.len() >= 2 && args[0] == "auth" && args[1] == "status" {
         if record.join("claude-signed-out").exists() {
             eprintln!("Not logged in");

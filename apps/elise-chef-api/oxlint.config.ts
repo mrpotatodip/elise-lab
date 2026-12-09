@@ -23,6 +23,10 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: ["src/run.ts"],
+      rules: { "anti-slop-effect/no-effect-run-outside-runner": "off" },
+    },
+    {
       files: ["src/modules/**"],
       rules: {
         "anti-slop-effect/no-async-in-effect-layers": "error",

@@ -1,0 +1,92 @@
+import jobFixture from "../../../../packages/contracts/fixtures/chef-helper/job.json";
+import { CHECKOUT, HELPER_ID, openChef } from "./chef-session";
+
+const QUESTIONS = [{ id: "Q1", title: "Where does it live?", recommendation: "In the api." }];
+const ACCEPT = { answers: [{ id: "Q1", kind: "accept" }], comment: "go on" };
+const NEW_SESSION = { helperId: HELPER_ID, path: CHECKOUT.path, topic: "Add a thing" };
+
+const startedByHelper = async (chef: Awaited<ReturnType<typeof openChef>>) => {
+  const helper = await chef.connectHelper();
+  const response = await chef.startFromPage(NEW_SESSION);
+  const { data } = (await response.json()) as { data: { sessionId: string } };
+  return { ...helper, sessionId: data.sessionId };
+};
+
+describe("a Session started from the page", () => {
+  it("sends the helper a job with the instructions, and one more for each submitted Round", async () => {
+    const chef = await openChef();
+    const { sessionId } = await startedByHelper(chef);
+
+    expect(chef.jobs).toHaveLength(1);
+    expect(Object.keys(chef.jobs[0]).toSorted()).toEqual(Object.keys(jobFixture).toSorted());
+    expect(chef.jobs[0]).toMatchObject({ type: "job", sessionId, resume: false, path: CHECKOUT.path });
+    expect(chef.jobs[0].instructions).toContain("ask_round");
+    expect(chef.jobs[0].message).toContain("Topic: Add a thing");
+
+    expect(await chef.tool("ask_round", { sessionId, questions: QUESTIONS })).toEqual({
+      isError: false,
+      value: { status: "asked", round: 1 },
+    });
+    expect((await chef.submit(sessionId, 1, ACCEPT)).status).toBe(200);
+
+    expect(chef.jobs).toHaveLength(2);
+    expect(chef.jobs[1]).toMatchObject({ sessionId, resume: true, path: CHECKOUT.path });
+    expect(chef.jobs[1].message).toContain(JSON.stringify(ACCEPT));
+    await chef.close();
+  });
+
+  it.each([
+    ["no agent is connected", {}, true, 409],
+    ["the helper did not report the folder", { path: "/etc" }, false, 400],
+    ["the helper is unknown", { helperId: "0198f0a2-0000-4000-8000-000000000002" }, false, 404],
+  ])("is refused when %s", async (_why, change, offline, status) => {
+    const chef = await openChef();
+    await chef.connectHelper();
+    if (offline) chef.online.clear();
+
+    const response = await chef.startFromPage({ ...NEW_SESSION, ...change });
+
+    expect(response.status).toBe(status);
+    expect(chef.jobs).toEqual([]);
+    await chef.close();
+  });
+
+  it("keeps the Round open when it is submitted with no agent connected", async () => {
+    const chef = await openChef();
+    const { sessionId } = await startedByHelper(chef);
+    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    chef.online.clear();
+
+    expect((await chef.submit(sessionId, 1, ACCEPT)).status).toBe(409);
+    expect((await chef.readSession(sessionId)).rounds[0].answers).toBeNull();
+    expect(chef.jobs).toHaveLength(1);
+    await chef.close();
+  });
+
+  it("shows why the helper could not run a job", async () => {
+    const chef = await openChef();
+    const { sessionId, failJob } = await startedByHelper(chef);
+
+    await failJob(sessionId, "claude is not installed");
+
+    expect((await chef.readSession(sessionId)).agentError).toBe("claude is not installed");
+    await chef.close();
+  });
+});
+
+describe("a helper's line", () => {
+  it("is refused without a live Chef token, and is dropped when its token is revoked", async () => {
+    const chef = await openChef();
+    expect((await chef.openHelperLine()).status).toBe(401);
+    expect((await chef.openHelperLine("chef_00")).status).toBe(401);
+    expect(await chef.listHelpers()).toEqual([]);
+
+    const { tokenId } = await chef.connectHelper();
+    expect(await chef.listHelpers()).toEqual([{ id: HELPER_ID, name: "mac", connected: true, checkouts: [CHECKOUT] }]);
+
+    await chef.revokeToken(tokenId);
+
+    expect(await chef.listHelpers()).toMatchObject([{ connected: false }]);
+    await chef.close();
+  });
+});

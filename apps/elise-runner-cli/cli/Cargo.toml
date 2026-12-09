@@ -19,10 +19,13 @@ doc = false
 elise-runner-core = { path = "../core" }
 dirs = "7"
 serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1.54.1", features = ["rt", "time", "signal", "macros"] }
 
 [lints]
 workspace = true
 
 [dev-dependencies]
+# The fake Chef server in tests/chef.rs.
+tungstenite = "0.30"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

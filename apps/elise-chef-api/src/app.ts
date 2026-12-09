@@ -1,11 +1,18 @@
-import type { ChefDeps } from "#/deps";
+import { Schema } from "effect";
+import type { ChefDeps, HelperLine } from "#/deps";
 import { mcpWebHandler } from "#/mcp/mcp-app";
+import { helperMessageSvc, openHelperLineSvc } from "#/modules/helper/helper-services";
+import { signInSvc } from "#/modules/token/token-services";
 import { pageWebHandler } from "#/page/page-api";
+import { runChef } from "#/run";
 
 type WebHandler = {
   handler: (request: Request) => Promise<Response>;
   dispose: () => Promise<void>;
 };
+
+const HELPER_NAME_MAX = 100;
+const isUuid = Schema.is(Schema.UUID);
 
 const answerOnce = async (web: WebHandler, request: Request) => {
   try {
@@ -17,7 +24,36 @@ const answerOnce = async (web: WebHandler, request: Request) => {
   }
 };
 
+const refused = (status: number, code: string, message: string) =>
+  Response.json({ data: null, error: { code, message } }, { status });
+
+const signedIn = (deps: ChefDeps, request: Request) =>
+  runChef(signInSvc(deps.db, request.headers.get("authorization")));
+
+const unauthorized = () => refused(401, "UNAUTHORIZED", "A Chef token is needed. Make one in the Chef page.");
+
+// -----
+// `mcp` and `helperLine` are public, so each signs in with a Chef
+// token and acts as that token's owner. `page` has no sign-in of its
+// own and must stay behind the page's service binding.
+// -----
 export const createChefApp = (deps: ChefDeps) => ({
-  mcp: (request: Request) => answerOnce(mcpWebHandler(deps), request),
+  mcp: async (request: Request) => {
+    const token = await signedIn(deps, request);
+    if (!token) return unauthorized();
+    return answerOnce(mcpWebHandler({ ...deps, ownerPartyId: token.ownerPartyId }), request);
+  },
   page: (request: Request) => answerOnce(pageWebHandler(deps), request),
+  helperLine: async (request: Request) => {
+    const token = await signedIn(deps, request);
+    if (!token) return unauthorized();
+    const query = new URL(request.url).searchParams;
+    const helperId = query.get("helper") ?? "";
+    if (!isUuid(helperId)) return refused(400, "INVALID", "The helper id is not a UUID");
+    const name = (query.get("name") ?? "").slice(0, HELPER_NAME_MAX) || "Mac";
+    const line = { helperId, ownerPartyId: token.ownerPartyId };
+    const opened = await runChef(openHelperLineSvc(deps, { ...line, tokenId: token.tokenId, name }));
+    return opened ? deps.helpers.accept(request, line) : unauthorized();
+  },
+  helperMessage: (line: HelperLine, text: string) => runChef(helperMessageSvc(deps, line, text)),
 });

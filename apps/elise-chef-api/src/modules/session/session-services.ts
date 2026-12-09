@@ -1,7 +1,17 @@
-import type { ChefAnswer, ChefCodebase, ChefQuestion, ChefSession, SubmitChefRoundBody } from "@repo/contracts/chef";
+import type {
+  ChefAnswer,
+  ChefCodebase,
+  ChefQuestion,
+  ChefSession,
+  StartChefSessionBody,
+  SubmitChefRoundBody,
+} from "@repo/contracts/chef";
 import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
+import { findHelperEffect } from "#/modules/helper/helper-queries";
+import { sendJobSvc } from "#/modules/helper/helper-services";
+import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
 import {
   findSessionEffect,
   insertRoundEffect,
@@ -17,6 +27,8 @@ export type AskRoundRequest = {
 };
 
 export type AskRoundOutcome =
+  // A helper's agent does not wait: the submit starts it again with the Answers.
+  | { status: "asked"; round: number }
   | { status: "waiting"; round: number }
   | { status: "answered"; round: number; answers: readonly ChefAnswer[]; comment: string };
 
@@ -24,10 +36,39 @@ export const startSessionSvc = (
   deps: ChefDeps,
   codebase: ChefCodebase,
   topic: string,
-): Effect.Effect<{ sessionId: string; url: string }, DbError> =>
-  insertSessionEffect(deps.db, deps.ownerPartyId, codebase, topic).pipe(
-    Effect.map((sessionId) => ({ sessionId, url: `${deps.webUrl}/sessions/${sessionId}` })),
-  );
+): Effect.Effect<{ sessionId: string; url: string; instructions: string }, DbError> =>
+  Effect.gen(function* () {
+    const sessionId = yield* insertSessionEffect(deps.db, deps.ownerPartyId, codebase, topic);
+    const instructions = yield* readInstructionsEffect(deps.db, deps.ownerPartyId, "grill");
+    return { sessionId, url: `${deps.webUrl}/sessions/${sessionId}`, instructions };
+  });
+
+const requireAgentSvc = (deps: ChefDeps, helperId: string) =>
+  Effect.gen(function* () {
+    const connected = yield* Effect.promise(() => deps.helpers.connected(helperId));
+    if (!connected) {
+      return yield* new Conflict({ message: "No agent is connected. Start `elise chef run` on your Mac, then try again." });
+    }
+  });
+
+export const startHelperSessionSvc = (
+  deps: ChefDeps,
+  { helperId, path, topic }: StartChefSessionBody,
+): Effect.Effect<{ sessionId: string }, NotFound | Conflict | Invalid | DbError> =>
+  Effect.gen(function* () {
+    const helper = yield* findHelperEffect(deps.db, deps.ownerPartyId, helperId);
+    if (!helper) return yield* new NotFound({ message: "No such agent" });
+    const codebase = helper.checkouts.find((checkout) => checkout.path === path);
+    if (!codebase) return yield* new Invalid({ message: "The agent did not report that folder as a Codebase" });
+    yield* requireAgentSvc(deps, helperId);
+    const sessionId = yield* insertSessionEffect(deps.db, deps.ownerPartyId, codebase, topic, helperId);
+    const message = [
+      `Chef Session ${sessionId}. Topic: ${topic}`,
+      "The Session is already started, so don't call start_session. Ask the first Round with ask_round.",
+    ].join("\n");
+    yield* sendJobSvc(deps, { helperId, sessionId, resume: false, path, message });
+    return { sessionId };
+  });
 
 export const readSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect<ChefSession, NotFound | DbError> =>
   Effect.gen(function* () {
@@ -67,6 +108,7 @@ const awaitAnswersSvc = (
   deps: ChefDeps,
   sessionId: string,
   number: number,
+  byHelper: boolean,
 ): Effect.Effect<AskRoundOutcome, NotFound | DbError> =>
   Effect.gen(function* () {
     const deadline = Date.now() + deps.waitMs;
@@ -77,6 +119,7 @@ const awaitAnswersSvc = (
       if (round.answers) {
         return { status: "answered" as const, round: number, answers: round.answers, comment: round.comment };
       }
+      if (byHelper) return { status: "asked" as const, round: number };
       if (left <= 0) return { status: "waiting" as const, round: number };
       yield* Effect.promise(() => changed);
     }
@@ -87,12 +130,12 @@ export const askRoundSvc = (
   { sessionId, questions, round }: AskRoundRequest,
 ): Effect.Effect<AskRoundOutcome, NotFound | Conflict | Invalid | DbError> =>
   Effect.gen(function* () {
-    yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
+    const session = yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
     if ((questions === undefined) === (round === undefined)) {
       return yield* new Invalid({ message: "Send questions to ask a new Round, or round to keep waiting for one" });
     }
     const number = questions ? yield* askNewRoundSvc(deps, sessionId, questions) : round!;
-    return yield* awaitAnswersSvc(deps, sessionId, number);
+    return yield* awaitAnswersSvc(deps, sessionId, number, session.helperId !== null);
   });
 
 export const submitRoundSvc = (
@@ -102,13 +145,22 @@ export const submitRoundSvc = (
   body: SubmitChefRoundBody,
 ): Effect.Effect<{ round: number }, NotFound | Conflict | Invalid | DbError> =>
   Effect.gen(function* () {
-    yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
+    const { helperId, codebase } = yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
     const round = yield* findRoundSvc(deps, sessionId, number);
     const answered = new Set(body.answers.map((answer) => answer.id));
     const eachOnce =
       body.answers.length === round.questions.length && round.questions.every((question) => answered.has(question.id));
     if (!eachOnce) return yield* new Invalid({ message: "Every Question of the Round needs exactly one Answer" });
+    // Answers the agent could not be given are not saved: the page keeps the draft.
+    if (helperId) yield* requireAgentSvc(deps, helperId);
     yield* saveAnswersEffect(deps.db, round, body);
+    if (helperId) {
+      const message = [
+        `The user submitted Round ${number} of Chef Session ${sessionId}:`,
+        JSON.stringify({ answers: body.answers, comment: body.comment }),
+      ].join("\n");
+      yield* sendJobSvc(deps, { helperId, sessionId, resume: true, path: codebase.path, message });
+    }
     yield* tellSessionSvc(deps, sessionId);
     return { round: number };
   });

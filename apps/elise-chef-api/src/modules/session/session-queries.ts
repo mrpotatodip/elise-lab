@@ -12,6 +12,7 @@ export const insertSessionEffect = (
   ownerPartyId: string,
   codebase: ChefCodebase,
   topic: string,
+  helperId?: string,
 ): Effect.Effect<string, DbError> =>
   Effect.gen(function* () {
     const [saved] = yield* Effect.tryPromise({
@@ -30,18 +31,26 @@ export const insertSessionEffect = (
       try: () =>
         db
           .insert(chefSessions)
-          .values({ ownerPartyId, codebaseId: saved.id, topic })
+          .values({ ownerPartyId, codebaseId: saved.id, topic, helperId })
           .returning({ id: chefSessions.id }),
       catch: toDbError,
     });
     return session.id;
   });
 
+export type StoredSession = {
+  id: string;
+  topic: string;
+  codebase: ChefCodebase;
+  helperId: string | null;
+  agentError: string | null;
+};
+
 export const findSessionEffect = (
   db: ChefDb,
   ownerPartyId: string,
   sessionId: string,
-): Effect.Effect<{ id: string; topic: string; codebase: ChefCodebase }, NotFound | DbError> =>
+): Effect.Effect<StoredSession, NotFound | DbError> =>
   Effect.gen(function* () {
     const [row] = yield* Effect.tryPromise({
       try: () =>
@@ -49,6 +58,8 @@ export const findSessionEffect = (
           .select({
             id: chefSessions.id,
             topic: chefSessions.topic,
+            helperId: chefSessions.helperId,
+            agentError: chefSessions.agentError,
             remote: chefCodebases.remote,
             path: chefCodebases.path,
           })
@@ -58,7 +69,23 @@ export const findSessionEffect = (
       catch: toDbError,
     });
     if (!row) return yield* new NotFound({ message: "No such Session" });
-    return { id: row.id, topic: row.topic, codebase: { remote: row.remote, path: row.path } };
+    const { remote, path, ...session } = row;
+    return { ...session, codebase: { remote, path } };
+  });
+
+// Matched on the helper too, so one Mac cannot write to a Session another one runs.
+export const setAgentErrorEffect = (
+  db: ChefDb,
+  { sessionId, helperId }: { sessionId: string; helperId: string },
+  agentError: string | null,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(chefSessions)
+        .set({ agentError })
+        .where(and(eq(chefSessions.id, sessionId), eq(chefSessions.helperId, helperId))),
+    catch: toDbError,
   });
 
 export type StoredRound = ChefRound & { id: string; questionIds: Map<string, string> };

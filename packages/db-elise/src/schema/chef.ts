@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { parties } from "./party";
 
 // -----
@@ -23,6 +23,63 @@ export const chefCodebases = pgTable(
   }),
 );
 
+// -----
+// What /mcp and a helper's line sign in with. Only the SHA-256
+// hash is kept: the token is shown once, when it is made.
+// -----
+export const chefTokens = pgTable(
+  "chef_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerPartyId: uuid("owner_party_id")
+      .notNull()
+      .references(() => parties.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => ({
+    uqHash: uniqueIndex("uq_chef_tokens_hash").on(t.tokenHash),
+  }),
+);
+
+// -----
+// One Mac that runs `elise chef run`. It chooses its own id, and
+// reports the git checkouts a Session can be started in.
+// -----
+export const chefHelpers = pgTable("chef_helpers", {
+  id: uuid("id").primaryKey(),
+  ownerPartyId: uuid("owner_party_id")
+    .notNull()
+    .references(() => parties.id, { onDelete: "cascade" }),
+  tokenId: uuid("token_id")
+    .notNull()
+    .references(() => chefTokens.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  checkouts: jsonb("checkouts").$type<{ remote: string; path: string }[]>().notNull().default([]),
+  seenAt: timestamp("seen_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// -----
+// The owner's own wording of the instructions sent with a job.
+// With no row, the api's built-in text is used.
+// -----
+export const chefInstructions = pgTable(
+  "chef_instructions",
+  {
+    ownerPartyId: uuid("owner_party_id")
+      .notNull()
+      .references(() => parties.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["grill", "spec", "tickets"] }).notNull(),
+    body: text("body").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.ownerPartyId, t.kind] }),
+    chkKind: check("chef_instructions_kind", sql`${t.kind} in ('grill', 'spec', 'tickets')`),
+  }),
+);
+
 export const chefSessions = pgTable(
   "chef_sessions",
   {
@@ -34,6 +91,9 @@ export const chefSessions = pgTable(
       .notNull()
       .references(() => chefCodebases.id, { onDelete: "cascade" }),
     topic: text("topic").notNull(),
+    // Set when the page started the Session: this helper runs the agent.
+    helperId: uuid("helper_id").references(() => chefHelpers.id, { onDelete: "set null" }),
+    agentError: text("agent_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

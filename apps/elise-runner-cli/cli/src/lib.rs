@@ -2,6 +2,7 @@ pub mod access;
 pub mod archives;
 pub mod args;
 pub mod browser;
+pub mod chef;
 pub mod commands;
 pub mod comments;
 pub mod comments_args;
@@ -47,6 +48,7 @@ pub enum Exit {
 pub fn main(args: &[String]) -> Exit {
     let command = match args::parse(args) {
         Parsed::Command(command) => command,
+        Parsed::Chef(request) => return chef::main(request),
         Parsed::Help => {
             print!("{}", help::overview());
             return Exit::Ok;

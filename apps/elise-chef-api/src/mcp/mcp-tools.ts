@@ -18,12 +18,13 @@ const QuestionListSchema = Schema.Array(ChefQuestionSchema).pipe(
 );
 
 const StartSession = Tool.make("start_session", {
-  description: "Start a Chef Session for one topic in one Codebase. Give the user the returned url.",
+  description:
+    "Start a Chef Session for one topic in one Codebase. Give the user the returned url and follow the returned instructions.",
   parameters: {
     ...ChefCodebaseSchema.fields,
     topic: Schema.NonEmptyTrimmedString.pipe(Schema.maxLength(CHEF_SESSION_TOPIC_MAX)),
   },
-  success: Schema.Struct({ sessionId: Schema.String, url: Schema.String }),
+  success: Schema.Struct({ sessionId: Schema.String, url: Schema.String, instructions: Schema.String }),
   failure: ToolFailureSchema,
 });
 
@@ -31,6 +32,7 @@ const AskRound = Tool.make("ask_round", {
   description: [
     "Ask the user one Round of Questions in the Chef page and wait for the Answers.",
     "Send `questions` to ask a new Round.",
+    'If the result has status "asked", end your turn: the Answers arrive in your next message.',
     'If the result has status "waiting", the user has not submitted yet: call again at once',
     'with only `sessionId` and `round`, and keep calling until the status is "answered".',
     'An Answer of kind "accept" takes your recommendation, "own" carries the user\'s text,',
@@ -42,6 +44,7 @@ const AskRound = Tool.make("ask_round", {
     round: Schema.optional(Schema.Int),
   },
   success: Schema.Union(
+    Schema.Struct({ status: Schema.Literal("asked"), round: Schema.Int }),
     Schema.Struct({ status: Schema.Literal("waiting"), round: Schema.Int }),
     Schema.Struct({
       status: Schema.Literal("answered"),
