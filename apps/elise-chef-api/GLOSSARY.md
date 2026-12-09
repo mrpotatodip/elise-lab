@@ -51,7 +51,7 @@ An Answer that says "ask me later": it leaves the Decision open and the Question
 _Avoid_: skipped, pending
 
 **Decision**:
-A choice an Answer settles. A Question can have an Answer and still leave its Decision open.
+A choice an Answer settles. A Question can have an Answer and still leave its Decision open. A settled Decision can be reopened: it goes back on the Frontier, and the Decisions under it are marked "to check".
 _Avoid_: resolution, outcome
 
 **ADR**:
@@ -79,11 +79,11 @@ A step the user starts from a button in Chef, such as Make spec or Make tickets,
 _Avoid_: command, job, task
 
 **Spec**:
-What a Session's Shared understanding becomes: the plan for the work, kept in Chef. A Session has at most one Spec, with a new revision each time it is made again.
+What a Session's Shared understanding becomes: the plan for the work, kept in Chef. A Session has at most one Spec, with numbered revisions: settling a reopened Decision and pressing Make spec again writes the next one.
 _Avoid_: PRD, parent issue
 
 **Ticket**:
-One piece of a Spec's work, in build order, that a coding agent builds. Its status is open, in progress, in review or done.
+One piece of a Spec's work that a coding agent builds. It names the Tickets it waits for, its acceptance criteria as separate items, and the Decisions it carries out. Its status is open, in progress, in review or done; it is ready when it is open and every Ticket it waits for is done, and "affected" when one of its Decisions changed after it was started.
 _Avoid_: issue, sub-issue, task
 
 **Shared understanding**:
