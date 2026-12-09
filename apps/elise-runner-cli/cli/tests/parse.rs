@@ -601,19 +601,19 @@ fn a_command_that_needs_a_subcommand_lists_them() {
         (vec!["archives"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
         (vec!["archives", "nope"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
         (vec!["archives", "--json"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
-        (vec!["branches"], "`branches` needs a subcommand: `elise branches add`"),
-        (vec!["branches", "nope"], "`branches` needs a subcommand: `elise branches add`"),
+        (vec!["branches"], "`branches` needs a subcommand: `elise branches add <repo> <name>`"),
+        (vec!["branches", "nope"], "`branches` needs a subcommand: `elise branches add <repo> <name>`"),
         (vec!["projects"], "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename` or `elise projects delete`"),
         (vec!["work"], "`work` needs a subcommand: `elise work list` or `elise work remove`"),
         (vec!["work", "nope"], "`work` needs a subcommand: `elise work list` or `elise work remove`"),
         (vec!["key"], "`key` needs a subcommand: `elise key status`, `elise key set` or `elise key remove`"),
         (vec!["key", "nope"], "`key` needs a subcommand: `elise key status`, `elise key set` or `elise key remove`"),
-        (vec!["usage", "budget"], "`usage budget` needs a subcommand: `elise usage budget set`"),
-        (vec!["usage", "budget", "--json"], "`usage budget` needs a subcommand: `elise usage budget set`"),
-        (vec!["usage", "budget", "nope"], "`usage budget` needs a subcommand: `elise usage budget set`"),
+        (vec!["usage", "budget"], "`usage budget` needs a subcommand: `elise usage budget set <usd|default>`"),
+        (vec!["usage", "budget", "--json"], "`usage budget` needs a subcommand: `elise usage budget set <usd|default>`"),
+        (vec!["usage", "budget", "nope"], "`usage budget` needs a subcommand: `elise usage budget set <usd|default>`"),
         (vec!["repos", "nope"], "`repos` needs a subcommand: `elise repos add`, `elise repos remove`, `elise repos restore` or `elise repos move`"),
         (vec!["signals", "nope"], "`signals` needs a subcommand: `elise signals dismiss` or `elise signals settings`"),
-        (vec!["usage", "nope"], "`usage` needs a subcommand: `elise usage budget set`"),
+        (vec!["usage", "nope"], "`usage` needs a subcommand: `elise usage budget set <usd|default>`"),
     ];
     for (args, expected) in cases {
         assert_eq!(usage(&args), expected, "{args:?}");
@@ -866,7 +866,7 @@ fn a_group_word_after_the_command_names_the_subcommands_for_repos_as_for_branche
         usage(&["repos", "nope"]),
         "`repos` needs a subcommand: `elise repos add`, `elise repos remove`, `elise repos restore` or `elise repos move`"
     );
-    assert_eq!(usage(&["branches", "nope"]), "`branches` needs a subcommand: `elise branches add`");
+    assert_eq!(usage(&["branches", "nope"]), "`branches` needs a subcommand: `elise branches add <repo> <name>`");
     assert_eq!(usage(&["scans", "nope"]), "too many arguments for `scans`");
 }
 

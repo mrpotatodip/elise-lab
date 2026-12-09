@@ -1466,12 +1466,12 @@ pub fn longest_command() -> usize {
 pub fn needs_subcommand(group: &str) -> Option<String> {
     let prefix = format!("{group}-");
     let typed = group.replace('-', " ");
-    let subcommands: Vec<String> =
-        COMMANDS.iter().filter_map(|spec| spec.name.strip_prefix(&prefix)).map(|rest| rest.replace('-', " ")).collect();
+    let specs: Vec<&Spec> = COMMANDS.iter().filter(|spec| spec.name.starts_with(&prefix)).collect();
+    let subcommands: Vec<String> = specs.iter().map(|spec| spec.name[prefix.len()..].replace('-', " ")).collect();
     let (last, earlier) = subcommands.split_last()?;
     let full = |name: &String| format!("`elise {typed} {name}`");
     let list = match earlier {
-        [] => full(last),
+        [] => format!("`{}`", specs[0].usage.split(" [").next().unwrap_or(specs[0].usage)),
         _ => format!("{} or {}", earlier.iter().map(full).collect::<Vec<_>>().join(", "), full(last)),
     };
     Some(format!("`{typed}` needs a subcommand: {list}"))
