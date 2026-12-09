@@ -18,6 +18,7 @@
     "check:apps": "node scripts/check-changed.mjs --all",
     "worktrees:prune": "node scripts/worktrees-prune.mjs",
     "worktree:env": "node scripts/worktree-env.mjs",
+    "worktree:new": "node scripts/worktree-new.mjs",
     "format": "oxfmt --write \"**/*.{ts,tsx,js,mjs,css}\"",
     "format:check": "node scripts/format-check.mjs"
   },
