@@ -99,6 +99,10 @@ pub fn main(args: &[String]) -> Exit {
             };
         }
         Parsed::Version => {
+            if debug_only_parse_only() {
+                println!("{}", serde_json::json!({ "parsed": "Version" }));
+                return Exit::Ok;
+            }
             let build = option_env!("ELISE_BUILD").map(|build| format!(" ({build})")).unwrap_or_default();
             println!("elise {}{build}", env!("CARGO_PKG_VERSION"));
             return Exit::Ok;

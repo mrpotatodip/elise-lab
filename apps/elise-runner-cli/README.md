@@ -66,7 +66,9 @@ You need a Rust toolchain for `app:dev`, `app:build` and `check`. `pnpm check:ap
 
 ### Comparing two builds
 
-`scripts/cli-compare.mjs <old-elise> <new-elise>` runs every help page, topic, `commands` format and completions script on both binaries and prints one line per invocation whose output or exit code differs, then `same: N differing: M` (exit 1 when any differ). `--inputs FILE` also runs the invocations in FILE (one per line) and prints each side's exit code and first output line, to review bad input by eye. Build both as debug builds (`cargo build -p elise-runner-cli`) so `ELISE_RUNNER_HOME` and `ELISE_ENGINE_URL`, which the script sets, take effect.
+`scripts/cli-compare.mjs <old-elise> <new-elise>` runs every help page, topic, `commands` format and completions script, for the commands and topics of both binaries, and prints one line per invocation whose output or exit code differs, then `same: N differing: M` (exit 1 when any differ). `--inputs FILE` also runs the invocations in FILE and prints each side's exit code and first output line, to review bad input by eye: one per line, split on spaces, or a JSON array of arguments when the line starts with `[` (`["skill","install","--dir",""]`); blank lines and lines starting with `#` are skipped.
+
+Both binaries must be debug builds (`cargo build -p elise-runner-cli`). Before it runs anything the script runs `ELISE_PARSE_ONLY=1 <binary> --version` on each: a debug build prints `{"parsed":"Version"}`, a release build prints `elise X.Y.Z` and the script exits 2, because a release build would use the keychain login and the production API. Every command runs with the `ELISE_*` variables removed, `ELISE_RUNNER_HOME`, `HOME`, `XDG_CONFIG_HOME` and `CLAUDE_CONFIG_DIR` set to a fresh temporary folder (deleted at the end) and `ELISE_ENGINE_URL` set to `http://127.0.0.1:9`.
 
 ### Live check
 

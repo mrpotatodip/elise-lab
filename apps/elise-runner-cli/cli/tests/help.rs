@@ -272,3 +272,12 @@ fn parse_only_keeps_a_usage_error_and_prints_help_as_usual() {
     assert!(bad.stderr.contains("does not take `--nope`"), "{}", bad.stderr);
     assert!(help.stdout.contains("elise status"), "{}", help.stdout);
 }
+
+#[cfg(debug_assertions)]
+#[test]
+fn parse_only_marks_a_debug_build_by_printing_no_version() {
+    let marked = parse_only(&["--version"]);
+
+    assert_eq!(marked.code, 0, "{}", marked.stderr);
+    assert_eq!(marked.stdout.trim_end(), r#"{"parsed":"Version"}"#);
+}
