@@ -1,4 +1,5 @@
-use crate::scan_args::{self, ScanArgs};
+use crate::line::{self, Line};
+use crate::scan_args::ScanArgs;
 use crate::table::{self, Spec, Topic};
 
 #[derive(Debug, PartialEq)]
@@ -44,45 +45,15 @@ pub enum Parsed {
 
 pub const MAX_PARALLEL: usize = 3;
 
-fn take_parallel(rest: &[String]) -> Result<(Vec<String>, usize), String> {
-    let mut kept = Vec::new();
-    let mut parallel = 1;
-    let mut items = rest.iter();
-    while let Some(item) = items.next() {
-        let value = if item == "--parallel" {
-            Some(items.next().map(String::as_str).unwrap_or_default())
-        } else {
-            item.strip_prefix("--parallel=")
-        };
-        let Some(value) = value else {
-            kept.push(item.clone());
-            continue;
-        };
-        parallel = match value.parse::<usize>() {
-            Ok(count) if (1..=MAX_PARALLEL).contains(&count) => count,
-            _ => return Err(format!("`--parallel` takes a number from 1 to {MAX_PARALLEL}")),
-        };
-    }
-    Ok((kept, parallel))
-}
+type Area = (&'static [&'static str], fn(&Spec, &Line) -> Parsed);
 
-fn take_dir(rest: &[String]) -> Result<(Vec<String>, Option<String>), String> {
-    let mut kept = Vec::new();
-    let mut dir = None;
-    let mut items = rest.iter();
-    while let Some(item) = items.next() {
-        let value = if item == "--dir" { items.next().map(String::as_str) } else { item.strip_prefix("--dir=") };
-        if item != "--dir" && !item.starts_with("--dir=") {
-            kept.push(item.clone());
-            continue;
-        }
-        match value {
-            Some(value) if !value.is_empty() && !value.starts_with("--") => dir = Some(value.to_string()),
-            _ => return Err("`--dir` takes a folder path".to_string()),
-        }
-    }
-    Ok((kept, dir))
-}
+const AREAS: [Area; 5] = [
+    (&crate::results_args::COMMANDS, crate::results_args::parse),
+    (&crate::comments_args::COMMANDS, crate::comments_args::parse),
+    (&crate::manage_args::COMMANDS, crate::manage_args::parse),
+    (&crate::triage::COMMANDS, crate::triage::parse),
+    (&crate::usage_args::COMMANDS, crate::usage_args::parse),
+];
 
 fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
@@ -102,7 +73,9 @@ fn distance(a: &str, b: &str) -> usize {
 fn unknown_command(command: &str) -> String {
     let closest = table::COMMANDS.iter().map(|spec| (distance(command, spec.name), spec.name)).min();
     match closest {
-        Some((gap, name)) if gap <= 2 => format!("unknown command `{command}`. Did you mean `elise {name}`?"),
+        Some((gap, name)) if gap <= 2 => {
+            format!("unknown command `{command}`. Did you mean `elise {}`?", name.replace('-', " "))
+        }
         _ => format!("unknown command `{command}`"),
     }
 }
@@ -117,30 +90,47 @@ fn help_for(wanted: &str) -> Parsed {
     }
 }
 
+fn joined_command(args: &[String]) -> Option<Vec<String>> {
+    (2..=table::longest_command()).rev().find_map(|count| {
+        let words = args.get(..count)?;
+        let name = words.join("-");
+        (words.iter().all(|word| !word.starts_with('-')) && table::command(&name).is_some())
+            .then(|| std::iter::once(name).chain(args[count..].iter().cloned()).collect())
+    })
+}
+
+fn missing_subcommand(args: &[String]) -> Option<String> {
+    let words: Vec<&str> = args.iter().take_while(|arg| !arg.starts_with('-')).map(String::as_str).collect();
+    (1..=words.len().min(table::longest_command())).find_map(|count| {
+        let group = words[..count].join("-");
+        if table::command(&group).is_some() {
+            return None;
+        }
+        table::needs_subcommand(&group)
+    })
+}
+
+fn takes_value(spec: &Spec, argument: &str) -> bool {
+    table::flags(spec).any(|flag| flag.value.is_some() && (flag.name == argument || flag.short == Some(argument)))
+}
+
+fn wants_help(args: &[String]) -> bool {
+    let spec = args.iter().find(|arg| !arg.starts_with('-')).and_then(|first| table::command(first));
+    args.iter().enumerate().any(|(index, arg)| {
+        let given_as_a_value = index > 0 && spec.is_some_and(|spec| takes_value(spec, &args[index - 1]));
+        (arg == "--help" || arg == "-h") && !given_as_a_value
+    })
+}
+
 pub fn parse(args: &[String]) -> Parsed {
-    if let Some(parsed) = crate::usage_args::route(args) {
-        return parsed;
-    }
-    if let [first, second, rest @ ..] = args {
-        if first == "scan" && second == "show" {
-            let renamed: Vec<String> = std::iter::once("scan-show".to_string()).chain(rest.iter().cloned()).collect();
-            return parse(&renamed);
-        }
-        if first == "archives" && matches!(second.as_str(), "add" | "list" | "remove") {
-            let renamed: Vec<String> = std::iter::once(format!("archives-{second}")).chain(rest.iter().cloned()).collect();
-            return parse(&renamed);
+    let joined = joined_command(args);
+    let args = joined.as_deref().unwrap_or(args);
+    let wants_help = wants_help(args);
+    if !wants_help {
+        if let Some(problem) = missing_subcommand(args) {
+            return Parsed::Usage(problem);
         }
     }
-    if let Some(renamed) = crate::comments_args::renamed(args) {
-        return parse(&renamed);
-    }
-    if let Some(parsed) = crate::manage_args::before_table(args) {
-        return parsed;
-    }
-    if args.first().is_some_and(|first| first == "archives") && !args.iter().any(|arg| arg == "--help" || arg == "-h") {
-        return Parsed::Usage("`archives` needs a subcommand: `elise archives add`, `list` or `remove`".to_string());
-    }
-    let wants_help = args.iter().any(|arg| arg == "--help" || arg == "-h");
     if wants_help {
         return match args.iter().find(|arg| !arg.starts_with('-')).and_then(|first| table::command(first)) {
             Some(spec) => Parsed::Page(spec),
@@ -157,63 +147,26 @@ pub fn parse(args: &[String]) -> Parsed {
     let Some(spec) = table::command(command) else {
         return Parsed::Usage(unknown_command(command));
     };
-    if let Some(parsed) = crate::results_args::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::comments_args::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::manage_args::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::triage::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::usage_args::parse(command, spec, rest) {
-        return parsed;
-    }
-    let (rest, parallel) = if table::accepts(spec, "--parallel") {
-        match take_parallel(rest) {
-            Ok(taken) => taken,
-            Err(problem) => return Parsed::Usage(problem),
-        }
-    } else {
-        (rest.to_vec(), 1)
+    let line = match line::parse(spec, rest) {
+        Ok(line) => line,
+        Err(problem) => return Parsed::Usage(problem),
     };
-    let (rest, dir) = if table::accepts(spec, "--dir") {
-        match take_dir(&rest) {
-            Ok(taken) => taken,
-            Err(problem) => return Parsed::Usage(problem),
-        }
-    } else {
-        (rest, None)
-    };
-    let mut scan_args = ScanArgs::default();
-    let rest = if command == "scan" {
-        match scan_args::take(&rest, &mut scan_args) {
-            Ok(kept) => kept,
-            Err(problem) => return Parsed::Usage(problem),
-        }
-    } else {
-        rest
-    };
-    let (rest, repo) = if table::accepts(spec, "--repo") {
-        match crate::scans::take_repo(&rest) {
-            Ok(taken) => taken,
-            Err(problem) => return Parsed::Usage(problem),
-        }
-    } else {
-        (rest, None)
-    };
-    let (flags, positional): (Vec<&String>, Vec<&String>) = rest.iter().partition(|arg| arg.starts_with('-'));
-    if let Some(flag) = flags.iter().find(|flag| !table::accepts(spec, flag)) {
-        return Parsed::Usage(format!("`{command}` does not take `{flag}`"));
+    if let Some((_, parse)) = AREAS.iter().find(|(names, _)| names.contains(&command.as_str())) {
+        return parse(spec, &line);
     }
-    let has = |name: &str| flags.iter().any(|flag| flag.as_str() == name);
+    let parallel = match line.value("--parallel").map(str::parse::<usize>) {
+        None => 1,
+        Some(Ok(count)) if (1..=MAX_PARALLEL).contains(&count) => count,
+        Some(_) => return Parsed::Usage(line::missing_value(spec, "--parallel")),
+    };
+    let dir = line.text("--dir");
+    let repo = line.text("--repo");
+    let positional = line.positional();
+    let has = |name: &str| line.switch(name);
     match (command.as_str(), positional.as_slice()) {
         ("pair", [code]) => Parsed::Command(Command::Pair {
             code: code.to_string(),
-            yes: has("--yes") || has("-y"),
+            yes: has("--yes"),
             print_token: has("--print-token"),
             json: has("--json"),
         }),
@@ -232,13 +185,7 @@ pub fn parse(args: &[String]) -> Parsed {
         ("repo", [repo]) => Parsed::Command(Command::Repo { repo: repo.to_string(), json: has("--json") }),
         ("repo", []) => Parsed::Usage("`repo` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
         ("scan", [] | [_]) => {
-            scan_args.repo = positional.first().map(|repo| repo.to_string());
-            scan_args.require_pushed = has("--require-pushed");
-            scan_args.run = has("--run");
-            scan_args.wait = has("--wait");
-            scan_args.yes = has("--yes") || has("-y");
-            scan_args.json = has("--json");
-            Parsed::Command(Command::Scan(Box::new(scan_args)))
+            Parsed::Command(Command::Scan(Box::new(ScanArgs::from_line(&line, positional.first().map(|repo| repo.to_string())))))
         }
         ("scans", []) => Parsed::Command(Command::Scans { repo, json: has("--json") }),
         ("scan-show", [scan_id]) => Parsed::Command(Command::ScanShow { scan_id: scan_id.to_string(), json: has("--json") }),
@@ -262,7 +209,7 @@ pub fn parse(args: &[String]) -> Parsed {
         ("archives-remove", [app, archive]) => Parsed::Command(Command::ArchivesRemove {
             app: app.to_string(),
             archive: archive.to_string(),
-            yes: has("--yes") || has("-y"),
+            yes: has("--yes"),
             json: has("--json"),
         }),
         ("archives-remove", _) => {
@@ -270,19 +217,19 @@ pub fn parse(args: &[String]) -> Parsed {
         }
         ("work-list", []) => Parsed::Command(Command::WorkList { json: has("--json") }),
         ("work-remove", [scan_id]) if !has("--all") => {
-            Parsed::Command(Command::WorkRemove { scan_id: Some(scan_id.to_string()), yes: has("--yes") || has("-y"), json: has("--json") })
+            Parsed::Command(Command::WorkRemove { scan_id: Some(scan_id.to_string()), yes: has("--yes"), json: has("--json") })
         }
         ("work-remove", []) if has("--all") => {
-            Parsed::Command(Command::WorkRemove { scan_id: None, yes: has("--yes") || has("-y"), json: has("--json") })
+            Parsed::Command(Command::WorkRemove { scan_id: None, yes: has("--yes"), json: has("--json") })
         }
         ("work-remove", _) => Parsed::Usage("`work remove` needs one Scan ID, or `--all`: `elise work remove <scan-id>`".to_string()),
         ("help", []) => Parsed::Help,
         ("help", [wanted]) => help_for(wanted),
         ("completions", [shell]) => Parsed::Completions(shell.to_string()),
         ("completions", []) => Parsed::Usage(format!("`completions` needs a shell: {}", crate::completions::supported())),
-        ("skill", [sub]) if sub.as_str() == "install" => Parsed::Command(Command::SkillInstall { dir, json: has("--json") }),
+        ("skill", ["install"]) => Parsed::Command(Command::SkillInstall { dir, json: has("--json") }),
         ("skill", []) => Parsed::Usage("`skill` needs a subcommand: `elise skill install`".to_string()),
-        ("skill", [other, ..]) if other.as_str() != "install" => {
+        ("skill", [other, ..]) if *other != "install" => {
             Parsed::Usage(format!("unknown `skill` subcommand `{other}`. Use `elise skill install`"))
         }
         ("commands", []) if has("--json") && has("--markdown") => {
@@ -294,6 +241,6 @@ pub fn parse(args: &[String]) -> Parsed {
             None => Parsed::Usage(format!("no command `{wanted}`. Run `elise commands` for the list")),
         },
         ("commands", [_]) => Parsed::Usage("`commands <name>` needs `--json`; `elise <command> --help` prints the page".to_string()),
-        _ => Parsed::Usage(format!("too many arguments for `{command}`")),
+        _ => Parsed::Usage(line::too_many(spec, &positional)),
     }
 }

@@ -7,6 +7,13 @@ pub struct Flag {
     pub about: &'static str,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Words {
+    Plain,
+    Amounts,
+    Secret,
+}
+
 pub struct Spec {
     pub name: &'static str,
     pub group: &'static str,
@@ -14,6 +21,7 @@ pub struct Spec {
     pub usage: &'static str,
     pub about: &'static str,
     pub flags: &'static [Flag],
+    pub words: Words,
     pub needs: &'static str,
     pub env: &'static [(&'static str, &'static str)],
     pub examples: &'static [&'static str],
@@ -75,6 +83,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "A one-time code from Elise (Add a Runner). Not paired yet.",
         env: &[("ELISE_RUNNER_TOKEN", "If set, pair refuses: that token is read only.")],
         examples: &[
@@ -102,6 +111,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "A person who can approve the login in Elise.",
         env: &[
             ("ELISE_RUNNER_TOKEN", "If set, login refuses: that token is read only."),
@@ -118,6 +128,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise unpair",
         about: "The Runner stops claiming Scans and disappears from the Runners list. Stored CLI access is revoked in Elise and removed from this computer. When Elise cannot be reached, what was not revoked stays on this computer, so you can run the command again.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "A paired Runner or stored CLI access.",
         env: &[
             ("ELISE_RUNNER_TOKEN", "If set, unpair does not touch that Runner token: it is read only."),
@@ -264,6 +275,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login` or ELISE_TOKEN, and a connected Runner. `--run` also needs this computer's Runner token, git and `claude` signed in.",
         env: &[
             ("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it."),
@@ -285,6 +297,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise runners [--json]",
         about: "One line per Runner with its name, state (connected, waiting for its pairing code to be used, or expired) and ID, and which one is this computer's. Only a connected Runner can take a Scan: name it with `elise scan --runner`. Uses CLI access (scope read is enough).",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise runners", "elise runners --json", "elise runners --json | jq -r '.runners[] | select(.state == \"connected\") | .name'   # CI"],
@@ -323,6 +336,7 @@ pub const COMMANDS: &[Spec] = &[
                 about: "Print one JSON event per line on standard output while Scans run. Prose goes to standard error.",
             },
         ],
+        words: Words::Plain,
         needs: "A paired Runner, git, and `claude` signed in.",
         env: &[
             ("ELISE_GIT_TOKEN", "One read-only git token for clones, for CI and containers."),
@@ -354,6 +368,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise scans", "elise scans --repo acme/widgets --json", "elise scans --json | jq -r '.scans[0].id'   # CI"],
@@ -367,6 +382,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise scan show <scan-id> [--json]",
         about: "Name the Scan by its full ID, a prefix of at least 8 characters, or `latest`. Shows its repo, branch, commit, profile, model, cap, Runner, times, cost with the split by Phase, and the counts of what it found. Run `elise help ids` for the naming rules. Also reachable as `elise scan-show`.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise scan show latest", "elise scan show 0abc1234 --json", "elise scan show \"$SCAN_ID\" --json | jq -r '.scan.status'   # CI"],
@@ -390,6 +406,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise trace latest", "elise trace 0abc1234 --json", "elise trace \"$SCAN_ID\" --json | jq '.entries | length'   # CI"],
@@ -403,6 +420,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise stop <scan-id> [--json]",
         about: "Name the Scan by its full ID, a prefix of at least 8 characters, or `latest`. Elise stops it and keeps what it has; a Scan on a Runner stops that Runner's run. A Scan that already finished is refused with exit 1. Needs CLI access with scope start.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise stop latest", "elise stop 0abc1234 --json", "elise stop \"$SCAN_ID\" --json   # CI"],
@@ -416,6 +434,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise resume <scan-id> [--json]",
         about: "Name the Scan by its full ID, a prefix of at least 8 characters, or `latest`. Elise queues a new Scan that carries on from the finished Phases, on the Runner that ran the first one; `elise run` there claims it. The output also says whether the work folder this computer kept can be resumed, and which Phases it holds. A Scan that is not stopped or failed is refused with exit 1. Needs CLI access with scope start. With no CLI access on this computer, it only checks the kept work folder, as before.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without it, the work folder the Scan kept on this computer.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise resume latest", "elise resume 0abc1234 --json", "elise resume \"$SCAN_ID\" --json   # CI"],
@@ -429,6 +448,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise work list [--json]",
         about: "A failed or stopped Scan keeps its work folder (the cloned code, the agent's logs and the finished Phases) in Elise's private data folder, so it can be resumed. A folder unused for 14 days is removed. One line per folder with its Scan, whether it can be resumed, the days left and its path. Folders an earlier version left in the temporary folder are listed too. Reads this computer only.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "Nothing: no token and no connection.",
         env: &[],
         examples: &["elise work list", "elise work list --json", "elise work list --json | jq -r '.folders[].scanId'   # CI"],
@@ -460,6 +480,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "Nothing: no token and no connection.",
         env: &[],
         examples: &["elise work remove 0abc1234", "elise work remove 0abc1234 --yes --json", "elise work remove --all --yes   # CI: clean the box"],
@@ -473,6 +494,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise repos [--json]",
         about: "One line per repo: its Project, provider, whether it is private, its branches and the status of its last Scan. Uses CLI access (scope read is enough).",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repos", "elise repos --json", "elise repos --json | jq '.repos[].name'   # CI"],
@@ -486,6 +508,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise repo <repo> [--json]",
         about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repo acme/widgets", "elise repo . --json", "elise repo \"$REPO\" --json | jq -r '.verdict.verdict'   # CI"],
@@ -499,6 +522,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise archives add <app> <file> [--json]",
         about: "An upload app holds the zips of code that is not in a git host. Name it by its name or its ID; a name that is new makes the app. The zip is checked here first with the dashboard's rules and sent only if it passes: a .zip file of at most 50 MB that unpacks to at most 250 MB, holds at most 20,000 files and has no path deeper than 20 levels; an app holds at most 20 zips. The file is streamed, not read into memory, and its name is its label. Elise checks the same rules again. Needs CLI access with scope start. Scan it with `elise scan --zip <file> --app <app>`.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise archives add billing ./billing.zip", "elise archives add billing ./billing.zip --json", "elise archives add \"$APP\" \"$ZIP\" --json | jq -r '.archive.id'   # CI"],
@@ -512,6 +536,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise archives list <app> [--json]",
         about: "Name the upload app by its name or its ID. One line per zip, newest first, with its label, size, upload time and ID. Uses CLI access (scope read is enough).",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise archives list billing", "elise archives list billing --json", "elise archives list \"$APP\" --json | jq -r '.archives[0].id'   # CI"],
@@ -535,6 +560,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise archives remove billing billing.zip", "elise archives remove billing 6f1a2b3c-0000-4000-8000-000000000000 --json", "elise archives remove \"$APP\" \"$ZIP_ID\" --yes --json   # CI"],
@@ -548,6 +574,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise repos add <url> [--json]",
         about: "Name the repo by URL, `owner/name` (GitHub) or `gitlab:owner/name`. A repo that is already in the Account is left as it is and the output says `added: false`; a removed repo that is added again comes back with its Scans. The Account's repo limit is Elise's, and its message is shown when it applies. Needs CLI access with scope start.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repos add https://github.com/acme/widgets", "elise repos add gitlab:grp/cloud --json", "elise repos add \"$REPO\" --json | jq -r '.repo.id'   # CI"],
@@ -571,6 +598,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repos remove acme/widgets", "elise repos remove acme/widgets --yes --json   # CI", "elise help repos   # how a repo is named"],
@@ -584,6 +612,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise repos restore <repo> [--json]",
         about: "Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repos restore acme/widgets", "elise repos restore acme/widgets --json", "elise repos restore \"$REPO_ID\" --json   # CI"],
@@ -607,6 +636,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repos move acme/widgets \"Core platform\"", "elise repos move acme/widgets --none", "elise repos move \"$REPO\" \"$PROJECT_ID\" --json   # CI"],
@@ -620,6 +650,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise branches add <repo> <name> [--json]",
         about: "Name the repo as in `elise help repos` and the branch by its exact name; case counts. A repo tracks a limited number of branches, and Elise's message says so when the limit is reached. The branch is scanned when a Scan names it. Needs CLI access with scope start.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise branches add acme/widgets release", "elise branches add . hotfix --json", "elise branches add \"$REPO\" \"$BRANCH\" --json   # CI"],
@@ -633,6 +664,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise projects list [--json]",
         about: "A Project groups repos. Uses CLI access (scope read is enough).",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise projects list", "elise projects list --json", "elise projects list --json | jq -r '.projects[].name'   # CI"],
@@ -646,6 +678,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise projects create <name> [--json]",
         about: "Elise checks the name and refuses one that is empty, too long or taken, with its own message. Needs CLI access with scope admin, and a Role that may manage Projects.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise projects create \"Core platform\"", "elise projects create Mobile --json", "elise projects create \"$NAME\" --json | jq -r '.project.id'   # CI"],
@@ -659,6 +692,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise projects rename <project> <name> [--json]",
         about: "Name the Project by its name (case ignored) or its ID. Needs CLI access with scope admin, and a Role that may manage Projects.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise projects rename Mobile \"Mobile apps\"", "elise projects rename \"$PROJECT_ID\" Platform --json   # CI"],
@@ -682,6 +716,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise projects delete Mobile", "elise projects delete Mobile --yes --json   # CI", "elise projects list   # the names and IDs"],
@@ -705,6 +740,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
@@ -765,6 +801,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
@@ -825,6 +862,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
@@ -853,6 +891,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
@@ -871,6 +910,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise diff <scan-id> [--json]",
         about: "The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) is compared with the first Scan it names: each old problem is found again, not found or not re-checked (one it was not given or did not reach). Not found closes nothing.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise diff latest", "elise diff SCAN_ID --json", "elise diff latest --json | jq '.new | length'   # CI"],
@@ -894,6 +934,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
@@ -912,6 +953,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise usage [--json]",
         about: "The same numbers as Elise's Usage page: the monthly budget, what Scans spent this month (UTC), what running Scans hold against it, and what remains. Uses CLI access (scope read is enough). `elise usage budget set` changes the budget.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise usage", "elise usage --json", "elise usage --json | jq '.usage.remainingUsd'   # CI"],
@@ -925,6 +967,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise usage budget set <usd|default> [--json]",
         about: "Takes a dollar amount with at most two decimals, or `default` for the platform default. The budget must be at least what this month has already spent or holds for running Scans, and at most what the Account may set: out of that range it exits 2 and names the range, changing nothing. Needs CLI access with scope admin, and a Role that may change the budget.",
         flags: ONLY_JSON,
+        words: Words::Amounts,
         needs: "CLI access with scope admin, or ELISE_TOKEN holding it.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise usage budget set 100", "elise usage budget set default", "elise usage budget set 250.50 --json   # CI"],
@@ -938,6 +981,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise key status [--json]",
         about: "Shows whether Scans use the platform's key or a key this Account saved, with the key's last four characters and when it was saved. The key itself is never shown. Needs CLI access with scope admin.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope admin, or ELISE_TOKEN holding it.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise key status", "elise key status --json", "elise key status --json | jq -r '.key.source'   # CI"],
@@ -951,6 +995,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise key set [--json]",
         about: "The key is never an argument, so it stays out of shell history and process lists: pipe it in, or set ELISE_ANTHROPIC_KEY (which wins when both are given). Elise tests the key against Anthropic before it saves it; a key that fails is refused and nothing is saved. Only the last four characters are ever printed back. Needs CLI access with scope admin, and a Role that may change the key.",
         flags: ONLY_JSON,
+        words: Words::Secret,
         needs: "CLI access with scope admin, or ELISE_TOKEN holding it. The key on standard input or in ELISE_ANTHROPIC_KEY.",
         env: &[
             ("ELISE_ANTHROPIC_KEY", "The key to save. Read before standard input."),
@@ -977,6 +1022,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope admin, or ELISE_TOKEN holding it.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise key remove", "elise key remove --yes --json   # CI"],
@@ -1000,6 +1046,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
@@ -1036,6 +1083,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
@@ -1063,6 +1111,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise comment edit 6f1a2b3c-0000-4000-8000-000000000000 --message \"Checked: real\"", "elise comment edit \"$COMMENT_ID\" -m \"$NOTE\" --json   # CI"],
@@ -1086,6 +1135,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise comment delete 6f1a2b3c-0000-4000-8000-000000000000", "elise comment delete \"$COMMENT_ID\" --yes --json   # CI"],
@@ -1109,6 +1159,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise signals --repo acme/widgets", "elise signals", "elise signals --repo acme/widgets --json | jq '.signals | length'   # CI"],
@@ -1122,6 +1173,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise signals dismiss <signal-id> [--json]",
         about: "Takes the Signal ID that `elise signals` prints. A dismissed Signal is gone from the list for everyone in the Account. A Signal that is already dismissed, or not in this Account, exits 1. Needs CLI access with scope start that may record decisions; without it Elise refuses, and you dismiss it in the dashboard.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise signals dismiss 5a111111-1111-4111-8111-111111111111", "elise signals dismiss \"$SIGNAL_ID\" --json   # CI"],
@@ -1153,6 +1205,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "CLI access with scope admin, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise signals settings", "elise signals settings --off", "elise signals settings --json | jq '.enabled'   # CI"],
@@ -1166,6 +1219,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise status",
         about: "Also says where each credential is kept, the scope of the CLI access and whether it may record decisions, and lists the kept work folders.A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "Nothing. It works unpaired.",
         env: &[
             ("ELISE_RUNNER_TOKEN", "If set, it is the Runner token used."),
@@ -1182,6 +1236,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise doctor [host...]",
         about: "Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix. A last line says whether the installed agent skill is current. A missing or old skill shows as skip and does not fail the command.",
         flags: ONLY_JSON,
+        words: Words::Plain,
         needs: "Nothing. It works unpaired, and reports that.",
         env: &[],
         examples: &["elise doctor", "elise doctor --json", "elise doctor git.example.com   # CI: exit 1 on any failure"],
@@ -1195,6 +1250,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise help [command|topic]",
         about: "Topics: auth, exit-codes, json, profiles, repos, ids, agents.",
         flags: NO_FLAGS,
+        words: Words::Plain,
         needs: "Nothing.",
         env: &[],
         examples: &["elise help exit-codes   # CI: the codes to handle", "elise commands --json   # the topics, with --json", "elise help run   # same as: elise run --help"],
@@ -1208,6 +1264,7 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise completions <zsh|bash|fish>",
         about: "Completes commands, flags and help topics. Load it with: source <(elise completions zsh), source <(elise completions bash) or elise completions fish | source.",
         flags: NO_FLAGS,
+        words: Words::Plain,
         needs: "Nothing.",
         env: &[],
         examples: &["elise completions zsh", "elise commands --json   # the table the script is made from", "elise completions bash > elise.bash   # CI: a file to ship"],
@@ -1238,6 +1295,7 @@ pub const COMMANDS: &[Spec] = &[
                 about: "Print the command reference as Markdown. It is the generated part of the README.",
             },
         ],
+        words: Words::Plain,
         needs: "Nothing.",
         env: &[],
         examples: &["elise commands", "elise commands report --json", "elise commands --json | jq '.exitCodes'   # CI"],
@@ -1261,6 +1319,7 @@ pub const COMMANDS: &[Spec] = &[
             },
             JSON_FLAG,
         ],
+        words: Words::Plain,
         needs: "Nothing. It works unpaired.",
         env: &[("CLAUDE_CONFIG_DIR", "The Claude Code folder to install into and to check. Default: ~/.claude.")],
         examples: &["elise skill install","elise skill install --json", "elise skill install --dir ./agent-skills/elise   # CI or another agent tool"],
@@ -1400,6 +1459,20 @@ pub fn flags(spec: &Spec) -> impl Iterator<Item = &'static Flag> {
     spec.flags.iter().chain(GLOBAL_FLAGS)
 }
 
-pub fn accepts(spec: &Spec, flag: &str) -> bool {
-    flags(spec).any(|known| known.name == flag || known.short == Some(flag))
+pub fn longest_command() -> usize {
+    COMMANDS.iter().map(|spec| spec.name.split('-').count()).max().unwrap_or(1)
+}
+
+pub fn needs_subcommand(group: &str) -> Option<String> {
+    let prefix = format!("{group}-");
+    let typed = group.replace('-', " ");
+    let specs: Vec<&Spec> = COMMANDS.iter().filter(|spec| spec.name.starts_with(&prefix)).collect();
+    let subcommands: Vec<String> = specs.iter().map(|spec| spec.name[prefix.len()..].replace('-', " ")).collect();
+    let (last, earlier) = subcommands.split_last()?;
+    let full = |name: &String| format!("`elise {typed} {name}`");
+    let list = match earlier {
+        [] => format!("`{}`", specs[0].usage.split(" [").next().unwrap_or(specs[0].usage)),
+        _ => format!("{} or {}", earlier.iter().map(full).collect::<Vec<_>>().join(", "), full(last)),
+    };
+    Some(format!("`{typed}` needs a subcommand: {list}"))
 }
