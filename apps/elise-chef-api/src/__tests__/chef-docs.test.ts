@@ -8,6 +8,16 @@ type Chef = Awaited<ReturnType<typeof openChef>>;
 // -----
 const adr = (file: string) => `docs/adr/${file}`;
 
+const importNothing = (chef: Chef, name: string) =>
+  chef.tool("import_docs", { remote: `git@github.com:owner/${name}.git`, path: `/work/${name}`, files: [] });
+
+// A Chef whose test Codebase has no docs yet.
+const openDocs = async () => {
+  const chef = await openChef({ waitMs: 50 });
+  await importNothing(chef, "thing");
+  return chef;
+};
+
 const settle = async (chef: Chef, sessionId: string, ids: string[]) => {
   const questions = ids.map((id) => ({ id, title: id, recommendation: `${id} yes` }));
   const asked = await chef.tool("ask_round", { sessionId, questions });
@@ -24,7 +34,7 @@ const ORDER = {
 
 describe("the docs of a Codebase", () => {
   it("exports the files for the terms and ADRs Chef holds", async () => {
-    const chef = await openChef({ waitMs: 50 });
+    const chef = await openDocs();
     const sessionId = await chef.startSession();
     await settle(chef, sessionId, ["Q1"]);
     await chef.tool("add_glossary_term", { sessionId, ...ORDER, contextDescription: "Takes customer orders." });
@@ -81,7 +91,7 @@ describe("the docs of a Codebase", () => {
   });
 
   it("writes a glossary map and one glossary per Context once there are two, and replaces a redefined term", async () => {
-    const chef = await openChef({ waitMs: 50 });
+    const chef = await openDocs();
     const sessionId = await chef.startSession();
     await chef.tool("add_glossary_term", { sessionId, ...ORDER, contextDescription: "Takes customer orders." });
     await chef.tool("add_glossary_term", {
@@ -129,7 +139,7 @@ describe("the docs of a Codebase", () => {
   });
 
   it("numbers ADRs once per Codebase, and rewriting a Decision's ADR keeps its number", async () => {
-    const chef = await openChef({ waitMs: 50 });
+    const chef = await openDocs();
     const start = async (name: string) => {
       const codebase = { remote: `git@github.com:owner/${name}.git`, path: `/work/${name}` };
       const { value } = await chef.tool("start_session", { ...codebase, topic: "Plan" });
@@ -140,6 +150,7 @@ describe("the docs of a Codebase", () => {
       const { value } = await chef.tool("write_adr", { sessionId, decisionId, title, body: "Why." });
       return value.path as string;
     };
+    await importNothing(chef, "other");
     const first = await start("thing");
     const second = await start("thing");
     const other = await start("other");
@@ -170,7 +181,7 @@ describe("the docs of a Codebase", () => {
       "The Codebase has no Context Billing. Add one of its terms first.",
     ],
   ])("refuses an ADR for %s", async (_why, request, message) => {
-    const chef = await openChef({ waitMs: 50 });
+    const chef = await openDocs();
     const sessionId = await chef.startSession();
     await settle(chef, sessionId, ["Q1"]);
     await chef.tool("record_decision", { sessionId, id: "Q2", title: "Q2", dependsOn: [] });
@@ -194,7 +205,7 @@ describe("the docs of a Codebase", () => {
       "The Context Ordering already writes GLOSSARY.md: give another contextPath.",
     ],
   ])("refuses a Context whose glossary path %s", async (_why, contextPath, message) => {
-    const chef = await openChef({ waitMs: 50 });
+    const chef = await openDocs();
     const sessionId = await chef.startSession();
     await chef.tool("add_glossary_term", { sessionId, ...ORDER });
 
@@ -212,7 +223,7 @@ describe("the docs of a Codebase", () => {
   });
 
   it("lists on the page the terms and ADRs written in that Session only", async () => {
-    const chef = await openChef({ waitMs: 50 });
+    const chef = await openDocs();
     const earlier = await chef.startSession();
     await chef.tool("add_glossary_term", { sessionId: earlier, ...ORDER });
     const sessionId = await chef.startSession();

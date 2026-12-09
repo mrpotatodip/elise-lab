@@ -14,13 +14,11 @@ import { answerDecisionsStatements, openDecisionsStatement } from "#/modules/dec
 
 const toDbError = (cause: unknown) => new DbError({ cause });
 
-export const insertSessionEffect = (
+export const upsertCodebaseEffect = (
   db: ChefDb,
   ownerPartyId: string,
   codebase: ChefCodebase,
-  topic: string,
-  helperId?: string,
-): Effect.Effect<string, DbError> =>
+): Effect.Effect<{ id: string; docsImportedAt: Date | null }, DbError> =>
   Effect.gen(function* () {
     const [saved] = yield* Effect.tryPromise({
       try: () =>
@@ -31,14 +29,26 @@ export const insertSessionEffect = (
             target: [chefCodebases.ownerPartyId, chefCodebases.remote],
             set: { path: codebase.path },
           })
-          .returning({ id: chefCodebases.id }),
+          .returning({ id: chefCodebases.id, docsImportedAt: chefCodebases.docsImportedAt }),
       catch: toDbError,
     });
+    return saved;
+  });
+
+export const insertSessionEffect = (
+  db: ChefDb,
+  ownerPartyId: string,
+  codebase: ChefCodebase,
+  topic: string,
+  helperId?: string,
+): Effect.Effect<string, DbError> =>
+  Effect.gen(function* () {
+    const { id: codebaseId } = yield* upsertCodebaseEffect(db, ownerPartyId, codebase);
     const [session] = yield* Effect.tryPromise({
       try: () =>
         db
           .insert(chefSessions)
-          .values({ ownerPartyId, codebaseId: saved.id, topic, helperId })
+          .values({ ownerPartyId, codebaseId, topic, helperId })
           .returning({ id: chefSessions.id }),
       catch: toDbError,
     });

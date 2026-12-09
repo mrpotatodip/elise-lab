@@ -9,7 +9,7 @@ Chef's Worker (spec #815, ADR 0033): MCP tools for the coding agent, an Effect H
 - `src/mcp/mcp-tools.ts`: the MCP tools (`@effect/ai` `McpServer`). A new tool is a `Tool.make`, added to `chefToolkit`, with its handler in `chefToolHandlers`.
 - `src/page/page-api.ts`: the page routes. Answers are `{ data, error }`.
 - `src/modules/<name>/`: `*-services.ts` (the rules) and `*-queries.ts` (the database). Both return Effects.
-- `src/modules/doc/utils/doc-files.ts`: the ADR, glossary and glossary map files of an Export (`export_docs`). Import has to read exactly what it writes.
+- `src/modules/doc/utils/doc-files.ts`: the ADR, glossary and glossary map files of an Export (`export_docs`). `doc-parse.ts` next to it is the Import, its inverse: change both together.
 - `src/line/`: the open lines. `deps.lines.changed(sessionId)` wakes a waiting `ask_round` and tells the page to read the Session again. `ChefHelperObject` holds a Mac's WebSocket; `deps.helpers.send` is the only way to that Mac.
 
 ## Actions, Spec and Tickets
@@ -28,6 +28,12 @@ New Session in the page, and each submitted Round of such a Session, is a job (`
 The Helper is `apps/elise-runner-cli/core/src/chef/`. On the Mac: `pbpaste | elise chef login --url <Chef's address> [--dir <folder of checkouts>]`, then `elise chef run`, or `elise chef install` for a launch agent (`~/Library/Logs/elise-chef.log`). Without `--dir` it looks in `~/Dev`, `~/Developer`, `~/Projects`, `~/Code` and `~/src`.
 
 The Helper's `claude` reads the checkout and writes only an Export's files in it: `docs/adr/**`, any `GLOSSARY.md` and `GLOSSARY-MAP.md` (`core/src/chef/claude.rs`). Instructions replaced by a `chef_instructions` row have to say what to do with `export_docs`.
+
+## Import
+
+Chef writes no term or ADR, and gives no Export, until the Codebase's files are Imported, once. With Chef running, in your own terminal: `CHEF_TOKEN=<chef token> node apps/elise-chef-api/scripts/import-docs.mjs <checkout> [Chef's address]`. A checkout with no docs needs only `import_docs` with an empty list, which the agent does itself.
+
+An Import is refused whole when a file would not Export back unchanged, such as ADR frontmatter other than `status`, a term above the first `##` heading, or a glossary map with one Context. ADRs in a Context's own `docs/adr/` are not read.
 
 ## Run it
 

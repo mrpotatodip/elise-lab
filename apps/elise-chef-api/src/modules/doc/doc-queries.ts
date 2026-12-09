@@ -1,9 +1,10 @@
-import { chefAdrs, chefContexts, chefGlossaryTerms, chefSessions } from "@repo/db-elise/schema";
+import { chefAdrs, chefCodebases, chefContexts, chefGlossaryTerms, chefSessions } from "@repo/db-elise/schema";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
 import { Conflict, DbError, NotFound, pgCode } from "#/errors";
 import type { DocContext, DocTerm } from "./utils/doc-files";
+import type { ParsedDocs } from "./utils/doc-parse";
 
 const toDbError = (cause: unknown) => new DbError({ cause });
 
@@ -12,22 +13,29 @@ const takenAtOnce = (cause: unknown) =>
     ? new Conflict({ message: "Something else wrote the same entry at the same time. Call again." })
     : toDbError(cause);
 
-export const findCodebaseIdEffect = (
+export type StoredCodebase = { id: string; docsImportedAt: Date | null; glossaryMapNotes: string };
+
+export const findCodebaseEffect = (
   db: ChefDb,
   ownerPartyId: string,
   sessionId: string,
-): Effect.Effect<string, NotFound | DbError> =>
+): Effect.Effect<StoredCodebase, NotFound | DbError> =>
   Effect.gen(function* () {
     const [row] = yield* Effect.tryPromise({
       try: () =>
         db
-          .select({ codebaseId: chefSessions.codebaseId })
+          .select({
+            id: chefCodebases.id,
+            docsImportedAt: chefCodebases.docsImportedAt,
+            glossaryMapNotes: chefCodebases.glossaryMapNotes,
+          })
           .from(chefSessions)
+          .innerJoin(chefCodebases, eq(chefCodebases.id, chefSessions.codebaseId))
           .where(and(eq(chefSessions.id, sessionId), eq(chefSessions.ownerPartyId, ownerPartyId))),
       catch: toDbError,
     });
     if (!row) return yield* new NotFound({ message: "No such Session" });
-    return row.codebaseId;
+    return row;
   });
 
 export const listContextsEffect = (db: ChefDb, codebaseId: string): Effect.Effect<DocContext[], DbError> =>
@@ -35,6 +43,29 @@ export const listContextsEffect = (db: ChefDb, codebaseId: string): Effect.Effec
     try: () =>
       db.select().from(chefContexts).where(eq(chefContexts.codebaseId, codebaseId)).orderBy(asc(chefContexts.position)),
     catch: toDbError,
+  });
+
+// -----
+// One batch, so an Import is whole or not at all.
+// -----
+export const insertImportEffect = (
+  db: ChefDb,
+  codebaseId: string,
+  { adrs, contexts, terms, mapNotes }: Omit<ParsedDocs, "lost">,
+): Effect.Effect<void, Conflict | DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      await db.batch([
+        db
+          .update(chefCodebases)
+          .set({ docsImportedAt: new Date(), glossaryMapNotes: mapNotes })
+          .where(eq(chefCodebases.id, codebaseId)),
+        ...contexts.map((context, position) => db.insert(chefContexts).values({ ...context, codebaseId, position })),
+        ...terms.map((term, position) => db.insert(chefGlossaryTerms).values({ ...term, position })),
+        ...adrs.map((adr) => db.insert(chefAdrs).values({ ...adr, codebaseId })),
+      ]);
+    },
+    catch: takenAtOnce,
   });
 
 export const insertContextEffect = (

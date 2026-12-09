@@ -69,17 +69,19 @@ const glossaryFile = (context: DocContext, terms: readonly DocTerm[]): DocFile =
   return { path: context.path, content: `${blocks.filter(Boolean).join("\n\n")}\n` };
 };
 
-const glossaryMapFile = (contexts: readonly DocContext[]): DocFile => {
+const glossaryMapFile = (contexts: readonly DocContext[], notes: string): DocFile => {
   const lines = contexts.map(({ name, path, summary }) => `- [${name}](./${path})${summary ? `: ${summary}` : ""}`);
-  return { path: "GLOSSARY-MAP.md", content: `# Glossary Map\n\n## Contexts\n\n${lines.join("\n")}\n` };
+  const blocks = ["# Glossary Map", "## Contexts", lines.join("\n"), notes];
+  return { path: "GLOSSARY-MAP.md", content: `${blocks.filter(Boolean).join("\n\n")}\n` };
 };
 
 export const docFiles = (
   adrs: readonly DocAdr[],
   contexts: readonly DocContext[],
   terms: readonly DocTerm[],
+  mapNotes = "",
 ): DocFile[] => [
   ...adrs.map(adrFile),
-  ...(contexts.length > 1 ? [glossaryMapFile(contexts)] : []),
+  ...(contexts.length > 1 ? [glossaryMapFile(contexts, mapNotes)] : []),
   ...contexts.map((context) => glossaryFile(context, terms)),
 ];

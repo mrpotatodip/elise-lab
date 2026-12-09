@@ -19,6 +19,11 @@ import { parties } from "./party";
 // an owner Party and carry no tenant_id, so row-level security does
 // not apply to them.
 // -----
+//
+// docs_imported_at is set by Import; until then Chef writes no doc
+// for the Codebase, so an Export cannot replace files it never read.
+// glossary_map_notes is what GLOSSARY-MAP.md holds under its list.
+// -----
 export const chefCodebases = pgTable(
   "chef_codebases",
   {
@@ -28,6 +33,8 @@ export const chefCodebases = pgTable(
       .references(() => parties.id, { onDelete: "cascade" }),
     remote: text("remote").notNull(),
     path: text("path").notNull(),
+    docsImportedAt: timestamp("docs_imported_at", { withTimezone: true }),
+    glossaryMapNotes: text("glossary_map_notes").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

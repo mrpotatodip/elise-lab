@@ -1,5 +1,5 @@
 import { Tool } from "@effect/ai";
-import { CHEF_QUESTION_TITLE_MAX, CHEF_TEXT_MAX, ChefQuestionSchema } from "@repo/contracts/chef";
+import { CHEF_QUESTION_TITLE_MAX, CHEF_TEXT_MAX, ChefCodebaseSchema, ChefQuestionSchema } from "@repo/contracts/chef";
 import { Schema } from "effect";
 
 const ToolFailureSchema = Schema.Struct({ message: Schema.String });
@@ -50,13 +50,28 @@ export const WriteAdr = Tool.make("write_adr", {
   failure: ToolFailureSchema,
 });
 
+const DocFileSchema = Schema.Struct({ path: Schema.String, content: Schema.String });
+
+export const ImportDocs = Tool.make("import_docs", {
+  description: [
+    "Import: read a Codebase's existing docs into Chef, once. Give every docs/adr/NNNN-*.md file, GLOSSARY-MAP.md",
+    "and each GLOSSARY.md the map lists (or the root GLOSSARY.md), each with its path from the checkout's root",
+    "and its content copied byte for byte. Give an empty list only when the checkout has none of these.",
+    "Refused when Chef could not Export one of the files back unchanged. A second Import changes nothing.",
+  ].join(" "),
+  parameters: { ...ChefCodebaseSchema.fields, files: Schema.Array(DocFileSchema) },
+  success: Schema.Struct({ imported: Schema.Boolean, adrs: Schema.Int, contexts: Schema.Int, terms: Schema.Int }),
+  failure: ToolFailureSchema,
+});
+
 export const ExportDocs = Tool.make("export_docs", {
   description: [
     "The Export of the Codebase: every ADR and glossary file Chef holds, each with its path from the checkout's root.",
     "Write each file's content there exactly; edits made in those files are overwritten by the next Export.",
-    "If a file in the checkout holds ADRs or terms the Export lacks, it was never Imported: do not overwrite it, tell the user.",
+    "Refused until the Codebase is Imported (import_docs).",
+    "If a file in the checkout holds ADRs or terms the Export lacks, it changed after the Import: do not overwrite it, tell the user.",
   ].join(" "),
   parameters: { sessionId: Schema.UUID },
-  success: Schema.Struct({ files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })) }),
+  success: Schema.Struct({ files: Schema.Array(DocFileSchema) }),
   failure: ToolFailureSchema,
 });
