@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { DecisionTree } from "#/modules/decision";
+import { HelperStatus } from "#/modules/helper";
 import { useSessionActions } from "../hooks/use-session-actions";
 import { useSessionLine } from "../hooks/use-session-line";
 import { useSuspenseSession } from "../hooks/use-session";
+import { SessionDocsSetup } from "./session-docs-setup";
 import { SessionFrame } from "./session-frame";
 import { SessionNextStep } from "./session-next-step";
 import { SessionRoundForm } from "./session-round-form";
@@ -21,7 +23,7 @@ export function SessionSuspenseMain({ sessionId }: SessionSuspenseMainProps) {
 function SessionView({ sessionId }: SessionSuspenseMainProps) {
   const session = useSuspenseSession(sessionId);
   const connected = useSessionLine(sessionId);
-  const { reopenDecision, confirmNoDocs } = useSessionActions(sessionId);
+  const { reopenDecision } = useSessionActions(sessionId);
   const open = session.rounds.find((round) => round.answers === null);
   const status = {
     working: "The agent is working…",
@@ -29,7 +31,6 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
     disconnected: "No agent connected",
     none: "No agent is waiting",
   }[session.agent];
-  const failed = reopenDecision.error ?? confirmNoDocs.error;
 
   return (
     <SessionFrame
@@ -39,7 +40,7 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
           {connected ? (open ? `Your turn · Round ${open.number}` : status) : "Reconnecting…"}
         </output>
       }
-      onNoDocs={() => confirmNoDocs.mutate()}
+      docsSetup={<SessionDocsSetup sessionId={sessionId} />}
       decisions={
         <>
           <DecisionTree
@@ -47,14 +48,15 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
             onReopen={(id) => reopenDecision.mutate(id)}
             reopening={reopenDecision.isPending}
           />
-          {failed ? (
+          {reopenDecision.error ? (
             <p role="alert" className="mt-2 text-sm text-destructive">
-              {failed.message}
+              {reopenDecision.error.message}
             </p>
           ) : null}
         </>
       }
     >
+      {session.helperId ? <HelperStatus helperId={session.helperId} /> : null}
       {session.agentError ? (
         <p role="alert" className="whitespace-pre-wrap text-sm text-destructive">
           The agent could not do the last step. {session.agentError}

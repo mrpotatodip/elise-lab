@@ -102,6 +102,7 @@ export const chefSessions = pgTable(
     actionId: uuid("action_id"),
     actionKind: text("action_kind", { enum: ["make_spec", "make_tickets", "keep_going"] }),
     actionNote: text("action_note"),
+    importError: text("import_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({
@@ -326,6 +327,7 @@ export const chefAdrs = pgTable(
     contextId: uuid("context_id").references(() => chefContexts.id, { onDelete: "set null" }),
     decisionId: uuid("decision_id").references(() => chefDecisions.id, { onDelete: "set null" }),
     sessionId: uuid("session_id").references(() => chefSessions.id, { onDelete: "set null" }),
+    exportedAt: timestamp("exported_at", { withTimezone: true }),
   },
   (t) => ({
     uqCodebaseNumber: uniqueIndex("uq_chef_adrs_codebase_number").on(t.codebaseId, t.number),

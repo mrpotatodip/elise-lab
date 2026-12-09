@@ -1,12 +1,14 @@
-import { CHEF_SESSION_TOPIC_MAX } from "@repo/contracts/chef";
 import { useForm } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
+import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { useHelpers } from "#/modules/helper";
 import { useSessionStartActions } from "../hooks/use-session-actions";
+import { SessionNewSchema } from "../schemas/session-schemas";
 
 export function SessionNewForm() {
   const navigate = useNavigate();
@@ -19,6 +21,7 @@ export function SessionNewForm() {
   const { startSession } = useSessionStartActions();
   const form = useForm({
     defaultValues: { codebase: "", topic: "" },
+    validators: { onSubmit: SessionNewSchema },
     onSubmit: async ({ value }) => {
       const choice = choices.find((candidate) => candidate.key === value.codebase) ?? choices[0];
       if (!choice) return;
@@ -35,6 +38,7 @@ export function SessionNewForm() {
     <Card className="mt-6">
       <h2 className="text-sm font-semibold">New Session</h2>
       <form
+        noValidate
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
@@ -60,13 +64,16 @@ export function SessionNewForm() {
         </form.Field>
         <form.Field name="topic">
           {(field) => (
-            <Input
-              aria-label="Topic"
-              placeholder="What do you want to plan?"
-              maxLength={CHEF_SESSION_TOPIC_MAX}
-              value={field.state.value}
-              onChange={(event) => field.handleChange(event.target.value)}
-            />
+            <div className="flex flex-col gap-1">
+              <Input
+                {...fieldAria(fieldMessage(field), "session-topic")}
+                aria-label="Topic"
+                placeholder="What do you want to plan?"
+                value={field.state.value}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
+              <FieldError id="session-topic" message={fieldMessage(field)} />
+            </div>
           )}
         </form.Field>
         {startSession.isError ? (
@@ -74,17 +81,9 @@ export function SessionNewForm() {
             {startSession.error.message}
           </p>
         ) : null}
-        <form.Subscribe selector={(state) => state.values.topic.trim() !== ""}>
-          {(hasTopic) => (
-            <Button
-              type="submit"
-              className="self-start"
-              disabled={!hasTopic || choices.length === 0 || startSession.isPending}
-            >
-              New Session
-            </Button>
-          )}
-        </form.Subscribe>
+        <Button type="submit" className="self-start" disabled={choices.length === 0 || startSession.isPending}>
+          New Session
+        </Button>
       </form>
     </Card>
   );

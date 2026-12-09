@@ -36,6 +36,10 @@ export const confirmNoDocsFn = createServerFn({ method: "POST" })
   .validator(Schema.decodeUnknownSync(SessionInput))
   .handler(({ data }) => chefSend(`/sessions/${data.sessionId}/docs/none`, {}));
 
+export const importDocsFn = createServerFn({ method: "POST" })
+  .validator(Schema.decodeUnknownSync(SessionInput))
+  .handler(({ data }) => chefSend(`/sessions/${data.sessionId}/docs/import`, {}));
+
 export const sendActionFn = createServerFn({ method: "POST" })
   .validator(Schema.decodeUnknownSync(ActionInput))
   .handler(({ data }) => chefSend(`/sessions/${data.sessionId}/actions`, data.body));

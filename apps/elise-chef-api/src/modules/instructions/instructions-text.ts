@@ -1,4 +1,4 @@
-export type InstructionsKind = "grill" | "spec" | "tickets";
+import type { ChefInstructionsKindValue } from "@repo/contracts/chef";
 
 const GRILL = `You are running a grilling Session in Chef, the user's planning tool. Interview the user about the topic until you both understand it the same way. The user answers in Chef's web page: never ask in your reply text, and never answer for them.
 
@@ -20,7 +20,7 @@ Chef keeps the decision tree and the user watches it. A decision's id is the id 
 
 Chef is the record of the codebase's glossary and ADRs. It writes none until the codebase's files are Imported. If add_glossary_term, write_adr or export_docs says they never were:
 - The checkout has no docs/adr file and no GLOSSARY.md or GLOSSARY-MAP.md: say in the body of your next question that the user has to press "This Codebase has no docs" in the Docs tab. Write the terms and ADRs after they have.
-- It has some: leave them alone, and say in the body of your next question that the user has to Import them with apps/elise-chef-api/scripts/import-docs.mjs from the EliseLAB checkout. Do not retype them into import_docs: one changed word would be Exported back over the file.
+- It has some: leave them alone, and say in the body of your next question that the user has to press "Import docs" in the Docs tab. Write the terms and ADRs after they have.
 
 Change those files only by writing an Export:
 - A resolved term: add_glossary_term, with the Context it belongs to. Use the Context names of the checkout's GLOSSARY-MAP.md, and give contextPath and contextDescription from it.
@@ -37,4 +37,8 @@ const SPEC = `Write the Spec for this Session from its decisions and the code yo
 
 const TICKETS = `Split this Session's Spec into Tickets in build order. Read it with get_spec, and the Tickets there are with list_tickets. Each Ticket is a thin slice that works end to end, with a title, what to build, acceptance criteria as separate items, the Tickets it waits for and the decisions it carries out. A Ticket that is in progress, in review or done is never changed: add a new Ticket for what a changed decision still needs. Record them in one write_tickets call and change no file.`;
 
-export const DEFAULT_INSTRUCTIONS: Record<InstructionsKind, string> = { grill: GRILL, spec: SPEC, tickets: TICKETS };
+export const DEFAULT_INSTRUCTIONS: Record<ChefInstructionsKindValue, string> = {
+  grill: GRILL,
+  spec: SPEC,
+  tickets: TICKETS,
+};

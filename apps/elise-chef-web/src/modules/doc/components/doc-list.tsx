@@ -1,4 +1,5 @@
 import type { ChefAdr, ChefDocs, ChefGlossaryTerm } from "@repo/contracts/chef";
+import { Markdown } from "#/components/ui/markdown";
 
 type DocListProps = { docs: ChefDocs };
 
@@ -28,7 +29,9 @@ function DocGlossary({ context, terms }: DocGlossaryProps) {
         {terms.map(({ term, definition, avoid }) => (
           <div key={term}>
             <dt className="font-medium">{term}</dt>
-            <dd className="break-words">{definition}</dd>
+            <dd>
+              <Markdown>{definition}</Markdown>
+            </dd>
             {avoid ? <dd className="break-words text-xs text-muted-foreground">Avoid: {avoid}</dd> : null}
           </div>
         ))}
@@ -50,7 +53,7 @@ function DocAdrs({ adrs }: { adrs: readonly ChefAdr[] }) {
                 {adr.title}
               </summary>
               <div className="my-1 flex flex-col gap-2 rounded-lg bg-muted px-3 py-2">
-                <p className="whitespace-pre-wrap break-words">{adr.body}</p>
+                <Markdown>{adr.body}</Markdown>
                 <p className="break-all text-xs text-muted-foreground">
                   {adr.status ? `${adr.status} · ${adr.path}` : adr.path}
                 </p>

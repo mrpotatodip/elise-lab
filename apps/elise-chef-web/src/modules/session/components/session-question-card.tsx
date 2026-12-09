@@ -1,9 +1,11 @@
 import type { ChefAnswerKindValue, ChefQuestion } from "@repo/contracts/chef";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
+import { Markdown } from "#/components/ui/markdown";
 import { Textarea } from "#/components/ui/textarea";
-import type { SessionDraftAnswer } from "../utils/session-draft";
+import { fieldAria } from "#/lib/form-field";
 
 const CHOICES: { kind: ChefAnswerKindValue; label: string }[] = [
   { kind: "accept", label: "Accept" },
@@ -11,51 +13,63 @@ const CHOICES: { kind: ChefAnswerKindValue; label: string }[] = [
   { kind: "defer", label: "Ask me later" },
 ];
 
+type DraftField<Value> = { value: Value; message: string | undefined; onChange: (value: Value) => void };
+
 type SessionQuestionCardProps = {
   question: ChefQuestion;
-  answer: SessionDraftAnswer;
-  onChange: (answer: SessionDraftAnswer) => void;
+  kind: DraftField<ChefAnswerKindValue | null>;
+  text: DraftField<string>;
+  note: DraftField<string>;
 };
 
-export function SessionQuestionCard({ question, answer, onChange }: SessionQuestionCardProps) {
+export function SessionQuestionCard({ question, kind, text, note }: SessionQuestionCardProps) {
+  const ids = { kind: `${question.id}-kind`, text: `${question.id}-text`, note: `${question.id}-note` };
+
   return (
     <Card>
       <h3 className="text-[15px] font-semibold">
         <span className="mr-2 text-muted-foreground">{question.id}</span>
         {question.title}
       </h3>
-      {question.body ? <p className="whitespace-pre-wrap text-sm">{question.body}</p> : null}
+      {question.body ? <Markdown>{question.body}</Markdown> : null}
       <div className="rounded-lg bg-muted px-3 py-2 text-sm">
         <p className="text-xs text-muted-foreground">Recommendation</p>
-        <p className="whitespace-pre-wrap">{question.recommendation}</p>
+        <Markdown>{question.recommendation}</Markdown>
       </div>
-      <fieldset className="flex flex-wrap gap-2">
+      <fieldset className="flex flex-wrap gap-2" {...fieldAria(kind.message, ids.kind)}>
         <legend className="sr-only">Your answer to {question.id}</legend>
-        {CHOICES.map(({ kind, label }) => (
+        {CHOICES.map((choice) => (
           <Button
-            key={kind}
-            variant={answer.kind === kind ? "default" : "outline"}
-            aria-pressed={answer.kind === kind}
-            onClick={() => onChange({ ...answer, kind })}
+            key={choice.kind}
+            variant={kind.value === choice.kind ? "default" : "outline"}
+            aria-pressed={kind.value === choice.kind}
+            onClick={() => kind.onChange(choice.kind)}
           >
-            {label}
+            {choice.label}
           </Button>
         ))}
       </fieldset>
-      {answer.kind === "own" ? (
-        <Textarea
-          aria-label={`Your own answer to ${question.id}`}
-          placeholder="Your answer"
-          value={answer.text}
-          onChange={(event) => onChange({ ...answer, text: event.target.value })}
-        />
+      <FieldError id={ids.kind} message={kind.message} />
+      {kind.value === "own" ? (
+        <>
+          <Textarea
+            {...fieldAria(text.message, ids.text)}
+            aria-label={`Your own answer to ${question.id}`}
+            placeholder="Your answer"
+            value={text.value}
+            onChange={(event) => text.onChange(event.target.value)}
+          />
+          <FieldError id={ids.text} message={text.message} />
+        </>
       ) : null}
       <Input
+        {...fieldAria(note.message, ids.note)}
         aria-label={`Note on ${question.id}`}
         placeholder="Note (optional)"
-        value={answer.note}
-        onChange={(event) => onChange({ ...answer, note: event.target.value })}
+        value={note.value}
+        onChange={(event) => note.onChange(event.target.value)}
       />
+      <FieldError id={ids.note} message={note.message} />
     </Card>
   );
 }

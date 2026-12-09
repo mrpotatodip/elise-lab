@@ -1,0 +1,17 @@
+{
+  "adrs": {
+    "0003-events.md": "---\nstatus: accepted\n---\n\n# Orders are event-sourced\n\nRefunds need history.\n",
+    "0001-keep-it.md": "# We keep it\n\nBecause.\n",
+    "README.md": "# Not an ADR\n",
+    "002-short-number.md": "# Not an ADR\n"
+  },
+  "files": {
+    "docs/notes.md": "# Not read\n",
+    "GLOSSARY-MAP.md": "# Glossary Map\n\n## Contexts\n\n- [Ordering](./GLOSSARY.md): takes orders\n- [Billing](./src/billing/GLOSSARY.md): sends invoices\n",
+    "GLOSSARY.md": "# Ordering\n\n## Language\n\n**Order**:\nA request for goods.\n",
+    "src/billing/GLOSSARY.md": "# Billing\n\n## Money\n\n**Invoice**:\nA request for payment.\n",
+    "src/other/GLOSSARY.md": "# Not in the map\n"
+  },
+  "selectedAdrs": ["0001-keep-it.md", "0003-events.md"],
+  "selectedFiles": ["GLOSSARY-MAP.md", "GLOSSARY.md", "src/billing/GLOSSARY.md"]
+}

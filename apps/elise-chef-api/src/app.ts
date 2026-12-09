@@ -1,6 +1,7 @@
 import type { ChefFailureCodeValue } from "@repo/contracts/chef";
 import { Schema } from "effect";
 import type { ChefDeps, HelperLine } from "#/deps";
+import { importWebHandler } from "#/import/import-api";
 import { mcpWebHandler } from "#/mcp/mcp-app";
 import { helperMessageSvc, openHelperLineSvc } from "#/modules/helper/helper-services";
 import { signInSvc } from "#/modules/token/token-services";
@@ -41,6 +42,11 @@ export const createChefApp = (deps: ChefDeps) => ({
     return answerOnce(mcpWebHandler({ ...deps, ownerPartyId: token.ownerPartyId }), request);
   },
   page: (request: Request) => answerOnce(pageWebHandler(deps), request),
+  importDocs: async (request: Request) => {
+    const token = await signedIn(deps, request);
+    if (!token) return unauthorized();
+    return answerOnce(importWebHandler({ ...deps, ownerPartyId: token.ownerPartyId }), request);
+  },
   helperLine: async (request: Request) => {
     const token = await signedIn(deps, request);
     if (!token) return unauthorized();

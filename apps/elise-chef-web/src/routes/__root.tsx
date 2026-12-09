@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { HeadContent, Link, Scripts, createRootRouteWithContext } from "@tanstack/react-router";
-import { HelperStatus } from "#/modules/helper";
 import appCss from "../styles/globals.css?url";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -26,12 +25,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <Link to="/" className="hover:underline">
             Sessions
           </Link>
+          <Link to="/instructions" className="hover:underline">
+            Instructions
+          </Link>
           <Link to="/tokens" className="hover:underline">
             Tokens
           </Link>
-          <span className="ml-auto">
-            <HelperStatus />
-          </span>
         </nav>
         {children}
         <Scripts />

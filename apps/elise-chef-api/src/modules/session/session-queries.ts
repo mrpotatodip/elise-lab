@@ -63,7 +63,18 @@ export type StoredSession = {
   jobsRunning: number;
   unconfirmedAnswers: string | null;
   listeningUntil: Date | null;
+  importError: string | null;
 };
+
+export const setImportErrorEffect = (
+  db: ChefDb,
+  sessionId: string,
+  importError: string | null,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () => db.update(chefSessions).set({ importError }).where(eq(chefSessions.id, sessionId)),
+    catch: toDbError,
+  });
 
 export const findSessionEffect = (
   db: ChefDb,
@@ -83,6 +94,7 @@ export const findSessionEffect = (
             jobsRunning: chefSessions.jobsRunning,
             unconfirmedAnswers: chefSessions.unconfirmedAnswers,
             listeningUntil: chefSessions.listeningUntil,
+            importError: chefSessions.importError,
             remote: chefCodebases.remote,
             path: chefSessions.path,
           })

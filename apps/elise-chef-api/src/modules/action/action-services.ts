@@ -1,4 +1,10 @@
-import type { ChefActionBody, ChefActionValue, ChefAgentStateValue } from "@repo/contracts/chef";
+import type {
+  ChefActionBody,
+  ChefActionValue,
+  ChefAgentStateValue,
+  ChefDecision,
+  ChefInstructionsKindValue,
+} from "@repo/contracts/chef";
 import { Effect, Option } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, type NotFound } from "#/errors";
@@ -6,9 +12,13 @@ import { listDecisionsEffect } from "#/modules/decision/decision-queries";
 import { reopenDecisionSvc } from "#/modules/decision/decision-services";
 import { requireAgentSvc, sendJobSvc } from "#/modules/helper/helper-services";
 import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
-import type { InstructionsKind } from "#/modules/instructions/instructions-text";
 import { helperConnectedSvc, tellSessionSvc, untilChangedSvc } from "#/modules/line/line-services";
-import { findSessionEffect, listRoundsEffect, type StoredSession } from "#/modules/session/session-queries";
+import {
+  findSessionEffect,
+  listRoundsEffect,
+  type StoredRound,
+  type StoredSession,
+} from "#/modules/session/session-queries";
 import { listRevisionsEffect } from "#/modules/spec/spec-queries";
 import { actionsFor } from "#/modules/spec/utils/understanding";
 import {
@@ -21,7 +31,7 @@ import {
   setUnderstoodEffect,
 } from "./action-queries";
 
-const INSTRUCTIONS_FOR: Record<ChefActionValue, InstructionsKind> = {
+const INSTRUCTIONS_FOR: Record<ChefActionValue, ChefInstructionsKindValue> = {
   make_spec: "spec",
   make_tickets: "tickets",
   keep_going: "grill",
@@ -37,6 +47,16 @@ const NOT_WAITING: Record<Exclude<ChefAgentStateValue, "waiting">, string> = {
   working: "The agent is still working. Try again when it has finished.",
   disconnected: "No agent is connected. Start `elise chef run` on your Mac, then try again.",
   none: "No agent is waiting. Ask the agent to call wait_for_action, then try again.",
+};
+
+const reopenedMessage = (ids: readonly string[]) =>
+  `The user reopened Decision ${ids.join(", ")} in the page. Call get_frontier and ask again.`;
+
+const reopenedIds = (rounds: readonly StoredRound[], decisions: readonly ChefDecision[]) => {
+  const answered = new Set(
+    rounds.flatMap((round) => (round.answers ?? []).filter(({ kind }) => kind !== "defer").map(({ id }) => id)),
+  );
+  return decisions.filter(({ id, state }) => state === "open" && answered.has(id)).map(({ id }) => id);
 };
 
 export const agentStateSvc = (deps: ChefDeps, session: StoredSession): Effect.Effect<ChefAgentStateValue> =>
@@ -134,7 +154,9 @@ export const sendActionSvc = (
     }
     yield* requireWaitingSvc(deps, session);
     const understoodAt = { make_spec: new Date(), make_tickets: session.understoodAt, keep_going: null }[action];
-    const delivered = yield* deliverSvc(deps, session, { action, note: note.trim(), understoodAt });
+    const reopened = reopenedIds(rounds, decisions);
+    const message = reopened.length > 0 ? `${JOB_MESSAGE[action]} ${reopenedMessage(reopened)}` : undefined;
+    const delivered = yield* deliverSvc(deps, session, { action, note: note.trim(), understoodAt, message });
     if (delivered === "not_picked_up") yield* setUnderstoodEffect(deps.db, sessionId, session.understoodAt);
     yield* tellSessionSvc(deps, sessionId);
     if (delivered !== "delivered") {
@@ -152,11 +174,11 @@ export const reopenFromPageSvc = (
     const session = yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
     const rounds = yield* listRoundsEffect(deps.db, sessionId);
     const roundOpen = rounds.some((round) => !round.answers);
-    if (session.helperId && !roundOpen) yield* requireWaitingSvc(deps, session);
+    const agent = yield* agentStateSvc(deps, session);
+    if (session.helperId && !roundOpen && agent !== "disconnected") yield* requireWaitingSvc(deps, session);
     const reopened = yield* reopenDecisionSvc(deps, sessionId, id, null);
-    const listening = session.helperId !== null || (yield* agentStateSvc(deps, session)) === "waiting";
-    if (!roundOpen && listening) {
-      const message = `The user reopened Decision ${id} in the page. Call get_frontier and ask it again.`;
+    if (!roundOpen && agent === "waiting") {
+      const message = reopenedMessage([id]);
       const note = session.helperId ? "" : message;
       yield* deliverSvc(deps, session, { action: "keep_going", note, understoodAt: null, message });
     }

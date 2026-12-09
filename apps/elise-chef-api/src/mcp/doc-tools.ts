@@ -1,6 +1,7 @@
 import { Tool } from "@effect/ai";
-import { CHEF_QUESTION_TITLE_MAX, CHEF_TEXT_MAX, ChefCodebaseSchema, ChefQuestionSchema } from "@repo/contracts/chef";
+import { CHEF_QUESTION_TITLE_MAX, CHEF_TEXT_MAX, ChefQuestionSchema } from "@repo/contracts/chef";
 import { Schema } from "effect";
+import { DocFileSchema } from "#/modules/doc/utils/doc-files-schema";
 import { ToolFailureSchema } from "./tool-failure";
 
 const OneLine = Schema.NonEmptyTrimmedString.pipe(Schema.pattern(/^[^\r\n]*$/));
@@ -34,6 +35,8 @@ export const WriteAdr = Tool.make("write_adr", {
     "Promote a settled Decision of this Session to an ADR. Only when all three hold:",
     "it is hard to reverse, surprising without context, and the result of a real trade-off.",
     "Chef numbers it, once per Codebase. Writing again for the same Decision rewrites that ADR and keeps its number.",
+    "A new title renames its file while no Export has returned it; afterwards a new title writes a new ADR with the",
+    "next number and marks the old one superseded, so Export again and delete nothing.",
     "`body` is markdown without the title heading: 1 to 3 sentences on the context, the choice and why.",
     "`context` names an existing Context when the ADR is about one.",
   ].join(" "),
@@ -49,26 +52,11 @@ export const WriteAdr = Tool.make("write_adr", {
   failure: ToolFailureSchema,
 });
 
-const DocFileSchema = Schema.Struct({ path: Schema.String, content: Schema.String });
-
-export const ImportDocs = Tool.make("import_docs", {
-  description: [
-    "Import: read a Codebase's existing docs into Chef, once. Give every docs/adr/NNNN-*.md file, GLOSSARY-MAP.md",
-    "and each GLOSSARY.md the map lists (or the root GLOSSARY.md), each with its path from the checkout's root",
-    "and its content copied byte for byte. An empty list is refused: when the checkout has none of these,",
-    "the user says so with the button in the Docs tab of the Session's page.",
-    "Refused when Chef could not Export one of the files back unchanged. A second Import changes nothing.",
-  ].join(" "),
-  parameters: { ...ChefCodebaseSchema.fields, files: Schema.Array(DocFileSchema) },
-  success: Schema.Struct({ imported: Schema.Boolean, adrs: Schema.Int, contexts: Schema.Int, terms: Schema.Int }),
-  failure: ToolFailureSchema,
-});
-
 export const ExportDocs = Tool.make("export_docs", {
   description: [
     "The Export of the Codebase: every ADR and glossary file Chef holds, each with its path from the checkout's root.",
     "Write each file's content there exactly; edits made in those files are overwritten by the next Export.",
-    "Refused until the Codebase is Imported (import_docs).",
+    "Refused until the user has Imported the Codebase's docs in Chef.",
     "If a file in the checkout holds ADRs or terms the Export lacks, it changed after the Import: do not overwrite it, tell the user.",
   ].join(" "),
   parameters: { sessionId: Schema.UUID },

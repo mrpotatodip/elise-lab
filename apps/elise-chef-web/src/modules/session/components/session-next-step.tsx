@@ -2,8 +2,11 @@ import type { ChefActionValue, ChefSession } from "@repo/contracts/chef";
 import { useForm } from "@tanstack/react-form";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { FieldError } from "#/components/ui/field-error";
 import { Textarea } from "#/components/ui/textarea";
+import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { useSessionActions } from "../hooks/use-session-actions";
+import { SessionNoteSchema } from "../schemas/session-schemas";
 
 const WHY_GREYED = {
   waiting: null,
@@ -36,13 +39,20 @@ type SessionNextStepProps = { session: ChefSession };
 
 export function SessionNextStep({ session }: SessionNextStepProps) {
   const { sendAction } = useSessionActions(session.id);
-  const form = useForm({ defaultValues: { note: "" } });
+  const defaultMeta: { action: ChefActionValue } = { action: "keep_going" };
+  const form = useForm({
+    defaultValues: { note: "" },
+    validators: { onSubmit: SessionNoteSchema },
+    onSubmitMeta: defaultMeta,
+    canSubmitWhenInvalid: true,
+    onSubmit: ({ value, meta: { action } }) =>
+      sendAction.mutate({ action, note: action === "keep_going" ? value.note : undefined }),
+  });
   const step = stepOf(session);
   if (!step) return null;
   const greyed = session.agent !== "waiting" || sendAction.isPending;
   const why = WHY_GREYED[session.agent];
-  const send = (action: ChefActionValue) =>
-    sendAction.mutate({ action, note: action === "keep_going" ? form.state.values.note : undefined });
+  const send = (action: ChefActionValue) => void form.handleSubmit({ action });
 
   return (
     <Card aria-labelledby="next-step-title">
@@ -52,12 +62,16 @@ export function SessionNextStep({ session }: SessionNextStepProps) {
       {step.keepGoing ? (
         <form.Field name="note">
           {(field) => (
-            <Textarea
-              aria-label="What is missing"
-              placeholder="What is missing? (for keep going, optional)"
-              value={field.state.value}
-              onChange={(event) => field.handleChange(event.target.value)}
-            />
+            <>
+              <Textarea
+                {...fieldAria(fieldMessage(field), "next-step-note")}
+                aria-label="What is missing"
+                placeholder="What is missing? (for keep going, optional)"
+                value={field.state.value}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
+              <FieldError id="next-step-note" message={fieldMessage(field)} />
+            </>
           )}
         </form.Field>
       ) : null}

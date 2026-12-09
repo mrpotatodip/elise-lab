@@ -160,7 +160,8 @@ export type AdrWrite = {
 
 export const saveAdrEffect = (db: ChefDb, write: AdrWrite): Effect.Effect<StoredAdr, Conflict | DbError> =>
   Effect.gen(function* () {
-    const { sessionId, title, body, status, contextId } = write;
+    const { sessionId, slug, title, body, status, contextId } = write;
+    const unexportedSlug = sql`case when ${chefAdrs.exportedAt} is null then ${slug} else ${chefAdrs.slug} end`;
     const [saved] = yield* Effect.tryPromise({
       try: () =>
         db
@@ -169,9 +170,39 @@ export const saveAdrEffect = (db: ChefDb, write: AdrWrite): Effect.Effect<Stored
             ...write,
             number: sql`(select coalesce(max(${chefAdrs.number}), 0) + 1 from ${chefAdrs} where ${chefAdrs.codebaseId} = ${write.codebaseId})`,
           })
-          .onConflictDoUpdate({ target: chefAdrs.decisionId, set: { sessionId, title, body, status, contextId } })
+          .onConflictDoUpdate({
+            target: chefAdrs.decisionId,
+            set: { sessionId, slug: unexportedSlug, title, body, status, contextId },
+          })
           .returning(),
       catch: takenAtOnce,
     });
     return saved;
   });
+
+export const supersedeAdrEffect = (
+  db: ChefDb,
+  oldId: string,
+  next: AdrWrite & { number: number },
+): Effect.Effect<void, Conflict | DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const status = `superseded by ADR-${String(next.number).padStart(4, "0")}`;
+      await db.batch([
+        db.update(chefAdrs).set({ status, decisionId: null }).where(eq(chefAdrs.id, oldId)),
+        db.insert(chefAdrs).values(next),
+      ]);
+    },
+    catch: takenAtOnce,
+  });
+
+export const exportAdrsEffect = (db: ChefDb, codebaseId: string): Effect.Effect<StoredAdr[], DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(chefAdrs)
+        .set({ exportedAt: sql`coalesce(${chefAdrs.exportedAt}, now())` })
+        .where(eq(chefAdrs.codebaseId, codebaseId))
+        .returning(),
+    catch: toDbError,
+  }).pipe(Effect.map((adrs) => adrs.toSorted((a, b) => a.number - b.number)));

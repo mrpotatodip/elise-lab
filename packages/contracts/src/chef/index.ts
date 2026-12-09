@@ -7,6 +7,7 @@ export * from "./doc";
 export * from "./enums";
 export * from "./failure";
 export * from "./helper";
+export * from "./instructions";
 export * from "./round";
 export * from "./session";
 export * from "./token";

@@ -3,6 +3,7 @@ import {
   ChefFailureResponseSchema,
   type CreateChefTokenBody,
   type ReopenChefDecisionBody,
+  type SaveChefInstructionsBody,
   type StartChefSessionBody,
   type SubmitChefRoundBody,
 } from "@repo/contracts/chef";
@@ -13,6 +14,7 @@ export type ChefRequestBody =
   | ChefActionBody
   | CreateChefTokenBody
   | ReopenChefDecisionBody
+  | SaveChefInstructionsBody
   | StartChefSessionBody
   | SubmitChefRoundBody
   | Record<string, never>;

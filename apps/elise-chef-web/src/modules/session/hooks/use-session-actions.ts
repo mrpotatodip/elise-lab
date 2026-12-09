@@ -1,6 +1,13 @@
 import type { ChefActionBody, StartChefSessionBody, SubmitChefRoundBody } from "@repo/contracts/chef";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { confirmNoDocsFn, reopenDecisionFn, sendActionFn, startSessionFn, submitRoundFn } from "../api/session-fns";
+import {
+  confirmNoDocsFn,
+  importDocsFn,
+  reopenDecisionFn,
+  sendActionFn,
+  startSessionFn,
+  submitRoundFn,
+} from "../api/session-fns";
 import { sessionKeys } from "./session-queries";
 
 export function useSessionStartActions() {
@@ -30,5 +37,9 @@ export function useSessionActions(sessionId: string) {
     mutationFn: () => confirmNoDocsFn({ data: { sessionId } }),
     onSettled,
   });
-  return { submitRound, reopenDecision, sendAction, confirmNoDocs };
+  const importDocs = useMutation({
+    mutationFn: () => importDocsFn({ data: { sessionId } }),
+    onSettled,
+  });
+  return { submitRound, reopenDecision, sendAction, confirmNoDocs, importDocs };
 }

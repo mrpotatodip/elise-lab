@@ -1,9 +1,11 @@
 import { useHelpers } from "../hooks/use-helpers";
 
-export function HelperStatus() {
+type HelperStatusProps = { helperId?: string };
+
+export function HelperStatus({ helperId }: HelperStatusProps) {
   const helpers = useHelpers();
   if (!helpers) return null;
-  const connected = helpers.filter((helper) => helper.connected);
+  const connected = helpers.filter((helper) => helper.connected && (!helperId || helper.id === helperId));
 
   return (
     <output className="text-sm text-muted-foreground">

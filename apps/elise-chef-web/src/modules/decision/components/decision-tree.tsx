@@ -1,4 +1,5 @@
 import type { ChefDecision } from "@repo/contracts/chef";
+import { AnswerText } from "#/components/ui/answer-text";
 import { Button } from "#/components/ui/button";
 import { type DecisionNode, decisionNodesOf } from "../utils/decision-nodes";
 
@@ -93,7 +94,7 @@ function DecisionRow({ decision, onReopen, reopening }: DecisionRowProps) {
         <p className="text-xs text-muted-foreground">
           {decision.answer.kind === "accept" ? "You accepted the recommendation" : "Your answer"}
         </p>
-        <p className="whitespace-pre-wrap">{decision.answer.text}</p>
+        <AnswerText answer={decision.answer} />
         {decision.answer.note ? <p className="text-muted-foreground">Note: {decision.answer.note}</p> : null}
         {onReopen ? (
           <Button variant="outline" disabled={reopening} onClick={() => onReopen(decision.id)}>

@@ -1,5 +1,7 @@
 import type { ChefSpecRevision } from "@repo/contracts/chef";
+import { AnswerText } from "#/components/ui/answer-text";
 import { Card } from "#/components/ui/card";
+import { Markdown } from "#/components/ui/markdown";
 
 type SpecViewProps = { revisions: readonly ChefSpecRevision[] };
 
@@ -30,7 +32,7 @@ function SpecRevision({ revision }: { revision: ChefSpecRevision }) {
   return (
     <>
       <h3 className="font-semibold">{revision.title}</h3>
-      <p className="whitespace-pre-wrap break-words text-sm">{revision.body}</p>
+      <Markdown>{revision.body}</Markdown>
       <details className="text-sm">
         <summary className="cursor-pointer rounded-md py-1 text-muted-foreground hover:bg-accent">
           Decisions it was written from ({revision.decisions.length})
@@ -42,7 +44,9 @@ function SpecRevision({ revision }: { revision: ChefSpecRevision }) {
                 <span className="mr-2 text-muted-foreground">{id}</span>
                 {title}
               </dt>
-              <dd className="whitespace-pre-wrap break-words">{answer.text}</dd>
+              <dd>
+                <AnswerText answer={answer} />
+              </dd>
               {answer.note ? <dd className="text-muted-foreground">Note: {answer.note}</dd> : null}
               {comment ? <dd className="text-muted-foreground">Round comment: {comment}</dd> : null}
             </div>

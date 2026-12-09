@@ -4,6 +4,9 @@ import {
   ChefFailureResponseSchema,
   type ChefFailureCodeValue,
   ChefHelpersResponseSchema,
+  CHEF_INSTRUCTIONS_KIND_VALUES,
+  ChefInstructionsResponseSchema,
+  SaveChefInstructionsBodySchema,
   ChefSessionListResponseSchema,
   ChefSessionResponseSchema,
   ChefTokensResponseSchema,
@@ -19,7 +22,13 @@ import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
 import { reopenFromPageSvc, sendActionSvc } from "#/modules/action/action-services";
 import { confirmNoDocsSvc } from "#/modules/doc/doc-services";
+import { requestImportSvc } from "#/modules/doc/import-request-services";
 import { listHelpersSvc } from "#/modules/helper/helper-services";
+import {
+  listInstructionsSvc,
+  resetInstructionsSvc,
+  saveInstructionsSvc,
+} from "#/modules/instructions/instructions-services";
 import {
   listSessionsSvc,
   readSessionSvc,
@@ -29,7 +38,7 @@ import {
 import { listTokensEffect } from "#/modules/token/token-queries";
 import { createTokenSvc, revokeTokenSvc } from "#/modules/token/token-services";
 
-const failureOf = <Code extends ChefFailureCodeValue>(code: Code) =>
+export const failureOf = <Code extends ChefFailureCodeValue>(code: Code) =>
   Schema.Struct({
     ...ChefFailureResponseSchema.fields,
     error: Schema.Struct({ code: Schema.Literal(code), message: Schema.String }),
@@ -66,6 +75,11 @@ const session = HttpApiGroup.make("session")
       .addSuccess(Schema.Struct({ data: Schema.Struct({ imported: Schema.Boolean }), error: Schema.Null })),
   )
   .add(
+    HttpApiEndpoint.post("importDocs", "/sessions/:sessionId/docs/import")
+      .setPath(Schema.Struct({ sessionId: Schema.UUID }))
+      .addSuccess(Schema.Struct({ data: Schema.Struct({ imported: Schema.Boolean }), error: Schema.Null })),
+  )
+  .add(
     HttpApiEndpoint.post("start", "/sessions")
       .setPayload(StartChefSessionBodySchema)
       .addSuccess(StartChefSessionResponseSchema),
@@ -88,8 +102,29 @@ const token = HttpApiGroup.make("token")
       .addSuccess(Schema.Struct({ data: Schema.Struct({ id: Schema.UUID }), error: Schema.Null })),
   );
 
+const InstructionsPath = Schema.Struct({ kind: Schema.Literal(...CHEF_INSTRUCTIONS_KIND_VALUES) });
+const InstructionsKindResponse = Schema.Struct({
+  data: Schema.Struct({ kind: Schema.String }),
+  error: Schema.Null,
+});
+
+const instructions = HttpApiGroup.make("instructions")
+  .add(HttpApiEndpoint.get("list", "/instructions").addSuccess(ChefInstructionsResponseSchema))
+  .add(
+    HttpApiEndpoint.post("save", "/instructions/:kind")
+      .setPath(InstructionsPath)
+      .setPayload(SaveChefInstructionsBodySchema)
+      .addSuccess(InstructionsKindResponse),
+  )
+  .add(
+    HttpApiEndpoint.post("reset", "/instructions/:kind/reset")
+      .setPath(InstructionsPath)
+      .addSuccess(InstructionsKindResponse),
+  );
+
 const pageApi = HttpApi.make("chef-page")
   .add(session)
+  .add(instructions)
   .add(helper)
   .add(token)
   .addError(failureOf("NOT_FOUND"), { status: 404 })
@@ -112,7 +147,7 @@ const toFailureBody = (failure: ChefFailure) => {
   }
 };
 
-const forPage = <A>(effect: Effect.Effect<A, ChefFailure | DbError>) =>
+export const forPage = <A>(effect: Effect.Effect<A, ChefFailure | DbError>) =>
   effect.pipe(
     dbErrorsAreDefects,
     Effect.map((data) => ({ data, error: null })),
@@ -134,7 +169,14 @@ export const pageWebHandler = (deps: ChefDeps) =>
                 forPage(submitRoundSvc(deps, path.sessionId, path.round, payload)),
               )
               .handle("noDocs", ({ path }) => forPage(confirmNoDocsSvc(deps, path.sessionId)))
+              .handle("importDocs", ({ path }) => forPage(requestImportSvc(deps, path.sessionId)))
               .handle("start", ({ payload }) => forPage(startHelperSessionSvc(deps, payload))),
+          ),
+          HttpApiBuilder.group(pageApi, "instructions", (handlers) =>
+            handlers
+              .handle("list", () => forPage(listInstructionsSvc(deps)))
+              .handle("save", ({ path, payload }) => forPage(saveInstructionsSvc(deps, path.kind, payload.body)))
+              .handle("reset", ({ path }) => forPage(resetInstructionsSvc(deps, path.kind))),
           ),
           HttpApiBuilder.group(pageApi, "helper", (handlers) =>
             handlers.handle("list", () => forPage(listHelpersSvc(deps))),

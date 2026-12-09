@@ -136,7 +136,42 @@ describe("the docs of a Codebase", () => {
     await chef.close();
   });
 
-  it("numbers ADRs once per Codebase, and rewriting a Decision's ADR keeps its number", async () => {
+  it("after an Export, rewrites in place for a new body and supersedes the ADR for a new title", async () => {
+    const chef = await openDocs();
+    const sessionId = await chef.startSession();
+    await settle(chef, sessionId, ["Q1"]);
+    const write = async (title: string, body: string) => {
+      const { value } = await chef.tool("write_adr", { sessionId, decisionId: "Q1", title, body });
+      return value.path as string;
+    };
+    const exported = async () => (await chef.tool("export_docs", { sessionId })).value.files;
+    await write("Store orders in SQLite", "One file.");
+    await exported();
+
+    const rewritten = await write("Store orders in SQLite", "One file, no server.");
+    const renamed = await write("Store orders in a JSON file", "Nothing to install.");
+
+    expect([rewritten, renamed]).toEqual([
+      adr("0001-store-orders-in-sqlite.md"),
+      adr("0002-store-orders-in-a-json-file.md"),
+    ]);
+    expect(await exported()).toEqual([
+      {
+        path: adr("0001-store-orders-in-sqlite.md"),
+        content: "---\nstatus: superseded by ADR-0002\n---\n\n# Store orders in SQLite\n\nOne file, no server.\n",
+      },
+      {
+        path: adr("0002-store-orders-in-a-json-file.md"),
+        content: "# Store orders in a JSON file\n\nNothing to install.\n",
+      },
+    ]);
+    expect(await write("Store orders in a JSON file", "Still nothing.")).toBe(
+      adr("0002-store-orders-in-a-json-file.md"),
+    );
+    await chef.close();
+  });
+
+  it("numbers ADRs once per Codebase, and a new title before any Export renames the ADR under its number", async () => {
     const chef = await openDocs();
     const start = async (name: string) => {
       const codebase = { remote: `git@github.com:owner/${name}.git`, path: `/work/${name}` };
@@ -164,7 +199,7 @@ describe("the docs of a Codebase", () => {
     expect(paths).toEqual([
       adr("0001-keep-it.md"),
       adr("0002-drop-it.md"),
-      adr("0001-keep-it.md"),
+      adr("0001-keep-it-all.md"),
       adr("0003-then-this.md"),
       adr("0001-elsewhere.md"),
     ]);

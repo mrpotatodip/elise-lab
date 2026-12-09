@@ -9,10 +9,10 @@ import { getSpecSvc, writeSpecSvc } from "#/modules/spec/spec-services";
 import { finishTicketSvc, listTicketsSvc, startTicketSvc, writeTicketsSvc } from "#/modules/ticket/ticket-services";
 import { FinishTicket, GetSpec, ListTickets, StartTicket, WaitForAction, WriteSpec, WriteTickets } from "./build-tools";
 import { readFrontierSvc, recordDecisionSvc, reopenDecisionSvc } from "#/modules/decision/decision-services";
-import { addGlossaryTermSvc, exportDocsSvc, importDocsSvc, writeAdrSvc } from "#/modules/doc/doc-services";
+import { addGlossaryTermSvc, exportDocsSvc, writeAdrSvc } from "#/modules/doc/doc-services";
 import { askRoundSvc, startSessionSvc } from "#/modules/session/session-services";
 import { GetFrontier, RecordDecision, ReopenDecision } from "./decision-tools";
-import { AddGlossaryTerm, ExportDocs, ImportDocs, WriteAdr } from "./doc-tools";
+import { AddGlossaryTerm, ExportDocs, WriteAdr } from "./doc-tools";
 import { ToolFailureSchema } from "./tool-failure";
 
 const QuestionListSchema = Schema.Array(ChefQuestionSchema).pipe(
@@ -72,7 +72,6 @@ export const chefToolkit = Toolkit.make(
   AddGlossaryTerm,
   WriteAdr,
   ExportDocs,
-  ImportDocs,
   WaitForAction,
   WriteSpec,
   GetSpec,
@@ -98,7 +97,6 @@ export const chefToolHandlers = (deps: ChefDeps) =>
     add_glossary_term: (request) => forAgent(addGlossaryTermSvc(deps, request)),
     write_adr: (request) => forAgent(writeAdrSvc(deps, request)),
     export_docs: ({ sessionId }) => forAgent(exportDocsSvc(deps, sessionId)),
-    import_docs: (request) => forAgent(importDocsSvc(deps, request)),
     wait_for_action: ({ sessionId }) => forAgent(waitForActionSvc(deps, sessionId)),
     write_spec: (request) => forAgent(writeSpecSvc(deps, request)),
     get_spec: (request) => forAgent(getSpecSvc(deps, request)),

@@ -9,11 +9,11 @@ type SessionFrameProps = {
   session: ChefSession;
   status: ReactNode;
   decisions: ReactNode;
-  onNoDocs?: () => void;
+  docsSetup?: ReactNode;
   children: ReactNode;
 };
 
-export function SessionFrame({ session, status, decisions, onNoDocs, children }: SessionFrameProps) {
+export function SessionFrame({ session, status, decisions, docsSetup, children }: SessionFrameProps) {
   return (
     <>
       <header className="flex items-center justify-between gap-4 border-b border-border px-6 py-3">
@@ -22,7 +22,7 @@ export function SessionFrame({ session, status, decisions, onNoDocs, children }:
       </header>
       <SessionColumns
         aside={
-          <SessionAside docs={session.docs} onNoDocs={onNoDocs}>
+          <SessionAside docs={session.docs} docsSetup={docsSetup}>
             {decisions}
           </SessionAside>
         }

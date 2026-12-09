@@ -1,11 +1,14 @@
-import { CHEF_TOKEN_NAME_MAX, CHEF_TOKEN_SCOPE_VALUES, type ChefTokenScopeValue } from "@repo/contracts/chef";
+import { CHEF_TOKEN_SCOPE_VALUES, type ChefTokenScopeValue } from "@repo/contracts/chef";
 import { useForm } from "@tanstack/react-form";
 import { Suspense } from "react";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
 import { Skeleton } from "#/components/ui/skeleton";
+import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { TokenNewSchema } from "../schemas/token-schemas";
 import { useSuspenseTokens } from "../hooks/use-token";
 import { useTokenActions } from "../hooks/use-token-actions";
 
@@ -35,10 +38,10 @@ function TokenView() {
   const defaultValues: { name: string; scope: ChefTokenScopeValue } = { name: "", scope: "mcp" };
   const form = useForm({
     defaultValues,
+    validators: { onSubmit: TokenNewSchema },
     onSubmit: async ({ value }) => {
-      const name = value.name.trim();
-      if (!name) return;
-      await createToken.mutateAsync({ name, scope: value.scope }, { onSuccess: () => form.reset() }).catch(() => {});
+      const body = { name: value.name.trim(), scope: value.scope };
+      await createToken.mutateAsync(body, { onSuccess: () => form.reset() }).catch(() => {});
     },
   });
   const failed = createToken.error ?? revokeToken.error;
@@ -46,7 +49,8 @@ function TokenView() {
   return (
     <>
       <form
-        className="flex flex-wrap gap-2"
+        noValidate
+        className="flex flex-wrap items-start gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void form.handleSubmit();
@@ -54,14 +58,16 @@ function TokenView() {
       >
         <form.Field name="name">
           {(field) => (
-            <Input
-              aria-label="Token name"
-              className="min-w-48 flex-1"
-              placeholder="Name, such as laptop"
-              maxLength={CHEF_TOKEN_NAME_MAX}
-              value={field.state.value}
-              onChange={(event) => field.handleChange(event.target.value)}
-            />
+            <div className="flex min-w-48 flex-1 flex-col gap-1">
+              <Input
+                {...fieldAria(fieldMessage(field), "token-name")}
+                aria-label="Token name"
+                placeholder="Name, such as laptop"
+                value={field.state.value}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
+              <FieldError id="token-name" message={fieldMessage(field)} />
+            </div>
           )}
         </form.Field>
         <form.Field name="scope">
@@ -82,13 +88,9 @@ function TokenView() {
             </Select>
           )}
         </form.Field>
-        <form.Subscribe selector={(state) => state.values.name.trim() !== ""}>
-          {(named) => (
-            <Button type="submit" disabled={!named || createToken.isPending}>
-              Make token
-            </Button>
-          )}
-        </form.Subscribe>
+        <Button type="submit" disabled={createToken.isPending}>
+          Make token
+        </Button>
       </form>
       {createToken.data ? (
         <Card>

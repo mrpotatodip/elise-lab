@@ -1,11 +1,11 @@
 use super::claude::{self, Job};
-use super::{find_checkouts, Settings};
+use super::{docs, find_checkouts, Settings};
 use futures_util::{SinkExt, StreamExt};
 use reqwest::Url;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpStream;
@@ -67,6 +67,14 @@ pub async fn check_line(settings: &Settings, token: &str, name: &str) -> Result<
 #[serde(tag = "type", rename_all = "lowercase")]
 enum Incoming {
     Job(Job),
+    Import(Import),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Import {
+    session_id: String,
+    path: String,
 }
 
 struct Jobs {
@@ -87,17 +95,39 @@ impl Jobs {
         self.sessions.iter().filter(|(_, turn)| Arc::strong_count(turn) > 1).map(|(session_id, _)| session_id).collect()
     }
 
-    fn refusal(&self, job: &Job) -> Option<&'static str> {
-        let canonical = uuid::Uuid::parse_str(&job.session_id).is_ok_and(|id| id.to_string() == job.session_id);
+    fn refusal(&self, session_id: &str, path: &str) -> Option<&'static str> {
+        let canonical = uuid::Uuid::parse_str(session_id).is_ok_and(|id| id.to_string() == session_id);
         if !canonical {
             return Some("The job's Session id is not an id");
         }
-        (!self.reported.contains(&job.path)).then_some("This agent did not report that folder as a Codebase")
+        (!self.reported.contains(path)).then_some("This agent did not report that folder as a Codebase")
+    }
+
+    fn import(&self, Import { session_id, path }: Import) {
+        let read = match self.refusal(&session_id, &path) {
+            Some(why) => Err(why.to_string()),
+            None => docs::read_docs(Path::new(&path)),
+        };
+        let reply = match read {
+            Ok(files) => {
+                println!("elise chef: sending {} docs of {path}", files.len());
+                json!({ "type": "import_files", "sessionId": session_id, "files": files })
+            }
+            Err(why) => {
+                eprintln!("elise chef: nothing was Imported. {why}");
+                json!({ "type": "import_failed", "sessionId": session_id, "message": why })
+            }
+        };
+        let _ = self.replies.send(reply.to_string());
     }
 
     fn take(&mut self, text: &str) {
-        let Ok(Incoming::Job(job)) = serde_json::from_str(text) else { return };
-        if let Some(why) = self.refusal(&job) {
+        let job = match serde_json::from_str(text) {
+            Ok(Incoming::Job(job)) => job,
+            Ok(Incoming::Import(import)) => return self.import(import),
+            Err(_) => return,
+        };
+        if let Some(why) = self.refusal(&job.session_id, &job.path) {
             eprintln!("elise chef: a job was refused. {why}");
             let _ = self.replies.send(failed(&job.session_id, why));
             return;

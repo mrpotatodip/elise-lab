@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 
 const [checkout, address = "http://localhost:3401"] = process.argv.slice(2);
 const token = process.env.CHEF_TOKEN;
@@ -9,56 +9,64 @@ if (!checkout || !token) {
   process.exit(1);
 }
 
+const FILE_BYTES_MAX = 256 * 1024;
+const BYTES_MAX = 768 * 1024;
+
+const stop = (message) => {
+  console.error(message);
+  process.exit(1);
+};
+
 const root = resolve(checkout);
 const has = (path) => existsSync(join(root, path));
-const read = (path) => ({ path, content: readFileSync(join(root, path), "utf8") });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+let bytes = 0;
+
+const read = (path) => {
+  const real = realpathSync(join(root, path));
+  if (!real.startsWith(realpathSync(root) + sep) || !real.endsWith(".md")) {
+    stop(`Nothing was Imported: ${path} leads outside the checkout's docs.`);
+  }
+  const { size } = statSync(real);
+  if (size > FILE_BYTES_MAX) stop(`Nothing was Imported: ${path} is larger than 256 KB.`);
+  bytes += size;
+  if (bytes > BYTES_MAX) stop("Nothing was Imported: the docs are larger than 768 KB together.");
+  try {
+    return { path, content: decoder.decode(readFileSync(real)) };
+  } catch {
+    return stop(`Nothing was Imported: ${path} is not UTF-8 text.`);
+  }
+};
 
 const adrs = has("docs/adr")
   ? readdirSync(join(root, "docs/adr"))
       .filter((name) => /^\d{4}-.+\.md$/.test(name))
       .sort()
-      .map((name) => `docs/adr/${name}`)
+      .map((name) => read(`docs/adr/${name}`))
   : [];
-const map = has("GLOSSARY-MAP.md") ? read("GLOSSARY-MAP.md").content : undefined;
-const listed = [...(map ?? "").matchAll(/\]\(\.\/(.*?GLOSSARY\.md)\)/g)].map(([, path]) => path);
-const glossaries = map === undefined ? ["GLOSSARY.md"] : [...new Set(listed)];
-const paths = [...adrs, ...(map === undefined ? [] : ["GLOSSARY-MAP.md"]), ...glossaries.filter(has)];
+const map = has("GLOSSARY-MAP.md") ? read("GLOSSARY-MAP.md") : undefined;
+const listed = [...(map?.content ?? "").matchAll(/\]\(\.\/(.*?GLOSSARY\.md)\)/g)].map(([, path]) => path);
+const glossaries = map ? [...new Set(listed)] : ["GLOSSARY.md"];
+const files = [...adrs, ...(map ? [map] : []), ...glossaries.filter(has).map(read)];
 
-if (paths.length === 0) {
-  console.error('No docs found. In the Session\'s Docs tab, press "This Codebase has no docs".');
-  process.exit(1);
-}
+if (files.length === 0) stop('No docs found. In the Session\'s Docs tab, press "This Codebase has no docs".');
 
 const remoteOf = () => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
   try {
-    return execFileSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).trim();
+    return execFileSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8", env }).trim();
   } catch {
     return root;
   }
 };
 
-const response = await fetch(new URL("/mcp", address), {
+const response = await fetch(new URL("/import", address), {
   method: "POST",
-  headers: {
-    "content-type": "application/json",
-    accept: "application/json, text/event-stream",
-    authorization: `Bearer ${token}`,
-  },
-  body: JSON.stringify({
-    jsonrpc: "2.0",
-    id: 1,
-    method: "tools/call",
-    params: { name: "import_docs", arguments: { remote: remoteOf(), path: root, files: paths.map(read) } },
-  }),
+  headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+  body: JSON.stringify({ remote: remoteOf(), path: root, files }),
 });
-if (!response.ok) {
-  console.error(`Chef answered ${response.status}`);
-  process.exit(1);
+const answer = await response.json().catch(() => null);
+if (!response.ok || !answer?.data) {
+  stop(`Chef refused the Import: ${answer?.error?.message ?? `it answered ${response.status}`}`);
 }
-const { result, error } = await response.json();
-if (error || !result) {
-  console.error(`Chef refused the call: ${error?.message ?? "no result"}`);
-  process.exit(1);
-}
-console.log(`${paths.length} files read: ${result.content[0].text}`);
-process.exit(result.isError ? 1 : 0);
+console.log(`${files.length} files read: ${JSON.stringify(answer.data)}`);

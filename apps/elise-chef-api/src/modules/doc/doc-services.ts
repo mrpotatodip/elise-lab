@@ -7,6 +7,10 @@ import { isSettled } from "#/modules/decision/decision-services";
 import { tellSessionSvc } from "#/modules/line/line-services";
 import { upsertCodebaseEffect } from "#/modules/session/session-queries";
 import {
+  type AdrWrite,
+  exportAdrsEffect,
+  type StoredAdr,
+  supersedeAdrEffect,
   findCodebaseEffect,
   insertContextEffect,
   insertImportEffect,
@@ -21,12 +25,12 @@ import { parseDocFiles } from "./utils/doc-parse";
 
 const NEVER_IMPORTED = [
   "This Codebase's docs were never Imported, so an Export could overwrite files Chef has not read.",
-  "Only the user can Import them: with the import script, or, if the checkout has none, with the button",
-  "in the Docs tab of the Session's page.",
+  "Only the user can do it, in the Docs tab of the Session's page: Import docs, or, if the checkout has none,",
+  '"This Codebase has no docs".',
 ].join(" ");
 
 const NOTHING_TO_IMPORT = [
-  "Nothing was Imported: only the user can say a Codebase has no docs, with the button in the Docs tab",
+  'Nothing was Imported: the checkout has no docs to read. Press "This Codebase has no docs" in the Docs tab',
   "of the Session's page.",
 ].join(" ");
 
@@ -106,7 +110,7 @@ export const writeAdrSvc = (
       const message = `The Codebase has no Context ${context}. Add one of its terms first.`;
       return yield* new Invalid({ message });
     }
-    const saved = yield* saveAdrEffect(deps.db, {
+    const write = {
       codebaseId,
       decisionId: decision.rowId,
       sessionId,
@@ -115,10 +119,26 @@ export const writeAdrSvc = (
       body: body.trim(),
       status,
       contextId,
-    });
+    };
+    const adrs = yield* listAdrsEffect(deps.db, codebaseId);
+    const written = adrs.find((adr) => adr.decisionId === decision.rowId);
+    const saved =
+      written?.exportedAt && written.title !== title
+        ? yield* writeSuccessorSvc(deps, written, write, adrs.at(-1)!.number + 1)
+        : yield* saveAdrEffect(deps.db, write);
     yield* tellSessionSvc(deps, sessionId);
     return { number: saved.number, path: adrPath(saved) };
   });
+
+const writeSuccessorSvc = (deps: ChefDeps, old: StoredAdr, write: AdrWrite, number: number) => {
+  const next = {
+    ...write,
+    number,
+    status: write.status ?? old.status ?? undefined,
+    contextId: write.contextId ?? old.contextId ?? undefined,
+  };
+  return supersedeAdrEffect(deps.db, old.id, next).pipe(Effect.as(next));
+};
 
 export type ImportDocsRequest = ChefCodebase & { files: readonly DocFile[] };
 
@@ -181,8 +201,8 @@ export const exportDocsSvc = (
 ): Effect.Effect<{ files: DocFile[] }, NotFound | Conflict | DbError> =>
   Effect.gen(function* () {
     const { id: codebaseId, glossaryMapNotes } = yield* findImportedCodebase(deps, sessionId);
-    const adrs = yield* listAdrsEffect(deps.db, codebaseId);
     const contexts = yield* listContextsEffect(deps.db, codebaseId);
     const terms = yield* listTermsEffect(deps.db, codebaseId);
+    const adrs = yield* exportAdrsEffect(deps.db, codebaseId);
     return { files: docFiles(adrs, contexts, terms, glossaryMapNotes) };
   });

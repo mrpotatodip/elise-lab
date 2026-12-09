@@ -1,11 +1,11 @@
-import type { ChefCodebase, ChefHelper } from "@repo/contracts/chef";
+import type { ChefCodebase, ChefHelper, ChefInstructionsKindValue } from "@repo/contracts/chef";
 import { Effect, Option, Schema } from "effect";
 import type { ChefDeps, HelperLine } from "#/deps";
 import { Conflict, type DbError, type NotFound } from "#/errors";
 import { countJobEffect, dropLostJobsEffect } from "#/modules/action/action-queries";
 import { findCodebaseEffect, listContextsEffect } from "#/modules/doc/doc-queries";
+import { receiveImportSvc } from "#/modules/doc/import-receive-services";
 import { readInstructionsEffect } from "#/modules/instructions/instructions-queries";
-import type { InstructionsKind } from "#/modules/instructions/instructions-text";
 import { helperConnectedSvc, sendToHelperSvc, tellSessionSvc } from "#/modules/line/line-services";
 import { setAgentErrorEffect } from "#/modules/session/session-queries";
 import { HelperMessageSchema } from "./helper-messages";
@@ -33,6 +33,9 @@ export const helperMessageSvc = (deps: ChefDeps, line: HelperLine, text: string)
     if (message.type === "checkouts") {
       if (message.running) yield* dropLostJobsEffect(deps.db, line.helperId, message.running);
       return yield* saveCheckoutsEffect(deps.db, line.helperId, message.checkouts);
+    }
+    if (message.type === "import_files" || message.type === "import_failed") {
+      return yield* receiveImportSvc(deps, line.ownerPartyId, message);
     }
     const target = { sessionId: message.sessionId, helperId: line.helperId };
     yield* countJobEffect(deps.db, target, -1, message.type === "job_done");
@@ -62,6 +65,8 @@ const reportsCheckoutSvc = (deps: ChefDeps, helperId: string, codebase: ChefCode
 
 const notReported = ({ path }: ChefCodebase) => `Your Mac no longer reports ${path} as this Codebase's checkout.`;
 
+export const NO_AGENT = "No agent is connected. Start `elise chef run` on your Mac, then try again.";
+
 export const requireAgentSvc = (
   deps: ChefDeps,
   helperId: string,
@@ -69,9 +74,7 @@ export const requireAgentSvc = (
 ): Effect.Effect<void, Conflict | DbError> =>
   Effect.gen(function* () {
     if (!(yield* helperConnectedSvc(deps, helperId))) {
-      return yield* new Conflict({
-        message: "No agent is connected. Start `elise chef run` on your Mac, then try again.",
-      });
+      return yield* new Conflict({ message: NO_AGENT });
     }
     if (!(yield* reportsCheckoutSvc(deps, helperId, codebase))) {
       return yield* new Conflict({ message: notReported(codebase) });
@@ -84,7 +87,7 @@ export type JobRequest = {
   codebase: ChefCodebase;
   resume: boolean;
   message: string;
-  kind?: InstructionsKind;
+  kind?: ChefInstructionsKindValue;
   claimed?: boolean;
 };
 

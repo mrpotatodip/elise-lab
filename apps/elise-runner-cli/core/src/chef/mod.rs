@@ -1,5 +1,6 @@
 mod checkouts;
 mod claude;
+mod docs;
 mod launch_agent;
 mod line;
 mod setup;

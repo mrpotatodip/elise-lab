@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { chefApp, type ChefEnv } from "#/chef-env";
 import type { HelperLine } from "#/deps";
-import type { HelperJob } from "#/modules/helper/helper-messages";
+import type { HelperRequest } from "#/modules/helper/helper-messages";
 
 const SILENT_MS = 60_000;
 
@@ -43,9 +43,9 @@ export class ChefHelperObject extends DurableObject<ChefEnv> {
     return this.live() !== undefined;
   }
 
-  send(job: HelperJob) {
+  send(request: HelperRequest) {
     const socket = this.live();
-    socket?.send(JSON.stringify(job));
+    socket?.send(JSON.stringify(request));
     return socket !== undefined;
   }
 

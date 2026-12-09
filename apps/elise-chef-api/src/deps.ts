@@ -1,5 +1,5 @@
 import type { createDb } from "@repo/db-elise/client";
-import type { HelperJob } from "#/modules/helper/helper-messages";
+import type { HelperRequest } from "#/modules/helper/helper-messages";
 
 export type ChefDb = ReturnType<typeof createDb>;
 
@@ -13,7 +13,7 @@ export type HelperLine = { helperId: string; ownerPartyId: string };
 export type HelperLines = {
   accept: (request: Request, line: HelperLine) => Promise<Response>;
   connected: (helperId: string) => Promise<boolean>;
-  send: (helperId: string, job: HelperJob) => Promise<boolean>;
+  send: (helperId: string, request: HelperRequest) => Promise<boolean>;
   drop: (helperId: string) => Promise<void>;
 };
 

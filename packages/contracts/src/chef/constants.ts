@@ -15,6 +15,11 @@ export const CHEF_TICKETS_MAX = 100;
 export const CHEF_CRITERIA_MAX = 30;
 
 // -----
+// Instructions
+// -----
+export const CHEF_INSTRUCTIONS_MAX = 20_000;
+
+// -----
 // Chef tokens
 // -----
 export const CHEF_TOKEN_NAME_MAX = 100;

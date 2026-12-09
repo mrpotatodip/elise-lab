@@ -1,10 +1,12 @@
 import type { ChefAnswer, ChefQuestion, ChefRound } from "@repo/contracts/chef";
+import { AnswerText } from "#/components/ui/answer-text";
 import { Card } from "#/components/ui/card";
 
-const answerText = (question: ChefQuestion, answer: ChefAnswer | undefined) => {
-  if (!answer) return "No answer yet";
-  if (answer.kind === "defer") return "Asked to be asked later";
-  return answer.kind === "own" ? answer.text : question.recommendation;
+const recordedAnswer = (question: ChefQuestion, answer: ChefAnswer | undefined) => {
+  if (!answer) return { kind: "own" as const, text: "No answer yet" };
+  if (answer.kind === "defer") return { kind: "own" as const, text: "Asked to be asked later" };
+  if (answer.kind === "own") return { kind: answer.kind, text: answer.text ?? "" };
+  return { kind: answer.kind, text: question.recommendation };
 };
 
 type SessionRoundRecordProps = { round: ChefRound };
@@ -22,7 +24,9 @@ export function SessionRoundRecord({ round }: SessionRoundRecordProps) {
                 <span className="mr-2 text-muted-foreground">{question.id}</span>
                 {question.title}
               </dt>
-              <dd className="whitespace-pre-wrap">{answerText(question, answer)}</dd>
+              <dd>
+                <AnswerText answer={recordedAnswer(question, answer)} />
+              </dd>
               {answer?.note ? <dd className="text-muted-foreground">Note: {answer.note}</dd> : null}
             </div>
           );

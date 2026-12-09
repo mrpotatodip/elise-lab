@@ -114,6 +114,28 @@ describe("an Action on a Session the helper runs", () => {
     expect(chef.jobs[2].message).toContain("reopened Decision Q1");
     await chef.close();
   });
+
+  it("reopens with the Mac off, sends nothing, and the next button press carries it", async () => {
+    const chef = await openChef();
+    const { sessionId, finishJob } = await settledByHelper(chef);
+    await finishJob(sessionId);
+    await finishJob(sessionId);
+    chef.online.clear();
+
+    expect((await chef.reopen(sessionId, "Q1")).status).toBe(200);
+
+    const reopened = await chef.readSession(sessionId);
+    expect(reopened.decisions[0].state).toBe("open");
+    expect(reopened.agent).toBe("disconnected");
+    chef.online.add(HELPER_ID);
+    expect(chef.jobs).toHaveLength(2);
+
+    expect((await chef.act(sessionId, { action: "keep_going" })).status).toBe(200);
+
+    expect(chef.jobs).toHaveLength(3);
+    expect(chef.jobs[2].message).toContain("reopened Decision Q1");
+    await chef.close();
+  });
 });
 
 describe("a job", () => {

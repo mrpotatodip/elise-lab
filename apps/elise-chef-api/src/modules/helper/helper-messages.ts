@@ -1,5 +1,6 @@
 import { ChefCodebaseSchema } from "@repo/contracts/chef";
 import { Schema } from "effect";
+import { DocFilesSchema } from "#/modules/doc/utils/doc-files-schema";
 
 export const HelperJobSchema = Schema.Struct({
   type: Schema.Literal("job"),
@@ -9,6 +10,12 @@ export const HelperJobSchema = Schema.Struct({
   glossaries: Schema.Array(Schema.String),
   instructions: Schema.String,
   message: Schema.String,
+});
+
+export const HelperImportSchema = Schema.Struct({
+  type: Schema.Literal("import"),
+  sessionId: Schema.String,
+  path: Schema.String,
 });
 
 export const HELPER_CHECKOUTS_MAX = 1000;
@@ -26,7 +33,11 @@ export const HelperMessageSchema = Schema.parseJson(
       sessionId: Schema.UUID,
       message: Schema.String,
     }),
+    Schema.Struct({ type: Schema.Literal("import_files"), sessionId: Schema.UUID, files: DocFilesSchema }),
+    Schema.Struct({ type: Schema.Literal("import_failed"), sessionId: Schema.UUID, message: Schema.String }),
   ),
 );
 
 export type HelperJob = Schema.Schema.Type<typeof HelperJobSchema>;
+export type HelperImport = Schema.Schema.Type<typeof HelperImportSchema>;
+export type HelperRequest = HelperJob | HelperImport;

@@ -301,6 +301,104 @@ fn a_job_for_something_it_did_not_report_runs_nothing() {
     assert!(mac.claude_runs().is_empty());
 }
 
+const IMPORT: &str = include_str!("../../../../packages/contracts/fixtures/chef-helper/import.json");
+const IMPORT_CHECKOUT: &str = include_str!("../../../../packages/contracts/fixtures/chef-import/checkout.json");
+
+fn adr(name: &str) -> String {
+    format!("docs/adr/{name}")
+}
+
+fn asked_to_import(mac: &Mac, change: impl Fn(&Mac)) -> Value {
+    let chef = Chef::start();
+    let fixture: Value = serde_json::from_str(IMPORT_CHECKOUT).unwrap();
+    let adrs = fixture["adrs"].as_object().unwrap().iter().map(|(name, content)| (adr(name), content));
+    let others = fixture["files"].as_object().unwrap().iter().map(|(path, content)| (path.clone(), content));
+    for (path, content) in adrs.chain(others) {
+        let file = mac.checkout.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, content.as_str().unwrap()).unwrap();
+    }
+    std::fs::write(mac.root.join("outside.md"), "# Secret\n").unwrap();
+    change(mac);
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+    let mut line = chef.accept();
+    line.read();
+    let mut import: Value = serde_json::from_str(IMPORT).unwrap();
+    import["path"] = json!(mac.checkout.to_str().unwrap());
+    line.send(&import);
+    line.read()
+}
+
+#[test]
+fn an_import_sends_the_files_of_the_shared_fixture_and_starts_no_claude() {
+    let mac = Mac::new();
+
+    let reply = asked_to_import(&mac, |_| {});
+
+    let fixture: Value = serde_json::from_str(IMPORT_CHECKOUT).unwrap();
+    let names = |key: &str| fixture[key].as_array().unwrap().iter().map(|name| name.as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let adrs = names("selectedAdrs").into_iter().map(|name| json!({ "path": adr(&name), "content": fixture["adrs"][&name] }));
+    let others = names("selectedFiles").into_iter().map(|path| json!({ "path": path, "content": fixture["files"][&path] }));
+    let selected: Vec<Value> = adrs.chain(others).collect();
+    assert_eq!(reply, json!({ "type": "import_files", "sessionId": SESSION, "files": selected }));
+    assert!(mac.claude_runs().is_empty());
+}
+
+#[test]
+fn an_import_sends_nothing_when_a_file_leads_outside_the_checkout_or_is_too_large() {
+    type Change = fn(&Mac);
+    let cases: [(Change, &str); 4] = [
+        (
+            |mac| std::os::unix::fs::symlink(mac.root.join("outside.md"), mac.checkout.join(adr("0009-leak.md"))).unwrap(),
+            "0009-leak.md leads outside",
+        ),
+        (
+            |mac| {
+                let map = "# Glossary Map\n\n## Contexts\n\n- [Out](./../../outside/GLOSSARY.md)\n";
+                std::fs::write(mac.checkout.join("GLOSSARY-MAP.md"), map).unwrap();
+                std::fs::create_dir_all(mac.root.join("outside")).unwrap();
+                std::fs::write(mac.root.join("outside/GLOSSARY.md"), "# Secret\n").unwrap();
+            },
+            "outside/GLOSSARY.md leads outside",
+        ),
+        (
+            |mac| {
+                std::fs::write(mac.checkout.join(".env"), "SECRET=1\n").unwrap();
+                std::os::unix::fs::symlink(mac.checkout.join(".env"), mac.checkout.join(adr("0009-env.md"))).unwrap();
+            },
+            "0009-env.md leads outside",
+        ),
+        (
+            |mac| std::fs::write(mac.checkout.join(adr("0009-big.md")), "x".repeat(256 * 1024 + 1)).unwrap(),
+            "0009-big.md is larger than 256 KB",
+        ),
+    ];
+
+    for (change, why) in cases {
+        let mac = Mac::new();
+        let reply = asked_to_import(&mac, change);
+        assert_eq!(reply["type"], "import_failed", "{why}: {reply}");
+        assert!(reply["message"].as_str().unwrap().contains(why), "{why}: {reply}");
+        assert!(!reply.to_string().contains("Secret"));
+    }
+}
+
+#[test]
+fn an_import_of_a_folder_the_helper_did_not_report_reads_nothing() {
+    let (mac, chef) = (Mac::new(), Chef::start());
+    mac.login(&chef);
+    let _helper = mac.start_helper();
+    let mut line = chef.accept();
+    line.read();
+    let mut import: Value = serde_json::from_str(IMPORT).unwrap();
+    import["path"] = json!(mac.root.join("code/notes").to_str().unwrap());
+
+    line.send(&import);
+
+    assert_eq!(line.read()["type"], "import_failed");
+}
+
 #[test]
 fn a_claude_that_fails_is_reported_to_chef() {
     let (mac, chef) = (Mac::new(), Chef::start());

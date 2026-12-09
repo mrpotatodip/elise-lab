@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect";
 import type { ChefDeps } from "#/deps";
 import { LineError } from "#/errors";
-import type { HelperJob } from "#/modules/helper/helper-messages";
+import type { HelperRequest } from "#/modules/helper/helper-messages";
 
 const reach = <A>(call: () => Promise<A>) =>
   Effect.tryPromise({ try: call, catch: (cause) => new LineError({ cause }) });
@@ -20,8 +20,8 @@ export const tellSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect
 export const helperConnectedSvc = (deps: ChefDeps, helperId: string): Effect.Effect<boolean> =>
   reach(() => deps.helpers.connected(helperId)).pipe(orElse(false));
 
-export const sendToHelperSvc = (deps: ChefDeps, helperId: string, job: HelperJob): Effect.Effect<boolean> =>
-  reach(() => deps.helpers.send(helperId, job)).pipe(orElse(false));
+export const sendToHelperSvc = (deps: ChefDeps, helperId: string, request: HelperRequest): Effect.Effect<boolean> =>
+  reach(() => deps.helpers.send(helperId, request)).pipe(orElse(false));
 
 export const dropHelperSvc = (deps: ChefDeps, helperId: string): Effect.Effect<void> =>
   reach(() => deps.helpers.drop(helperId)).pipe(Effect.orDie);

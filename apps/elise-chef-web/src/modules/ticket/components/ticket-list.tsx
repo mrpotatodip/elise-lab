@@ -1,5 +1,6 @@
 import type { ChefCriterion, ChefTicket } from "@repo/contracts/chef";
 import { Card } from "#/components/ui/card";
+import { Markdown } from "#/components/ui/markdown";
 
 const STATUS: Record<ChefTicket["status"], string> = {
   open: "Open",
@@ -52,16 +53,14 @@ function TicketCard({ ticket }: { ticket: ChefTicket }) {
       {ticket.affected ? (
         <p className="text-sm text-destructive">A Decision it carries out has changed since it was written.</p>
       ) : null}
-      <p className="whitespace-pre-wrap break-words text-sm">{ticket.description}</p>
+      <Markdown>{ticket.description}</Markdown>
       <ul className="flex flex-col gap-1 text-sm">
         {ticket.criteria.map((criterion) => {
           const { mark, label } = criterionMark(criterion);
           return (
-            <li key={criterion.number}>
-              <span aria-hidden="true" className="mr-2">
-                {mark}
-              </span>
-              {criterion.text}
+            <li key={criterion.number} className="flex gap-2">
+              <span aria-hidden="true">{mark}</span>
+              <Markdown>{criterion.text}</Markdown>
               <span className="sr-only">, {label}</span>
             </li>
           );

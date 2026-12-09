@@ -15,7 +15,7 @@ export class ChefPageEntrypoint extends WorkerEntrypoint<ChefEnv> {
 }
 
 // -----
-// Public: both routes sign in
+// Public: every route signs in
 // with a Chef token.
 // -----
 export default {
@@ -23,6 +23,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/mcp") return chefApp(env).mcp(request);
     if (pathname === "/helper/line") return chefApp(env).helperLine(request);
+    if (pathname === "/import") return chefApp(env).importDocs(request);
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<ChefEnv>;

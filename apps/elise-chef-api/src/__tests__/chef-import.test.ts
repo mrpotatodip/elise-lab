@@ -1,4 +1,5 @@
-import { CHECKOUT, openChef } from "./chef-session";
+import importFixture from "../../../../packages/contracts/fixtures/chef-helper/import.json";
+import { CHECKOUT, HELPER_ID, openChef } from "./chef-session";
 
 const adr = (file: string) => `docs/adr/${file}`;
 
@@ -61,8 +62,14 @@ const FILES = [
 
 type Chef = Awaited<ReturnType<typeof openChef>>;
 
-const importDocs = (chef: Chef, files: { path: string; content: string }[]) =>
-  chef.tool("import_docs", { ...CHECKOUT, files });
+const importDocs = (chef: Chef, files: { path: string; content: string }[]) => chef.importDocs(files);
+
+const handSessionWithHelper = async (chef: Chef) => {
+  const helper = await chef.connectHelper();
+  return { ...helper, sessionId: await chef.startSession() };
+};
+
+const pressImport = (chef: Chef, sessionId: string) => chef.postPage(`/sessions/${sessionId}/docs/import`);
 
 const exportDocs = async (chef: Chef) => {
   const sessionId = await chef.startSession();
@@ -107,7 +114,17 @@ describe("Import", () => {
     await chef.close();
   });
 
-  it("of nothing is the owner's to confirm, never the agent's", async () => {
+  it("is no agent tool, so an agent cannot mark a Codebase Imported with part of its files", async () => {
+    const chef = await openChef({ waitMs: 50 });
+
+    const tools = await chef.listTools();
+
+    expect(tools).toContain("export_docs");
+    expect(tools).not.toContain("import_docs");
+    await chef.close();
+  });
+
+  it("of nothing is the owner's to confirm", async () => {
     const chef = await openChef({ waitMs: 50 });
     const sessionId = await chef.startSession();
 
@@ -121,6 +138,57 @@ describe("Import", () => {
 
     expect((await chef.readSession(sessionId)).docs.imported).toBe(true);
     expect((await chef.tool("export_docs", { sessionId })).value.files).toEqual([]);
+    await chef.close();
+  });
+
+  it("from the page asks the helper for the files and takes what it reads", async () => {
+    const chef = await openChef({ waitMs: 50 });
+    const { sessionId, report } = await handSessionWithHelper(chef);
+
+    const pressed = pressImport(chef, sessionId);
+    await expect.poll(() => chef.imports.length).toBe(1);
+    expect(chef.imports[0]).toEqual({ ...importFixture, sessionId, path: CHECKOUT.path });
+    await report({ type: "import_files", sessionId, files: FILES });
+
+    expect((await pressed).status).toBe(200);
+    expect((await chef.tool("export_docs", { sessionId })).value.files).toEqual(FILES);
+    await chef.close();
+  });
+
+  it.each([
+    [
+      "the helper cannot read them",
+      { type: "import_failed", message: `${adr("0001-x.md")} leads outside the checkout` },
+      "leads outside the checkout",
+    ],
+    ["the checkout has no docs", { type: "import_files", files: [] }, "no docs to read"],
+  ])("from the page says why when %s, and Imports nothing", async (_why, reply, message) => {
+    const chef = await openChef({ waitMs: 50 });
+    const { sessionId, report } = await handSessionWithHelper(chef);
+
+    const pressed = pressImport(chef, sessionId);
+    await expect.poll(() => chef.imports.length).toBe(1);
+    await report({ ...reply, sessionId });
+
+    const response = await pressed;
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(message);
+    expect((await chef.readSession(sessionId)).docs.imported).toBe(false);
+    await chef.close();
+  });
+
+  it("from the page is refused with no helper connected, and nothing waits for one", async () => {
+    const chef = await openChef({ waitMs: 50 });
+    await chef.connectHelper();
+    const sessionId = await chef.startSession();
+    chef.online.clear();
+
+    const response = await chef.postPage(`/sessions/${sessionId}/docs/import`);
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain("No agent is connected");
+    chef.online.add(HELPER_ID);
+    expect(chef.imports).toEqual([]);
     await chef.close();
   });
 
