@@ -8,6 +8,7 @@ pub mod comments_args;
 pub mod completions;
 pub mod help;
 pub mod json;
+pub mod line;
 pub mod local_work;
 pub mod manage;
 pub mod manage_args;

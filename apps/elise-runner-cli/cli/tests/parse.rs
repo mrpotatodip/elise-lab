@@ -810,10 +810,17 @@ fn inconsistency_the_short_yes_with_an_equals_sign_differs_by_command() {
 }
 
 #[test]
+fn a_two_word_core_command_is_named_with_a_space_in_messages() {
+    assert_eq!(usage(&["scan", "show", "a", "--nope"]), "`scan show` does not take `--nope`");
+    assert_eq!(usage(&["work", "list", "--nope"]), "`work list` does not take `--nope`");
+    assert_eq!(usage(&["work", "remove", "a", "--nope"]), "`work remove` does not take `--nope`");
+    assert_eq!(usage(&["archives", "list", "a", "--nope"]), "`archives list` does not take `--nope`");
+    assert_eq!(usage(&["archives", "add", "a", "b", "--nope"]), "`archives add` does not take `--nope`");
+    assert_eq!(usage(&["scan-sho"]), "unknown command `scan-sho`. Did you mean `elise scan show`?");
+}
+
+#[test]
 fn inconsistency_the_command_is_named_with_a_hyphen_in_some_messages_and_with_a_space_in_others() {
-    assert_eq!(usage(&["scan", "show", "a", "--nope"]), "`scan-show` does not take `--nope`");
-    assert_eq!(usage(&["work", "list", "--nope"]), "`work-list` does not take `--nope`");
-    assert_eq!(usage(&["archives", "list", "a", "--nope"]), "`archives-list` does not take `--nope`");
     assert_eq!(usage(&["comment", "edit", "c", "--nope"]), "`comment-edit` does not take `--nope`");
     assert_eq!(usage(&["signals", "settings", "--nope"]), "`signals-settings` does not take `--nope`");
     assert_eq!(usage(&["projects", "list", "--nope"]), "`projects list` does not take `--nope`");
@@ -829,7 +836,6 @@ fn inconsistency_the_hidden_hyphenated_names_work_and_are_suggested() {
     assert_eq!(command(&["comment-delete", "c1"]), Command::Comments(Comments::CommentDelete { id: word("c1"), yes: false, json: false }));
     assert_eq!(command(&["repos-add", "o/n"]), Command::Manage(Manage::ReposAdd { url: word("o/n"), json: false }));
     assert_eq!(command(&["key-status"]), Command::Usage(Usage::KeyStatus { json: false }));
-    assert_eq!(usage(&["scan-sho"]), "unknown command `scan-sho`. Did you mean `elise scan-show`?");
 }
 
 #[test]
@@ -862,9 +868,14 @@ fn inconsistency_a_flag_before_the_command_is_an_unknown_command() {
 }
 
 #[test]
-fn inconsistency_an_unknown_flag_is_reported_after_a_bad_scan_value() {
-    assert_eq!(usage(&["scan", "--bogus", "--branch"]), "`--branch` takes a branch name");
-    assert_eq!(usage(&["scans", "--bogus", "--repo"]), "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`");
+fn core_commands_report_the_first_bad_argument_from_the_left() {
+    assert_eq!(usage(&["scan", "--bogus", "--branch"]), "`scan` does not take `--bogus`");
+    assert_eq!(usage(&["scans", "--bogus", "--repo"]), "`scans` does not take `--bogus`");
+    assert_eq!(usage(&["scan", "--branch", "--bogus"]), "`--branch` takes a branch name");
+}
+
+#[test]
+fn inconsistency_an_unknown_flag_is_reported_after_a_bad_value_by_the_results_commands() {
     assert_eq!(usage(&["findings", "--severity", "--bogus"]), "`--severity` takes a value");
 }
 
