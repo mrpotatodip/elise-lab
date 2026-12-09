@@ -5,10 +5,10 @@ import { Effect, Schema } from "effect";
 import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
 import { readFrontierSvc, recordDecisionSvc, reopenDecisionSvc } from "#/modules/decision/decision-services";
-import { addGlossaryTermSvc, exportDocsSvc, writeAdrSvc } from "#/modules/doc/doc-services";
+import { addGlossaryTermSvc, exportDocsSvc, importDocsSvc, writeAdrSvc } from "#/modules/doc/doc-services";
 import { askRoundSvc, startSessionSvc } from "#/modules/session/session-services";
 import { GetFrontier, RecordDecision, ReopenDecision } from "./decision-tools";
-import { AddGlossaryTerm, ExportDocs, WriteAdr } from "./doc-tools";
+import { AddGlossaryTerm, ExportDocs, ImportDocs, WriteAdr } from "./doc-tools";
 
 const ToolFailureSchema = Schema.Struct({ message: Schema.String });
 
@@ -69,6 +69,7 @@ export const chefToolkit = Toolkit.make(
   AddGlossaryTerm,
   WriteAdr,
   ExportDocs,
+  ImportDocs,
 );
 
 const forAgent = <A>(effect: Effect.Effect<A, ChefFailure | DbError>) =>
@@ -87,4 +88,5 @@ export const chefToolHandlers = (deps: ChefDeps) =>
     add_glossary_term: (request) => forAgent(addGlossaryTermSvc(deps, request)),
     write_adr: (request) => forAgent(writeAdrSvc(deps, request)),
     export_docs: ({ sessionId }) => forAgent(exportDocsSvc(deps, sessionId)),
+    import_docs: (request) => forAgent(importDocsSvc(deps, request)),
   });

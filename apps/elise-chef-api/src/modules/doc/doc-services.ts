@@ -1,12 +1,14 @@
-import type { ChefDocs } from "@repo/contracts/chef";
+import type { ChefCodebase, ChefDocs } from "@repo/contracts/chef";
 import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
 import { listDecisionsEffect } from "#/modules/decision/decision-queries";
 import { isSettled } from "#/modules/decision/decision-services";
+import { upsertCodebaseEffect } from "#/modules/session/session-queries";
 import {
   findCodebaseIdEffect,
   insertContextEffect,
+  insertImportEffect,
   listAdrsEffect,
   listContextsEffect,
   listTermsEffect,
@@ -14,6 +16,7 @@ import {
   saveTermEffect,
 } from "./doc-queries";
 import { adrPath, adrSlug, type DocFile, docFiles, isGlossaryPath } from "./utils/doc-files";
+import { parseDocFiles } from "./utils/doc-parse";
 
 export type AddGlossaryTermRequest = {
   sessionId: string;
@@ -95,6 +98,27 @@ export const writeAdrSvc = (
     });
     yield* Effect.promise(() => deps.lines.changed(sessionId));
     return { number: saved.number, path: adrPath(saved) };
+  });
+
+export type ImportDocsRequest = ChefCodebase & { files: readonly DocFile[] };
+
+export type Imported = { imported: boolean; adrs: number; contexts: number; terms: number };
+
+export const importDocsSvc = (
+  deps: ChefDeps,
+  { files, ...codebase }: ImportDocsRequest,
+): Effect.Effect<Imported, Conflict | Invalid | DbError> =>
+  Effect.gen(function* () {
+    const { lost, ...docs } = parseDocFiles(files, () => crypto.randomUUID());
+    if (lost.length > 0) {
+      const message = `Nothing was Imported: Chef could not Export these back unchanged: ${lost.join(", ")}.`;
+      return yield* new Invalid({ message });
+    }
+    const codebaseId = yield* upsertCodebaseEffect(deps.db, deps.ownerPartyId, codebase);
+    const held = [...(yield* listContextsEffect(deps.db, codebaseId)), ...(yield* listAdrsEffect(deps.db, codebaseId))];
+    if (held.length > 0) return { imported: false, adrs: 0, contexts: 0, terms: 0 };
+    yield* insertImportEffect(deps.db, codebaseId, docs);
+    return { imported: true, adrs: docs.adrs.length, contexts: docs.contexts.length, terms: docs.terms.length };
   });
 
 export const readSessionDocsSvc = (deps: ChefDeps, sessionId: string): Effect.Effect<ChefDocs, NotFound | DbError> =>

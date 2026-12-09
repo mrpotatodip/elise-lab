@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
 import { Conflict, DbError, NotFound, pgCode } from "#/errors";
 import type { DocContext, DocTerm } from "./utils/doc-files";
+import type { ParsedDocs } from "./utils/doc-parse";
 
 const toDbError = (cause: unknown) => new DbError({ cause });
 
@@ -35,6 +36,27 @@ export const listContextsEffect = (db: ChefDb, codebaseId: string): Effect.Effec
     try: () =>
       db.select().from(chefContexts).where(eq(chefContexts.codebaseId, codebaseId)).orderBy(asc(chefContexts.position)),
     catch: toDbError,
+  });
+
+// -----
+// One batch, so an Import is whole or not at all.
+// -----
+export const insertImportEffect = (
+  db: ChefDb,
+  codebaseId: string,
+  { adrs, contexts, terms }: Omit<ParsedDocs, "lost">,
+): Effect.Effect<void, Conflict | DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const statements = [
+        ...contexts.map((context, position) => db.insert(chefContexts).values({ ...context, codebaseId, position })),
+        ...terms.map((term, position) => db.insert(chefGlossaryTerms).values({ ...term, position })),
+        ...adrs.map((adr) => db.insert(chefAdrs).values({ ...adr, codebaseId })),
+      ];
+      const [first, ...rest] = statements;
+      if (first) await db.batch([first, ...rest]);
+    },
+    catch: takenAtOnce,
   });
 
 export const insertContextEffect = (

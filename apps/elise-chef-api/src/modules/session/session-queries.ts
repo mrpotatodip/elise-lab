@@ -14,12 +14,10 @@ import { answerDecisionsStatements, openDecisionsStatement } from "#/modules/dec
 
 const toDbError = (cause: unknown) => new DbError({ cause });
 
-export const insertSessionEffect = (
+export const upsertCodebaseEffect = (
   db: ChefDb,
   ownerPartyId: string,
   codebase: ChefCodebase,
-  topic: string,
-  helperId?: string,
 ): Effect.Effect<string, DbError> =>
   Effect.gen(function* () {
     const [saved] = yield* Effect.tryPromise({
@@ -34,11 +32,23 @@ export const insertSessionEffect = (
           .returning({ id: chefCodebases.id }),
       catch: toDbError,
     });
+    return saved.id;
+  });
+
+export const insertSessionEffect = (
+  db: ChefDb,
+  ownerPartyId: string,
+  codebase: ChefCodebase,
+  topic: string,
+  helperId?: string,
+): Effect.Effect<string, DbError> =>
+  Effect.gen(function* () {
+    const codebaseId = yield* upsertCodebaseEffect(db, ownerPartyId, codebase);
     const [session] = yield* Effect.tryPromise({
       try: () =>
         db
           .insert(chefSessions)
-          .values({ ownerPartyId, codebaseId: saved.id, topic, helperId })
+          .values({ ownerPartyId, codebaseId, topic, helperId })
           .returning({ id: chefSessions.id }),
       catch: toDbError,
     });
