@@ -80,30 +80,43 @@ fn help_for(wanted: &str) -> Parsed {
     }
 }
 
+const NEEDS_SUBCOMMAND: [(&str, &str); 5] = [
+    ("archives", "`archives` needs a subcommand: `elise archives add`, `list` or `remove`"),
+    ("branches", "`branches` needs a subcommand: `elise branches add`"),
+    (
+        "projects",
+        "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename`, `elise projects delete`",
+    ),
+    ("work", "`work` needs a subcommand: `elise work list`, `elise work remove`"),
+    ("key", "`key` needs a subcommand: `elise key status`, `set` or `remove`"),
+];
+
+fn joined_command(args: &[String]) -> Option<Vec<String>> {
+    (2..=3).rev().find_map(|count| {
+        let words = args.get(..count)?;
+        let name = words.join("-");
+        (words.iter().all(|word| !word.starts_with('-')) && table::command(&name).is_some())
+            .then(|| std::iter::once(name).chain(args[count..].iter().cloned()).collect())
+    })
+}
+
+fn missing_subcommand(args: &[String]) -> Option<String> {
+    let first = args.first()?;
+    if args.get(1).is_some_and(|second| first == "usage" && second == "budget") {
+        return Some("`usage budget` needs `set`: `elise usage budget set <usd>`".to_string());
+    }
+    NEEDS_SUBCOMMAND.iter().find(|(name, _)| name == first).map(|(_, message)| message.to_string())
+}
+
 pub fn parse(args: &[String]) -> Parsed {
-    if let Some(parsed) = crate::usage_args::route(args) {
-        return parsed;
-    }
-    if let [first, second, rest @ ..] = args {
-        if first == "scan" && second == "show" {
-            let renamed: Vec<String> = std::iter::once("scan-show".to_string()).chain(rest.iter().cloned()).collect();
-            return parse(&renamed);
-        }
-        if first == "archives" && matches!(second.as_str(), "add" | "list" | "remove") {
-            let renamed: Vec<String> = std::iter::once(format!("archives-{second}")).chain(rest.iter().cloned()).collect();
-            return parse(&renamed);
-        }
-    }
-    if let Some(renamed) = crate::comments_args::renamed(args) {
-        return parse(&renamed);
-    }
-    if let Some(parsed) = crate::manage_args::before_table(args) {
-        return parsed;
-    }
-    if args.first().is_some_and(|first| first == "archives") && !args.iter().any(|arg| arg == "--help" || arg == "-h") {
-        return Parsed::Usage("`archives` needs a subcommand: `elise archives add`, `list` or `remove`".to_string());
-    }
+    let joined = joined_command(args);
+    let args = joined.as_deref().unwrap_or(args);
     let wants_help = args.iter().any(|arg| arg == "--help" || arg == "-h");
+    if !wants_help {
+        if let Some(problem) = missing_subcommand(args) {
+            return Parsed::Usage(problem);
+        }
+    }
     if wants_help {
         return match args.iter().find(|arg| !arg.starts_with('-')).and_then(|first| table::command(first)) {
             Some(spec) => Parsed::Page(spec),
@@ -120,25 +133,18 @@ pub fn parse(args: &[String]) -> Parsed {
     let Some(spec) = table::command(command) else {
         return Parsed::Usage(unknown_command(command));
     };
-    if let Some(parsed) = crate::results_args::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::comments_args::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::manage_args::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::triage::parse(command, spec, rest) {
-        return parsed;
-    }
-    if let Some(parsed) = crate::usage_args::parse(command, spec, rest) {
-        return parsed;
-    }
     let line = match line::parse(spec, rest) {
         Ok(line) => line,
         Err(problem) => return Parsed::Usage(problem),
     };
+    let area = crate::results_args::parse(command, &line)
+        .or_else(|| crate::comments_args::parse(command, &line))
+        .or_else(|| crate::manage_args::parse(command, &line))
+        .or_else(|| crate::triage::parse(command, &line))
+        .or_else(|| crate::usage_args::parse(command, &line));
+    if let Some(parsed) = area {
+        return parsed;
+    }
     let parallel = match line.value("--parallel").map(str::parse::<usize>) {
         None => 1,
         Some(Ok(count)) if (1..=MAX_PARALLEL).contains(&count) => count,
@@ -227,6 +233,6 @@ pub fn parse(args: &[String]) -> Parsed {
             None => Parsed::Usage(format!("no command `{wanted}`. Run `elise commands` for the list")),
         },
         ("commands", [_]) => Parsed::Usage("`commands <name>` needs `--json`; `elise <command> --help` prints the page".to_string()),
-        _ => Parsed::Usage(format!("too many arguments for `{command}`")),
+        _ => Parsed::Usage(format!("too many arguments for `{}`", line::typed(spec))),
     }
 }

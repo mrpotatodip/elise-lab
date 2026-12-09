@@ -3,7 +3,7 @@ use clap::error::{ContextKind, ErrorKind};
 use clap::{Arg, ArgAction, ArgMatches, Command};
 
 const WORDS: &str = "words";
-const TAKES: [(&str, &str); 16] = [
+const TAKES: [(&str, &str); 24] = [
     ("--model", "a model"),
     ("--effort", "an effort level"),
     ("--folder", "a folder, written from the repo's root"),
@@ -20,9 +20,22 @@ const TAKES: [(&str, &str); 16] = [
     ("--dir", "a folder path"),
     ("--parallel", "a number from 1 to 3"),
     ("--out", "a file path"),
+    ("--severity", "a severity: critical, high, medium, low or informational"),
+    ("--status", "a status"),
+    ("--scan", "a Scan ID"),
+    ("--commit", "a full commit: 40 hex digits (64 for an upload)"),
+    ("--message", "the comment text"),
+    ("--days", "a whole number of days from 1 to 90"),
+    ("--of", "the fingerprint of the finding that is kept"),
+    ("--reason", "the reason for the decision"),
 ];
+
+pub fn typed_name(name: &str) -> String {
+    name.replace('-', " ")
+}
+
 pub fn typed(spec: &Spec) -> String {
-    spec.name.replace('-', " ")
+    typed_name(spec.name)
 }
 
 pub fn missing_value(spec: &Spec, flag: &str) -> String {
@@ -37,6 +50,7 @@ pub fn missing_value(spec: &Spec, flag: &str) -> String {
 
 pub struct Line {
     matches: ArgMatches,
+    amounts: Vec<String>,
 }
 
 impl Line {
@@ -51,7 +65,9 @@ impl Line {
     }
 
     pub fn words(&self) -> Vec<String> {
-        self.values(WORDS)
+        let mut words = self.values(WORDS);
+        words.extend(self.amounts.iter().cloned());
+        words
     }
 }
 
@@ -77,7 +93,20 @@ fn build(spec: &'static Spec) -> Command {
     command
 }
 
+const AMOUNT_COMMAND: &str = "usage-budget-set";
+const SECRET_COMMAND: &str = "key-set";
+
+fn split_amounts(spec: &Spec, rest: &[String]) -> (Vec<String>, Vec<String>) {
+    if spec.name == AMOUNT_COMMAND {
+        rest.iter().cloned().partition(|item| item.parse::<f64>().is_ok())
+    } else {
+        (Vec::new(), rest.to_vec())
+    }
+}
+
 pub fn parse(spec: &'static Spec, rest: &[String]) -> Result<Line, String> {
+    let (amounts, rest) = split_amounts(spec, rest);
+    let rest = rest.as_slice();
     let matches = build(spec).try_get_matches_from(rest).map_err(|error| refuse(spec, rest, &error))?;
     for flag in table::flags(spec).filter(|flag| flag.value.is_some()) {
         let usable = |value: &String| !value.is_empty() && !value.starts_with("--");
@@ -85,7 +114,7 @@ pub fn parse(spec: &'static Spec, rest: &[String]) -> Result<Line, String> {
             return Err(missing_value(spec, flag.name));
         }
     }
-    Ok(Line { matches })
+    Ok(Line { matches, amounts })
 }
 
 fn as_typed<'a>(rest: &'a [String], arg: &'a str) -> &'a str {
@@ -101,6 +130,10 @@ fn refuse(spec: &Spec, rest: &[String], error: &clap::Error) -> String {
     let arg = error.get(ContextKind::InvalidArg).map(ToString::to_string).unwrap_or_default();
     match error.kind() {
         ErrorKind::InvalidValue | ErrorKind::TooFewValues => missing_value(spec, arg.split_whitespace().next().unwrap_or_default()),
-        _ => format!("`{}` does not take `{}`", typed(spec), as_typed(rest, &arg)),
+        _ => {
+            let shown = as_typed(rest, &arg);
+            let shown = if spec.name == SECRET_COMMAND { shown.split('=').next().unwrap_or(shown) } else { shown };
+            format!("`{}` does not take `{shown}`", typed(spec))
+        }
     }
 }

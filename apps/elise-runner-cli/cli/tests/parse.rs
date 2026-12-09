@@ -329,18 +329,20 @@ fn a_value_flag_without_a_usable_value_is_refused_naming_the_flag() {
         (vec!["skill", "install", "--dir", "--json"], "`--dir` takes a folder path"),
         (vec!["run", "--parallel"], "`--parallel` takes a number from 1 to 3"),
         (vec!["run", "--parallel", "--json"], "`--parallel` takes a number from 1 to 3"),
-        (vec!["findings", "--severity"], "`--severity` takes a value"),
-        (vec!["findings", "--severity", "--json"], "`--severity` takes a value"),
-        (vec!["findings", "--severity", ""], "`--severity` takes a value"),
-        (vec!["findings", "--severity="], "`--severity` takes a value"),
-        (vec!["findings", "--scan"], "`--scan` takes a value"),
-        (vec!["files", "get", "a", "b", "--out"], "`--out` takes a value"),
-        (vec!["verdict", ".", "--commit"], "`--commit` takes a value"),
-        (vec!["comments", "abcdef12", "--repo"], "`--repo` takes a value"),
-        (vec!["comment", "abcdef12", "--message"], "`--message` takes a value"),
-        (vec!["comment", "abcdef12", "-m"], "`--message` takes a value"),
-        (vec!["triage", "abcdef12", "--status"], "`--status` takes a value"),
-        (vec!["triage", "abcdef12", "--status", "fixed", "--days"], "`--days` takes a value"),
+        (vec!["findings", "--severity"], "`--severity` takes a severity: critical, high, medium, low or informational"),
+        (vec!["findings", "--severity", "--json"], "`--severity` takes a severity: critical, high, medium, low or informational"),
+        (vec!["findings", "--severity", ""], "`--severity` takes a severity: critical, high, medium, low or informational"),
+        (vec!["findings", "--severity="], "`--severity` takes a severity: critical, high, medium, low or informational"),
+        (vec!["findings", "--scan"], "`--scan` takes a Scan ID"),
+        (vec!["files", "get", "a", "b", "--out"], "`--out` takes a file path"),
+        (vec!["verdict", ".", "--commit"], "`--commit` takes a full commit: 40 hex digits (64 for an upload)"),
+        (vec!["comments", "abcdef12", "--repo"], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
+        (vec!["comment", "abcdef12", "--message"], "`--message` takes the comment text"),
+        (vec!["comment", "abcdef12", "-m"], "`--message` takes the comment text"),
+        (vec!["triage", "abcdef12", "--status"], "`--status` takes a status"),
+        (vec!["triage", "abcdef12", "--status", "fixed", "--days"], "`--days` takes a whole number of days from 1 to 90"),
+        (vec!["triage", "abcdef12", "--status", "fixed", "--of"], "`--of` takes the fingerprint of the finding that is kept"),
+        (vec!["triage", "abcdef12", "--status", "fixed", "--reason"], "`--reason` takes the reason for the decision"),
     ];
     for (args, expected) in cases {
         assert_eq!(usage(&args), expected, "{args:?}");
@@ -568,9 +570,9 @@ fn extra_positional_arguments_are_refused() {
         (vec!["key", "remove", "x"], "too many arguments for `key remove`"),
         (vec!["repos", "add", "a", "b"], "`repos add` needs one repo address: `elise repos add <url>`"),
         (vec!["projects", "list", "x"], "too many arguments for `projects list`"),
-        (vec!["work", "list", "x"], "too many arguments for `work-list`"),
-        (vec!["scan", "show", "a", "b"], "too many arguments for `scan-show`"),
-        (vec!["comment", "edit", "a", "b"], "too many arguments for `comment-edit`"),
+        (vec!["work", "list", "x"], "too many arguments for `work list`"),
+        (vec!["scan", "show", "a", "b"], "too many arguments for `scan show`"),
+        (vec!["comment", "edit", "a", "b"], "too many arguments for `comment edit`"),
         (vec!["usage", "budget", "set", "1", "2"], "too many arguments for `usage budget set`"),
     ];
     for (args, expected) in cases {
@@ -760,53 +762,45 @@ fn scan_flags_and_repo_can_come_in_any_order() {
 }
 
 #[test]
-fn inconsistency_the_same_flag_given_twice_is_won_by_the_last_for_scan_and_by_the_first_for_results() {
+fn the_same_flag_given_twice_is_won_by_the_last_in_every_command() {
     assert_eq!(command(&["scan", "--branch", "a", "--branch", "b"]), scan(ScanArgs { branch: text("b"), ..ScanArgs::default() }));
     assert_eq!(command(&["scans", "--repo", "a", "--repo", "b"]), Command::Scans { repo: text("b"), json: false });
     assert_eq!(command(&["run", "--parallel", "1", "--parallel", "2"]), Command::Run { once: false, parallel: 2, json: false });
     assert_eq!(
         command(&["findings", "--severity", "low", "--severity", "high"]),
-        Command::Results(Results::Findings { scan: None, repo: None, severity: text("low"), status: None, open: false, json: false }),
+        Command::Results(Results::Findings { scan: None, repo: None, severity: text("high"), status: None, open: false, json: false }),
     );
     assert_eq!(
         command(&["comment", "abcdef12", "--message", "one", "--message", "two"]),
-        Command::Comments(Comments::Comment { finding: word("abcdef12"), repo: None, message: word("one"), json: false }),
+        Command::Comments(Comments::Comment { finding: word("abcdef12"), repo: None, message: word("two"), json: false }),
     );
 }
 
 #[test]
-fn inconsistency_a_value_that_starts_with_two_dashes_is_refused_only_in_some_forms() {
+fn a_value_that_starts_with_two_dashes_is_refused_in_both_forms_in_every_command() {
     assert_eq!(usage(&["scan", "--branch=--x"]), "`--branch` takes a branch name");
-    assert_eq!(usage(&["findings", "--repo", "--x"]), "`--repo` takes a value");
-    assert_eq!(
-        command(&["findings", "--repo=--x"]),
-        Command::Results(Results::Findings { scan: None, repo: text("--x"), severity: None, status: None, open: false, json: false }),
-    );
+    assert_eq!(usage(&["findings", "--repo", "--x"]), "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`");
+    assert_eq!(usage(&["findings", "--repo=--x"]), "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`");
+    assert_eq!(usage(&["comment", "abcdef12", "--message=--x"]), "`--message` takes the comment text");
     assert_eq!(command(&["scan", "--branch", "-x"]), scan(ScanArgs { branch: text("-x"), ..ScanArgs::default() }));
 }
 
 #[test]
-fn inconsistency_a_switch_with_an_equals_sign_is_accepted_by_results_and_usage_but_refused_elsewhere() {
-    assert_eq!(
-        command(&["report", "latest", "--full=no"]),
-        Command::Results(Results::Report { scan: word("latest"), full: true, json: false })
-    );
-    assert_eq!(command(&["usage", "--json=0"]), Command::Usage(Usage::Usage { json: true }));
-    assert_eq!(command(&["key", "remove", "--yes=no"]), Command::Usage(Usage::KeyRemove { yes: true, json: false }));
+fn a_switch_with_an_equals_sign_is_refused_in_every_command() {
+    assert_eq!(usage(&["report", "latest", "--full=no"]), "`report` does not take `--full=no`");
+    assert_eq!(usage(&["usage", "--json=0"]), "`usage` does not take `--json=0`");
+    assert_eq!(usage(&["key", "remove", "--yes=no"]), "`key remove` does not take `--yes=no`");
     assert_eq!(usage(&["status", "--json=0"]), "`status` does not take `--json=0`");
     assert_eq!(usage(&["scan", "--wait=0"]), "`scan` does not take `--wait=0`");
     assert_eq!(usage(&["repos", "add", "o/n", "--json=0"]), "`repos add` does not take `--json=0`");
 }
 
 #[test]
-fn inconsistency_the_short_yes_with_an_equals_sign_differs_by_command() {
-    assert_eq!(command(&["key", "remove", "-y=1"]), Command::Usage(Usage::KeyRemove { yes: true, json: false }));
+fn the_short_yes_with_an_equals_sign_is_refused_in_every_command() {
+    assert_eq!(usage(&["key", "remove", "-y=1"]), "`key remove` does not take `-y=1`");
     assert_eq!(usage(&["pair", "C", "-y=1"]), "`pair` does not take `-y=1`");
     assert_eq!(usage(&["repos", "remove", "o/n", "-y=1"]), "`repos remove` does not take `-y=1`");
-    assert_eq!(
-        command(&["comment", "delete", "c1", "-y=1"]),
-        Command::Comments(Comments::CommentDelete { id: word("c1"), yes: true, json: false }),
-    );
+    assert_eq!(usage(&["comment", "delete", "c1", "-y=1"]), "`comment delete` does not take `-y=1`");
 }
 
 #[test]
@@ -820,9 +814,10 @@ fn a_two_word_core_command_is_named_with_a_space_in_messages() {
 }
 
 #[test]
-fn inconsistency_the_command_is_named_with_a_hyphen_in_some_messages_and_with_a_space_in_others() {
-    assert_eq!(usage(&["comment", "edit", "c", "--nope"]), "`comment-edit` does not take `--nope`");
-    assert_eq!(usage(&["signals", "settings", "--nope"]), "`signals-settings` does not take `--nope`");
+fn every_two_word_command_is_named_with_a_space_in_messages() {
+    assert_eq!(usage(&["comment", "edit", "c", "--nope"]), "`comment edit` does not take `--nope`");
+    assert_eq!(usage(&["signals", "settings", "--nope"]), "`signals settings` does not take `--nope`");
+    assert_eq!(usage(&["comment", "edit", "c"]), "`comment edit` needs `--message <text>`");
     assert_eq!(usage(&["projects", "list", "--nope"]), "`projects list` does not take `--nope`");
     assert_eq!(usage(&["usage", "budget", "set", "1", "--nope"]), "`usage budget set` does not take `--nope`");
     assert_eq!(usage(&["key", "status", "--nope"]), "`key status` does not take `--nope`");
@@ -849,9 +844,9 @@ fn inconsistency_values_are_checked_by_the_parser_for_results_and_later_for_scan
 }
 
 #[test]
-fn inconsistency_the_missing_value_message_differs_by_command() {
+fn the_missing_value_message_says_what_the_flag_takes_in_every_command() {
     assert_eq!(usage(&["scan", "--branch"]), "`--branch` takes a branch name");
-    assert_eq!(usage(&["findings", "--scan"]), "`--scan` takes a value");
+    assert_eq!(usage(&["findings", "--scan"]), "`--scan` takes a Scan ID");
     assert_eq!(usage(&["run", "--parallel"]), "`--parallel` takes a number from 1 to 3");
 }
 
@@ -875,8 +870,12 @@ fn core_commands_report_the_first_bad_argument_from_the_left() {
 }
 
 #[test]
-fn inconsistency_an_unknown_flag_is_reported_after_a_bad_value_by_the_results_commands() {
-    assert_eq!(usage(&["findings", "--severity", "--bogus"]), "`--severity` takes a value");
+fn the_results_commands_report_the_first_bad_argument_from_the_left() {
+    assert_eq!(usage(&["findings", "--bogus", "--severity"]), "`findings` does not take `--bogus`");
+    assert_eq!(
+        usage(&["findings", "--severity", "--bogus"]),
+        "`--severity` takes a severity: critical, high, medium, low or informational"
+    );
 }
 
 #[test]
@@ -891,9 +890,10 @@ fn work_remove_refuses_an_id_together_with_all() {
 }
 
 #[test]
-fn inconsistency_usage_commands_name_the_flag_without_its_value_when_refusing_it() {
+fn a_refused_flag_keeps_its_equals_sign_except_for_key_set_which_could_be_given_a_key() {
     assert_eq!(usage(&["usage", "--yes"]), "`usage` does not take `--yes`");
-    assert_eq!(usage(&["usage", "--branch=x"]), "`usage` does not take `--branch`");
+    assert_eq!(usage(&["usage", "--branch=x"]), "`usage` does not take `--branch=x`");
+    assert_eq!(usage(&["key", "set", "--api-key=sk-secret"]), "`key set` does not take `--api-key`");
     assert_eq!(usage(&["status", "--branch=x"]), "`status` does not take `--branch=x`");
 }
 
