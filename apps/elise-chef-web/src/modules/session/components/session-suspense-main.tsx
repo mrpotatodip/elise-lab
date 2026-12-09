@@ -1,6 +1,9 @@
 import { Suspense } from "react";
+import { DecisionTree } from "#/modules/decision";
+import { useSessionActions } from "../hooks/use-session-actions";
 import { useSessionLine } from "../hooks/use-session-line";
 import { useSuspenseSession } from "../hooks/use-session";
+import { SessionColumns } from "./session-columns";
 import { SessionRoundForm } from "./session-round-form";
 
 type SessionSuspenseMainProps = { sessionId: string };
@@ -16,6 +19,7 @@ export function SessionSuspenseMain({ sessionId }: SessionSuspenseMainProps) {
 function SessionView({ sessionId }: SessionSuspenseMainProps) {
   const session = useSuspenseSession(sessionId);
   const connected = useSessionLine(sessionId);
+  const { reopenDecision } = useSessionActions(sessionId);
   const open = session.rounds.find((round) => round.answers === null);
 
   return (
@@ -26,7 +30,22 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
           {connected ? (open ? `Your turn · Round ${open.number}` : "Waiting for the agent…") : "Reconnecting…"}
         </output>
       </header>
-      <main className="mx-auto max-w-3xl px-6 py-6">
+      <SessionColumns
+        aside={
+          <>
+            <DecisionTree
+              decisions={session.decisions}
+              onReopen={(id) => reopenDecision.mutate(id)}
+              reopening={reopenDecision.isPending}
+            />
+            {reopenDecision.isError ? (
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {reopenDecision.error.message}
+              </p>
+            ) : null}
+          </>
+        }
+      >
         {open ? (
           <SessionRoundForm key={open.number} sessionId={sessionId} round={open} />
         ) : (
@@ -34,7 +53,7 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
             No open Round. The agent is thinking, or the Session has not asked one yet.
           </p>
         )}
-      </main>
+      </SessionColumns>
     </>
   );
 }

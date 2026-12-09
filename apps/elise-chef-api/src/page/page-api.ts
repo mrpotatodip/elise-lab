@@ -2,13 +2,16 @@ import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup, HttpServer } fr
 import {
   ChefFailureResponseSchema,
   type ChefFailureCodeValue,
+  ChefSessionListResponseSchema,
   ChefSessionResponseSchema,
+  ReopenChefDecisionBodySchema,
   SubmitChefRoundBodySchema,
 } from "@repo/contracts/chef";
 import { Effect, Layer, Schema } from "effect";
 import type { ChefDeps } from "#/deps";
 import { type ChefFailure, type DbError, dbErrorsAreDefects } from "#/errors";
-import { readSessionSvc, submitRoundSvc } from "#/modules/session/session-services";
+import { reopenDecisionSvc } from "#/modules/decision/decision-services";
+import { listSessionsSvc, readSessionSvc, submitRoundSvc } from "#/modules/session/session-services";
 
 const failureOf = <Code extends ChefFailureCodeValue>(code: Code) =>
   Schema.Struct({
@@ -17,6 +20,7 @@ const failureOf = <Code extends ChefFailureCodeValue>(code: Code) =>
   });
 
 const session = HttpApiGroup.make("session")
+  .add(HttpApiEndpoint.get("list", "/sessions").addSuccess(ChefSessionListResponseSchema))
   .add(
     HttpApiEndpoint.get("read", "/sessions/:sessionId")
       .setPath(Schema.Struct({ sessionId: Schema.UUID }))
@@ -27,6 +31,12 @@ const session = HttpApiGroup.make("session")
       .setPath(Schema.Struct({ sessionId: Schema.UUID, round: Schema.NumberFromString }))
       .setPayload(SubmitChefRoundBodySchema)
       .addSuccess(Schema.Struct({ data: Schema.Struct({ round: Schema.Int }), error: Schema.Null })),
+  )
+  .add(
+    HttpApiEndpoint.post("reopen", "/sessions/:sessionId/decisions/reopen")
+      .setPath(Schema.Struct({ sessionId: Schema.UUID }))
+      .setPayload(ReopenChefDecisionBodySchema)
+      .addSuccess(Schema.Struct({ data: Schema.Struct({ id: Schema.String }), error: Schema.Null })),
   )
   .addError(failureOf("NOT_FOUND"), { status: 404 })
   .addError(failureOf("CONFLICT"), { status: 409 })
@@ -64,7 +74,11 @@ export const pageWebHandler = (deps: ChefDeps) =>
         Layer.provide(
           HttpApiBuilder.group(pageApi, "session", (handlers) =>
             handlers
+              .handle("list", () => forPage(listSessionsSvc(deps)))
               .handle("read", ({ path }) => forPage(readSessionSvc(deps, path.sessionId)))
+              .handle("reopen", ({ path, payload }) =>
+                forPage(reopenDecisionSvc(deps, path.sessionId, payload.id, null)),
+              )
               .handle("submit", ({ path, payload }) =>
                 forPage(submitRoundSvc(deps, path.sessionId, path.round, payload)),
               ),

@@ -46,9 +46,23 @@ export async function openChef({ waitMs = 20_000 } = {}) {
 
   const readSession = async (sessionId: string) => {
     const response = await app.page(new Request(`http://chef.test/sessions/${sessionId}`));
-    const body = (await response.json()) as { data: { rounds: { number: number; answers: unknown }[] } };
+    const body = (await response.json()) as {
+      data: {
+        rounds: { number: number; answers: unknown }[];
+        decisions: { id: string; state: string; answer: unknown; reopenReason: string | null }[];
+      };
+    };
     return body.data;
   };
+
+  const reopen = (sessionId: string, id: string) =>
+    app.page(
+      new Request(`http://chef.test/sessions/${sessionId}/decisions/reopen`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id }),
+      }),
+    );
 
   const submit = (sessionId: string, round: number, body: object) =>
     app.page(
@@ -72,5 +86,14 @@ export async function openChef({ waitMs = 20_000 } = {}) {
     await expect.poll(async () => (await readSession(sessionId)).rounds.length).toBe(number);
   };
 
-  return { tool, readSession, submit, startSession, waitForRound, close };
+  const listSessions = async () => {
+    const response = await app.page(new Request("http://chef.test/sessions"));
+    return (
+      (await response.json()) as {
+        data: { remote: string; sessions: { topic: string; openRound: number | null }[] }[];
+      }
+    ).data;
+  };
+
+  return { tool, readSession, listSessions, submit, reopen, startSession, waitForRound, close };
 }

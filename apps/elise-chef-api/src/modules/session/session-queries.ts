@@ -1,9 +1,16 @@
-import type { ChefCodebase, ChefQuestion, ChefRound, SubmitChefRoundBody } from "@repo/contracts/chef";
+import type {
+  ChefCodebase,
+  ChefCodebaseSessions,
+  ChefQuestion,
+  ChefRound,
+  SubmitChefRoundBody,
+} from "@repo/contracts/chef";
 import { chefAnswers, chefCodebases, chefQuestions, chefRounds, chefSessions } from "@repo/db-elise/schema";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
 import { Conflict, DbError, NotFound, pgCode } from "#/errors";
+import { answerDecisionsStatements, openDecisionsStatement } from "#/modules/decision/decision-queries";
 
 const toDbError = (cause: unknown) => new DbError({ cause });
 
@@ -59,6 +66,31 @@ export const findSessionEffect = (
     });
     if (!row) return yield* new NotFound({ message: "No such Session" });
     return { id: row.id, topic: row.topic, codebase: { remote: row.remote, path: row.path } };
+  });
+
+export const listSessionsEffect = (db: ChefDb, ownerPartyId: string): Effect.Effect<ChefCodebaseSessions[], DbError> =>
+  Effect.gen(function* () {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ session: chefSessions, codebase: chefCodebases, openRound: chefRounds.number })
+          .from(chefSessions)
+          .innerJoin(chefCodebases, eq(chefCodebases.id, chefSessions.codebaseId))
+          .leftJoin(chefRounds, and(eq(chefRounds.sessionId, chefSessions.id), isNull(chefRounds.submittedAt)))
+          .where(eq(chefSessions.ownerPartyId, ownerPartyId))
+          .orderBy(desc(chefSessions.createdAt)),
+      catch: toDbError,
+    });
+    return [...Map.groupBy(rows, (row) => row.codebase.id).values()].map((group) => ({
+      remote: group[0].codebase.remote,
+      path: group[0].codebase.path,
+      sessions: group.map(({ session, openRound }) => ({
+        id: session.id,
+        topic: session.topic,
+        createdAt: session.createdAt.toISOString(),
+        openRound,
+      })),
+    }));
   });
 
 export type StoredRound = ChefRound & { id: string; questionIds: Map<string, string> };
@@ -121,6 +153,7 @@ export const insertRoundEffect = (
         db
           .insert(chefQuestions)
           .values(questions.map(({ id, ...question }, position) => ({ ...question, roundId, key: id, position }))),
+        openDecisionsStatement(db, sessionId, questions),
       ]),
     catch: (cause) =>
       pgCode(cause) === "23505"
@@ -131,6 +164,7 @@ export const insertRoundEffect = (
 
 export const saveAnswersEffect = (
   db: ChefDb,
+  sessionId: string,
   round: StoredRound,
   { answers, comment }: SubmitChefRoundBody,
 ): Effect.Effect<void, Conflict | DbError> =>
@@ -146,6 +180,7 @@ export const saveAnswersEffect = (
             note,
           })),
         ),
+        ...answerDecisionsStatements(db, sessionId, round.questionIds, answers),
       ]),
     catch: (cause) =>
       pgCode(cause) === "23505" ? new Conflict({ message: "This Round is already submitted" }) : toDbError(cause),

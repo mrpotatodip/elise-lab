@@ -8,7 +8,7 @@ Call the Skill tool twice, for "grilling" and "domain-modeling". Follow both, ex
 
 ## Setup
 
-The tools are `start_session` and `ask_round` of the `chef` MCP server. If they are missing, tell the user to start Chef (`apps/elise-chef-api/README.md`) and to run this once, then stop:
+The tools are `start_session`, `ask_round`, `record_decision`, `reopen_decision` and `get_frontier` of the `chef` MCP server. If they are missing, tell the user to start Chef (`apps/elise-chef-api/README.md`) and to run this once, then stop:
 
 ```bash
 claude mcp add --transport http chef http://localhost:3401/mcp
@@ -26,4 +26,12 @@ claude mcp add --transport http chef http://localhost:3401/mcp
 - `accept` settles the Decision as you recommended. `own` settles it as the user's `text` says. `defer` leaves it open: ask that Question again in the next Round without being told.
 - Read every `note` and the Round's `comment` before you write the next Round.
 
-When the Frontier is empty, ask in the chat whether you have reached a shared understanding.
+## The Decision tree
+
+Chef keeps the tree and the user watches it. A Decision's id is the id of its Question.
+
+- After each Round, call `record_decision` for each Decision with the ids it depends on (`dependsOn`, `[]` for none). Record the ones you can already see coming too, before you ask them.
+- Before you write a Round, call `get_frontier`, even after a wait: the user can reopen a Decision in the page. Ask what is on `frontier`, and ask each Decision on `toCheck` again with its old `answer.text` as the recommendation.
+- When something shows a settled Decision was wrong, call `reopen_decision` with the reason.
+
+When `frontier` and `toCheck` are both empty, ask in the chat whether you have reached a shared understanding. A reopened Decision takes that back until both are empty again.

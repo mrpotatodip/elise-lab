@@ -1,12 +1,22 @@
-import type { ChefAnswer, ChefCodebase, ChefQuestion, ChefSession, SubmitChefRoundBody } from "@repo/contracts/chef";
+import type {
+  ChefAnswer,
+  ChefCodebase,
+  ChefCodebaseSessions,
+  ChefQuestion,
+  ChefSession,
+  SubmitChefRoundBody,
+} from "@repo/contracts/chef";
 import { Effect } from "effect";
 import type { ChefDeps } from "#/deps";
 import { Conflict, type DbError, Invalid, NotFound } from "#/errors";
+import { listDecisionsEffect } from "#/modules/decision/decision-queries";
+import { toChefDecision } from "#/modules/decision/decision-services";
 import {
   findSessionEffect,
   insertRoundEffect,
   insertSessionEffect,
   listRoundsEffect,
+  listSessionsEffect,
   saveAnswersEffect,
 } from "./session-queries";
 
@@ -29,13 +39,18 @@ export const startSessionSvc = (
     Effect.map((sessionId) => ({ sessionId, url: `${deps.webUrl}/sessions/${sessionId}` })),
   );
 
+export const listSessionsSvc = (deps: ChefDeps): Effect.Effect<ChefCodebaseSessions[], DbError> =>
+  listSessionsEffect(deps.db, deps.ownerPartyId);
+
 export const readSessionSvc = (deps: ChefDeps, sessionId: string): Effect.Effect<ChefSession, NotFound | DbError> =>
   Effect.gen(function* () {
     const session = yield* findSessionEffect(deps.db, deps.ownerPartyId, sessionId);
     const rounds = yield* listRoundsEffect(deps.db, sessionId);
+    const decisions = yield* listDecisionsEffect(deps.db, sessionId);
     return {
       ...session,
       rounds: rounds.map(({ number, questions, answers, comment }) => ({ number, questions, answers, comment })),
+      decisions: decisions.map(toChefDecision),
     };
   });
 
@@ -108,7 +123,7 @@ export const submitRoundSvc = (
     const eachOnce =
       body.answers.length === round.questions.length && round.questions.every((question) => answered.has(question.id));
     if (!eachOnce) return yield* new Invalid({ message: "Every Question of the Round needs exactly one Answer" });
-    yield* saveAnswersEffect(deps.db, round, body);
+    yield* saveAnswersEffect(deps.db, sessionId, round, body);
     yield* tellSessionSvc(deps, sessionId);
     return { round: number };
   });
