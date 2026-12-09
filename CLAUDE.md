@@ -22,6 +22,7 @@ pnpm dev                                     # engine (8787), dashboard (3100) a
 pnpm --filter elise-engine-api dev:log       # wrangler dev, output teed to apps/elise-engine-api/.dev.log (the dashboard has the same `dev:log`)
 pnpm env:has apps/elise-engine-api/.dev.vars KEY...  # which keys a `.dev.vars` or `.env` sets (names only, never values); the secret-read hook refuses `cat`, `head`, `grep` and `cut` on those files
 pnpm dev:stop                                # free ports 8787 and 3100 from stale servers
+pnpm worktree:new <branch> [base]            # .claude/worktrees/<last part of branch> from origin/main: checks the branch name, no upstream, installs node_modules, links the env files
 pnpm worktrees:prune                         # list .claude/worktrees with merged-PR state; `-- --remove` deletes only clean, merged ones
 node scripts/check-ratchets.mjs --update     # lock in lower comment and "GitHub" counts (scripts/ratchets.json); raising one needs a rule and a reviewer
 node scripts/check-changed.mjs               # the pre-commit check: only the projects with staged changes (`check:apps` runs every project)
