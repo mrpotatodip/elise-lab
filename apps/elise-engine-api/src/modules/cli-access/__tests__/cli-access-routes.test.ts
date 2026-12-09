@@ -164,6 +164,7 @@ describe("CLI access on the routes a CLI may use", () => {
 
   it.each([
     ["DELETE", `/repos/${MISSING_SCAN}`],
+    ["PATCH", `/repos/${MISSING_SCAN}`],
     ["POST", `/repos/${MISSING_SCAN}/restore`],
     ["PUT", `/repos/${MISSING_SCAN}/project`],
     ["GET", "/repos?removed=true"],

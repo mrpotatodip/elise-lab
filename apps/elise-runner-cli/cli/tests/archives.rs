@@ -2,7 +2,7 @@ mod support;
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use support::{archive_json, upload_app_json, zip_of, Engine, Output, Runner, NEW_APP_ID, NEW_SCAN_ID, RUNNER_ID};
+use support::{archive_json, repo_json, upload_app_json, zip_of, Engine, Output, Runner, NEW_APP_ID, NEW_SCAN_ID, RUNNER_ID};
 
 const BILLING: &str = "e2222222-2222-4222-8222-222222222222";
 const FIRST_ZIP: &str = "f1111111-1111-4111-8111-111111111111";
@@ -344,4 +344,98 @@ fn archives_remove_asks_in_a_terminal_and_with_no_terminal_needs_yes() {
     assert_eq!((silent.code, declined.code, accepted.code), (2, 1, 0), "{}{}", accepted.stdout, accepted.stderr);
     assert_eq!(json_of(&silent)["error"]["code"], "needs_yes");
     assert_eq!(engine.archive_removals(), [FIRST_ZIP]);
+}
+
+fn with_an_admin() -> (Engine, Runner) {
+    let (engine, mut runner) = seeded();
+    runner.env.retain(|(name, _)| *name != "ELISE_TOKEN");
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("admin")));
+    (engine, runner)
+}
+
+#[test]
+fn archives_rename_renames_an_app_named_or_given_by_id() {
+    let (engine, runner) = with_an_admin();
+
+    let by_name = runner.run(&["archives", "rename", "billing", "Invoices"], "");
+    let by_id = runner.run(&["archives", "rename", BILLING, " Ledger ", "--json"], "");
+
+    assert_eq!((by_name.code, by_id.code), (0, 0), "{}{}", by_name.stderr, by_id.stderr);
+    assert_eq!(by_name.stdout.trim(), "Renamed Billing to Invoices.");
+    assert_eq!(
+        engine.renames(),
+        [(BILLING.to_string(), json!({ "name": "Invoices" })), (BILLING.to_string(), json!({ "name": "Ledger" }))]
+    );
+    assert_eq!(
+        json_of(&by_id),
+        json!({
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "app": { "id": BILLING, "name": "Ledger" },
+            "previousName": "Invoices",
+            "renamed": true,
+        })
+    );
+}
+
+#[test]
+fn archives_rename_to_a_name_that_breaks_the_rule_exits_2_and_asks_elise_nothing() {
+    let (engine, runner) = with_an_admin();
+
+    let output = runner.run(&["archives", "rename", "Billing", "acme/app", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    let error = &json_of(&output)["error"];
+    assert_eq!(error["code"], "bad_app_name");
+    assert!(error["message"].as_str().unwrap().starts_with("An app name is letters, digits"), "{error}");
+    assert!(engine.access_requests().is_empty(), "{:?}", engine.access_requests());
+}
+
+#[test]
+fn archives_rename_of_a_repo_that_is_not_an_upload_app_here_sends_nothing() {
+    let (engine, runner) = with_an_admin();
+    engine.add_repo(repo_json("a1111111-1111-4111-8111-111111111111", "github", None, "acme/widgets"));
+
+    let unknown = runner.run(&["archives", "rename", "nothing", "Invoices", "--json"], "");
+    let git = runner.run(&["archives", "rename", "acme/widgets", "Invoices", "--json"], "");
+
+    assert_eq!((unknown.code, git.code), (1, 1), "{}{}", unknown.stdout, git.stdout);
+    assert_eq!(json_of(&unknown)["error"]["code"], "app_not_found");
+    assert_eq!(json_of(&git)["error"]["code"], "not_an_upload_app");
+    assert_eq!(json_of(&git)["error"]["message"], "Only an Upload app can be renamed, and `acme/widgets` is a git repo.");
+    nothing_was_sent(&engine);
+}
+
+#[test]
+fn archives_rename_passes_on_why_elise_refused() {
+    let cases = [
+        (404, "Repo not found", "not_found"),
+        (409, "Only an Upload app can be renamed", "refused"),
+        (409, "A Scan of this Repo is queued or running; stop it first", "refused"),
+        (409, "A removed Upload app in this Account has that name: restore it with `elise repos restore`, or pick another name", "refused"),
+        (403, "You do not have the power to do this", "refused"),
+    ];
+
+    for (status, message, code) in cases {
+        let (engine, runner) = with_an_admin();
+        engine.refuse_renames(status, message);
+
+        let output = runner.run(&["archives", "rename", "Billing", "Invoices", "--json"], "");
+
+        assert_eq!(output.code, 1, "{message}: {}{}", output.stdout, output.stderr);
+        let error = &json_of(&output)["error"];
+        assert_eq!((error["code"].as_str(), error["message"].as_str()), (Some(code), Some(message)));
+    }
+}
+
+#[test]
+fn archives_rename_with_start_access_needs_admin_and_sends_nothing() {
+    let (engine, runner) = seeded();
+
+    let output = runner.run(&["archives", "rename", "Billing", "Invoices", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "needs_scope");
+    assert!(engine.renames().is_empty());
 }

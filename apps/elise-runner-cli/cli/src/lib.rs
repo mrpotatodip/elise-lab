@@ -119,6 +119,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::ArchivesAdd { app, file, json } => archives::add(&store, &app, &file, json).await,
             Command::ArchivesList { app, json } => archives::list(&store, &app, json).await,
             Command::ArchivesRemove { app, archive, yes, json } => archives::remove(&store, &app, &archive, yes, interactive, json).await,
+            Command::ArchivesRename { app, name, json } => archives::rename(&store, &app, &name, json).await,
             Command::Repos { json } => repos::repos(&store, json).await,
             Command::Runners { json } => scan::runners(&store, json).await,
             Command::Repo { repo, json } => repos::repo(&store, &repo, json).await,

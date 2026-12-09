@@ -22,6 +22,7 @@ pub enum Command {
     ArchivesAdd { app: String, file: String, json: bool },
     ArchivesList { app: String, json: bool },
     ArchivesRemove { app: String, archive: String, yes: bool, json: bool },
+    ArchivesRename { app: String, name: String, json: bool },
     SkillInstall { dir: Option<String>, json: bool },
     WorkList { json: bool },
     WorkRemove { scan_id: Option<String>, yes: bool, json: bool },
@@ -214,6 +215,12 @@ pub fn parse(args: &[String]) -> Parsed {
         }),
         ("archives-remove", _) => {
             Parsed::Usage("`archives remove` needs an upload app and a zip: `elise archives remove <app> <label or ID>`".to_string())
+        }
+        ("archives-rename", [app, name]) => {
+            Parsed::Command(Command::ArchivesRename { app: app.to_string(), name: name.to_string(), json: has("--json") })
+        }
+        ("archives-rename", [] | [_]) => {
+            Parsed::Usage("`archives rename` needs an upload app and its new name: `elise archives rename <app> <name>`".to_string())
         }
         ("work-list", []) => Parsed::Command(Command::WorkList { json: has("--json") }),
         ("work-remove", [scan_id]) if !has("--all") => {

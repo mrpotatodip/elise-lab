@@ -267,6 +267,15 @@ pub async fn create_app(client: &EngineClient<'_>, name: &str) -> Result<String,
     Ok(client.post::<Created>("/repos", &json!({ "provider": "upload", "repo": name })).await?.id)
 }
 
+#[derive(Deserialize)]
+struct Renamed {
+    name: String,
+}
+
+pub async fn rename_app(client: &EngineClient<'_>, app_id: &str, name: &str) -> Result<String, Denied> {
+    Ok(client.patch::<Renamed>(&format!("/repos/{app_id}"), &json!({ "name": name })).await?.name)
+}
+
 pub async fn list(client: &EngineClient<'_>, app_id: &str) -> Result<Vec<ArchiveRow>, Denied> {
     Ok(client.get::<ArchiveList>(&format!("/repos/{app_id}/archives"), &[]).await?.archives)
 }
