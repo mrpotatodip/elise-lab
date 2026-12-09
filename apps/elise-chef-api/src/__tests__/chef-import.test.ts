@@ -26,6 +26,10 @@ const FILES = [
       "",
       "- [Ordering](./GLOSSARY.md): takes orders (orders, refunds)",
       "- [Billing](./src/billing/GLOSSARY.md): sends invoices",
+      "",
+      "## Relationships",
+      "",
+      "- [Ordering](./GLOSSARY.md) tells Billing what to invoice.",
     ),
   },
   {
@@ -89,6 +93,21 @@ describe("Import", () => {
 
     expect(again.value).toEqual({ imported: false, adrs: 0, contexts: 0, terms: 0 });
     expect(await exportDocs(chef)).toEqual(FILES);
+    await chef.close();
+  });
+
+  it.each([
+    ["export_docs", {}],
+    ["add_glossary_term", { context: "Ordering", term: "Order", definition: "A request." }],
+    ["write_adr", { decisionId: "Q1", title: "Title", body: "Why." }],
+  ])("has to come before %s, which could otherwise overwrite the checkout's files", async (name, request) => {
+    const chef = await openChef({ waitMs: 50 });
+    const sessionId = await chef.startSession();
+
+    const refused = await chef.tool(name, { sessionId, ...request });
+
+    expect(refused.isError).toBe(true);
+    expect(refused.value.message).toContain("never Imported");
     await chef.close();
   });
 

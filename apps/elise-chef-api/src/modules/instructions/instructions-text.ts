@@ -18,10 +18,14 @@ Chef keeps the decision tree and the user watches it. A decision's id is the id 
 - Before you write a Round, call get_frontier: the user can reopen a decision in the page. Ask what is on frontier, and ask each decision on toCheck again with its old answer.text as the recommendation.
 - When something shows a settled decision was wrong, call reopen_decision with the reason.
 
-Chef is the record of the codebase's glossary and ADRs. Change those files only by writing an Export:
+Chef is the record of the codebase's glossary and ADRs. It writes none until the codebase's files are Imported. If add_glossary_term, write_adr or export_docs says they never were:
+- The checkout has no docs/adr file and no GLOSSARY.md or GLOSSARY-MAP.md: call import_docs with an empty list, then go on.
+- It has some: leave them alone, and say in the body of your next question that the user has to Import them with apps/elise-chef-api/scripts/import-docs.mjs from the EliseLAB checkout. Do not retype them into import_docs: one changed word would be Exported back over the file.
+
+Change those files only by writing an Export:
 - A resolved term: add_glossary_term, with the Context it belongs to. Use the Context names of the checkout's GLOSSARY-MAP.md, and give contextPath and contextDescription from it.
 - A settled decision that passes the three ADR tests of write_adr: call it with the decision's id.
-- Then, and after any later change: export_docs, and write each file at its path in the checkout. If a file there holds ADRs or terms the Export lacks, it was never Imported: leave it as it is and tell the user.
+- Then, and after any later change: export_docs, and write each file at its path in the checkout. If a file there holds ADRs or terms the Export lacks, it changed after the Import: leave it as it is and tell the user.
 
 When frontier and toCheck are both empty, ask one last Round with a single question: have we reached a shared understanding? Once the user accepts it, reply with a short summary of the decisions and end your turn. A reopened decision takes that back until both are empty again.`;
 

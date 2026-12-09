@@ -1,4 +1,4 @@
-import { chefAdrs, chefContexts, chefGlossaryTerms, chefSessions } from "@repo/db-elise/schema";
+import { chefAdrs, chefCodebases, chefContexts, chefGlossaryTerms, chefSessions } from "@repo/db-elise/schema";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
@@ -13,22 +13,29 @@ const takenAtOnce = (cause: unknown) =>
     ? new Conflict({ message: "Something else wrote the same entry at the same time. Call again." })
     : toDbError(cause);
 
-export const findCodebaseIdEffect = (
+export type StoredCodebase = { id: string; docsImportedAt: Date | null; glossaryMapNotes: string };
+
+export const findCodebaseEffect = (
   db: ChefDb,
   ownerPartyId: string,
   sessionId: string,
-): Effect.Effect<string, NotFound | DbError> =>
+): Effect.Effect<StoredCodebase, NotFound | DbError> =>
   Effect.gen(function* () {
     const [row] = yield* Effect.tryPromise({
       try: () =>
         db
-          .select({ codebaseId: chefSessions.codebaseId })
+          .select({
+            id: chefCodebases.id,
+            docsImportedAt: chefCodebases.docsImportedAt,
+            glossaryMapNotes: chefCodebases.glossaryMapNotes,
+          })
           .from(chefSessions)
+          .innerJoin(chefCodebases, eq(chefCodebases.id, chefSessions.codebaseId))
           .where(and(eq(chefSessions.id, sessionId), eq(chefSessions.ownerPartyId, ownerPartyId))),
       catch: toDbError,
     });
     if (!row) return yield* new NotFound({ message: "No such Session" });
-    return row.codebaseId;
+    return row;
   });
 
 export const listContextsEffect = (db: ChefDb, codebaseId: string): Effect.Effect<DocContext[], DbError> =>
@@ -44,17 +51,19 @@ export const listContextsEffect = (db: ChefDb, codebaseId: string): Effect.Effec
 export const insertImportEffect = (
   db: ChefDb,
   codebaseId: string,
-  { adrs, contexts, terms }: Omit<ParsedDocs, "lost">,
+  { adrs, contexts, terms, mapNotes }: Omit<ParsedDocs, "lost">,
 ): Effect.Effect<void, Conflict | DbError> =>
   Effect.tryPromise({
     try: async () => {
-      const statements = [
+      await db.batch([
+        db
+          .update(chefCodebases)
+          .set({ docsImportedAt: new Date(), glossaryMapNotes: mapNotes })
+          .where(eq(chefCodebases.id, codebaseId)),
         ...contexts.map((context, position) => db.insert(chefContexts).values({ ...context, codebaseId, position })),
         ...terms.map((term, position) => db.insert(chefGlossaryTerms).values({ ...term, position })),
         ...adrs.map((adr) => db.insert(chefAdrs).values({ ...adr, codebaseId })),
-      ];
-      const [first, ...rest] = statements;
-      if (first) await db.batch([first, ...rest]);
+      ]);
     },
     catch: takenAtOnce,
   });

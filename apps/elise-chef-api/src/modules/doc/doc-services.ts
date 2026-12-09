@@ -6,7 +6,7 @@ import { listDecisionsEffect } from "#/modules/decision/decision-queries";
 import { isSettled } from "#/modules/decision/decision-services";
 import { upsertCodebaseEffect } from "#/modules/session/session-queries";
 import {
-  findCodebaseIdEffect,
+  findCodebaseEffect,
   insertContextEffect,
   insertImportEffect,
   listAdrsEffect,
@@ -17,6 +17,19 @@ import {
 } from "./doc-queries";
 import { adrPath, adrSlug, type DocFile, docFiles, isGlossaryPath } from "./utils/doc-files";
 import { parseDocFiles } from "./utils/doc-parse";
+
+const NEVER_IMPORTED = [
+  "This Codebase's docs were never Imported, so an Export could overwrite files Chef has not read.",
+  "Call import_docs first, with an empty list if the checkout has no docs/adr files and no glossary.",
+].join(" ");
+
+const findImportedCodebase = (deps: ChefDeps, sessionId: string) =>
+  findCodebaseEffect(deps.db, deps.ownerPartyId, sessionId).pipe(
+    Effect.filterOrFail(
+      (codebase) => codebase.docsImportedAt !== null,
+      () => new Conflict({ message: NEVER_IMPORTED }),
+    ),
+  );
 
 export type AddGlossaryTermRequest = {
   sessionId: string;
@@ -34,7 +47,7 @@ export const addGlossaryTermSvc = (
   { sessionId, context, term, definition, avoid, heading, contextPath, contextDescription }: AddGlossaryTermRequest,
 ): Effect.Effect<{ path: string }, NotFound | Conflict | Invalid | DbError> =>
   Effect.gen(function* () {
-    const codebaseId = yield* findCodebaseIdEffect(deps.db, deps.ownerPartyId, sessionId);
+    const { id: codebaseId } = yield* findImportedCodebase(deps, sessionId);
     const contexts = yield* listContextsEffect(deps.db, codebaseId);
     const known = contexts.find((candidate) => candidate.name === context);
     const path = known?.path ?? contextPath ?? "GLOSSARY.md";
@@ -73,7 +86,7 @@ export const writeAdrSvc = (
   { sessionId, decisionId, title, body, status, context }: WriteAdrRequest,
 ): Effect.Effect<{ number: number; path: string }, NotFound | Conflict | Invalid | DbError> =>
   Effect.gen(function* () {
-    const codebaseId = yield* findCodebaseIdEffect(deps.db, deps.ownerPartyId, sessionId);
+    const { id: codebaseId } = yield* findImportedCodebase(deps, sessionId);
     const decisions = yield* listDecisionsEffect(deps.db, sessionId);
     const decision = decisions.find((candidate) => candidate.id === decisionId);
     if (!decision) return yield* new NotFound({ message: `The Session has no Decision ${decisionId}` });
@@ -114,16 +127,15 @@ export const importDocsSvc = (
       const message = `Nothing was Imported: Chef could not Export these back unchanged: ${lost.join(", ")}.`;
       return yield* new Invalid({ message });
     }
-    const codebaseId = yield* upsertCodebaseEffect(deps.db, deps.ownerPartyId, codebase);
-    const held = [...(yield* listContextsEffect(deps.db, codebaseId)), ...(yield* listAdrsEffect(deps.db, codebaseId))];
-    if (held.length > 0) return { imported: false, adrs: 0, contexts: 0, terms: 0 };
-    yield* insertImportEffect(deps.db, codebaseId, docs);
+    const saved = yield* upsertCodebaseEffect(deps.db, deps.ownerPartyId, codebase);
+    if (saved.docsImportedAt) return { imported: false, adrs: 0, contexts: 0, terms: 0 };
+    yield* insertImportEffect(deps.db, saved.id, docs);
     return { imported: true, adrs: docs.adrs.length, contexts: docs.contexts.length, terms: docs.terms.length };
   });
 
 export const readSessionDocsSvc = (deps: ChefDeps, sessionId: string): Effect.Effect<ChefDocs, NotFound | DbError> =>
   Effect.gen(function* () {
-    const codebaseId = yield* findCodebaseIdEffect(deps.db, deps.ownerPartyId, sessionId);
+    const { id: codebaseId } = yield* findCodebaseEffect(deps.db, deps.ownerPartyId, sessionId);
     const terms = yield* listTermsEffect(deps.db, codebaseId);
     const adrs = yield* listAdrsEffect(deps.db, codebaseId);
     return {
@@ -145,11 +157,11 @@ export const readSessionDocsSvc = (deps: ChefDeps, sessionId: string): Effect.Ef
 export const exportDocsSvc = (
   deps: ChefDeps,
   sessionId: string,
-): Effect.Effect<{ files: DocFile[] }, NotFound | DbError> =>
+): Effect.Effect<{ files: DocFile[] }, NotFound | Conflict | DbError> =>
   Effect.gen(function* () {
-    const codebaseId = yield* findCodebaseIdEffect(deps.db, deps.ownerPartyId, sessionId);
+    const { id: codebaseId, glossaryMapNotes } = yield* findImportedCodebase(deps, sessionId);
     const adrs = yield* listAdrsEffect(deps.db, codebaseId);
     const contexts = yield* listContextsEffect(deps.db, codebaseId);
     const terms = yield* listTermsEffect(deps.db, codebaseId);
-    return { files: docFiles(adrs, contexts, terms) };
+    return { files: docFiles(adrs, contexts, terms, glossaryMapNotes) };
   });

@@ -68,7 +68,8 @@ export const ExportDocs = Tool.make("export_docs", {
   description: [
     "The Export of the Codebase: every ADR and glossary file Chef holds, each with its path from the checkout's root.",
     "Write each file's content there exactly; edits made in those files are overwritten by the next Export.",
-    "If a file in the checkout holds ADRs or terms the Export lacks, it was never Imported: do not overwrite it, tell the user.",
+    "Refused until the Codebase is Imported (import_docs).",
+    "If a file in the checkout holds ADRs or terms the Export lacks, it changed after the Import: do not overwrite it, tell the user.",
   ].join(" "),
   parameters: { sessionId: Schema.UUID },
   success: Schema.Struct({ files: Schema.Array(DocFileSchema) }),

@@ -8,6 +8,7 @@ export type ParsedDocs = {
   adrs: DocAdr[];
   contexts: DocContext[];
   terms: DocTerm[];
+  mapNotes: string;
   lost: string[];
 };
 
@@ -50,10 +51,12 @@ const duplicated = (keys: string[]) => new Set(keys).size !== keys.length;
 export const parseDocFiles = (files: readonly DocFile[], contextId: () => string): ParsedDocs => {
   const byPath = new Map(files.map((file) => [file.path, file.content]));
   const map = byPath.get(MAP_PATH);
+  const [, , list = "", ...under] = map?.replace(/\n$/, "").split("\n\n") ?? [];
+  const mapNotes = under.join("\n\n");
   const entries =
     map === undefined
       ? [...byPath.keys()].filter((path) => path === "GLOSSARY.md").map((path) => ({ name: "", path, summary: "" }))
-      : [...map.matchAll(MAP_LINE)].map(([, name, path, summary]) => ({ name, path, summary: summary ?? "" }));
+      : [...list.matchAll(MAP_LINE)].map(([, name, path, summary]) => ({ name, path, summary: summary ?? "" }));
 
   const glossaries = entries.flatMap(({ name, path, summary }) => {
     const content = byPath.get(path);
@@ -67,7 +70,7 @@ export const parseDocFiles = (files: readonly DocFile[], contextId: () => string
   const contexts = glossaries.map((glossary) => glossary.context);
   const terms = glossaries.flatMap((glossary) => glossary.terms);
 
-  const written = new Map(docFiles(adrs, contexts, terms).map((file) => [file.path, file.content]));
+  const written = new Map(docFiles(adrs, contexts, terms, mapNotes).map((file) => [file.path, file.content]));
   const lost = [
     ...files.filter((file) => written.get(file.path) !== file.content).map((file) => file.path),
     ...[...written.keys()].filter((path) => !byPath.has(path)),
@@ -75,5 +78,5 @@ export const parseDocFiles = (files: readonly DocFile[], contextId: () => string
   if (duplicated(adrs.map((adr) => String(adr.number)))) lost.push("two ADRs with one number");
   if (duplicated(contexts.map((context) => context.name))) lost.push("two Contexts with one name");
   if (duplicated(terms.map((term) => `${term.contextId}\n${term.term}`))) lost.push("a term twice in one glossary");
-  return { adrs, contexts, terms, lost };
+  return { adrs, contexts, terms, mapNotes, lost };
 };

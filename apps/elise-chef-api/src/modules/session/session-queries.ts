@@ -18,7 +18,7 @@ export const upsertCodebaseEffect = (
   db: ChefDb,
   ownerPartyId: string,
   codebase: ChefCodebase,
-): Effect.Effect<string, DbError> =>
+): Effect.Effect<{ id: string; docsImportedAt: Date | null }, DbError> =>
   Effect.gen(function* () {
     const [saved] = yield* Effect.tryPromise({
       try: () =>
@@ -29,10 +29,10 @@ export const upsertCodebaseEffect = (
             target: [chefCodebases.ownerPartyId, chefCodebases.remote],
             set: { path: codebase.path },
           })
-          .returning({ id: chefCodebases.id }),
+          .returning({ id: chefCodebases.id, docsImportedAt: chefCodebases.docsImportedAt }),
       catch: toDbError,
     });
-    return saved.id;
+    return saved;
   });
 
 export const insertSessionEffect = (
@@ -43,7 +43,7 @@ export const insertSessionEffect = (
   helperId?: string,
 ): Effect.Effect<string, DbError> =>
   Effect.gen(function* () {
-    const codebaseId = yield* upsertCodebaseEffect(db, ownerPartyId, codebase);
+    const { id: codebaseId } = yield* upsertCodebaseEffect(db, ownerPartyId, codebase);
     const [session] = yield* Effect.tryPromise({
       try: () =>
         db

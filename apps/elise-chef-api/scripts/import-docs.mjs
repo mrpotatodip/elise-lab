@@ -23,7 +23,8 @@ const adrs = has("docs/adr")
       .map((name) => `docs/adr/${name}`)
   : [];
 const map = has("GLOSSARY-MAP.md") ? read("GLOSSARY-MAP.md").content : undefined;
-const glossaries = map === undefined ? ["GLOSSARY.md"] : [...map.matchAll(/\]\(\.\/(.+?)\)/g)].map(([, path]) => path);
+const listed = [...(map ?? "").matchAll(/\]\(\.\/(.*?GLOSSARY\.md)\)/g)].map(([, path]) => path);
+const glossaries = map === undefined ? ["GLOSSARY.md"] : [...new Set(listed)];
 const paths = [...adrs, ...(map === undefined ? [] : ["GLOSSARY-MAP.md"]), ...glossaries.filter(has)];
 
 const remoteOf = () => {
