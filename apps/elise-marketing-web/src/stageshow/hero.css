@@ -197,13 +197,16 @@
   }
 }
 
-/* A large terminal front-left, over the Scan page, which runs off the right edge. */
+/* A large terminal front-left, over the Scan page. The owner asked for the Scan page whole, with all
+   four corners rounded, so it sits inside the stage with a 32px gutter instead of running off the
+   right and bottom edges. */
 .hx {
   & .hx-win {
     top: 32px;
     left: 520px;
-    width: 1000px;
-    height: 760px;
+    width: 888px;
+    height: 696px;
+    border-radius: 12px;
   }
   & .hx-page {
     width: 700px;

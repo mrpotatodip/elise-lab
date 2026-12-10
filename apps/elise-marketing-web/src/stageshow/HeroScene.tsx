@@ -33,7 +33,7 @@ export default function HeroScene() {
       {(s, _rect, layout) => (
         <>
           {layout === "wide" && (
-            <Window url="app.eliselab.com" className="ed-window hx-win ss-fade-b" body={{ className: "ed-body" }}>
+            <Window url="app.eliselab.com" className="ed-window hx-win" body={{ className: "ed-body" }}>
               <ScanPage s={s} />
             </Window>
           )}
