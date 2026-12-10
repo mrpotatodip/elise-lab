@@ -1,6 +1,14 @@
 import { eq } from "drizzle-orm";
-import { authUser } from "@repo/db-elise";
-import { accessAuditLog, scanRepoBranches, scanRepos, scans, scanUploadArchives } from "@repo/db-elise/schema";
+import { authUser, scanRunnerJobs, tenantProjects, tenantRunners } from "@repo/db-elise";
+import {
+  accessAuditLog,
+  scanFiles,
+  scanRepoBranches,
+  scanRepos,
+  scans,
+  scanUploadArchives,
+  tenants,
+} from "@repo/db-elise/schema";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { AccessPower } from "@repo/contracts/elise";
@@ -389,6 +397,274 @@ describe("who may remove a Repo, and when", () => {
       status: 200,
       rows: 0,
       left: 0,
+    });
+  });
+});
+
+describe("renaming an upload app", () => {
+  const rename = (account: string, appId: string, name: string) =>
+    call(account, `/repos/${appId}`, { method: "PATCH", json: { name } });
+  const rowOf = async (appId: string) =>
+    (
+      await test.raw
+        .select({ url: scanRepos.url, canonical: scanRepos.canonical, projectId: scanRepos.projectId })
+        .from(scanRepos)
+        .where(eq(scanRepos.id, appId))
+    )[0];
+  const reposListed = async (account: string) =>
+    z
+      .object({ data: z.object({ repos: z.array(z.object({ id: z.string(), url: z.string() })) }) })
+      .parse(await (await call(account, "/repos")).json())
+      .data.repos.map((repo) => repo.url);
+  const scanRepoOf = async (scanId: string) =>
+    (await test.raw.select({ repo: scans.repo }).from(scans).where(eq(scans.id, scanId)))[0]?.repo;
+  const auditOf = (appId: string) =>
+    test.raw
+      .select({ action: accessAuditLog.action, before: accessAuditLog.before, after: accessAuditLog.after })
+      .from(accessAuditLog)
+      .where(eq(accessAuditLog.subjectId, appId));
+  const RefusalSchema = z.object({ error: z.object({ code: z.string().optional(), message: z.string() }) });
+  const refusalOf = async (res: Response) => RefusalSchema.parse(await res.json()).error;
+
+  const filesFound = async (account: string, q: string) =>
+    z
+      .object({ data: z.object({ files: z.array(z.object({ repo: z.string() })) }) })
+      .parse(await (await call(account, `/files?q=${q}`)).json())
+      .data.files.map((file) => file.repo);
+  const freePickOf = async (tenantId: string) =>
+    (await test.raw.select({ repoId: tenants.freeRepoId }).from(tenants).where(eq(tenants.id, tenantId)))[0]?.repoId;
+
+  it("changes the name on the Repo, its past Scans, files and Scan jobs, and keeps its zips, Project and Free pick", async () => {
+    const { env } = fakeBindings();
+    const tenantId = accountOf.get("acme") ?? "";
+    const appId = await newApp("acme", "Biling");
+    await upload(env, "acme", appId, "one.zip", ZIP);
+    const [project] = await test.raw.insert(tenantProjects).values({ tenantId, name: "Rename project" }).returning();
+    await test.raw.update(scanRepos).set({ projectId: project.id }).where(eq(scanRepos.id, appId));
+    await test.raw
+      .insert(scans)
+      .values(scanValues(tenantId, appId, "rename-scan", "2026-11-01T00:00:00Z", { repo: "Biling" }));
+    const [runner] = await test.raw
+      .insert(tenantRunners)
+      .values({ tenantId, name: "rename-box", createdBy: partyOf.get("acme") ?? "", tokenHash: "rename-hash" })
+      .returning();
+    await test.raw.insert(scanRunnerJobs).values({
+      scanId: "rename-scan",
+      tenantId,
+      runnerId: runner.id,
+      state: "succeeded",
+      repoUrl: "Biling",
+      prompt: "p",
+      optionsJson: "{}",
+      priorsJson: "",
+    });
+    await test.raw.insert(scanFiles).values({
+      tenantId,
+      scanId: "rename-scan",
+      name: "REPORT.md",
+      r2Key: `accounts/${tenantId}/scans/rename-scan/REPORT.md`,
+      sizeBytes: 1,
+      contentType: "text/markdown",
+    });
+    await test.raw.update(tenants).set({ freeRepoId: appId }).where(eq(tenants.id, tenantId));
+
+    const res = await rename("acme", appId, "Billing");
+    const [job] = await test.raw
+      .select({ repoUrl: scanRunnerJobs.repoUrl })
+      .from(scanRunnerJobs)
+      .where(eq(scanRunnerJobs.scanId, "rename-scan"));
+    const zips = await test.raw
+      .select({ id: scanUploadArchives.id })
+      .from(scanUploadArchives)
+      .where(eq(scanUploadArchives.repoId, appId));
+    const listed = await reposListed("acme");
+
+    expect({
+      status: res.status,
+      data: await dataOf(res),
+      row: await rowOf(appId),
+      oldNameListed: listed.includes("Biling"),
+      newNameListed: listed.includes("Billing"),
+      scan: await scanRepoOf("rename-scan"),
+      job: job.repoUrl,
+      zips: zips.length,
+      foundByNewName: await filesFound("acme", "Billing"),
+      foundByOldName: await filesFound("acme", "Biling"),
+      freePick: await freePickOf(tenantId),
+    }).toEqual({
+      status: 200,
+      data: { id: appId, name: "Billing" },
+      row: { url: "Billing", canonical: "billing", projectId: project.id },
+      oldNameListed: false,
+      newNameListed: true,
+      scan: "Billing",
+      job: "Billing",
+      zips: 1,
+      foundByNewName: ["Billing"],
+      foundByOldName: [],
+      freePick: appId,
+    });
+  });
+
+  it("brings a removed app back through the restore route", async () => {
+    const appId = await newApp("acme", "Comes back");
+    await call("acme", `/repos/${appId}`, { method: "DELETE" });
+
+    const res = await call("acme", `/repos/${appId}/restore`, { method: "POST" });
+
+    expect({ status: res.status, listed: (await reposListed("acme")).includes("Comes back") }).toEqual({
+      status: 200,
+      listed: true,
+    });
+  });
+
+  it("frees the old name for a new app", async () => {
+    const appId = await newApp("acme", "Old name");
+    await rename("acme", appId, "New name");
+
+    const again = await newApp("acme", "Old name");
+
+    expect(again).not.toBe(appId);
+  });
+
+  it("writes exactly one repo.renamed row with the old and new names", async () => {
+    const appId = await newApp("acme", "Audit before");
+    await rename("acme", appId, "Audit after");
+
+    expect(await auditOf(appId)).toEqual([
+      {
+        action: "repo.renamed",
+        before: { name: "Audit before" },
+        after: { name: "Audit after", tenantId: accountOf.get("acme") },
+      },
+    ]);
+  });
+
+  it("changes only the casing when the names match ignoring case, and writes the Audit row", async () => {
+    const appId = await newApp("acme", "casing app");
+
+    const res = await rename("acme", appId, "Casing App");
+
+    expect({ status: res.status, row: await rowOf(appId), audit: (await auditOf(appId)).length }).toEqual({
+      status: 200,
+      row: { url: "Casing App", canonical: "casing app", projectId: null },
+      audit: 1,
+    });
+  });
+
+  it("answers a same-name rename with success, and writes no Audit row", async () => {
+    const appId = await newApp("acme", "Same name");
+
+    const res = await rename("acme", appId, "Same name");
+
+    expect({ status: res.status, data: await dataOf(res), audit: (await auditOf(appId)).length }).toEqual({
+      status: 200,
+      data: { id: appId, name: "Same name" },
+      audit: 0,
+    });
+  });
+
+  it("refuses a name another app has, ignoring case, with UPLOAD_APP_NAME_TAKEN", async () => {
+    await newApp("acme", "Taken one");
+    const appId = await newApp("acme", "Wants it");
+
+    const res = await rename("acme", appId, "TAKEN ONE");
+
+    expect({ status: res.status, code: (await refusalOf(res)).code, row: (await rowOf(appId))?.url }).toEqual({
+      status: 409,
+      code: "UPLOAD_APP_NAME_TAKEN",
+      row: "Wants it",
+    });
+  });
+
+  it("refuses a name a removed app still holds, and says so", async () => {
+    const holder = await newApp("acme", "Held by removed");
+    await call("acme", `/repos/${holder}`, { method: "DELETE" });
+    const appId = await newApp("acme", "Wants the held name");
+
+    const res = await rename("acme", appId, "Held by removed");
+    const refusal = await refusalOf(res);
+
+    expect({ status: res.status, code: refusal.code, says: refusal.message.includes("removed") }).toEqual({
+      status: 409,
+      code: "UPLOAD_APP_NAME_TAKEN",
+      says: true,
+    });
+  });
+
+  it("refuses a git Repo with NOT_AN_UPLOAD_APP, and leaves its name", async () => {
+    const url = "https://github.com/octocat/rename-git";
+    const repoId = z
+      .uuid()
+      .parse(
+        DataSchema.parse(await (await call("acme", "/repos", { method: "POST", json: { repo: url } })).json()).data.id,
+      );
+
+    const res = await rename("acme", repoId, "Renamed git");
+
+    expect({ status: res.status, code: (await refusalOf(res)).code, url: (await rowOf(repoId))?.url }).toEqual({
+      status: 409,
+      code: "NOT_AN_UPLOAD_APP",
+      url,
+    });
+  });
+
+  it.each(["queued", "running"] as const)(
+    "answers 409 while a Scan of the app is %s, and renames nothing",
+    async (status) => {
+      const appId = await newApp("acme", `Live ${status}`);
+      await test.raw
+        .insert(scans)
+        .values(
+          scanValues(accountOf.get("acme") ?? "", appId, `rename-live-${status}`, "2026-11-01T00:00:00Z", { status }),
+        );
+
+      const res = await rename("acme", appId, `Live ${status} renamed`);
+
+      expect({ status: res.status, url: (await rowOf(appId))?.url, audit: (await auditOf(appId)).length }).toEqual({
+        status: 409,
+        url: `Live ${status}`,
+        audit: 0,
+      });
+    },
+  );
+
+  it("answers 404 for an unknown app and for a removed one", async () => {
+    const removed = await newApp("acme", "Gone app");
+    await call("acme", `/repos/${removed}`, { method: "DELETE" });
+
+    const unknown = await rename("acme", crypto.randomUUID(), "Whatever");
+    const gone = await rename("acme", removed, "Gone again");
+
+    expect([unknown.status, gone.status]).toEqual([404, 404]);
+  });
+
+  it("answers 403 without the Power, and renames nothing", async () => {
+    held = new Set();
+    const appId = await newApp("acme", "No power");
+
+    const res = await rename("acme", appId, "With power");
+
+    expect({ status: res.status, url: (await rowOf(appId))?.url }).toEqual({ status: 403, url: "No power" });
+  });
+
+  it("refuses a name the rules refuse, with 400", async () => {
+    const appId = await newApp("acme", "Bad rename");
+
+    const res = await rename("acme", appId, "acme/app");
+
+    expect({ status: res.status, url: (await rowOf(appId))?.url }).toEqual({ status: 400, url: "Bad rename" });
+  });
+
+  it("never lets one Account rename another Account's app", async () => {
+    const theirs = await newApp("other", "Their app");
+
+    const res = await rename("acme", theirs, "Mine now");
+
+    expect({ status: res.status, url: (await rowOf(theirs))?.url, audit: (await auditOf(theirs)).length }).toEqual({
+      status: 404,
+      url: "Their app",
+      audit: 0,
     });
   });
 });

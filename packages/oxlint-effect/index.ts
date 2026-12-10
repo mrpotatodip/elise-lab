@@ -2,6 +2,7 @@ import { eslintCompatPlugin } from "@oxlint/plugins";
 
 import { noAsyncInEffectLayersRule } from "./rules/no-async-in-effect-layers.ts";
 import { noEffectCatchAllRule } from "./rules/no-effect-catch-all.ts";
+import { noEffectImportRule } from "./rules/no-effect-import.ts";
 import { noEffectRunOutsideRunnerRule } from "./rules/no-effect-run-outside-runner.ts";
 import { noRunEffectInEffectLayersRule } from "./rules/no-run-effect-in-effect-layers.ts";
 import { noServiceConstructorImportsRule } from "./rules/no-service-constructor-imports.ts";
@@ -17,6 +18,7 @@ const antiSlopEffectPlugin = eslintCompatPlugin({
   rules: {
     "no-async-in-effect-layers": noAsyncInEffectLayersRule,
     "no-effect-catch-all": noEffectCatchAllRule,
+    "no-effect-import": noEffectImportRule,
     "no-effect-run-outside-runner": noEffectRunOutsideRunnerRule,
     "no-run-effect-in-effect-layers": noRunEffectInEffectLayersRule,
     "no-service-constructor-imports": noServiceConstructorImportsRule,

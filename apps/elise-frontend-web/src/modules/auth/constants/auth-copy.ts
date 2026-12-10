@@ -4,6 +4,7 @@
 export const EMAIL_NOT_VERIFIED_CODE = "EMAIL_NOT_VERIFIED";
 
 export const TWO_FACTOR_REQUIRED_CODE = "TWO_FACTOR_REQUIRED";
+export const WRONG_PASSWORD_CODE = "INVALID_PASSWORD";
 
 // -----
 // A short-lived cookie set when the engine rejects the session cookie. The

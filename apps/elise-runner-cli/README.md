@@ -37,7 +37,7 @@ The runner status is one of `unpaired`, `revoked`, `offline` or `connected`. The
 ```bash
 pnpm --filter elise-runner-cli app:dev     # tauri dev
 pnpm --filter elise-runner-cli app:build   # tauri build
-pnpm --filter elise-runner-cli check       # tsc --noEmit, cargo fmt --check, cargo clippy (-D warnings) and cargo test for the core and the terminal program
+pnpm --filter elise-runner-cli check       # tsc --noEmit, cargo fmt --check, cargo clippy (-D warnings) and the tests of the core and the terminal program (cargo nextest when installed, else cargo test)
 ```
 
 ## The headless Runner
@@ -63,6 +63,12 @@ irm https://raw.githubusercontent.com/mrpotatodip/elise-lab/main/apps/elise-runn
 Pushing a tag `elise-runner-v<version>` (the version in `cli/Cargo.toml`) runs `.github/workflows/release-elise-runner.yml`: it builds the five binaries on native runners and publishes them on a release. Linux binaries link `libdbus` (for the keychain), so a minimal image needs `libdbus-1-3`. The scripts are checked by hand on a clean macOS, Linux and Windows computer, not by a test.
 
 You need a Rust toolchain for `app:dev`, `app:build` and `check`. `pnpm check:apps` and the pre-commit check run `check` for this folder, so a commit that touches it runs the Rust tests.
+
+### Comparing two builds
+
+`scripts/cli-compare.mjs <old-elise> <new-elise>` runs every help page, topic, `commands` format and completions script, for the commands and topics of both binaries, and prints one line per invocation whose output or exit code differs, then `same: N differing: M` (exit 1 when any differ). `--inputs FILE` also runs the invocations in FILE and prints each side's exit code and first output line, to review bad input by eye: one per line, split on spaces, or a JSON array of arguments when the line starts with `[` (`["skill","install","--dir",""]`); blank lines and lines starting with `#` are skipped.
+
+Both binaries must be debug builds (`cargo build -p elise-runner-cli`). Before it runs anything the script runs `ELISE_PARSE_ONLY=1 <binary> --version` on each: a debug build prints `{"parsed":"Version"}`, a release build prints `elise X.Y.Z` and the script exits 2, because a release build would use the keychain login and the production API. Every command runs with the `ELISE_*` variables removed, `ELISE_RUNNER_HOME`, `HOME`, `XDG_CONFIG_HOME` and `CLAUDE_CONFIG_DIR` set to a fresh temporary folder (deleted at the end) and `ELISE_ENGINE_URL` set to `http://127.0.0.1:9`.
 
 ### Live check
 

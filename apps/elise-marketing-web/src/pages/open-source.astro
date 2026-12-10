@@ -8,11 +8,12 @@ import { CLOUDFLARE_SKILL_URL, OPEN_SOURCE, SOURCE_URL } from "../constants/site
   <p>{OPEN_SOURCE.note}</p>
 
   <h2>The repository</h2>
-  <p>All of it is in one place: <a href={SOURCE_URL} rel="noopener">{SOURCE_URL.replace("https://", "")}</a>. The {OPEN_SOURCE.licenseLabel} is the <code>LICENSE</code> file at its root. You may use, copy, change and sell the code, as long as you keep the copyright notice.</p>
+  <p>It is all in one repository, <a href={SOURCE_URL} rel="noopener">{SOURCE_URL.replace("https://", "")}</a>. The {OPEN_SOURCE.licenseLabel} is the <code>LICENSE</code> file at its root. You may use, copy, change and sell the code, as long as you keep the copyright notice.</p>
 
   <h2>What is in it</h2>
   <ul>
     {OPEN_SOURCE.points.map((point) => <li><strong>{point.title}.</strong> {point.text}</li>)}
+    <li><strong>The Elise CLI and its skill.</strong> The <code>elise</code> command lives in <a href={`${SOURCE_URL}/tree/main/apps/elise-runner-cli/cli`} rel="noopener"><code>apps/elise-runner-cli/cli</code></a>. <code>elise skill install</code> writes a skill that tells your coding agent which commands exist and how to read their output. <a href={`${SOURCE_URL}/blob/main/apps/elise-runner-cli/cli/src/skill.rs`} rel="noopener"><code>skill.rs</code></a> builds that text from the command table, so you can read it before you install it.</li>
   </ul>
 
   <h2>Code from others</h2>
@@ -22,5 +23,5 @@ import { CLOUDFLARE_SKILL_URL, OPEN_SOURCE, SOURCE_URL } from "../constants/site
   <p>Passwords, API keys and customer data are not in the repository. You can run your own copy of the code. Lynkfire Limited runs the hosted service at eliselab.com, with its accounts and plans.</p>
 
   <h2>Found a problem?</h2>
-  <p>Open an issue on <a href={SOURCE_URL} rel="noopener">GitHub</a>. To report a vulnerability in EliseLAB itself, email the address on the Privacy page rather than posting it in public.</p>
+  <p>Open an issue on <a href={SOURCE_URL} rel="noopener">GitHub</a>. To report a vulnerability in EliseLAB itself, email the address on the Privacy page instead of posting it in public.</p>
 </Legal>

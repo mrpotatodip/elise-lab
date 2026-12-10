@@ -167,7 +167,7 @@ List the newest Scans of this Account, newest first.
 elise scans [--repo <repo>] [--json]
 ```
 
-One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, ID or `.`). Uses CLI access (scope read is enough).
+One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
@@ -421,7 +421,7 @@ Show one repo with its branches and Verdict.
 elise repo <repo> [--json]
 ```
 
-Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.
+Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, upload app name, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
@@ -490,6 +490,25 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archive (id, label), removed: true. Failure codes: app_not_found, archive_not_found, ambiguous_archive (with matches: [{id, label, uploadedAt}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise archives-rename`
+
+Rename an upload app.
+
+```
+elise archives rename <app> <name> [--json]
+```
+
+Name the upload app by its name or its ID. The app keeps its ID, zips, Scans, findings, History and Project, past Scans show the new name, and the old name is free again. A change of casing is a rename, and the name the app already has succeeds and changes nothing. The new name is checked here first: letters, digits, spaces, `.`, `-` and `_`, starting with a letter or digit, no slash, at most 80 characters. Elise refuses a name another upload app in the Account has, however it is cased, a removed app included (`elise repos restore` brings that one back), and an app with a Scan that is queued or running. A git repo cannot be renamed. It does not ask first. Needs CLI access with scope admin, and a Role that may remove repos.
+
+Needs: CLI access with scope admin, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name: the new name), previousName, renamed: true. Failure codes: bad_app_name (exit 2, sends nothing), app_not_found, not_an_upload_app, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the name is taken, a Scan is queued or running, or your Role may not), unreadable, usage
+
 #### `elise repos-add`
 
 Add a repo to this Account without scanning it.
@@ -537,7 +556,7 @@ Bring a removed repo back with its Scans.
 elise repos restore <repo> [--json]
 ```
 
-Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
+Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed.The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
 
 Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
 
@@ -701,7 +720,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--scan` `<id>` | none | none | Only the findings of this Scan: a full ID, a prefix of 8 or more characters, or `latest`. |
-| `--repo` `<repo>` | all repos | none | Only this repo (URL, owner/name, gitlab:owner/name, ID or `.`). With --scan it also narrows what `latest` or a prefix means. |
+| `--repo` `<repo>` | all repos | none | Only this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means. |
 | `--severity` `<level>` | all | none | Only critical, high, medium, low or informational. |
 | `--status` `<status>` | all | none | Only confirmed or needs_validation. |
 | `--open` | off: decided findings are listed too | none | Only the findings the dashboard counts as open. Not with --scan (exit 2): one Scan's Findings are not the Repo's open count. |
@@ -728,7 +747,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--of` `<finding>` | none | none | The finding a duplicate repeats: its fingerprint or a prefix of 8 or more characters, in the same repo. Required for duplicate, refused for any other status (exit 2). |
 | `--reason` `<text>` | none | none | Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status. |
 | `--days` `<n>` | none | none | How long an accepted risk lasts, in whole days from 1 to 90 (the dashboard offers 7, 14, 30, 60 and 90). Required for accepted-risk, refused for any other status (exit 2). |
-| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -807,7 +826,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -828,7 +847,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--message`, `-m` `<text>` | none: required | none | The comment, 1 to 4000 characters. Visible to everyone in the Account. |
-| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -888,7 +907,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, ID or `.`). |
+| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -1160,7 +1179,7 @@ The token is a credential that lasts until the Runner is removed in Elise. Copie
 
 ## Developing
 
-A debug build reads `ELISE_RUNNER_HOME` (the token file goes in that folder, the keychain is never touched, `claude` and `node` are looked for on PATH only, and work folders go in `work` inside it), `ELISE_RUNNER_OLD_WORK` (the folder read as the old temporary folder when `ELISE_RUNNER_HOME` is set; `old-work` inside it otherwise), `ELISE_ENGINE_URL`, `ELISE_OLD_FLOW` (set: run the old Scan flow, for the tests of its code until #666 removes it) and `ELISE_LOGIN_CHECK_MS` (how often `login` checks, in milliseconds, so tests need not wait 5 seconds). A release build ignores all of them and talks only to the production API.
+A debug build reads `ELISE_RUNNER_HOME` (the token file goes in that folder, the keychain is never touched, `claude` and `node` are looked for on PATH only, and work folders go in `work` inside it), `ELISE_RUNNER_OLD_WORK` (the folder read as the old temporary folder when `ELISE_RUNNER_HOME` is set; `old-work` inside it otherwise), `ELISE_ENGINE_URL`, `ELISE_OLD_FLOW` (set: run the old Scan flow, for the tests of its code until #666 removes it), `ELISE_LOGIN_CHECK_MS` (how often `login` checks, in milliseconds, so tests need not wait 5 seconds) and `ELISE_PARSE_ONLY` (set: a line that parses to a command prints `{"parsed": "<the command, as Debug text>"}` on one line and exits 0 without running it; usage errors, help, `commands` and `completions` behave as usual, and `--version` prints `{"parsed":"Version"}` instead of the version, so `ELISE_PARSE_ONLY=1 elise --version` tells a debug build from a release build, which prints `elise X.Y.Z`). A release build ignores all of them and talks only to the production API.
 
 | Path | What it is |
 | --- | --- |

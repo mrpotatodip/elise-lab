@@ -77,6 +77,8 @@ pub struct State {
     archive_uploads: Vec<Upload>,
     archive_removals: Vec<String>,
     archive_refusal: Option<(u16, String)>,
+    renames: Vec<(String, serde_json::Value)>,
+    rename_refusal: Option<(u16, String)>,
     notes: comments::Notes,
     triage_puts: Vec<serde_json::Value>,
     reason_checks: Vec<serde_json::Value>,
@@ -329,6 +331,14 @@ impl Engine {
 
     pub fn refuse_archive_uploads(&self, status: u16, message: &str) {
         self.state.lock().unwrap().archive_refusal = Some((status, message.to_string()));
+    }
+
+    pub fn renames(&self) -> Vec<(String, serde_json::Value)> {
+        self.state.lock().unwrap().renames.clone()
+    }
+
+    pub fn refuse_renames(&self, status: u16, message: &str) {
+        self.state.lock().unwrap().rename_refusal = Some((status, message.to_string()));
     }
 
     pub fn script_new_scan(&self, statuses: &[&str]) {
@@ -961,7 +971,7 @@ fn route_scope(method: &str, segments: &[&str], removed_only: bool) -> Option<&'
         ("PUT", ["findings", "triage"]) | ("PATCH", ["findings", "comments", _]) => "start",
         ("DELETE", ["repos", _, "archives", _] | ["findings", "comments", _]) => "start",
         ("POST", ["repos", _, "restore"] | ["projects"]) => "admin",
-        ("PUT", ["repos", _, "project"]) | ("PATCH", ["projects", _] | ["usage", "budget"]) => "admin",
+        ("PUT", ["repos", _, "project"]) | ("PATCH", ["repos", _] | ["projects", _] | ["usage", "budget"]) => "admin",
         ("DELETE", ["repos", _] | ["projects", _] | ["usage", "anthropic-key"]) => "admin",
         _ => return None,
     })
@@ -1064,6 +1074,19 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
                 state.repos.push(upload_app_json(NEW_APP_ID, body["repo"].as_str().unwrap_or_default()));
             }
             data(serde_json::json!({ "id": NEW_APP_ID }))
+        }
+        ("PATCH", ["repos", id]) => {
+            if let Some((status, message)) = state.rename_refusal.clone() {
+                return refusal(status, &message);
+            }
+            let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            let name = body["name"].as_str().unwrap_or_default().to_string();
+            state.renames.push((id.to_string(), body));
+            if let Some(app) = state.repos.iter_mut().find(|repo| repo["id"] == *id) {
+                app["url"] = name.clone().into();
+                app["canonical"] = name.to_lowercase().into();
+            }
+            data(serde_json::json!({ "id": id, "name": name }))
         }
         ("GET", ["repos", id, "archives"]) => match (repo_of(state, id), state.app_archives.get(*id)) {
             (None, None) => refusal(404, "Upload app not found"),

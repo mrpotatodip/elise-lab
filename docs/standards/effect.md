@@ -207,11 +207,12 @@ Never call `Effect.run*` anywhere else. `runEffect` maps typed failures to `AppE
 
 **6.4 `[House]` Promise work enters through `Effect.tryPromise({ try, catch })`.** `async` appears in `queries/` and `handlers/` only as the `try` callback, a database `transaction` callback, or a helper whose first parameter is `tx` (Effect 2.2, 2.5). The `catch` names the failure, for example `new DbError({ cause })`.
 
-**6.5 `[House]` Lint enforces this.** The rules live in `tools/oxlint/anti-slop/effect/`:
+**6.5 `[House]` Lint enforces this.** The rules live in `packages/oxlint-effect/` and both `elise-engine-api` and `elise-frontend-web` load them as `anti-slop-effect`. The dashboard also turns on `no-effect-import` (Effect only in a module's `server/` folder, the engine service and the runner) and runs its effects through `runEngine`:
 
 | Rule | Standard |
 |---|---|
 | `no-effect-run-outside-runner` | 6.3, Effect 4.1 |
+| `no-effect-import` (dashboard) | Effect runs in server code only |
 | `no-run-effect-in-effect-layers` | 6.1 |
 | `no-async-in-effect-layers` | 6.4 |
 | `require-effect-return-type` | 6.2, Effect 2.6 |

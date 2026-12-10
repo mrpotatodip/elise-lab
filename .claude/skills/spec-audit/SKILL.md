@@ -44,6 +44,7 @@ Done when you can name each module, route, table and contract the spec touches a
 | T1 Coverage | every story and decision is covered by at least one ticket, and no ticket is outside the spec |
 | T2 Slices | each ticket is a vertical slice that can be verified alone and fits one fresh context |
 | T3 Edges | each ticket has a "Blocked by" section, the edges are real, there is no cycle, and the sub-issue links match the spec's task list |
+| T5 Pinned behaviour | when a ticket pins today's behaviour with tests, the spec and the later tickets agree on which pinned behaviour may change (a spec that makes behaviour "consistent" while a ticket keeps the pins "unchanged" is a blocker) |
 | T4 Labels | each ticket is `ready-for-agent` or `ready-for-human`, and the spec carries the `spec` label only |
 
 A **finding** cites its evidence: a quote from the spec or ticket, plus the file, glossary entry, ADR or standard it conflicts with (`path:line`, or `ADR 0003`, `general.md section 2`). A finding with no evidence is not reported. A rule the repo does not state is "not covered by the repo docs", not a finding from memory of the web.

@@ -1,6 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 
-const ENGINE_SOURCES = /^#\/lib\/engine-client$|^#\/modules\/[^/]+\/server(?:\/|$)/;
+const ENGINE_SOURCES = /^#\/lib\/(?:engine-client|engine-effect|run-engine)$|^#\/modules\/[^/]+\/server(?:\/|$)/;
 
 /** Components, hooks and routes call a server function, never the engine client (CODING_STANDARDS React 3.1). */
 export const noEngineClientImportRule = defineRule({

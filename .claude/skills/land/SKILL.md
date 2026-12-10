@@ -52,7 +52,7 @@ Deploy a committed ref, and name it: the main checkout is often behind and dirty
 
 The engine deploy needs Docker running; its failures are in `docs/ops.md`.
 
-The Runner CLI ships by an `elise-runner-v*` tag, which is a public release: report it as pending unless the user named it.
+The Runner CLI ships by an `elise-runner-v*` tag, which is a public release: report it as pending unless the user named it. When they did, follow `.claude/skills/release-runner/SKILL.md`.
 
 Verify each deploy with `curl -s -o /dev/null -w "%{http_code}"`: `https://api.eliselab.com/me` is 401, `https://app.eliselab.com` and `https://eliselab.com` answer 200 or a redirect.
 

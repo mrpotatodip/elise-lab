@@ -7,16 +7,12 @@ export const WRITE_TIMEOUT_MESSAGE =
 
 const READ_RETRIES = 3;
 
-export const isTimeout = (error: Error): boolean =>
-  error instanceof EngineFailure
-    ? error.kind === "EngineTimeout"
-    : error.message === READ_TIMEOUT_MESSAGE || error.message === WRITE_TIMEOUT_MESSAGE;
+export const isTimeout = (error: Error): boolean => error instanceof EngineFailure && error.kind === "EngineTimeout";
 
 export const writeProblem = (intro: string, error: Error): string =>
   isTimeout(error) ? error.message : `${intro} ${error.message}`;
 
 export const retryRead = (failureCount: number, error: Error): boolean => {
   if (environmentManager.isServer() || failureCount >= READ_RETRIES) return false;
-  if (error instanceof EngineFailure) return canRetryFailure(error);
-  return !isTimeout(error);
+  return error instanceof EngineFailure && canRetryFailure(error);
 };

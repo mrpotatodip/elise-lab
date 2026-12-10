@@ -207,7 +207,7 @@ The credentials the git on a Runner's computer already holds for a host (a crede
 _Avoid_: Connection, token (that is the Runner token)
 
 **Upload app**:
-A named app whose code comes from zips the user uploaded, not from a git host: a Repo with Provider `upload`, the name as its path, no host and one hidden Branch named `upload`. The name is unique inside an Account. All its zips are versions of the same code and share one History, with the Archive's content hash standing in for the commit.
+A named app whose code comes from zips the user uploaded, not from a git host: a Repo with Provider `upload`, the name as its path, no host and one hidden Branch named `upload`. The name is unique inside an Account and can be changed with `elise archives rename`. All its zips are versions of the same code and share one History, with the Archive's content hash standing in for the commit.
 _Avoid_: upload (as a noun for the zip: that is an Archive)
 
 **Archive**:

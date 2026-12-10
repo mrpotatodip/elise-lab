@@ -1,5 +1,7 @@
+use crate::cli_archives;
 use crate::cli_repos::{BranchRow, ProjectRow, RepoDetailRow, RepoRow};
 use crate::engine_client::{Denied, EngineClient};
+use crate::repo_name::{self, Found, RepoName};
 use crate::scan_start::NewRepo;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -16,6 +18,18 @@ struct Branches {
 
 pub async fn list_removed_repos(client: &EngineClient<'_>) -> Result<Vec<RepoRow>, Denied> {
     Ok(client.get::<Removed>("/repos", &[("removed", "true".to_string())]).await?.repos)
+}
+
+pub fn find_removed<'a>(removed: &'a [RepoRow], text: &str) -> Result<Found<'a>, String> {
+    if let Some(app) = cli_archives::find_app(removed, text) {
+        return Ok(Found::One(app));
+    }
+    match repo_name::parse(text) {
+        Ok(RepoName::Current) => Err("`.` cannot name a removed repo. Name it by URL, owner/name, Upload app name or ID.".to_string()),
+        Ok(name) => Ok(repo_name::find(removed, &name)),
+        Err(_) if cli_archives::app_name_problem(text.trim()).is_none() => Ok(Found::None),
+        Err(message) => Err(message),
+    }
 }
 
 pub async fn add_repo(client: &EngineClient<'_>, repo: &NewRepo) -> Result<RepoDetailRow, Denied> {

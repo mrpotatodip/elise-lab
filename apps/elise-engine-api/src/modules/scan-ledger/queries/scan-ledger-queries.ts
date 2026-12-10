@@ -369,22 +369,27 @@ const scanWrites = (
     Effect.tryPromise({
       try: async () => {
         const identity = repoIdentityOf(url, provider);
-        if (places) {
-          const [existing] = await db
-            .select({ id: scanRepos.id })
+        const claim = async () => {
+          if (places) {
+            const [existing] = await db
+              .select({ id: scanRepos.id })
+              .from(scanRepos)
+              .where(sameRepoIdentity(accountId, identity));
+            if (!existing) await requireRepoPlace(db, accountId, places);
+          }
+          await db
+            .insert(scanRepos)
+            .values({ tenantId: accountId, ...identity, url: displayRepoUrlOf(url, provider) })
+            .onConflictDoNothing();
+          const rows = await db
+            .select({ id: scanRepos.id, canonical: scanRepos.canonical, url: scanRepos.url })
             .from(scanRepos)
-            .where(sameRepoIdentity(accountId, identity));
-          if (!existing) await requireRepoPlace(db, accountId, places);
-        }
-        await db
-          .insert(scanRepos)
-          .values({ tenantId: accountId, ...identity, url: displayRepoUrlOf(url, provider) })
-          .onConflictDoNothing();
-        const [row] = await db
-          .select({ id: scanRepos.id, canonical: scanRepos.canonical, url: scanRepos.url })
-          .from(scanRepos)
-          .where(sameRepoIdentity(accountId, identity))
-          .for("update");
+            .where(sameRepoIdentity(accountId, identity))
+            .for("update");
+          return rows.at(0);
+        };
+        const row = (await claim()) ?? (await claim());
+        if (!row) throw new Error("ensureRepo: the Repo was renamed away twice");
         return row;
       },
       catch: (cause) => (cause instanceof Conflict ? cause : toDbError(cause)),

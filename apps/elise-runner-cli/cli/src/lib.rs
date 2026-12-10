@@ -8,6 +8,7 @@ pub mod comments_args;
 pub mod completions;
 pub mod help;
 pub mod json;
+pub mod line;
 pub mod local_work;
 pub mod manage;
 pub mod manage_args;
@@ -44,9 +45,25 @@ pub enum Exit {
     FindingsFound = 10,
 }
 
+#[cfg(debug_assertions)]
+fn debug_only_parse_only() -> bool {
+    std::env::var_os("ELISE_PARSE_ONLY").is_some_and(|value| !value.is_empty())
+}
+
+#[cfg(not(debug_assertions))]
+fn debug_only_parse_only() -> bool {
+    false
+}
+
 pub fn main(args: &[String]) -> Exit {
     let command = match args::parse(args) {
-        Parsed::Command(command) => command,
+        Parsed::Command(command) => {
+            if debug_only_parse_only() {
+                println!("{}", serde_json::json!({ "parsed": format!("{command:?}") }));
+                return Exit::Ok;
+            }
+            command
+        }
         Parsed::Help => {
             print!("{}", help::overview());
             return Exit::Ok;
@@ -82,6 +99,10 @@ pub fn main(args: &[String]) -> Exit {
             };
         }
         Parsed::Version => {
+            if debug_only_parse_only() {
+                println!("{}", serde_json::json!({ "parsed": "Version" }));
+                return Exit::Ok;
+            }
             let build = option_env!("ELISE_BUILD").map(|build| format!(" ({build})")).unwrap_or_default();
             println!("elise {}{build}", env!("CARGO_PKG_VERSION"));
             return Exit::Ok;
@@ -118,6 +139,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::ArchivesAdd { app, file, json } => archives::add(&store, &app, &file, json).await,
             Command::ArchivesList { app, json } => archives::list(&store, &app, json).await,
             Command::ArchivesRemove { app, archive, yes, json } => archives::remove(&store, &app, &archive, yes, interactive, json).await,
+            Command::ArchivesRename { app, name, json } => archives::rename(&store, &app, &name, json).await,
             Command::Repos { json } => repos::repos(&store, json).await,
             Command::Runners { json } => scan::runners(&store, json).await,
             Command::Repo { repo, json } => repos::repo(&store, &repo, json).await,

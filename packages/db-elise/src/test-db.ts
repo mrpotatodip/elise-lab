@@ -9,10 +9,28 @@ import * as schema from "./schema";
 // migrations seed the master roles and party types. The
 // caller names the folder, so this file needs no Node types.
 // -----
+const migrated = new Map<string, Promise<File | Blob>>();
+
+const migrateOnce = (migrationsFolder: string) => {
+  const known = migrated.get(migrationsFolder);
+  if (known) return known;
+  const made = (async () => {
+    const client = new PGlite();
+    try {
+      await migrate(drizzle(client, { schema }), { migrationsFolder });
+      return await client.dumpDataDir("none");
+    } finally {
+      await client.close();
+    }
+  })();
+  migrated.set(migrationsFolder, made);
+  made.catch(() => migrated.delete(migrationsFolder));
+  return made;
+};
+
 export async function createTestDb(migrationsFolder: string) {
-  const client = new PGlite();
+  const client = new PGlite({ loadDataDir: await migrateOnce(migrationsFolder) });
   const drizzled = drizzle(client, { schema });
-  await migrate(drizzled, { migrationsFolder });
   // -----
   // Neon's HTTP driver has db.batch: queries that run as one
   // transaction. pglite has one connection, so begin and

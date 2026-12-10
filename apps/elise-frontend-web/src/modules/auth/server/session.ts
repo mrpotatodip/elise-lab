@@ -1,6 +1,16 @@
 import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server";
 import { MeSchema } from "@repo/contracts/elise";
-import { EngineError, engineJson, type EngineAuth } from "#/lib/engine-client";
+import { Effect } from "effect";
+import { runLegacy } from "#/lib/engine-client";
+import {
+  engineJsonEffect,
+  NotSignedIn,
+  type Engine,
+  type EngineAuth,
+  type EngineCallFailure,
+  type EngineFailureTag,
+  type EngineRefused,
+} from "#/lib/engine-effect";
 import { SIGNED_OUT_COOKIE } from "../constants";
 import type { SessionUser } from "../types";
 
@@ -26,18 +36,18 @@ export function clearSessionToken() {
 export type ServerSession = { token: string; accountId: string; user: SessionUser };
 
 // -----
-// Asks the engine who the cookie's token belongs to. A rejected token
-// clears the cookie. The first account is the one scans run under.
+// Asks the engine who a token belongs to. The first account is the one
+// scans run under. A rejected token surfaces as `EngineRefused` 401.
 // -----
-export async function findSession(): Promise<ServerSession | null> {
-  const token = readSessionToken();
-  if (!token) return null;
-
-  try {
-    const me = await engineJson(MeSchema, "/me", {}, { token });
+export const sessionFor = (
+  token: string | undefined,
+): Effect.Effect<ServerSession, EngineCallFailure | NotSignedIn, Engine> =>
+  Effect.gen(function* () {
+    if (!token) return yield* new NotSignedIn();
+    const me = yield* engineJsonEffect(MeSchema, "/me", {}, { token });
     const account = me.accounts[0];
-    if (!account) return null;
-    return {
+    if (!account) return yield* new NotSignedIn();
+    const session: ServerSession = {
       token,
       accountId: account.id,
       user: {
@@ -53,31 +63,47 @@ export async function findSession(): Promise<ServerSession | null> {
         twoFactorSetupRequired: me.twoFactorSetupRequired ?? false,
       },
     };
-  } catch (error) {
-    if (error instanceof EngineError && error.status === 401) {
-      clearSessionToken();
-      setCookie(SIGNED_OUT_COOKIE, "1", {
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 300,
-      });
-    } else throw error;
-    return null;
-  }
-}
+    return session;
+  });
 
-export async function requireSession() {
-  const session = await findSession();
-  if (!session) throw new Error("Not signed in");
-  return session;
-}
+const dropRejectedToken = () => {
+  clearSessionToken();
+  setCookie(SIGNED_OUT_COOKIE, "1", {
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 300,
+  });
+};
+
+const isRejectedToken = (failure: EngineFailureTag): failure is EngineRefused =>
+  failure._tag === "EngineRefused" && failure.status === 401;
+
+export const requireSessionEffect: Effect.Effect<ServerSession, EngineFailureTag, Engine> = Effect.suspend(() =>
+  sessionFor(readSessionToken()),
+).pipe(
+  Effect.catchIf(isRejectedToken, () =>
+    Effect.sync(dropRejectedToken).pipe(Effect.zipRight(Effect.fail(new NotSignedIn()))),
+  ),
+);
+
+export const findSessionEffect: Effect.Effect<ServerSession | null, EngineCallFailure, Engine> =
+  requireSessionEffect.pipe(Effect.catchTag("NotSignedIn", () => Effect.succeed(null)));
 
 // -----
 // The token and account every engine call sends. Take the account from
 // the session, never from input.
 // -----
-export async function engineAuth(): Promise<EngineAuth> {
-  const { token, accountId } = await requireSession();
-  return { token, accountId };
-}
+export const engineAuthEffect: Effect.Effect<EngineAuth, EngineFailureTag, Engine> = requireSessionEffect.pipe(
+  Effect.map(({ token, accountId }): EngineAuth => ({ token, accountId })),
+);
+
+export const withSession = <A, E, R>(
+  use: (session: ServerSession) => Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | EngineFailureTag, R | Engine> => Effect.flatMap(requireSessionEffect, use);
+
+export const findSession = () => runLegacy(findSessionEffect);
+
+export const requireSession = () => runLegacy(requireSessionEffect);
+
+export const engineAuth = () => runLegacy(engineAuthEffect);

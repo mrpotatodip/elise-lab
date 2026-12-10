@@ -11,6 +11,9 @@
     "deploy": "node ../../scripts/deploy-app.mjs apps/elise-marketing-web",
     "check": "astro check && oxlint src && node scripts/check-copy.mjs"
   },
+  "externalReads": [
+    "apps/elise-frontend-web/src/modules/getting-started/constants/index.ts"
+  ],
   "dependencies": {
     "@astrojs/react": "^7.1.8",
     "astro": "^7.4.11",

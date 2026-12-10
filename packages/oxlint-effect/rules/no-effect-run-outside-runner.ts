@@ -13,7 +13,7 @@ export const noEffectRunOutsideRunnerRule = defineRule({
     },
     messages: {
       rawRun:
-        "Run this effect with `runEffect` from `#/lib/effect-query`. A raw `Effect.{{name}}` skips the typed-failure mapping and the defect logging.",
+        "Run this effect with the app's shared runner (`runEffect` in the engine, `runEngine` in the dashboard). A raw `Effect.{{name}}` skips the typed-failure mapping and the defect logging.",
     },
   },
   createOnce(context) {

@@ -83,6 +83,7 @@ describe("GET /openapi.json", () => {
       "PATCH /findings/comments/{commentId}",
       "PATCH /groups/{groupId}",
       "PATCH /projects/{projectId}",
+      "PATCH /repos/{repoId}",
       "PATCH /usage/budget",
       "POST /findings/comments",
       "POST /findings/signals/weak-reason",
