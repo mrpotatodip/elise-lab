@@ -1,4 +1,4 @@
-use super::agent::{Access, Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Usage};
+use super::agent::{Access, Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, StoppedBy, Usage};
 use super::control::{Stop, STOPPED};
 use std::path::Path;
 use std::sync::Mutex;
@@ -65,5 +65,9 @@ impl Agent for FakeAgent {
 
     fn usage_line(&self, total: &Usage) -> String {
         serde_json::to_string(total).unwrap_or_default()
+    }
+
+    fn stop_message(&self, phase: &str, _why: StoppedBy<'_>, said: &str) -> String {
+        format!("The fake agent stopped the {phase} phase: {said}")
     }
 }

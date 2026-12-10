@@ -7,9 +7,8 @@ mod stream;
 mod tests;
 
 pub use check::check_claude;
-pub(super) use failure::{account_message, crashes_message, limit_message, outage_message};
 
-use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Usage};
+use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, StoppedBy, Usage};
 use super::control::Stop;
 use super::tools::Tools;
 use std::path::Path;
@@ -44,6 +43,15 @@ impl Agent for ClaudeCode {
 
     fn usage_line(&self, total: &Usage) -> String {
         stream::usage_line(total)
+    }
+
+    fn stop_message(&self, phase: &str, why: StoppedBy<'_>, said: &str) -> String {
+        match why {
+            StoppedBy::SignedOut => failure::account_message(phase, said),
+            StoppedBy::LimitReached { resets_at } => failure::limit_message(phase, said, resets_at),
+            StoppedBy::Overloaded { times } => failure::outage_message(phase, times, said),
+            StoppedBy::KeptCrashing => failure::crashes_message(phase, said),
+        }
     }
 
     fn cost_in_older_log(&self, log: &str) -> Option<f64> {
