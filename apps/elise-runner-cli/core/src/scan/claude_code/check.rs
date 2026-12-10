@@ -20,14 +20,14 @@ const UPDATE: &str =
 const SIGNED_OUT: &str = "`claude` is not signed in. Run `claude auth login` as the user the Runner runs as.";
 
 pub(super) async fn ready(tools: &Tools, check: Readiness, stop: &Stop) -> Result<(), NotReady> {
-    if check.signed_in {
-        match answer(tools, &["auth", "status"], stop).await {
-            Err(stopped) if stopped == STOPPED => return Err(NotReady::Unusable(stopped)),
-            Ok(Some(_)) => {}
-            _ => return Err(NotReady::SignedOut(SIGNED_OUT.to_string())),
+    if check.check_sign_in {
+        match answer(tools, &["auth", "status"], stop).await.map_err(NotReady)? {
+            Answer::Said(_) => {}
+            Answer::Refused => return Err(NotReady(SIGNED_OUT.to_string())),
+            Answer::Silent => return Err(NotReady(did_not_answer("auth status", "whether it is signed in"))),
         }
     }
-    usable(tools, check.answers_in_a_schema, stop).await.map_err(NotReady::Unusable)
+    usable(tools, check.answers_in_a_schema, stop).await.map_err(NotReady)
 }
 
 async fn usable(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
@@ -66,12 +66,23 @@ fn defined_options(help: &str) -> Vec<&str> {
 }
 
 async fn ask(tools: &Tools, flag: &str, stop: &Stop) -> Result<String, String> {
-    answer(tools, &[flag], stop).await?.ok_or_else(|| {
-        format!("Claude Code did not answer `claude {flag}`, so this Runner cannot tell that it can limit what the agent may use. Nothing was run. {UPDATE}")
-    })
+    match answer(tools, &[flag], stop).await? {
+        Answer::Said(said) => Ok(said),
+        Answer::Refused | Answer::Silent => Err(did_not_answer(flag, "that it can limit what the agent may use")),
+    }
 }
 
-async fn answer(tools: &Tools, args: &[&str], stop: &Stop) -> Result<Option<String>, String> {
+fn did_not_answer(command: &str, unknown: &str) -> String {
+    format!("Claude Code did not answer `claude {command}`, so this Runner cannot tell {unknown}. Nothing was run. {UPDATE}")
+}
+
+enum Answer {
+    Said(String),
+    Refused,
+    Silent,
+}
+
+async fn answer(tools: &Tools, args: &[&str], stop: &Stop) -> Result<Answer, String> {
     if stop.is_stopped() {
         return Err(STOPPED.to_string());
     }
@@ -83,7 +94,8 @@ async fn answer(tools: &Tools, args: &[&str], stop: &Stop) -> Result<Option<Stri
         _ = stop.stopped() => return Err(STOPPED.to_string()),
     };
     match answered {
-        Ok(Ok(output)) if output.status.success() => Ok(Some(String::from_utf8_lossy(&output.stdout).into_owned())),
-        _ => Ok(None),
+        Ok(Ok(output)) if output.status.success() => Ok(Answer::Said(String::from_utf8_lossy(&output.stdout).into_owned())),
+        Ok(Ok(_)) => Ok(Answer::Refused),
+        _ => Ok(Answer::Silent),
     }
 }

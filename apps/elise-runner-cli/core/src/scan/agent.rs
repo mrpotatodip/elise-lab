@@ -25,19 +25,14 @@ pub(super) trait Agent: Send + Sync {
 #[derive(Clone, Copy)]
 pub(super) struct Readiness {
     pub(super) answers_in_a_schema: bool,
-    pub(super) signed_in: bool,
+    pub(super) check_sign_in: bool,
 }
 
-pub(super) enum NotReady {
-    SignedOut(String),
-    Unusable(String),
-}
+pub(super) struct NotReady(pub(super) String);
 
 impl NotReady {
     pub(super) fn message(self) -> String {
-        match self {
-            NotReady::SignedOut(said) | NotReady::Unusable(said) => said,
-        }
+        self.0
     }
 }
 

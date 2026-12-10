@@ -22,7 +22,7 @@ impl ClaudeCode {
 }
 
 pub async fn claude_code_ready(tools: &Tools, stop: &Stop) -> Result<(), String> {
-    let check = Readiness { answers_in_a_schema: true, signed_in: true };
+    let check = Readiness { answers_in_a_schema: true, check_sign_in: true };
     ClaudeCode::new(tools).ready(check, stop).await.map_err(NotReady::message)
 }
 

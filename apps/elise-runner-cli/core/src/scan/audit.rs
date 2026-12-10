@@ -40,7 +40,7 @@ pub(super) async fn execute(
     if !job.scan_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The scan id is not one this runner will use.".into());
     }
-    agent.ready(Readiness { answers_in_a_schema: job.new_flow, signed_in: false }, stop).await.map_err(NotReady::message)?;
+    agent.ready(Readiness { answers_in_a_schema: job.new_flow, check_sign_in: false }, stop).await.map_err(NotReady::message)?;
     let work = &places.new_folder(&job.scan_id);
     let place = ScanPlace { tools, agent, job, work, stop };
     if job.resume {
