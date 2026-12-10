@@ -144,7 +144,7 @@ fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, F
     if folder.new_flow != job.new_flow {
         return Err(refused(ANOTHER_FLOW));
     }
-    let resume = Resume { earlier: earlier.to_string(), done: folder.done, before_usd: logged_spend(&kept) };
+    let resume = Resume { earlier: earlier.to_string(), done: folder.done, before_usd: recorded_spend(&kept) };
     Ok((resume, kept, lock))
 }
 
@@ -193,7 +193,7 @@ fn check_folder(earlier: &str, work: &Path) -> Result<KeptFolder, String> {
     Ok(KeptFolder { done, new_flow: checkpoint.new_flow })
 }
 
-pub(super) fn logged_spend(work: &Path) -> f64 {
+fn recorded_spend(work: &Path) -> f64 {
     let Ok(entries) = fs::read_dir(work) else {
         return 0.0;
     };
@@ -202,7 +202,7 @@ pub(super) fn logged_spend(work: &Path) -> f64 {
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().to_string();
-            let run = [".log", held_end.as_str(), RECORD_END].iter().find_map(|end| name.strip_suffix(end))?;
+            let run = [held_end.as_str(), RECORD_END].iter().find_map(|end| name.strip_suffix(end))?;
             run.contains("agent-").then(|| run.to_string())
         })
         .collect();
@@ -327,7 +327,7 @@ pub(super) fn restore_checkpoint(work: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::super::agent::{write_record, AgentOutcome, End, Usage};
-    use super::logged_spend;
+    use super::recorded_spend;
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -353,7 +353,7 @@ mod tests {
         ran(&work, "agent-check-fp-1-1", "check", End::TimedOut { minutes: 20 }, None);
         fs::write(work.join("agent-check-fp-1-1.held"), "0.75").unwrap();
 
-        assert_eq!(logged_spend(&work), 5.5);
+        assert_eq!(recorded_spend(&work), 5.5);
         let _ = fs::remove_dir_all(&work);
     }
 }
