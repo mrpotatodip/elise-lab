@@ -5,7 +5,7 @@ export const SITE = {
   title: "A security audit your coding agent runs · EliseLAB",
   // The meta description: short, and plain text.
   description:
-    "Ask your coding agent to scan a repository with Elise. The audit runs on your computer with your own AI subscription. Your coding agent reads you the findings and fixes the ones you pick.",
+    "Ask your coding agent to scan a repository with Elise. The audit runs on your computer with your own AI subscription, and your coding agent fixes what you pick.",
   appUrl: "https://app.eliselab.com",
   // The app's own sign-up page (route /signup). appUrl lands on the sign-in page.
   signUpUrl: "https://app.eliselab.com/signup",
@@ -282,8 +282,11 @@ export const FACTS_NOTE =
   "Where your code goes, what your coding agent can do, what the results mean and how scans are counted.";
 
 // Under "How it works": the terminals show Elise's real output with made-up names.
+// Under the hero picture: it shows a made-up scan.
+export const HERO_PICTURE_NOTE = "An example scan. We made up its names, ids and costs.";
+
 export const STEPS_NOTE =
-  "The lines Elise prints in the terminals are real output from a scan. We made up the names, ids and costs. Your coding agent's lines are our example, and yours will word them differently. Elise calls one run of the audit a scan.";
+  "The lines Elise prints in the terminals are real output from a scan. We made up the names, ids and costs, and the dashboard pictures. Your coding agent's lines are our example, and yours will word them differently. Elise calls one run of the audit a scan.";
 
 export const CLOSING = {
   title: "Ask your coding agent for its first audit",

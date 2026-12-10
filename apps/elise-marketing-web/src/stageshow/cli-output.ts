@@ -1,7 +1,7 @@
 // What the Elise CLI printed in a real run (Runner 0.18.0, 2026-12-10), for the hero scene. The hero
 // reads its terminal lines from this file, and its Scan page changes as these lines print (the
 // timeline in hero-parts.tsx), so the CLI's words live in one place. The text below is the captured
-// output, word for word, except these swaps and the block marked NOT YET CAPTURED. Each real
+// output, word for word, except these swaps. Each real
 // value was replaced by a made-up one of the same shape, and the real ones are kept nowhere here:
 //
 //   repository             acme/notes-app
@@ -12,8 +12,8 @@
 //   start and run time     Nov 12, 9:42 AM; 5m 08s
 //   Phase times (Trace)    41s, 2m 12s, 1m 34s, 2s
 //
-// Left out: the line "Another process took this Scan, or it already ended. Following it." (a race in
-// that run, not the normal flow), the `\r` line ends, and the findings table's DECISION and ID
+// The summary, the closing line and the findings come from one `elise scan --wait` run; the `--run`
+// log lines from a second, quick Scan of the same repo. Left out: the `\r` line ends, and the findings table's DECISION and ID
 // columns (DECISION was empty; the IDs do not fit). Titles longer than the terminal's width end
 // in "…", and on a phone the LOCATION column is dropped too. The model line of `elise scan show`
 // is not used: the pictures name no model.
@@ -33,12 +33,13 @@ export const STARTED = "Nov 12, 9:42 AM";
 export const TOOK = "5m 08s";
 const LINK = `https://app.eliselab.com/scans/${SCAN_ID}`;
 
-// The commands the coding agent runs. The CLI's own usage line: `elise scan [repo] ... [--profile P] ...
-// [--wait ...]` and `elise findings --scan <id>`.
-export const SCAN_COMMAND = "elise scan . --profile quick --wait";
+// The commands the coding agent runs. The scan command is the one the Elise skill gives it after the
+// person's yes (`elise scan . --branch <b> ... --yes --run --require-pushed`), then `elise findings
+// --scan <id>`.
+export const SCAN_COMMAND = "elise scan . --branch main --profile quick --yes --run --require-pushed";
 export const FINDINGS_COMMAND = `elise findings --scan ${SCAN_ID}`;
 
-// `elise scan`: the summary, the confirm prompt (answered y) and the Scan's result.
+// `elise scan`: the summary (with `--yes` there is no y/N prompt), then the queued Scan.
 export const SCAN_SUMMARY = [
   `Repo:    ${REPO}`,
   "Branch:  main",
@@ -48,19 +49,32 @@ export const SCAN_SUMMARY = [
   "Cap:     the profile's default",
   "Folders: all",
   `Runner:  ${RUNNER}`,
-  "Start this Scan? [y/N] y",
   `Scan queued: ${SCAN_ID}`,
   `Link: ${LINK}`,
-  `Scan ${SCAN_ID}: running`,
 ];
 
-// NOT YET CAPTURED: the per-Phase lines while `elise scan --wait` follows a Scan. These reuse the
-// headless Runner's log format that RunnerScene shows (`ScanLog::tell`: `[repo scan_id] line`, the id
-// cut after its first part). #859 replaces them with captured output.
-export const PHASE_LINES = ["recon", "hunt", "check", "report"].map(
-  (phase) => `[${REPO} ${SHORT_ID}...] the ${phase} phase started`,
-);
+// `--run` runs the Scan on this computer and prints the Runner's log, each line headed by the repo and
+// the full Scan id. Captured (Runner 0.18.0, 2026-12-10, a quick Scan). Swapped: what each Phase spent
+// and the Pool left after it (a quick Scan's cap is $12.00); the spends add up to COST.
+const RUN = `[${REPO} ${SCAN_ID}]`;
+export const RUN_CLAIMED = `${RUN} Scan claimed`;
+const PHASE_SPENT = [
+  ["$0.2104", "$11.7896"],
+  ["$0.6417", "$11.1479"],
+  ["$1.5652", "$9.5827"],
+  ["$0.00", "$9.5827"],
+];
+const PHASE_NAMES = ["recon", "hunt", "check", "report"];
+/** The line each Phase starts with, in order: the hero moves the Scan page to that Phase on it. */
+export const PHASE_LINES = PHASE_NAMES.map((phase) => `${RUN} the ${phase} phase started`);
+/** Each Phase's started line and its ended line, in the order the CLI prints them. */
+export const PHASE_LOG = PHASE_NAMES.flatMap((phase, i) => [
+  PHASE_LINES[i],
+  `${RUN} the ${phase} phase ended: spent ${PHASE_SPENT[i][0]}, ${PHASE_SPENT[i][1]} left of the Pool`,
+]);
+export const RUN_ENDED = [`${RUN} result sent to Elise`, `${RUN} Scan succeeded.`];
 
+// After the run, `elise scan` reads the Scan's state once more and prints it.
 export const SCAN_SUCCEEDED = `Scan ${SCAN_ID}: succeeded`;
 
 // The closing line, captured from the same run once the Scan ended.
@@ -225,7 +239,7 @@ export const SKILL_OUTPUT = [
 ];
 
 // Step 2 is the hero's Scan seen from the coding agent's terminal: the hero's command and lines
-// above (SCAN_COMMAND, SCAN_SUMMARY, PHASE_LINES with their NOT YET CAPTURED mark, SCAN_SUCCEEDED,
+// above (SCAN_COMMAND, SCAN_SUMMARY, RUN_CLAIMED, PHASE_LOG, RUN_ENDED, SCAN_SUCCEEDED,
 // SCAN_CLOSING). The coding agent's prose there is invented (Steps.tsx).
 
 // Step 3 is the dashboard, not the CLI: the Fix check of the hero's Scan, as the Scan page shows it
