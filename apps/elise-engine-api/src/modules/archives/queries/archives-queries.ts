@@ -1,17 +1,36 @@
-import { and, asc, desc, eq, inArray, isNull, lt, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
-import type { ScanArchiveRef, UploadArchive } from "@repo/contracts/elise";
-import { scanArchiveLinks, scanRepos, scans, scanUploadArchives, type TScanUploadArchive } from "@repo/db-elise/schema";
+import {
+  UPLOAD_APP_CODES,
+  type RenamedUploadApp,
+  type ScanArchiveRef,
+  type UploadArchive,
+} from "@repo/contracts/elise";
+import {
+  scanArchiveLinks,
+  scanRepos,
+  scanRunnerJobs,
+  scans,
+  scanUploadArchives,
+  type TScanUploadArchive,
+} from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
+import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { liveScansSql } from "#/modules/scan-lifecycle";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
-
-export const REPO_HAS_ACTIVE_SCAN = "A Scan of this Repo is queued or running; stop it or wait for it first";
-export const UPLOAD_APP_NOT_FOUND = "Upload app not found";
-export const REPO_NOT_FOUND = "Repo not found";
-export const UPLOAD_ARCHIVE_NOT_FOUND = "Upload not found";
+import {
+  ARCHIVE_NOT_IN_APP,
+  NOT_AN_UPLOAD_APP,
+  REPO_HAS_ACTIVE_SCAN,
+  REPO_NOT_FOUND,
+  UPLOAD_APP_NAME_CONSTRAINT,
+  UPLOAD_APP_NAME_TAKEN,
+  UPLOAD_APP_NAME_TAKEN_BY_REMOVED,
+  UPLOAD_APP_NOT_FOUND,
+  UPLOAD_ARCHIVE_NOT_FOUND,
+} from "#/modules/archives/constants";
 
 export const archiveViewOf = (row: TScanUploadArchive): UploadArchive => ({
   id: row.id,
@@ -47,47 +66,137 @@ export const findUploadAppEffect = (
     ),
   );
 
+const lockRepoForChangeEffect = (db: AppDbType, tenantId: string, repoId: string) =>
+  Effect.gen(function* () {
+    const [repo] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ provider: scanRepos.provider, url: scanRepos.url })
+          .from(scanRepos)
+          .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId), isNull(scanRepos.removedAt)))
+          .for("update"),
+      catch: toDbError,
+    });
+    if (!repo) return yield* new NotFound({ message: REPO_NOT_FOUND });
+    const [live] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ id: scans.id })
+          .from(scans)
+          .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId), liveScansSql(Date.now())))
+          .limit(1),
+      catch: toDbError,
+    });
+    return { ...repo, hasLiveScan: live !== undefined };
+  });
+
 export const removeUploadAppEffect = (
   db: AppDbType,
   tenantId: string,
   repoId: string,
   userId: string,
 ): Effect.Effect<string[], NotFound | Conflict | DbError> =>
-  Effect.tryPromise({
-    try: async () => {
-      const [locked] = await db
-        .select({ id: scanRepos.id })
-        .from(scanRepos)
-        .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId), isNull(scanRepos.removedAt)))
-        .for("update");
-      if (!locked) return "missing" as const;
-      const [live] = await db
-        .select({ id: scans.id })
-        .from(scans)
-        .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId), liveScansSql(Date.now())))
-        .limit(1);
-      if (live) return "live" as const;
-      const actorPartyId = await actorPartyOf(db, userId);
-      const deleted = await db
-        .delete(scanUploadArchives)
-        .where(and(eq(scanUploadArchives.tenantId, tenantId), eq(scanUploadArchives.repoId, repoId)))
-        .returning({ r2Key: scanUploadArchives.r2Key });
-      await db
-        .update(scanRepos)
-        .set({ removedAt: new Date(), projectId: null })
-        .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId)));
-      // SAFETY: the tenant transaction's insert answers like the pool's one AuditDb names, and access_audit_log has no row-level security.
-      await insertAuditEntry(db as never, { actorPartyId, action: "repo.removed", subjectId: repoId, tenantId });
-      return deleted.map((row) => row.r2Key);
-    },
-    catch: toDbError,
-  }).pipe(
-    Effect.flatMap((result): Effect.Effect<string[], NotFound | Conflict> => {
-      if (result === "missing") return Effect.fail(new NotFound({ message: REPO_NOT_FOUND }));
-      if (result === "live") return Effect.fail(new Conflict({ message: REPO_HAS_ACTIVE_SCAN }));
-      return Effect.succeed(result);
-    }),
-  );
+  Effect.gen(function* () {
+    const locked = yield* lockRepoForChangeEffect(db, tenantId, repoId);
+    if (locked.hasLiveScan) return yield* new Conflict({ message: REPO_HAS_ACTIVE_SCAN });
+    return yield* Effect.tryPromise({
+      try: async () => {
+        const actorPartyId = await actorPartyOf(db, userId);
+        const deleted = await db
+          .delete(scanUploadArchives)
+          .where(and(eq(scanUploadArchives.tenantId, tenantId), eq(scanUploadArchives.repoId, repoId)))
+          .returning({ r2Key: scanUploadArchives.r2Key });
+        await db
+          .update(scanRepos)
+          .set({ removedAt: new Date(), projectId: null })
+          .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId)));
+        // SAFETY: the tenant transaction's insert answers like the pool's one AuditDb names, and access_audit_log has no row-level security.
+        await insertAuditEntry(db as never, { actorPartyId, action: "repo.removed", subjectId: repoId, tenantId });
+        return deleted.map((row) => row.r2Key);
+      },
+      catch: toDbError,
+    });
+  });
+
+export const renameUploadAppEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repoId: string,
+  userId: string,
+  name: string,
+): Effect.Effect<RenamedUploadApp, NotFound | Conflict | DbError> =>
+  Effect.gen(function* () {
+    const locked = yield* lockRepoForChangeEffect(db, tenantId, repoId);
+    if (locked.provider !== "upload")
+      return yield* new Conflict({ message: NOT_AN_UPLOAD_APP, code: UPLOAD_APP_CODES.notUploadApp });
+    const renamed = { id: repoId, name };
+    if (locked.url === name) return renamed;
+    const [holder] = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({ removedAt: scanRepos.removedAt })
+          .from(scanRepos)
+          .where(
+            and(
+              eq(scanRepos.tenantId, tenantId),
+              eq(scanRepos.provider, "upload"),
+              isNull(scanRepos.host),
+              eq(scanRepos.canonical, name.toLowerCase()),
+              ne(scanRepos.id, repoId),
+            ),
+          )
+          .limit(1),
+      catch: toDbError,
+    });
+    if (holder)
+      return yield* new Conflict({
+        message: holder.removedAt === null ? UPLOAD_APP_NAME_TAKEN : UPLOAD_APP_NAME_TAKEN_BY_REMOVED,
+        code: UPLOAD_APP_CODES.nameTaken,
+      });
+    if (locked.hasLiveScan) return yield* new Conflict({ message: REPO_HAS_ACTIVE_SCAN });
+    yield* Effect.tryPromise({
+      try: async () => {
+        const actorPartyId = await actorPartyOf(db, userId);
+        await db
+          .update(scanRepos)
+          .set({ url: name, canonical: name.toLowerCase() })
+          .where(and(eq(scanRepos.tenantId, tenantId), eq(scanRepos.id, repoId)));
+        await db
+          .update(scans)
+          .set({ repo: name })
+          .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId)));
+        await db
+          .update(scanRunnerJobs)
+          .set({ repoUrl: name })
+          .where(
+            and(
+              eq(scanRunnerJobs.tenantId, tenantId),
+              inArray(
+                scanRunnerJobs.scanId,
+                db
+                  .select({ id: scans.id })
+                  .from(scans)
+                  .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId))),
+              ),
+            ),
+          );
+        // SAFETY: the tenant transaction's insert answers like the pool's one AuditDb names, and access_audit_log has no row-level security.
+        await insertAuditEntry(db as never, {
+          actorPartyId,
+          action: "repo.renamed",
+          subjectId: repoId,
+          tenantId,
+          before: { name: locked.url },
+          after: { name },
+        });
+      },
+      catch: (cause) =>
+        pgErrorCode(cause) === PG_UNIQUE_VIOLATION && pgErrorConstraint(cause) === UPLOAD_APP_NAME_CONSTRAINT
+          ? new Conflict({ message: UPLOAD_APP_NAME_TAKEN, code: UPLOAD_APP_CODES.nameTaken })
+          : toDbError(cause),
+    });
+    return renamed;
+  });
 
 export const listArchivesEffect = (
   db: AppDbType,
@@ -200,8 +309,6 @@ export const insertArchiveEffect = (db: AppDbType, archive: NewArchive): Effect.
   Effect.tryPromise({ try: () => db.insert(scanUploadArchives).values(archive).returning(), catch: toDbError }).pipe(
     Effect.map(([row]) => archiveViewOf(row)),
   );
-
-export const ARCHIVE_NOT_IN_APP = "archive_id: no such zip in this upload app";
 
 export type ScanArchiveLink = { scanId: string; repoId: string; archiveId: string; branch: string };
 

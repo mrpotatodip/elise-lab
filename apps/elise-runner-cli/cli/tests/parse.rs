@@ -83,6 +83,8 @@ fn every_command_parses_its_plain_form() {
             vec!["archives", "remove", "app", "v1"],
             Command::ArchivesRemove { app: word("app"), archive: word("v1"), yes: false, json: false },
         ),
+        (vec!["archives", "rename", "app", "name"], Command::ArchivesRename { app: word("app"), name: word("name"), json: false }),
+        (vec!["archives", "rename", "app", "name", "--json"], Command::ArchivesRename { app: word("app"), name: word("name"), json: true }),
         (vec!["skill", "install"], Command::SkillInstall { dir: None, json: false }),
         (vec!["work", "list"], Command::WorkList { json: false }),
         (vec!["work", "remove", "abc"], Command::WorkRemove { scan_id: text("abc"), yes: false, json: false }),
@@ -510,6 +512,8 @@ fn a_missing_positional_names_what_the_command_needs() {
         (vec!["archives", "add", "app"], "`archives add` needs an upload app and a .zip file: `elise archives add <app> <file>`"),
         (vec!["archives", "list"], "`archives list` needs an upload app: a name or an ID"),
         (vec!["archives", "remove", "app"], "`archives remove` needs an upload app and a zip: `elise archives remove <app> <label or ID>`"),
+        (vec!["archives", "rename"], "`archives rename` needs an upload app and its new name: `elise archives rename <app> <name>`"),
+        (vec!["archives", "rename", "app"], "`archives rename` needs an upload app and its new name: `elise archives rename <app> <name>`"),
         (vec!["work", "remove"], "`work remove` needs one Scan ID, or `--all`: `elise work remove <scan-id>`"),
         (vec!["work", "remove", "abc", "--all"], "`work remove` needs one Scan ID, or `--all`: `elise work remove <scan-id>`"),
         (vec!["comment", "edit", "c"], "`comment edit` needs `--message <text>`"),
@@ -589,6 +593,7 @@ fn extra_positional_arguments_are_refused() {
         (vec!["scan", "show", "a", "b"], "too many arguments for `scan show`"),
         (vec!["comment", "edit", "a", "b"], "too many arguments for `comment edit`"),
         (vec!["usage", "budget", "set", "1", "2"], "too many arguments for `usage budget set`"),
+        (vec!["archives", "rename", "app", "name", "x"], "too many arguments for `archives rename`"),
     ];
     for (args, expected) in cases {
         assert_eq!(usage(&args), expected, "{args:?}");
@@ -598,9 +603,9 @@ fn extra_positional_arguments_are_refused() {
 #[test]
 fn a_command_that_needs_a_subcommand_lists_them() {
     let cases: Vec<(Vec<&str>, &str)> = vec![
-        (vec!["archives"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
-        (vec!["archives", "nope"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
-        (vec!["archives", "--json"], "`archives` needs a subcommand: `elise archives add`, `elise archives list` or `elise archives remove`"),
+        (vec!["archives"], "`archives` needs a subcommand: `elise archives add`, `elise archives list`, `elise archives remove` or `elise archives rename`"),
+        (vec!["archives", "nope"], "`archives` needs a subcommand: `elise archives add`, `elise archives list`, `elise archives remove` or `elise archives rename`"),
+        (vec!["archives", "--json"], "`archives` needs a subcommand: `elise archives add`, `elise archives list`, `elise archives remove` or `elise archives rename`"),
         (vec!["branches"], "`branches` needs a subcommand: `elise branches add <repo> <name>`"),
         (vec!["branches", "nope"], "`branches` needs a subcommand: `elise branches add <repo> <name>`"),
         (vec!["projects"], "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename` or `elise projects delete`"),
@@ -633,6 +638,7 @@ fn help_anywhere_shows_the_commands_page() {
         (vec!["pair", "--help"], "page pair"),
         (vec!["scan", "show", "--help"], "page scan-show"),
         (vec!["archives", "add", "--help"], "page archives-add"),
+        (vec!["archives", "rename", "--help"], "page archives-rename"),
         (vec!["work", "remove", "--help"], "page work-remove"),
         (vec!["comment", "edit", "--help"], "page comment-edit"),
         (vec!["signals", "dismiss", "-h"], "page signals-dismiss"),
@@ -945,5 +951,58 @@ fn every_table_row_is_wired_into_the_parser() {
         args.push("--not-in-the-table");
         let outcome = shown(&args);
         assert!(outcome.contains("does not take `--not-in-the-table`"), "{}: {outcome}", spec.name);
+    }
+}
+
+struct Marker {
+    value: &'static str,
+    expected: &'static str,
+}
+
+fn marker(command: &str, flag: &str) -> Marker {
+    let (value, expected) = match (command, flag) {
+        ("triage", "--status") => ("accepted-risk", "accepted_risk"),
+        (_, "--parallel") => ("3", "parallel: 3"),
+        (_, "--days") => ("17", "17"),
+        (_, "--severity" | "--fail-on") => ("high", "\"high\""),
+        (_, "--status") => ("needs_validation", "needs_validation"),
+        (_, "--commit") => ("abcdef0123456789abcdef0123456789abcdef01", "abcdef0123456789abcdef0123456789abcdef01"),
+        (_, "--of" | "--scan") => ("deadbeefcafe", "deadbeefcafe"),
+        (_, "--timeout") => ("77m", "77m"),
+        (_, "--budget") => ("61", "61"),
+        _ => ("marker-value", "marker-value"),
+    };
+    Marker { value, expected }
+}
+
+#[test]
+fn every_value_flag_of_every_table_command_is_read_by_the_parser() {
+    let extras: [&[&str]; 5] = [&[], &["install"], &["aaaaaaaa"], &["aaaaaaaa", "bbbbbbbb"], &["get", "aaaaaaaa", "report.md"]];
+    let bases: [&[&str]; 4] = [&[], &["--status", "confirmed"], &["--status", "fixed"], &["--message", "base-text"]];
+    for spec in table::COMMANDS {
+        let words: Vec<String> = spec.name.split('-').map(str::to_string).collect();
+        for flag in table::flags(spec).filter(|flag| flag.value.is_some()) {
+            let Marker { value, expected } = marker(spec.name, flag.name);
+            let mut tried = Vec::new();
+            let mut read = false;
+            for base in bases {
+                for extra in extras {
+                    let mut args: Vec<&str> = words.iter().map(String::as_str).collect();
+                    args.extend(base);
+                    args.extend(extra);
+                    args.extend([flag.name, value]);
+                    let outcome = shown(&args);
+                    read |= outcome.contains(expected) && !outcome.starts_with("usage:");
+                    tried.push(outcome);
+                }
+            }
+            assert!(
+                read,
+                "{} {} is accepted but its value `{value}` shows in no parsed command. Tried:\n{}",
+                spec.name,
+                flag.name,
+                tried.join("\n")
+            );
+        }
     }
 }

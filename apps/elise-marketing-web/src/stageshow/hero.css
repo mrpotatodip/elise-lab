@@ -1,0 +1,237 @@
+/* The hero (HeroScene.tsx, #865). The terminal is the coding agent's session: a plain
+   transcript, dark like any terminal, with no vendor's look. The Scan page reuses card.css,
+   scenes.css and runner.css (`sp-` classes); what differs from RunnerScene is here. */
+.hx {
+  /* ---- the terminal ---- */
+  & .hx-term {
+    position: absolute;
+    z-index: 8;
+  }
+  & .hx-log {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100%;
+    padding: 4px 20px 18px;
+    overflow: hidden;
+    color: #a1a1aa;
+    font: 13px/20px var(--ss-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-ligatures: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    /* Lines scrolling off the top fade out instead of being cut. */
+    -webkit-mask-image: linear-gradient(transparent, #000 48px);
+    mask-image: linear-gradient(transparent, #000 48px);
+  }
+  /* A wrapped line hangs under its first word, past the "›" or "$". */
+  & .hx-line--you,
+  & .hx-line--cmd {
+    padding-left: 2ch;
+    text-indent: -2ch;
+    color: #fafafa;
+  }
+  & .hx-line--agent {
+    color: #e4e4e7;
+  }
+  & .hx-line--table {
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+  & .hx-sigil {
+    display: inline-block;
+    width: 2ch;
+    text-indent: 0;
+    color: #71717a;
+  }
+  & .hx-gap {
+    padding-top: 1lh;
+  }
+
+  /* ---- the Scan page ---- */
+  /* A short fade at the foot, so the Trace's running Phase stays readable under six findings. */
+  & .hx-win {
+    --ss-fade: 96px;
+  }
+  /* The loading page and the Scan page share one box and crossfade when the Link prints. */
+  & .hx-pages {
+    position: relative;
+  }
+  & .hx-skel {
+    position: absolute;
+    inset: 0 auto auto 0;
+  }
+  & .hx-skel,
+  & .hx-real {
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  & .hx-skel[data-show],
+  & .hx-real[data-show] {
+    opacity: 1;
+  }
+  & .hx-skel__meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  & .hx-skel__titles,
+  & .hx-skel__rows {
+    display: grid;
+    gap: 10px;
+  }
+  & .hx-skel__rows {
+    gap: 18px;
+  }
+  & .hx-dash {
+    grid-template-columns: 220px minmax(0, 1fr);
+    height: 100%;
+  }
+  & .hx-page {
+    display: grid;
+    align-content: start;
+    gap: 20px;
+    padding: 24px 32px;
+  }
+  & .hx-branch {
+    margin-top: -8px;
+  }
+  & .hx-chip {
+    height: 28px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  & .hx-table .sp-tr {
+    grid-template-columns: 196px minmax(0, 1fr) 96px;
+    padding: 7px 20px;
+  }
+  /* The last row's pills keep the card's 20px from its foot. */
+  & .hx-table {
+    padding-bottom: 8px;
+  }
+  & .hx-table .sp-tr--head {
+    height: 48px;
+    padding-block: 0;
+  }
+  & .hx-sev {
+    display: flex;
+    gap: 6px;
+  }
+  & .hx-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The empty state on one row, so the card's padding stays even. */
+  & .hx-empty {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+  }
+  & .hx-empty .sp-empty__icon {
+    flex: none;
+  }
+  & .hx-empty__text {
+    display: grid;
+    gap: 4px;
+  }
+  & .hx-empty__title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  /* A Phase's time is always laid out and fades in when the Phase ends, so the title never jumps. */
+  & .hx-took {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  & .hx-took[data-on] {
+    opacity: 1;
+  }
+  & .hx-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* The finished Trace folds to its header: the body's overlap goes, so the header pads evenly. */
+  & .hx-tracecard .dl-card__head,
+  & .hx-tracecard .dl-card__body {
+    transition:
+      padding 0.3s ease,
+      margin-top 0.3s ease,
+      border-color 0.3s ease;
+  }
+  & .hx-tracecard[data-folded] .dl-card__head {
+    padding-bottom: 16px;
+  }
+  & .hx-tracecard[data-folded] .dl-card__body {
+    margin-top: 0;
+    border-top-color: transparent;
+  }
+  /* The newest entry keeps one width as its label changes, so "just now" stays put. */
+  & .hx-leaves .ss-swap {
+    min-width: 200px;
+  }
+  & .hx-trace {
+    padding: 20px;
+  }
+  & .hx-leaves {
+    margin-left: 38px;
+    padding-bottom: 0;
+  }
+  & .dl-pill[data-tone="critical"] {
+    border-color: color-mix(in oklch, var(--severity-critical) 30%, transparent);
+    background: color-mix(in oklch, var(--severity-critical) 12%, transparent);
+    color: var(--severity-critical);
+  }
+  & .dt-sev i[data-tone="critical"] {
+    background: var(--mark-critical);
+  }
+  /* As `elise findings` prints a row, the same finding's row on the page lights up briefly: it
+     comes on quickly and fades as the next row prints. */
+  & .hx-row {
+    transition: background-color 0.6s ease;
+  }
+  & .hx-row[data-lit] {
+    background-color: color-mix(in oklch, var(--primary) 9%, transparent);
+    transition-duration: 0.12s;
+  }
+}
+
+/* A large terminal front-left, over the Scan page. The owner asked for the Scan page whole, with all
+   four corners rounded, so it sits inside the stage with a 32px gutter instead of running off the
+   right and bottom edges. */
+.hx {
+  & .hx-win {
+    top: 32px;
+    left: 520px;
+    width: 888px;
+    height: 696px;
+    border-radius: 12px;
+  }
+  & .hx-page {
+    width: 700px;
+  }
+  & .hx-term {
+    top: 88px;
+    left: 32px;
+    width: 680px;
+    height: 640px;
+  }
+}
+
+/* ---- phone width: the terminal only ---- */
+/* A 16px gutter above and to the left; the terminal runs 40px past the right and the bottom, and
+   its log keeps that much room so the text stays in view. */
+.hx [data-layout="compact"] {
+  & .hx-term {
+    top: 16px;
+    left: 16px;
+    width: 382px;
+    height: 364px;
+  }
+  & .hx-log {
+    padding: 2px 52px 52px 12px;
+    font-size: 10.5px;
+    line-height: 16px;
+  }
+}

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
+  RenameUploadAppBodySchema,
   RepoParamSchema,
   UPLOAD_ARCHIVE_MAX_MB,
   UploadArchiveParamSchema,
@@ -11,8 +12,20 @@ import { PayloadTooLargeError } from "#/lib/errors";
 import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { ARCHIVE_TOO_LARGE, MB } from "#/modules/archives/constants";
-import { listArchivesSvc, removeArchiveSvc, removeUploadAppSvc, uploadArchiveSvc } from "#/modules/archives/handlers";
-import { listArchivesDoc, removeArchiveDoc, removeUploadAppDoc, uploadArchiveDoc } from "#/modules/archives/openapi";
+import {
+  listArchivesSvc,
+  removeArchiveSvc,
+  removeUploadAppSvc,
+  renameUploadAppSvc,
+  uploadArchiveSvc,
+} from "#/modules/archives/handlers";
+import {
+  listArchivesDoc,
+  removeArchiveDoc,
+  removeUploadAppDoc,
+  renameUploadAppDoc,
+  uploadArchiveDoc,
+} from "#/modules/archives/openapi";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
@@ -70,6 +83,24 @@ app.delete(
     const data = await c
       .get("deps")
       .withTenant(c, accountId, (db) => runEffect(removeArchiveSvc(db, c.env.REPORTS, accountId, repoId, archiveId)));
+    return c.json({ data, error: null });
+  },
+);
+
+app.patch(
+  "/:repoId",
+  renameUploadAppDoc,
+  requirePower("company:repos:delete"),
+  zValidator("header", AccountHeaderSchema),
+  zValidator("param", RepoParamSchema),
+  zValidator("json", RenameUploadAppBodySchema),
+  async (c) => {
+    const { "x-account-id": accountId } = c.req.valid("header");
+    const { repoId } = c.req.valid("param");
+    const { name } = c.req.valid("json");
+    const data = await c
+      .get("deps")
+      .withTenant(c, accountId, (db) => runEffect(renameUploadAppSvc(db, accountId, repoId, userIdOf(c), name)));
     return c.json({ data, error: null });
   },
 );

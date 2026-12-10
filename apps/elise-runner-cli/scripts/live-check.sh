@@ -285,6 +285,7 @@ group_scopes() {
   fi
   needs_scope "signals settings" "$ELISE_READ_TOKEN" signals settings
   needs_scope "repos remove" "$ELISE_READ_TOKEN" repos remove "$ghost" --yes
+  needs_scope "archives rename" "$ELISE_READ_TOKEN" archives rename live-check-ghost-app ghost
   needs_scope "repos restore" "$ELISE_READ_TOKEN" repos restore "$ghost"
   needs_scope "repos move" "$ELISE_READ_TOKEN" repos move "$ghost" --none
   needs_scope "projects create" "$ELISE_READ_TOKEN" projects create "$project"
