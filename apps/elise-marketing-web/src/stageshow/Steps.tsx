@@ -3,6 +3,7 @@ import { Caret, Collapse, Stage, Stream, Swap, Window, type Act } from "./kit";
 import { DASHBOARD_LOOK } from "./look";
 import { Pill, type PillTone } from "./Pill";
 import { Card } from "./scenes";
+import { ASK, ASK_REPLY } from "./hero-parts";
 import {
   FINDINGS,
   FIX_ANSWERS,
@@ -15,8 +16,6 @@ import {
   LOGIN_DONE,
   LOGIN_PROMPT,
   PHASE_LINES,
-  REPO,
-  RUNNER,
   SCAN_CLOSING,
   SCAN_COMMAND,
   SCAN_ID,
@@ -152,8 +151,6 @@ export function InstallStep() {
 /* ---- 2. Tell your coding agent to scan ---- */
 
 // The coding agent's lines are invented, as the section note says; the Elise lines are the hero's.
-const ASK = "scan this repository with Elise";
-const ASK_REPLY = `I'll scan ${REPO} on branch main with Focused coverage, on your Runner ${RUNNER}. It takes a few minutes. Start?`;
 
 const SCAN_LINES: Line[] = [
   { kind: "you", text: ASK, hold: 450, mark: "ask" },
