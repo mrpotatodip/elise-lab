@@ -13,6 +13,7 @@ import { CLOUDFLARE_SKILL_URL, OPEN_SOURCE, SOURCE_URL } from "../constants/site
   <h2>What is in it</h2>
   <ul>
     {OPEN_SOURCE.points.map((point) => <li><strong>{point.title}.</strong> {point.text}</li>)}
+    <li><strong>The Elise CLI and its skill.</strong> The <code>elise</code> command is in the repository, in <a href={`${SOURCE_URL}/tree/main/apps/elise-runner-cli/cli`} rel="noopener"><code>apps/elise-runner-cli/cli</code></a>. Run <code>elise skill install</code> and it writes a skill that tells your coding agent which commands exist and how to read their output. Its text is built from the command table by <a href={`${SOURCE_URL}/blob/main/apps/elise-runner-cli/cli/src/skill.rs`} rel="noopener"><code>skill.rs</code></a>, so you can read it before you install it.</li>
   </ul>
 
   <h2>Code from others</h2>
