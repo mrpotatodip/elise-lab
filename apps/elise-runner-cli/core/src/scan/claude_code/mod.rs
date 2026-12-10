@@ -7,10 +7,9 @@ mod stream;
 mod tests;
 
 pub use check::check_claude;
-pub(super) use failure::{account_message, crashes_message, limit_message, outage_message};
 pub(super) use stream::{logged_cost, summed_result};
 
-use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady};
+use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, StoppedBy};
 use super::control::Stop;
 use super::tools::Tools;
 use std::path::Path;
@@ -41,5 +40,14 @@ impl Agent for ClaudeCode {
 
     fn instruction_files(&self) -> &'static [&'static str] {
         &[".claude", "CLAUDE.md", "CLAUDE.local.md", ".mcp.json"]
+    }
+
+    fn stop_message(&self, phase: &str, why: StoppedBy<'_>, said: &str) -> String {
+        match why {
+            StoppedBy::SignedOut => failure::account_message(phase, said),
+            StoppedBy::LimitReached { resets_at } => failure::limit_message(phase, said, resets_at),
+            StoppedBy::Overloaded { times } => failure::outage_message(phase, times, said),
+            StoppedBy::KeptCrashing => failure::crashes_message(phase, said),
+        }
     }
 }

@@ -1,6 +1,5 @@
-use super::agent::{Access, AgentOutcome, End, FailureKind, Trace};
+use super::agent::{Access, AgentOutcome, End, FailureKind, StoppedBy, Trace};
 use super::agent_runs::record_agent_run;
-use super::claude_code::{account_message, crashes_message, limit_message, outage_message};
 use super::control::STOPPED;
 use super::files::tail;
 use super::kept_answers::{drop_answer, keep_answer, KeptAnswers};
@@ -176,7 +175,7 @@ impl<'a> AgentRuns<'a> {
                     return Err(Halt::Failed(why));
                 }
                 if let Some((_, said)) = self.suspected.last() {
-                    return Err(Halt::Failed(crashes_message(self.limits.phase, said)));
+                    return Err(Halt::Failed(self.place.agent.stop_message(self.limits.phase, StoppedBy::KeptCrashing, said)));
                 }
                 return if self.out_of_time { Err(self.time_limit()) } else { Ok(None) };
             }
@@ -327,17 +326,20 @@ impl<'a> AgentRuns<'a> {
 
     fn failed(&mut self, mut waiting: Waiting, kind: FailureKind, said: String, spent: &mut Spent) {
         let phase = self.limits.phase;
+        let agent = self.place.agent;
         match kind {
             FailureKind::SignedOut => {
-                self.ending.get_or_insert_with(|| account_message(phase, &said));
+                self.ending.get_or_insert_with(|| agent.stop_message(phase, StoppedBy::SignedOut, &said));
             }
             FailureKind::LimitReached { resets_at } => {
-                self.ending.get_or_insert_with(|| limit_message(phase, &said, resets_at.as_deref()));
+                let why = StoppedBy::LimitReached { resets_at: resets_at.as_deref() };
+                self.ending.get_or_insert_with(|| agent.stop_message(phase, why, &said));
             }
             FailureKind::Overloaded => {
                 waiting.outages += 1;
                 if waiting.outages >= OUTAGES_IN_A_ROW {
-                    self.ending.get_or_insert_with(|| outage_message(phase, waiting.outages, &said));
+                    let why = StoppedBy::Overloaded { times: waiting.outages };
+                    self.ending.get_or_insert_with(|| agent.stop_message(phase, why, &said));
                 } else {
                     self.held_until = Some(Instant::now() + outage_wait(self.limits.minute) * waiting.outages);
                     self.waiting.push_front(waiting);
