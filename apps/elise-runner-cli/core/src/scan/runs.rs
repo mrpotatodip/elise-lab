@@ -1,35 +1,25 @@
-use super::agent::{claude_command, last_result, start_when_free};
+use super::agent::{Access, AgentOutcome, End, FailureKind, StoppedBy, Trace};
 use super::agent_runs::record_agent_run;
-use super::claude_failure::{account_message, crashes_message, failure_of, limit_message, outage_message, Failure};
-use super::control::{Stop, STOPPED};
-use super::files::{append_to_log, tail};
-use super::job::Job;
+use super::control::STOPPED;
+use super::files::tail;
 use super::kept_answers::{drop_answer, keep_answer, KeptAnswers};
-use super::limits::read_only_args;
-use super::phases::{Halt, Limit};
+use super::phases::{Halt, Limit, ScanPlace};
 use super::runner_phase::{MONEY, NOT_CHECKED};
-use super::spend::{cost_of, money, Spent};
-use super::tools::Tools;
-use crate::trace;
+use super::spend::{money, Spent};
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
-use std::process::Stdio;
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
-use tokio::time::{sleep_until, timeout, Instant};
+use tokio::time::{sleep_until, Instant};
 
 pub(super) const AT_ONCE: usize = 6;
 pub(super) const HELD_EXTENSION: &str = "held";
 const OUTAGES_IN_A_ROW: u32 = 3;
 const LEAST_USD: f64 = 0.5;
-const SHORT_CACHE_VARIABLE: &str = "FORCE_PROMPT_CACHING_5M";
-const LONG_CACHE_VARIABLE: &str = "ENABLE_PROMPT_CACHING_1H";
-const NO_ANSWER_ENDS: [&str; 2] = ["error_max_structured_output_retries", "error_max_turns"];
 
 pub(super) struct Ask {
     pub(super) key: String,
@@ -94,34 +84,18 @@ struct Waiting {
     outages: u32,
 }
 
-enum RunEnd {
-    Exited { success: bool, code: i32 },
-    TimedOut { phase_was_over: bool },
-    Stopped,
-    Broken(String),
-}
-
 struct Finished {
     waiting: Waiting,
     reserved: f64,
-    end: RunEnd,
-    log: String,
-    errors: String,
+    ran: Result<AgentOutcome, String>,
+    phase_was_over: bool,
     held_file: PathBuf,
 }
 
 type Running<'a> = Pin<Box<dyn Future<Output = Finished> + Send + 'a>>;
 
-#[derive(Clone, Copy)]
-struct Place<'a> {
-    tools: &'a Tools,
-    work: &'a Path,
-    job: &'a Job,
-    stop: &'a Stop,
-}
-
 pub(super) struct AgentRuns<'a> {
-    place: Place<'a>,
+    place: ScanPlace<'a>,
     limits: Limits,
     deadline: Instant,
     waiting: VecDeque<Waiting>,
@@ -138,15 +112,15 @@ pub(super) struct AgentRuns<'a> {
 }
 
 impl<'a> AgentRuns<'a> {
-    pub(super) fn new(tools: &'a Tools, work: &'a Path, job: &'a Job, stop: &'a Stop, limits: Limits) -> AgentRuns<'a> {
+    pub(super) fn new(place: ScanPlace<'a>, limits: Limits) -> AgentRuns<'a> {
         AgentRuns {
-            place: Place { tools, work, job, stop },
+            place,
             deadline: Instant::now() + limits.minute * (limits.phase_minutes as u32),
             limits,
             waiting: VecDeque::new(),
             running: FuturesUnordered::new(),
             ready: VecDeque::new(),
-            kept: KeptAnswers::read(work),
+            kept: KeptAnswers::read(place.work),
             started: HashMap::new(),
             reserved: 0.0,
             out_of_time: false,
@@ -201,7 +175,7 @@ impl<'a> AgentRuns<'a> {
                     return Err(Halt::Failed(why));
                 }
                 if let Some((_, said)) = self.suspected.last() {
-                    return Err(Halt::Failed(crashes_message(self.limits.phase, said)));
+                    return Err(Halt::Failed(self.place.agent.stop_message(self.limits.phase, StoppedBy::KeptCrashing, said)));
                 }
                 return if self.out_of_time { Err(self.time_limit()) } else { Ok(None) };
             }
@@ -315,17 +289,18 @@ impl<'a> AgentRuns<'a> {
         }
     }
 
-    fn account(&mut self, finished: &Finished, spent: &mut Spent) -> Option<Value> {
+    fn account(&mut self, finished: &Finished, spent: &mut Spent) {
         self.reserved = money(self.reserved - finished.reserved).max(0.0);
-        append_to_log(self.place.work, &finished.log);
-        let result = last_result(&finished.log);
-        let held = match result.as_ref().filter(|result| cost_of(result).is_some()) {
-            Some(result) => {
-                record_agent_run(self.place.work, self.limits.phase, result);
-                spent.add(result);
+        let outcome = finished.ran.as_ref().ok();
+        if let Some(outcome) = outcome {
+            record_agent_run(self.place.work, self.limits.phase, outcome);
+        }
+        let held = match outcome.and_then(|outcome| outcome.usage.as_ref()).filter(|usage| usage.cost_usd.is_some()) {
+            Some(usage) => {
+                spent.add(usage);
                 false
             }
-            None if matches!(finished.end, RunEnd::Exited { success: false, .. }) && !the_model_answered(&finished.log) => false,
+            None if outcome.is_some_and(|outcome| !outcome.may_have_spent) => false,
             None => {
                 spent.hold(finished.reserved);
                 true
@@ -334,7 +309,6 @@ impl<'a> AgentRuns<'a> {
         if !held {
             let _ = fs::remove_file(&finished.held_file);
         }
-        result
     }
 
     async fn drain(&mut self, spent: &mut Spent) {
@@ -350,25 +324,28 @@ impl<'a> AgentRuns<'a> {
         }
     }
 
-    fn failed(&mut self, mut waiting: Waiting, failure: Failure, spent: &mut Spent) {
+    fn failed(&mut self, mut waiting: Waiting, kind: FailureKind, said: String, spent: &mut Spent) {
         let phase = self.limits.phase;
-        match failure {
-            Failure::Account(said) => {
-                self.ending.get_or_insert_with(|| account_message(phase, &said));
+        let agent = self.place.agent;
+        match kind {
+            FailureKind::SignedOut => {
+                self.ending.get_or_insert_with(|| agent.stop_message(phase, StoppedBy::SignedOut, &said));
             }
-            Failure::UsageLimit { said, resets_at } => {
-                self.ending.get_or_insert_with(|| limit_message(phase, &said, resets_at.as_deref()));
+            FailureKind::LimitReached { resets_at } => {
+                let why = StoppedBy::LimitReached { resets_at: resets_at.as_deref() };
+                self.ending.get_or_insert_with(|| agent.stop_message(phase, why, &said));
             }
-            Failure::Outage(said) => {
+            FailureKind::Overloaded => {
                 waiting.outages += 1;
                 if waiting.outages >= OUTAGES_IN_A_ROW {
-                    self.ending.get_or_insert_with(|| outage_message(phase, waiting.outages, &said));
+                    let why = StoppedBy::Overloaded { times: waiting.outages };
+                    self.ending.get_or_insert_with(|| agent.stop_message(phase, why, &said));
                 } else {
                     self.held_until = Some(Instant::now() + outage_wait(self.limits.minute) * waiting.outages);
                     self.waiting.push_front(waiting);
                 }
             }
-            Failure::Crash(said) => {
+            FailureKind::Other => {
                 waiting.outages = 0;
                 if waiting.crashed.is_some() {
                     if std::mem::replace(&mut spent.crashed_out, true) {
@@ -385,53 +362,54 @@ impl<'a> AgentRuns<'a> {
     }
 
     fn finished(&mut self, finished: Finished, spent: &mut Spent) -> Result<Option<Turn>, Halt> {
-        let result = self.account(&finished, spent);
-        let Finished { mut waiting, reserved, end, log, errors, held_file: _ } = finished;
+        self.account(&finished, spent);
+        let Finished { mut waiting, reserved, ran, phase_was_over, held_file: _ } = finished;
         let phase = self.limits.phase;
-        match end {
-            RunEnd::Stopped => Ok(None),
-            RunEnd::Broken(why) => Err(Halt::Failed(why)),
-            RunEnd::TimedOut { phase_was_over: true } => {
+        let outcome = match ran {
+            Err(why) if why == STOPPED => return Ok(None),
+            Err(why) => return Err(Halt::Failed(why)),
+            Ok(outcome) => outcome,
+        };
+        match outcome.end {
+            End::Stopped => Ok(None),
+            End::TimedOut { .. } if phase_was_over => {
                 self.out_of_time = true;
                 Ok(None)
             }
-            RunEnd::TimedOut { phase_was_over: false } => {
+            End::TimedOut { .. } => {
                 waiting.outages = 0;
                 let why = format!("the run was stopped after {} minutes without an answer", self.limits.run_minutes);
                 self.refuse_waiting(waiting, why);
                 Ok(None)
             }
-            RunEnd::Exited { success, code } => {
-                let ended = result.as_ref().and_then(|result| result["subtype"].as_str()).unwrap_or_default();
-                let capped = ended == "error_max_budget_usd";
-                let no_answer = NO_ANSWER_ENDS.contains(&ended);
-                let failed = !capped && !no_answer && (!success || result.as_ref().is_some_and(|result| result["is_error"] == true));
-                if !failed {
-                    self.answered(spent);
+            End::Failed { kind, said } => {
+                self.failed(waiting, kind, said, spent);
+                Ok(None)
+            }
+            End::BudgetSpent => {
+                self.answered(spent);
+                if waiting.capped_at.is_some() {
+                    self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
+                } else {
+                    waiting.capped_at = Some(reserved);
+                    self.waiting.push_front(waiting);
                 }
-                if capped {
-                    if waiting.capped_at.is_some() {
-                        self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
-                    } else {
-                        waiting.capped_at = Some(reserved);
-                        self.waiting.push_front(waiting);
-                    }
-                    return Ok(None);
-                }
-                if no_answer {
-                    waiting.outages = 0;
-                    self.refuse_waiting(waiting, "the run ended without an answer in the asked shape".to_string());
-                    return Ok(None);
-                }
-                if failed {
-                    self.failed(waiting, failure_of(code, result.as_ref(), &log, &errors), spent);
-                    return Ok(None);
-                }
+                Ok(None)
+            }
+            End::NoAnswer => {
+                self.answered(spent);
                 waiting.outages = 0;
-                let Some(result) = result.filter(|result| cost_of(result).is_some()) else {
+                self.refuse_waiting(waiting, "the run ended without an answer in the asked shape".to_string());
+                Ok(None)
+            }
+            End::Done => {
+                self.answered(spent);
+                waiting.outages = 0;
+                if outcome.usage.as_ref().and_then(|usage| usage.cost_usd).is_none() {
+                    let log = fs::read_to_string(&outcome.log).unwrap_or_default();
                     return Err(Halt::Failed(format!("A run of the {phase} phase reported no usable total_cost_usd, so this runner cannot tell what is left of the Budget cap and stopped the audit. Agent output: {}", tail(log.trim(), 1500))));
-                };
-                match answer_of(&result) {
+                }
+                match outcome.answer {
                     Some(answer) => Ok(Some(Turn::Answered(Reply { answer, waiting }))),
                     None => {
                         self.refuse_waiting(waiting, "the answer was not one JSON object".to_string());
@@ -443,26 +421,12 @@ impl<'a> AgentRuns<'a> {
     }
 }
 
-fn the_model_answered(log: &str) -> bool {
-    log.lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .any(|line| line["type"] == "assistant" && line["message"]["model"] != "<synthetic>")
-}
-
 fn outage_wait(minute: Duration) -> Duration {
     #[cfg(debug_assertions)]
     if let Some(millis) = std::env::var("ELISE_OUTAGE_WAIT_MS").ok().and_then(|text| text.parse().ok()) {
         return Duration::from_millis(millis);
     }
     minute / 2
-}
-
-fn answer_of(result: &Value) -> Option<Value> {
-    let given = &result["structured_output"];
-    if given.is_object() {
-        return Some(given.clone());
-    }
-    serde_json::from_str::<Value>(result["result"].as_str()?.trim()).ok().filter(Value::is_object)
 }
 
 fn prompt_of(waiting: &Waiting) -> String {
@@ -475,76 +439,15 @@ fn prompt_of(waiting: &Waiting) -> String {
     }
 }
 
-async fn run_once(place: Place<'_>, waiting: Waiting, name: String, reserved: f64, limit: Duration, phase_was_over: bool) -> Finished {
-    let log_path = place.work.join(format!("{name}.log"));
-    let err_path = place.work.join(format!("{name}.err"));
+async fn run_once(place: ScanPlace<'_>, waiting: Waiting, name: String, reserved: f64, limit: Duration, phase_was_over: bool) -> Finished {
     let held_file = place.work.join(format!("{name}.{HELD_EXTENSION}"));
+    let prompt = prompt_of(&waiting);
     let ran = match fs::write(&held_file, reserved.to_string()) {
-        Ok(()) => spawn_and_wait(place, &waiting, &log_path, &err_path, reserved, limit).await,
+        Ok(()) => {
+            let access = Access::ReadOnly { answer_schema: waiting.ask.schema };
+            place.agent.run(place.agent_run(access, &prompt, reserved, limit, &name, Trace::InOpenPhase)).await
+        }
         Err(e) => Err(format!("Could not save the money held for an Agent run: {e}")),
     };
-    let end = match ran {
-        Ok(Waited::Exited { success, code }) => RunEnd::Exited { success, code },
-        Ok(Waited::TimedOut) => RunEnd::TimedOut { phase_was_over },
-        Ok(Waited::Stopped) => RunEnd::Stopped,
-        Err(why) => RunEnd::Broken(why),
-    };
-    let read = |path: &PathBuf| fs::read_to_string(path).unwrap_or_default();
-    Finished { waiting, reserved, end, log: read(&log_path), errors: read(&err_path), held_file }
-}
-
-enum Waited {
-    Exited { success: bool, code: i32 },
-    TimedOut,
-    Stopped,
-}
-
-async fn spawn_and_wait(
-    place: Place<'_>,
-    waiting: &Waiting,
-    log_path: &Path,
-    err_path: &Path,
-    budget_usd: f64,
-    limit: Duration,
-) -> Result<Waited, String> {
-    if place.stop.is_stopped() {
-        return Ok(Waited::Stopped);
-    }
-    let open = |path: &Path| fs::File::create(path).map_err(|e| format!("Could not open the agent log: {e}"));
-    let (log, err) = (open(log_path)?, open(err_path)?);
-    let mut command = claude_command(place.tools)?;
-    command
-        .args(read_only_args(place.job, waiting.ask.schema, budget_usd))
-        .env(SHORT_CACHE_VARIABLE, "1")
-        .env_remove(LONG_CACHE_VARIABLE)
-        .current_dir(place.work)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::from(log))
-        .stderr(Stdio::from(err))
-        .kill_on_drop(true);
-    let mut child = start_when_free(|| command.spawn()).await.map_err(|e| format!("Could not start Claude Code: {e}"))?;
-    let stdin = child.stdin.take();
-    let prompt = prompt_of(waiting);
-    let following = trace::follow_within(log_path);
-    let ran = async {
-        if let Some(mut stdin) = stdin {
-            let _ = stdin.write_all(prompt.as_bytes()).await;
-        }
-        child.wait().await
-    };
-    let waited = tokio::select! {
-        waited = timeout(limit, ran) => match waited {
-            Ok(Ok(status)) => Ok(Waited::Exited { success: status.success(), code: status.code().unwrap_or(-1) }),
-            Ok(Err(e)) => Err(format!("Claude Code stopped unexpectedly: {e}")),
-            Err(_) => Ok(Waited::TimedOut),
-        },
-        _ = place.stop.stopped() => Ok(Waited::Stopped),
-    };
-    if !matches!(waited, Ok(Waited::Exited { .. })) {
-        let _ = child.kill().await;
-    }
-    if let Some(following) = following {
-        following.finish().await;
-    }
-    waited
+    Finished { waiting, reserved, ran, phase_was_over, held_file }
 }

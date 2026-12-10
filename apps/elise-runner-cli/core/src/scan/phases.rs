@@ -1,11 +1,10 @@
-use super::agent::run_agent;
+use super::agent::{Access, Agent, AgentOutcome, AgentRun, Trace};
 use super::check::check_phase;
 use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
-use super::files::{append_to_log, collect, Report};
+use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
 use super::hunt::hunt_phase;
 use super::job::Job;
-use super::limits::{ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::partial::partial_scan;
 use super::recon::recon_phase;
 use super::report::write_report;
@@ -15,6 +14,7 @@ use super::runner_phase::RunnerPhase;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use crate::hunt_packs::write_hunt_packs;
+use crate::live;
 use crate::repo_index::write_repo_index;
 use crate::routes::write_route_list;
 use crate::trace;
@@ -52,14 +52,12 @@ pub(super) const REVERIFY: &str = "check-again";
 // Runner starts the Agent runs of each Phase itself.
 // -----
 pub(super) async fn run_phases(
-    tools: &Tools,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     resume: Option<&Resume>,
     minute: Duration,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<Report, String> {
+    let ScanPlace { tools, job, work, stop, .. } = place;
     let names: Vec<&str> = job.phase_prompts.iter().map(|p| p.phase.as_str()).collect();
     if names != PHASES.map(|(phase, _)| phase) {
         return Err(format!(
@@ -74,10 +72,10 @@ pub(super) async fn run_phases(
         }
         None => write_checkpoint(work, job, &[], 0.0),
     }
-    let ran = run_each_phase(tools, job, work, resume, &mut spent, minute, on_event, stop).await;
+    let ran = run_each_phase(place, resume, &mut spent, minute, on_event).await;
     // The engine reads the last JSON object of the log as the Scan's usage: the sum, a failed Scan's too.
-    if let Some(sum) = spent.sum_line() {
-        append_to_log(work, &format!("{sum}\n"));
+    if let Some(total) = spent.total() {
+        append_to_log(work, &format!("{}\n", place.agent.usage_line(&total)));
     }
     match ran {
         Ok(()) => collect(work).map_err(|error| format!("The report phase ended. {error}")),
@@ -86,12 +84,67 @@ pub(super) async fn run_phases(
     }
 }
 
-pub(super) fn tools_of(phase: &str) -> &'static [&'static str] {
-    if phase == "hunt" || phase == VALIDATED_AFTER {
-        SUB_AGENT_TOOLS
-    } else {
-        ONE_AGENT_TOOLS
+pub(super) fn access_of(phase: &str) -> Access {
+    Access::EditWork { sub_agents: phase == "hunt" || phase == VALIDATED_AFTER }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ScanPlace<'a> {
+    pub(super) tools: &'a Tools,
+    pub(super) agent: &'a dyn Agent,
+    pub(super) job: &'a Job,
+    pub(super) work: &'a Path,
+    pub(super) stop: &'a Stop,
+}
+
+impl<'a> ScanPlace<'a> {
+    pub(super) fn agent_run(
+        self,
+        access: Access,
+        prompt: &'a str,
+        budget_usd: f64,
+        limit: Duration,
+        name: &'a str,
+        trace: Trace<'a>,
+    ) -> AgentRun<'a> {
+        let job = self.job;
+        let budget_is_a_limit = job.skill == "full";
+        AgentRun {
+            access,
+            prompt,
+            budget_usd,
+            budget_is_a_limit,
+            limit,
+            model: &job.model,
+            effort: &job.effort,
+            work: self.work,
+            name,
+            trace,
+            stop: self.stop,
+        }
     }
+}
+
+pub(super) async fn phase_run(
+    place: ScanPlace<'_>,
+    access: Access,
+    prompt: &str,
+    budget_usd: f64,
+    phase: &str,
+    limit: Duration,
+) -> Result<(AgentOutcome, Vec<serde_json::Value>), String> {
+    let log = format!("agent-{phase}");
+    edit_run(place, place.agent_run(access, prompt, budget_usd, limit, &log, Trace::Phase(Some(phase)))).await
+}
+
+pub(super) async fn edit_run(place: ScanPlace<'_>, run: AgentRun<'_>) -> Result<(AgentOutcome, Vec<serde_json::Value>), String> {
+    let pushing = live::follow(&place.work.join("out").join(LIVE_FINDINGS_FILE));
+    let ran = place.agent.run(run).await;
+    let findings = match pushing {
+        Some(pushing) => pushing.finish().await,
+        None => Vec::new(),
+    };
+    Ok((ran?, findings))
 }
 
 pub(super) enum Halt {
@@ -123,17 +176,14 @@ impl Halt {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn run_each_phase(
-    tools: &Tools,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     resume: Option<&Resume>,
     spent: &mut Spent,
     minute: Duration,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<(), Halt> {
+    let ScanPlace { tools, agent, job, work, stop } = place;
     let cap = budget_for(job);
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
@@ -148,7 +198,7 @@ async fn run_each_phase(
             if std::mem::take(&mut restarting) {
                 restore_checkpoint(work)?;
             }
-            let step = RunnerPhase { tools, job, work, minute, minutes, cap, stop, on_event };
+            let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event };
             match phase {
                 "recon" => recon_phase(step, spent).await?,
                 "hunt" => hunt_phase(step, spent).await?,
@@ -176,17 +226,18 @@ async fn run_each_phase(
             }
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
-        let run = run_agent(tools, work, job, tools_of(phase), &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
+        let limit = minute * (minutes as u32);
+        let run = phase_run(place, access_of(phase), &prompt, left, phase, limit).await?;
         settle_told(work, run, spent, phase, phase, cap, on_event)?;
         match check_after(tools, job, work, phase, stop, false).await {
             Ok(()) => {}
-            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, phase, &error, on_event, stop).await?,
+            Err(CheckFailure::Content(error)) => repair(place, spent, minute, phase, &error, on_event).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
         if phase == "hunt" {
-            hunt_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+            hunt_again(place, spent, minute, minutes, &prompt, on_event).await?;
         } else if phase == VALIDATED_AFTER {
-            verify_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+            verify_again(place, spent, minute, minutes, &prompt, on_event).await?;
         } else {
             take_rejected(work);
         }
@@ -198,7 +249,7 @@ async fn run_each_phase(
 
 async fn report_in_code(job: &Job, work: &Path, phase: &str, pool_left_usd: f64, on_event: OnEvent<'_>) -> Result<(), String> {
     on_event(Event::PhaseStarted { phase: phase.to_string() });
-    let traced = trace::follow(&work.join("agent-report.log"), Some(phase));
+    let traced = trace::follow(Some(phase), None);
     let written = write_report(job, work);
     if let Some(traced) = traced {
         traced.finish().await;
