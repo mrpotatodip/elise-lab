@@ -56,8 +56,4 @@ impl Agent for ClaudeCode {
             StoppedBy::KeptCrashing => failure::crashes_message(phase, said),
         }
     }
-
-    fn cost_in_older_log(&self, log: &str) -> Option<f64> {
-        stream::logged_cost(log)
-    }
 }

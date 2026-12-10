@@ -80,10 +80,6 @@ pub(super) fn usage_of(result: &Value) -> Usage {
     }
 }
 
-pub(super) fn logged_cost(log: &str) -> Option<f64> {
-    cost_of(&last_result(log)?)
-}
-
 pub(super) fn usage_line(total: &Usage) -> String {
     serde_json::json!({
         "type": "result",
