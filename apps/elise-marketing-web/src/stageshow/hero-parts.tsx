@@ -23,9 +23,12 @@ import {
   FINDINGS_COMMAND,
   PHASES,
   PHASE_LINES,
+  PHASE_LOG,
   PHASE_TIMES,
   REPO,
   RUNNER,
+  RUN_CLAIMED,
+  RUN_ENDED,
   SCAN_CLOSING,
   SCAN_COMMAND,
   SCAN_SUCCEEDED,
@@ -100,7 +103,7 @@ export function logLines(cols: number): Line[] {
   return [
     { kind: "cmd", text: SCAN_COMMAND, gap: true },
     ...SCAN_SUMMARY.map((text) => ({ kind: "out" as const, text })),
-    ...PHASE_LINES.map((text) => ({ kind: "out" as const, text })),
+    ...[RUN_CLAIMED, ...PHASE_LOG, ...RUN_ENDED].map((text) => ({ kind: "out" as const, text })),
     { kind: "out", text: SCAN_SUCCEEDED },
     { kind: "out", text: SCAN_CLOSING },
     { kind: "cmd", text: FINDINGS_COMMAND, gap: true },
@@ -128,7 +131,7 @@ type Beat = {
 function pageFor(text: string, kind: Kind, row: number): Partial<S> {
   if (text === SCAN_SUCCEEDED) return { status: "succeeded", phase: 4, step: 0 };
   if (text.startsWith("Scan queued:")) return { status: "queued" };
-  if (text.endsWith(": running")) return { status: "running" };
+  if (text === RUN_CLAIMED) return { status: "running" };
   const phase = PHASE_LINES.indexOf(text);
   if (phase >= 0) return { phase, step: 0 };
   // The header row lights nothing; each finding's row lights its row on the page.
@@ -141,12 +144,12 @@ function pageFor(text: string, kind: Kind, row: number): Partial<S> {
 function pace(line: Line, i: number, opensPage: boolean, phase: number): { hold: number; mark?: string } {
   if (line.kind === "cmd") return { hold: 450, mark: i === 0 ? "scan" : "findings" };
   if (opensPage) return { hold: 800, mark: "queued" };
-  if (line.text.endsWith(": running")) return { hold: 450, mark: "running" };
+  if (line.text === RUN_CLAIMED) return { hold: 450, mark: "running" };
   if (phase >= 0) return { hold: 380, mark: `phase-${PHASES[phase].toLowerCase()}` };
   if (line.text === SCAN_SUCCEEDED) return { hold: 500, mark: "succeeded" };
   if (line.text === SCAN_CLOSING) return { hold: 900 };
   if (line.kind === "table") return { hold: 420 };
-  if (line.text.startsWith("Start this Scan?")) return { hold: 420 };
+  if (PHASE_LOG.includes(line.text) || RUN_ENDED.includes(line.text)) return { hold: 260 };
   return { hold: 70 };
 }
 

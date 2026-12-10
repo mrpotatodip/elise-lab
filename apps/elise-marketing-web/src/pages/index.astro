@@ -6,7 +6,7 @@ import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import HeroScene from "../stageshow/HeroScene";
 import { FixCheckStep, InstallStep, ScanStep } from "../stageshow/Steps";
-import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO_PICTURE_NOTE, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
 ---
 
 <Base>
@@ -49,6 +49,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE
         <div class="frame frame--tour" role="img" aria-label={PICTURE_LABELS.tour}>
           <div aria-hidden="true"><HeroScene client:idle /></div>
         </div>
+        <figcaption class="hint">{HERO_PICTURE_NOTE}</figcaption>
       </figure>
 
       <section id="how-it-works" aria-labelledby="how-heading">
