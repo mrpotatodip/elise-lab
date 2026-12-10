@@ -5,7 +5,7 @@ import Inline from "../layouts/Inline.astro";
 import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import HeroScene from "../stageshow/HeroScene";
-import { AuditStep, ConnectStep, ReportStep } from "../stageshow/Steps";
+import { FixCheckStep, InstallStep, ScanStep } from "../stageshow/Steps";
 import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
 ---
 
@@ -62,7 +62,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE
               <ul>{STEPS[0].points.map((point) => <li><Inline text={point} /></li>)}</ul>
               <p class="step-link"><a href="#get-the-runner">{RUNNER.title}</a></p>
             </div>
-            <div class="step-fig frame frame--connect" role="img" aria-label={PICTURE_LABELS.install}><div aria-hidden="true"><ConnectStep client:visible /></div></div>
+            <div class="step-fig frame frame--install" role="img" aria-label={PICTURE_LABELS.install}><div aria-hidden="true"><InstallStep client:visible /></div></div>
           </li>
           <li>
             <div class="step-text">
@@ -70,7 +70,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE
               <p><Inline text={STEPS[1].text} /></p>
               <ul>{STEPS[1].points.map((point) => <li>{point}</li>)}</ul>
             </div>
-            <div class="step-fig frame frame--audit" role="img" aria-label={PICTURE_LABELS.scan}><div aria-hidden="true"><AuditStep client:visible /></div></div>
+            <div class="step-fig frame frame--scan" role="img" aria-label={PICTURE_LABELS.scan}><div aria-hidden="true"><ScanStep client:visible /></div></div>
           </li>
           <li>
             <div class="step-text">
@@ -78,7 +78,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE
               <p><Inline text={STEPS[2].text} /></p>
               <ul>{STEPS[2].points.map((point) => <li>{point}</li>)}</ul>
             </div>
-            <div class="step-fig frame frame--report" role="img" aria-label={PICTURE_LABELS.fixCheck}><div aria-hidden="true"><ReportStep client:visible /></div></div>
+            <div class="step-fig frame frame--fixcheck" role="img" aria-label={PICTURE_LABELS.fixCheck}><div aria-hidden="true"><FixCheckStep client:visible /></div></div>
           </li>
         </ol>
       </section>
