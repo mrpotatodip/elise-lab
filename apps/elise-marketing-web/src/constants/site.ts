@@ -5,7 +5,7 @@ export const SITE = {
   title: "A security audit your coding agent runs · EliseLAB",
   // The meta description: short, and plain text.
   description:
-    "Ask your coding agent to scan a repository with Elise. The audit runs on your own computer and AI subscription, and your coding agent reads you the findings and fixes the ones you pick.",
+    "Ask your coding agent to scan a repository with Elise. The audit runs on your computer with your own AI subscription. Your coding agent reads you the findings and fixes the ones you pick.",
   appUrl: "https://app.eliselab.com",
   // The app's own sign-up page (route /signup). appUrl lands on the sign-in page.
   signUpUrl: "https://app.eliselab.com/signup",
@@ -31,7 +31,7 @@ export const OPEN_SOURCE = {
     },
     {
       title: "The audit method",
-      text: "Every scan runs Cloudflare's open-source security-audit skill. Our copy is in the repository with the four files we changed listed, so you can compare it with the original.",
+      text: "Every scan runs Cloudflare's open-source security-audit skill. Our copy is in the repository with a list of the four files we changed, so you can compare it with the original.",
     },
     {
       title: "The dashboard and engine",
@@ -56,11 +56,11 @@ export const LEDE =
 
 // Under the hero buttons: where they lead, before anyone clicks.
 export const HERO_HINT =
-  "Set up your coding agent shows the install command. The dashboard is where you read every scan and record decisions.";
+  "The first button goes to the install steps. The dashboard is where you read every scan and record decisions.";
 
 // What a screen reader gets for each picture. The pictures themselves are hidden from it.
 export const PICTURE_LABELS = {
-  tour: "A terminal over the scan page of the Elise dashboard. The person asks their coding agent to scan the repository with Elise. The coding agent asks whether to start, the scan runs through its four phases while the findings fill the page, and the coding agent reads the findings back. Every name and number is made up.",
+  tour: "A terminal over the scan page of the Elise dashboard. The person asks their coding agent to scan the repository with Elise. The coding agent asks whether to start. The scan runs through its four phases while findings fill the page. Then the coding agent reads the findings back. Every name and number is made up.",
   install:
     "A terminal. The install command runs. Then elise login opens the browser to approve this computer, and elise skill install writes the instructions the coding agent reads.",
   scan: "A coding agent's terminal. The coding agent names the repository, the branch and the coverage and asks whether to start. After a yes, the scan runs through recon, hunt, check and report.",
@@ -156,8 +156,7 @@ export const RUNNER = {
   needs: "The computer also needs your own AI tool installed and signed in, because the scan runs on that login.",
   skillTitle: "Give your coding agent its instructions",
   skillCommand: "elise skill install",
-  skillNote:
-    "It writes the instructions your coding agent reads before it runs a command. If your coding agent keeps skills in another folder, add --dir with that folder.",
+  skillNote: "If your coding agent keeps skills in another folder, add `--dir` and the folder.",
   agentTitle: "Paste the prompt",
   agentNote:
     "Paste this into your coding agent. It reads how the commands work and tells you what this computer still needs.",
@@ -202,7 +201,7 @@ export const PRICING = {
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",
-  actionHint: "Create an account opens the sign-up page in Elise.",
+  actionHint: "The button opens the sign-up page.",
   plans: [
     {
       name: "Free",
@@ -257,7 +256,7 @@ export const FACTS = [
   },
   {
     title: "What your coding agent can do with Elise",
-    text: "Elise's instructions tell your coding agent to ask you before it starts a scan, commits or pushes. The CLI starts no scan without a yes, so that does not rest on your coding agent's good behaviour. Your coding agent cannot record decisions about risk unless you turn that on. You mark a finding fixed.",
+    text: "Elise's instructions tell your coding agent to ask you before it starts a scan, commits or pushes. The CLI starts no scan without a yes. You type it in a terminal, or your coding agent passes `--yes`, which the instructions allow only after you say yes. Your coding agent cannot record decisions about risk unless you turn that on. You mark a finding fixed.",
   },
   {
     title: "Signals",
@@ -284,7 +283,7 @@ export const FACTS_NOTE =
 
 // Under "How it works": the terminals show Elise's real output with made-up names.
 export const STEPS_NOTE =
-  "In the terminals, the lines Elise prints are real output from a scan, with the names, ids and costs made up. Your coding agent's own lines are an example: yours will word them differently. In Elise, one run of an audit is called a scan.";
+  "The lines Elise prints in the terminals are real output from a scan. We made up the names, ids and costs. Your coding agent's lines are our example, and yours will word them differently. Elise calls one run of the audit a scan.";
 
 export const CLOSING = {
   title: "Ask your coding agent for its first audit",
@@ -292,5 +291,5 @@ export const CLOSING = {
   text: " in Elise, install the CLI and run `elise login`. Then tell your coding agent to scan a repository.",
   link: "See the plans under Pricing.",
   button: "Open the dashboard",
-  hint: "Open the dashboard opens Elise.",
+  hint: "The button opens the dashboard's sign-in page.",
 } as const;

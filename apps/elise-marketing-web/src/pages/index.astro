@@ -125,7 +125,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE
           <li>
             <h3>{RUNNER.skillTitle}</h3>
             <Command text={RUNNER.skillCommand} />
-            <p class="runner-note">{RUNNER.skillNote}</p>
+            <p class="runner-note"><Inline text={RUNNER.skillNote} /></p>
           </li>
           <li>
             <h3>{RUNNER.agentTitle}</h3>
@@ -231,7 +231,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE
               <div>
                 <h3>{fact.title}</h3>
                 <p>
-                  {fact.text}
+                  <Inline text={fact.text} />
                   {"more" in fact && <> <a href={fact.more.href}>{fact.more.label}</a></>}
                 </p>
               </div>
