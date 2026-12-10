@@ -48,6 +48,10 @@ pub(super) struct Resume {
     pub(super) earlier: String,
     pub(super) done: Vec<String>,
     pub(super) before_usd: f64,
+}
+
+struct KeptFolder {
+    done: Vec<String>,
     new_flow: bool,
 }
 
@@ -136,11 +140,11 @@ fn resume_plan(agent: &dyn Agent, job: &Job, work: &Path, old: &Path) -> Result<
         return Err(refused(NO_CHECKPOINT));
     };
     let lock = FolderLock::hold(&kept).ok_or_else(|| refused("its work folder is in use by another process."))?;
-    let resume = check_folder(earlier, &kept)?;
-    if resume.new_flow != job.new_flow {
+    let folder = check_folder(earlier, &kept)?;
+    if folder.new_flow != job.new_flow {
         return Err(refused(ANOTHER_FLOW));
     }
-    let resume = Resume { before_usd: logged_spend(agent, &kept), ..resume };
+    let resume = Resume { earlier: earlier.to_string(), done: folder.done, before_usd: logged_spend(agent, &kept) };
     Ok((resume, kept, lock))
 }
 
@@ -155,14 +159,14 @@ pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
 }
 
 pub(super) fn resumable_phases(scan_id: &str, folder: &Path) -> Result<Vec<String>, String> {
-    let resume = check_folder(scan_id, folder)?;
-    if resume.new_flow != runs_new_flow() {
+    let kept = check_folder(scan_id, folder)?;
+    if kept.new_flow != runs_new_flow() {
         return Err(refused(ANOTHER_FLOW));
     }
-    Ok(resume.done)
+    Ok(kept.done)
 }
 
-pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String> {
+fn check_folder(earlier: &str, work: &Path) -> Result<KeptFolder, String> {
     let Some(checkpoint) = read_checkpoint(work) else {
         return Err(refused(NO_CHECKPOINT));
     };
@@ -186,7 +190,7 @@ pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String>
         return Err(refused("the files of the work folder's last checkpoint are gone."));
     }
     let done = checkpoint.phases_done.into_iter().filter(|phase| phase != "report").collect();
-    Ok(Resume { earlier: earlier.to_string(), done, before_usd: 0.0, new_flow: checkpoint.new_flow })
+    Ok(KeptFolder { done, new_flow: checkpoint.new_flow })
 }
 
 pub(super) fn logged_spend(agent: &dyn Agent, work: &Path) -> f64 {

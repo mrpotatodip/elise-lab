@@ -116,7 +116,6 @@ impl Spent {
         self.reported = true;
     }
 
-    // The sums of what the Phases reported. None when no Phase reported.
     pub(super) fn total(&self) -> Option<Usage> {
         self.reported.then_some(Usage {
             cost_usd: Some(self.cost),

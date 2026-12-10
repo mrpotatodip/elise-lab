@@ -173,10 +173,10 @@
   "apps/elise-runner-cli/core/src/scan/mod.rs": 3,
   "apps/elise-runner-cli/core/src/scan/phases.rs": 17,
   "apps/elise-runner-cli/core/src/scan/reruns.rs": 10,
-  "apps/elise-runner-cli/core/src/scan/spend.rs": 22,
+  "apps/elise-runner-cli/core/src/scan/spend.rs": 21,
   "apps/elise-runner-cli/core/src/scan/tests.rs": 38,
   "apps/elise-runner-cli/core/src/scan/tools.rs": 10,
-  "apps/elise-runner-cli/core/src/scan/untrusted.rs": 7,
+  "apps/elise-runner-cli/core/src/scan/untrusted.rs": 6,
   "apps/elise-runner-cli/src-tauri/src/lib.rs": 8,
   "apps/elise-runner-cli/src-tauri/src/main.rs": 1
  },
