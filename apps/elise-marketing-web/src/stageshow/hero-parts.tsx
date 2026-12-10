@@ -25,6 +25,7 @@ import {
   PHASE_LINES,
   PHASE_TIMES,
   REPO,
+  RUNNER,
   SCAN_CLOSING,
   SCAN_COMMAND,
   SCAN_SUCCEEDED,
@@ -47,8 +48,7 @@ import {
 // the same state change, so the two can never drift apart.
 
 export const ASK = "scan this repository with Elise";
-export const ASK_REPLY =
-  "I'll run a quick Elise scan of main on your Runner, maya-macbook.local. It takes a few minutes. Start?";
+export const ASK_REPLY = `I'll run a quick Elise scan of ${REPO} on branch main, on your Runner ${RUNNER}. It takes a few minutes. Start?`;
 export const READ_BACK =
   "6 findings. The worst is GET /admin/users, which hands every user's email, role and token to anyone without a login. Two more are high, the fixed passwords in server/src/data.js and the code injection in GET /search. Three need a person to check. Shall I fix the critical one first?";
 
