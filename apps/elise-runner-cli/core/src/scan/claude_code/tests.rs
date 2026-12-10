@@ -385,6 +385,40 @@ fn last_json(log: &str) -> serde_json::Value {
     serde_json::from_str(log.trim().lines().last().unwrap()).unwrap()
 }
 
+#[cfg(unix)]
+fn engine_reads(report: &Report) -> serde_json::Value {
+    let line = last_json(report.agent_log.as_deref().unwrap_or("{}"));
+    let usage = &line["usage"];
+    json!({
+        "type": line["type"],
+        "total_cost_usd": line["total_cost_usd"],
+        "num_turns": line["num_turns"],
+        "duration_ms": line["duration_ms"],
+        "usage": {
+            "input_tokens": usage["input_tokens"],
+            "output_tokens": usage["output_tokens"],
+            "cache_read_input_tokens": usage["cache_read_input_tokens"],
+            "cache_creation_input_tokens": usage["cache_creation_input_tokens"],
+        },
+    })
+}
+
+#[cfg(unix)]
+fn sums_of(cost: f64, runs: u64) -> serde_json::Value {
+    json!({
+        "type": "result",
+        "total_cost_usd": cost,
+        "num_turns": 3 * runs,
+        "duration_ms": 1000 * runs,
+        "usage": {
+            "input_tokens": 10 * runs,
+            "output_tokens": 20 * runs,
+            "cache_read_input_tokens": 30 * runs,
+            "cache_creation_input_tokens": 40 * runs,
+        },
+    })
+}
+
 fn offered_to(args: &str) -> String {
     args.split_once("--tools ").and_then(|(_, rest)| rest.split_whitespace().next()).unwrap_or_default().to_string()
 }
@@ -397,15 +431,7 @@ fn the_last_line_of_the_log_sums_the_phases() {
 
     let report = scan_on_claude(&stage, &plain_job());
 
-    let sum = last_json(report.agent_log.as_deref().unwrap());
-    assert_eq!(sum["total_cost_usd"], 9.0);
-    assert_eq!(sum["num_turns"], 12);
-    assert_eq!(sum["duration_ms"], 4000);
-    assert_eq!(sum["usage"]["input_tokens"], 40);
-    assert_eq!(sum["usage"]["output_tokens"], 80);
-    assert_eq!(sum["usage"]["cache_read_input_tokens"], 120);
-    assert_eq!(sum["usage"]["cache_creation_input_tokens"], 160);
-    assert_eq!(sum["subtype"], "success");
+    assert_eq!(engine_reads(&report), sums_of(9.0, 4));
     let _ = fs::remove_dir_all(&stage.root);
 }
 
@@ -470,7 +496,6 @@ fn the_engine_reads_only_the_resumed_scans_own_usage_from_the_log() {
 
     let report = scan_on_claude(&stage, &resuming(THEN_RUNS, "s1"));
 
-    let sum = last_json(report.agent_log.as_deref().unwrap());
-    assert_eq!(sum["total_cost_usd"], 4.0);
+    assert_eq!(engine_reads(&report), sums_of(4.0, 3));
     let _ = fs::remove_dir_all(&stage.root);
 }

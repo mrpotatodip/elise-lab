@@ -77,7 +77,6 @@ pub(super) fn usage_of(result: &Value) -> Usage {
         cache_write_tokens: tokens("cache_creation_input_tokens"),
         turns: result["num_turns"].as_u64(),
         duration_ms: result["duration_ms"].as_u64(),
-        record: result.clone(),
     }
 }
 
@@ -85,19 +84,20 @@ pub(in super::super) fn logged_cost(log: &str) -> Option<f64> {
     cost_of(&last_result(log)?)
 }
 
-pub(in super::super) fn summed_result(last: &Value, total: &Usage) -> String {
-    let mut sum = last.clone();
-    sum["total_cost_usd"] = money(total.cost_usd.unwrap_or(0.0)).into();
-    sum["num_turns"] = total.turns.unwrap_or(0).into();
-    sum["duration_ms"] = total.duration_ms.unwrap_or(0).into();
-    if !sum["usage"].is_object() {
-        sum["usage"] = serde_json::json!({});
-    }
-    sum["usage"]["input_tokens"] = total.input_tokens.into();
-    sum["usage"]["output_tokens"] = total.output_tokens.into();
-    sum["usage"]["cache_read_input_tokens"] = total.cache_read_tokens.into();
-    sum["usage"]["cache_creation_input_tokens"] = total.cache_write_tokens.into();
-    sum.to_string()
+pub(in super::super) fn usage_line(total: &Usage) -> String {
+    serde_json::json!({
+        "type": "result",
+        "total_cost_usd": money(total.cost_usd.unwrap_or(0.0)),
+        "num_turns": total.turns.unwrap_or(0),
+        "duration_ms": total.duration_ms.unwrap_or(0),
+        "usage": {
+            "input_tokens": total.input_tokens,
+            "output_tokens": total.output_tokens,
+            "cache_read_input_tokens": total.cache_read_tokens,
+            "cache_creation_input_tokens": total.cache_write_tokens,
+        },
+    })
+    .to_string()
 }
 
 pub(in super::super) fn classify(line: &str) -> Vec<Label> {
