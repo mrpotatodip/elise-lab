@@ -1,4 +1,18 @@
-# RunnerScene (hero since 2026-11-22) and ScansCard: rehearsal notes
+# HeroScene (hero since #865), RunnerScene and ScansCard: rehearsal notes
+
+## HeroScene: a coding agent runs a Scan (#865, 2026-12-10)
+
+`HeroScene.tsx`, `hero-parts.tsx` and `hero.css` replace `RunnerScene` as the hero picture in `index.astro` (`RunnerScene` stays, unmounted). It is option A of the three prototypes on `elise-marketing-web/prototype/hero-options-857` (commit `138acb9b`), which the owner chose; B, C and the dev switch were not brought over. Started there from `examples/overlap` and `examples/hero-demo`.
+
+- **Story, about 25s, plays once.** `› scan this repository with Elise`, the coding agent's reply ending "Start?", `› y`, `$ elise scan . --profile quick --wait` with its summary and confirm prompt, the per-Phase lines, succeeded and the closing line, then `$ elise findings --scan <id>` with its table and the agent's read-back. No cursor. A 680 by 640 terminal front-left over the Scan page, whose window runs off the right edge.
+- **The page moves with the terminal, on one clock.** `TIMELINE` in `hero-parts.tsx` is built from the lines in `cli-output.ts`. Each beat prints the next line and applies what that line means for the page in the same state change (`pageFor` reads the line): `Scan queued:` with `Link:` opens the page as Queued; `…: running` turns the pill to Running; each `the <phase> phase started` makes that Phase the active one in the Trace and shows the one before it done; `…: succeeded` turns the pill to Succeeded; each `elise findings` table row lights the same finding's row on the page (`lit`, a 9% primary tint that fades as the next row prints). Between Phase lines, page-only beats add the Trace's newest entry and the findings: 2 during hunt, 3 during check, the 6th during report (`ARRIVALS`), the same 6 as the table.
+- **The Trace shows during the run.** It is unfolded from the first Phase until succeeded, then folds (the poster shows it folded). To keep the running Phase readable under six findings, the window's foot fade is 96px (was 160), findings rows pad 7px (was 10) and the page's gaps are 20px. Checked: at report, the Report node and the done Check node are both in clear view.
+- **Real CLI output.** Every Elise line comes from `cli-output.ts`, which lists its swaps at the top. NOT captured and marked so there: the per-Phase lines and the closing `Scan succeeded. Cost …` line (#859 replaces them). No other line was added.
+- **Poster and reduced motion:** the last frame, the agent's read-back with the Scan Succeeded behind it.
+- **Compact (358 by 340, and `.frame--tour` to match below 43rem):** the terminal only, from a 16px gutter off the right and bottom, the findings table cut to 48 columns (no LOCATION).
+- **Words:** no model vendor or coding agent product anywhere; the terminal has no vendor look.
+- **Checked 2026-12-10:** `film.mjs --gate` on the run at 1440 and 390 ends `rehearsal passed`; `--states` sheet at 1440; frame by frame at 100ms from the marks `queued`, `running`, `phase-hunt`, `succeeded` and `findings` (each page change lands in the same frame as its line); a still at `phase-report`; the reduced-motion poster at 1440 and 390.
+- **Not checked:** the `phase-recon` and `phase-check` beats frame by frame (seen only in the states sheet); the other four themes and dark mode; browsers other than the film script's Chrome; the film's motion notes on kit `Swap` exits (not gate lines, also present in the prototype).
 
 ## RunnerScene: how Elise works with a Runner
 

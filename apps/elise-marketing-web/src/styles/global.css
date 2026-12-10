@@ -319,6 +319,10 @@ h2 {
     max-width: 358px;
     margin-inline: auto;
   }
+  /* The hero's phone design is 358 by 340 (HeroScene.tsx). */
+  .frame--tour {
+    aspect-ratio: 358 / 340;
+  }
 }
 
 .frame:not([data-ready]) .ss-fit,

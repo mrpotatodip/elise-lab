@@ -2,7 +2,17 @@ import type { HTMLAttributes } from "react";
 
 // The dashboard's Badge (components/ui/badge.tsx) and the scan status pill built on it.
 // Styled in daylight.css.
-export type PillTone = "success" | "danger" | "warning" | "info" | "neutral" | "outline" | "high" | "medium" | "low";
+export type PillTone =
+  | "success"
+  | "danger"
+  | "warning"
+  | "info"
+  | "neutral"
+  | "outline"
+  | "critical"
+  | "high"
+  | "medium"
+  | "low";
 
 export function Pill({
   tone,

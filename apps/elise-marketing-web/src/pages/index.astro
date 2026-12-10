@@ -4,7 +4,7 @@ import Command from "../layouts/Command.astro";
 import Inline from "../layouts/Inline.astro";
 import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
-import RunnerScene from "../stageshow/RunnerScene";
+import HeroScene from "../stageshow/HeroScene";
 import { AuditStep, ConnectStep, ReportStep } from "../stageshow/Steps";
 import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
 ---
@@ -47,7 +47,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE
 
       <figure class="showcase">
         <div class="frame frame--tour" role="img" aria-label={PICTURE_LABELS.tour}>
-          <div aria-hidden="true"><RunnerScene client:idle /></div>
+          <div aria-hidden="true"><HeroScene client:idle /></div>
         </div>
       </figure>
 
