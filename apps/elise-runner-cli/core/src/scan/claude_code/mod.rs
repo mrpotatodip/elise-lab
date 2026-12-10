@@ -38,4 +38,8 @@ impl Agent for ClaudeCode {
         limits::install_skill(&self.tools.skills, skill_dir, work)?;
         limits::write_agent_settings(work, read_only_runs)
     }
+
+    fn instruction_files(&self) -> &'static [&'static str] {
+        &[".claude", "CLAUDE.md", "CLAUDE.local.md", ".mcp.json"]
+    }
 }

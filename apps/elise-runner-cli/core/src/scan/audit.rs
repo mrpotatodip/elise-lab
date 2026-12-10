@@ -104,7 +104,7 @@ pub(super) async fn audit(place: ScanPlace<'_>, minute: Duration, on_event: OnEv
 }
 
 pub(super) fn prepare(agent: &dyn Agent, job: &Job, work: &Path) -> Result<(), String> {
-    strip_untrusted(&work.join("repo")).map_err(|e| format!("Could not clean the cloned repository: {e}"))?;
+    strip_untrusted(&work.join("repo"), agent.instruction_files()).map_err(|e| format!("Could not clean the cloned repository: {e}"))?;
     check_scope(&work.join("repo"), &job.scope_paths)?;
     agent.prepare(work, skill_dir_of(job)?, job.new_flow && job.skill == "full" && !job.phase_prompts.is_empty())
 }

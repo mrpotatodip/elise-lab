@@ -14,6 +14,7 @@ pub(super) trait Agent: Send + Sync {
     fn run<'a>(&'a self, run: AgentRun<'a>) -> BoxFuture<'a, Result<AgentOutcome, String>>;
     fn ready<'a>(&'a self, answers_in_a_schema: bool, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>>;
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String>;
+    fn instruction_files(&self) -> &'static [&'static str];
 }
 
 pub(super) struct NotReady(pub(super) String);

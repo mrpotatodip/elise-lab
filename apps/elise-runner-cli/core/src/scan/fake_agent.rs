@@ -58,4 +58,8 @@ impl Agent for FakeAgent {
     fn prepare(&self, _work: &Path, _skill_dir: &str, _read_only_runs: bool) -> Result<(), String> {
         Ok(())
     }
+
+    fn instruction_files(&self) -> &'static [&'static str] {
+        &["AGENT.md", ".agent"]
+    }
 }

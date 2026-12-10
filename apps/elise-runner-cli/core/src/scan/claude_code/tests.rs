@@ -1,4 +1,4 @@
-use super::super::agent::{Access, AgentOutcome, End, FailureKind};
+use super::super::agent::{Access, Agent, AgentOutcome, End, FailureKind};
 use super::super::files::Report;
 use super::super::job::Job;
 use super::super::phases::MINUTE;
@@ -8,6 +8,7 @@ use super::super::tests::{
     executable, git_stage, lines_of, phased_job, plain_job, resuming, scan_by, stage, Stage, FAILS_IN_HUNT, THEN_RUNS,
 };
 use super::super::tests::{full_job, test_job};
+use super::super::tools::Tools;
 use super::limits::{agent_args, agent_settings_json, write_agent_settings, AGENT_DENY_RULES, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::run::{outcome_of, Waited};
 use super::stream::{agent_end, cost_of, last_result, AgentEnd};
@@ -16,6 +17,13 @@ use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
+
+#[test]
+fn claude_code_takes_instructions_from_exactly_these_repo_files() {
+    let agent = ClaudeCode::new(&Tools { claude: None, node: None, skills: PathBuf::new() });
+
+    assert_eq!(agent.instruction_files(), [".claude", "CLAUDE.md", "CLAUDE.local.md", ".mcp.json"]);
+}
 
 // A shell, or a tool that reaches the web, would let a repository's prompt injection reach
 // outside the work folder.
