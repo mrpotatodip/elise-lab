@@ -8,7 +8,6 @@ mod tests;
 
 pub use check::check_claude;
 pub(super) use failure::{account_message, crashes_message, limit_message, outage_message};
-pub(super) use stream::logged_cost;
 
 use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Usage};
 use super::control::Stop;
@@ -45,5 +44,9 @@ impl Agent for ClaudeCode {
 
     fn usage_line(&self, total: &Usage) -> String {
         stream::usage_line(total)
+    }
+
+    fn cost_in_older_log(&self, log: &str) -> Option<f64> {
+        stream::logged_cost(log)
     }
 }

@@ -16,6 +16,9 @@ pub(super) trait Agent: Send + Sync {
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String>;
     fn instruction_files(&self) -> &'static [&'static str];
     fn usage_line(&self, total: &Usage) -> String;
+    fn cost_in_older_log(&self, _log: &str) -> Option<f64> {
+        None
+    }
 }
 
 pub(super) struct NotReady(pub(super) String);
