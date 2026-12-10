@@ -3,13 +3,11 @@ mod failure;
 mod limits;
 mod run;
 mod stream;
+#[cfg(test)]
+mod tests;
 
 pub use check::check_claude;
 pub(super) use failure::{account_message, crashes_message, limit_message, outage_message};
-#[cfg(test)]
-pub(super) use limits::{agent_args, agent_settings_json, write_agent_settings, AGENT_DENY_RULES, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
-#[cfg(test)]
-pub(super) use stream::{agent_end, cost_of, last_result, AgentEnd};
 pub(super) use stream::{logged_cost, summed_result};
 
 use super::agent::{Agent, AgentOutcome, AgentRun, NotReady, Ran};

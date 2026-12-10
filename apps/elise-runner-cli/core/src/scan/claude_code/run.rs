@@ -10,8 +10,9 @@ use crate::git_token;
 use crate::store::TOKEN_VARIABLE;
 use crate::trace;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tokio::time::timeout;
@@ -54,7 +55,8 @@ fn args_of(run: &AgentRun<'_>) -> Vec<String> {
     }
 }
 
-enum Waited {
+#[derive(Clone, Copy)]
+pub(super) enum Waited {
     Exited { success: bool, code: i32 },
     TimedOut,
     Stopped,
@@ -127,25 +129,36 @@ pub(super) async fn run(claude: &ClaudeCode, run: AgentRun<'_>) -> Result<AgentO
     if run.name != SCAN_LOG {
         append_to_log(run.work, &stdout);
     }
-    let result = last_result(&stdout);
+    let stderr = match waited {
+        Waited::Exited { .. } => fs::read_to_string(&err_path).unwrap_or_default(),
+        _ => String::new(),
+    };
+    Ok(outcome_of(run.access, run.budget_is_a_limit, run.limit, waited, &stdout, &stderr, log_path))
+}
+
+pub(super) fn outcome_of(
+    access: Access,
+    budget_is_a_limit: bool,
+    limit: Duration,
+    waited: Waited,
+    stdout: &str,
+    stderr: &str,
+    log: PathBuf,
+) -> AgentOutcome {
+    let read_only = matches!(access, Access::ReadOnly { .. });
+    let result = last_result(stdout);
     let end = match waited {
-        Waited::TimedOut => End::TimedOut { minutes: run.limit.as_secs() / 60 },
+        Waited::TimedOut => End::TimedOut { minutes: limit.as_secs() / 60 },
         Waited::Stopped => End::Stopped,
-        Waited::Exited { success, code } => {
-            let errors = || fs::read_to_string(&err_path).unwrap_or_default();
-            if read_only {
-                read_only_end(success, code, result.as_ref(), &stdout, &errors())
-            } else {
-                edit_end(success, code, run.budget_is_a_limit, &stdout, &errors())
-            }
-        }
+        Waited::Exited { success, code } if read_only => read_only_end(success, code, result.as_ref(), stdout, stderr),
+        Waited::Exited { success, code } => edit_end(success, code, budget_is_a_limit, stdout, stderr),
     };
     let may_have_spent = match waited {
-        Waited::Exited { success: false, .. } => the_model_answered(&stdout),
+        Waited::Exited { success: false, .. } => the_model_answered(stdout),
         _ => true,
     };
     let answer = result.as_ref().filter(|_| read_only && end == End::Done).and_then(answer_of);
-    Ok(AgentOutcome { end, answer, usage: result.as_ref().map(usage_of), may_have_spent, log: log_path })
+    AgentOutcome { end, answer, usage: result.as_ref().map(usage_of), may_have_spent, log }
 }
 
 fn edit_end(success: bool, code: i32, budget_is_a_limit: bool, stdout: &str, stderr: &str) -> End {

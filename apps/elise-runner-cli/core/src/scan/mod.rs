@@ -15,6 +15,8 @@ mod clone;
 mod control;
 mod critic;
 mod details;
+#[cfg(test)]
+mod fake_agent;
 mod files;
 mod fixes;
 mod hunt;
