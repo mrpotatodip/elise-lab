@@ -102,7 +102,7 @@ fn status_named(text: &str) -> Option<u64> {
     text.split("api error: ").nth(1).and_then(|rest| rest.get(..3)).and_then(|digits| digits.parse().ok())
 }
 
-pub(in super::super) fn limit_message(phase: &str, said: &str, resets_at: Option<&str>) -> String {
+pub(super) fn limit_message(phase: &str, said: &str, resets_at: Option<&str>) -> String {
     let reset = match resets_at.filter(|_| !said.contains("resets")) {
         Some(when) => format!(" The limit resets at {when} (UTC)."),
         None => String::new(),
@@ -110,15 +110,15 @@ pub(in super::super) fn limit_message(phase: &str, said: &str, resets_at: Option
     format!("Claude usage limit reached during the {phase} phase, so no more runs were started. {said}.{reset} Resume this Scan after the limit resets: finished work is kept.")
 }
 
-pub(in super::super) fn account_message(phase: &str, said: &str) -> String {
+pub(super) fn account_message(phase: &str, said: &str) -> String {
     format!("Claude refused this computer's login or account during the {phase} phase, so no more runs were started. {said}. Sign in again with `claude auth login`, or fix the account. Resume this Scan after that: finished work is kept.")
 }
 
-pub(in super::super) fn crashes_message(phase: &str, said: &str) -> String {
+pub(super) fn crashes_message(phase: &str, said: &str) -> String {
     format!("Claude Code kept crashing during the {phase} phase, in more than one job with no answer between, so the Scan stopped. The last: {said}. Resume this Scan to continue: finished work is kept.")
 }
 
-pub(in super::super) fn outage_message(phase: &str, times: u32, said: &str) -> String {
+pub(super) fn outage_message(phase: &str, times: u32, said: &str) -> String {
     let times = if times == 3 { "three".to_string() } else { times.to_string() };
     format!("Claude was overloaded or could not be reached {times} times in a row during the {phase} phase, so the Scan stopped. The last: {said}. Resume this Scan to continue: finished work is kept.")
 }

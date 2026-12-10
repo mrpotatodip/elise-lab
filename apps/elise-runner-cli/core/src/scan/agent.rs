@@ -16,6 +16,7 @@ pub(super) trait Agent: Send + Sync {
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String>;
     fn instruction_files(&self) -> &'static [&'static str];
     fn usage_line(&self, total: &Usage) -> String;
+    fn stop_message(&self, phase: &str, why: StoppedBy<'_>, said: &str) -> String;
     fn cost_in_older_log(&self, _log: &str) -> Option<f64> {
         None
     }
@@ -38,6 +39,14 @@ impl NotReady {
             NotReady::SignedOut(said) | NotReady::Unusable(said) => said,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum StoppedBy<'a> {
+    SignedOut,
+    LimitReached { resets_at: Option<&'a str> },
+    Overloaded { times: u32 },
+    KeptCrashing,
 }
 
 #[derive(Clone, Copy)]
