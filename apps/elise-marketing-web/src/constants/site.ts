@@ -2,10 +2,10 @@ export const SITE = {
   name: "EliseLAB",
   // The wordmark next to the logo in the nav and the link preview: the product's own short name, as in the dashboard.
   logoName: "Elise",
-  title: "Agent security audits for your repositories · EliseLAB",
+  title: "Security audits for your repositories · EliseLAB",
   // The meta description: short, and plain text.
   description:
-    "Agent security audits for your GitHub and GitLab repositories and zip files. The audit runs Cloudflare's open-source security-audit skill on your own computer and AI subscription.",
+    "Security audits for your GitHub and GitLab repositories and zip files. The audit runs Cloudflare's open-source security-audit skill on your own computer and AI subscription.",
   appUrl: "https://app.eliselab.com",
   // The app's own sign-up page (route /signup). appUrl lands on the sign-in page.
   signUpUrl: "https://app.eliselab.com/signup",
@@ -43,7 +43,7 @@ export const OPEN_SOURCE = {
   licenseLabel: "MIT license",
 } as const;
 
-// The hero paragraph. It follows the headline ("Security agents that read your code before an
+// The hero paragraph. It follows the headline ("A security audit that reads your code before an
 // attacker does") with how it works, what you get and why to trust it.
 export const LEDE = {
   start:
@@ -63,7 +63,7 @@ export const PICTURE_LABELS = {
   connect:
     "The Start a security audit dialog. Someone picks where the code lives, pastes a GitHub link, picks a coverage level, then starts the audit.",
   audit:
-    "A scan page during an audit. The trace lists the four phases, recon, hunt, check and report, with what the agent is doing in each. The scan then shows Succeeded, and Run details opens on the kind of review, the model and the effort.",
+    "A scan page during an audit. The trace lists the four phases, recon, hunt, check and report, with what the audit is doing in each. The scan then shows Succeeded, and Run details opens on the kind of review, the model and the effort.",
   report:
     "The finished report. A summary card gives the number of findings, how they compare with earlier scans and what the scan would have cost. A list of findings follows, each with a severity, a file and a line.",
 } as const;
@@ -85,7 +85,7 @@ export const STEPS = [
     text: "The scan runs on the Runner's computer, with that computer's own AI login. For a git repository, your code is not uploaded to us.",
     points: [
       "The scan page shows each phase as it runs: recon, hunt, check and report. Succeeded means the scan finished. It does not mean the code is safe.",
-      "A running scan lists what the agent is doing, by label only, and shows verified findings as they come in. You can stop a scan at any time.",
+      "A running scan lists what the audit is doing, by label only, and shows verified findings as they come in. You can stop a scan at any time.",
       "The Runner sends back the report and the findings, not the repository.",
     ],
   },
@@ -95,7 +95,7 @@ export const STEPS = [
     points: [
       "Each finding names its file, explains the issue and gives a fix.",
       "Severity is Critical, High, Medium, Low or Informational. Informational is a note, not a defect.",
-      "If an agent could not confirm a finding, the report marks it Needs a person so someone can check it. Your team can mark a finding fixed, a false positive, an accepted risk or a duplicate, and comment on it. The report stays on the Files page in Elise.",
+      "If the audit could not confirm a finding, the report marks it Needs a person so someone can check it. Your team can mark a finding fixed, a false positive, an accepted risk or a duplicate, and comment on it. The report stays on the Files page in Elise.",
     ],
   },
 ] as const;
@@ -155,8 +155,9 @@ export const RUNNER = {
   needs: "The computer also needs your own AI tool installed and signed in, because the scan runs on that login.",
   agentTitle: "Hand it to your coding agent",
   agentOptional: "optional",
-  agentNote: "Paste this into your agent. It reads how the commands work and tells you what this computer still needs.",
-  agentPromptLabel: "Prompt for your agent",
+  agentNote:
+    "Paste this into your coding agent. It reads how the commands work and tells you what this computer still needs.",
+  agentPromptLabel: "Prompt for your coding agent",
   agentPrompt:
     "Set yourself up to use the Elise CLI. Run `elise skill install`, then read the SKILL.md file it wrote. If you keep skills in another folder, add `--dir <folder>`. Then run `elise doctor` and tell me what is missing. Do not start a scan or anything else that costs money unless I ask.",
   agentCopied: "Copied",
@@ -257,11 +258,11 @@ export const FACTS = [
   },
   {
     title: "What a pass or a fail means",
-    text: 'A commit shows "Clear to ship" when it has at least one finished scan and no open Critical or High finding. It can have up to 3 open Medium findings, and none that still needs validation. Low and Informational findings never block it. Otherwise the commit shows "Blocked" and lists what blocks it. A commit with no finished scan shows "Needs more scans". Treat the answer as advice. An agent can miss a vulnerability.',
+    text: 'A commit shows "Clear to ship" when it has at least one finished scan and no open Critical or High finding. It can have up to 3 open Medium findings, and none that still needs validation. Low and Informational findings never block it. Otherwise the commit shows "Blocked" and lists what blocks it. A commit with no finished scan shows "Needs more scans". Treat the answer as advice. An audit can miss a vulnerability.',
   },
   {
     title: "What the severities mean",
-    text: "Critical is the worst rating. An attacker could do serious harm with it. High is nearly as bad. Fix both before shipping. Medium is worth fixing, and a few can ship. Low is minor and does not block shipping. Informational is a note, not a defect. If an agent could not confirm a finding, the report marks it as needing validation. It blocks a pass until a person checks it.",
+    text: "Critical is the worst rating. An attacker could do serious harm with it. High is nearly as bad. Fix both before shipping. Medium is worth fixing, and a few can ship. Low is minor and does not block shipping. Informational is a note, not a defect. If the audit could not confirm a finding, the report marks it as needing validation. It blocks a pass until a person checks it.",
   },
   {
     title: "How Free scans are counted",
