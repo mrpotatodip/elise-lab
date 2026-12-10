@@ -292,7 +292,8 @@ h2 {
 
 /* Each picture of the app reserves its exact box before it loads, so nothing moves when it does.
    The ratios are the pictures' design sizes; below 43rem a picture switches to its narrow design
-   (358 by 440), as the pictures themselves do. Until a picture has hydrated it stays invisible. */
+   (the step pictures' 358 by 292), as the pictures themselves do. Until a picture has hydrated it
+   stays invisible. */
 /* contain: size keeps the picture's own height, drawn tall before it hydrates, from stretching the box. */
 .frame {
   contain: size;
@@ -301,23 +302,22 @@ h2 {
 .frame--tour {
   aspect-ratio: 1440 / 760;
 }
-.frame--connect {
-  aspect-ratio: 760 / 740;
-}
-.frame--audit {
-  aspect-ratio: 760 / 660;
-}
-.frame--report {
-  aspect-ratio: 760 / 860;
+/* The three step pictures share one size (Steps.tsx). */
+.step-fig {
+  aspect-ratio: 900 / 732;
 }
 
 @media (max-width: 43rem) {
   .frame {
     /* An explicit width: with auto margins a grid item would shrink to nothing. */
     width: 100%;
-    aspect-ratio: 358 / 440;
+    aspect-ratio: 358 / 292;
     max-width: 358px;
     margin-inline: auto;
+  }
+  /* The hero's phone design is 358 by 340 (HeroScene.tsx). */
+  .frame--tour {
+    aspect-ratio: 358 / 340;
   }
 }
 
@@ -532,13 +532,6 @@ h2 {
   margin: 0 0 0.75rem;
   font-size: 1.25rem;
   line-height: 1.6;
-}
-
-.runner-optional {
-  margin-left: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 400;
-  color: var(--lede);
 }
 
 .runner-label,
