@@ -1,11 +1,12 @@
 ---
 import Base from "../layouts/Base.astro";
 import Command from "../layouts/Command.astro";
+import Inline from "../layouts/Inline.astro";
 import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import RunnerScene from "../stageshow/RunnerScene";
 import { AuditStep, ConnectStep, ReportStep } from "../stageshow/Steps";
-import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
 ---
 
 <Base>
@@ -18,7 +19,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO_HINT, LEDE, LIFE
       </a>
       <nav class="nav-links" aria-label="On this page">
         <a href="#how-it-works">How it works</a>
-        <a href="#get-the-runner">Get the Runner</a>
+        <a href="#get-the-runner">{RUNNER.title}</a>
         <a href="#pricing">Pricing</a>
         <a href="#open-source">Open source</a>
         <a href="#what-to-know">What to know</a>
@@ -30,13 +31,13 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO_HINT, LEDE, LIFE
 
     <main id="main">
       <div class="hero">
-        <h1>A security audit that reads your code before an attacker does.</h1>
+        <h1>{HERO.title}</h1>
         <div class="hero-row">
-          <p class="lede">{LEDE.start}<a href={CLOUDFLARE_SKILL_URL} rel="noopener">{LEDE.link}</a>{LEDE.middle}<a href="#what-to-know">{LEDE.rulesLink}</a>{LEDE.end}</p>
+          <p class="lede">{LEDE}</p>
           <div class="hero-cta">
             <div class="actions">
-              <a class="button lg" href={SITE.appUrl}>Audit a repository</a>
-              <a class="button lg outline" href="#how-it-works">How it works</a>
+              <a class="button lg" href="#get-the-runner">{HERO.setUpLabel}</a>
+              <a class="button lg outline" href={SITE.appUrl}>{HERO.dashboardLabel}</a>
             </div>
             <p class="hint">{HERO_HINT}</p>
           </div>
@@ -57,27 +58,27 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO_HINT, LEDE, LIFE
           <li>
             <div class="step-text">
               <h3>{STEPS[0].title}</h3>
-              <p>{STEPS[0].text}</p>
-              <ul>{STEPS[0].points.map((point) => <li>{point}</li>)}</ul>
+              <p><Inline text={STEPS[0].text} /></p>
+              <ul>{STEPS[0].points.map((point) => <li><Inline text={point} /></li>)}</ul>
               <p class="step-link"><a href="#get-the-runner">{RUNNER.title}</a></p>
             </div>
-            <div class="step-fig frame frame--connect" role="img" aria-label={PICTURE_LABELS.connect}><div aria-hidden="true"><ConnectStep client:visible /></div></div>
+            <div class="step-fig frame frame--connect" role="img" aria-label={PICTURE_LABELS.install}><div aria-hidden="true"><ConnectStep client:visible /></div></div>
           </li>
           <li>
             <div class="step-text">
               <h3>{STEPS[1].title}</h3>
-              <p>{STEPS[1].text}</p>
+              <p><Inline text={STEPS[1].text} /></p>
               <ul>{STEPS[1].points.map((point) => <li>{point}</li>)}</ul>
             </div>
-            <div class="step-fig frame frame--audit" role="img" aria-label={PICTURE_LABELS.audit}><div aria-hidden="true"><AuditStep client:visible /></div></div>
+            <div class="step-fig frame frame--audit" role="img" aria-label={PICTURE_LABELS.scan}><div aria-hidden="true"><AuditStep client:visible /></div></div>
           </li>
           <li>
             <div class="step-text">
               <h3>{STEPS[2].title}</h3>
-              <p>{STEPS[2].text}</p>
+              <p><Inline text={STEPS[2].text} /></p>
               <ul>{STEPS[2].points.map((point) => <li>{point}</li>)}</ul>
             </div>
-            <div class="step-fig frame frame--report" role="img" aria-label={PICTURE_LABELS.report}><div aria-hidden="true"><ReportStep client:visible /></div></div>
+            <div class="step-fig frame frame--report" role="img" aria-label={PICTURE_LABELS.fixCheck}><div aria-hidden="true"><ReportStep client:visible /></div></div>
           </li>
         </ol>
       </section>
@@ -122,7 +123,12 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO_HINT, LEDE, LIFE
             <p class="runner-note">{RUNNER.needs}</p>
           </li>
           <li>
-            <h3>{RUNNER.agentTitle} <span class="runner-optional">{RUNNER.agentOptional}</span></h3>
+            <h3>{RUNNER.skillTitle}</h3>
+            <Command text={RUNNER.skillCommand} />
+            <p class="runner-note">{RUNNER.skillNote}</p>
+          </li>
+          <li>
+            <h3>{RUNNER.agentTitle}</h3>
             <p class="runner-note">{RUNNER.agentNote}</p>
             <Command label={RUNNER.agentPromptLabel} text={RUNNER.agentPrompt} wrap />
           </li>
@@ -236,8 +242,8 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO_HINT, LEDE, LIFE
 
       <section class="closing" aria-labelledby="cta-heading">
         <h2 id="cta-heading">{CLOSING.title}</h2>
-        <p><a href={SITE.signUpUrl}>{CLOSING.signUp}</a>{CLOSING.text} <a href="#pricing">{CLOSING.link}</a></p>
-        <a class="button lg" href={SITE.appUrl}>Audit a repository</a>
+        <p><a href={SITE.signUpUrl}>{CLOSING.signUp}</a><Inline text={CLOSING.text} /> <a href="#pricing">{CLOSING.link}</a></p>
+        <a class="button lg" href={SITE.appUrl}>{CLOSING.button}</a>
         <p class="hint">{CLOSING.hint}</p>
       </section>
     </main>

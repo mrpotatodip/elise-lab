@@ -2,10 +2,10 @@ export const SITE = {
   name: "EliseLAB",
   // The wordmark next to the logo in the nav and the link preview: the product's own short name, as in the dashboard.
   logoName: "Elise",
-  title: "Security audits for your repositories · EliseLAB",
+  title: "A security audit your coding agent runs · EliseLAB",
   // The meta description: short, and plain text.
   description:
-    "Security audits for your GitHub and GitLab repositories and zip files. The audit runs Cloudflare's open-source security-audit skill on your own computer and AI subscription.",
+    "Ask your coding agent to scan a repository with Elise. The audit runs on your own computer and AI subscription, and your coding agent reads you the findings and fixes the ones you pick.",
   appUrl: "https://app.eliselab.com",
   // The app's own sign-up page (route /signup). appUrl lands on the sign-in page.
   signUpUrl: "https://app.eliselab.com/signup",
@@ -43,59 +43,60 @@ export const OPEN_SOURCE = {
   licenseLabel: "MIT license",
 } as const;
 
-// The hero paragraph. It follows the headline ("A security audit that reads your code before an
-// attacker does") with how it works, what you get and why to trust it.
-export const LEDE = {
-  start:
-    "For teams whose code is on GitHub or GitLab, or in a zip file. Point Elise at a repository and get a report with a fix beside every finding. The audit runs on your own computer, with your own AI subscription, through ",
-  link: "Cloudflare's open-source security-audit method",
-  middle: ". Once a commit has enough scans, it gets a pass or a fail. ",
-  rulesLink: "What to know",
-  end: " has the rules.",
+// The hero, as resolved in #830: the headline, the lede, the two buttons and the hint under them.
+// The first button leads to the setup section, the second to the dashboard.
+export const HERO = {
+  title: "Ask your coding agent for a security audit. It runs Elise.",
+  setUpLabel: "Set up your coding agent",
+  dashboardLabel: "Open the dashboard",
 } as const;
+
+export const LEDE =
+  "Elise is a security audit your coding agent runs from the terminal. One command gives it the instructions, so you never learn the flags. Tell it to scan the repository with Elise. It asks before it starts, runs the audit on your own computer and AI subscription, and reads you the findings. It fixes the ones you pick, then has Elise look again.";
 
 // Under the hero buttons: where they lead, before anyone clicks.
-export const HERO_HINT = "Audit a repository opens Elise, where you sign in or create an account.";
+export const HERO_HINT =
+  "Set up your coding agent shows the install command. The dashboard is where you read every scan and record decisions.";
 
-// What a screen reader gets for each picture of the dashboard. The pictures themselves are hidden from it.
+// What a screen reader gets for each picture. The pictures themselves are hidden from it.
 export const PICTURE_LABELS = {
-  tour: "A terminal running the Elise Runner over the Elise dashboard. The Runner claims a new scan, which goes from Queued to Running on the Scans list. The scan page then shows the findings arriving as they are checked and the trace of each phase. The scan succeeds and its first finding opens. Every name and number is made up.",
-  connect:
-    "The Start a security audit dialog. Someone picks where the code lives, pastes a GitHub link, picks a coverage level, then starts the audit.",
-  audit:
-    "A scan page during an audit. The trace lists the four phases, recon, hunt, check and report, with what the audit is doing in each. The scan then shows Succeeded, and Run details opens on the kind of review, the model and the effort.",
-  report:
-    "The finished report. A summary card gives the number of findings, how they compare with earlier scans and what the scan would have cost. A list of findings follows, each with a severity, a file and a line.",
+  tour: "A terminal over the scan page of the Elise dashboard. The person asks their coding agent to scan the repository with Elise. The coding agent asks whether to start, the scan runs through its four phases while the findings fill the page, and the coding agent reads the findings back. Every name and number is made up.",
+  install:
+    "A terminal. The install command runs. Then elise login opens the browser to approve this computer, and elise skill install writes the instructions the coding agent reads.",
+  scan: "A coding agent's terminal. The coding agent names the repository, the branch and the coverage and asks whether to start. After a yes, the scan runs through recon, hunt, check and report.",
+  fixCheck:
+    "The Elise dashboard after a fix check. Each open finding from the first scan shows its answer: found again, not found or not re-checked. Every name and number is made up.",
 } as const;
 
-// Each step is a lead sentence and three short points, in plain technical English: one idea per
-// sentence, the dashboard's own words (scan, finding, report, Files), nothing the product does not do.
+// Each step is a lead sentence and two or three short points, in plain technical English: one idea per
+// sentence, the dashboard's own words (scan, finding, report), nothing the product does not do.
+// The text is the one resolved in #830, where a bare "agent" became "coding agent". A `backtick` span
+// is set in the mono font.
 export const STEPS = [
   {
-    title: "Pick the code and a Runner",
-    text: "Install a Runner on your computer or a server and sign it in to your account. Then start an audit in the dashboard and pick where the code lives.",
+    title: "Install Elise and sign in",
+    text: "Run the install command, then `elise login`, and approve this computer in your browser.",
     points: [
-      "Choose GitHub, GitLab, a GitLab server of your own or a zip file you upload. Paste a link or search your repositories.",
-      "The Runner clones the code with the git login already on its computer, so a private repository works when your own git can read it. We store no git token.",
-      "Pick the coverage. Focused is one bounded pass. Balanced suits most repositories. Exhaustive covers the most and takes longest.",
+      "`elise skill install` writes the instructions your coding agent reads before it runs a command.",
+      "The CLI can start and read scans. Recording a decision about a finding stays off unless you turn it on.",
+      "The Runner clones the code with the git login already on that computer. We store no git token.",
     ],
   },
   {
-    title: "The Runner audits the code",
-    text: "The scan runs on the Runner's computer, with that computer's own AI login. For a git repository, your code is not uploaded to us.",
+    title: "Tell your coding agent to scan",
+    text: 'Say "scan this repository with Elise". Your coding agent names the repository, branch and coverage, then waits for your yes.',
     points: [
-      "The scan page shows each phase as it runs: recon, hunt, check and report. Succeeded means the scan finished. It does not mean the code is safe.",
-      "A running scan lists what the audit is doing, by label only, and shows verified findings as they come in. You can stop a scan at any time.",
-      "The Runner sends back the report and the findings, not the repository.",
+      "The scan runs on your computer with your own AI login. For a git repository, your code is not uploaded to us.",
+      "It runs in four phases: recon, hunt, check and report. Succeeded means the scan finished. It does not mean the code is safe.",
     ],
   },
   {
-    title: "Read the report",
-    text: "The report opens with a three-column summary of what it found, how that compares with earlier scans and what the scan would have cost. A list of findings follows.",
+    title: "It fixes, then Elise looks again",
+    text: "Your coding agent reads the findings back with their file, severity and fix, and asks which ones to fix.",
     points: [
-      "Each finding names its file, explains the issue and gives a fix.",
-      "Severity is Critical, High, Medium, Low or Informational. Informational is a note, not a defect.",
-      "If the audit could not confirm a finding, the report marks it Needs a person so someone can check it. Your team can mark a finding fixed, a false positive, an accepted risk or a duplicate, and comment on it. The report stays on the Files page in Elise.",
+      "It fixes them on a branch of its own and asks before it pushes.",
+      "A fix check looks again for every open problem the first scan found. Each one comes back found again, not found or not re-checked.",
+      "Not found is never fixed. You mark a finding fixed in Elise after the merge.",
     ],
   },
 ] as const;
@@ -109,8 +110,8 @@ const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";
 const runnerFile = (asset: string) => `${RUNNER_RELEASES}/latest/download/${asset}`;
 
 export const RUNNER = {
-  title: "Get the Runner",
-  note: "The Runner is the program that audits your code on your own computer. Install it, sign it in to your account, then start audits from the dashboard.",
+  title: "Set up your coding agent",
+  note: "Install the Elise CLI, sign it in to your account, then give your coding agent its instructions. The audit runs on your own computer.",
   installTitle: "Install",
   signInTitle: "Sign in and check",
   systemsLabel: "Your system",
@@ -153,8 +154,11 @@ export const RUNNER = {
   releasesUrl: RUNNER_RELEASES,
   releasesLabel: "All Runner releases on GitHub",
   needs: "The computer also needs your own AI tool installed and signed in, because the scan runs on that login.",
-  agentTitle: "Hand it to your coding agent",
-  agentOptional: "optional",
+  skillTitle: "Give your coding agent its instructions",
+  skillCommand: "elise skill install",
+  skillNote:
+    "It writes the instructions your coding agent reads before it runs a command. If your coding agent keeps skills in another folder, add --dir with that folder.",
+  agentTitle: "Paste the prompt",
   agentNote:
     "Paste this into your coding agent. It reads how the commands work and tells you what this computer still needs.",
   agentPromptLabel: "Prompt for your coding agent",
@@ -252,6 +256,10 @@ export const FACTS = [
     text: "A scan runs in the Runner on your own computer or server, with your own AI login. The Runner sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on the Runner's computer can read them. We never hold that login.",
   },
   {
+    title: "What your coding agent can do with Elise",
+    text: "Elise's instructions tell your coding agent to ask you before it starts a scan, commits or pushes. The CLI starts no scan without a yes, so that does not rest on your coding agent's good behaviour. Your coding agent cannot record decisions about risk unless you turn that on. You mark a finding fixed.",
+  },
+  {
     title: "Signals",
     text: "Signals are optional hints, such as a possible duplicate finding. They come from an outside model provider, which receives a finding's title, description, evidence text and decision notes, and never your source code. A hint never changes a finding or a pass or fail. Signals are off for new accounts, and an account admin can turn them on or off in Account settings.",
     more: { href: "/privacy", label: "The privacy page names the provider." },
@@ -271,16 +279,18 @@ export const FACTS = [
   },
 ] as const;
 
-export const FACTS_NOTE = "Where your code goes, what the results mean and how scans are counted.";
+export const FACTS_NOTE =
+  "Where your code goes, what your coding agent can do, what the results mean and how scans are counted.";
 
-// Under "How it works": the pictures are real screens with made-up data.
+// Under "How it works": the terminals show Elise's real output with made-up names.
 export const STEPS_NOTE =
-  "The pictures are Elise's own screens. The repositories, findings and amounts in them are made up. In Elise, one run of an audit is called a scan.";
+  "In the terminals, the lines Elise prints are real output from a scan, with the names, ids and costs made up. Your coding agent's own lines are an example: yours will word them differently. In Elise, one run of an audit is called a scan.";
 
 export const CLOSING = {
-  title: "Audit your first repository",
+  title: "Ask your coding agent for its first audit",
   signUp: "Create an account",
-  text: " in Elise, then sign in a Runner and scan a repository from GitHub, GitLab or a zip file.",
+  text: " in Elise, install the CLI and run `elise login`. Then tell your coding agent to scan a repository.",
   link: "See the plans under Pricing.",
-  hint: "Audit a repository opens Elise.",
+  button: "Open the dashboard",
+  hint: "Open the dashboard opens Elise.",
 } as const;

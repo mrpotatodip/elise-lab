@@ -534,13 +534,6 @@ h2 {
   line-height: 1.6;
 }
 
-.runner-optional {
-  margin-left: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 400;
-  color: var(--lede);
-}
-
 .runner-label,
 .runner-note,
 .runner-manual summary {
