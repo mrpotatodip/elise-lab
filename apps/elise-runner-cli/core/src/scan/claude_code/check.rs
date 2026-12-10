@@ -1,6 +1,6 @@
-use super::agent::{claude_command, start_when_free};
-use super::control::{Stop, STOPPED};
-use super::tools::Tools;
+use super::super::control::{Stop, STOPPED};
+use super::super::tools::{start_when_free, Tools};
+use super::run::claude_command;
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::time::timeout;
@@ -55,7 +55,7 @@ async fn ask(tools: &Tools, flag: &str, stop: &Stop) -> Result<String, String> {
     if stop.is_stopped() {
         return Err(STOPPED.to_string());
     }
-    let mut command = claude_command(tools)?;
+    let mut command = claude_command(tools.claude.as_deref(), tools.node.as_deref())?;
     command.arg(flag).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     let child = start_when_free(|| command.spawn()).await.map_err(|e| format!("Could not start Claude Code: {e}"))?;
     let answered = tokio::select! {

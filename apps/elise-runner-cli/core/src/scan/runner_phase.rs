@@ -1,3 +1,4 @@
+use super::agent::Agent;
 use super::control::{Event, OnEvent, Stop};
 use super::files::agent_text;
 use super::job::Job;
@@ -19,6 +20,7 @@ const METADATA: &str = "run-metadata.json";
 
 pub(super) struct RunnerPhase<'a> {
     pub(super) tools: &'a Tools,
+    pub(super) agent: &'a dyn Agent,
     pub(super) job: &'a Job,
     pub(super) work: &'a Path,
     pub(super) minute: Duration,
@@ -37,12 +39,12 @@ pub(super) struct Shown {
 impl<'a> RunnerPhase<'a> {
     pub(super) fn runs(&self, phase: &'static str, pool_usd: f64, run_minutes: u64) -> AgentRuns<'a> {
         let limits = Limits { phase, pool_usd, minute: self.minute, run_minutes, phase_minutes: self.minutes };
-        AgentRuns::new(self.tools, self.work, self.job, self.stop, limits)
+        AgentRuns::new(self.agent, self.work, self.job, self.stop, limits)
     }
 
     pub(super) fn begin(&self, name: &'static str, spent: &Spent) -> Shown {
         (self.on_event)(Event::PhaseStarted { phase: name.to_string() });
-        let traced = trace::follow(&self.work.join(format!("agent-{name}.log")), Some(name));
+        let traced = trace::follow(Some(name), None);
         Shown { name, before: spent.used(), traced }
     }
 

@@ -1,18 +1,17 @@
-use super::agent::{run_agent, AgentEnd, AGENT_TIMEOUT};
+use super::agent::{Access, Agent, AgentRun, End, Trace, AGENT_TIMEOUT};
 use super::checks::{validate_full, CheckFailure};
-use super::claude_check::check_claude;
 use super::clone::{clone_repo, safe_ref};
 use super::control::{OnEvent, Stop, STOPPED};
 use super::details::write_scan_details;
 use super::files::{collect, Report};
 use super::fixes::fix_findings;
 use super::job::{safe_handover_name, Job, Source};
-use super::limits::{install_skill, strip_untrusted, write_agent_settings, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
-use super::phases::{phase_minute, run_phases};
+use super::phases::{edit_run, phase_minute, run_phases};
 use super::resume::{execute_resume, Resume};
 use super::saved::{only_for_the_person, Places};
 use super::spend::{budget_for, cap_reached_message, timed_out_message};
 use super::tools::Tools;
+use super::untrusted::strip_untrusted;
 use crate::git_access;
 use crate::git_token;
 use crate::providers::clone_address;
@@ -27,9 +26,11 @@ use std::time::Duration;
 // dashboard as the scan's error, so it says what to do. An archive job runs no git at all; its
 // unpacked `repo` gets the same clean-up as a clone (`strip_untrusted`, in `audit`).
 // -----
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn execute(
     token: &str,
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     settings: &Settings,
     places: &Places,
@@ -39,11 +40,11 @@ pub(super) async fn execute(
     if !job.scan_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The scan id is not one this runner will use.".into());
     }
-    check_claude(tools, job.new_flow, stop).await?;
+    agent.ready(job.new_flow, stop).await.map_err(|not_ready| not_ready.0)?;
     let work = &places.new_folder(&job.scan_id);
     if job.resume {
         skill_dir_of(job)?;
-        return execute_resume(tools, job, work, &places.old, on_event, stop).await;
+        return execute_resume(tools, agent, job, work, &places.old, on_event, stop).await;
     }
     let clone = match job.source {
         Source::Git => {
@@ -81,7 +82,7 @@ pub(super) async fn execute(
             _ = stop.stopped() => return Err(STOPPED.to_string()),
         },
     }
-    audit(tools, job, work, phase_minute(), on_event, stop).await
+    audit(tools, agent, job, work, phase_minute(), on_event, stop).await
 }
 
 fn skill_dir_of(job: &Job) -> Result<&'static str, String> {
@@ -96,27 +97,30 @@ fn skill_dir_of(job: &Job) -> Result<&'static str, String> {
 // Everything after the clone: the agent's settings and skill, the run or the four Phases, the
 // validators and the files to send. The work folder holds `repo`, `out` and what the clone left.
 // -----
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn audit(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     minute: Duration,
     on_event: OnEvent<'_>,
     stop: &Stop,
 ) -> Result<Report, String> {
-    prepare(tools, job, work)?;
-    audit_prepared(tools, job, work, None, minute, on_event, stop).await
+    prepare(agent, job, work)?;
+    audit_prepared(tools, agent, job, work, None, minute, on_event, stop).await
 }
 
-pub(super) fn prepare(tools: &Tools, job: &Job, work: &Path) -> Result<(), String> {
+pub(super) fn prepare(agent: &dyn Agent, job: &Job, work: &Path) -> Result<(), String> {
     strip_untrusted(&work.join("repo")).map_err(|e| format!("Could not clean the cloned repository: {e}"))?;
     check_scope(&work.join("repo"), &job.scope_paths)?;
-    install_skill(tools, skill_dir_of(job)?, work)?;
-    write_agent_settings(work, job.new_flow && job.skill == "full" && !job.phase_prompts.is_empty())
+    agent.prepare(work, skill_dir_of(job)?, job.new_flow && job.skill == "full" && !job.phase_prompts.is_empty())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn audit_prepared(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     resume: Option<Resume>,
@@ -126,14 +130,30 @@ pub(super) async fn audit_prepared(
 ) -> Result<Report, String> {
     let phased = job.skill == "full" && !job.phase_prompts.is_empty();
     if phased {
-        return run_phases(tools, job, work, resume.as_ref(), minute, on_event, stop).await;
+        return run_phases(tools, agent, job, work, resume.as_ref(), minute, on_event, stop).await;
     }
 
-    let offered = if job.skill == "full" { SUB_AGENT_TOOLS } else { ONE_AGENT_TOOLS };
-    let end = run_agent(tools, work, job, offered, &job.prompt, budget_for(job), None, AGENT_TIMEOUT, stop).await?.end?;
-    if let AgentEnd::TimedOut(minutes) = end {
-        return Err(timed_out_message("The audit", minutes));
-    }
+    let full = job.skill == "full";
+    let run = AgentRun {
+        access: Access::EditWork { sub_agents: full },
+        prompt: &job.prompt,
+        budget_usd: budget_for(job),
+        budget_is_a_limit: full,
+        limit: AGENT_TIMEOUT,
+        model: &job.model,
+        effort: &job.effort,
+        work,
+        name: "agent",
+        trace: Trace::Phase(None),
+        stop,
+    };
+    let (outcome, _) = edit_run(agent, work, run).await?;
+    let end = match outcome.end {
+        End::Failed { said, .. } => return Err(said),
+        End::Stopped => return Err(STOPPED.to_string()),
+        End::TimedOut { minutes } => return Err(timed_out_message("The audit", minutes)),
+        end => end,
+    };
     // -----
     // A scan whose budget ran out ends as a Partial Scan when the audit had already written its
     // report, with the files it left (the engine reads the report's `PARTIAL:` line). `claude` stops
@@ -141,7 +161,7 @@ pub(super) async fn audit_prepared(
     // the skill wrote one before that. Without one the error says the cap was reached, not that a
     // file is missing. This is the single-prompt path only: a Phased Scan never ends this way.
     // -----
-    let capped = end == AgentEnd::CapReached;
+    let capped = end == End::BudgetSpent;
     if job.skill == "full" {
         fix_findings(work);
     }

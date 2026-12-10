@@ -1,11 +1,10 @@
-use super::agent::run_agent;
+use super::agent::{Access, Agent, AgentOutcome, AgentRun, Trace};
 use super::check::check_phase;
 use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
-use super::files::{append_to_log, collect, Report};
+use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
 use super::hunt::hunt_phase;
 use super::job::Job;
-use super::limits::{ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::partial::partial_scan;
 use super::recon::recon_phase;
 use super::report::write_report;
@@ -15,6 +14,7 @@ use super::runner_phase::RunnerPhase;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use crate::hunt_packs::write_hunt_packs;
+use crate::live;
 use crate::repo_index::write_repo_index;
 use crate::routes::write_route_list;
 use crate::trace;
@@ -51,8 +51,10 @@ pub(super) const REVERIFY: &str = "check-again";
 // the validators get one repair run (`repair`). In the new flow the
 // Runner starts the Agent runs of each Phase itself.
 // -----
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn run_phases(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     resume: Option<&Resume>,
@@ -74,7 +76,7 @@ pub(super) async fn run_phases(
         }
         None => write_checkpoint(work, job, &[], 0.0),
     }
-    let ran = run_each_phase(tools, job, work, resume, &mut spent, minute, on_event, stop).await;
+    let ran = run_each_phase(tools, agent, job, work, resume, &mut spent, minute, on_event, stop).await;
     // The engine reads the last JSON object of the log as the Scan's usage: the sum, a failed Scan's too.
     if let Some(sum) = spent.sum_line() {
         append_to_log(work, &format!("{sum}\n"));
@@ -86,12 +88,47 @@ pub(super) async fn run_phases(
     }
 }
 
-pub(super) fn tools_of(phase: &str) -> &'static [&'static str] {
-    if phase == "hunt" || phase == VALIDATED_AFTER {
-        SUB_AGENT_TOOLS
-    } else {
-        ONE_AGENT_TOOLS
-    }
+pub(super) fn access_of(phase: &str) -> Access {
+    Access::EditWork { sub_agents: phase == "hunt" || phase == VALIDATED_AFTER }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn phase_run(
+    agent: &dyn Agent,
+    job: &Job,
+    work: &Path,
+    access: Access,
+    prompt: &str,
+    budget_usd: f64,
+    phase: &str,
+    limit: Duration,
+    stop: &Stop,
+) -> Result<(AgentOutcome, Vec<serde_json::Value>), String> {
+    let log = format!("agent-{phase}");
+    let run = AgentRun {
+        access,
+        prompt,
+        budget_usd,
+        budget_is_a_limit: job.skill == "full",
+        limit,
+        model: &job.model,
+        effort: &job.effort,
+        work,
+        name: &log,
+        trace: Trace::Phase(Some(phase)),
+        stop,
+    };
+    edit_run(agent, work, run).await
+}
+
+pub(super) async fn edit_run(agent: &dyn Agent, work: &Path, run: AgentRun<'_>) -> Result<(AgentOutcome, Vec<serde_json::Value>), String> {
+    let pushing = live::follow(&work.join("out").join(LIVE_FINDINGS_FILE));
+    let ran = agent.run(run).await;
+    let findings = match pushing {
+        Some(pushing) => pushing.finish().await,
+        None => Vec::new(),
+    };
+    Ok((ran?, findings))
 }
 
 pub(super) enum Halt {
@@ -126,6 +163,7 @@ impl Halt {
 #[allow(clippy::too_many_arguments)]
 async fn run_each_phase(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     resume: Option<&Resume>,
@@ -148,7 +186,7 @@ async fn run_each_phase(
             if std::mem::take(&mut restarting) {
                 restore_checkpoint(work)?;
             }
-            let step = RunnerPhase { tools, job, work, minute, minutes, cap, stop, on_event };
+            let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event };
             match phase {
                 "recon" => recon_phase(step, spent).await?,
                 "hunt" => hunt_phase(step, spent).await?,
@@ -176,17 +214,18 @@ async fn run_each_phase(
             }
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
-        let run = run_agent(tools, work, job, tools_of(phase), &prompt, left, Some(phase), minute * (minutes as u32), stop).await?;
+        let limit = minute * (minutes as u32);
+        let run = phase_run(agent, job, work, access_of(phase), &prompt, left, phase, limit, stop).await?;
         settle_told(work, run, spent, phase, phase, cap, on_event)?;
         match check_after(tools, job, work, phase, stop, false).await {
             Ok(()) => {}
-            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, phase, &error, on_event, stop).await?,
+            Err(CheckFailure::Content(error)) => repair(tools, agent, job, work, spent, minute, phase, &error, on_event, stop).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
         if phase == "hunt" {
-            hunt_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+            hunt_again(tools, agent, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
         } else if phase == VALIDATED_AFTER {
-            verify_again(tools, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+            verify_again(tools, agent, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
         } else {
             take_rejected(work);
         }
@@ -198,7 +237,7 @@ async fn run_each_phase(
 
 async fn report_in_code(job: &Job, work: &Path, phase: &str, pool_left_usd: f64, on_event: OnEvent<'_>) -> Result<(), String> {
     on_event(Event::PhaseStarted { phase: phase.to_string() });
-    let traced = trace::follow(&work.join("agent-report.log"), Some(phase));
+    let traced = trace::follow(Some(phase), None);
     let written = write_report(job, work);
     if let Some(traced) = traced {
         traced.finish().await;

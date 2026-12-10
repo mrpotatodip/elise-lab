@@ -1,19 +1,21 @@
-use super::agent::{agent_end, last_result, start_when_free, AgentEnd, AGENT_TIMEOUT, BUSY_TRIES};
+use super::agent::AGENT_TIMEOUT;
 use super::audit::{audit, check_scope};
 use super::checks::{clear_covered_in, node_arguments};
+use super::claude_code::{
+    agent_args, agent_end, agent_settings_json, cost_of, last_result, write_agent_settings, AgentEnd, ClaudeCode, AGENT_DENY_RULES,
+    ONE_AGENT_TOOLS, SUB_AGENT_TOOLS,
+};
 use super::control::{Event, OnEvent, Stop};
 use super::files::Report;
 use super::job::{failed_report, tidy, Job, PhasePrompt, Source};
-use super::limits::{
-    agent_args, agent_settings_json, strip_untrusted, write_agent_settings, AGENT_DENY_RULES, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS,
-};
 use super::phases::{MINUTE, PHASES, REPAIR_MINUTES};
 use super::reruns::repair_prompt;
 use super::resume::execute_resume;
 #[cfg(unix)]
 use super::saved::copy_without_following_links;
-use super::spend::{budget_for, budget_of, cap_reached_message, cost_of, BUDGET_CAP_USD};
-use super::tools::Tools;
+use super::spend::{budget_for, budget_of, cap_reached_message, BUDGET_CAP_USD};
+use super::tools::{start_when_free, Tools, BUSY_TRIES};
+use super::untrusted::strip_untrusted;
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use crate::repo_index::REPO_INDEX_FILE;
 use std::fs;
@@ -150,7 +152,7 @@ fn a_program_the_system_calls_busy_is_started_again_and_any_other_error_is_not()
 #[test]
 fn the_agent_is_started_with_that_budget() {
     let job = full_job(Some(12.0), 50.0);
-    let args = agent_args(&job, ONE_AGENT_TOOLS, &job.prompt, budget_for(&job));
+    let args = agent_args(&job.model, &job.effort, ONE_AGENT_TOOLS, &job.prompt, budget_for(&job));
     let at = args.iter().position(|a| a == "--max-budget-usd").expect("--max-budget-usd must be passed");
 
     assert_eq!(args[at + 1], "12");
@@ -183,7 +185,8 @@ fn the_cap_error_names_the_cap_and_says_nothing_was_written() {
 // not `--bare`, which would also drop their login.
 #[test]
 fn agent_loads_only_the_project_settings_source() {
-    let args = agent_args(&test_job(), ONE_AGENT_TOOLS, &test_job().prompt, 1.0);
+    let job = test_job();
+    let args = agent_args(&job.model, &job.effort, ONE_AGENT_TOOLS, &job.prompt, 1.0);
     let at = args.iter().position(|a| a == "--setting-sources").expect("--setting-sources must be passed");
     assert_eq!(args[at + 1], "project");
     assert_eq!(args.iter().filter(|a| *a == "--setting-sources").count(), 1);
@@ -194,7 +197,8 @@ fn agent_loads_only_the_project_settings_source() {
 
 #[test]
 fn a_run_is_offered_its_own_list_and_nothing_is_approved_in_advance() {
-    let args = agent_args(&test_job(), &["Read", "Grep"], &test_job().prompt, 1.0);
+    let job = test_job();
+    let args = agent_args(&job.model, &job.effort, &["Read", "Grep"], &job.prompt, 1.0);
     let at = args.iter().position(|a| a == "--tools").expect("--tools must be passed");
     assert_eq!(args[at + 1], "Read,Grep");
     assert!(!args.iter().any(|a| a == "--allowedTools" || a == "--allowed-tools"));
@@ -397,10 +401,11 @@ fn scan_told(stage: &Stage, job: &Job, minute: Duration, on_event: OnEvent<'_>) 
             fs::rename(&stage.work, &kept).unwrap();
         }
     }
+    let agent = ClaudeCode::new(&stage.tools);
     let ran = if job.resume {
-        runtime.block_on(execute_resume(&stage.tools, job, &stage.work, &stage.root, on_event, &Stop::never()))
+        runtime.block_on(execute_resume(&stage.tools, &agent, job, &stage.work, &stage.root, on_event, &Stop::never()))
     } else {
-        runtime.block_on(audit(&stage.tools, job, &stage.work, minute, on_event, &Stop::never()))
+        runtime.block_on(audit(&stage.tools, &agent, job, &stage.work, minute, on_event, &Stop::never()))
     };
     match ran {
         Ok(report) => report,

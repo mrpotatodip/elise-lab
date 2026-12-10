@@ -1,9 +1,11 @@
-use super::agent::{AgentEnd, AgentRun};
+use super::agent::{AgentOutcome, End, Usage};
 use super::agent_runs::record_agent_run;
-use super::control::{Event, OnEvent};
+use super::claude_code::summed_result;
+use super::control::{Event, OnEvent, STOPPED};
 use super::files::tail;
 use super::job::Job;
 use super::phases::{capitalized, run_label, Halt, Limit};
+use std::fs;
 use std::path::Path;
 
 // Ceiling on what one scan may spend, whatever the server asks for. It is the same ceiling
@@ -13,24 +15,25 @@ pub(super) const BUDGET_CAP_USD: f64 = 50.0;
 // What a run of the agent leaves in the pool and whether the Scan may go on: the cost its result
 // reports is spent even when the run failed, a run the limit stopped or that reported no usable
 // cost ends the Scan. `phase` is a Phase or `repair`.
-fn settle(run: AgentRun, spent: &mut Spent, phase: &str, cap: f64) -> Result<(), Halt> {
-    if let Some(result) = &run.result {
-        spent.add(result);
+fn settle(outcome: AgentOutcome, spent: &mut Spent, phase: &str, cap: f64) -> Result<(), Halt> {
+    if let Some(usage) = &outcome.usage {
+        spent.add(usage);
     }
     let limited = |limit: Limit, message: String| Halt::Limit { limit, phase: phase.to_string(), message };
-    match run.end? {
-        AgentEnd::CapReached => return Err(limited(Limit::Budget { cap }, phase_cap_message(phase, cap))),
-        AgentEnd::TimedOut(minutes) => {
-            return Err(limited(Limit::Time { minutes }, timed_out_message(&capitalized(&run_label(phase)), minutes)));
-        }
-        AgentEnd::Finished => {}
-    }
     let name = capitalized(&run_label(phase));
-    let Some(result) = &run.result else {
-        return Err(format!("{name} ended without reporting its result, so this runner cannot tell what is left of the Budget cap (${cap}). Agent output: {}", tail(run.stdout.trim(), 1500)).into());
+    match outcome.end {
+        End::Stopped => return Err(STOPPED.to_string().into()),
+        End::Failed { said, .. } => return Err(format!("{name} failed: {said}").into()),
+        End::BudgetSpent => return Err(limited(Limit::Budget { cap }, phase_cap_message(phase, cap))),
+        End::TimedOut { minutes } => return Err(limited(Limit::Time { minutes }, timed_out_message(&name, minutes))),
+        End::Done | End::NoAnswer => {}
+    }
+    let Some(usage) = &outcome.usage else {
+        let stdout = fs::read_to_string(&outcome.log).unwrap_or_default();
+        return Err(format!("{name} ended without reporting its result, so this runner cannot tell what is left of the Budget cap (${cap}). Agent output: {}", tail(stdout.trim(), 1500)).into());
     };
     // A cost that is missing or not a number of dollars would leave the pool as it was.
-    if cost_of(result).is_none() {
+    if usage.cost_usd.is_none() {
         return Err(format!("{name}'s result has no usable total_cost_usd, so this runner cannot tell what is left of the Budget cap (${cap}) and stopped the audit.").into());
     }
     Ok(())
@@ -43,18 +46,18 @@ pub(super) fn timed_out_message(who: &str, minutes: u64) -> String {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn settle_told(
     work: &Path,
-    run: AgentRun,
+    (outcome, findings): (AgentOutcome, Vec<serde_json::Value>),
     spent: &mut Spent,
     phase: &str,
     counts_in: &str,
     cap: f64,
     on_event: OnEvent<'_>,
 ) -> Result<(), Halt> {
-    if let Some(result) = &run.result {
-        record_agent_run(work, counts_in, result);
+    if let Some(usage) = &outcome.usage {
+        record_agent_run(work, counts_in, usage);
     }
-    let cost_usd = run.result.as_ref().and_then(cost_of);
-    for record in &run.findings {
+    let cost_usd = outcome.usage.as_ref().and_then(|usage| usage.cost_usd);
+    for record in &findings {
         if let Some(fingerprint) = record["fingerprint"].as_str() {
             on_event(Event::Finding {
                 fingerprint: fingerprint.to_string(),
@@ -63,7 +66,7 @@ pub(super) fn settle_told(
             });
         }
     }
-    let settled = settle(run, spent, phase, cap);
+    let settled = settle(outcome, spent, phase, cap);
     on_event(Event::PhaseEnded { phase: phase.to_string(), cost_usd, pool_left_usd: money(cap - spent.used()) });
     settled
 }
@@ -77,11 +80,6 @@ pub(super) fn money(usd: f64) -> f64 {
 // engine ends the Scan as failed with this sentence; nothing of the Scan is stored.
 pub(super) fn phase_cap_message(phase: &str, cap: f64) -> String {
     format!("The Budget cap was reached (${cap}) during {}, so the audit stopped there and nothing is sent. The work folder holds what the earlier phases wrote. Start the scan again with a profile that has a larger cap, or on a smaller repository.", run_label(phase))
-}
-
-// What a result says its run cost, when that is a number the pool can use: finite and not below zero.
-pub(super) fn cost_of(result: &serde_json::Value) -> Option<f64> {
-    result["total_cost_usd"].as_f64().filter(|cost| cost.is_finite() && *cost >= 0.0)
 }
 
 // What the Phases that ran have reported in their own results, added up.
@@ -110,32 +108,30 @@ impl Spent {
         self.held += usd;
     }
 
-    pub(super) fn add(&mut self, result: &serde_json::Value) {
-        let count = |value: &serde_json::Value| value.as_u64().unwrap_or(0);
-        self.cost += cost_of(result).unwrap_or(0.0);
-        self.turns += count(&result["num_turns"]);
-        self.duration_ms += count(&result["duration_ms"]);
-        self.input += count(&result["usage"]["input_tokens"]);
-        self.output += count(&result["usage"]["output_tokens"]);
-        self.cache_read += count(&result["usage"]["cache_read_input_tokens"]);
-        self.cache_write += count(&result["usage"]["cache_creation_input_tokens"]);
-        self.last = Some(result.clone());
+    pub(super) fn add(&mut self, usage: &Usage) {
+        self.cost += usage.cost_usd.unwrap_or(0.0);
+        self.turns += usage.turns.unwrap_or(0);
+        self.duration_ms += usage.duration_ms.unwrap_or(0);
+        self.input += usage.input_tokens;
+        self.output += usage.output_tokens;
+        self.cache_read += usage.cache_read_tokens;
+        self.cache_write += usage.cache_write_tokens;
+        self.last = Some(usage.record.clone());
     }
 
     // The last Phase's own result with the sums in place of its numbers. None when no Phase reported.
     pub(super) fn sum_line(&self) -> Option<String> {
-        let mut sum = self.last.clone()?;
-        sum["total_cost_usd"] = money(self.cost).into();
-        sum["num_turns"] = self.turns.into();
-        sum["duration_ms"] = self.duration_ms.into();
-        if !sum["usage"].is_object() {
-            sum["usage"] = serde_json::json!({});
-        }
-        sum["usage"]["input_tokens"] = self.input.into();
-        sum["usage"]["output_tokens"] = self.output.into();
-        sum["usage"]["cache_read_input_tokens"] = self.cache_read.into();
-        sum["usage"]["cache_creation_input_tokens"] = self.cache_write.into();
-        Some(sum.to_string())
+        let total = Usage {
+            cost_usd: Some(self.cost),
+            input_tokens: self.input,
+            output_tokens: self.output,
+            cache_read_tokens: self.cache_read,
+            cache_write_tokens: self.cache_write,
+            turns: Some(self.turns),
+            duration_ms: Some(self.duration_ms),
+            record: serde_json::Value::Null,
+        };
+        Some(summed_result(self.last.as_ref()?, &total))
     }
 }
 

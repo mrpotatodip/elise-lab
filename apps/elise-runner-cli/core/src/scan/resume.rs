@@ -1,14 +1,15 @@
-use super::agent::last_result;
+use super::agent::Agent;
 use super::agent_runs::AGENT_RUNS_FILE;
 use super::audit::{audit_prepared, prepare};
 use super::checks::{run_skill_script, validate_full, CheckFailure};
+use super::claude_code::logged_cost;
 use super::control::{OnEvent, Stop};
 use super::files::{copy_out, read_trimmed, Report};
 use super::job::{runs_new_flow, Job, Source};
 use super::phases::{phase_minute, Halt, PHASES, VALIDATED_AFTER};
 use super::runs::HELD_EXTENSION;
 use super::saved::{folder_name, is_real_folder, move_folder, only_for_the_person, safe_id, FolderLock, Moved, Places};
-use super::spend::{cost_of, money};
+use super::spend::money;
 use super::tools::Tools;
 use serde::Deserialize;
 use serde::Serialize;
@@ -191,7 +192,7 @@ fn logged_spend(work: &Path) -> f64 {
     let Ok(entries) = fs::read_dir(work) else {
         return 0.0;
     };
-    let reported = |log: &Path| cost_of(&last_result(&fs::read_to_string(log).ok()?)?);
+    let reported = |log: &Path| logged_cost(&fs::read_to_string(log).ok()?);
     let cost: f64 = entries
         .flatten()
         .filter(|entry| entry.file_name().to_string_lossy().contains("agent-"))
@@ -222,8 +223,10 @@ fn set_earlier_logs_aside(work: &Path, earlier: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn execute_resume(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     old: &Path,
@@ -231,10 +234,10 @@ pub(super) async fn execute_resume(
     stop: &Stop,
 ) -> Result<Report, String> {
     let (resume, kept, lock) = resume_plan(job, work, old)?;
-    prepare(tools, job, &kept)?;
+    prepare(agent, job, &kept)?;
     take_over(job, &kept, work, &resume.earlier)?;
     drop(lock);
-    audit_prepared(tools, job, work, Some(resume), phase_minute(), on_event, stop).await
+    audit_prepared(tools, agent, job, work, Some(resume), phase_minute(), on_event, stop).await
 }
 
 fn take_over(job: &Job, kept: &Path, work: &Path, earlier: &str) -> Result<(), String> {

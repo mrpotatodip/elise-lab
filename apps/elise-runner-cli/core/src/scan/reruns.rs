@@ -1,9 +1,8 @@
-use super::agent::run_agent;
+use super::agent::{Access, Agent};
 use super::checks::{check_after, ledger_values, run_skill_script, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
 use super::job::Job;
-use super::limits::ONE_AGENT_TOOLS;
-use super::phases::{tools_of, Halt, REHUNT, REPAIR, REPAIR_MINUTES, REVERIFY, VALIDATED_AFTER};
+use super::phases::{access_of, phase_run, Halt, REHUNT, REPAIR, REPAIR_MINUTES, REVERIFY, VALIDATED_AFTER};
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use std::fs;
@@ -26,6 +25,7 @@ const DEFERRED_REASON: &str =
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn repair(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     spent: &mut Spent,
@@ -47,7 +47,8 @@ pub(super) async fn repair(
     spent.repaired = true;
     on_event(Event::RepairStarted);
     let limit = minute * (REPAIR_MINUTES as u32);
-    let run = run_agent(tools, work, job, ONE_AGENT_TOOLS, &repair_prompt(error), left, Some(REPAIR), limit, stop)
+    let repair_access = Access::EditWork { sub_agents: false };
+    let run = phase_run(agent, job, work, repair_access, &repair_prompt(error), left, REPAIR, limit, stop)
         .await
         .map_err(|why| format!("{failed} The repair run did not start: {why}"))?;
     settle_told(work, run, spent, REPAIR, phase, cap, on_event)
@@ -73,6 +74,7 @@ pub(super) fn repair_prompt(error: &str) -> String {
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn verify_again(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     spent: &mut Spent,
@@ -97,12 +99,14 @@ pub(super) async fn verify_again(
     if left > 0.0 {
         let again = format!("{prompt} {}", crate::ledger::verify_note(&ids));
         on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
-        let offered = tools_of(VALIDATED_AFTER);
-        let run = run_agent(tools, work, job, offered, &again, left, Some(REVERIFY), minute * (minutes as u32), stop).await?;
+        let access = access_of(VALIDATED_AFTER);
+        let run = phase_run(agent, job, work, access, &again, left, REVERIFY, minute * (minutes as u32), stop).await?;
         settle_told(work, run, spent, REVERIFY, VALIDATED_AFTER, cap, on_event)?;
         match check_after(tools, job, work, VALIDATED_AFTER, stop, false).await {
             Ok(()) => {}
-            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, VALIDATED_AFTER, &error, on_event, stop).await?,
+            Err(CheckFailure::Content(error)) => {
+                repair(tools, agent, job, work, spent, minute, VALIDATED_AFTER, &error, on_event, stop).await?
+            }
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
         take_rejected(work);
@@ -141,6 +145,7 @@ fn defer_units(work: &Path, ids: &[String]) {
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn hunt_again(
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     work: &Path,
     spent: &mut Spent,
@@ -159,11 +164,11 @@ pub(super) async fn hunt_again(
     if left > 0.0 {
         let again = format!("{prompt} {}", rehunt_note(&ids));
         on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
-        let run = run_agent(tools, work, job, tools_of("hunt"), &again, left, Some(REHUNT), minute * (minutes as u32), stop).await?;
+        let run = phase_run(agent, job, work, access_of("hunt"), &again, left, REHUNT, minute * (minutes as u32), stop).await?;
         settle_told(work, run, spent, REHUNT, "hunt", cap, on_event)?;
         match check_after(tools, job, work, "hunt", stop, false).await {
             Ok(()) => {}
-            Err(CheckFailure::Content(error)) => repair(tools, job, work, spent, minute, "hunt", &error, on_event, stop).await?,
+            Err(CheckFailure::Content(error)) => repair(tools, agent, job, work, spent, minute, "hunt", &error, on_event, stop).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
         take_rejected(work);
