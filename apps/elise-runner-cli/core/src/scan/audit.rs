@@ -1,18 +1,17 @@
-use super::agent::{run_agent, AgentEnd, AGENT_TIMEOUT};
+use super::agent::{Access, Agent, End, NotReady, Readiness, Trace, AGENT_TIMEOUT};
 use super::checks::{validate_full, CheckFailure};
-use super::claude_check::check_claude;
 use super::clone::{clone_repo, safe_ref};
 use super::control::{OnEvent, Stop, STOPPED};
 use super::details::write_scan_details;
 use super::files::{collect, Report};
 use super::fixes::fix_findings;
 use super::job::{safe_handover_name, Job, Source};
-use super::limits::{install_skill, strip_untrusted, write_agent_settings, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
-use super::phases::{phase_minute, run_phases};
+use super::phases::{edit_run, phase_minute, run_phases, ScanPlace};
 use super::resume::{execute_resume, Resume};
 use super::saved::{only_for_the_person, Places};
 use super::spend::{budget_for, cap_reached_message, timed_out_message};
 use super::tools::Tools;
+use super::untrusted::strip_untrusted;
 use crate::git_access;
 use crate::git_token;
 use crate::providers::clone_address;
@@ -27,9 +26,11 @@ use std::time::Duration;
 // dashboard as the scan's error, so it says what to do. An archive job runs no git at all; its
 // unpacked `repo` gets the same clean-up as a clone (`strip_untrusted`, in `audit`).
 // -----
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn execute(
     token: &str,
     tools: &Tools,
+    agent: &dyn Agent,
     job: &Job,
     settings: &Settings,
     places: &Places,
@@ -39,11 +40,12 @@ pub(super) async fn execute(
     if !job.scan_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The scan id is not one this runner will use.".into());
     }
-    check_claude(tools, job.new_flow, stop).await?;
+    agent.ready(Readiness { answers_in_a_schema: job.new_flow, check_sign_in: false }, stop).await.map_err(NotReady::message)?;
     let work = &places.new_folder(&job.scan_id);
+    let place = ScanPlace { tools, agent, job, work, stop };
     if job.resume {
         skill_dir_of(job)?;
-        return execute_resume(tools, job, work, &places.old, on_event, stop).await;
+        return execute_resume(place, &places.old, on_event).await;
     }
     let clone = match job.source {
         Source::Git => {
@@ -81,7 +83,7 @@ pub(super) async fn execute(
             _ = stop.stopped() => return Err(STOPPED.to_string()),
         },
     }
-    audit(tools, job, work, phase_minute(), on_event, stop).await
+    audit(place, phase_minute(), on_event).await
 }
 
 fn skill_dir_of(job: &Job) -> Result<&'static str, String> {
@@ -96,44 +98,38 @@ fn skill_dir_of(job: &Job) -> Result<&'static str, String> {
 // Everything after the clone: the agent's settings and skill, the run or the four Phases, the
 // validators and the files to send. The work folder holds `repo`, `out` and what the clone left.
 // -----
-pub(super) async fn audit(
-    tools: &Tools,
-    job: &Job,
-    work: &Path,
-    minute: Duration,
-    on_event: OnEvent<'_>,
-    stop: &Stop,
-) -> Result<Report, String> {
-    prepare(tools, job, work)?;
-    audit_prepared(tools, job, work, None, minute, on_event, stop).await
+pub(super) async fn audit(place: ScanPlace<'_>, minute: Duration, on_event: OnEvent<'_>) -> Result<Report, String> {
+    prepare(place.agent, place.job, place.work)?;
+    audit_prepared(place, None, minute, on_event).await
 }
 
-pub(super) fn prepare(tools: &Tools, job: &Job, work: &Path) -> Result<(), String> {
-    strip_untrusted(&work.join("repo")).map_err(|e| format!("Could not clean the cloned repository: {e}"))?;
+pub(super) fn prepare(agent: &dyn Agent, job: &Job, work: &Path) -> Result<(), String> {
+    strip_untrusted(&work.join("repo"), agent.instruction_files()).map_err(|e| format!("Could not clean the cloned repository: {e}"))?;
     check_scope(&work.join("repo"), &job.scope_paths)?;
-    install_skill(tools, skill_dir_of(job)?, work)?;
-    write_agent_settings(work, job.new_flow && job.skill == "full" && !job.phase_prompts.is_empty())
+    agent.prepare(work, skill_dir_of(job)?, job.new_flow && job.skill == "full" && !job.phase_prompts.is_empty())
 }
 
 pub(super) async fn audit_prepared(
-    tools: &Tools,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     resume: Option<Resume>,
     minute: Duration,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<Report, String> {
+    let ScanPlace { tools, job, work, stop, .. } = place;
     let phased = job.skill == "full" && !job.phase_prompts.is_empty();
     if phased {
-        return run_phases(tools, job, work, resume.as_ref(), minute, on_event, stop).await;
+        return run_phases(place, resume.as_ref(), minute, on_event).await;
     }
 
-    let offered = if job.skill == "full" { SUB_AGENT_TOOLS } else { ONE_AGENT_TOOLS };
-    let end = run_agent(tools, work, job, offered, &job.prompt, budget_for(job), None, AGENT_TIMEOUT, stop).await?.end?;
-    if let AgentEnd::TimedOut(minutes) = end {
-        return Err(timed_out_message("The audit", minutes));
-    }
+    let access = Access::EditWork { sub_agents: job.skill == "full" };
+    let run = place.agent_run(access, &job.prompt, budget_for(job), AGENT_TIMEOUT, "agent", Trace::Phase(None));
+    let (outcome, _) = edit_run(place, run).await?;
+    let end = match outcome.end {
+        End::Failed { said, .. } => return Err(said),
+        End::Stopped => return Err(STOPPED.to_string()),
+        End::TimedOut { minutes } => return Err(timed_out_message("The audit", minutes)),
+        end => end,
+    };
     // -----
     // A scan whose budget ran out ends as a Partial Scan when the audit had already written its
     // report, with the files it left (the engine reads the report's `PARTIAL:` line). `claude` stops
@@ -141,7 +137,7 @@ pub(super) async fn audit_prepared(
     // the skill wrote one before that. Without one the error says the cap was reached, not that a
     // file is missing. This is the single-prompt path only: a Phased Scan never ends this way.
     // -----
-    let capped = end == AgentEnd::CapReached;
+    let capped = end == End::BudgetSpent;
     if job.skill == "full" {
         fix_findings(work);
     }

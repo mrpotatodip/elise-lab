@@ -1,5 +1,5 @@
+use super::agent::{write_record, AgentOutcome};
 use super::phases::PHASES;
-use super::spend::cost_of;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -32,19 +32,22 @@ struct Line {
     run: AgentSpend,
 }
 
-pub(super) fn record_agent_run(work: &Path, phase: &str, result: &serde_json::Value) {
-    let Some(cost_usd) = cost_of(result) else {
+pub(super) fn record_agent_run(work: &Path, phase: &str, outcome: &AgentOutcome) {
+    write_record(outcome, phase);
+    let Some(usage) = &outcome.usage else {
         return;
     };
-    let tokens = |name: &str| result["usage"][name].as_u64().unwrap_or(0);
+    let Some(cost_usd) = usage.cost_usd else {
+        return;
+    };
     let run = AgentSpend {
-        input_tokens: tokens("input_tokens"),
-        output_tokens: tokens("output_tokens"),
-        cache_read_tokens: tokens("cache_read_input_tokens"),
-        cache_write_tokens: tokens("cache_creation_input_tokens"),
+        input_tokens: usage.input_tokens,
+        output_tokens: usage.output_tokens,
+        cache_read_tokens: usage.cache_read_tokens,
+        cache_write_tokens: usage.cache_write_tokens,
         cost_usd,
-        turns: result["num_turns"].as_u64(),
-        duration_ms: result["duration_ms"].as_u64(),
+        turns: usage.turns,
+        duration_ms: usage.duration_ms,
     };
     let Ok(mut line) = serde_json::to_string(&Line { phase: phase.to_string(), run }) else {
         return;

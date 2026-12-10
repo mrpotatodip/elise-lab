@@ -1,17 +1,18 @@
-use super::agent::last_result;
+use super::agent::{read_record, Agent, RECORD_END};
 use super::agent_runs::AGENT_RUNS_FILE;
 use super::audit::{audit_prepared, prepare};
 use super::checks::{run_skill_script, validate_full, CheckFailure};
 use super::control::{OnEvent, Stop};
 use super::files::{copy_out, read_trimmed, Report};
 use super::job::{runs_new_flow, Job, Source};
-use super::phases::{phase_minute, Halt, PHASES, VALIDATED_AFTER};
+use super::phases::{phase_minute, Halt, ScanPlace, PHASES, VALIDATED_AFTER};
 use super::runs::HELD_EXTENSION;
 use super::saved::{folder_name, is_real_folder, move_folder, only_for_the_person, safe_id, FolderLock, Moved, Places};
-use super::spend::{cost_of, money};
+use super::spend::money;
 use super::tools::Tools;
 use serde::Deserialize;
 use serde::Serialize;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -47,6 +48,10 @@ pub(super) struct Resume {
     pub(super) earlier: String,
     pub(super) done: Vec<String>,
     pub(super) before_usd: f64,
+}
+
+struct KeptFolder {
+    done: Vec<String>,
     new_flow: bool,
 }
 
@@ -121,7 +126,7 @@ fn kept_folder_of<'a>(job: &'a Job, work: &Path, old: &Path) -> Option<(&'a str,
     places.find(|(_, folder)| is_real_folder(folder))
 }
 
-fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, FolderLock), String> {
+fn resume_plan(agent: &dyn Agent, job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, FolderLock), String> {
     if job.resumes_scan_id.as_deref().filter(|id| safe_id(id)).is_none() {
         return Err(refused("the job does not name the earlier Scan."));
     }
@@ -135,10 +140,11 @@ fn resume_plan(job: &Job, work: &Path, old: &Path) -> Result<(Resume, PathBuf, F
         return Err(refused(NO_CHECKPOINT));
     };
     let lock = FolderLock::hold(&kept).ok_or_else(|| refused("its work folder is in use by another process."))?;
-    let resume = check_folder(earlier, &kept)?;
-    if resume.new_flow != job.new_flow {
+    let folder = check_folder(earlier, &kept)?;
+    if folder.new_flow != job.new_flow {
         return Err(refused(ANOTHER_FLOW));
     }
+    let resume = Resume { earlier: earlier.to_string(), done: folder.done, before_usd: logged_spend(agent, &kept) };
     Ok((resume, kept, lock))
 }
 
@@ -153,14 +159,14 @@ pub fn check_kept(scan_id: &str) -> Result<Vec<String>, String> {
 }
 
 pub(super) fn resumable_phases(scan_id: &str, folder: &Path) -> Result<Vec<String>, String> {
-    let resume = check_folder(scan_id, folder)?;
-    if resume.new_flow != runs_new_flow() {
+    let kept = check_folder(scan_id, folder)?;
+    if kept.new_flow != runs_new_flow() {
         return Err(refused(ANOTHER_FLOW));
     }
-    Ok(resume.done)
+    Ok(kept.done)
 }
 
-pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String> {
+fn check_folder(earlier: &str, work: &Path) -> Result<KeptFolder, String> {
     let Some(checkpoint) = read_checkpoint(work) else {
         return Err(refused(NO_CHECKPOINT));
     };
@@ -184,36 +190,44 @@ pub(super) fn check_folder(earlier: &str, work: &Path) -> Result<Resume, String>
         return Err(refused("the files of the work folder's last checkpoint are gone."));
     }
     let done = checkpoint.phases_done.into_iter().filter(|phase| phase != "report").collect();
-    Ok(Resume { earlier: earlier.to_string(), done, before_usd: logged_spend(work), new_flow: checkpoint.new_flow })
+    Ok(KeptFolder { done, new_flow: checkpoint.new_flow })
 }
 
-fn logged_spend(work: &Path) -> f64 {
+pub(super) fn logged_spend(agent: &dyn Agent, work: &Path) -> f64 {
     let Ok(entries) = fs::read_dir(work) else {
         return 0.0;
     };
-    let reported = |log: &Path| cost_of(&last_result(&fs::read_to_string(log).ok()?)?);
-    let cost: f64 = entries
+    let held_end = format!(".{HELD_EXTENSION}");
+    let runs: BTreeSet<String> = entries
         .flatten()
-        .filter(|entry| entry.file_name().to_string_lossy().contains("agent-"))
         .filter_map(|entry| {
-            let path = entry.path();
-            match path.extension()?.to_str()? {
-                "log" => reported(&path),
-                HELD_EXTENSION if reported(&path.with_extension("log")).is_none() => {
-                    fs::read_to_string(&path).ok()?.parse().ok().filter(|usd: &f64| usd.is_finite() && *usd > 0.0)
-                }
-                _ => None,
-            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            let run = [".log", held_end.as_str(), RECORD_END].iter().find_map(|end| name.strip_suffix(end))?;
+            run.contains("agent-").then(|| run.to_string())
         })
-        .sum();
-    money(cost)
+        .collect();
+    money(runs.iter().filter_map(|run| run_spend(agent, work, run)).sum())
+}
+
+fn run_spend(agent: &dyn Agent, work: &Path, run: &str) -> Option<f64> {
+    let reported = match read_record(&work.join(format!("{run}{RECORD_END}"))) {
+        Some(record) => record.usage.and_then(|usage| usage.cost_usd),
+        None => fs::read_to_string(work.join(format!("{run}.log"))).ok().and_then(|log| agent.cost_in_older_log(&log)),
+    };
+    reported.or_else(|| {
+        fs::read_to_string(work.join(format!("{run}.{HELD_EXTENSION}")))
+            .ok()?
+            .parse()
+            .ok()
+            .filter(|usd: &f64| usd.is_finite() && *usd > 0.0)
+    })
 }
 
 fn set_earlier_logs_aside(work: &Path, earlier: &str) -> Result<(), String> {
     let entries = fs::read_dir(work).map_err(|e| format!("Could not read the work folder: {e}"))?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        let is_log = name.starts_with("agent") && [".log", ".err", ".held"].iter().any(|end| name.ends_with(end));
+        let is_log = name.starts_with("agent") && [".log", ".err", ".held", RECORD_END].iter().any(|end| name.ends_with(end));
         if is_log || name == AGENT_RUNS_FILE {
             fs::rename(entry.path(), work.join(format!("{EARLIER}{earlier}-{name}")))
                 .map_err(|e| format!("Could not set the earlier Scan's log {name} aside: {e}"))?;
@@ -222,19 +236,13 @@ fn set_earlier_logs_aside(work: &Path, earlier: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) async fn execute_resume(
-    tools: &Tools,
-    job: &Job,
-    work: &Path,
-    old: &Path,
-    on_event: OnEvent<'_>,
-    stop: &Stop,
-) -> Result<Report, String> {
-    let (resume, kept, lock) = resume_plan(job, work, old)?;
-    prepare(tools, job, &kept)?;
+pub(super) async fn execute_resume(place: ScanPlace<'_>, old: &Path, on_event: OnEvent<'_>) -> Result<Report, String> {
+    let ScanPlace { agent, job, work, .. } = place;
+    let (resume, kept, lock) = resume_plan(agent, job, work, old)?;
+    prepare(agent, job, &kept)?;
     take_over(job, &kept, work, &resume.earlier)?;
     drop(lock);
-    audit_prepared(tools, job, work, Some(resume), phase_minute(), on_event, stop).await
+    audit_prepared(place, Some(resume), phase_minute(), on_event).await
 }
 
 fn take_over(job: &Job, kept: &Path, work: &Path, earlier: &str) -> Result<(), String> {
@@ -316,5 +324,41 @@ pub(super) fn restore_checkpoint(work: &Path) -> Result<(), String> {
         copy_out(&copy, &out).map_err(|e| format!("Could not put the files of the last checkpoint back: {e}"))
     } else {
         fs::create_dir_all(&out).map_err(|e| format!("Could not clear the Phase's files: {e}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::agent::{write_record, AgentOutcome, AgentRun, End, Usage};
+    use super::super::fake_agent::FakeAgent;
+    use super::logged_spend;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    fn folder(name: &str) -> PathBuf {
+        let work = std::env::temp_dir().join(format!("eliselab-resume-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&work);
+        fs::create_dir_all(&work).unwrap();
+        work
+    }
+
+    fn ran(work: &Path, name: &str, phase: &str, end: End, cost_usd: Option<f64>) {
+        let log = work.join(format!("{name}.log"));
+        fs::write(&log, "plain words from an Agent that writes no stream-json\n").unwrap();
+        let usage = Usage { cost_usd, input_tokens: 10, output_tokens: 5, ..Usage::default() };
+        write_record(&AgentOutcome { end, answer: None, usage: Some(usage), may_have_spent: true, log }, phase);
+    }
+
+    #[test]
+    fn resume_counts_the_spend_in_each_runs_outcome_record() {
+        let work = folder("records");
+        ran(&work, "agent-recon", "recon", End::Done, Some(1.25));
+        ran(&work, "agent-hunt", "hunt", End::BudgetSpent, Some(3.5));
+        ran(&work, "agent-check-fp-1-1", "check", End::TimedOut { minutes: 20 }, None);
+        fs::write(work.join("agent-check-fp-1-1.held"), "0.75").unwrap();
+        let agent = FakeAgent::new(|_: &AgentRun<'_>| -> AgentOutcome { unreachable!() });
+
+        assert_eq!(logged_spend(&agent, &work), 5.5);
+        let _ = fs::remove_dir_all(&work);
     }
 }

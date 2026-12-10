@@ -451,12 +451,9 @@ async fn claude_ready() -> Result<String, String> {
     let Some(claude) = crate::tools::find_claude() else {
         return Err("`claude` (Claude Code) was not found on this computer. Install Claude Code, then run `claude auth login` as the user the Runner runs as.".to_string());
     };
-    if !tool_output(&claude, &["auth", "status"]).await.is_some_and(|output| output.status.success()) {
-        return Err("`claude` is not signed in. Run `claude auth login` as the user the Runner runs as.".to_string());
-    }
     let shown = format!("signed in ({})", claude.display());
     let tools = scan::Tools { claude: Some(claude), node: None, skills: Default::default() };
-    scan::check_claude(&tools, true, &Stop::never()).await.map(|()| shown)
+    scan::claude_code_ready(&tools, &Stop::never()).await.map(|()| shown)
 }
 
 async fn runner_paired(store: &Store) -> Result<String, String> {

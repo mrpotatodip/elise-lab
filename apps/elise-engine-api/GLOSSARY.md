@@ -43,8 +43,8 @@ _Avoid_: Database, S3
 ## The agent
 
 **Agent**:
-The Claude Code program that runs inside the container and reads the repo.
-_Avoid_: Bot, AI
+The coding agent program that reads the repo during a Scan: inside the container in our cloud, and on the person's computer for an Agent run of a Runner. Today it is Claude Code; the aim is that a Runner starts whichever coding agent program the person already uses, on that person's own login. The Agent is the program, not the company whose model it calls.
+_Avoid_: Bot, AI, engine (that is the Worker), provider (that is where the code comes from)
 
 **Coding agent**:
 An AI program a person works in on their own code, which drives the Elise CLI for them: it starts a Scan, reports the Findings, and may fix the code. It does not decide about risk; the person does.

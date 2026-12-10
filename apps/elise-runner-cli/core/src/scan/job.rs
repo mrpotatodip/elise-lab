@@ -1,5 +1,6 @@
 use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
+use super::claude_code::ClaudeCode;
 use super::control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
 use super::saved::{remove_expired_now_and_then, FolderLock, Places};
@@ -280,7 +281,7 @@ async fn run_traced_job(
     let ended = {
         let running = async {
             match private.and_then(|()| tools()) {
-                Ok(tools) => execute(token, &tools, &job, settings, &places, on_event, &job_stop).await,
+                Ok(tools) => execute(token, &tools, &ClaudeCode::new(&tools), &job, settings, &places, on_event, &job_stop).await,
                 Err(error) => Err(error),
             }
         };

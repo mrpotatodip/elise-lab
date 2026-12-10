@@ -1,4 +1,3 @@
-use super::agent::start_when_free;
 use super::control::{Stop, STOPPED};
 use super::details::write_scan_details;
 use super::files::tail;
@@ -6,6 +5,7 @@ use super::fixes::fix_findings;
 use super::job::Job;
 use super::phases::{leave_hunt_packs, VALIDATED_AFTER};
 use super::route_map::{add_routes_to_list, RECON_LIST_FILE};
+use super::tools::start_when_free;
 use super::tools::{validator_path, Tools};
 use std::fs;
 use std::path::Path;

@@ -28,35 +28,7 @@ pub enum Label {
     PhaseEnded,
 }
 
-pub fn classify(line: &str) -> Vec<Label> {
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(line) else {
-        return Vec::new();
-    };
-    if value["type"] != "assistant" {
-        return Vec::new();
-    }
-    let Some(blocks) = value["message"]["content"].as_array() else {
-        return Vec::new();
-    };
-    blocks
-        .iter()
-        .filter_map(|block| match block["type"].as_str()? {
-            "thinking" | "text" => Some(Label::Reasoning),
-            "tool_use" => Some(tool_label(block["name"].as_str().unwrap_or_default())),
-            _ => None,
-        })
-        .collect()
-}
-
-fn tool_label(name: &str) -> Label {
-    match name.to_ascii_lowercase().as_str() {
-        "read" | "glob" => Label::ReadingFiles,
-        "grep" => Label::Searching,
-        "bash" => Label::RunningCommand,
-        "write" | "edit" | "multiedit" | "notebookedit" => Label::Writing,
-        _ => Label::CallingTool,
-    }
-}
+pub type Classify = fn(&str) -> Vec<Label>;
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -156,7 +128,7 @@ pub struct Follow {
     task: JoinHandle<()>,
 }
 
-pub fn follow(log: &Path, phase: Option<&str>) -> Option<Follow> {
+pub fn follow(phase: Option<&str>, log: Option<(&Path, Classify)>) -> Option<Follow> {
     let sink = SINK.try_with(Clone::clone).ok()?;
     let phase = phase.filter(|name| ["recon", "hunt", "check", "report"].contains(name));
     sink.with_state(|state| {
@@ -166,14 +138,15 @@ pub fn follow(log: &Path, phase: Option<&str>) -> Option<Follow> {
         }
     });
     let stop = Arc::new(Notify::new());
-    let task = tokio::spawn(read_loop(sink, log.to_path_buf(), phase.is_some(), stop.clone()));
+    let log = log.map(|(path, classify)| (path.to_path_buf(), classify));
+    let task = tokio::spawn(read_loop(sink, log, phase.is_some(), stop.clone()));
     Some(Follow { stop, task })
 }
 
-pub fn follow_within(log: &Path) -> Option<Follow> {
+pub fn follow_within(log: &Path, classify: Classify) -> Option<Follow> {
     let sink = SINK.try_with(Clone::clone).ok()?;
     let stop = Arc::new(Notify::new());
-    let task = tokio::spawn(read_loop(sink, log.to_path_buf(), false, stop.clone()));
+    let task = tokio::spawn(read_loop(sink, Some((log.to_path_buf(), classify)), false, stop.clone()));
     Some(Follow { stop, task })
 }
 
@@ -187,7 +160,7 @@ impl Follow {
     }
 }
 
-async fn read_loop(sink: TraceSink, log: PathBuf, phased: bool, stop: Arc<Notify>) {
+async fn read_loop(sink: TraceSink, log: Option<(PathBuf, Classify)>, phased: bool, stop: Arc<Notify>) {
     let mut offset = 0u64;
     let mut pending: Vec<u8> = Vec::new();
     loop {
@@ -217,7 +190,10 @@ async fn read_loop(sink: TraceSink, log: PathBuf, phased: bool, stop: Arc<Notify
     }
 }
 
-fn read_new(log: &Path, offset: &mut u64, pending: &mut Vec<u8>, last: bool, sink: &TraceSink) {
+fn read_new(log: &Option<(PathBuf, Classify)>, offset: &mut u64, pending: &mut Vec<u8>, last: bool, sink: &TraceSink) {
+    let Some((log, classify)) = log else {
+        return;
+    };
     let Ok(mut file) = std::fs::File::open(log) else {
         return;
     };
@@ -262,25 +238,6 @@ pub fn iso_of(since: Duration) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/trace-classifier");
-
-    #[test]
-    fn the_classifier_agrees_with_the_shared_fixture() {
-        let stream = std::fs::read_to_string(format!("{FIXTURES}/agent-stream.ndjson")).unwrap();
-        let expected: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(format!("{FIXTURES}/agent-stream.expected.json")).unwrap()).unwrap();
-        let expected: Vec<Vec<String>> = serde_json::from_value(expected["lines"].clone()).unwrap();
-
-        let given: Vec<Vec<String>> = stream
-            .lines()
-            .map(|line| {
-                classify(line).into_iter().map(|label| serde_json::to_value(label).unwrap().as_str().unwrap().to_string()).collect()
-            })
-            .collect();
-
-        assert_eq!(given, expected);
-    }
 
     #[test]
     fn identical_labels_in_a_row_merge_into_one_entry_that_grows() {
