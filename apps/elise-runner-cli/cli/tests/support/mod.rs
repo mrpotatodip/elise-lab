@@ -1399,7 +1399,24 @@ pub fn verdict_json(commit: &str, verdict: &str) -> serde_json::Value {
     })
 }
 
+fn sweep_test_homes_older_than_an_hour() {
+    static SWEPT: std::sync::Once = std::sync::Once::new();
+    SWEPT.call_once(|| {
+        let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+        for entry in entries.flatten() {
+            if !entry.file_name().to_string_lossy().starts_with("elise-test-") {
+                continue;
+            }
+            let age = entry.metadata().and_then(|meta| meta.modified()).ok().and_then(|time| time.elapsed().ok());
+            if age.is_some_and(|age| age > std::time::Duration::from_secs(3600)) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    });
+}
+
 pub fn temp_home() -> PathBuf {
+    sweep_test_homes_older_than_an_hour();
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!("elise-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1440,7 +1457,15 @@ impl Runner {
     pub fn new_flow(&mut self) {
         self.env.retain(|(name, _)| *name != "ELISE_OLD_FLOW");
     }
+}
 
+impl Drop for Runner {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.home);
+    }
+}
+
+impl Runner {
     pub fn run(&self, args: &[&str], stdin: &str) -> Output {
         let output = self.run_allowing_token(args, stdin);
         for token in issued_tokens(&self.engine.lock().unwrap()) {
