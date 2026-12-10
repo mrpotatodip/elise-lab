@@ -1,6 +1,5 @@
 use super::agent::{AgentOutcome, End, Usage};
 use super::agent_runs::record_agent_run;
-use super::claude_code::summed_result;
 use super::control::{Event, OnEvent, STOPPED};
 use super::files::tail;
 use super::job::Job;
@@ -90,7 +89,7 @@ pub(super) struct Spent {
     output: u64,
     cache_read: u64,
     cache_write: u64,
-    last: Option<serde_json::Value>,
+    reported: bool,
     pub(super) repaired: bool,
     pub(super) before: f64,
     held: f64,
@@ -114,12 +113,12 @@ impl Spent {
         self.output += usage.output_tokens;
         self.cache_read += usage.cache_read_tokens;
         self.cache_write += usage.cache_write_tokens;
-        self.last = Some(usage.record.clone());
+        self.reported = true;
     }
 
-    // The last Phase's own result with the sums in place of its numbers. None when no Phase reported.
-    pub(super) fn sum_line(&self) -> Option<String> {
-        let total = Usage {
+    // The sums of what the Phases reported. None when no Phase reported.
+    pub(super) fn total(&self) -> Option<Usage> {
+        self.reported.then_some(Usage {
             cost_usd: Some(self.cost),
             input_tokens: self.input,
             output_tokens: self.output,
@@ -127,9 +126,7 @@ impl Spent {
             cache_write_tokens: self.cache_write,
             turns: Some(self.turns),
             duration_ms: Some(self.duration_ms),
-            record: serde_json::Value::Null,
-        };
-        Some(summed_result(self.last.as_ref()?, &total))
+        })
     }
 }
 

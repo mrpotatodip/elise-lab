@@ -227,7 +227,6 @@ fn act(run: &AgentRun<'_>) -> AgentOutcome {
         cache_write_tokens: 40,
         turns: Some(3),
         duration_ms: Some(1000),
-        record: serde_json::Value::Null,
     };
     let end = if has("stop=limit") {
         End::BudgetSpent

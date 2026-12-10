@@ -7,9 +7,9 @@ mod stream;
 mod tests;
 
 pub use check::check_claude;
-pub(super) use stream::{logged_cost, summed_result};
+pub(super) use stream::logged_cost;
 
-use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, StoppedBy};
+use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, StoppedBy, Usage};
 use super::control::Stop;
 use super::tools::Tools;
 use std::path::Path;
@@ -40,6 +40,10 @@ impl Agent for ClaudeCode {
 
     fn instruction_files(&self) -> &'static [&'static str] {
         &[".claude", "CLAUDE.md", "CLAUDE.local.md", ".mcp.json"]
+    }
+
+    fn usage_line(&self, total: &Usage) -> String {
+        stream::usage_line(total)
     }
 
     fn stop_message(&self, phase: &str, why: StoppedBy<'_>, said: &str) -> String {
