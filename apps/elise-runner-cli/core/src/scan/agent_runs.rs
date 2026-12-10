@@ -1,4 +1,4 @@
-use super::agent::Usage;
+use super::agent::{write_record, AgentOutcome};
 use super::phases::PHASES;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -32,7 +32,11 @@ struct Line {
     run: AgentSpend,
 }
 
-pub(super) fn record_agent_run(work: &Path, phase: &str, usage: &Usage) {
+pub(super) fn record_agent_run(work: &Path, phase: &str, outcome: &AgentOutcome) {
+    write_record(outcome, phase);
+    let Some(usage) = &outcome.usage else {
+        return;
+    };
     let Some(cost_usd) = usage.cost_usd else {
         return;
     };

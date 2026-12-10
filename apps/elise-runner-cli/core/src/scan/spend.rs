@@ -53,9 +53,7 @@ pub(super) fn settle_told(
     cap: f64,
     on_event: OnEvent<'_>,
 ) -> Result<(), Halt> {
-    if let Some(usage) = &outcome.usage {
-        record_agent_run(work, counts_in, usage);
-    }
+    record_agent_run(work, counts_in, &outcome);
     let cost_usd = outcome.usage.as_ref().and_then(|usage| usage.cost_usd);
     for record in &findings {
         if let Some(fingerprint) = record["fingerprint"].as_str() {

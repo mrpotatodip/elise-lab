@@ -302,12 +302,12 @@ impl<'a> AgentRuns<'a> {
     fn account(&mut self, finished: &Finished, spent: &mut Spent) {
         self.reserved = money(self.reserved - finished.reserved).max(0.0);
         let outcome = finished.ran.as_ref().ok();
-        if outcome.is_none() {
-            append_to_log(self.place.work, "");
+        match outcome {
+            Some(outcome) => record_agent_run(self.place.work, self.limits.phase, outcome),
+            None => append_to_log(self.place.work, ""),
         }
         let held = match outcome.and_then(|outcome| outcome.usage.as_ref()).filter(|usage| usage.cost_usd.is_some()) {
             Some(usage) => {
-                record_agent_run(self.place.work, self.limits.phase, usage);
                 spent.add(usage);
                 false
             }

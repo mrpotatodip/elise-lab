@@ -74,6 +74,7 @@ pub(super) struct Usage {
     pub(super) cache_write_tokens: u64,
     pub(super) turns: Option<u64>,
     pub(super) duration_ms: Option<u64>,
+    #[serde(skip)]
     pub(super) record: serde_json::Value,
 }
 
@@ -85,4 +86,36 @@ pub(super) struct AgentOutcome {
     pub(super) usage: Option<Usage>,
     pub(super) may_have_spent: bool,
     pub(super) log: PathBuf,
+}
+
+pub(super) const RECORD_END: &str = ".outcome.json";
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct OutcomeRecord {
+    pub(super) phase: String,
+    pub(super) end: End,
+    pub(super) usage: Option<Usage>,
+    pub(super) may_have_spent: bool,
+}
+
+pub(super) fn record_path(log: &Path) -> PathBuf {
+    let name = log.file_stem().unwrap_or_default().to_string_lossy();
+    log.with_file_name(format!("{name}{RECORD_END}"))
+}
+
+pub(super) fn write_record(outcome: &AgentOutcome, phase: &str) {
+    let record = OutcomeRecord {
+        phase: phase.to_string(),
+        end: outcome.end.clone(),
+        usage: outcome.usage.clone(),
+        may_have_spent: outcome.may_have_spent,
+    };
+    if let Ok(text) = serde_json::to_string(&record) {
+        let _ = std::fs::write(record_path(&outcome.log), text);
+    }
+}
+
+pub(super) fn read_record(path: &Path) -> Option<OutcomeRecord> {
+    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
