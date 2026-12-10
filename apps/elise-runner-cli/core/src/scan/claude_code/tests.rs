@@ -324,17 +324,11 @@ fn a_run_that_timed_out_keeps_the_usage_its_log_reported() {
 
 // -----
 // A Scan against a stub `claude` that writes what the real one would. It reads what to do from its
-// prompt (`phase=hunt`, `cost=4`, `stop=limit`, `stop=crash`, `stop=hang`) and records each call in
-// `calls.txt` (its budget, then the prompt) and `args.txt` (all its arguments).
+// prompt (`phase=hunt`, `cost=4`, `stop=crash`, `stop=hang`) and records each call's arguments in
+// `args.txt`.
 // -----
 const STUB_CLAUDE: &str = r#"#!/bin/sh
 for a in "$@"; do prompt="$a"; done
-prev=""; budget=""
-for a in "$@"; do
-  if [ "$prev" = "--max-budget-usd" ]; then budget="$a"; fi
-  prev="$a"
-done
-printf '%s|%s\n' "$budget" "$prompt" | sed 's/ A unit in ledger-updates.json looks like this: .* a candidate unit lists at least one\.//' >> calls.txt
 printf '%s\n' "$*" >> args.txt
 cost=$(printf '%s' "$prompt" | sed -n 's/.*[^o]cost=\(-\{0,1\}[0-9.]*\).*/\1/p')
 case "$prompt" in
@@ -349,15 +343,11 @@ esac
 case "$prompt" in
   *"ledger=1"*) echo '[{"coverage_id":"a","status":"covered","unresolved":[]},{"coverage_id":"b","status":"planned","unresolved":[]},{"coverage_id":"c","status":"in_progress","unresolved":[]}]' > out/coverage-ledger.json ;;
 esac
-subtype=success; code=0
-case "$prompt" in
-  *"stop=limit"*) subtype=error_max_budget_usd; code=1 ;;
-esac
-printf '{"type":"result","subtype":"%s","is_error":false,"total_cost_usd":%s,"num_turns":3,"duration_ms":1000,"usage":{"input_tokens":10,"output_tokens":20,"cache_read_input_tokens":30,"cache_creation_input_tokens":40}}\n' "$subtype" "${cost:-0}"
+printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":%s,"num_turns":3,"duration_ms":1000,"usage":{"input_tokens":10,"output_tokens":20,"cache_read_input_tokens":30,"cache_creation_input_tokens":40}}\n' "${cost:-0}"
 case "$prompt" in
   *"stop=hang"*) printf '{"type":"res'; exec sleep 30 ;;
 esac
-exit $code
+exit 0
 "#;
 
 #[cfg(unix)]
@@ -393,13 +383,7 @@ fn kept_on_claude(name: &str, prompts: [&str; 4]) -> Stage {
     let stage = claude_git_stage(name);
     let first = scan_on_claude(&stage, &phased_job(prompts));
     assert_eq!(first.state, "failed", "{:?}", first.error);
-    fs::remove_file(stage.work.join("calls.txt")).ok();
     stage
-}
-
-#[cfg(unix)]
-fn claude_calls(stage: &Stage) -> String {
-    fs::read_to_string(stage.work.join("calls.txt")).unwrap_or_default()
 }
 
 fn last_json(log: &str) -> serde_json::Value {
@@ -477,20 +461,6 @@ fn a_phase_that_times_out_still_counts_what_its_log_says_it_spent() {
 
 #[cfg(unix)]
 #[test]
-fn a_resume_after_recon_starts_with_the_pool_less_what_the_log_shows_was_spent() {
-    let stage = kept_on_claude("resume-pool", FAILS_IN_HUNT);
-
-    let report = scan_on_claude(&stage, &resuming(THEN_RUNS, "s1"));
-
-    assert_eq!(report.state, "succeeded", "{:?}", report.error);
-    let calls = claude_calls(&stage);
-    assert!(calls.starts_with("9|phase=hunt cost=2"), "the pool is 12 less the 3 recon spent: {calls}");
-    assert!(calls.ends_with("\n7|phase=check cost=1\n6|phase=report cost=1\n"), "{calls}");
-    let _ = fs::remove_dir_all(&stage.root);
-}
-
-#[cfg(unix)]
-#[test]
 fn the_engine_reads_only_the_resumed_scans_own_usage_from_the_log() {
     let stage = kept_on_claude("resume-usage", FAILS_IN_HUNT);
 
@@ -499,39 +469,5 @@ fn the_engine_reads_only_the_resumed_scans_own_usage_from_the_log() {
     let sum = last_json(report.agent_log.as_deref().unwrap());
     assert_eq!(sum["total_cost_usd"], 4.0);
     assert_eq!(costs_of(&report), [("hunt".to_string(), vec![2.0]), ("check".into(), vec![1.0]), ("report".into(), vec![1.0])]);
-    let _ = fs::remove_dir_all(&stage.root);
-}
-
-#[cfg(unix)]
-#[test]
-fn a_resume_with_no_money_left_in_the_pool_starts_no_phase_and_ends_with_the_cap_error() {
-    let stage = claude_git_stage("resume-spent");
-    let capped = |job: Job| Job { profile_cap_usd: Some(5.0), ..job };
-    let first = scan_on_claude(&stage, &capped(phased_job(["phase=recon cost=5", "phase=hunt", "phase=check", "phase=report"])));
-    assert_eq!(first.state, "failed");
-    fs::remove_file(stage.work.join("calls.txt")).unwrap();
-
-    let report = scan_on_claude(&stage, &capped(resuming(THEN_RUNS, "s1")));
-
-    assert_eq!(report.state, "failed");
-    let said = report.error.unwrap();
-    assert!(said.contains("cap was reached") && said.contains("$5") && said.contains("hunt phase"), "{said}");
-    assert_eq!(claude_calls(&stage), "");
-    let _ = fs::remove_dir_all(&stage.root);
-}
-
-#[cfg(unix)]
-#[test]
-fn the_money_of_every_earlier_attempt_in_a_chain_leaves_the_pool() {
-    let stage = kept_on_claude("resume-chain", FAILS_IN_HUNT);
-    let second = scan_on_claude(&stage, &resuming(["phase=recon", "phase=hunt cost=2", "phase=check stop=crash", "phase=report"], "s1"));
-    assert_eq!(second.state, "failed");
-    fs::remove_file(stage.work.join("calls.txt")).unwrap();
-    let third = Job { scan_id: "s3".into(), resumes_scan_id: Some("s2".into()), ..resuming(THEN_RUNS, "s2") };
-
-    let report = scan_on_claude(&stage, &third);
-
-    assert_eq!(report.state, "succeeded", "{:?}", report.error);
-    assert!(claude_calls(&stage).starts_with("7|phase=check cost=1"), "{}", claude_calls(&stage));
     let _ = fs::remove_dir_all(&stage.root);
 }

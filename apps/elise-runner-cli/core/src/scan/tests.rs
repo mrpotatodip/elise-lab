@@ -1199,13 +1199,16 @@ fn a_checkpoint_does_not_keep_the_repo_index_or_the_hunt_packs() {
 
 #[cfg(unix)]
 #[test]
-fn a_resume_after_recon_starts_the_agent_at_hunt() {
-    let stage = kept("resume-hunt", FAILS_IN_HUNT);
+fn a_resume_after_recon_starts_the_agent_at_hunt_with_the_pool_less_what_was_spent() {
+    let stage = kept("resume-pool", FAILS_IN_HUNT);
 
     let report = scan(&stage, &resuming(THEN_RUNS, "s1"));
 
     assert_eq!(report.state, "succeeded", "{:?}", report.error);
-    assert_eq!(names(&stage), ["agent-hunt", "agent-check", "agent-report"], "recon is not run again");
+    let calls = calls_of(&stage);
+    assert!(calls.starts_with("9|phase=hunt cost=2"), "recon is not run again, and the pool is 12 less the 3 it spent: {calls}");
+    assert!(!calls.contains("phase=recon"), "{calls}");
+    assert!(calls.ends_with("\n7|phase=check cost=1\n6|phase=report cost=1\n"), "{calls}");
     let _ = fs::remove_dir_all(&stage.root);
 }
 
@@ -1276,7 +1279,7 @@ fn a_kept_ledger_that_fails_or_is_missing_clears_the_phases_files_and_runs_the_p
 
         assert_eq!(report.state, "succeeded", "{damage}: {:?}", report.error);
         let calls = calls_of(&stage);
-        assert_eq!(names(&stage)[0], "agent-hunt", "{damage}");
+        assert!(calls.starts_with("9|phase=hunt cost=2\n7|"), "{damage}: {calls}");
         assert!(!calls.contains("This run carries on"), "{damage}: {calls}");
         assert!(!report.files.contains_key("half-written.json"), "{damage}");
         let _ = fs::remove_dir_all(&stage.root);
@@ -1365,7 +1368,41 @@ fn a_resume_the_runner_refused_leaves_the_folder_so_the_next_resume_finds_it_thr
     let report = scan(&stage, &again);
 
     assert_eq!(report.state, "succeeded", "{:?}", report.error);
-    assert_eq!(names(&stage)[0], "agent-hunt");
+    assert!(calls_of(&stage).starts_with("9|phase=hunt cost=2"), "{}", calls_of(&stage));
+    let _ = fs::remove_dir_all(&stage.root);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_resume_with_no_money_left_in_the_pool_starts_no_phase_and_ends_with_the_cap_error() {
+    let stage = git_stage("resume-spent");
+    let capped = |job: Job| Job { profile_cap_usd: Some(5.0), ..job };
+    let first = scan(&stage, &capped(phased_job(["phase=recon cost=5", "phase=hunt", "phase=check", "phase=report"])));
+    assert_eq!(first.state, "failed");
+    stage.agent.forget();
+
+    let report = scan(&stage, &capped(resuming(THEN_RUNS, "s1")));
+
+    assert_eq!(report.state, "failed");
+    let said = report.error.unwrap();
+    assert!(said.contains("cap was reached") && said.contains("$5") && said.contains("hunt phase"), "{said}");
+    assert_eq!(calls_of(&stage), "");
+    let _ = fs::remove_dir_all(&stage.root);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_money_of_every_earlier_attempt_in_a_chain_leaves_the_pool() {
+    let stage = kept("resume-chain", FAILS_IN_HUNT);
+    let second = scan(&stage, &resuming(["phase=recon", "phase=hunt cost=2", "phase=check stop=crash", "phase=report"], "s1"));
+    assert_eq!(second.state, "failed");
+    stage.agent.forget();
+    let third = Job { scan_id: "s3".into(), resumes_scan_id: Some("s2".into()), ..resuming(THEN_RUNS, "s2") };
+
+    let report = scan(&stage, &third);
+
+    assert_eq!(report.state, "succeeded", "{:?}", report.error);
+    assert!(calls_of(&stage).starts_with("7|phase=check cost=1"), "{}", calls_of(&stage));
     let _ = fs::remove_dir_all(&stage.root);
 }
 
