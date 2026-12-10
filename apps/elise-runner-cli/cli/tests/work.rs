@@ -139,7 +139,8 @@ mod on_unix {
         let engine = Engine::start();
         let mut runner = paired(&engine);
         let stubs = runner.stub_tools(&["claude", "node"]);
-        let outside = support::temp_home();
+        let outside = support::temp_home().join("outside");
+        std::fs::create_dir(&outside).unwrap();
         std::fs::write(outside.join("mine.txt"), "mine").unwrap();
         let folder = saved(&runner.work_root(), "scan_links");
         symlink(&outside, folder.join("repo/out")).unwrap();
