@@ -74,8 +74,8 @@ pub(super) async fn run_phases(
     }
     let ran = run_each_phase(place, resume, &mut spent, minute, on_event).await;
     // The engine reads the last JSON object of the log as the Scan's usage: the sum, a failed Scan's too.
-    if let Some(sum) = spent.sum_line() {
-        append_to_log(work, &format!("{sum}\n"));
+    if let Some(total) = spent.total() {
+        append_to_log(work, &format!("{}\n", place.agent.usage_line(&total)));
     }
     match ran {
         Ok(()) => collect(work).map_err(|error| format!("The report phase ended. {error}")),

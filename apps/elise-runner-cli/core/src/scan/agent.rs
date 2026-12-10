@@ -14,6 +14,7 @@ pub(super) trait Agent: Send + Sync {
     fn run<'a>(&'a self, run: AgentRun<'a>) -> BoxFuture<'a, Result<AgentOutcome, String>>;
     fn ready<'a>(&'a self, answers_in_a_schema: bool, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>>;
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String>;
+    fn usage_line(&self, total: &Usage) -> String;
 }
 
 pub(super) struct NotReady(pub(super) String);
@@ -74,8 +75,6 @@ pub(super) struct Usage {
     pub(super) cache_write_tokens: u64,
     pub(super) turns: Option<u64>,
     pub(super) duration_ms: Option<u64>,
-    #[serde(skip)]
-    pub(super) record: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

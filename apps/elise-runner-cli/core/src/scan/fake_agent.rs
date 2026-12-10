@@ -1,4 +1,4 @@
-use super::agent::{Access, Agent, AgentOutcome, AgentRun, BoxFuture, NotReady};
+use super::agent::{Access, Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Usage};
 use super::control::{Stop, STOPPED};
 use std::path::Path;
 use std::sync::Mutex;
@@ -57,5 +57,9 @@ impl Agent for FakeAgent {
 
     fn prepare(&self, _work: &Path, _skill_dir: &str, _read_only_runs: bool) -> Result<(), String> {
         Ok(())
+    }
+
+    fn usage_line(&self, total: &Usage) -> String {
+        serde_json::to_string(total).unwrap_or_default()
     }
 }
