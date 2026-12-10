@@ -167,7 +167,7 @@
   "apps/elise-runner-cli/core/src/scan/claude_code/limits.rs": 31,
   "apps/elise-runner-cli/core/src/scan/claude_code/run.rs": 8,
   "apps/elise-runner-cli/core/src/scan/claude_code/stream.rs": 11,
-  "apps/elise-runner-cli/core/src/scan/claude_code/tests.rs": 23,
+  "apps/elise-runner-cli/core/src/scan/claude_code/tests.rs": 16,
   "apps/elise-runner-cli/core/src/scan/files.rs": 10,
   "apps/elise-runner-cli/core/src/scan/job.rs": 15,
   "apps/elise-runner-cli/core/src/scan/mod.rs": 3,

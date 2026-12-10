@@ -16,6 +16,7 @@ pub(super) async fn start_when_free<T>(mut start: impl FnMut() -> std::io::Resul
     start()
 }
 
+#[derive(Clone)]
 pub struct Tools {
     pub claude: Option<PathBuf>,
     pub node: Option<PathBuf>,

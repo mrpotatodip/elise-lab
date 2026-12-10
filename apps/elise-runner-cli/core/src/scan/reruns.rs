@@ -1,10 +1,8 @@
-use super::agent::{Access, Agent};
+use super::agent::Access;
 use super::checks::{check_after, ledger_values, run_skill_script, take_rejected, CheckFailure};
-use super::control::{Event, OnEvent, Stop};
-use super::job::Job;
-use super::phases::{access_of, phase_run, Halt, REHUNT, REPAIR, REPAIR_MINUTES, REVERIFY, VALIDATED_AFTER};
+use super::control::{Event, OnEvent};
+use super::phases::{access_of, phase_run, Halt, ScanPlace, REHUNT, REPAIR, REPAIR_MINUTES, REVERIFY, VALIDATED_AFTER};
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
-use super::tools::Tools;
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -22,19 +20,15 @@ const DEFERRED_REASON: &str =
 // the cap error. Any other way this goes wrong, the run failing or the validators failing again,
 // ends the Scan as a failed validation did before: with the check Phase's error. One repair at most.
 // -----
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn repair(
-    tools: &Tools,
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     spent: &mut Spent,
     minute: Duration,
     phase: &str,
     error: &str,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<(), String> {
+    let ScanPlace { tools, job, work, stop, .. } = place;
     let failed = format!("The {phase} phase left files that did not pass the check. {error}");
     if spent.repaired {
         return Err(format!("{failed} The Scan's one repair run was already used."));
@@ -48,7 +42,7 @@ pub(super) async fn repair(
     on_event(Event::RepairStarted);
     let limit = minute * (REPAIR_MINUTES as u32);
     let repair_access = Access::EditWork { sub_agents: false };
-    let run = phase_run(agent, job, work, repair_access, &repair_prompt(error), left, REPAIR, limit, stop)
+    let run = phase_run(place, repair_access, &repair_prompt(error), left, REPAIR, limit)
         .await
         .map_err(|why| format!("{failed} The repair run did not start: {why}"))?;
     settle_told(work, run, spent, REPAIR, phase, cap, on_event)
@@ -71,19 +65,15 @@ pub(super) fn repair_prompt(error: &str) -> String {
     format!("A check of the files you wrote in ./out failed. Fix only the errors it names, in {target}: open that file, change the entries the errors name until they follow the rule the check states, and save it. Change nothing else, do not start any other work, and do not run the check or any node command: the app that started you runs it again when you stop. The check said: {}", error.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn verify_again(
-    tools: &Tools,
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     spent: &mut Spent,
     minute: Duration,
     minutes: u64,
     prompt: &str,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<(), Halt> {
+    let ScanPlace { tools, job, work, stop, .. } = place;
     let mut ids = take_rejected(work);
     let lacking = crate::ledger::candidates_without_independent_check(&ledger_values(work));
     for id in &lacking {
@@ -100,13 +90,11 @@ pub(super) async fn verify_again(
         let again = format!("{prompt} {}", crate::ledger::verify_note(&ids));
         on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
         let access = access_of(VALIDATED_AFTER);
-        let run = phase_run(agent, job, work, access, &again, left, REVERIFY, minute * (minutes as u32), stop).await?;
+        let run = phase_run(place, access, &again, left, REVERIFY, minute * (minutes as u32)).await?;
         settle_told(work, run, spent, REVERIFY, VALIDATED_AFTER, cap, on_event)?;
         match check_after(tools, job, work, VALIDATED_AFTER, stop, false).await {
             Ok(()) => {}
-            Err(CheckFailure::Content(error)) => {
-                repair(tools, agent, job, work, spent, minute, VALIDATED_AFTER, &error, on_event, stop).await?
-            }
+            Err(CheckFailure::Content(error)) => repair(place, spent, minute, VALIDATED_AFTER, &error, on_event).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
         take_rejected(work);
@@ -142,19 +130,15 @@ fn defer_units(work: &Path, ids: &[String]) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn hunt_again(
-    tools: &Tools,
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     spent: &mut Spent,
     minute: Duration,
     minutes: u64,
     prompt: &str,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<(), Halt> {
+    let ScanPlace { tools, job, work, stop, .. } = place;
     let ids = take_rejected(work);
     if ids.is_empty() {
         return Ok(());
@@ -164,11 +148,11 @@ pub(super) async fn hunt_again(
     if left > 0.0 {
         let again = format!("{prompt} {}", rehunt_note(&ids));
         on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
-        let run = phase_run(agent, job, work, access_of("hunt"), &again, left, REHUNT, minute * (minutes as u32), stop).await?;
+        let run = phase_run(place, access_of("hunt"), &again, left, REHUNT, minute * (minutes as u32)).await?;
         settle_told(work, run, spent, REHUNT, "hunt", cap, on_event)?;
         match check_after(tools, job, work, "hunt", stop, false).await {
             Ok(()) => {}
-            Err(CheckFailure::Content(error)) => repair(tools, agent, job, work, spent, minute, "hunt", &error, on_event, stop).await?,
+            Err(CheckFailure::Content(error)) => repair(place, spent, minute, "hunt", &error, on_event).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
         take_rejected(work);

@@ -10,35 +10,32 @@ pub use check::check_claude;
 pub(super) use failure::{account_message, crashes_message, limit_message, outage_message};
 pub(super) use stream::{logged_cost, summed_result};
 
-use super::agent::{Agent, AgentOutcome, AgentRun, NotReady, Ran};
+use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady};
 use super::control::Stop;
 use super::tools::Tools;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(super) struct ClaudeCode {
-    claude: Option<PathBuf>,
-    node: Option<PathBuf>,
-    skills: PathBuf,
+    tools: Tools,
 }
 
 impl ClaudeCode {
     pub(super) fn new(tools: &Tools) -> ClaudeCode {
-        ClaudeCode { claude: tools.claude.clone(), node: tools.node.clone(), skills: tools.skills.clone() }
+        ClaudeCode { tools: tools.clone() }
     }
 }
 
 impl Agent for ClaudeCode {
-    fn run<'a>(&'a self, run: AgentRun<'a>) -> Ran<'a, Result<AgentOutcome, String>> {
+    fn run<'a>(&'a self, run: AgentRun<'a>) -> BoxFuture<'a, Result<AgentOutcome, String>> {
         Box::pin(run::run(self, run))
     }
 
-    fn ready<'a>(&'a self, read_only_runs: bool, stop: &'a Stop) -> Ran<'a, Result<(), NotReady>> {
-        let tools = Tools { claude: self.claude.clone(), node: self.node.clone(), skills: self.skills.clone() };
-        Box::pin(async move { check_claude(&tools, read_only_runs, stop).await.map_err(NotReady) })
+    fn ready<'a>(&'a self, answers_in_a_schema: bool, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>> {
+        Box::pin(async move { check_claude(&self.tools, answers_in_a_schema, stop).await.map_err(NotReady) })
     }
 
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String> {
-        limits::install_skill(&self.skills, skill_dir, work)?;
+        limits::install_skill(&self.tools.skills, skill_dir, work)?;
         limits::write_agent_settings(work, read_only_runs)
     }
 }

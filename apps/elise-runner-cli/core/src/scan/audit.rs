@@ -1,4 +1,4 @@
-use super::agent::{Access, Agent, AgentRun, End, Trace, AGENT_TIMEOUT};
+use super::agent::{Access, Agent, End, Trace, AGENT_TIMEOUT};
 use super::checks::{validate_full, CheckFailure};
 use super::clone::{clone_repo, safe_ref};
 use super::control::{OnEvent, Stop, STOPPED};
@@ -6,7 +6,7 @@ use super::details::write_scan_details;
 use super::files::{collect, Report};
 use super::fixes::fix_findings;
 use super::job::{safe_handover_name, Job, Source};
-use super::phases::{edit_run, phase_minute, run_phases};
+use super::phases::{edit_run, phase_minute, run_phases, ScanPlace};
 use super::resume::{execute_resume, Resume};
 use super::saved::{only_for_the_person, Places};
 use super::spend::{budget_for, cap_reached_message, timed_out_message};
@@ -42,9 +42,10 @@ pub(super) async fn execute(
     }
     agent.ready(job.new_flow, stop).await.map_err(|not_ready| not_ready.0)?;
     let work = &places.new_folder(&job.scan_id);
+    let place = ScanPlace { tools, agent, job, work, stop };
     if job.resume {
         skill_dir_of(job)?;
-        return execute_resume(tools, agent, job, work, &places.old, on_event, stop).await;
+        return execute_resume(place, &places.old, on_event).await;
     }
     let clone = match job.source {
         Source::Git => {
@@ -82,7 +83,7 @@ pub(super) async fn execute(
             _ = stop.stopped() => return Err(STOPPED.to_string()),
         },
     }
-    audit(tools, agent, job, work, phase_minute(), on_event, stop).await
+    audit(place, phase_minute(), on_event).await
 }
 
 fn skill_dir_of(job: &Job) -> Result<&'static str, String> {
@@ -97,18 +98,9 @@ fn skill_dir_of(job: &Job) -> Result<&'static str, String> {
 // Everything after the clone: the agent's settings and skill, the run or the four Phases, the
 // validators and the files to send. The work folder holds `repo`, `out` and what the clone left.
 // -----
-#[allow(clippy::too_many_arguments)]
-pub(super) async fn audit(
-    tools: &Tools,
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
-    minute: Duration,
-    on_event: OnEvent<'_>,
-    stop: &Stop,
-) -> Result<Report, String> {
-    prepare(agent, job, work)?;
-    audit_prepared(tools, agent, job, work, None, minute, on_event, stop).await
+pub(super) async fn audit(place: ScanPlace<'_>, minute: Duration, on_event: OnEvent<'_>) -> Result<Report, String> {
+    prepare(place.agent, place.job, place.work)?;
+    audit_prepared(place, None, minute, on_event).await
 }
 
 pub(super) fn prepare(agent: &dyn Agent, job: &Job, work: &Path) -> Result<(), String> {
@@ -117,37 +109,21 @@ pub(super) fn prepare(agent: &dyn Agent, job: &Job, work: &Path) -> Result<(), S
     agent.prepare(work, skill_dir_of(job)?, job.new_flow && job.skill == "full" && !job.phase_prompts.is_empty())
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn audit_prepared(
-    tools: &Tools,
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     resume: Option<Resume>,
     minute: Duration,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<Report, String> {
+    let ScanPlace { tools, job, work, stop, .. } = place;
     let phased = job.skill == "full" && !job.phase_prompts.is_empty();
     if phased {
-        return run_phases(tools, agent, job, work, resume.as_ref(), minute, on_event, stop).await;
+        return run_phases(place, resume.as_ref(), minute, on_event).await;
     }
 
-    let full = job.skill == "full";
-    let run = AgentRun {
-        access: Access::EditWork { sub_agents: full },
-        prompt: &job.prompt,
-        budget_usd: budget_for(job),
-        budget_is_a_limit: full,
-        limit: AGENT_TIMEOUT,
-        model: &job.model,
-        effort: &job.effort,
-        work,
-        name: "agent",
-        trace: Trace::Phase(None),
-        stop,
-    };
-    let (outcome, _) = edit_run(agent, work, run).await?;
+    let access = Access::EditWork { sub_agents: job.skill == "full" };
+    let run = place.agent_run(access, &job.prompt, budget_for(job), AGENT_TIMEOUT, "agent", Trace::Phase(None));
+    let (outcome, _) = edit_run(place, run).await?;
     let end = match outcome.end {
         End::Failed { said, .. } => return Err(said),
         End::Stopped => return Err(STOPPED.to_string()),

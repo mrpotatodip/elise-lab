@@ -1,11 +1,10 @@
-use super::agent::{Access, Agent, AgentOutcome, AgentRun, End, FailureKind, Trace};
+use super::agent::{Access, AgentOutcome, End, FailureKind, Trace};
 use super::agent_runs::record_agent_run;
 use super::claude_code::{account_message, crashes_message, limit_message, outage_message};
-use super::control::{Stop, STOPPED};
-use super::files::{append_to_log, tail};
-use super::job::Job;
+use super::control::STOPPED;
+use super::files::tail;
 use super::kept_answers::{drop_answer, keep_answer, KeptAnswers};
-use super::phases::{Halt, Limit};
+use super::phases::{Halt, Limit, ScanPlace};
 use super::runner_phase::{MONEY, NOT_CHECKED};
 use super::spend::{money, Spent};
 use futures_util::stream::{FuturesUnordered, StreamExt};
@@ -13,7 +12,7 @@ use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::time::Duration;
 use tokio::time::{sleep_until, Instant};
@@ -96,16 +95,8 @@ struct Finished {
 
 type Running<'a> = Pin<Box<dyn Future<Output = Finished> + Send + 'a>>;
 
-#[derive(Clone, Copy)]
-struct Place<'a> {
-    agent: &'a dyn Agent,
-    work: &'a Path,
-    job: &'a Job,
-    stop: &'a Stop,
-}
-
 pub(super) struct AgentRuns<'a> {
-    place: Place<'a>,
+    place: ScanPlace<'a>,
     limits: Limits,
     deadline: Instant,
     waiting: VecDeque<Waiting>,
@@ -122,15 +113,15 @@ pub(super) struct AgentRuns<'a> {
 }
 
 impl<'a> AgentRuns<'a> {
-    pub(super) fn new(agent: &'a dyn Agent, work: &'a Path, job: &'a Job, stop: &'a Stop, limits: Limits) -> AgentRuns<'a> {
+    pub(super) fn new(place: ScanPlace<'a>, limits: Limits) -> AgentRuns<'a> {
         AgentRuns {
-            place: Place { agent, work, job, stop },
+            place,
             deadline: Instant::now() + limits.minute * (limits.phase_minutes as u32),
             limits,
             waiting: VecDeque::new(),
             running: FuturesUnordered::new(),
             ready: VecDeque::new(),
-            kept: KeptAnswers::read(work),
+            kept: KeptAnswers::read(place.work),
             started: HashMap::new(),
             reserved: 0.0,
             out_of_time: false,
@@ -302,9 +293,8 @@ impl<'a> AgentRuns<'a> {
     fn account(&mut self, finished: &Finished, spent: &mut Spent) {
         self.reserved = money(self.reserved - finished.reserved).max(0.0);
         let outcome = finished.ran.as_ref().ok();
-        match outcome {
-            Some(outcome) => record_agent_run(self.place.work, self.limits.phase, outcome),
-            None => append_to_log(self.place.work, ""),
+        if let Some(outcome) = outcome {
+            record_agent_run(self.place.work, self.limits.phase, outcome);
         }
         let held = match outcome.and_then(|outcome| outcome.usage.as_ref()).filter(|usage| usage.cost_usd.is_some()) {
             Some(usage) => {
@@ -447,25 +437,13 @@ fn prompt_of(waiting: &Waiting) -> String {
     }
 }
 
-async fn run_once(place: Place<'_>, waiting: Waiting, name: String, reserved: f64, limit: Duration, phase_was_over: bool) -> Finished {
+async fn run_once(place: ScanPlace<'_>, waiting: Waiting, name: String, reserved: f64, limit: Duration, phase_was_over: bool) -> Finished {
     let held_file = place.work.join(format!("{name}.{HELD_EXTENSION}"));
     let prompt = prompt_of(&waiting);
     let ran = match fs::write(&held_file, reserved.to_string()) {
         Ok(()) => {
-            let run = AgentRun {
-                access: Access::ReadOnly { answer_schema: waiting.ask.schema },
-                prompt: &prompt,
-                budget_usd: reserved,
-                budget_is_a_limit: true,
-                limit,
-                model: &place.job.model,
-                effort: &place.job.effort,
-                work: place.work,
-                name: &name,
-                trace: Trace::Within,
-                stop: place.stop,
-            };
-            place.agent.run(run).await
+            let access = Access::ReadOnly { answer_schema: waiting.ask.schema };
+            place.agent.run(place.agent_run(access, &prompt, reserved, limit, &name, Trace::InOpenPhase)).await
         }
         Err(e) => Err(format!("Could not save the money held for an Agent run: {e}")),
     };

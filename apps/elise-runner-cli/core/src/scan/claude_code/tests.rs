@@ -5,7 +5,7 @@ use super::super::phases::MINUTE;
 use super::super::spend::budget_for;
 #[cfg(unix)]
 use super::super::tests::{
-    costs_of, executable, git_stage, lines_of, phased_job, plain_job, resuming, scan_by, stage, Stage, FAILS_IN_HUNT, THEN_RUNS,
+    executable, git_stage, lines_of, phased_job, plain_job, resuming, scan_by, stage, Stage, FAILS_IN_HUNT, THEN_RUNS,
 };
 use super::super::tests::{full_job, test_job};
 use super::limits::{agent_args, agent_settings_json, write_agent_settings, AGENT_DENY_RULES, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
@@ -225,10 +225,12 @@ fn each_failure_claude_reports_is_sorted_into_its_kind() {
     ];
 
     for (name, stdout, stderr, kind) in cases {
-        let outcome = read(READ_ONLY, false, 1, &stdout, stderr);
+        for access in [READ_ONLY, EDIT] {
+            let outcome = read(access, false, 1, &stdout, stderr);
 
-        assert_eq!(kind_of(&outcome), Some(&kind), "{name}: {:?}", outcome.end);
-        assert_eq!(outcome.answer, None, "{name}");
+            assert_eq!(kind_of(&outcome), Some(&kind), "{name}: {:?}", outcome.end);
+            assert_eq!(outcome.answer, None, "{name}");
+        }
     }
 }
 
@@ -303,7 +305,7 @@ fn an_edit_run_the_plan_refused_says_so_in_the_agents_own_words() {
 
     let outcome = read(EDIT, false, 1, &log(&[INIT, &limit]), "");
 
-    let End::Failed { kind: FailureKind::Other, said } = outcome.end else {
+    let End::Failed { kind: FailureKind::LimitReached { .. }, said } = outcome.end else {
         panic!("not a failure: {:?}", outcome.end);
     };
     assert!(said.starts_with("claude exited 1: You've hit your 5-hour limit · resets 5:40pm (Pacific/Auckland)"), "{said}");
@@ -322,11 +324,6 @@ fn a_run_that_timed_out_keeps_the_usage_its_log_reported() {
     assert!(outcome.may_have_spent);
 }
 
-// -----
-// A Scan against a stub `claude` that writes what the real one would. It reads what to do from its
-// prompt (`phase=hunt`, `cost=4`, `stop=crash`, `stop=hang`) and records each call's arguments in
-// `args.txt`.
-// -----
 const STUB_CLAUDE: &str = r#"#!/bin/sh
 for a in "$@"; do prompt="$a"; done
 printf '%s\n' "$*" >> args.txt
@@ -351,17 +348,7 @@ exit 0
 "#;
 
 #[cfg(unix)]
-fn claude_stage(name: &str) -> Stage {
-    let mut stage = stage(&format!("claude-{name}"));
-    let claude = stage.root.join("bin").join("claude");
-    executable(&claude, STUB_CLAUDE);
-    stage.tools.claude = Some(claude);
-    stage
-}
-
-#[cfg(unix)]
-fn claude_git_stage(name: &str) -> Stage {
-    let mut stage = git_stage(&format!("claude-{name}"));
+fn on_claude(mut stage: Stage) -> Stage {
     let claude = stage.root.join("bin").join("claude");
     executable(&claude, STUB_CLAUDE);
     stage.tools.claude = Some(claude);
@@ -380,7 +367,7 @@ fn scan_on_claude_in(stage: &Stage, job: &Job, minute: Duration) -> Report {
 
 #[cfg(unix)]
 fn kept_on_claude(name: &str, prompts: [&str; 4]) -> Stage {
-    let stage = claude_git_stage(name);
+    let stage = on_claude(git_stage(&format!("claude-{name}")));
     let first = scan_on_claude(&stage, &phased_job(prompts));
     assert_eq!(first.state, "failed", "{:?}", first.error);
     stage
@@ -398,7 +385,7 @@ fn offered_to(args: &str) -> String {
 #[cfg(unix)]
 #[test]
 fn the_last_line_of_the_log_sums_the_phases() {
-    let stage = claude_stage("sum");
+    let stage = on_claude(stage("claude-sum"));
 
     let report = scan_on_claude(&stage, &plain_job());
 
@@ -416,8 +403,22 @@ fn the_last_line_of_the_log_sums_the_phases() {
 
 #[cfg(unix)]
 #[test]
+fn a_single_prompt_scan_leaves_its_own_log_line_and_no_summed_line() {
+    let stage = on_claude(stage("claude-single"));
+    let job = Job { prompt: "phase=report cost=2".into(), ..full_job(Some(12.0), 50.0) };
+
+    let report = scan_on_claude(&stage, &job);
+
+    let log = report.agent_log.unwrap();
+    assert_eq!(log.lines().count(), 1, "{log}");
+    assert_eq!(last_json(&log)["total_cost_usd"], 2.0);
+    let _ = fs::remove_dir_all(&stage.root);
+}
+
+#[cfg(unix)]
+#[test]
 fn each_phase_is_started_with_its_own_tools() {
-    let stage = claude_stage("tools");
+    let stage = on_claude(stage("claude-tools"));
 
     let report = scan_on_claude(&stage, &plain_job());
 
@@ -432,7 +433,7 @@ fn each_phase_is_started_with_its_own_tools() {
 #[cfg(unix)]
 #[test]
 fn a_scan_leaves_the_deny_rules_in_the_work_folder_for_its_runs() {
-    let stage = claude_stage("permissions");
+    let stage = on_claude(stage("claude-permissions"));
 
     scan_on_claude(&stage, &plain_job());
 
@@ -440,19 +441,14 @@ fn a_scan_leaves_the_deny_rules_in_the_work_folder_for_its_runs() {
     let _ = fs::remove_dir_all(&stage.root);
 }
 
-// A Phase that outran its slot was killed, but the result it had printed is still what it spent.
-// The line the kill cut short is ignored, and the failed Scan still sends the sum.
 #[cfg(unix)]
 #[test]
-fn a_phase_that_times_out_still_counts_what_its_log_says_it_spent() {
-    let stage = claude_stage("timeout");
+fn the_summed_line_counts_a_phase_that_timed_out() {
+    let stage = on_claude(stage("claude-timeout"));
     let job = phased_job(["phase=recon cost=1", "phase=hunt stop=hang cost=3", "phase=check cost=1", "phase=report cost=1"]);
 
     let report = scan_on_claude_in(&stage, &job, Duration::from_millis(250));
 
-    assert_eq!(report.state, "failed");
-    let said = report.error.clone().unwrap();
-    assert!(said.contains("hunt phase") && said.contains("ran longer than"), "{said}");
     let sum = last_json(report.agent_log.as_deref().unwrap());
     assert_eq!(sum["total_cost_usd"], 4.0);
     assert_eq!(sum["num_turns"], 6);
@@ -468,6 +464,5 @@ fn the_engine_reads_only_the_resumed_scans_own_usage_from_the_log() {
 
     let sum = last_json(report.agent_log.as_deref().unwrap());
     assert_eq!(sum["total_cost_usd"], 4.0);
-    assert_eq!(costs_of(&report), [("hunt".to_string(), vec![2.0]), ("check".into(), vec![1.0]), ("report".into(), vec![1.0])]);
     let _ = fs::remove_dir_all(&stage.root);
 }

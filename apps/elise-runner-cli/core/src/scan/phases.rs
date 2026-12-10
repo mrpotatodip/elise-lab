@@ -51,17 +51,13 @@ pub(super) const REVERIFY: &str = "check-again";
 // the validators get one repair run (`repair`). In the new flow the
 // Runner starts the Agent runs of each Phase itself.
 // -----
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn run_phases(
-    tools: &Tools,
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     resume: Option<&Resume>,
     minute: Duration,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<Report, String> {
+    let ScanPlace { tools, job, work, stop, .. } = place;
     let names: Vec<&str> = job.phase_prompts.iter().map(|p| p.phase.as_str()).collect();
     if names != PHASES.map(|(phase, _)| phase) {
         return Err(format!(
@@ -76,7 +72,7 @@ pub(super) async fn run_phases(
         }
         None => write_checkpoint(work, job, &[], 0.0),
     }
-    let ran = run_each_phase(tools, agent, job, work, resume, &mut spent, minute, on_event, stop).await;
+    let ran = run_each_phase(place, resume, &mut spent, minute, on_event).await;
     // The engine reads the last JSON object of the log as the Scan's usage: the sum, a failed Scan's too.
     if let Some(sum) = spent.sum_line() {
         append_to_log(work, &format!("{sum}\n"));
@@ -92,38 +88,58 @@ pub(super) fn access_of(phase: &str) -> Access {
     Access::EditWork { sub_agents: phase == "hunt" || phase == VALIDATED_AFTER }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[derive(Clone, Copy)]
+pub(super) struct ScanPlace<'a> {
+    pub(super) tools: &'a Tools,
+    pub(super) agent: &'a dyn Agent,
+    pub(super) job: &'a Job,
+    pub(super) work: &'a Path,
+    pub(super) stop: &'a Stop,
+}
+
+impl<'a> ScanPlace<'a> {
+    pub(super) fn agent_run(
+        self,
+        access: Access,
+        prompt: &'a str,
+        budget_usd: f64,
+        limit: Duration,
+        name: &'a str,
+        trace: Trace<'a>,
+    ) -> AgentRun<'a> {
+        let job = self.job;
+        let budget_is_a_limit = job.skill == "full";
+        AgentRun {
+            access,
+            prompt,
+            budget_usd,
+            budget_is_a_limit,
+            limit,
+            model: &job.model,
+            effort: &job.effort,
+            work: self.work,
+            name,
+            trace,
+            stop: self.stop,
+        }
+    }
+}
+
 pub(super) async fn phase_run(
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     access: Access,
     prompt: &str,
     budget_usd: f64,
     phase: &str,
     limit: Duration,
-    stop: &Stop,
 ) -> Result<(AgentOutcome, Vec<serde_json::Value>), String> {
     let log = format!("agent-{phase}");
-    let run = AgentRun {
-        access,
-        prompt,
-        budget_usd,
-        budget_is_a_limit: job.skill == "full",
-        limit,
-        model: &job.model,
-        effort: &job.effort,
-        work,
-        name: &log,
-        trace: Trace::Phase(Some(phase)),
-        stop,
-    };
-    edit_run(agent, work, run).await
+    edit_run(place, place.agent_run(access, prompt, budget_usd, limit, &log, Trace::Phase(Some(phase)))).await
 }
 
-pub(super) async fn edit_run(agent: &dyn Agent, work: &Path, run: AgentRun<'_>) -> Result<(AgentOutcome, Vec<serde_json::Value>), String> {
-    let pushing = live::follow(&work.join("out").join(LIVE_FINDINGS_FILE));
-    let ran = agent.run(run).await;
+pub(super) async fn edit_run(place: ScanPlace<'_>, run: AgentRun<'_>) -> Result<(AgentOutcome, Vec<serde_json::Value>), String> {
+    let pushing = live::follow(&place.work.join("out").join(LIVE_FINDINGS_FILE));
+    let ran = place.agent.run(run).await;
     let findings = match pushing {
         Some(pushing) => pushing.finish().await,
         None => Vec::new(),
@@ -160,18 +176,14 @@ impl Halt {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn run_each_phase(
-    tools: &Tools,
-    agent: &dyn Agent,
-    job: &Job,
-    work: &Path,
+    place: ScanPlace<'_>,
     resume: Option<&Resume>,
     spent: &mut Spent,
     minute: Duration,
     on_event: OnEvent<'_>,
-    stop: &Stop,
 ) -> Result<(), Halt> {
+    let ScanPlace { tools, agent, job, work, stop } = place;
     let cap = budget_for(job);
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
@@ -215,17 +227,17 @@ async fn run_each_phase(
         }
         on_event(Event::PhaseStarted { phase: phase.to_string() });
         let limit = minute * (minutes as u32);
-        let run = phase_run(agent, job, work, access_of(phase), &prompt, left, phase, limit, stop).await?;
+        let run = phase_run(place, access_of(phase), &prompt, left, phase, limit).await?;
         settle_told(work, run, spent, phase, phase, cap, on_event)?;
         match check_after(tools, job, work, phase, stop, false).await {
             Ok(()) => {}
-            Err(CheckFailure::Content(error)) => repair(tools, agent, job, work, spent, minute, phase, &error, on_event, stop).await?,
+            Err(CheckFailure::Content(error)) => repair(place, spent, minute, phase, &error, on_event).await?,
             Err(CheckFailure::Environment(error)) => return Err(error.into()),
         }
         if phase == "hunt" {
-            hunt_again(tools, agent, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+            hunt_again(place, spent, minute, minutes, &prompt, on_event).await?;
         } else if phase == VALIDATED_AFTER {
-            verify_again(tools, agent, job, work, spent, minute, minutes, &prompt, on_event, stop).await?;
+            verify_again(place, spent, minute, minutes, &prompt, on_event).await?;
         } else {
             take_rejected(work);
         }

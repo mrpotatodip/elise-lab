@@ -5,7 +5,7 @@ use super::control::{Event, OnEvent, Stop};
 use super::fake_agent::FakeAgent;
 use super::files::Report;
 use super::job::{failed_report, tidy, Job, PhasePrompt, Source};
-use super::phases::{MINUTE, PHASES, REPAIR_MINUTES};
+use super::phases::{ScanPlace, MINUTE, PHASES, REPAIR_MINUTES};
 use super::reruns::repair_prompt;
 use super::resume::execute_resume;
 #[cfg(unix)]
@@ -315,10 +315,12 @@ pub(super) fn scan_by(stage: &Stage, job: &Job, agent: &dyn Agent, minute: Durat
             fs::rename(&stage.work, &kept).unwrap();
         }
     }
+    let stop = Stop::never();
+    let place = ScanPlace { tools: &stage.tools, agent, job, work: &stage.work, stop: &stop };
     let ran = if job.resume {
-        runtime.block_on(execute_resume(&stage.tools, agent, job, &stage.work, &stage.root, on_event, &Stop::never()))
+        runtime.block_on(execute_resume(place, &stage.root, on_event))
     } else {
-        runtime.block_on(audit(&stage.tools, agent, job, &stage.work, minute, on_event, &Stop::never()))
+        runtime.block_on(audit(place, minute, on_event))
     };
     match ran {
         Ok(report) => report,
@@ -1224,7 +1226,7 @@ fn a_resumed_scan_sends_only_its_own_runs_usage() {
 }
 
 #[cfg(unix)]
-pub(super) fn costs_of(report: &Report) -> Vec<(String, Vec<f64>)> {
+fn costs_of(report: &Report) -> Vec<(String, Vec<f64>)> {
     let sent = serde_json::to_value(report).unwrap();
     let cost = |run: &serde_json::Value| run["costUsd"].as_f64().unwrap();
     sent["usage"]

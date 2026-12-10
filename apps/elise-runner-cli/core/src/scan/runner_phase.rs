@@ -2,6 +2,7 @@ use super::agent::Agent;
 use super::control::{Event, OnEvent, Stop};
 use super::files::agent_text;
 use super::job::Job;
+use super::phases::ScanPlace;
 use super::runs::{AgentRuns, Limits};
 use super::spend::{money, Spent};
 use super::tools::Tools;
@@ -39,7 +40,7 @@ pub(super) struct Shown {
 impl<'a> RunnerPhase<'a> {
     pub(super) fn runs(&self, phase: &'static str, pool_usd: f64, run_minutes: u64) -> AgentRuns<'a> {
         let limits = Limits { phase, pool_usd, minute: self.minute, run_minutes, phase_minutes: self.minutes };
-        AgentRuns::new(self.agent, self.work, self.job, self.stop, limits)
+        AgentRuns::new(ScanPlace { tools: self.tools, agent: self.agent, job: self.job, work: self.work, stop: self.stop }, limits)
     }
 
     pub(super) fn begin(&self, name: &'static str, spent: &Spent) -> Shown {

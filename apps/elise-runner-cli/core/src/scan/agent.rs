@@ -8,11 +8,11 @@ use std::time::Duration;
 // A job with one prompt (an older engine) is one run of the agent under this limit.
 pub(super) const AGENT_TIMEOUT: Duration = Duration::from_secs(40 * 60);
 
-pub(super) type Ran<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+pub(super) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub(super) trait Agent: Send + Sync {
-    fn run<'a>(&'a self, run: AgentRun<'a>) -> Ran<'a, Result<AgentOutcome, String>>;
-    fn ready<'a>(&'a self, read_only_runs: bool, stop: &'a Stop) -> Ran<'a, Result<(), NotReady>>;
+    fn run<'a>(&'a self, run: AgentRun<'a>) -> BoxFuture<'a, Result<AgentOutcome, String>>;
+    fn ready<'a>(&'a self, answers_in_a_schema: bool, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>>;
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String>;
 }
 
@@ -27,7 +27,7 @@ pub(super) enum Access {
 #[derive(Clone, Copy)]
 pub(super) enum Trace<'a> {
     Phase(Option<&'a str>),
-    Within,
+    InOpenPhase,
 }
 
 pub(super) struct AgentRun<'a> {

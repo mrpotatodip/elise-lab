@@ -1,3 +1,4 @@
+use super::super::agent::FailureKind;
 use super::super::files::tail;
 use crate::trace::iso_of;
 use serde_json::Value;
@@ -28,43 +29,49 @@ const ACCOUNT_WORDS: [&str; 8] = [
     "organization has been disabled",
 ];
 
-#[derive(Debug, PartialEq)]
-pub(super) enum Failure {
-    Account(String),
-    Outage(String),
-    UsageLimit { said: String, resets_at: Option<String> },
-    Crash(String),
+pub(super) fn exited(code: i32, told: &str) -> String {
+    format!("claude exited {code}: {told}")
 }
 
-pub(super) fn failure_of(code: i32, result: Option<&Value>, log: &str, errors: &str) -> Failure {
-    let of_claude = result.filter(|result| result["is_error"] == true);
-    let words = of_claude.and_then(|result| result["result"].as_str()).map(str::trim).filter(|words| !words.is_empty());
-    let text = words.unwrap_or_else(|| errors.trim()).to_lowercase();
-    let told = match words {
+fn of_claude(result: Option<&Value>) -> Option<&Value> {
+    result.filter(|result| result["is_error"] == true)
+}
+
+fn words_of(result: Option<&Value>) -> Option<&str> {
+    of_claude(result).and_then(|result| result["result"].as_str()).map(str::trim).filter(|words| !words.is_empty())
+}
+
+pub(super) fn said_of(code: i32, result: Option<&Value>, log: &str, errors: &str) -> String {
+    let told = match words_of(result) {
         Some(words) => words.chars().take(SAID_MAX).collect::<String>(),
         None if errors.trim().is_empty() => tail(log.trim(), 600),
         None => tail(errors.trim(), 1500),
     };
-    let said = format!("claude exited {code}: {}", told.trim());
+    exited(code, told.trim())
+}
+
+pub(super) fn failure_of(result: Option<&Value>, log: &str, errors: &str) -> FailureKind {
+    let of_claude = of_claude(result);
+    let text = words_of(result).unwrap_or_else(|| errors.trim()).to_lowercase();
     let status = of_claude.and_then(|result| result["api_error_status"].as_u64());
     let kind = of_claude.and_then(|result| result["api_error"].as_str()).unwrap_or_default();
     let refused = refused_until(log).filter(|_| status.is_none_or(|status| status == 429));
     if kind == "usage_limit_reached" || names_a_limit(&text) || refused.is_some() {
         let resets_at = refused.flatten().map(|seconds| iso_of(Duration::from_secs(seconds)));
-        return Failure::UsageLimit { said, resets_at };
+        return FailureKind::LimitReached { resets_at };
     }
     let refused_status = status.or_else(|| status_named(&text)).is_some_and(|status| matches!(status, 401..=403));
     if refused_status || ACCOUNT_ERRORS.contains(&kind) || ACCOUNT_WORDS.iter().any(|words| text.contains(words)) {
-        return Failure::Account(said);
+        return FailureKind::SignedOut;
     }
     let outage = match status {
         Some(status) => is_outage_status(status),
         None => OUTAGE_ERRORS.contains(&kind) || names_an_outage(&text),
     };
     if outage {
-        Failure::Outage(said)
+        FailureKind::Overloaded
     } else {
-        Failure::Crash(said)
+        FailureKind::Other
     }
 }
 
@@ -130,11 +137,11 @@ mod tests {
     }
 
     fn kind(result: Option<Value>, log: &str, errors: &str) -> &'static str {
-        match failure_of(1, result.as_ref(), log, errors) {
-            Failure::Account(_) => "account",
-            Failure::Outage(_) => "outage",
-            Failure::UsageLimit { .. } => "limit",
-            Failure::Crash(_) => "crash",
+        match failure_of(result.as_ref(), log, errors) {
+            FailureKind::SignedOut => "account",
+            FailureKind::Overloaded => "outage",
+            FailureKind::LimitReached { .. } => "limit",
+            FailureKind::Other => "crash",
         }
     }
 
@@ -177,10 +184,11 @@ mod tests {
             r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1796319600,"rateLimitType":"five_hour"}}"#;
         let result = error(json!({"api_error_status": 429, "result": "Request refused"}));
 
-        let Failure::UsageLimit { said, resets_at } = failure_of(1, Some(&result), log, "") else {
+        let FailureKind::LimitReached { resets_at } = failure_of(Some(&result), log, "") else {
             panic!("not read as a usage limit");
         };
 
+        let said = said_of(1, Some(&result), log, "");
         let message = limit_message("hunt", &said, resets_at.as_deref());
         assert!(message.contains("The limit resets at 2026-12-03T17:40:00.000Z (UTC)."), "{message}");
     }

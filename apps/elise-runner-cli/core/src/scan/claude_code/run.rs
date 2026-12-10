@@ -1,14 +1,15 @@
-use super::super::agent::{Access, AgentOutcome, AgentRun, End, FailureKind, Trace};
+use super::super::agent::{Access, AgentOutcome, AgentRun, End, Trace};
 use super::super::control::STOPPED;
 use super::super::files::{append_to_log, tail};
 use super::super::tools::{agent_path, start_when_free};
-use super::failure::{failure_of, Failure};
+use super::failure::{exited, failure_of, said_of};
 use super::limits::{agent_args, read_only_args, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::stream::{agent_end, agent_words, answer_of, last_result, the_model_answered, usage_of, AgentEnd, BUDGET_END, NO_ANSWER_ENDS};
 use super::ClaudeCode;
 use crate::git_token;
 use crate::store::TOKEN_VARIABLE;
 use crate::trace;
+use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -73,11 +74,11 @@ pub(super) async fn run(claude: &ClaudeCode, run: AgentRun<'_>) -> Result<AgentO
     let log_path = run.work.join(format!("{}.log", run.name));
     let err_path = run.work.join(format!("{}.err", run.name));
     let open = |path: &Path| fs::File::create(path).map_err(|e| format!("Could not open the agent log: {e}"));
-    let mut command = claude_command(claude.claude.as_deref(), claude.node.as_deref())?;
+    let mut command = claude_command(claude.tools.claude.as_deref(), claude.tools.node.as_deref())?;
     let (log, err) = (open(&log_path)?, open(&err_path)?);
     let read_only = matches!(run.access, Access::ReadOnly { .. });
     let mut args = args_of(&run);
-    let prompt_on_stdin = read_only || is_batch_file(claude_of(claude.claude.as_deref())?);
+    let prompt_on_stdin = read_only || is_batch_file(claude_of(claude.tools.claude.as_deref())?);
     if prompt_on_stdin && !read_only {
         args.truncate(args.len() - 2);
     }
@@ -101,7 +102,7 @@ pub(super) async fn run(claude: &ClaudeCode, run: AgentRun<'_>) -> Result<AgentO
 
     let following = match run.trace {
         Trace::Phase(phase) => trace::follow(phase, Some((&log_path, super::stream::classify))),
-        Trace::Within => trace::follow_within(&log_path, super::stream::classify),
+        Trace::InOpenPhase => trace::follow_within(&log_path, super::stream::classify),
     };
     let ran = async {
         if let Some(mut stdin) = stdin {
@@ -151,7 +152,7 @@ pub(super) fn outcome_of(
         Waited::TimedOut => End::TimedOut { minutes: limit.as_secs() / 60 },
         Waited::Stopped => End::Stopped,
         Waited::Exited { success, code } if read_only => read_only_end(success, code, result.as_ref(), stdout, stderr),
-        Waited::Exited { success, code } => edit_end(success, code, budget_is_a_limit, stdout, stderr),
+        Waited::Exited { success, code } => edit_end(success, code, budget_is_a_limit, result.as_ref(), stdout, stderr),
     };
     let may_have_spent = match waited {
         Waited::Exited { success: false, .. } => the_model_answered(stdout),
@@ -161,27 +162,25 @@ pub(super) fn outcome_of(
     AgentOutcome { end, answer, usage: result.as_ref().map(usage_of), may_have_spent, log }
 }
 
-fn edit_end(success: bool, code: i32, budget_is_a_limit: bool, stdout: &str, stderr: &str) -> End {
+fn edit_end(success: bool, code: i32, budget_is_a_limit: bool, result: Option<&Value>, stdout: &str, stderr: &str) -> End {
     match agent_end(success, stdout, budget_is_a_limit) {
         Ok(AgentEnd::Finished) => End::Done,
         Ok(AgentEnd::CapReached) => End::BudgetSpent,
         Err(()) => {
             // The agent's own sentence leads, so the person reads why it stopped; the end of the
             // raw output follows for support. Without a sentence the raw tails are all there is.
-            let said = match agent_words(stdout) {
-                Some(words) => format!(
-                    "claude exited {code}: {words}\n\nThe end of the agent's output:\n{} {}",
-                    tail(stderr.trim(), 500),
-                    tail(stdout.trim(), 600)
-                ),
-                None => format!("claude exited {code}: {} {}", tail(stderr.trim(), 1500), tail(stdout.trim(), 1500)),
+            let told = match agent_words(stdout) {
+                Some(words) => {
+                    format!("{words}\n\nThe end of the agent's output:\n{} {}", tail(stderr.trim(), 500), tail(stdout.trim(), 600))
+                }
+                None => format!("{} {}", tail(stderr.trim(), 1500), tail(stdout.trim(), 1500)),
             };
-            End::Failed { kind: FailureKind::Other, said }
+            End::Failed { kind: failure_of(result, stdout, stderr), said: exited(code, &told) }
         }
     }
 }
 
-fn read_only_end(success: bool, code: i32, result: Option<&serde_json::Value>, log: &str, errors: &str) -> End {
+fn read_only_end(success: bool, code: i32, result: Option<&Value>, log: &str, errors: &str) -> End {
     let ended = result.and_then(|result| result["subtype"].as_str()).unwrap_or_default();
     if ended == BUDGET_END {
         return End::BudgetSpent;
@@ -192,11 +191,5 @@ fn read_only_end(success: bool, code: i32, result: Option<&serde_json::Value>, l
     if success && !result.is_some_and(|result| result["is_error"] == true) {
         return End::Done;
     }
-    let (kind, said) = match failure_of(code, result, log, errors) {
-        Failure::Account(said) => (FailureKind::SignedOut, said),
-        Failure::Outage(said) => (FailureKind::Overloaded, said),
-        Failure::UsageLimit { said, resets_at } => (FailureKind::LimitReached { resets_at }, said),
-        Failure::Crash(said) => (FailureKind::Other, said),
-    };
-    End::Failed { kind, said }
+    End::Failed { kind: failure_of(result, log, errors), said: said_of(code, result, log, errors) }
 }
