@@ -1,7 +1,7 @@
 // What the Elise CLI printed in a real run (Runner 0.18.0, 2026-12-10), for the hero scene. The hero
 // reads its terminal lines from this file, and its Scan page changes as these lines print (the
 // timeline in hero-parts.tsx), so the CLI's words live in one place. The text below is the captured
-// output, word for word, except these swaps and the two blocks marked NOT YET CAPTURED. Each real
+// output, word for word, except these swaps and the block marked NOT YET CAPTURED. Each real
 // value was replaced by a made-up one of the same shape, and the real ones are kept nowhere here:
 //
 //   repository             acme/notes-app
@@ -58,8 +58,7 @@ export const PHASE_LINES = ["recon", "hunt", "check", "report"].map(
 
 export const SCAN_SUCCEEDED = `Scan ${SCAN_ID}: succeeded`;
 
-// NOT YET CAPTURED: the closing line `elise scan --wait` prints once the Scan has ended. It was
-// never captured from a run. #859 replaces it with captured output.
+// The closing line, captured from the same run once the Scan ended.
 export const SCAN_CLOSING = `Scan succeeded. Cost ${COST}. ${LINK}`;
 
 // `elise findings --scan`: the table, worst first. Severity "-" is a finding that is not rated yet.
