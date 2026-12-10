@@ -1,4 +1,4 @@
-use super::agent::{Access, Agent, End, Trace, AGENT_TIMEOUT};
+use super::agent::{Access, Agent, End, NotReady, Readiness, Trace, AGENT_TIMEOUT};
 use super::checks::{validate_full, CheckFailure};
 use super::clone::{clone_repo, safe_ref};
 use super::control::{OnEvent, Stop, STOPPED};
@@ -40,7 +40,7 @@ pub(super) async fn execute(
     if !job.scan_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The scan id is not one this runner will use.".into());
     }
-    agent.ready(job.new_flow, stop).await.map_err(|not_ready| not_ready.0)?;
+    agent.ready(Readiness { answers_in_a_schema: job.new_flow, signed_in: false }, stop).await.map_err(NotReady::message)?;
     let work = &places.new_folder(&job.scan_id);
     let place = ScanPlace { tools, agent, job, work, stop };
     if job.resume {

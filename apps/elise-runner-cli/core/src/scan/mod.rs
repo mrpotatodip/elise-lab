@@ -45,7 +45,7 @@ mod tests;
 mod tools;
 mod untrusted;
 
-pub use claude_code::check_claude;
+pub use claude_code::claude_code_ready;
 pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 pub use job::{claim, claim_scan, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;

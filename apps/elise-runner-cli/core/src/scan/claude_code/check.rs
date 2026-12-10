@@ -1,3 +1,4 @@
+use super::super::agent::{NotReady, Readiness};
 use super::super::control::{Stop, STOPPED};
 use super::super::tools::{start_when_free, Tools};
 use super::run::claude_command;
@@ -16,7 +17,20 @@ const ASK_TIMEOUT: Duration = Duration::from_secs(30);
 const UPDATE: &str =
     "Update it by running `claude update` (an npm install: `npm install -g @anthropic-ai/claude-code@latest`), then start the Scan again.";
 
-pub async fn check_claude(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
+const SIGNED_OUT: &str = "`claude` is not signed in. Run `claude auth login` as the user the Runner runs as.";
+
+pub(super) async fn ready(tools: &Tools, check: Readiness, stop: &Stop) -> Result<(), NotReady> {
+    if check.signed_in {
+        match answer(tools, &["auth", "status"], stop).await {
+            Err(stopped) if stopped == STOPPED => return Err(NotReady::Unusable(stopped)),
+            Ok(Some(_)) => {}
+            _ => return Err(NotReady::SignedOut(SIGNED_OUT.to_string())),
+        }
+    }
+    usable(tools, check.answers_in_a_schema, stop).await.map_err(NotReady::Unusable)
+}
+
+async fn usable(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
     let said = ask(tools, "--version", stop).await?;
     let found = said.split_whitespace().next().unwrap_or_default();
     let oldest = OLDEST_CLAUDE_THAT_HOLDS_THE_TOOL_LIST.map(|part| part.to_string()).join(".");
@@ -52,18 +66,24 @@ fn defined_options(help: &str) -> Vec<&str> {
 }
 
 async fn ask(tools: &Tools, flag: &str, stop: &Stop) -> Result<String, String> {
+    answer(tools, &[flag], stop).await?.ok_or_else(|| {
+        format!("Claude Code did not answer `claude {flag}`, so this Runner cannot tell that it can limit what the agent may use. Nothing was run. {UPDATE}")
+    })
+}
+
+async fn answer(tools: &Tools, args: &[&str], stop: &Stop) -> Result<Option<String>, String> {
     if stop.is_stopped() {
         return Err(STOPPED.to_string());
     }
     let mut command = claude_command(tools.claude.as_deref(), tools.node.as_deref())?;
-    command.arg(flag).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     let child = start_when_free(|| command.spawn()).await.map_err(|e| format!("Could not start Claude Code: {e}"))?;
     let answered = tokio::select! {
         answered = timeout(ASK_TIMEOUT, child.wait_with_output()) => answered,
         _ = stop.stopped() => return Err(STOPPED.to_string()),
     };
     match answered {
-        Ok(Ok(output)) if output.status.success() => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-        _ => Err(format!("Claude Code did not answer `claude {flag}`, so this Runner cannot tell that it can limit what the agent may use. Nothing was run. {UPDATE}")),
+        Ok(Ok(output)) if output.status.success() => Ok(Some(String::from_utf8_lossy(&output.stdout).into_owned())),
+        _ => Ok(None),
     }
 }

@@ -6,10 +6,9 @@ mod stream;
 #[cfg(test)]
 mod tests;
 
-pub use check::check_claude;
 pub(super) use failure::{account_message, crashes_message, limit_message, outage_message};
 
-use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Usage};
+use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Readiness, Usage};
 use super::control::Stop;
 use super::tools::Tools;
 use std::path::Path;
@@ -24,13 +23,18 @@ impl ClaudeCode {
     }
 }
 
+pub async fn claude_code_ready(tools: &Tools, stop: &Stop) -> Result<(), String> {
+    let check = Readiness { answers_in_a_schema: true, signed_in: true };
+    ClaudeCode::new(tools).ready(check, stop).await.map_err(NotReady::message)
+}
+
 impl Agent for ClaudeCode {
     fn run<'a>(&'a self, run: AgentRun<'a>) -> BoxFuture<'a, Result<AgentOutcome, String>> {
         Box::pin(run::run(self, run))
     }
 
-    fn ready<'a>(&'a self, answers_in_a_schema: bool, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>> {
-        Box::pin(async move { check_claude(&self.tools, answers_in_a_schema, stop).await.map_err(NotReady) })
+    fn ready<'a>(&'a self, check: Readiness, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>> {
+        Box::pin(check::ready(&self.tools, check, stop))
     }
 
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String> {

@@ -12,7 +12,7 @@ pub(super) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub(super) trait Agent: Send + Sync {
     fn run<'a>(&'a self, run: AgentRun<'a>) -> BoxFuture<'a, Result<AgentOutcome, String>>;
-    fn ready<'a>(&'a self, answers_in_a_schema: bool, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>>;
+    fn ready<'a>(&'a self, check: Readiness, stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>>;
     fn prepare(&self, work: &Path, skill_dir: &str, read_only_runs: bool) -> Result<(), String>;
     fn instruction_files(&self) -> &'static [&'static str];
     fn usage_line(&self, total: &Usage) -> String;
@@ -21,7 +21,24 @@ pub(super) trait Agent: Send + Sync {
     }
 }
 
-pub(super) struct NotReady(pub(super) String);
+#[derive(Clone, Copy)]
+pub(super) struct Readiness {
+    pub(super) answers_in_a_schema: bool,
+    pub(super) signed_in: bool,
+}
+
+pub(super) enum NotReady {
+    SignedOut(String),
+    Unusable(String),
+}
+
+impl NotReady {
+    pub(super) fn message(self) -> String {
+        match self {
+            NotReady::SignedOut(said) | NotReady::Unusable(said) => said,
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum Access {

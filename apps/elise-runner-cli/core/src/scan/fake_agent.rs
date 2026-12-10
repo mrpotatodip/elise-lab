@@ -1,4 +1,4 @@
-use super::agent::{Access, Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Usage};
+use super::agent::{Access, Agent, AgentOutcome, AgentRun, BoxFuture, NotReady, Readiness, Usage};
 use super::control::{Stop, STOPPED};
 use std::path::Path;
 use std::sync::Mutex;
@@ -51,7 +51,7 @@ impl Agent for FakeAgent {
         })
     }
 
-    fn ready<'a>(&'a self, _answers_in_a_schema: bool, _stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>> {
+    fn ready<'a>(&'a self, _check: Readiness, _stop: &'a Stop) -> BoxFuture<'a, Result<(), NotReady>> {
         Box::pin(async { Ok(()) })
     }
 
