@@ -41,6 +41,7 @@ pub struct State {
     job_checks_fail: Option<u16>,
     claims_held: bool,
     a_claim_was_held: bool,
+    empty_claims: usize,
     no_login_routes: bool,
     login_starts: Vec<String>,
     login_pending: bool,
@@ -150,6 +151,10 @@ impl Engine {
 
     pub fn queue_job(&self, job: String) {
         self.state.lock().unwrap().jobs.push_back(job);
+    }
+
+    pub fn answer_no_job_to_claims(&self, count: usize) {
+        self.state.lock().unwrap().empty_claims = count;
     }
 
     // The zip an upload Scan's job downloads. A Scan with none answers as Elise does once the zip
@@ -803,6 +808,10 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             let job_state = if state.cancelled.contains(&scan_id) { "cancelled" } else { "claimed" };
             (200, format!(r#"{{"data":{{"state":"{job_state}"}},"error":null}}"#))
         }
+        ("POST", "/runners/claim") if live && state.empty_claims > 0 => {
+            state.empty_claims -= 1;
+            (200, r#"{"data":null,"error":null}"#.to_string())
+        }
         ("POST", "/runners/claim") if live => match next_job(&mut state.jobs, &request.body) {
             Some(job) => (200, format!(r#"{{"data":{job},"error":null}}"#)),
             None => (200, r#"{"data":null,"error":null}"#.to_string()),
@@ -1447,6 +1456,7 @@ impl Runner {
                 ("ELISE_LOGIN_CHECK_MS", "50".to_string()),
                 ("ELISE_JOB_CHECK_MS", "200".to_string()),
                 ("ELISE_SCAN_POLL_MS", "50".to_string()),
+                ("ELISE_SCAN_CLAIM_MS", "50".to_string()),
                 ("ELISE_OLD_FLOW", "1".to_string()),
             ],
             cwd: None,

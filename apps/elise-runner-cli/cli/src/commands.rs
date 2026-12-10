@@ -17,6 +17,7 @@ use std::io::{BufRead, Write};
 use std::pin::Pin;
 use std::sync::Mutex;
 use std::task::Poll;
+use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
 const TOKEN_WARNING: &str = "\
@@ -654,12 +655,31 @@ fn forget_removed_runner(store: &Store) -> String {
     message
 }
 
+const CLAIM_OWN_SCAN_EVERY: Duration = Duration::from_secs(2);
+const CLAIM_OWN_SCAN_TRIES: u32 = 30;
+
+fn claim_own_scan_every() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(millis) = std::env::var("ELISE_SCAN_CLAIM_MS").ok().and_then(|text| text.parse().ok()) {
+        return Duration::from_millis(millis);
+    }
+    CLAIM_OWN_SCAN_EVERY
+}
+
 pub(crate) async fn run_scan(store: &Store, scan_id: &str, json: bool) -> Option<Exit> {
     let Some(token) = store.tokens().token() else {
         let message = "This computer is not paired. Pair it with `elise pair <code>`.";
         return Some(fail(json, Exit::Unpaired, "unpaired", message, "elise pair <code>"));
     };
-    match scan::claim_scan(&token, scan_id).await {
+    let every = claim_own_scan_every();
+    let give_up_at = Instant::now() + every * CLAIM_OWN_SCAN_TRIES;
+    let claimed = loop {
+        match scan::claim_scan(&token, scan_id).await {
+            Claimed::Nothing { .. } if Instant::now() < give_up_at => sleep(every).await,
+            claimed => break claimed,
+        }
+    };
+    match claimed {
         Claimed::Job(job) => Some(work(store, true, 1, json, Some(job)).await),
         Claimed::Nothing { .. } => None,
         Claimed::Removed => Some(revoked_body(json, &forget_removed_runner(store))),
