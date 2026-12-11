@@ -145,8 +145,13 @@ pub(super) fn take_rejected(work: &Path) -> Vec<String> {
     let mut ids: Vec<String> = Vec::new();
     for name in [REJECTED_UPDATES, REFUSED_UPDATES] {
         let file = work.join("out").join(name);
-        let more: Vec<String> = fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
-        ids.extend(more.into_iter().filter(|id| !ids.contains(id)).collect::<Vec<_>>());
+        let listed: Vec<serde_json::Value> =
+            fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+        let more = listed.into_iter().filter_map(|entry| match entry {
+            serde_json::Value::String(id) => Some(id),
+            other => other["coverage_id"].as_str().map(str::to_string),
+        });
+        ids.extend(more.filter(|id| !ids.contains(id)).collect::<Vec<_>>());
         let _ = fs::remove_file(file);
     }
     ids
@@ -228,10 +233,19 @@ pub(super) async fn validate_full(tools: &Tools, work: &Path, stop: &Stop) -> Re
         if !path.is_file() {
             return Err(CheckFailure::Environment(format!("The audit finished without writing {file}, which a full audit must have.")));
         }
-        run_skill_script(tools, work, stop, script, &[path], file, &format!("{file} did not pass the audit skill's own check ({script})"))
+        let args = full_check_arguments(work, path);
+        run_skill_script(tools, work, stop, script, &args, file, &format!("{file} did not pass the audit skill's own check ({script})"))
             .await?;
     }
     Ok(())
+}
+
+fn full_check_arguments(work: &Path, file: PathBuf) -> Vec<PathBuf> {
+    let repo = work.join("repo");
+    if !repo.is_dir() {
+        return vec![file];
+    }
+    vec![file, PathBuf::from("--repo"), repo]
 }
 
 pub(super) fn node_arguments(skill: &Path, script: &str, args: &[PathBuf], windows: bool) -> Vec<std::ffi::OsString> {

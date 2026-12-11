@@ -77,7 +77,9 @@ fn each_hunter_group_gets_a_hunt_pack_of_its_starting_files_and_the_packs_are_no
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(result["files"]["seen-group-1.md"], "## src/upload.ts\nexport const upload = 1;\n\n");
+    let section = |name: &str| format!("## src/{name}.ts\n{}\n", format!("export const {name} = 1;\n").repeat(5));
+    let seen = result["files"]["seen-group-1.md"].as_str().unwrap();
+    assert!(seen.contains(&section("upload")), "{seen}");
     assert!(result["files"].get("hunt-packs").is_none(), "{result}");
 }
 

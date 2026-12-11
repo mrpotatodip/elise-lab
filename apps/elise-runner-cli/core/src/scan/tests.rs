@@ -1475,3 +1475,35 @@ fn strip_untrusted_removes_links_and_the_agents_instruction_files_at_any_depth()
     assert!(fs::symlink_metadata(root.join("a/leak")).is_err());
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_finding_that_cites_a_line_past_the_end_of_its_file_fails_the_final_check() {
+    let skills = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills");
+    let tools = Tools::locate(skills);
+    assert!(tools.node.is_some(), "node must be installed");
+    let work = std::env::temp_dir().join(format!("eliselab-line-past-end-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(work.join("out")).unwrap();
+    fs::create_dir_all(work.join("repo")).unwrap();
+    fs::write(work.join("repo").join("a.ts"), "one\ntwo\nthree\n").unwrap();
+    let title = "Anyone is admin";
+    let finding = serde_json::json!({
+        "verdict": "confirmed", "fingerprint": "fp-1", "title": title, "description": title, "root_cause": title,
+        "intended_behavior": title,
+        "trace": [{"kind": "sink", "file": "a.ts", "line": 99, "scope": title, "description": title}],
+        "evidence": [{"file": "a.ts", "line": 2, "description": title}],
+        "conditions": [{"kind": "data_state", "description": title}],
+        "execution": {"attacker_perspective": title, "payloads": [title], "instructions": [title], "observed_result": title},
+        "remediation": {"strategy": title, "code_changes": [{"file_name": title, "fixed_code": title}]},
+        "severity": {"likelihood": {"score": "low", "reason": title}, "impact": {"score": "low", "reason": title}, "overall_severity": "low"},
+        "confidence": {"score": "high", "reason": title}
+    });
+    fs::write(work.join("out").join("findings.json"), serde_json::json!([finding]).to_string()).unwrap();
+    fs::write(work.join("out").join("coverage-ledger.json"), "[]").unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+
+    let failure = runtime.block_on(super::checks::validate_full(&tools, &work, &Stop::never())).unwrap_err().message();
+
+    assert!(failure.contains("is past the last line of source file"), "{failure}");
+    let _ = fs::remove_dir_all(&work);
+}
