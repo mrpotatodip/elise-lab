@@ -184,7 +184,7 @@ pub(super) async fn run(claude: &Path, chef_url: &str, token: &str, job: &Job, s
         err_task.abort();
         return Err(format!("Claude Code did not finish within {} and was stopped", spoken(limit)));
     };
-    let (stdout, stderr) = (settled(&mut out_task, &out).await, settled(&mut err_task, &err).await);
+    let (stdout, stderr) = tokio::join!(settled(&mut out_task, &out), settled(&mut err_task, &err));
     let said = if stderr.is_empty() { tail(&stdout) } else { tail(&stderr) };
     if let Err(error) = wrote {
         return Err(format!("Claude Code did not take the job: {error}: {said}"));

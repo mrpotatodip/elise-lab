@@ -233,6 +233,9 @@ describe("the docs of a Codebase", () => {
     ["names a Windows drive", "C:/x/GLOSSARY.md", outside],
     ["uses backslashes", "src\\..\\other/GLOSSARY.md", outside],
     ["holds a NUL", "src/\u0000/GLOSSARY.md", outside],
+    ["sits in a dot folder", ".github/GLOSSARY.md", outside],
+    ["sits in node_modules", "node_modules/x/GLOSSARY.md", outside],
+    ["has a space in a folder", "my docs/GLOSSARY.md", outside],
     ["is not a glossary file", "src/billing/index.ts", outside],
     [
       "another Context writes",
