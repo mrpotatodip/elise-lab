@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
-import { FindingPlainSchema } from "../live-finding/dto";
+import { FindingPlainSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
+  ATTACK_PATH_KIND_VALUES,
   FINDING_LATEST_SCAN_VALUES,
   FINDING_SEVERITY_VALUES,
   FINDING_STATUS_VALUES,
@@ -282,13 +283,11 @@ export const FindingTriageSchema = z.object({
   decidedBy: z.string().nullable().default(null),
 });
 
-// One step of a Finding's Attack path, in order: who sends what, each step in the code, then the place of the harm.
 export const AttackPathStepSchema = z.object({
-  kind: z.string(),
+  kind: z.enum(ATTACK_PATH_KIND_VALUES),
   label: z.string(),
   file: z.string(),
   line: z.number().int(),
-  // The step where the fix goes; set on at most one step of a confirmed Finding.
   fix: z.literal(true).optional(),
 });
 
@@ -309,9 +308,7 @@ export const FindingSchema = z.object({
   evidence: z.string().nullable(),
   fix: z.string().nullable(),
   needs: z.string().nullable(),
-  // Optional while an older engine does not send it, and absent for a Finding stored without plain words.
   plain: FindingPlainSchema.optional(),
-  // Optional while an older engine does not send it, and absent for a Finding stored without an Attack path.
   attackPath: z.array(AttackPathStepSchema).optional(),
   createdAt: z.string(),
   triage: FindingTriageSchema.nullable(),

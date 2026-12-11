@@ -503,17 +503,24 @@ const LABEL_MAX_WORDS = 6;
 const JARGON_FILE = "plain-jargon.json";
 let jargonPattern = null;
 
-// One pattern for the whole list: a word counts only as a whole word, in any letter case.
+function inflections(word) {
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  const trimmed = word.trim();
+  if (trimmed.endsWith("y")) return `${escape(trimmed.slice(0, -1))}(?:y|ies)`;
+  if (trimmed.endsWith("e")) return `${escape(trimmed)}[sd]?|${escape(trimmed.slice(0, -1))}ing`;
+  return `${escape(trimmed)}(?:s|es|ed|ing)?`;
+}
+
 function loadJargonPattern() {
   if (jargonPattern !== null) return jargonPattern;
   const words = JSON.parse(fs.readFileSync(path.join(__dirname, JARGON_FILE), "utf8"));
-  const escaped = words.map((word) => word.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
-  jargonPattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${escaped.join("|")})(?![\\p{L}\\p{N}_])`, "iu");
+  jargonPattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${words.map(inflections).join("|")})(?![\\p{L}\\p{N}_])`, "iu");
   return jargonPattern;
 }
 
 function sentenceCount(text) {
-  return text.split(/[.!?]+(?:\s+|$)/u).filter((part) => part.trim() !== "").length;
+  const withoutAbbreviations = text.replace(/(?<![\p{L}\p{N}_])(?:e\.g|i\.e|etc|vs)\./giu, (match) => match.slice(0, -1));
+  return withoutAbbreviations.split(/[.!?]+(?:\s+|$)/u).filter((part) => part.trim() !== "").length;
 }
 
 function collectPlainErrors(finding, base) {

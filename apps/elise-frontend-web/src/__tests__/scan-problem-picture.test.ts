@@ -3,9 +3,9 @@ import type { Finding } from "#/modules/scan/schemas";
 import { scanProblemPicture } from "#/modules/scan/utils/scan-problem-picture";
 
 const STEPS = [
-  { kind: "entrypoint", label: "Customer asks for an order", file: "src/routes.ts", line: 4 },
-  { kind: "propagation", label: "Order number goes on unchecked", file: "src/orders.ts", line: 9 },
-  { kind: "sink", label: "Any order is returned", file: "src/orders.ts", line: 21 },
+  { kind: "entrypoint" as const, label: "Customer asks for an order", file: "src/routes.ts", line: 4 },
+  { kind: "propagation" as const, label: "Order number goes on unchecked", file: "src/orders.ts", line: 9 },
+  { kind: "sink" as const, label: "Any order is returned", file: "src/orders.ts", line: 21 },
 ];
 
 const PLAIN = {

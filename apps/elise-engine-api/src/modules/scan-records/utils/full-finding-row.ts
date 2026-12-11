@@ -17,12 +17,12 @@ const attackPathJsonOf = (finding: FullFinding): string | null => {
   const fixAt = finding.verdict === "confirmed" ? finding.fix_at : undefined;
   const steps = (finding.trace ?? []).map((step, index) => {
     if (!(step.kind && step.label && step.file && step.line !== undefined)) return null;
-    const whole: AttackPathStep = { kind: step.kind, label: step.label, file: step.file, line: step.line };
-    if (index === fixAt) whole.fix = true;
-    return whole;
+    const pathStep: AttackPathStep = { kind: step.kind, label: step.label, file: step.file, line: step.line };
+    if (index === fixAt) pathStep.fix = true;
+    return pathStep;
   });
-  const whole = steps.length > 0 && steps.every((step) => step !== null);
-  return whole ? JSON.stringify(steps) : null;
+  const everyStepIsComplete = steps.length > 0 && steps.every((step) => step !== null);
+  return everyStepIsComplete ? JSON.stringify(steps) : null;
 };
 
 export const fullFindingRowOf = async (

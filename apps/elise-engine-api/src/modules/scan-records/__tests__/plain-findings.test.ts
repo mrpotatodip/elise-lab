@@ -166,9 +166,37 @@ describe("a Finding's Attack path", () => {
     expect(finding.attackPath?.map((step) => step.fix)).toEqual([undefined, true, undefined]);
   });
 
+  it("keeps the Finding, without a path, when a step has a line that is not a whole number", async () => {
+    await recordScan("odd-line", [record("L-1", { trace: STEPS.map((step) => ({ ...step, line: 1.5 })) })]);
+    const [finding] = await listed("odd-line");
+
+    expect([finding.title, finding.attackPath]).toEqual(["Problem L-1", undefined]);
+  });
+
+  it("lists the other Findings when one row holds stored JSON that cannot be read", async () => {
+    await recordScan("bad-json", [
+      record("B-1", { plain: PLAIN, trace: STEPS }),
+      record("B-2", { plain: PLAIN, trace: STEPS }),
+    ]);
+    const [first] = await test.raw.select().from(scanFindings).where(eq(scanFindings.scanId, "bad-json"));
+    await test.raw
+      .update(scanFindings)
+      .set({ plainJson: "{not json", attackPathJson: "[1," })
+      .where(eq(scanFindings.id, first.id));
+    const findings = await listed("bad-json");
+
+    expect(
+      findings.map((finding) => [finding.plain === undefined, finding.attackPath === undefined]).toSorted(),
+    ).toEqual([
+      [false, false],
+      [true, true],
+    ]);
+  });
+
   it.each([
     ["no fix_at", undefined],
     ["a fix_at past the last step", 3],
+    ["a negative fix_at", -1],
   ])("flags no step for %s", async (name, fixAt) => {
     const scanId = `no-fix-${name.replaceAll(" ", "-")}`;
     await recordScan(scanId, [record("F-2", { trace: STEPS, fix_at: fixAt })]);

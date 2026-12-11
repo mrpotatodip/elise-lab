@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIVE_FINDINGS_BATCH_MAX } from "../constants";
-import { FINDING_SEVERITY_VALUES } from "../enums";
+import { ATTACK_PATH_KIND_VALUES, FINDING_SEVERITY_VALUES } from "../enums";
 
 // -----
 // The records of findings.json that a verifier decided
@@ -12,11 +12,6 @@ import { FINDING_SEVERITY_VALUES } from "../enums";
 // -----
 const EvidenceSchema = z.object({ file: z.string().min(1), line: z.number().int(), description: z.string() });
 
-// -----
-// The words for a reader who does not code. Optional on every record:
-// one stored before this field, or sent by an older Runner, has none.
-// `fix` is for a confirmed record, `check` for a needs_validation one.
-// -----
 export const FindingPlainSchema = z.object({
   summary: z.string(),
   who: z.string(),
@@ -25,13 +20,11 @@ export const FindingPlainSchema = z.object({
   check: z.string().optional(),
 });
 
-// One step of the Attack path (the record's ordered `trace`). Every field is optional on a record:
-// one from an older Runner has no label.
 const AttackPathEntrySchema = z.object({
-  kind: z.string().optional(),
-  label: z.string().optional(),
-  file: z.string().optional(),
-  line: z.number().int().optional(),
+  kind: z.enum(ATTACK_PATH_KIND_VALUES).optional().catch(undefined),
+  label: z.string().optional().catch(undefined),
+  file: z.string().optional().catch(undefined),
+  line: z.number().int().optional().catch(undefined),
 });
 
 export const ConfirmedFindingRecordSchema = z.object({
@@ -44,7 +37,7 @@ export const ConfirmedFindingRecordSchema = z.object({
   remediation: z.object({ strategy: z.string() }),
   plain: FindingPlainSchema.optional(),
   trace: z.array(AttackPathEntrySchema).optional(),
-  fix_at: z.number().int().min(0).optional(),
+  fix_at: z.number().int().min(0).optional().catch(undefined),
 });
 
 export const NeedsValidationFindingRecordSchema = z.object({

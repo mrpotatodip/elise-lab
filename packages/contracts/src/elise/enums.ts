@@ -56,6 +56,7 @@ export const FINDING_SEVERITY_VALUES = ["critical", "high", "medium", "low", "in
 // earlier scan of the repo already held it.
 // -----
 export const FINDING_ORIGIN_VALUES = ["new", "carried"] as const;
+export const ATTACK_PATH_KIND_VALUES = ["entrypoint", "propagation", "sink"] as const;
 export const REPO_FINDING_STATE_VALUES = ["open", "fixed_by_code", "regressed"] as const;
 export const FINDING_TRIAGE_STATUS_VALUES = ["open", "fixed", "false_positive", "accepted_risk", "duplicate"] as const;
 export const FINDING_LATEST_SCAN_VALUES = ["seen", "checked_not_found", "not_rechecked"] as const;
@@ -126,6 +127,7 @@ export const TRIAL_STATUS_VALUES = ["active", "used"] as const;
 export const CREDIT_ENTRY_KIND_VALUES = ["grant", "topup", "scan_hold", "scan_settle", "expiry", "adjustment"] as const;
 
 export type ScanStateValue = (typeof SCAN_STATE_VALUES)[number];
+export type AttackPathKindValue = (typeof ATTACK_PATH_KIND_VALUES)[number];
 export type FindingOriginValue = (typeof FINDING_ORIGIN_VALUES)[number];
 export type RepoFindingStateValue = (typeof REPO_FINDING_STATE_VALUES)[number];
 export type FindingStatusValue = (typeof FINDING_STATUS_VALUES)[number];

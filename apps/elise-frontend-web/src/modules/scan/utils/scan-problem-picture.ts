@@ -1,18 +1,16 @@
+import type { AttackPathKindValue } from "@repo/contracts/elise";
+import { FIX_STEP_LABEL, HARM_FALLBACK_TEXT, STOPPED_END_TEXT, UNPROVEN_END_TEXT } from "../constants";
 import type { Finding } from "../schemas";
 
-export type ProblemPictureStep = { kind: string; label: string; place: string };
+export const FIX_STEP_KIND = "fix";
+
+export type ProblemPictureStep = { kind: AttackPathKindValue | typeof FIX_STEP_KIND; label: string; place: string };
 
 export type ProblemPictureEnd = { tone: "harm" | "unproven" | "stopped"; text: string };
 
 export type FixPicture = { steps: ProblemPictureStep[]; end: ProblemPictureEnd };
 
 export type ProblemPicture = { steps: ProblemPictureStep[]; end: ProblemPictureEnd; fix: FixPicture | null };
-
-export const UNPROVEN_END_TEXT = "Not proven yet";
-export const FIX_STEP_KIND = "fix";
-export const FIX_STEP_LABEL = "Fix goes here";
-export const STOPPED_END_TEXT = "Stopped here";
-const HARM_FALLBACK_TEXT = "The harm happens here";
 
 export function scanProblemPicture({ state, detail }: Finding): ProblemPicture | null {
   const path = detail?.attackPath;

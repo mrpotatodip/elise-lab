@@ -90,10 +90,10 @@ Every `confirmed` and `needs_validation` record carries `plain` and a `label` on
 - `plain.what_happens`: the harm in everyday words, such as "someone could read other customers' invoices".
 - `plain.fix` (`confirmed` only): the fix in one sentence.
 - `plain.check` (`needs_validation` only): what a person should check, in plain words.
-- `label` on every `trace` entry: at most six words that say what happens at that step.
+- `label` on every `trace` entry: at most six words that say what happens at that step. The first entry's `label` must say who sends what, such as "Visitor sends a file"; the dashboard picture starts with it.
 - `fix_at` (`confirmed` only): the position, counted from 0, of the `trace` entry where the fix goes.
 
-In these fields use no file names, no code and no security terms. Do not use any word of `plain-jargon.json` (matched as a whole word, in any letter case); `validate-findings.cjs` refuses the record when one appears, and also when a field is missing for the verdict, is over its length limit, has a label of more than six words, or has a `fix_at` that is not a `trace` position. Keep the technical words in the other fields, where they are.
+In these fields use no file names, no code and no security terms. Do not use any word of `plain-jargon.json` (matched as a whole word, in any letter case, with its plural and verb endings such as "exploited" or "vulnerabilities"); `validate-findings.cjs` refuses the record when one appears, and also when a field is missing for the verdict, is over its length limit, has a label of more than six words, or has a `fix_at` that is not a `trace` position. Keep the technical words in the other fields, where they are.
 
 ### Phase 5: Verify the final records with fresh eyes
 

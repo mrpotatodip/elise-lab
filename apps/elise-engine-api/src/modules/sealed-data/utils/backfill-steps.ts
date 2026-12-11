@@ -24,6 +24,8 @@ export const BACKFILL_STEPS: readonly BackfillStep[] = [
       "fix",
       "needs",
       "actor",
+      "plain_json",
+      "attack_path_json",
     ].map((name) => ({ name })),
     fingerprint: "own",
   },

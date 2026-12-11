@@ -1,4 +1,6 @@
 export * from "./scan-option-copy";
+export * from "./scan-finding-section-copy";
+export * from "./scan-picture-copy";
 export * from "./scan-report-copy";
 export * from "./scan-resume-copy";
 export * from "./scan-source-copy";

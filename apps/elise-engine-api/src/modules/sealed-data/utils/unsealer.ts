@@ -1,10 +1,5 @@
-import { z } from "zod";
-import {
-  AttackPathStepSchema,
-  FindingPlainSchema,
-  type AttackPathStep,
-  type FindingPlain,
-} from "@repo/contracts/elise";
+import type { z } from "zod";
+import { AttackPathJsonSchema, PlainJsonSchema } from "#/modules/sealed-data/schemas";
 import {
   isSealed,
   openBytes,
@@ -60,39 +55,21 @@ type FindingText = {
   plainJson?: string | null;
 };
 
-const PlainJsonSchema = z.string().transform((text, ctx) => {
-  const parsed = z.safeParse(FindingPlainSchema, JSON.parse(text));
-  if (!parsed.success) ctx.issues.push({ code: "custom", message: "not plain words", input: text });
-  return parsed.success ? parsed.data : z.NEVER;
-});
-
-const AttackPathJsonSchema = z.string().transform((text, ctx) => {
-  const parsed = z.safeParse(z.array(AttackPathStepSchema).min(1), JSON.parse(text));
-  if (!parsed.success) ctx.issues.push({ code: "custom", message: "not an Attack path", input: text });
-  return parsed.success ? parsed.data : z.NEVER;
-});
-
-export const openFindingPlain = async (
+const openStoredJson = async <Schema extends z.ZodType>(
   unsealer: Unsealer,
-  plainJson: string | null | undefined,
-): Promise<FindingPlain | undefined> => {
-  if (plainJson === null || plainJson === undefined) return undefined;
-  const opened = await unsealer.text(plainJson);
-  if (!opened.startsWith("{")) return undefined;
-  const parsed = PlainJsonSchema.safeParse(opened);
+  schema: Schema,
+  stored: string | null | undefined,
+): Promise<z.output<Schema> | undefined> => {
+  if (stored === null || stored === undefined) return undefined;
+  const parsed = schema.safeParse(await unsealer.text(stored));
   return parsed.success ? parsed.data : undefined;
 };
 
-export const openAttackPath = async (
-  unsealer: Unsealer,
-  attackPathJson: string | null | undefined,
-): Promise<AttackPathStep[] | undefined> => {
-  if (attackPathJson === null || attackPathJson === undefined) return undefined;
-  const opened = await unsealer.text(attackPathJson);
-  if (!opened.startsWith("[")) return undefined;
-  const parsed = AttackPathJsonSchema.safeParse(opened);
-  return parsed.success ? parsed.data : undefined;
-};
+export const openFindingPlain = (unsealer: Unsealer, plainJson: string | null | undefined) =>
+  openStoredJson(unsealer, PlainJsonSchema, plainJson);
+
+export const openAttackPath = (unsealer: Unsealer, attackPathJson: string | null | undefined) =>
+  openStoredJson(unsealer, AttackPathJsonSchema, attackPathJson);
 
 export const openFindingText = async <Row extends FindingText>(unsealer: Unsealer, row: Row): Promise<Row> => ({
   ...row,

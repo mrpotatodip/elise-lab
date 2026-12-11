@@ -1,6 +1,9 @@
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static NEXT_FILE: AtomicUsize = AtomicUsize::new(0);
 
 fn skill() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")
@@ -54,7 +57,7 @@ fn needs_validation() -> Value {
 fn checked(record: &Value) -> (bool, String) {
     let dir = std::env::temp_dir().join(format!("elise-plain-findings-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(format!("record-{}.json", record.to_string().len()));
+    let file = dir.join(format!("record-{}.json", NEXT_FILE.fetch_add(1, Ordering::Relaxed)));
     std::fs::write(&file, Value::Array(vec![record.clone()]).to_string()).unwrap();
     let out = Command::new("node").arg(skill().join("validate-findings.cjs")).arg(&file).output().expect("node must be installed");
     let _ = std::fs::remove_file(&file);
@@ -67,6 +70,14 @@ fn a_valid_confirmed_record_and_a_valid_needs_validation_record_pass() {
         let (passed, why) = checked(&record);
         assert!(passed, "{record}: {why}");
     }
+}
+
+#[test]
+fn abbreviations_do_not_end_a_sentence() {
+    let mut record = confirmed();
+    record["plain"]["summary"] = json!("Anyone, e.g. a visitor, can upload files, i.e. any type, etc. The site keeps them vs. refusing.");
+    let (passed, why) = checked(&record);
+    assert!(passed, "{why}");
 }
 
 #[test]
@@ -100,6 +111,27 @@ fn the_check_refuses_a_record_that_breaks_the_plain_text_rules_and_names_the_fie
             "plain.what_happens",
         ),
     ];
+    let inflected = [
+        "Someone exploited it.",
+        "Many exploits exist.",
+        "Known vulnerabilities remain.",
+        "Extra privileges are given.",
+        "Several injections happen.",
+        "The payloads are stored.",
+        "The sinks are open.",
+        "The invariants are broken.",
+        "Two principals share it.",
+        "The input is sanitized.",
+    ];
+    let mut cases = cases;
+    for text in inflected {
+        cases.push(("an inflected jargon word", with(confirmed(), |r| r["plain"]["what_happens"] = json!(text)), "plain.what_happens"));
+    }
+    cases.push((
+        "summary of three sentences with abbreviations",
+        with(confirmed(), |r| r["plain"]["summary"] = json!("One thing, e.g. this. Two things. Three things.")),
+        "plain.summary",
+    ));
     for (name, record, field) in cases {
         let (passed, why) = checked(&record);
         assert!(!passed && why.contains(field), "{name}: expected a refusal naming {field}, got passed={passed}: {why}");
