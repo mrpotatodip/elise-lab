@@ -84,10 +84,12 @@ export function ScanFindingSheet({
               <ScanFindingDetail finding={finding} layout="sheet" />
               {finding.detail && (
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-6">
-                  <div className="grid content-start gap-0.5">
-                    <dt className="text-xs text-muted-foreground">Type</dt>
-                    <dd className="text-sm font-medium">{finding.detail.class}</dd>
-                  </div>
+                  {!finding.detail.plain && (
+                    <div className="grid content-start gap-0.5">
+                      <dt className="text-xs text-muted-foreground">Type</dt>
+                      <dd className="text-sm font-medium">{finding.detail.class}</dd>
+                    </div>
+                  )}
                   {facts}
                 </dl>
               )}

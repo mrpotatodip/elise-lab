@@ -1,3 +1,5 @@
+import type { z } from "zod";
+import { AttackPathJsonSchema, PlainJsonSchema } from "#/modules/sealed-data/schemas";
 import {
   isSealed,
   openBytes,
@@ -49,7 +51,25 @@ type FindingText = {
   evidence: string | null;
   fix: string | null;
   needs: string | null;
+  actor: string | null;
+  plainJson?: string | null;
 };
+
+const openStoredJson = async <Schema extends z.ZodType>(
+  unsealer: Unsealer,
+  schema: Schema,
+  stored: string | null | undefined,
+): Promise<z.output<Schema> | undefined> => {
+  if (stored === null || stored === undefined) return undefined;
+  const parsed = schema.safeParse(await unsealer.text(stored));
+  return parsed.success ? parsed.data : undefined;
+};
+
+export const openFindingPlain = (unsealer: Unsealer, plainJson: string | null | undefined) =>
+  openStoredJson(unsealer, PlainJsonSchema, plainJson);
+
+export const openAttackPath = (unsealer: Unsealer, attackPathJson: string | null | undefined) =>
+  openStoredJson(unsealer, AttackPathJsonSchema, attackPathJson);
 
 export const openFindingText = async <Row extends FindingText>(unsealer: Unsealer, row: Row): Promise<Row> => ({
   ...row,
@@ -61,6 +81,7 @@ export const openFindingText = async <Row extends FindingText>(unsealer: Unseale
   evidence: await unsealer.textOrNull(row.evidence),
   fix: await unsealer.textOrNull(row.fix),
   needs: await unsealer.textOrNull(row.needs),
+  actor: await unsealer.textOrNull(row.actor),
 });
 
 type JobText = {

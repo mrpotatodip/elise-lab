@@ -492,6 +492,72 @@ function isSafeRelativeSourcePath(value) {
     !WINDOWS_RESERVED_COMPONENT.test(segment));
 }
 
+const PLAIN_LIMITS = Object.freeze({
+  summary: { sentences: 2, characters: 300 },
+  who: { characters: 150 },
+  what_happens: { characters: 300 },
+  fix: { sentences: 1, characters: 250 },
+  check: { characters: 400 },
+});
+const LABEL_MAX_WORDS = 6;
+const JARGON_FILE = "plain-jargon.json";
+let jargonPattern = null;
+
+function inflections(word) {
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  const trimmed = word.trim();
+  if (trimmed.endsWith("y")) return `${escape(trimmed.slice(0, -1))}(?:y|ies)`;
+  if (trimmed.endsWith("e")) return `${escape(trimmed)}[sd]?|${escape(trimmed.slice(0, -1))}ing`;
+  return `${escape(trimmed)}(?:s|es|ed|ing)?`;
+}
+
+function loadJargonPattern() {
+  if (jargonPattern !== null) return jargonPattern;
+  const words = JSON.parse(fs.readFileSync(path.join(__dirname, JARGON_FILE), "utf8"));
+  jargonPattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${words.map(inflections).join("|")})(?![\\p{L}\\p{N}_])`, "iu");
+  return jargonPattern;
+}
+
+function sentenceCount(text) {
+  const withoutAbbreviations = text.replace(/(?<![\p{L}\p{N}_])(?:e\.g|i\.e|etc|vs)\./giu, (match) => match.slice(0, -1));
+  return withoutAbbreviations.split(/[.!?]+(?:\s+|$)/u).filter((part) => part.trim() !== "").length;
+}
+
+function collectPlainErrors(finding, base) {
+  const errors = [];
+  const jargon = loadJargonPattern();
+  const plain = finding.plain;
+  if (plain && typeof plain === "object" && !Array.isArray(plain)) {
+    for (const [field, limit] of Object.entries(PLAIN_LIMITS)) {
+      const text = plain[field];
+      if (typeof text !== "string") continue;
+      if (codePointLength(text) > limit.characters) {
+        errors.push(`${base}.plain.${field}: must be at most ${limit.characters} characters, got ${codePointLength(text)}`);
+      }
+      if (limit.sentences && sentenceCount(text) > limit.sentences) {
+        errors.push(`${base}.plain.${field}: must be at most ${limit.sentences} sentence(s), got ${sentenceCount(text)}`);
+      }
+      const word = text.match(jargon);
+      if (word) errors.push(`${base}.plain.${field}: must not use the word ${safeQuote(word[0])}; write it for a reader who does not code`);
+    }
+  }
+  if (Array.isArray(finding.trace)) {
+    finding.trace.forEach((step, index) => {
+      if (!step || typeof step.label !== "string") return;
+      const words = step.label.split(/\s+/u).filter((part) => part !== "").length;
+      if (words > LABEL_MAX_WORDS) {
+        errors.push(`${base}.trace[${index}].label: must be at most ${LABEL_MAX_WORDS} words, got ${words}`);
+      }
+      const word = step.label.match(jargon);
+      if (word) errors.push(`${base}.trace[${index}].label: must not use the word ${safeQuote(word[0])}; write it for a reader who does not code`);
+    });
+    if (Number.isInteger(finding.fix_at) && finding.fix_at >= finding.trace.length) {
+      errors.push(`${base}.fix_at: must be the position of a trace entry (0 to ${finding.trace.length - 1}), got ${finding.fix_at}`);
+    }
+  }
+  return errors;
+}
+
 function collectFindingSemanticErrors(findings) {
   const errors = createErrorList();
   if (!Array.isArray(findings)) return errors;
@@ -556,6 +622,9 @@ function collectFindingSemanticErrors(findings) {
     }
 
     const verdict = finding.verdict;
+    if (verdict === "confirmed" || verdict === "needs_validation") {
+      errors.push(...collectPlainErrors(finding, base));
+    }
     if (verdict === "confirmed") {
       for (const forbidden of ["claimed_root_cause", "blockers", "validation_plan", "reason"]) {
         if (hasOwn(finding, forbidden)) errors.push(`${base}: confirmed finding must not contain ${safeQuote(forbidden)}`);

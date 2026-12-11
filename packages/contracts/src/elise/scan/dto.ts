@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { FindingPlainSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
+  ATTACK_PATH_KIND_VALUES,
   FINDING_LATEST_SCAN_VALUES,
   FINDING_SEVERITY_VALUES,
   FINDING_STATUS_VALUES,
@@ -281,6 +283,14 @@ export const FindingTriageSchema = z.object({
   decidedBy: z.string().nullable().default(null),
 });
 
+export const AttackPathStepSchema = z.object({
+  kind: z.enum(ATTACK_PATH_KIND_VALUES),
+  label: z.string(),
+  file: z.string(),
+  line: z.number().int(),
+  fix: z.literal(true).optional(),
+});
+
 export const FindingSchema = z.object({
   id: z.uuid(),
   scanId: z.string(),
@@ -298,6 +308,8 @@ export const FindingSchema = z.object({
   evidence: z.string().nullable(),
   fix: z.string().nullable(),
   needs: z.string().nullable(),
+  plain: FindingPlainSchema.optional(),
+  attackPath: z.array(AttackPathStepSchema).optional(),
   createdAt: z.string(),
   triage: FindingTriageSchema.nullable(),
 });
@@ -545,6 +557,7 @@ export type RepoListQuery = z.infer<typeof RepoListQuerySchema>;
 export type RepoBranch = z.infer<typeof RepoBranchSchema>;
 export type RepoBranchList = z.infer<typeof RepoBranchListSchema>;
 export type RepoDetail = z.infer<typeof RepoDetailSchema>;
+export type AttackPathStep = z.infer<typeof AttackPathStepSchema>;
 export type RepoFinding = z.infer<typeof RepoFindingSchema>;
 export type RepoFindingsQuery = z.infer<typeof RepoFindingsQuerySchema>;
 export type RepoFindingList = z.infer<typeof RepoFindingListSchema>;

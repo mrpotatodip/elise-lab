@@ -139,7 +139,12 @@ fn confirmed(fingerprint: &str) -> Value {
     let record = json!({
         "verdict": "confirmed", "fingerprint": fingerprint, "title": "Upload accepts any type", "description": "Any file is stored.",
         "root_cause": "No type check.", "intended_behavior": "Only images are stored.",
-        "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
+        "plain": {
+            "summary": "Anyone can upload any kind of file.", "who": "Any signed-in user",
+            "what_happens": "A user could store files that are not pictures.", "fix": "Only accept picture files."
+        },
+        "fix_at": 0,
+        "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
         "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no check"}], "conditions": [],
         "execution": {"attacker_perspective": "a signed-in user", "payloads": ["a text file"], "instructions": ["Upload the file."], "observed_result": "The source writes the file with no type check. Read, not run."},
         "remediation": {"strategy": "Check the type before the write."},

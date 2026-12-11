@@ -254,6 +254,14 @@ _Avoid_: Waiver, exception
 One security problem a Scan's verifier decided, with a status of `confirmed` or `needs_validation`.
 _Avoid_: Bug, issue, vulnerability (until a person checks it)
 
+**Attack path**:
+The ordered steps through the code that lead from an entry point to the harm, kept with a Finding (`trace` in the record, `attackPath` in the response). Each step has a kind, a short label, a file and a line. The confirmed Finding marks the step where the fix goes. The finding sheet draws it as the problem picture and the fix picture. It is never called a Trace, and it is not the Scan's Trace.
+_Avoid_: Trace (that is the Scan's list of Trace entries), call chain, data flow
+
+**Plain words**:
+The short explanation a Scan's verifier writes into a Finding record for a reader who does not code: a summary, who could do it, what would happen, and the fix (confirmed) or what to check (`needs_validation`). The Skill's findings check refuses a record whose plain words are missing, too long or use a word from its jargon list. A Finding stored without them shows only its technical text.
+_Avoid_: Summary (the Report has one), simple view
+
 **Live finding**:
 A Finding of a running Scan, shown before the Scan ends. The Scan's final Findings replace it when the Scan succeeds, and it is dropped when the Scan is stopped or fails. No one can make a decision or write a Comment on it.
 _Avoid_: Candidate, draft finding, preliminary finding

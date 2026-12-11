@@ -18,7 +18,12 @@ fn confirmed(fingerprint: &str, line: u64) -> Value {
     json!({
         "verdict": "confirmed", "fingerprint": fingerprint, "title": "Upload accepts any type", "description": "Any file is stored.",
         "root_cause": "No type check.", "intended_behavior": "Only images are stored.",
-        "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line, "scope": "upload", "description": "the write"}],
+        "plain": {
+            "summary": "Anyone can upload any kind of file.", "who": "Any signed-in user",
+            "what_happens": "A user could store files that are not pictures.", "fix": "Only accept picture files."
+        },
+        "fix_at": 0,
+        "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": line, "scope": "upload", "description": "the write"}],
         "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no check"}], "conditions": [],
         "execution": {"attacker_perspective": "a signed-in user", "payloads": ["a text file"], "instructions": ["Upload the file."], "observed_result": "The source writes the file with no type check. Read, not run."},
         "remediation": {"strategy": "Check the type before the write."},
@@ -521,6 +526,26 @@ fn a_bad_answer_gets_one_retry_that_says_what_was_wrong() {
 }
 
 #[test]
+fn an_answer_without_the_plain_fields_is_refused_and_asked_again() {
+    let mut without_plain = confirmed("fp-1", 1);
+    without_plain.as_object_mut().unwrap().remove("plain");
+    let mut scan = staged(
+        vec![hunted(UPLOAD, &["fp-1"])],
+        json!([candidate("fp-1")]),
+        &[
+            json!({"when": ["was refused", "missing required field \"plain\""], "answer": {"decision": "confirmed", "record": confirmed("fp-1", 1)}}),
+            checked("fp-1", without_plain),
+        ],
+    );
+
+    let result = scan.run("quick");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 2, "the first answer is refused and the checker is asked once more");
+    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
+}
+
+#[test]
 fn two_bad_answers_defer_the_area_and_keep_the_other_results_without_a_partial_scan() {
     let bad = [json!({"when": [about("fp-2")], "text": "I could not decide."}), checked("fp-1", confirmed("fp-1", 1))];
     let mut scan = two_candidates(&bad);
@@ -633,7 +658,12 @@ fn no_more_than_six_run_at_once_and_their_limits_never_pass_the_pool() {
 fn the_report_tells_a_confirmed_finding_from_a_lead() {
     let lead = json!({
         "verdict": "needs_validation", "fingerprint": "fp-2", "title": "Proxy may allow large bodies", "description": "The size limit is not in the code.",
-        "claimed_root_cause": "No size limit.", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
+        "claimed_root_cause": "No size limit.",
+        "plain": {
+            "summary": "Large uploads might not be stopped.", "who": "Any signed-in user",
+            "what_happens": "A user might send files big enough to slow the site.", "check": "Ask whoever runs the server for its upload size limit."
+        },
+        "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
         "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no limit"}], "blockers": ["The proxy settings are not in the repository."],
         "validation_plan": {"deployment": "Ask the owner for the proxy's body limit."}
     });
