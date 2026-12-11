@@ -28,7 +28,9 @@ const AcceptedSchema = z.union([z.number().min(0), z.array(z.unknown()).transfor
 
 const MetadataSchema = z.object({
   run_status: z.string().optional(),
-  critic_passes: z.array(z.object({ wave: z.number(), accepted: AcceptedSchema })).default([]),
+  critic_passes: z
+    .array(z.object({ wave: z.number(), accepted: AcceptedSchema, converged: z.boolean().optional() }))
+    .default([]),
   final_verifiers: z.array(z.object({ fingerprint: z.string(), agent_id: z.string() })).default([]),
 });
 

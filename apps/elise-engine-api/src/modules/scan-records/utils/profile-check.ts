@@ -85,6 +85,8 @@ const RULES = {
   "critic-waves-to-clean": (facts) => {
     const passes = facts.metadata.critic_passes;
     const last = passes.at(-1);
+    const lastTwo = passes.slice(-2);
+    if (lastTwo.length === 2 && lastTwo.every((pass) => pass.converged === true)) return true;
     return (
       last !== undefined &&
       last.accepted === 0 &&
