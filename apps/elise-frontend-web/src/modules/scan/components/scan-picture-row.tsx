@@ -11,7 +11,7 @@ const END_TONE = {
   stopped: GREEN_BOX,
 } as const satisfies Record<ProblemPictureEnd["tone"], string>;
 
-const BOX = "grid min-w-0 content-start gap-1 rounded-md border px-3 py-2 text-sm";
+const BOX = "grid min-w-0 flex-1 content-start gap-1 rounded-md border px-3 py-2 text-sm";
 
 function Arrow() {
   return <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />;
@@ -22,13 +22,13 @@ type ScanPictureRowProps = { steps: ProblemPictureStep[]; end: ProblemPictureEnd
 export function ScanPictureRow({ steps, end }: ScanPictureRowProps) {
   return (
     // oxlint-disable-next-line jsx-a11y/no-redundant-roles
-    <ol role="list" className="flex flex-wrap items-stretch gap-x-2 gap-y-3">
+    <ol role="list" className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-2 gap-y-3">
       {steps.map((step, index) => (
         <li key={`${step.kind}-${step.place}-${index}`} className="flex min-w-0 items-center gap-2">
           <div
             className={cn(
               BOX,
-              "max-w-56",
+              "h-full",
               step.kind === FIX_STEP_KIND ? GREEN_BOX : "border-border bg-card text-foreground",
             )}
           >
@@ -38,11 +38,12 @@ export function ScanPictureRow({ steps, end }: ScanPictureRowProps) {
           <Arrow />
         </li>
       ))}
-      <li className="flex min-w-0 items-center">
-        <div className={cn(BOX, "max-w-64 font-medium leading-snug", END_TONE[end.tone])}>
+      <li className="flex min-w-0 items-center gap-2">
+        <div className={cn(BOX, "h-full font-medium leading-snug", END_TONE[end.tone])}>
           {end.tone === "harm" && <span className="text-xs uppercase tracking-wider">{HARM_END_LABEL}</span>}
           {end.text}
         </div>
+        <span aria-hidden="true" className="size-4 shrink-0" />
       </li>
     </ol>
   );
