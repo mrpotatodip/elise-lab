@@ -288,6 +288,8 @@ export const AttackPathStepSchema = z.object({
   label: z.string(),
   file: z.string(),
   line: z.number().int(),
+  // The step where the fix goes; set on at most one step of a confirmed Finding.
+  fix: z.literal(true).optional(),
 });
 
 export const FindingSchema = z.object({

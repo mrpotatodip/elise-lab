@@ -1,3 +1,4 @@
+import type { AttackPathStep } from "@repo/contracts/elise";
 import { sha256Hex } from "@repo/db-elise";
 import type { ScanParams } from "#/schemas";
 import { SCAN_RECORDS_FULL_CLASS } from "#/modules/scan-records/constants";
@@ -13,11 +14,13 @@ const validationPlanText = (plan: { local?: string; deployment?: string }): stri
 };
 
 const attackPathJsonOf = (finding: FullFinding): string | null => {
-  const steps = (finding.trace ?? []).map((step) =>
-    step.kind && step.label && step.file && step.line !== undefined
-      ? { kind: step.kind, label: step.label, file: step.file, line: step.line }
-      : null,
-  );
+  const fixAt = finding.verdict === "confirmed" ? finding.fix_at : undefined;
+  const steps = (finding.trace ?? []).map((step, index) => {
+    if (!(step.kind && step.label && step.file && step.line !== undefined)) return null;
+    const whole: AttackPathStep = { kind: step.kind, label: step.label, file: step.file, line: step.line };
+    if (index === fixAt) whole.fix = true;
+    return whole;
+  });
   const whole = steps.length > 0 && steps.every((step) => step !== null);
   return whole ? JSON.stringify(steps) : null;
 };

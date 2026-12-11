@@ -9,7 +9,7 @@ import type { Finding } from "../schemas";
 import { scanFindingPrompt } from "../utils";
 import { ScanEvidence } from "./scan-evidence";
 import { ScanFindingCopy } from "./scan-finding-copy";
-import { ScanProblemPicture } from "./scan-problem-picture";
+import { ScanFixPicture, ScanProblemPicture } from "./scan-problem-picture";
 
 type SectionProps = { title: string; children: string | null | undefined; mono?: boolean };
 
@@ -77,6 +77,7 @@ function PlainSections({ finding, plain }: PlainSectionsProps) {
           <Item title="How to fix it" tone="success">
             {plain.fix}
           </Item>
+          <ScanFixPicture finding={finding} />
           {prompt && <ScanFindingCopy text={prompt} />}
         </div>
       ) : (

@@ -16,7 +16,9 @@ const PLAIN = {
   check: "Ask whoever owns orders if the lookup checks the customer.",
 };
 
-const finding = (state: Finding["state"], attackPath?: typeof STEPS): Finding => ({
+const withFixAt = (at: number) => STEPS.map((step, index) => (index === at ? { ...step, fix: true as const } : step));
+
+const finding = (state: Finding["state"], attackPath?: Array<(typeof STEPS)[number] & { fix?: true }>): Finding => ({
   title: "Orders are open",
   state,
   severity: "high",
@@ -66,6 +68,42 @@ describe("the problem picture of a Finding", () => {
       "src/orders.ts:9",
       "src/orders.ts:21",
     ]);
+  });
+
+  it.each([
+    [
+      "the first step",
+      0,
+      ["Customer asks for an order", "Fix goes here", "Order number goes on unchecked", "Any order is returned"],
+    ],
+    [
+      "the last step",
+      2,
+      ["Customer asks for an order", "Order number goes on unchecked", "Any order is returned", "Fix goes here"],
+    ],
+  ])(
+    "a confirmed Finding with the fix at %s: the green fix box follows that step, the end is stopped here",
+    (_name, at, labels) => {
+      const picture = scanProblemPicture(finding("confirmed", withFixAt(at)));
+
+      expect([picture?.fix?.steps.map((step) => step.label), picture?.fix?.end]).toEqual([
+        labels,
+        { tone: "stopped", text: "Stopped here" },
+      ]);
+    },
+  );
+
+  it("marks the fix box and keeps the other steps as they are", () => {
+    const fix = scanProblemPicture(finding("confirmed", withFixAt(1)))?.fix;
+
+    expect(fix?.steps.map((step) => step.kind)).toEqual(["entrypoint", "propagation", "fix", "sink"]);
+  });
+
+  it.each([
+    ["a needs_validation Finding", finding("needs_validation", withFixAt(1))],
+    ["a Finding with no fix step flagged", finding("confirmed", STEPS)],
+  ])("has no fix form for %s", (_name, input) => {
+    expect(scanProblemPicture(input)?.fix).toBeNull();
   });
 
   it.each([

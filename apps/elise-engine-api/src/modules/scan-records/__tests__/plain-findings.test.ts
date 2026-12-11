@@ -40,7 +40,7 @@ const STEPS = [
   { kind: "sink", label: "Any order is returned", file: "src/orders.ts", line: 21 },
 ];
 
-const record = (id: string, extra: { plain?: typeof PLAIN; trace?: unknown[] } = {}) => ({
+const record = (id: string, extra: { plain?: typeof PLAIN; trace?: unknown[]; fix_at?: number } = {}) => ({
   verdict: "confirmed",
   fingerprint: id,
   title: `Problem ${id}`,
@@ -157,6 +157,24 @@ describe("a Finding's Attack path", () => {
     const rows = await listed("without-path");
 
     expect(rows.map((finding) => finding.attackPath)).toEqual([undefined, undefined]);
+  });
+
+  it("flags the step where the fix goes, from the record's fix_at", async () => {
+    await recordScan("with-fix", [record("F-1", { trace: STEPS, fix_at: 1 })]);
+    const [finding] = await listed("with-fix");
+
+    expect(finding.attackPath?.map((step) => step.fix)).toEqual([undefined, true, undefined]);
+  });
+
+  it.each([
+    ["no fix_at", undefined],
+    ["a fix_at past the last step", 3],
+  ])("flags no step for %s", async (name, fixAt) => {
+    const scanId = `no-fix-${name.replaceAll(" ", "-")}`;
+    await recordScan(scanId, [record("F-2", { trace: STEPS, fix_at: fixAt })]);
+    const [finding] = await listed(scanId);
+
+    expect(finding.attackPath).toEqual(STEPS);
   });
 
   it("is the newest Scan's on a Branch", async () => {
