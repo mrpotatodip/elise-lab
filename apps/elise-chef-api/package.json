@@ -1,0 +1,38 @@
+{
+  "name": "elise-chef-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:log": "wrangler dev > .dev.log 2>&1",
+    "build": "tsc --noEmit",
+    "lint": "oxlint src",
+    "test": "vitest run",
+    "check": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit && oxlint src && vitest run"
+  },
+  "dependencies": {
+    "@effect/ai": "^0.37.0",
+    "@effect/experimental": "^0.61.1",
+    "@effect/platform": "^0.97.2",
+    "@effect/rpc": "^0.76.2",
+    "@repo/contracts": "workspace:*",
+    "@repo/db-elise": "workspace:*",
+    "drizzle-orm": "0.45.2",
+    "effect": "^3.22.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261001.1",
+    "@oxlint/plugins": "1.79.0",
+    "@repo/oxlint-effect": "workspace:*",
+    "@types/node": "^22.19.19",
+    "oxlint": "1.79.0",
+    "typescript": "^5.4.5",
+    "vitest": "^4.1.7",
+    "wrangler": "^4.147.0"
+  }
+}

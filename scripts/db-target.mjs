@@ -7,6 +7,7 @@
 // "Local tools" are the engine under `wrangler dev` (.dev.vars DATABASE_URL, and .env for the
 // Hyperdrive tenant connection), the db-elise scripts (packages/db-elise/.env) and the dashboard
 // (.dev.vars ELISE_ENGINE_URL: the local engine on dev, the deployed one on live).
+// Chef's api (.dev.vars DATABASE_URL), when that file exists: the branch on dev, nothing on live.
 // Connection strings come from `neonctl` (signed in on this machine) and are never printed.
 // Only the named keys change; every other line of each file stays as it is.
 import fs from "node:fs";
@@ -20,6 +21,7 @@ const FILES = {
   engineEnv: "apps/elise-engine-api/.env",
   dbEnv: "packages/db-elise/.env",
   dashboardVars: "apps/elise-frontend-web/.dev.vars",
+  chefVars: "apps/elise-chef-api/.dev.vars",
 };
 const BRANCH = { dev: "dev", live: "production" };
 const OWNER_ROLE = "neondb_owner";
@@ -116,6 +118,7 @@ function status(project) {
     [`${FILES.engineEnv} ${HYPERDRIVE_KEY}`, where(getKey(read(FILES.engineEnv), HYPERDRIVE_KEY))],
     [`${FILES.dbEnv} DATABASE_URL`, where(getKey(read(FILES.dbEnv), "DATABASE_URL"))],
     [`${FILES.dashboardVars} ELISE_ENGINE_URL`, getKey(read(FILES.dashboardVars), "ELISE_ENGINE_URL") ?? "not set"],
+    [`${FILES.chefVars} DATABASE_URL`, where(getKey(read(FILES.chefVars), "DATABASE_URL"))],
   ];
   const width = Math.max(...rows.map(([k]) => k.length));
   for (const [k, v] of rows) console.log(`${k.padEnd(width)}  ${v}`);
@@ -140,6 +143,8 @@ function point(project, target) {
   // On live the local engine gets no tenant connection, so `wrangler dev` cannot write production tenant rows.
   setKey(FILES.engineEnv, HYPERDRIVE_KEY, target === "dev" ? connection(project, branch, APP_ROLE) : null);
   setKey(FILES.dashboardVars, "ELISE_ENGINE_URL", ENGINE_URL[target]);
+  // Chef has no deployed api to protect production from, so on live its local api gets no database at all.
+  if (fs.existsSync(abs(FILES.chefVars))) setKey(FILES.chefVars, "DATABASE_URL", target === "dev" ? owner : null);
   console.log(`Local tools now use the ${branch} branch.\n`);
   status(project);
   if (target === "dev") {

@@ -1,9 +1,12 @@
+use elise_runner_core::chef::CHEF_TOKEN_VARIABLE;
 use elise_runner_core::store::{
-    FileStore, GivenToken, KeychainStore, TokenStore, HEADLESS_CLI_ACCESS_KEYCHAIN_SERVICE, HEADLESS_KEYCHAIN_SERVICE,
+    FileStore, GivenToken, KeychainStore, TokenStore, CHEF_KEYCHAIN_SERVICE, HEADLESS_CLI_ACCESS_KEYCHAIN_SERVICE,
+    HEADLESS_KEYCHAIN_SERVICE,
 };
 pub use elise_runner_core::store::{CLI_ACCESS_VARIABLE, TOKEN_VARIABLE};
 use std::path::PathBuf;
 
+const CHEF_TOKEN_FILE: &str = "chef-token";
 const TOKEN_FILE: &str = "token";
 const CLI_ACCESS_FILE: &str = "cli-access";
 
@@ -38,6 +41,10 @@ impl Slot {
 
     fn file(path: PathBuf, variable: &'static str, service: &'static str) -> Slot {
         Slot { place: TokenPlace::File(path.clone()), tokens: Box::new(FileStore::new(path)), variable, service }
+    }
+
+    pub fn chef() -> Slot {
+        Slot::open(CHEF_TOKEN_VARIABLE, CHEF_KEYCHAIN_SERVICE, CHEF_TOKEN_FILE)
     }
 
     pub fn tokens(&self) -> &dyn TokenStore {

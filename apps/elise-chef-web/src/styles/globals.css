@@ -1,0 +1,243 @@
+@import "tailwindcss";
+@import "sonner/dist/styles.css";
+
+/* -----
+   Tokens copied from apps/elise-frontend-web/src/styles/globals.css, so Chef
+   looks like the dashboard: Default (light) and Midnight (dark). Chef has no
+   theme picker and no sky themes: the system's colour scheme picks between the
+   two. Change a token in both files.
+   ----- */
+
+/* -----
+   DESIGN.md asks for at most about 65 characters a line. Tailwind's max-w-prose
+   is 65ch, the width of 65 zeros, which fits 71 to 80 letters of this font.
+   Reading text uses max-w-copy: 52ch measures at 64 characters or fewer.
+   ----- */
+@utility max-w-copy {
+  max-width: 52ch;
+}
+
+:root {
+  color-scheme: light;
+  --background: oklch(0.958 0.004 258);
+  --foreground: oklch(0.22 0.012 258);
+  --sidebar: oklch(0.93 0.005 258);
+  --card: oklch(0.99 0.002 258);
+  --card-foreground: oklch(0.22 0.012 258);
+  --popover: oklch(0.998 0.001 258);
+  --popover-foreground: oklch(0.22 0.012 258);
+  --primary: oklch(0.27 0.012 258);
+  --primary-foreground: oklch(0.99 0.002 258);
+  --primary-ink: oklch(0.3 0.012 258);
+  --secondary: oklch(0.9 0.006 258);
+  --secondary-foreground: oklch(0.26 0.012 258);
+  --muted: oklch(0.94 0.004 258);
+  --muted-foreground: oklch(0.36 0.012 258);
+  --accent: oklch(0 0 0 / 0.055);
+  --accent-foreground: oklch(0.2 0.012 258);
+  --destructive: oklch(0.52 0.19 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0 0 0 / 0.09);
+  --input: oklch(0 0 0 / 0.16);
+  --ring: oklch(0.4 0.015 258 / 0.5);
+
+  --status-success: oklch(0.4 0.12 155);
+  --status-success-soft: oklch(0.55 0.14 155 / 0.13);
+  --status-danger: oklch(0.44 0.18 27);
+  --status-danger-soft: oklch(0.58 0.2 27 / 0.12);
+  --status-warning: oklch(0.4 0.1 70);
+  --status-warning-soft: oklch(0.72 0.15 80 / 0.2);
+  --status-info: oklch(0.41 0.14 245);
+  --status-info-soft: oklch(0.6 0.14 245 / 0.13);
+  --status-neutral: oklch(0.38 0.012 258);
+  --status-neutral-soft: oklch(0.5 0.012 258 / 0.12);
+
+  /* Marks are colour used as a shape: a bar, a ring, a dot. They are brighter
+     and more saturated than the inks above, which have to carry text at 4.5:1,
+     and each keeps 3:1 against a card. */
+  --mark-success: oklch(0.6 0.12 160);
+  --mark-danger: oklch(0.6 0.17 18);
+  --mark-warning: oklch(0.66 0.14 72);
+  --mark-info: oklch(0.6 0.15 245);
+  --mark-neutral: oklch(0.62 0.015 258);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --radius: 0.75rem;
+
+  --glow: oklch(1 0 0 / 0.6);
+  --selection: oklch(0.3 0.012 258 / 0.16);
+
+  --shadow-card: inset 0 1px 0 oklch(1 0 0 / 0.9), 0 1px 2px oklch(0 0 0 / 0.06), 0 10px 24px -14px oklch(0 0 0 / 0.14);
+  --shadow-raised:
+    inset 0 1px 0 oklch(1 0 0 / 0.9), 0 1px 2px oklch(0 0 0 / 0.08), 0 18px 38px -16px oklch(0 0 0 / 0.28);
+  --shadow-control: 0 1px 1px oklch(0 0 0 / 0.05);
+  --shadow-primary: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 1px 2px oklch(0 0 0 / 0.3), 0 6px 14px -6px oklch(0 0 0 / 0.4);
+}
+
+/* -----
+   Midnight: Default turned dark. Surfaces are solid and step lighter as they
+   come forward. The primary action flips to near-white with dark text.
+   ----- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: oklch(0.175 0.01 258);
+    --foreground: oklch(0.95 0.004 258);
+    --sidebar: oklch(0.145 0.01 258);
+    --card: oklch(0.225 0.012 258);
+    --card-foreground: oklch(0.95 0.004 258);
+    --popover: oklch(0.26 0.013 258);
+    --popover-foreground: oklch(0.95 0.004 258);
+    --primary: oklch(0.93 0.005 258);
+    --primary-foreground: oklch(0.2 0.012 258);
+    --primary-ink: oklch(0.9 0.006 258);
+    --secondary: oklch(0.3 0.014 258);
+    --secondary-foreground: oklch(0.93 0.005 258);
+    --muted: oklch(0.25 0.012 258);
+    --muted-foreground: oklch(0.76 0.01 258);
+    --accent: oklch(1 0 0 / 0.07);
+    --accent-foreground: oklch(0.97 0.004 258);
+    --destructive: oklch(0.56 0.2 27);
+    --destructive-foreground: oklch(1 0 0);
+    --border: oklch(1 0 0 / 0.1);
+    --input: oklch(1 0 0 / 0.18);
+    --ring: oklch(0.85 0.01 258 / 0.5);
+
+    --status-success: oklch(0.8 0.15 155);
+    --status-success-soft: oklch(0.7 0.15 155 / 0.16);
+    --status-danger: oklch(0.78 0.14 27);
+    --status-danger-soft: oklch(0.65 0.19 27 / 0.2);
+    --status-warning: oklch(0.84 0.13 82);
+    --status-warning-soft: oklch(0.78 0.15 82 / 0.18);
+    --status-info: oklch(0.8 0.11 245);
+    --status-info-soft: oklch(0.65 0.14 245 / 0.2);
+    --status-neutral: oklch(0.82 0.01 258);
+    --status-neutral-soft: oklch(0.7 0.012 258 / 0.18);
+
+    --mark-success: oklch(0.74 0.15 155);
+    --mark-danger: oklch(0.72 0.17 25);
+    --mark-warning: oklch(0.82 0.14 85);
+    --mark-info: oklch(0.74 0.13 245);
+    --mark-neutral: oklch(0.72 0.015 258);
+
+    --glow: oklch(0.6 0.04 258 / 0.08);
+    --selection: oklch(0.8 0.04 258 / 0.3);
+
+    --shadow-card:
+      inset 0 1px 0 oklch(1 0 0 / 0.05), 0 1px 2px oklch(0 0 0 / 0.4), 0 10px 24px -14px oklch(0 0 0 / 0.6);
+    --shadow-raised:
+      inset 0 1px 0 oklch(1 0 0 / 0.07), 0 1px 2px oklch(0 0 0 / 0.5), 0 18px 38px -16px oklch(0 0 0 / 0.8);
+    --shadow-control: 0 1px 1px oklch(0 0 0 / 0.3);
+    --shadow-primary:
+      inset 0 1px 0 oklch(1 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.5), 0 6px 14px -6px oklch(0 0 0 / 0.6);
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-status-success: var(--status-success);
+  --color-status-success-soft: var(--status-success-soft);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-soft: var(--status-danger-soft);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-soft: var(--status-warning-soft);
+  --color-status-info: var(--status-info);
+  --color-status-info-soft: var(--status-info-soft);
+  --color-status-neutral: var(--status-neutral);
+  --color-status-neutral-soft: var(--status-neutral-soft);
+
+  --color-mark-success: var(--mark-success);
+  --color-mark-danger: var(--mark-danger);
+  --color-mark-warning: var(--mark-warning);
+  --color-mark-info: var(--mark-info);
+  --color-mark-neutral: var(--mark-neutral);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-control: var(--shadow-control);
+  --shadow-primary: var(--shadow-primary);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    overscroll-behavior-y: contain;
+  }
+  body {
+    @apply bg-background text-foreground;
+    position: relative;
+    min-height: 100svh;
+    background-image: radial-gradient(70rem 26rem at 78% -12%, var(--glow), transparent 70%);
+    background-repeat: no-repeat;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(svg.lucide) {
+    stroke-width: 1.5;
+  }
+  ::selection {
+    background: var(--selection);
+  }
+}
+
+/* Skeleton shimmer: a soft band sweeps across; still when motion is reduced. */
+@keyframes skeleton-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+[data-slot="skeleton"] {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklch, var(--foreground) 7%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="skeleton"] {
+    animation: none;
+  }
+}

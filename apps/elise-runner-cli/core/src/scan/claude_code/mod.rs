@@ -1,4 +1,6 @@
 mod check;
+pub(crate) use check::lacking_options;
+pub(crate) use run::claude_command;
 mod failure;
 mod limits;
 mod run;

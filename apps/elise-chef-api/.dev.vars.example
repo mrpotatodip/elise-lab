@@ -1,0 +1,7 @@
+# The Neon `dev` branch. `pnpm db:target dev` writes it.
+DATABASE_URL=
+# The Party the page acts as. A Chef token made there acts as the same one.
+# pnpm -s --filter @repo/db-elise db:query "select email, party_id from auth_user" --table
+CHEF_OWNER_PARTY_ID=
+# Where the Chef page runs; start_session hands out links under it.
+CHEF_WEB_URL=http://localhost:3400

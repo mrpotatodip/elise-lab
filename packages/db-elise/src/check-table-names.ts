@@ -6,7 +6,7 @@ import * as schema from "./schema";
 // Every table name starts with its group, or is a
 // group root. See docs/standards/database.md.
 // -----
-const PREFIXES = ["party_", "tenant_", "scan_", "platform_", "access_", "auth_", "chat_bot_"];
+const PREFIXES = ["party_", "tenant_", "scan_", "platform_", "access_", "auth_", "chat_bot_", "chef_"];
 const ROOTS = new Set(["parties", "tenants", "scans"]);
 
 const names = Object.values(schema).flatMap((value) => (is(value, PgTable) ? [getTableConfig(value).name] : []));

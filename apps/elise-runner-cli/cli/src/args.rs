@@ -42,6 +42,7 @@ pub enum Parsed {
     Completions(String),
     Version,
     Usage(String),
+    Chef(crate::chef::Request),
 }
 
 pub const MAX_PARALLEL: usize = 3;
@@ -124,6 +125,11 @@ fn wants_help(args: &[String]) -> bool {
 }
 
 pub fn parse(args: &[String]) -> Parsed {
+    if let [first, rest @ ..] = args {
+        if first == "chef" {
+            return crate::chef::parse(rest).map_or_else(Parsed::Usage, Parsed::Chef);
+        }
+    }
     let joined = joined_command(args);
     let args = joined.as_deref().unwrap_or(args);
     let wants_help = wants_help(args);

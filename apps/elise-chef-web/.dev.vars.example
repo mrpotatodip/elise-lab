@@ -1,0 +1,4 @@
+# Leave both unset on your own computer. In front of a deploy: the Access application's team domain
+# (such as name.cloudflareaccess.com) and its Application Audience (AUD) tag.
+# CHEF_ACCESS_TEAM_DOMAIN=
+# CHEF_ACCESS_AUD=

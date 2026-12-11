@@ -9,7 +9,9 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTRACTS = "packages/contracts/src";
-const APPS = ["apps/elise-engine-api/src", "apps/elise-frontend-web/src"];
+const APPS = ["elise-engine-api", "elise-frontend-web", "elise-chef-api", "elise-chef-web"].map(
+  (app) => `apps/${app}/src`,
+);
 const EXPORTED_SCHEMA = /^export const (\w+Schema)\b/gm;
 
 const sourceFiles = (dir) =>

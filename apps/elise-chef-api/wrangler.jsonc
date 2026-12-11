@@ -1,0 +1,23 @@
+{
+  "name": "elise-chef-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-15",
+  // The shared database client imports node-postgres.
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Not deployed yet: hosting and secrets come before the first deploy (spec #815).
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "class_name": "ChefSessionObject", "name": "CHEF_SESSION" },
+      { "class_name": "ChefHelperObject", "name": "CHEF_HELPER" },
+    ],
+  },
+  "exports": {
+    "ChefSessionObject": { "type": "durable-object", "storage": "sqlite" },
+    "ChefHelperObject": { "type": "durable-object", "storage": "sqlite" },
+  },
+  // Secrets and local values (.dev.vars.example): DATABASE_URL, CHEF_OWNER_PARTY_ID, CHEF_WEB_URL
+  "dev": { "port": 3401, "inspector_port": 9401 },
+}
