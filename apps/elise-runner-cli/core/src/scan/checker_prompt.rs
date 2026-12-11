@@ -71,10 +71,7 @@ pub(super) struct About<'a> {
 impl About<'_> {
     fn opening(&self, task: &str) -> Vec<String> {
         let mut parts = vec![
-            format!(
-                "You are one checker in a security audit. Your agent ID is {}. You did not hunt this candidate.\nCandidate fingerprint: {}\nTask: {task}",
-                self.agent_id, self.fingerprint
-            ),
+            format!("You are one checker in a security audit. You did not hunt this candidate.\nTask: {task}"),
             RUNNER_RULES.to_string(),
         ];
         if !self.scope.is_empty() {
@@ -86,11 +83,16 @@ impl About<'_> {
         parts
     }
 
-    fn context(&self, parts: &mut Vec<String>) {
+    fn shared_context(&self, parts: &mut Vec<String>) {
         parts.push(self.skill.principles.clone());
         if !self.architecture.is_empty() {
             parts.push(format!("The architecture notes of this audit:\n{}", self.architecture));
         }
+        parts.push(format!("report-schema.json, the shape a record must match:\n{}", self.skill.schema));
+    }
+
+    fn own_context(&self, parts: &mut Vec<String>) {
+        parts.push(format!("Your agent ID is {}.\nCandidate fingerprint: {}", self.agent_id, self.fingerprint));
         let units: Vec<Value> = self
             .units
             .iter()
@@ -114,19 +116,19 @@ impl About<'_> {
         if !self.prior.is_empty() {
             parts.push(format!("Records of earlier scans with the same fingerprint:\n{}", Value::Array(self.prior.to_vec())));
         }
-        parts.push(format!("report-schema.json, the shape a record must match:\n{}", self.skill.schema));
     }
 
     pub(super) fn check(&self, candidate: &[Value]) -> String {
         let mut parts = self.opening("validate the candidate, then check the record you return");
         parts.push(self.skill.candidate_prompt.clone());
         parts.push(format!("Before you answer, check the record you return as a final verifier would.\n{}", self.skill.record_checks));
+        self.shared_context(&mut parts);
+        self.own_context(&mut parts);
         if candidate.is_empty() {
-            parts.push("The hunter left no record for this fingerprint, only the coverage units below. Establish from the source what was claimed and write the record yourself.".to_string());
+            parts.push("The hunter left no record for this fingerprint, only the coverage units above. Establish from the source what was claimed and write the record yourself.".to_string());
         } else {
             parts.push(format!("The candidate:\n{}", Value::Array(candidate.to_vec())));
         }
-        self.context(&mut parts);
         parts.push(format!(
             "Answer with {{\"decision\": \"confirmed|needs_validation|rejected\", \"record\": {{...}}}}. The record's verdict is your decision and its fingerprint is {}.",
             self.fingerprint
@@ -137,8 +139,9 @@ impl About<'_> {
     pub(super) fn final_check(&self, record: &Value) -> String {
         let mut parts = self.opening("verify this final record with fresh eyes");
         parts.push(self.skill.final_checks.clone());
+        self.shared_context(&mut parts);
+        self.own_context(&mut parts);
         parts.push(format!("The record to verify:\n{record}"));
-        self.context(&mut parts);
         parts.push(format!(
             "Answer with {{\"decision\": \"verified\", \"fingerprint\": \"{0}\"}}, or with {{\"decision\": \"replace\", \"reason\": \"...\", \"record\": {{...}}}} whose fingerprint is {0}.",
             self.fingerprint
@@ -160,5 +163,36 @@ mod tests {
         assert!(skill.final_checks.contains("fresh `research` verifier"));
         assert!(skill.principles.contains("Require a boundary and result"));
         assert!(skill.schema.contains("\"needs_validation\""));
+    }
+
+    #[test]
+    fn two_checker_prompts_of_one_scan_are_the_same_up_to_the_end_of_the_shared_part() {
+        let skill = Skill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
+        let scope = vec!["src".to_string()];
+        let (first, second) = (vec![json!({ "surface": "FIRST-SURFACE" })], vec![json!({ "surface": "SECOND-SURFACE" })]);
+        let about = |agent_id, fingerprint, units| About {
+            skill: &skill,
+            agent_id,
+            fingerprint,
+            units,
+            architecture: "ARCH NOTES",
+            prior: &[],
+            open: None,
+            scope: &scope,
+        };
+        let shared = |a: &str, b: &str| a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
+
+        let (a, b) = (about("agent-AAA", "fp-AAA", &first), about("agent-BBB", "fp-BBB", &second));
+        let (check_a, check_b) = (a.check(&[json!({ "title": "ONE" })]), b.check(&[json!({ "title": "TWO" })]));
+        let (final_a, final_b) = (a.final_check(&json!({ "title": "ONE" })), b.final_check(&json!({ "title": "TWO" })));
+
+        let check_prefix = &check_a[..shared(&check_a, &check_b)];
+        for part in [&skill.candidate_prompt, &skill.record_checks, &skill.principles, &skill.schema, "ARCH NOTES"] {
+            assert!(check_prefix.contains(part), "missing from the shared start of a check: {part}");
+        }
+        let final_prefix = &final_a[..shared(&final_a, &final_b)];
+        for part in [&skill.final_checks, &skill.principles, &skill.schema, "ARCH NOTES"] {
+            assert!(final_prefix.contains(part), "missing from the shared start of a final check: {part}");
+        }
     }
 }

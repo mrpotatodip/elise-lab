@@ -3,7 +3,7 @@ use super::candidates::candidates;
 use super::files::agent_text;
 use super::job::{Job, Profile};
 use super::runner_phase::{listed, short};
-use super::skill_text::{between, companion_list, core_principles, part, read_file, RUNNER_RULES};
+use super::skill_text::{between, companion_list, core_principles, part, read_file, without_more_blocks, RUNNER_RULES};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -33,7 +33,7 @@ const SHOWN_FIELDS: [&str; 13] = [
     "unresolved",
 ];
 
-const ANSWER_RULES: &str = "Everything you list in \"missing_units\" and \"reassign_ids\" counts as accepted work, so list only real gaps and give two empty lists when there is none. In \"reassign_ids\" use the short coverage_id of the ledger above, and give each one its source-backed reason in \"reassign_reasons\", like {\"u3\":\"<what the earlier review did not close>\"}. Write every attack_class as \"ATTACK-CLASSES.md#<class>\" or \"<companion file>#<class>\", and every starting path from the repository's root.";
+const ANSWER_RULES: &str = "Everything you list in \"missing_units\" and \"reassign_ids\" counts as accepted work, so list only real gaps and give two empty lists when there is none. In \"reassign_ids\" use the short coverage_id of the ledger below, and give each one its source-backed reason in \"reassign_reasons\", like {\"u3\":\"<what the earlier review did not close>\"}. Write every attack_class as \"ATTACK-CLASSES.md#<class>\" or \"<companion file>#<class>\", and every starting path from the repository's root.";
 
 pub(super) fn is_critic_gap(unresolved: &str) -> bool {
     unresolved.starts_with(CRITIC_GAP)
@@ -60,7 +60,7 @@ impl CriticSkill {
         Ok(CriticSkill {
             principles: core_principles(&main)?,
             rules: part(between(&hunting, "## Coverage-critic waves", "The parent rejects proposed units"), "coverage critic rules")?,
-            classes: read_file(folder, "ATTACK-CLASSES.md")?.trim().to_string(),
+            classes: without_more_blocks(&read_file(folder, "ATTACK-CLASSES.md")?),
             folder: folder.to_path_buf(),
         })
     }
@@ -103,8 +103,7 @@ impl Critic<'_> {
         let (skill, out) = (self.skill, self.work.join("out"));
         let profile = self.job.profile().name();
         let mut parts = vec![format!(
-            "You are the coverage critic of a security audit, run after hunter wave {}.\nProfile: {profile}\nYou are a fresh agent: you neither mapped nor hunted this repository. You propose coverage, not findings.",
-            self.wave
+            "You are the coverage critic of a security audit.\nProfile: {profile}\nYou are a fresh agent: you neither mapped nor hunted this repository. You propose coverage, not findings."
         )];
         parts.push(RUNNER_RULES.to_string());
         if !self.job.scope_paths.is_empty() {
@@ -119,6 +118,15 @@ impl Critic<'_> {
         }
         parts.push(skill.classes.clone());
         parts.push(format!("The companion files and when each applies:\n\n{}", companion_list(&skill.folder).join("\n\n")));
+        if let Some(open) = agent_text(&out.join("open-problems.json")) {
+            parts.push(format!("Problems earlier audits of this branch found that are still open:\n{}", open.trim()));
+        }
+        if let Some(decided) = agent_text(&out.join("decided-problems.json")) {
+            parts.push(format!("Problems a person already decided about on this branch:\n{}", decided.trim()));
+        }
+        parts.push(skill.rules.clone());
+        parts.push(ANSWER_RULES.to_string());
+        parts.push(format!("You run after hunter wave {}.", self.wave));
         parts.push(format!(
             "The coverage ledger, one unit on each line:\n{}",
             lines(self.ledger.iter().enumerate().map(|(at, unit)| shown(at, unit)))
@@ -132,14 +140,6 @@ impl Critic<'_> {
             "Areas the hunters of the last wave named as covered by no unit. Judge each one yourself against the code:\n{}",
             lines(self.uncovered.iter().map(Value::to_string))
         ));
-        if let Some(open) = agent_text(&out.join("open-problems.json")) {
-            parts.push(format!("Problems earlier audits of this branch found that are still open:\n{}", open.trim()));
-        }
-        if let Some(decided) = agent_text(&out.join("decided-problems.json")) {
-            parts.push(format!("Problems a person already decided about on this branch:\n{}", decided.trim()));
-        }
-        parts.push(skill.rules.clone());
-        parts.push(ANSWER_RULES.to_string());
         parts.join("\n\n")
     }
 }
@@ -339,5 +339,25 @@ mod tests {
         let skill = CriticSkill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
 
         assert!(skill.rules.contains("\"missing_units\"") && skill.rules.contains("It proposes coverage, not findings."));
+    }
+
+    #[test]
+    fn two_critic_prompts_of_one_scan_are_the_same_up_to_the_end_of_the_shared_part() {
+        let skill = CriticSkill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
+        let job = super::super::tests::full_job(Some(12.0), 50.0);
+        let work = std::env::temp_dir().join(format!("elise-critic-order-{}", std::process::id()));
+        std::fs::create_dir_all(work.join("out")).unwrap();
+        std::fs::write(work.join("out/architecture.md"), "ARCH NOTES").unwrap();
+        let (first, second) = (vec![json!({ "surface": "FIRST-SURFACE" })], vec![json!({ "surface": "SECOND-SURFACE" })]);
+        let build = |wave, ledger: &[Value]| Critic { skill: &skill, job: &job, work: &work, wave, ledger, uncovered: &[] }.prompt();
+
+        let (a, b) = (build(1, &first), build(2, &second));
+        let shared = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
+        let _ = std::fs::remove_dir_all(&work);
+
+        let prefix = &a[..shared];
+        for part in [&skill.rules, &skill.classes, &skill.principles, "ARCH NOTES"] {
+            assert!(prefix.contains(part), "missing from the shared start: {part}");
+        }
     }
 }

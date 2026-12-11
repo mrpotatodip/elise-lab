@@ -19,6 +19,8 @@ These four differ from upstream `b76cf16`. They leave out upstream's unit review
 
 `build-coverage-ledger.cjs` is ours (its `assign` command writes the hunter groups, ADR 0006). The Runner app runs it beside `validate-coverage-ledger.cjs` and requires that file's exports, so a change to the ledger schema updates both together (ADR 0006).
 
+`pick-more-blocks.cjs` is ours too. It reads a hunter group's Hunt pack and writes the More to check blocks, and the "More attack classes" blocks of the companion files, that the words of the code select, using `companionParts`, `moreChecks` and `codeWords` of `attack-classes.cjs`. The Runner app runs it for each group before the hunt and adds the result to the hunter's prompt.
+
 `windows-input-shim.cjs` is ours too. The Runner app preloads it when it runs a check on Windows, because Node there has no `O_NOFOLLOW` and the upstream checks refuse every input without it (ADR 0006).
 
 ## Files kept as upstream wrote them

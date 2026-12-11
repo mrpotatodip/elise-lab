@@ -1,6 +1,6 @@
 use super::answer::{check_ledger, Refusals, Refused};
 use super::candidates::keep_candidates;
-use super::checks::{ledger_values, write_hunter_assignments, CheckFailure, HUNTER_ASSIGNMENTS_FILE};
+use super::checks::{add_more_blocks_to_packs, ledger_values, write_hunter_assignments, CheckFailure, HUNTER_ASSIGNMENTS_FILE};
 use super::critic::{deferral, Critic, CriticSkill, Review, CRITIC_ANSWER};
 use super::files::agent_text;
 use super::hunt_answer::read_hunt_answer;
@@ -157,6 +157,7 @@ pub(super) async fn hunt_wave(
     let mut wave = Wave::default();
     write_hunter_assignments(phase.tools, work, phase.stop).await.map_err(CheckFailure::message)?;
     leave_hunt_packs(phase.job, work, phase.stop).await;
+    add_more_blocks_to_packs(phase.tools, work, phase.stop).await;
     let mut ledger = ledger_values(work);
     if ledger.is_empty() {
         return Err(Halt::Failed("The hunt phase has no coverage ledger to work from.".to_string()));

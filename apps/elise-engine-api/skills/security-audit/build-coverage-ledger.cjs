@@ -32,6 +32,8 @@ const DEFAULT_CLASSES = [
   "Cryptography and secrets",
   "Business logic",
 ];
+// `standard` and `deep` add the class of absent and uneven controls; `quick` keeps the five.
+const defaultClasses = (profile) => (profile === "quick" ? DEFAULT_CLASSES : [...DEFAULT_CLASSES, "Absent and uneven controls"]);
 const CLASS_PREFIX = "ATTACK-CLASSES.md#";
 const MAX_ERRORS = 20;
 const REJECTED_FILE = "ledger-updates.rejected.json";
@@ -119,7 +121,7 @@ function readEntries(list, profile) {
         if (!isSafeRelativePath(path)) errors.push(`${base}.paths[${pathIndex}]: invalid repository-relative path`);
       });
     }
-    const classes = stringList(entry.classes ?? DEFAULT_CLASSES, `${base}.classes`, errors, isRef).map((name) =>
+    const classes = stringList(entry.classes ?? defaultClasses(profile), `${base}.classes`, errors, isRef).map((name) =>
       name.startsWith(CLASS_PREFIX) ? name.slice(CLASS_PREFIX.length) : name,
     );
     if (classes.length === 0) errors.push(`${base}.classes: needs at least one attack class`);

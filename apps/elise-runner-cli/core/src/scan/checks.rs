@@ -7,6 +7,7 @@ use super::phases::{leave_hunt_packs, VALIDATED_AFTER};
 use super::route_map::{add_routes_to_list, RECON_LIST_FILE};
 use super::tools::start_when_free;
 use super::tools::{validator_path, Tools};
+use crate::hunt_packs::HUNT_PACKS_DIR;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -271,6 +272,23 @@ pub(super) async fn run_skill_script(
     match skill_script_said(tools, work, stop, script, args, file).await? {
         Ok(()) => Ok(()),
         Err(said) => Err(CheckFailure::Content(format!("{failed}. {}", tail(said.trim(), 1500)))),
+    }
+}
+
+pub(super) async fn add_more_blocks_to_packs(tools: &Tools, work: &Path, stop: &Stop) {
+    let folder = work.join("out").join(HUNT_PACKS_DIR);
+    let mut packs: Vec<PathBuf> = fs::read_dir(&folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "md") && !path.to_string_lossy().ends_with(".more.md"))
+        .collect();
+    packs.sort();
+    for pack in packs {
+        let more = pack.with_extension("more.md");
+        let _ = fs::remove_file(&more);
+        let _ = skill_script_said(tools, work, stop, "pick-more-blocks.cjs", &[pack, more], "the hunt pack").await;
     }
 }
 
