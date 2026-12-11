@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { FindingPlainSchema } from "../live-finding/dto";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
   FINDING_LATEST_SCAN_VALUES,
@@ -298,6 +299,8 @@ export const FindingSchema = z.object({
   evidence: z.string().nullable(),
   fix: z.string().nullable(),
   needs: z.string().nullable(),
+  // Optional while an older engine does not send it, and absent for a Finding stored without plain words.
+  plain: FindingPlainSchema.optional(),
   createdAt: z.string(),
   triage: FindingTriageSchema.nullable(),
 });
