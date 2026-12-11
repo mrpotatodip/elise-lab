@@ -70,8 +70,8 @@ pub(super) fn recon_prompt(skill: &Path, job: &Job, work: &Path, commit: &str) -
     parts.extend(included(work, ROUTE_LIST_FILE, ROUTE_ASK));
     parts.extend(previous_map(work));
     let usual = match job.profile() {
-        Profile::Quick => "the usual five",
-        Profile::Standard | Profile::Deep => "the usual six, which include Absent and uneven controls",
+        Profile::Quick | Profile::Standard => "the usual five",
+        Profile::Deep => "the usual six, which include Absent and uneven controls",
     };
     parts.push(ANSWER_SHAPE.replace("<USUAL_CLASSES>", usual));
     Ok(parts.join("\n\n"))

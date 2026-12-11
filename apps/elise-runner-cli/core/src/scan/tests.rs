@@ -82,11 +82,16 @@ fn the_recon_prompt_names_the_default_classes_of_its_profile() {
     let mut standard = test_job();
     standard.profile = Some("standard".to_string());
 
-    let (quick, standard) = (recon_prompt(&folder, &quick, &work, "abc").unwrap(), recon_prompt(&folder, &standard, &work, "abc").unwrap());
+    let mut deep = test_job();
+    deep.profile = Some("deep".to_string());
 
-    assert!(!quick.contains("USUAL_CLASSES") && !standard.contains("USUAL_CLASSES"));
+    let build = |job: &Job| recon_prompt(&folder, job, &work, "abc").unwrap();
+    let (quick, standard, deep) = (build(&quick), build(&standard), build(&deep));
+
+    assert!(!quick.contains("USUAL_CLASSES") && !standard.contains("USUAL_CLASSES") && !deep.contains("USUAL_CLASSES"));
     assert!(quick.contains("leave it out for the usual five"), "{quick}");
-    assert!(standard.contains("leave it out for the usual six, which include Absent and uneven controls"), "{standard}");
+    assert!(standard.contains("leave it out for the usual five"), "{standard}");
+    assert!(deep.contains("leave it out for the usual six, which include Absent and uneven controls"), "{deep}");
 }
 
 pub(super) fn test_job() -> Job {

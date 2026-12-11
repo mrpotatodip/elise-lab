@@ -164,10 +164,11 @@ fn an_entry_without_classes_gets_five_default_classes_in_quick_and_six_in_standa
     let _ = std::fs::remove_dir_all(dir);
 
     assert_eq!(quick.len(), 5, "{quick:?}");
-    assert_eq!(standard.len(), 6, "{standard:?}");
+    assert_eq!(standard.len(), 5, "{standard:?}");
     assert_eq!(deep.len(), 6, "{deep:?}");
     assert!(!quick.iter().any(|class| class.contains("Absent and uneven controls")), "{quick:?}");
-    assert!(standard.iter().any(|class| class.contains("Absent and uneven controls")), "{standard:?}");
+    assert!(!standard.iter().any(|class| class.contains("Absent and uneven controls")), "{standard:?}");
+    assert!(deep.iter().any(|class| class.contains("Absent and uneven controls")), "{deep:?}");
 }
 
 #[test]
