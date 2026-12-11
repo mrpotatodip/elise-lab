@@ -13,7 +13,6 @@ pub(super) const FINAL_ANSWER: &str = r#"{"type":"object","properties":{"decisio
 
 pub(super) struct Skill {
     candidate_prompt: String,
-    promotion: String,
     record_checks: String,
     final_checks: String,
     principles: String,
@@ -26,7 +25,6 @@ impl Skill {
         let (reporting, skill, schema) = (read_file(folder, REPORTING)?, read_file(folder, SKILL)?, read_file(folder, SCHEMA)?);
         Ok(Skill {
             candidate_prompt: part(fenced_after(&reporting, "#### Candidate-verifier prompt"), "candidate-verifier prompt")?,
-            promotion: part(fenced_after(&reporting, "Copy this promotion procedure verbatim"), "promotion procedure")?,
             record_checks: part(
                 between(&reporting, "For `confirmed`, require it to check:", "Each verifier returns exactly one JSON object"),
                 "final record checks",
@@ -122,7 +120,6 @@ impl About<'_> {
     pub(super) fn check(&self, candidate: &[Value]) -> String {
         let mut parts = self.opening("validate the candidate, then check the record you return");
         parts.push(self.skill.candidate_prompt.clone());
-        parts.push(self.skill.promotion.clone());
         parts.push(format!("Before you answer, check the record you return as a final verifier would.\n{}", self.skill.record_checks));
         if candidate.is_empty() {
             parts.push("The hunter left no record for this fingerprint, only the coverage units below. Establish from the source what was claimed and write the record yourself.".to_string());
@@ -159,7 +156,6 @@ mod tests {
         let skill = Skill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
 
         assert!(skill.candidate_prompt.contains("Try to refute it"));
-        assert!(skill.promotion.starts_with("Artifact promotion procedure"));
         assert!(skill.record_checks.contains("For `needs_validation`, require it to check"));
         assert!(skill.final_checks.contains("fresh `research` verifier"));
         assert!(skill.principles.contains("Require a boundary and result"));
