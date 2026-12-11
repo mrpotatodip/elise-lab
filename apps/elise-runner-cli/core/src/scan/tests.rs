@@ -1,15 +1,20 @@
 use super::agent::{Access, Agent, AgentOutcome, AgentRun, End, FailureKind, Usage, AGENT_TIMEOUT};
 use super::audit::{audit, check_scope};
+use super::checker_prompt::Skill;
 use super::checks::{clear_covered_in, node_arguments};
 use super::control::{Event, OnEvent, Stop};
+use super::critic::{Critic, CriticSkill};
 use super::fake_agent::FakeAgent;
 use super::files::Report;
+use super::hunter_prompt::HunterSkill;
 use super::job::{failed_report, tidy, Job, PhasePrompt, Source};
 use super::phases::{ScanPlace, MINUTE, PHASES, REPAIR_MINUTES};
+use super::recon_prompt::recon_prompt;
 use super::reruns::repair_prompt;
 use super::resume::execute_resume;
 #[cfg(unix)]
 use super::saved::copy_without_following_links;
+use super::skill_text::{consolidation_rule, core_principles};
 use super::spend::{budget_for, budget_of, cap_reached_message, money, BUDGET_CAP_USD};
 use super::tools::{start_when_free, Tools, BUSY_TRIES};
 use super::untrusted::strip_untrusted;
@@ -30,6 +35,58 @@ fn a_check_on_windows_loads_the_input_shim_before_the_script_and_elsewhere_does_
     assert_eq!(on_windows[..2], ["--require".into(), skill.join("windows-input-shim.cjs").into_os_string()]);
     assert_eq!(on_windows[2..], elsewhere[..]);
     assert_eq!(elsewhere[0], skill.join("validate-coverage-ledger.cjs").into_os_string());
+}
+
+#[test]
+fn every_sentence_the_runner_copies_from_the_bundled_skill_is_found() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
+    let read = |name: &str| fs::read_to_string(folder.join(name)).unwrap().replace("\r\n", "\n");
+    let work = std::env::temp_dir().join("elise-skill-sentences-no-such-work-folder");
+
+    let built = (
+        Skill::read(&folder).map(|_| ()),
+        HunterSkill::read(&folder).map(|_| ()),
+        CriticSkill::read(&folder).map(|_| ()),
+        core_principles(&read("SKILL.md")).map(|_| ()),
+        consolidation_rule(&read("HUNTING.md")).map(|_| ()),
+        recon_prompt(&folder, &test_job(), &work, "abc123").map(|_| ()),
+    );
+
+    assert_eq!(built, (Ok(()), Ok(()), Ok(()), Ok(()), Ok(()), Ok(())));
+}
+
+#[test]
+fn the_recon_and_critic_prompts_hold_no_more_to_check_block_and_no_more_attack_class_name() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
+    let work = std::env::temp_dir().join("elise-no-more-blocks-no-such-work-folder");
+    let job = test_job();
+
+    let recon = recon_prompt(&folder, &job, &work, "abc123").unwrap();
+    let critic =
+        Critic { skill: &CriticSkill::read(&folder).unwrap(), job: &job, work: &work, wave: 1, ledger: &[], uncovered: &[] }.prompt();
+
+    for (who, prompt) in [("recon", &recon), ("critic", &critic)] {
+        assert!(!prompt.contains("More to check"), "{who} prompt names a More to check block");
+        assert!(!prompt.contains("Server recomputation of price and quote at commit"), "{who} prompt holds a More to check bullet");
+        assert!(!prompt.contains("Sanitizer output re-interpretation"), "{who} prompt names a More attack classes block");
+        assert!(prompt.contains("**Absent and uneven controls**"), "{who} prompt lost an ordinary class");
+    }
+}
+
+#[test]
+fn the_recon_prompt_names_the_default_classes_of_its_profile() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
+    let work = std::env::temp_dir().join("elise-default-classes-no-such-work-folder");
+    let mut quick = test_job();
+    quick.profile = Some("quick".to_string());
+    let mut standard = test_job();
+    standard.profile = Some("standard".to_string());
+
+    let (quick, standard) = (recon_prompt(&folder, &quick, &work, "abc").unwrap(), recon_prompt(&folder, &standard, &work, "abc").unwrap());
+
+    assert!(!quick.contains("USUAL_CLASSES") && !standard.contains("USUAL_CLASSES"));
+    assert!(quick.contains("leave it out for the usual five"), "{quick}");
+    assert!(standard.contains("leave it out for the usual six, which include Absent and uneven controls"), "{standard}");
 }
 
 pub(super) fn test_job() -> Job {
@@ -58,6 +115,28 @@ pub(super) fn test_job() -> Job {
 
 pub(super) fn full_job(profile_cap_usd: Option<f64>, max_budget_usd: f64) -> Job {
     Job { skill: "full".into(), profile_cap_usd, max_budget_usd, ..test_job() }
+}
+
+pub(super) fn bundled_skill_folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")
+}
+
+pub(super) fn work_with_architecture_notes(name: &str) -> PathBuf {
+    let work = std::env::temp_dir().join(format!("elise-{name}-{}", std::process::id()));
+    fs::create_dir_all(work.join("out")).unwrap();
+    fs::write(work.join("out/architecture.md"), "ARCH NOTES").unwrap();
+    work
+}
+
+pub(super) fn shared_start<'a>(a: &'a str, b: &str) -> &'a str {
+    let length = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
+    &a[..length]
+}
+
+pub(super) fn assert_in_shared_start(start: &str, parts: &[&str]) {
+    for part in parts {
+        assert!(start.contains(part), "missing from the shared start: {part}");
+    }
 }
 
 // An old Worker sends neither profile field and a new one sends both: the job must read either way.
@@ -1451,4 +1530,36 @@ fn strip_untrusted_removes_links_and_the_agents_instruction_files_at_any_depth()
     assert!(!root.join("a/.agent").exists());
     assert!(fs::symlink_metadata(root.join("a/leak")).is_err());
     let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_finding_that_cites_a_line_past_the_end_of_its_file_fails_the_final_check() {
+    let skills = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills");
+    let tools = Tools::locate(skills);
+    assert!(tools.node.is_some(), "node must be installed");
+    let work = std::env::temp_dir().join(format!("eliselab-line-past-end-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(work.join("out")).unwrap();
+    fs::create_dir_all(work.join("repo")).unwrap();
+    fs::write(work.join("repo").join("a.ts"), "one\ntwo\nthree\n").unwrap();
+    let title = "Anyone is admin";
+    let finding = serde_json::json!({
+        "verdict": "confirmed", "fingerprint": "fp-1", "title": title, "description": title, "root_cause": title,
+        "intended_behavior": title,
+        "trace": [{"kind": "sink", "file": "a.ts", "line": 99, "scope": title, "description": title}],
+        "evidence": [{"file": "a.ts", "line": 2, "description": title}],
+        "conditions": [{"kind": "data_state", "description": title}],
+        "execution": {"attacker_perspective": title, "payloads": [title], "instructions": [title], "observed_result": title},
+        "remediation": {"strategy": title, "code_changes": [{"file_name": title, "fixed_code": title}]},
+        "severity": {"likelihood": {"score": "low", "reason": title}, "impact": {"score": "low", "reason": title}, "overall_severity": "low"},
+        "confidence": {"score": "high", "reason": title}
+    });
+    fs::write(work.join("out").join("findings.json"), serde_json::json!([finding]).to_string()).unwrap();
+    fs::write(work.join("out").join("coverage-ledger.json"), "[]").unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+
+    let failure = runtime.block_on(super::checks::validate_full(&tools, &work, &Stop::never())).unwrap_err().message();
+
+    assert!(failure.contains("is past the last line of source file"), "{failure}");
+    let _ = fs::remove_dir_all(&work);
 }

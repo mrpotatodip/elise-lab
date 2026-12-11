@@ -1,7 +1,8 @@
 use super::agent::Access;
-use super::checks::{check_after, ledger_values, run_skill_script, take_rejected, CheckFailure};
+use super::checks::{check_after, ledger_values, run_skill_script, take_rejected, CheckFailure, Rejection};
 use super::control::{Event, OnEvent};
 use super::phases::{access_of, phase_run, Halt, ScanPlace, REHUNT, REPAIR, REPAIR_MINUTES, REVERIFY, VALIDATED_AFTER};
+use super::runner_phase::short;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use std::fs;
 use std::path::Path;
@@ -74,7 +75,8 @@ pub(super) async fn verify_again(
     on_event: OnEvent<'_>,
 ) -> Result<(), Halt> {
     let ScanPlace { tools, job, work, stop, .. } = place;
-    let mut ids = take_rejected(work);
+    let rejected = take_rejected(work);
+    let mut ids: Vec<String> = rejected.iter().map(|rejection| rejection.id.clone()).collect();
     let lacking = crate::ledger::candidates_without_independent_check(&ledger_values(work));
     for id in &lacking {
         if !ids.contains(id) {
@@ -87,7 +89,7 @@ pub(super) async fn verify_again(
     let cap = budget_for(job);
     let left = money(cap - spent.used());
     if left > 0.0 {
-        let again = format!("{prompt} {}", crate::ledger::verify_note(&ids));
+        let again = format!("{prompt} {}{}", crate::ledger::verify_note(&ids), reasons_note(&rejected));
         on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
         let access = access_of(VALIDATED_AFTER);
         let run = phase_run(place, access, &again, left, REVERIFY, minute * (minutes as u32)).await?;
@@ -114,8 +116,18 @@ pub(super) async fn verify_again(
         .map_err(|failure| Halt::from(failure.message()))
 }
 
-fn rehunt_note(ids: &[String]) -> String {
-    format!("This is a second run of the hunt, for these units only: {}. The first run's results for them could not be merged into the ledger, because their local_checks were not objects. Hunt only these units. In ledger-updates.json write only them, and write each entry of local_checks as an object with agent_id, reviewed_paths (an array of repo paths) and method (\"source\" or \"local\"), as the skill describes.", ids.join(", "))
+fn reasons_note(rejected: &[Rejection]) -> String {
+    let reasons: Vec<String> =
+        rejected.iter().filter_map(|rejection| Some(format!("{}: {}", rejection.id, short(rejection.message.as_deref()?)))).collect();
+    if reasons.is_empty() {
+        return String::new();
+    }
+    format!(" Why the last update for each was refused: {}", reasons.join(" | "))
+}
+
+fn rehunt_note(rejected: &[Rejection]) -> String {
+    let ids: Vec<&str> = rejected.iter().map(|rejection| rejection.id.as_str()).collect();
+    format!("This is a second run of the hunt, for these units only: {}. The first run's results for them could not be merged into the ledger. Hunt only these units. In ledger-updates.json write only them, and write each entry of local_checks as an object with agent_id, reviewed_paths (an array of repo paths) and method (\"source\" or \"local\"), as the skill describes.{}", ids.join(", "), reasons_note(rejected))
 }
 
 fn defer_units(work: &Path, ids: &[String]) {
@@ -139,14 +151,15 @@ pub(super) async fn hunt_again(
     on_event: OnEvent<'_>,
 ) -> Result<(), Halt> {
     let ScanPlace { tools, job, work, stop, .. } = place;
-    let ids = take_rejected(work);
-    if ids.is_empty() {
+    let rejected = take_rejected(work);
+    if rejected.is_empty() {
         return Ok(());
     }
+    let ids: Vec<String> = rejected.iter().map(|rejection| rejection.id.clone()).collect();
     let cap = budget_for(job);
     let left = money(cap - spent.used());
     if left > 0.0 {
-        let again = format!("{prompt} {}", rehunt_note(&ids));
+        let again = format!("{prompt} {}", rehunt_note(&rejected));
         on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
         let run = phase_run(place, access_of("hunt"), &again, left, REHUNT, minute * (minutes as u32)).await?;
         settle_told(work, run, spent, REHUNT, "hunt", cap, on_event)?;
@@ -163,4 +176,18 @@ pub(super) async fn hunt_again(
     run_skill_script(tools, work, stop, "validate-coverage-ledger.cjs", std::slice::from_ref(&ledger), "coverage-ledger.json", failed)
         .await
         .map_err(|failure| Halt::from(failure.message()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_rerun_notes_tell_the_agent_why_its_update_was_refused() {
+        let rejected = [Rejection { id: "u1".to_string(), message: Some("block X is not a heading".to_string()) }];
+
+        assert!(rehunt_note(&rejected).contains("u1: block X is not a heading"));
+        assert!(reasons_note(&rejected).contains("u1: block X is not a heading"));
+        assert_eq!(reasons_note(&[Rejection { id: "u2".to_string(), message: None }]), "");
+    }
 }

@@ -32,6 +32,7 @@ const DEFAULT_CLASSES = [
   "Cryptography and secrets",
   "Business logic",
 ];
+const defaultClasses = (profile) => (profile === "quick" ? DEFAULT_CLASSES : [...DEFAULT_CLASSES, "Absent and uneven controls"]);
 const CLASS_PREFIX = "ATTACK-CLASSES.md#";
 const MAX_ERRORS = 20;
 const REJECTED_FILE = "ledger-updates.rejected.json";
@@ -119,7 +120,7 @@ function readEntries(list, profile) {
         if (!isSafeRelativePath(path)) errors.push(`${base}.paths[${pathIndex}]: invalid repository-relative path`);
       });
     }
-    const classes = stringList(entry.classes ?? DEFAULT_CLASSES, `${base}.classes`, errors, isRef).map((name) =>
+    const classes = stringList(entry.classes ?? defaultClasses(profile), `${base}.classes`, errors, isRef).map((name) =>
       name.startsWith(CLASS_PREFIX) ? name.slice(CLASS_PREFIX.length) : name,
     );
     if (classes.length === 0) errors.push(`${base}.classes: needs at least one attack class`);
@@ -217,6 +218,36 @@ function hasWellFormedChecks(update) {
   );
 }
 
+const blockFiles = new Map();
+
+function unknownBlocks(update) {
+  const excluded = Array.isArray(update.excluded_blocks) ? update.excluded_blocks.map((entry) => (isObject(entry) ? entry.block : entry)) : [];
+  const named = [update.ordinary_attack_class_block, ...(Array.isArray(update.selected_companion_blocks) ? update.selected_companion_blocks : []), ...excluded];
+  return named.filter((ref) => typeof ref === "string" && !blockExists(ref));
+}
+
+function blockExists(ref) {
+  const at = ref.indexOf("#");
+  const file = ref.slice(0, at);
+  const name = ref.slice(at + 1).trim();
+  if (at < 1 || name === "" || !/^[A-Z0-9-]+\.md$/.test(file)) return false;
+  if (!blockFiles.has(file)) {
+    let text;
+    try {
+      text = fs.readFileSync(path.join(__dirname, file), "utf8");
+    } catch {
+      text = null;
+    }
+    blockFiles.set(file, text);
+  }
+  const text = blockFiles.get(file);
+  if (text === null) return false;
+  return text.split("\n").some((line) => {
+    const trimmed = line.trim();
+    return (/^#{1,6} /.test(trimmed) && trimmed.replace(/^#+ /, "").startsWith(name)) || trimmed.includes(`**${name}**`) || trimmed.startsWith(`- **${name}`);
+  });
+}
+
 function merge(ledgerFile, updatesFile) {
   let ledger;
   let updates;
@@ -238,7 +269,17 @@ function merge(ledgerFile, updatesFile) {
     if (!isObject(update)) return errors.push(`${base}: expected an object`);
     const unit = byId.get(update.coverage_id);
     if (!hasWellFormedChecks(update)) {
-      if (unit !== undefined) rejected.push(update.coverage_id);
+      if (unit !== undefined) {
+        rejected.push({ coverage_id: update.coverage_id, message: "every local_checks entry needs an agent_id, reviewed_paths and a method" });
+      }
+      return;
+    }
+    const unknown = unknownBlocks(update);
+    if (unknown.length > 0) {
+      rejected.push({
+        coverage_id: update.coverage_id,
+        message: `block ${unknown.map((ref) => JSON.stringify(ref)).join(", ")} is not a heading or a bold class name in the skill files: use a block name from ATTACK-CLASSES.md or a companion file, spelled as it is there`,
+      });
       return;
     }
     if (unit !== undefined) {
@@ -274,7 +315,7 @@ function merge(ledgerFile, updatesFile) {
   });
   if (errors.length > 0) return errors.slice(0, MAX_ERRORS).map((error) => `ledger-updates.json: ${error}`);
   for (const update of updates) {
-    if (isObject(update) && hasWellFormedChecks(update)) ownReviewedPaths(byId.get(update.coverage_id));
+    if (isObject(update) && hasWellFormedChecks(update) && unknownBlocks(update).length === 0) ownReviewedPaths(byId.get(update.coverage_id));
   }
   writeJson(ledgerFile, ledger.sort((a, b) => compare(String(a.coverage_id), String(b.coverage_id))));
   if (rejected.length > 0) writeJson(path.join(path.dirname(ledgerFile), REJECTED_FILE), rejected);

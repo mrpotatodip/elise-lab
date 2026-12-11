@@ -77,7 +77,9 @@ fn each_hunter_group_gets_a_hunt_pack_of_its_starting_files_and_the_packs_are_no
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(result["files"]["seen-group-1.md"], "## src/upload.ts\nexport const upload = 1;\n\n");
+    let section = |name: &str| format!("## src/{name}.ts\n{}\n", format!("export const {name} = 1;\n").repeat(5));
+    let seen = result["files"]["seen-group-1.md"].as_str().unwrap();
+    assert!(seen.contains(&section("upload")), "{seen}");
     assert!(result["files"].get("hunt-packs").is_none(), "{result}");
 }
 
@@ -126,7 +128,7 @@ fn a_large_ledger_is_split_into_even_groups_a_multiple_of_the_hunters_at_once_wi
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
     let ledger = ledger_of(result);
-    assert_eq!(ledger.len(), 250);
+    assert_eq!(ledger.len(), 300);
     let groups = assignments_of(result);
     assert_eq!(groups.len() % 6, 0, "{}", groups.len());
     let sizes: Vec<usize> = groups.iter().map(|group| ids_of(group).len()).collect();
