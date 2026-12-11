@@ -1,15 +1,20 @@
 use super::agent::{Access, Agent, AgentOutcome, AgentRun, End, FailureKind, Usage, AGENT_TIMEOUT};
 use super::audit::{audit, check_scope};
+use super::checker_prompt::Skill;
 use super::checks::{clear_covered_in, node_arguments};
 use super::control::{Event, OnEvent, Stop};
+use super::critic::CriticSkill;
 use super::fake_agent::FakeAgent;
 use super::files::Report;
+use super::hunter_prompt::HunterSkill;
 use super::job::{failed_report, tidy, Job, PhasePrompt, Source};
 use super::phases::{ScanPlace, MINUTE, PHASES, REPAIR_MINUTES};
+use super::recon_prompt::recon_prompt;
 use super::reruns::repair_prompt;
 use super::resume::execute_resume;
 #[cfg(unix)]
 use super::saved::copy_without_following_links;
+use super::skill_text::{consolidation_rule, core_principles};
 use super::spend::{budget_for, budget_of, cap_reached_message, money, BUDGET_CAP_USD};
 use super::tools::{start_when_free, Tools, BUSY_TRIES};
 use super::untrusted::strip_untrusted;
@@ -30,6 +35,24 @@ fn a_check_on_windows_loads_the_input_shim_before_the_script_and_elsewhere_does_
     assert_eq!(on_windows[..2], ["--require".into(), skill.join("windows-input-shim.cjs").into_os_string()]);
     assert_eq!(on_windows[2..], elsewhere[..]);
     assert_eq!(elsewhere[0], skill.join("validate-coverage-ledger.cjs").into_os_string());
+}
+
+#[test]
+fn every_sentence_the_runner_copies_from_the_bundled_skill_is_found() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
+    let read = |name: &str| fs::read_to_string(folder.join(name)).unwrap().replace("\r\n", "\n");
+    let work = std::env::temp_dir().join("elise-skill-sentences-no-such-work-folder");
+
+    let built = (
+        Skill::read(&folder).map(|_| ()),
+        HunterSkill::read(&folder).map(|_| ()),
+        CriticSkill::read(&folder).map(|_| ()),
+        core_principles(&read("SKILL.md")).map(|_| ()),
+        consolidation_rule(&read("HUNTING.md")).map(|_| ()),
+        recon_prompt(&folder, &test_job(), &work, "abc123").map(|_| ()),
+    );
+
+    assert_eq!(built, (Ok(()), Ok(()), Ok(()), Ok(()), Ok(()), Ok(())));
 }
 
 pub(super) fn test_job() -> Job {
