@@ -1,4 +1,8 @@
+import type { ReactNode } from "react";
+import { ChevronUp } from "lucide-react";
+import type { FindingPlain } from "@repo/contracts/elise";
 import { Badge } from "#/components/ui/badge";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { cn } from "#/lib/utils";
 import { SCAN_FINDING_STATE_COPY } from "../constants";
 import type { Finding } from "../schemas";
@@ -51,38 +55,139 @@ type ScanFindingDetailProps = {
   layout?: "table" | "sheet";
 };
 
+type PlainSectionsProps = { finding: Finding; plain: FindingPlain };
+
+function PlainSections({ finding, plain }: PlainSectionsProps) {
+  const prompt = scanFindingPrompt(finding);
+  const confirmed = finding.state !== "needs_validation";
+  const Item = SheetSection;
+  return (
+    <div className="grid gap-6">
+      <p className="text-base font-medium leading-relaxed text-foreground">{plain.summary}</p>
+      <Item title="Who could do it" tone="warning">
+        {plain.who}
+      </Item>
+      <Item title="What would happen" tone="danger">
+        {plain.what_happens}
+      </Item>
+      {confirmed ? (
+        <div className="grid gap-4">
+          <Item title="How to fix it" tone="success">
+            {plain.fix}
+          </Item>
+          {prompt && <ScanFindingCopy text={prompt} />}
+        </div>
+      ) : (
+        <Item title="What to check" tone="warning">
+          {plain.check}
+        </Item>
+      )}
+    </div>
+  );
+}
+
+function DeveloperDetails({ finding, children }: { finding: Finding; children: ReactNode }) {
+  const { detail } = finding;
+  if (!detail) return null;
+  return (
+    <Collapsible className="border-t pt-4">
+      <CollapsibleTrigger className="group flex min-h-8 w-full items-center justify-between gap-3 rounded-sm text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        Details for developers
+        <ChevronUp
+          aria-hidden="true"
+          className="size-4 shrink-0 rotate-180 text-muted-foreground transition-transform group-data-[panel-open]:rotate-0"
+        />
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div className="grid gap-6 pt-4">
+          {children}
+          <span className="text-xs text-muted-foreground">
+            Type <Badge variant="outline">{detail.class}</Badge>
+          </span>
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
+function SheetDeveloperSections({ finding }: { finding: Finding }) {
+  const { detail } = finding;
+  if (!detail) return null;
+  const prompt = scanFindingPrompt(finding);
+  return (
+    <>
+      <SheetSection title="What could happen" tone="danger">
+        {detail.impact}
+      </SheetSection>
+      <SheetSection title="Evidence in the code" tone="neutral" code>
+        {detail.evidence}
+      </SheetSection>
+      {detail.fix && (
+        <div className="grid gap-4">
+          <SheetSection title="Suggested fix" tone="success">
+            {detail.fix}
+          </SheetSection>
+          {prompt && !detail.plain && <ScanFindingCopy text={prompt} />}
+        </div>
+      )}
+      {finding.state === "needs_validation" ? (
+        <SheetSection title="What a person should check" tone="warning">
+          {detail.needs}
+        </SheetSection>
+      ) : (
+        <SheetSection title="Who could exploit it" tone="warning">
+          {detail.actor}
+        </SheetSection>
+      )}
+    </>
+  );
+}
+
 export function ScanFindingDetail({ finding, layout = "table" }: ScanFindingDetailProps) {
   const { detail } = finding;
   if (!detail) return null;
   const state = SCAN_FINDING_STATE_COPY[finding.state];
-  const prompt = scanFindingPrompt(finding);
+
+  if (detail.plain && layout === "sheet") {
+    return (
+      <div className="grid gap-8">
+        <PlainSections finding={finding} plain={detail.plain} />
+        <DeveloperDetails finding={finding}>
+          <SheetDeveloperSections finding={finding} />
+        </DeveloperDetails>
+      </div>
+    );
+  }
 
   if (layout === "sheet") {
     return (
       <div className="grid gap-8">
-        <SheetSection title="What could happen" tone="danger">
-          {detail.impact}
-        </SheetSection>
-        <SheetSection title="Evidence in the code" tone="neutral" code>
-          {detail.evidence}
-        </SheetSection>
-        {detail.fix && (
-          <div className="grid gap-4">
-            <SheetSection title="Suggested fix" tone="success">
-              {detail.fix}
-            </SheetSection>
-            {prompt && <ScanFindingCopy text={prompt} />}
-          </div>
-        )}
-        {finding.state === "needs_validation" ? (
-          <SheetSection title="What a person should check" tone="warning">
-            {detail.needs}
-          </SheetSection>
-        ) : (
-          <SheetSection title="Who could exploit it" tone="warning">
-            {detail.actor}
-          </SheetSection>
-        )}
+        <SheetDeveloperSections finding={finding} />
+      </div>
+    );
+  }
+
+  const tableSections = (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Section title="What could happen">{detail.impact}</Section>
+      <Section title="Suggested fix">{detail.fix}</Section>
+      <Section title="Evidence in the code" mono>
+        {detail.evidence}
+      </Section>
+      {finding.state === "needs_validation" ? (
+        <Section title="What a person should check">{detail.needs}</Section>
+      ) : (
+        <Section title="Who could exploit it">{detail.actor}</Section>
+      )}
+    </div>
+  );
+
+  if (detail.plain) {
+    return (
+      <div className="grid gap-6 px-5 py-4">
+        <PlainSections finding={finding} plain={detail.plain} />
+        <DeveloperDetails finding={finding}>{tableSections}</DeveloperDetails>
+        <span className="text-xs text-muted-foreground">{state.note}</span>
       </div>
     );
   }

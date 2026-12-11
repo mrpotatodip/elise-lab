@@ -36,6 +36,8 @@ type FindingText = {
   evidence?: string | null;
   fix?: string | null;
   needs?: string | null;
+  actor?: string | null;
+  plainJson?: string | null;
 };
 
 const sealField = async (sealer: Sealer, value: string | null | undefined) =>
@@ -52,4 +54,6 @@ export const sealFindingText = async <Row extends FindingText>(sealer: Sealer, r
   evidence: await sealField(sealer, row.evidence),
   fix: await sealField(sealer, row.fix),
   needs: await sealField(sealer, row.needs),
+  actor: await sealField(sealer, row.actor),
+  plainJson: await sealField(sealer, row.plainJson),
 });

@@ -297,6 +297,8 @@ export const scanFindings = pgTable(
     evidence: text("evidence"),
     fix: text("fix"),
     needs: text("needs"),
+    // Sealed JSON of the record's plain words. Null for a row stored before them or from an older Runner.
+    plainJson: text("plain_json"),
     origin: text("origin").$type<FindingOriginValue>().notNull().default("new"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

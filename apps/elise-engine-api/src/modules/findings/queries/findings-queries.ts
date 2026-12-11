@@ -24,7 +24,7 @@ import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import { PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
+import { openFindingPlain, PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
 
 const severityRank = sql`case ${scanFindings.severity}
   when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'informational' then 4 else 5 end`;
@@ -128,11 +128,12 @@ const listRows = (
           class: await unsealer.text(finding.class),
           file: await unsealer.textOrNull(finding.file),
           line: finding.line,
-          actor: finding.actor,
+          actor: await unsealer.textOrNull(finding.actor),
           impact: await unsealer.textOrNull(finding.impact),
           evidence: await unsealer.textOrNull(finding.evidence),
           fix: await unsealer.textOrNull(finding.fix),
           needs: await unsealer.textOrNull(finding.needs),
+          plain: await openFindingPlain(unsealer, finding.plainJson),
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView({ ...triage, note: await unsealer.textOrNull(triage.note) }, person) : null,
         })),

@@ -7,6 +7,7 @@ export {
   fingerprintHmac,
   makeSealer,
   makeUnsealer,
+  openFindingPlain,
   openFindingText,
   openJobText,
   sealFindingText,

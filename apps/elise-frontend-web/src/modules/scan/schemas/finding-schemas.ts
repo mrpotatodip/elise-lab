@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Finding as RecordedFinding, FindingTriage, RepoFinding } from "@repo/contracts/elise";
+import type { Finding as RecordedFinding, FindingPlain, FindingTriage, RepoFinding } from "@repo/contracts/elise";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "informational"] as const;
 
@@ -55,6 +55,7 @@ export type FindingDetail = {
   evidence: string | null;
   fix: string | null;
   needs: string | null;
+  plain?: FindingPlain;
   triage: Pick<FindingTriage, "status" | "note" | "acceptedUntil"> | null;
 };
 
@@ -105,6 +106,7 @@ export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
     evidence: f.evidence,
     fix: f.fix,
     needs: f.needs,
+    plain: f.plain,
     triage: f.triage ? { status: f.triage.status, note: f.triage.note, acceptedUntil: f.triage.acceptedUntil } : null,
   },
 });

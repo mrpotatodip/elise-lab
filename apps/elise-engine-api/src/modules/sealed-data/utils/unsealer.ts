@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { FindingPlainSchema, type FindingPlain } from "@repo/contracts/elise";
 import {
   isSealed,
   openBytes,
@@ -49,6 +51,25 @@ type FindingText = {
   evidence: string | null;
   fix: string | null;
   needs: string | null;
+  actor: string | null;
+  plainJson?: string | null;
+};
+
+const PlainJsonSchema = z.string().transform((text, ctx) => {
+  const parsed = z.safeParse(FindingPlainSchema, JSON.parse(text));
+  if (!parsed.success) ctx.issues.push({ code: "custom", message: "not plain words", input: text });
+  return parsed.success ? parsed.data : z.NEVER;
+});
+
+export const openFindingPlain = async (
+  unsealer: Unsealer,
+  plainJson: string | null | undefined,
+): Promise<FindingPlain | undefined> => {
+  if (plainJson === null || plainJson === undefined) return undefined;
+  const opened = await unsealer.text(plainJson);
+  if (!opened.startsWith("{")) return undefined;
+  const parsed = PlainJsonSchema.safeParse(opened);
+  return parsed.success ? parsed.data : undefined;
 };
 
 export const openFindingText = async <Row extends FindingText>(unsealer: Unsealer, row: Row): Promise<Row> => ({
@@ -61,6 +82,7 @@ export const openFindingText = async <Row extends FindingText>(unsealer: Unseale
   evidence: await unsealer.textOrNull(row.evidence),
   fix: await unsealer.textOrNull(row.fix),
   needs: await unsealer.textOrNull(row.needs),
+  actor: await unsealer.textOrNull(row.actor),
 });
 
 type JobText = {

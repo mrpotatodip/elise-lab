@@ -12,6 +12,21 @@ import { FINDING_SEVERITY_VALUES } from "../enums";
 // -----
 const EvidenceSchema = z.object({ file: z.string().min(1), line: z.number().int(), description: z.string() });
 
+// -----
+// The words for a reader who does not code. Optional on every record:
+// one stored before this field, or sent by an older Runner, has none.
+// `fix` is for a confirmed record, `check` for a needs_validation one.
+// -----
+export const FindingPlainSchema = z.object({
+  summary: z.string(),
+  who: z.string(),
+  what_happens: z.string(),
+  fix: z.string().optional(),
+  check: z.string().optional(),
+});
+
+const AttackPathEntrySchema = z.object({ label: z.string().optional() });
+
 export const ConfirmedFindingRecordSchema = z.object({
   verdict: z.literal("confirmed"),
   fingerprint: z.string().min(1),
@@ -20,6 +35,9 @@ export const ConfirmedFindingRecordSchema = z.object({
   severity: z.object({ overall_severity: z.enum(FINDING_SEVERITY_VALUES) }),
   evidence: z.array(EvidenceSchema).default([]),
   remediation: z.object({ strategy: z.string() }),
+  plain: FindingPlainSchema.optional(),
+  trace: z.array(AttackPathEntrySchema).optional(),
+  fix_at: z.number().int().min(0).optional(),
 });
 
 export const NeedsValidationFindingRecordSchema = z.object({
@@ -29,6 +47,8 @@ export const NeedsValidationFindingRecordSchema = z.object({
   description: z.string(),
   evidence: z.array(EvidenceSchema).default([]),
   validation_plan: z.object({ local: z.string().optional(), deployment: z.string().optional() }),
+  plain: FindingPlainSchema.optional(),
+  trace: z.array(AttackPathEntrySchema).optional(),
 });
 
 export const LiveFindingRecordSchema = z.discriminatedUnion("verdict", [
@@ -56,6 +76,7 @@ export const LiveFindingsSavedSchema = z.object({
   dropped: z.number().int().min(0),
 });
 
+export type FindingPlain = z.infer<typeof FindingPlainSchema>;
 export type ConfirmedFindingRecord = z.infer<typeof ConfirmedFindingRecordSchema>;
 export type NeedsValidationFindingRecord = z.infer<typeof NeedsValidationFindingRecordSchema>;
 export type LiveFindingRecord = z.infer<typeof LiveFindingRecordSchema>;
