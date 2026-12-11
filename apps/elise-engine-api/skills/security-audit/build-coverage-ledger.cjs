@@ -32,7 +32,7 @@ const DEFAULT_CLASSES = [
   "Cryptography and secrets",
   "Business logic",
 ];
-const defaultClasses = (profile) => (profile === "quick" ? DEFAULT_CLASSES : [...DEFAULT_CLASSES, "Absent and uneven controls"]);
+const defaultClasses = (profile) => (profile === "deep" ? [...DEFAULT_CLASSES, "Absent and uneven controls"] : DEFAULT_CLASSES);
 const CLASS_PREFIX = "ATTACK-CLASSES.md#";
 const MAX_ERRORS = 20;
 const REJECTED_FILE = "ledger-updates.rejected.json";
