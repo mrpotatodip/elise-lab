@@ -3,6 +3,9 @@
 /**
  * Validates coverage-ledger.json and its canonical coverage IDs.
  * Usage: node validate-coverage-ledger.cjs <path-to-coverage-ledger.json>
+ *
+ * Each local check artifact must be an existing regular file. The validator
+ * resolves artifact paths against the directory of the ledger file.
  */
 
 const fs = require("node:fs");
@@ -84,11 +87,18 @@ const AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const WINDOWS_RESERVED_AGENT_ID = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 const VISIBLE_CONTENT = /[^\p{White_Space}\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u;
 const PATH_FORBIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
-const WINDOWS_RESERVED_COMPONENT =
-  /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/iu;
+const WINDOWS_RESERVED_COMPONENT = /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/iu;
 const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const UNSAFE_DIAGNOSTIC_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
 const MAX_DIAGNOSTIC_STRING_LENGTH = 256;
+const USAGE = [
+  "Usage: node validate-coverage-ledger.cjs <path-to-coverage-ledger.json>",
+  "  Options: [--repo <checkout>] [--findings <findings.json>] [--parent <agent-id>] [--skill <dir>]",
+  "  --repo: every starting and reviewed path exists. --findings: the candidate fingerprints and the records match.",
+  "  --parent: no live unit or check is owned by the parent agent. Block names are always checked against the skill files.",
+  "  Each local check artifact must be an existing regular file. The validator",
+  "  resolves artifact paths against the directory of the ledger file.",
+].join("\n");
 
 const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
@@ -98,15 +108,18 @@ class SafeInputError extends Error {}
 function escapeUnsafeDiagnosticCharacters(value) {
   return String(value).replace(UNSAFE_DIAGNOSTIC_CHARACTER, (character) => {
     const codePoint = character.codePointAt(0);
-    return codePoint <= 0xffff ? `\\u${codePoint.toString(16).padStart(4, "0")}` : `\\u{${codePoint.toString(16)}}`;
+    return codePoint <= 0xffff
+      ? `\\u${codePoint.toString(16).padStart(4, "0")}`
+      : `\\u{${codePoint.toString(16)}}`;
   });
 }
 
 function safeQuote(value) {
   let serialized;
   if (typeof value === "string") {
-    const clipped =
-      value.length > MAX_DIAGNOSTIC_STRING_LENGTH ? `${value.slice(0, MAX_DIAGNOSTIC_STRING_LENGTH)}...` : value;
+    const clipped = value.length > MAX_DIAGNOSTIC_STRING_LENGTH
+      ? `${value.slice(0, MAX_DIAGNOSTIC_STRING_LENGTH)}...`
+      : value;
     serialized = JSON.stringify(clipped);
   } else if (value === null || typeof value === "boolean") {
     serialized = String(value);
@@ -170,7 +183,9 @@ function preflightJsonText(contents) {
       container.items++;
       const limit = container.topLevel ? MAX_UNITS : LIMITS.collectionItems;
       if (container.items > limit) {
-        fail(container.topLevel ? `exceeds ${limit} top-level unit limit` : `exceeds ${limit} item array limit`);
+        fail(container.topLevel
+          ? `exceeds ${limit} top-level unit limit`
+          : `exceeds ${limit} item array limit`);
       }
       container.state = "commaOrEnd";
     } else {
@@ -182,11 +197,8 @@ function preflightJsonText(contents) {
 
   function beginString() {
     const container = currentContainer();
-    if (
-      container &&
-      container.type === "object" &&
-      (container.state === "firstKeyOrEnd" || container.state === "key")
-    ) {
+    if (container && container.type === "object" &&
+        (container.state === "firstKeyOrEnd" || container.state === "key")) {
       container.fields++;
       if (container.fields > LIMITS.objectFields) {
         fail(`exceeds ${LIMITS.objectFields} field object limit`);
@@ -203,20 +215,17 @@ function preflightJsonText(contents) {
     if (containers.length >= LIMITS.nestingDepth) {
       fail(`exceeds nesting depth limit ${LIMITS.nestingDepth}`);
     }
-    containers.push(
-      type === "array"
-        ? { type, state: "firstValueOrEnd", items: 0, topLevel: containers.length === 0 }
-        : { type, state: "firstKeyOrEnd", fields: 0 },
-    );
+    containers.push(type === "array"
+      ? { type, state: "firstValueOrEnd", items: 0, topLevel: containers.length === 0 }
+      : { type, state: "firstKeyOrEnd", fields: 0 });
   }
 
   function closeContainer(type) {
     const container = currentContainer();
     if (!container || container.type !== type) fail("has mismatched JSON containers");
-    const canClose =
-      type === "array"
-        ? container.state === "firstValueOrEnd" || container.state === "commaOrEnd"
-        : container.state === "firstKeyOrEnd" || container.state === "commaOrEnd";
+    const canClose = type === "array"
+      ? container.state === "firstValueOrEnd" || container.state === "commaOrEnd"
+      : container.state === "firstKeyOrEnd" || container.state === "commaOrEnd";
     if (!canClose) fail(`has malformed JSON ${type} structure`);
     containers.pop();
   }
@@ -226,16 +235,9 @@ function preflightJsonText(contents) {
   }
 
   function isTokenDelimiter(character) {
-    return (
-      isWhitespace(character) ||
-      character === "," ||
-      character === ":" ||
-      character === "[" ||
-      character === "]" ||
-      character === "{" ||
-      character === "}" ||
-      character === '"'
-    );
+    return isWhitespace(character) || character === "," || character === ":" ||
+      character === "[" || character === "]" || character === "{" ||
+      character === "}" || character === "\"";
   }
 
   for (let index = 0; index < contents.length; index++) {
@@ -245,14 +247,14 @@ function preflightJsonText(contents) {
         escaped = false;
       } else if (character === "\\") {
         escaped = true;
-      } else if (character === '"') {
+      } else if (character === "\"") {
         inString = false;
       }
       continue;
     }
     if (isWhitespace(character)) continue;
 
-    if (character === '"') {
+    if (character === "\"") {
       beginString();
     } else if (character === "[") {
       beginContainer("array");
@@ -347,17 +349,17 @@ function hasVisibleProse(value) {
 }
 
 function isVisibleText(value, maxLength = MAX_TEXT_LENGTH) {
-  return (
-    typeof value === "string" &&
+  return typeof value === "string" &&
     value.length > 0 &&
     value.length <= maxLength &&
     value.trim() === value &&
-    hasVisibleProse(value)
-  );
+    hasVisibleProse(value);
 }
 
 function isCanonicalRef(value) {
-  return isVisibleText(value, 1024) && !PATH_FORBIDDEN_CHARACTER.test(value) && value.normalize("NFC") === value;
+  return isVisibleText(value, 1024) &&
+    !PATH_FORBIDDEN_CHARACTER.test(value) &&
+    value.normalize("NFC") === value;
 }
 
 function encodeCanonicalRef(value) {
@@ -368,10 +370,7 @@ function encodeCanonicalRef(value) {
       (byte >= 0x41 && byte <= 0x5a) ||
       (byte >= 0x61 && byte <= 0x7a) ||
       (byte >= 0x30 && byte <= 0x39) ||
-      byte === 0x2d ||
-      byte === 0x2e ||
-      byte === 0x5f ||
-      byte === 0x7e;
+      byte === 0x2d || byte === 0x2e || byte === 0x5f || byte === 0x7e;
     encoded += unreserved ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
   }
   return encoded;
@@ -387,38 +386,51 @@ function canonicalCoverageId(refs) {
 }
 
 function isSafeRelativePath(value) {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    !hasValidUnicodeScalarValues(value) ||
-    value.trim() !== value ||
-    PATH_FORBIDDEN_CHARACTER.test(value) ||
-    value.includes("\\") ||
-    value.includes(":")
-  )
-    return false;
-  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.startsWith("~"))
-    return false;
-  return value
-    .split("/")
-    .every(
-      (segment) =>
-        segment !== "" &&
-        segment !== "." &&
-        segment !== ".." &&
-        !/[ .]$/u.test(segment) &&
-        !WINDOWS_RESERVED_COMPONENT.test(segment),
-    );
+  if (typeof value !== "string" || value.length === 0 || !hasValidUnicodeScalarValues(value) || value.trim() !== value || PATH_FORBIDDEN_CHARACTER.test(value) || value.includes("\\") || value.includes(":")) return false;
+  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.startsWith("~")) return false;
+  return value.split("/").every((segment) =>
+    segment !== "" &&
+    segment !== "." &&
+    segment !== ".." &&
+    !/[ .]$/u.test(segment) &&
+    !WINDOWS_RESERVED_COMPONENT.test(segment));
 }
 
 function isSafeAgentId(value) {
-  return typeof value === "string" && AGENT_ID_PATTERN.test(value) && !WINDOWS_RESERVED_AGENT_ID.test(value);
+  return typeof value === "string" &&
+    AGENT_ID_PATTERN.test(value) &&
+    !WINDOWS_RESERVED_AGENT_ID.test(value);
 }
 
 function isOwnedArtifactPath(value, agentId) {
   if (!isSafeAgentId(agentId) || !isSafeRelativePath(value)) return false;
   const prefix = `agents/${agentId}/artifacts/`;
   return value.startsWith(prefix) && value.length > prefix.length;
+}
+
+// Returns null when the artifact is a regular file below the artifact root, or the
+// reason it is not. The root is the directory of the ledger file. No component
+// below the root may be a symlink.
+function artifactFileProblem(artifact, artifactRoot) {
+  const label = `artifact file ${safeQuote(artifact)}`;
+  if (typeof artifactRoot !== "string" || artifactRoot.length === 0) {
+    return `${label} cannot be checked without the ledger directory`;
+  }
+  const segments = artifact.split("/");
+  let current = artifactRoot;
+  for (let index = 0; index < segments.length; index++) {
+    current = path.join(current, segments[index]);
+    let stat;
+    try {
+      stat = fs.lstatSync(current);
+    } catch (error) {
+      const missing = error && (error.code === "ENOENT" || error.code === "ENOTDIR");
+      return missing ? `${label} does not exist in the ledger directory` : `${label} could not be checked`;
+    }
+    if (stat.isSymbolicLink()) return `${label} must not be or pass through a symlink`;
+    if (index === segments.length - 1 && !stat.isFile()) return `${label} must be a regular file`;
+  }
+  return null;
 }
 
 function validateStringArray(value, location, errors, options = {}) {
@@ -442,7 +454,7 @@ function validateStringArray(value, location, errors, options = {}) {
   });
 }
 
-function validateChecks(value, location, errors) {
+function validateChecks(value, location, errors, artifactRoot) {
   if (!Array.isArray(value)) {
     errors.push(`${location}: expected array`);
     return;
@@ -460,23 +472,18 @@ function validateChecks(value, location, errors) {
     if (!isSafeAgentId(check.agent_id)) errors.push(`${base}.agent_id: expected a canonical lowercase agent ID`);
     validateStringArray(check.reviewed_paths, `${base}.reviewed_paths`, errors, { allowEmpty: false, pathValue: true });
     if (!isVisibleText(check.invariant)) errors.push(`${base}.invariant: invalid text`);
-    if (check.method !== "source" && check.method !== "local")
-      errors.push(`${base}.method: expected "source" or "local"`);
+    if (check.method !== "source" && check.method !== "local") errors.push(`${base}.method: expected "source" or "local"`);
     if (!isVisibleText(check.result)) errors.push(`${base}.result: invalid text`);
     if (check.method === "source" && check.artifact !== null) {
       errors.push(`${base}.artifact: source-only check must use null`);
     } else if (check.method === "local") {
       if (!isOwnedArtifactPath(check.artifact, check.agent_id)) {
-        errors.push(
-          `${base}.artifact: local check requires an artifact owned by agent ${safeQuote(isSafeAgentId(check.agent_id) ? check.agent_id : "<agent-id>")}`,
-        );
+        errors.push(`${base}.artifact: local check requires an artifact owned by agent ${safeQuote(isSafeAgentId(check.agent_id) ? check.agent_id : "<agent-id>")}`);
+      } else if (errors.length < LIMITS.validationErrors) {
+        const problem = artifactFileProblem(check.artifact, artifactRoot);
+        if (problem !== null) errors.push(`${base}.artifact: ${problem}`);
       }
-    } else if (
-      check.method !== "source" &&
-      check.method !== "local" &&
-      check.artifact !== null &&
-      !isSafeRelativePath(check.artifact)
-    ) {
+    } else if (check.method !== "source" && check.method !== "local" && check.artifact !== null && !isSafeRelativePath(check.artifact)) {
       errors.push(`${base}.artifact: expected null or a safe output-relative path`);
     }
   });
@@ -493,14 +500,10 @@ function validateReviewedPathOwnership(unit, base, errors) {
     }
   }
   for (const reviewedPath of aggregatePaths) {
-    if (!ownedPaths.has(reviewedPath))
-      errors.push(`${base}.reviewed_paths: ${safeQuote(reviewedPath)} has no check owner`);
+    if (!ownedPaths.has(reviewedPath)) errors.push(`${base}.reviewed_paths: ${safeQuote(reviewedPath)} has no check owner`);
   }
   for (const reviewedPath of ownedPaths) {
-    if (!aggregatePaths.has(reviewedPath))
-      errors.push(
-        `${base}.local_checks: owned path ${safeQuote(reviewedPath)} is absent from aggregate reviewed_paths`,
-      );
+    if (!aggregatePaths.has(reviewedPath)) errors.push(`${base}.local_checks: owned path ${safeQuote(reviewedPath)} is absent from aggregate reviewed_paths`);
   }
 }
 
@@ -535,10 +538,8 @@ function semanticKey(unit) {
 }
 
 function hasValidSemanticFields(unit) {
-  return (
-    ["surface", "boundary", "subsystem", "attack_class"].every((field) => isVisibleText(unit[field])) &&
-    (!hasOwn(unit, "lifecycle") || isVisibleText(unit.lifecycle))
-  );
+  return ["surface", "boundary", "subsystem", "attack_class"].every((field) => isVisibleText(unit[field])) &&
+    (!hasOwn(unit, "lifecycle") || isVisibleText(unit.lifecycle));
 }
 
 function requireEmptyArray(unit, field, base, errors) {
@@ -559,10 +560,7 @@ function validateStateInvariants(unit, base, errors) {
     requireEmptyArray(unit, "local_checks", base, errors);
   };
   const requireOwner = () => {
-    if (!isSafeAgentId(unit.agent_id))
-      errors.push(
-        `${base}.agent_id: unit with status ${safeQuote(unit.status)} requires a canonical lowercase agent ID`,
-      );
+    if (!isSafeAgentId(unit.agent_id)) errors.push(`${base}.agent_id: unit with status ${safeQuote(unit.status)} requires a canonical lowercase agent ID`);
   };
 
   if (unit.status !== "candidate") requireEmptyArray(unit, "result_fingerprints", base, errors);
@@ -576,8 +574,7 @@ function validateStateInvariants(unit, base, errors) {
     case "not_applicable":
     case "out_of_scope":
     case "deferred":
-      if (unit.agent_id !== null)
-        errors.push(`${base}.agent_id: unit with status ${safeQuote(unit.status)} must be unassigned`);
+      if (unit.agent_id !== null) errors.push(`${base}.agent_id: unit with status ${safeQuote(unit.status)} must be unassigned`);
       emptyEvidence();
       requireNonemptyArray(unit, "unresolved", base, errors);
       break;
@@ -607,7 +604,7 @@ function validateStateInvariants(unit, base, errors) {
   }
 }
 
-function validateAttempts(value, unit, base, errors) {
+function validateAttempts(value, unit, base, errors, artifactRoot) {
   if (!Array.isArray(value)) {
     errors.push(`${base}.attempts: expected array`);
     return;
@@ -629,8 +626,7 @@ function validateAttempts(value, unit, base, errors) {
     if (!Number.isInteger(attempt.wave) || attempt.wave < 1) {
       errors.push(`${attemptBase}.wave: expected a positive integer`);
     } else {
-      if (attempt.wave <= previousWave)
-        errors.push(`${attemptBase}.wave: archived attempt waves must be strictly increasing`);
+      if (attempt.wave <= previousWave) errors.push(`${attemptBase}.wave: archived attempt waves must be strictly increasing`);
       if (Number.isInteger(unit.wave) && attempt.wave >= unit.wave) {
         errors.push(`${attemptBase}.wave: archived attempt wave must precede current wave ${safeQuote(unit.wave)}`);
       }
@@ -648,11 +644,9 @@ function validateAttempts(value, unit, base, errors) {
       hasFreshOwner = true;
     }
     validateStringArray(attempt.reviewed_paths, `${attemptBase}.reviewed_paths`, errors, { pathValue: true });
-    validateChecks(attempt.local_checks, `${attemptBase}.local_checks`, errors);
+    validateChecks(attempt.local_checks, `${attemptBase}.local_checks`, errors, artifactRoot);
     validateReviewedPathOwnership(attempt, attemptBase, errors);
-    validateStringArray(attempt.result_fingerprints, `${attemptBase}.result_fingerprints`, errors, {
-      fingerprint: true,
-    });
+    validateStringArray(attempt.result_fingerprints, `${attemptBase}.result_fingerprints`, errors, { fingerprint: true });
     validateStringArray(attempt.unresolved, `${attemptBase}.unresolved`, errors);
     if (!isVisibleText(attempt.reassignment_reason)) errors.push(`${attemptBase}.reassignment_reason: invalid text`);
     validateStateInvariants(attempt, attemptBase, errors);
@@ -661,14 +655,10 @@ function validateAttempts(value, unit, base, errors) {
       attempt.local_checks.forEach((check, checkIndex) => {
         if (!isObject(check)) return;
         if (priorOwners.has(check.agent_id)) {
-          errors.push(
-            `${attemptBase}.local_checks[${checkIndex}].agent_id: prior assignment owner evidence must remain in its earlier attempt`,
-          );
+          errors.push(`${attemptBase}.local_checks[${checkIndex}].agent_id: prior assignment owner evidence must remain in its earlier attempt`);
         }
         if (typeof check.artifact === "string" && priorArtifacts.has(check.artifact)) {
-          errors.push(
-            `${attemptBase}.local_checks[${checkIndex}].artifact: artifact from an earlier attempt cannot be reused`,
-          );
+          errors.push(`${attemptBase}.local_checks[${checkIndex}].artifact: artifact from an earlier attempt cannot be reused`);
         }
         if (check.method === "local" && typeof check.artifact === "string") priorArtifacts.add(check.artifact);
       });
@@ -683,9 +673,7 @@ function validateAttempts(value, unit, base, errors) {
     unit.local_checks.forEach((check, index) => {
       if (!isObject(check)) return;
       if (priorOwners.has(check.agent_id)) {
-        errors.push(
-          `${base}.local_checks[${index}].agent_id: prior assignment owner evidence must remain in its archived attempt`,
-        );
+        errors.push(`${base}.local_checks[${index}].agent_id: prior assignment owner evidence must remain in its archived attempt`);
       }
       if (typeof check.artifact === "string" && priorArtifacts.has(check.artifact)) {
         errors.push(`${base}.local_checks[${index}].artifact: artifact from an archived attempt cannot be reused`);
@@ -694,7 +682,7 @@ function validateAttempts(value, unit, base, errors) {
   }
 }
 
-function collectUnitErrors(unit, index) {
+function collectUnitErrors(unit, index, artifactRoot) {
   const errors = createErrorList();
   const base = `$[${index}]`;
   if (!isObject(unit)) return [`${base}: expected object`];
@@ -752,16 +740,14 @@ function collectUnitErrors(unit, index) {
     });
   }
 
-  if (!PRIOR_STATUSES.has(unit.prior_status))
-    errors.push(`${base}.prior_status: invalid value ${safeQuote(unit.prior_status)}`);
+  if (!PRIOR_STATUSES.has(unit.prior_status)) errors.push(`${base}.prior_status: invalid value ${safeQuote(unit.prior_status)}`);
   if (!STATUSES.has(unit.status)) errors.push(`${base}.status: invalid value ${safeQuote(unit.status)}`);
   if (!Number.isInteger(unit.wave) || unit.wave < 1) errors.push(`${base}.wave: expected a positive integer`);
-  if (unit.agent_id !== null && !isSafeAgentId(unit.agent_id))
-    errors.push(`${base}.agent_id: expected null or a safe agent ID`);
+  if (unit.agent_id !== null && !isSafeAgentId(unit.agent_id)) errors.push(`${base}.agent_id: expected null or a safe agent ID`);
 
-  validateAttempts(unit.attempts, unit, base, errors);
+  validateAttempts(unit.attempts, unit, base, errors, artifactRoot);
   validateStringArray(unit.reviewed_paths, `${base}.reviewed_paths`, errors, { pathValue: true });
-  validateChecks(unit.local_checks, `${base}.local_checks`, errors);
+  validateChecks(unit.local_checks, `${base}.local_checks`, errors, artifactRoot);
   validateReviewedPathOwnership(unit, base, errors);
   validateStringArray(unit.result_fingerprints, `${base}.result_fingerprints`, errors, { fingerprint: true });
   validateStringArray(unit.unresolved, `${base}.unresolved`, errors);
@@ -771,22 +757,45 @@ function collectUnitErrors(unit, index) {
   return errors;
 }
 
-function readFileWithinLimit(file) {
+// Opens the input without following a symlink at the final path component and
+// without blocking on a FIFO. A platform that lacks O_NOFOLLOW or O_NONBLOCK
+// gets the same refusals from an lstat before the open and an fstat on the open
+// descriptor: both must describe the same regular file.
+function openWithoutFollowing(file) {
   const noFollow = fs.constants.O_NOFOLLOW;
   const nonBlock = fs.constants.O_NONBLOCK;
-  if (!Number.isInteger(noFollow) || noFollow === 0 || !Number.isInteger(nonBlock) || nonBlock === 0) {
-    // Node exposes no race-safe fallback on these platforms, so reject all inputs.
-    throw new SafeInputError("OS no-follow and nonblocking input protection is unavailable");
+  const hasNoFollow = Number.isInteger(noFollow) && noFollow !== 0;
+  const hasNonBlock = Number.isInteger(nonBlock) && nonBlock !== 0;
+
+  let before = null;
+  if (!hasNoFollow || !hasNonBlock) {
+    before = fs.lstatSync(file, { bigint: true });
+    if (before.isSymbolicLink()) throw new SafeInputError("input must not be a symlink");
+    if (!before.isFile()) throw new SafeInputError("input must be a regular file");
   }
 
   let descriptor;
   try {
-    descriptor = fs.openSync(file, fs.constants.O_RDONLY | noFollow | nonBlock);
+    descriptor = fs.openSync(file, fs.constants.O_RDONLY | (hasNoFollow ? noFollow : 0) | (hasNonBlock ? nonBlock : 0));
   } catch (error) {
-    if (error && (error.code === "ELOOP" || error.code === "EMLINK"))
-      throw new SafeInputError("input must not be a symlink");
+    if (error && (error.code === "ELOOP" || error.code === "EMLINK")) throw new SafeInputError("input must not be a symlink");
     throw error;
   }
+  if (before === null) return descriptor;
+  try {
+    const after = fs.fstatSync(descriptor, { bigint: true });
+    if (!after.isFile() || after.dev !== before.dev || after.ino !== before.ino) {
+      throw new SafeInputError("input changed while the validator opened it");
+    }
+  } catch (error) {
+    fs.closeSync(descriptor);
+    throw error;
+  }
+  return descriptor;
+}
+
+function readFileWithinLimit(file) {
+  const descriptor = openWithoutFollowing(file);
   try {
     const stat = fs.fstatSync(descriptor);
     if (!stat.isFile()) throw new SafeInputError("input must be a regular file");
@@ -812,7 +821,7 @@ function readFileWithinLimit(file) {
   }
 }
 
-function validateDocument(ledger) {
+function validateDocument(ledger, artifactRoot) {
   const errors = createErrorList();
   if (!Array.isArray(ledger)) {
     errors.push("$: expected a top-level array");
@@ -831,26 +840,23 @@ function validateDocument(ledger) {
   let previousId = null;
   for (let index = 0; index < ledger.length && errors.length < LIMITS.validationErrors; index++) {
     const unit = ledger[index];
-    errors.push(...collectUnitErrors(unit, index));
+    errors.push(...collectUnitErrors(unit, index, artifactRoot));
     if (errors.length >= LIMITS.validationErrors) break;
     if (!isObject(unit) || typeof unit.coverage_id !== "string") continue;
 
     const key = hasValidSemanticFields(unit) ? semanticKey(unit) : null;
     if (ids.has(unit.coverage_id)) {
       const previous = ids.get(unit.coverage_id);
-      const qualifier =
-        key !== null && previous.key !== null && previous.key !== key
-          ? "canonical identity collision with different semantic fields"
-          : "duplicate coverage ID";
+      const qualifier = key !== null && previous.key !== null && previous.key !== key
+        ? "canonical identity collision with different semantic fields"
+        : "duplicate coverage ID";
       errors.push(`$[${index}].coverage_id: ${qualifier} at $[${previous.index}]`);
     } else {
       ids.set(unit.coverage_id, { index, key });
     }
     if (key !== null && semantics.has(key) && semantics.get(key).id !== unit.coverage_id) {
       const previous = semantics.get(key);
-      errors.push(
-        `$[${index}].canonical_refs: semantic tuple already uses coverage ID ${safeQuote(previous.id)} at $[${previous.index}]`,
-      );
+      errors.push(`$[${index}].canonical_refs: semantic tuple already uses coverage ID ${safeQuote(previous.id)} at $[${previous.index}]`);
     } else if (key !== null) {
       semantics.set(key, { id: unit.coverage_id, index });
     }
@@ -862,11 +868,76 @@ function validateDocument(ledger) {
   return errors;
 }
 
-function run(file) {
-  if (!file) {
-    console.error("Usage: node validate-coverage-ledger.cjs <path-to-coverage-ledger.json>");
+/**
+ * Checks that need more than the ledger: the block names exist in the class files of the skill, the paths exist in
+ * the checkout, the candidate fingerprints match findings.json, and no live unit or check is owned by the parent.
+ */
+function crossChecks(ledger, opts) {
+  const errors = [];
+  const fileCache = new Map();
+  const blockExists = (ref) => {
+    const at = ref.indexOf("#");
+    if (at < 1) return false;
+    const file = ref.slice(0, at);
+    const name = ref.slice(at + 1).trim();
+    if (!/^[A-Z0-9-]+\.md$/.test(file)) return false;
+    if (!fileCache.has(file)) {
+      let text = null;
+      try { text = fs.readFileSync(path.join(opts.skill, file), "utf8"); } catch { /* no such file */ }
+      fileCache.set(file, text);
+    }
+    const text = fileCache.get(file);
+    if (!text || !name) return false;
+    return text.split("\n").some((line) => {
+      const t = line.trim();
+      return (/^#{1,6} /.test(t) && t.replace(/^#+ /, "").startsWith(name)) || t.startsWith(`**${name}**`) || t.startsWith(`- **${name}`) || t.includes(`**${name}**`);
+    });
+  };
+  const exists = (rel) => {
+    try { return fs.existsSync(path.join(opts.repo, rel)); } catch { return false; }
+  };
+  const live = new Set();
+  const any = new Set();
+  ledger.forEach((unit, index) => {
+    if (!unit || typeof unit !== "object") return;
+    const base = `$[${index}]`;
+    const refs = [unit.ordinary_attack_class_block, ...(unit.selected_companion_blocks || []), ...(unit.excluded_blocks || []).map((e) => e && e.block)];
+    for (const ref of refs) if (typeof ref === "string" && !blockExists(ref)) errors.push(`${base}: block ${safeQuote(ref)} is not a heading or a bold class name in the skill files`);
+    if (opts.repo) {
+      for (const rel of [...(unit.starting_paths || []), ...(unit.reviewed_paths || [])]) {
+        if (typeof rel === "string" && !exists(rel.replace(/:\d+(-\d+)?$/, ""))) errors.push(`${base}: path ${safeQuote(rel)} is not in the checkout`);
+      }
+    }
+    if (opts.parent) {
+      if (unit.agent_id === opts.parent) errors.push(`${base}.agent_id: the parent owns this unit; a delegated agent must own it`);
+      for (const check of unit.local_checks || []) if (check && check.agent_id === opts.parent) errors.push(`${base}.local_checks: a check is owned by the parent`);
+    }
+    for (const fp of unit.result_fingerprints || []) { live.add(fp); any.add(fp); }
+    for (const attempt of unit.attempts || []) for (const fp of (attempt && attempt.result_fingerprints) || []) any.add(fp);
+  });
+  if (opts.findings) {
+    let records = [];
+    try { records = JSON.parse(fs.readFileSync(opts.findings, "utf8")); } catch { errors.push(`--findings: cannot read ${safeQuote(opts.findings)}`); }
+    const inFindings = new Set((Array.isArray(records) ? records : []).map((r) => r && r.fingerprint).filter(Boolean));
+    for (const fp of live) if (!inFindings.has(fp)) errors.push(`fingerprint ${safeQuote(fp)} of a candidate unit has no record in findings.json`);
+    for (const fp of inFindings) if (!any.has(fp)) errors.push(`fingerprint ${safeQuote(fp)} of findings.json is in no unit or archived attempt of the ledger`);
+  }
+  return errors;
+}
+
+function run(argv) {
+  const opts = { skill: __dirname, repo: null, findings: null, parent: null };
+  const positional = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const key = { "--repo": "repo", "--skill": "skill", "--findings": "findings", "--parent": "parent" }[argv[i]];
+    if (key && i + 1 < argv.length) { opts[key] = argv[i + 1]; i += 1; continue; }
+    positional.push(argv[i]);
+  }
+  if (positional.length !== 1 || positional[0] === "" || positional[0].startsWith("-")) {
+    console.error(USAGE);
     return 1;
   }
+  const file = positional[0];
 
   let contents;
   try {
@@ -894,7 +965,8 @@ function run(file) {
 
   let errors;
   try {
-    errors = validateDocument(ledger);
+    errors = validateDocument(ledger, path.dirname(path.resolve(file)));
+    if (Array.isArray(ledger) && !errors.length) errors = crossChecks(ledger, opts).slice(0, LIMITS.validationErrors);
   } catch {
     console.error("Failed to validate coverage ledger: unexpected validation error");
     return 1;
@@ -916,6 +988,7 @@ module.exports = {
   VISIBLE_CONTENT,
   WINDOWS_RESERVED_COMPONENT,
   canonicalCoverageId,
+  crossChecks,
   encodeCanonicalRef,
   hasVisibleProse,
   isSafeAgentId,
@@ -926,4 +999,4 @@ module.exports = {
   validateDocument,
 };
 
-if (require.main === module) process.exit(run(process.argv[2]));
+if (require.main === module) process.exit(run(process.argv.slice(2)));
