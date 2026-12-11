@@ -20,6 +20,7 @@ function Arrow() {
 type ScanPictureRowProps = { steps: ProblemPictureStep[]; end: ProblemPictureEnd };
 
 export function ScanPictureRow({ steps, end }: ScanPictureRowProps) {
+  const endOnOwnRow = end.tone === "harm";
   return (
     // oxlint-disable-next-line jsx-a11y/no-redundant-roles
     <ol role="list" className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-2 gap-y-3">
@@ -35,15 +36,19 @@ export function ScanPictureRow({ steps, end }: ScanPictureRowProps) {
             <span className="font-medium leading-snug">{step.label}</span>
             <span className="break-all font-mono text-xs text-muted-foreground">{step.place}</span>
           </div>
-          <Arrow />
+          {!endOnOwnRow || index < steps.length - 1 ? (
+            <Arrow />
+          ) : (
+            <span aria-hidden="true" className="size-4 shrink-0" />
+          )}
         </li>
       ))}
-      <li className="flex min-w-0 items-center gap-2">
+      <li className={cn("flex min-w-0 items-center gap-2", endOnOwnRow && "col-span-full")}>
         <div className={cn(BOX, "h-full font-medium leading-snug", END_TONE[end.tone])}>
           {end.tone === "harm" && <span className="text-xs uppercase tracking-wider">{HARM_END_LABEL}</span>}
           {end.text}
         </div>
-        <span aria-hidden="true" className="size-4 shrink-0" />
+        {!endOnOwnRow && <span aria-hidden="true" className="size-4 shrink-0" />}
       </li>
     </ol>
   );
