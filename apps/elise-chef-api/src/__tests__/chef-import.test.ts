@@ -1,4 +1,5 @@
 import importFixture from "../../../../packages/contracts/fixtures/chef-helper/import.json";
+import type { Chef } from "./chef-build";
 import { CHECKOUT, HELPER_ID, openChef } from "./chef-session";
 
 const adr = (file: string) => `docs/adr/${file}`;
@@ -59,8 +60,6 @@ const FILES = [
     content: lines("# Billing", "", "## Money", "", "**Invoice**:", "A request for payment."),
   },
 ];
-
-type Chef = Awaited<ReturnType<typeof openChef>>;
 
 const importDocs = (chef: Chef, files: { path: string; content: string }[]) => chef.importDocs(files);
 

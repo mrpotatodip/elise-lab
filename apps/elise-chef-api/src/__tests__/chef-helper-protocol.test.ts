@@ -1,4 +1,3 @@
-import { chefTooOldText } from "@repo/contracts/chef";
 import helloFixture from "../../../../packages/contracts/fixtures/chef-helper/hello.json";
 import { readHelperHello } from "#/modules/helper/helper-messages";
 import { CHECKOUT, HELPER_ID, openChef } from "./chef-session";
@@ -26,7 +25,6 @@ describe("a helper too old for a job kind", () => {
     await chef.connectHelper({ protocol: null });
 
     expect(await chef.listHelpers()).toMatchObject([{ protocol: 1 }]);
-    expect(chefTooOldText("import")).toBe(STALE);
     await chef.close();
   });
 

@@ -1,10 +1,8 @@
 import {
-  chefHelperTooOldFor,
-  chefTooOldText,
   type ChefCodebase,
   type ChefHelper,
   type ChefInstructionsKindValue,
-  type ChefJobKind,
+  type ChefJobKindValue,
 } from "@repo/contracts/chef";
 import { Effect, Option, Schema } from "effect";
 import type { ChefDeps, HelperLine } from "#/deps";
@@ -17,6 +15,7 @@ import { helperConnectedSvc, helperProtocolSvc, sendToHelperSvc, tellSessionSvc 
 import { setAgentErrorEffect } from "#/modules/session/session-queries";
 import { HelperMessageSchema } from "./helper-messages";
 import { findHelperEffect, listHelpersEffect, saveCheckoutsEffect, upsertHelperEffect } from "./helper-queries";
+import { helperTooOldFor, tooOldText } from "./utils/helper-protocol";
 
 const AGENT_ERROR_MAX = 2000;
 
@@ -82,14 +81,14 @@ export const requireAgentSvc = (
   deps: ChefDeps,
   helperId: string,
   codebase: ChefCodebase,
-  kind: ChefJobKind = "job",
+  kind: ChefJobKindValue = "job",
 ): Effect.Effect<void, Conflict | DbError> =>
   Effect.gen(function* () {
     if (!(yield* helperConnectedSvc(deps, helperId))) {
       return yield* new Conflict({ message: NO_AGENT });
     }
-    if (chefHelperTooOldFor(yield* helperProtocolSvc(deps, helperId)).includes(kind)) {
-      return yield* new Conflict({ message: chefTooOldText(kind) });
+    if (helperTooOldFor(yield* helperProtocolSvc(deps, helperId)).includes(kind)) {
+      return yield* new Conflict({ message: tooOldText(kind) });
     }
     if (!(yield* reportsCheckoutSvc(deps, helperId, codebase))) {
       return yield* new Conflict({ message: notReported(codebase) });

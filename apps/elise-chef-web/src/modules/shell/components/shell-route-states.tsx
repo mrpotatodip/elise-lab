@@ -5,10 +5,6 @@ import { Button, buttonVariants } from "#/components/ui/button";
 import { SkeletonCard } from "#/components/ui/skeleton";
 import { ShellPageHeaderSkeleton } from "./shell-page-header-skeleton";
 
-// -----
-// Router-wide defaults, as the dashboard has them: a route that loads data
-// shows its shape the moment a navigation takes longer than the pending delay.
-// -----
 export function ShellRoutePending() {
   return (
     <>

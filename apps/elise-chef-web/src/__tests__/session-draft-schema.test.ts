@@ -3,7 +3,9 @@ import { SessionDraftSchema } from "#/modules/session/schemas/session-schemas";
 
 const answered = { id: "Q1", kind: "accept", text: "", note: "" };
 
-const errorsOf = async (answer: object, comment = "") => {
+type AnswerInput = { id: string; kind: string | null; text: string; note: string };
+
+const errorsOf = async (answer: AnswerInput, comment = "") => {
   const result = await SessionDraftSchema["~standard"].validate({ answers: [answer], comment });
   return (result.issues ?? []).map(({ path, message }) => [path?.join("."), message]);
 };

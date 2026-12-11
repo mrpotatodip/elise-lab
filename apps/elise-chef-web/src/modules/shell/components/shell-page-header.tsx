@@ -8,10 +8,6 @@ type ShellPageHeaderProps = {
   children?: ReactNode;
 };
 
-// -----
-// `badges` sit beside the title (status, branch chip, a link), `below`
-// is full-width facts under it, and `children` are the actions on the right.
-// -----
 export function ShellPageHeader({ title, description, badges, below, children }: ShellPageHeaderProps) {
   return (
     <div data-slot="page-header" className="grid gap-5">

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { accessRefusal } from "#/lib/access";
 
 const TEAM = "owner.cloudflareaccess.com";
-const SETTINGS = { teamDomain: TEAM, audience: "chef-aud" };
+const SETTINGS = { teamDomain: TEAM, audience: "chef-aud", allowUnprotected: false };
 
 const access = await generateKeyPair("RS256");
 const stranger = await generateKeyPair("RS256");
@@ -39,13 +39,19 @@ describe("the Cloudflare Access check", () => {
     expect(await accessRefusal(asking(await signed()), SETTINGS, keys)).toBeNull();
   });
 
-  it("is off where neither value is set, as on the owner's own computer", async () => {
-    expect(await accessRefusal(asking(), { teamDomain: "", audience: "" }, keys)).toBeNull();
+  it("is off only in dev, where neither value is set, as on the owner's own computer", async () => {
+    expect(await accessRefusal(asking(), { teamDomain: "", audience: "", allowUnprotected: true }, keys)).toBeNull();
+  });
+
+  it("refuses everything outside dev when neither value is set", async () => {
+    const refused = await accessRefusal(asking(), { teamDomain: "", audience: "", allowUnprotected: false }, keys);
+
+    expect(refused?.status).toBe(403);
   });
 
   it.each([
-    { teamDomain: TEAM, audience: "" },
-    { teamDomain: "", audience: "chef-aud" },
+    { teamDomain: TEAM, audience: "", allowUnprotected: true },
+    { teamDomain: "", audience: "chef-aud", allowUnprotected: true },
   ])("refuses everything when only one value is set: %o", async (settings) => {
     expect((await accessRefusal(asking(await signed()), settings, keys))?.status).toBe(403);
   });

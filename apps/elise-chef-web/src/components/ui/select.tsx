@@ -57,14 +57,6 @@ function SelectScrollDownButton({ className, ...props }: SelectPrimitive.ScrollD
   );
 }
 
-// -----
-// Base UI's Select has no "popper vs item-aligned" position mode
-// like Radix — positioning always goes through Positioner, whose
-// --available-height/--anchor-width/--transform-origin CSS vars
-// replace Radix's --radix-select-content-* equivalents. This is
-// also what fixes the earlier Viewport-height bug: List sizes
-// itself from Popup's max-height instead of a trigger-pinned height.
-// -----
 function SelectContent({
   className,
   children,

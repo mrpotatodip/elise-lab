@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { TicketAddSchema } from "#/modules/ticket/schemas/ticket-schemas";
+import { TicketAddSchema, type TicketAddValues } from "#/modules/ticket/schemas/ticket-schemas";
 
 const valid = { title: "Rename the thing", description: "", criteria: ["It is renamed"], blockedBy: [], decisions: [] };
 
-const errorsOf = async (overrides: object) => {
+const errorsOf = async (overrides: Partial<TicketAddValues>) => {
   const result = await TicketAddSchema["~standard"].validate({ ...valid, ...overrides });
   return (result.issues ?? []).map(({ path, message }) => [path?.join("."), message]);
 };

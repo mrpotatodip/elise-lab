@@ -1,8 +1,9 @@
 import { CHEF_PROTOCOL_OLDEST } from "@repo/contracts/chef";
-import { Effect, Option } from "effect";
+import { Data, Effect, Option } from "effect";
 import type { ChefDeps } from "#/deps";
-import { LineError } from "#/errors";
 import type { HelperRequest } from "#/modules/helper/helper-messages";
+
+class LineError extends Data.TaggedError("LineError")<{ cause: unknown }> {}
 
 const reach = <A>(call: () => Promise<A>) =>
   Effect.tryPromise({ try: call, catch: (cause) => new LineError({ cause }) });
@@ -40,9 +41,13 @@ export const untilChangedSvc = <A, E>(
     const deadline = Date.now() + waitMs;
     while (true) {
       const left = deadline - Date.now();
-      const changed = deps.lines.next(sessionId, Math.max(left, 0));
+      const changed = deps.lines.next(sessionId, Math.max(left, 0)).then(
+        () => null,
+        (cause: unknown) => new LineError({ cause }),
+      );
       const found = yield* look;
       if (Option.isSome(found) || left <= 0) return found;
-      yield* reach(() => changed).pipe(Effect.orDie);
+      const failure = yield* Effect.promise(() => changed);
+      if (failure) return yield* Effect.die(failure);
     }
   });

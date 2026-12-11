@@ -1,8 +1,8 @@
 import helloFixture from "../../../../packages/contracts/fixtures/chef-helper/hello.json";
 import jobFixture from "../../../../packages/contracts/fixtures/chef-helper/job.json";
+import { ONE_QUESTION } from "./chef-build";
 import { CHECKOUT, HELPER_ID, openChef } from "./chef-session";
 
-const QUESTIONS = [{ id: "Q1", title: "Where does it live?", recommendation: "In the api." }];
 const ACCEPT = { answers: [{ id: "Q1", kind: "accept" }], comment: "go on" };
 const NEW_SESSION = { helperId: HELPER_ID, path: CHECKOUT.path, topic: "Add a thing" };
 
@@ -24,7 +24,7 @@ describe("a Session started from the page", () => {
     expect(chef.jobs[0].instructions).toContain("ask_round");
     expect(chef.jobs[0].message).toContain("Topic: Add a thing");
 
-    expect(await chef.tool("ask_round", { sessionId, questions: QUESTIONS })).toEqual({
+    expect(await chef.tool("ask_round", { sessionId, questions: ONE_QUESTION })).toEqual({
       isError: false,
       value: { status: "asked", round: 1 },
     });
@@ -55,7 +55,7 @@ describe("a Session started from the page", () => {
   it("keeps the Round open when it is submitted with no agent connected", async () => {
     const chef = await openChef();
     const { sessionId } = await startedByHelper(chef);
-    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    await chef.tool("ask_round", { sessionId, questions: ONE_QUESTION });
     chef.online.clear();
 
     expect((await chef.submit(sessionId, 1, ACCEPT)).status).toBe(409);
@@ -77,7 +77,7 @@ describe("a Session started from the page", () => {
 
 const settledByHelper = async (chef: Awaited<ReturnType<typeof openChef>>) => {
   const helper = await startedByHelper(chef);
-  await chef.tool("ask_round", { sessionId: helper.sessionId, questions: QUESTIONS });
+  await chef.tool("ask_round", { sessionId: helper.sessionId, questions: ONE_QUESTION });
   await chef.submit(helper.sessionId, 1, ACCEPT);
   return helper;
 };
@@ -144,7 +144,7 @@ describe("a job", () => {
     const chef = await openChef();
     const { sessionId } = await startedByHelper(chef);
     await chef.tool("start_session", { remote: CHECKOUT.remote, path: "/work/other", topic: "Elsewhere" });
-    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    await chef.tool("ask_round", { sessionId, questions: ONE_QUESTION });
 
     await chef.submit(sessionId, 1, ACCEPT);
 
@@ -155,7 +155,7 @@ describe("a job", () => {
   it("is not sent, and the Round stays open, once the Mac no longer reports that checkout", async () => {
     const chef = await openChef();
     const { sessionId, report } = await startedByHelper(chef);
-    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    await chef.tool("ask_round", { sessionId, questions: ONE_QUESTION });
     await report({ type: "checkouts", checkouts: [{ ...CHECKOUT, path: "/work/moved" }] });
 
     expect((await chef.submit(sessionId, 1, ACCEPT)).status).toBe(409);
@@ -186,7 +186,7 @@ describe("a job", () => {
     const chef = await openChef();
     const { sessionId, finishJob, report } = await startedByHelper(chef);
     await finishJob(sessionId);
-    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    await chef.tool("ask_round", { sessionId, questions: ONE_QUESTION });
     chef.faults.loseNextSend = notSent;
     expect((await chef.submit(sessionId, 1, ACCEPT)).status).toBe(200);
     await report({ type: "checkouts", checkouts: [CHECKOUT], running: [] });
@@ -212,7 +212,7 @@ describe("a job", () => {
       definition: "A request for payment.",
     });
     await finishJob(sessionId);
-    await chef.tool("ask_round", { sessionId, questions: QUESTIONS });
+    await chef.tool("ask_round", { sessionId, questions: ONE_QUESTION });
 
     await chef.submit(sessionId, 1, ACCEPT);
 

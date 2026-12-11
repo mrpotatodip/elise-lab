@@ -1,3 +1,5 @@
+import type { ChefJobKindValue } from "./enums";
+
 // -----
 // Sessions and Rounds
 // -----
@@ -23,3 +25,9 @@ export const CHEF_INSTRUCTIONS_MAX = 20_000;
 // Chef tokens
 // -----
 export const CHEF_TOKEN_NAME_MAX = 100;
+
+// -----
+// The helper's protocol: the oldest version, and the first that understands each kind of job
+// -----
+export const CHEF_PROTOCOL_OLDEST = 1;
+export const CHEF_JOB_NEEDS = { job: 1, import: 2 } as const satisfies Record<ChefJobKindValue, number>;

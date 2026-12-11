@@ -5,6 +5,9 @@ export const CHEF_TOKEN_SCOPE_VALUES = ["mcp", "helper"] as const;
 export const CHEF_INSTRUCTIONS_KIND_VALUES = ["grill", "spec", "tickets"] as const;
 export type ChefInstructionsKindValue = (typeof CHEF_INSTRUCTIONS_KIND_VALUES)[number];
 
+export const CHEF_JOB_KIND_VALUES = ["job", "import"] as const;
+export type ChefJobKindValue = (typeof CHEF_JOB_KIND_VALUES)[number];
+
 export const CHEF_ACTION_VALUES = ["make_spec", "make_tickets", "keep_going"] as const;
 export const CHEF_AGENT_STATE_VALUES = ["waiting", "working", "disconnected", "none"] as const;
 export const CHEF_TICKET_STATUS_VALUES = ["open", "in_progress", "in_review", "done"] as const;

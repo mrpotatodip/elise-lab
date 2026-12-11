@@ -1,6 +1,7 @@
 use super::checkouts::has_no_pattern_characters;
 use super::claude::{self, Job};
-use super::{docs, find_checkouts, Settings, CHEF_PROTOCOL};
+use super::{docs, find_checkouts, Checkout, Settings, CHEF_PROTOCOL};
+use crate::scan::{Stop, Stopper};
 use futures_util::{SinkExt, StreamExt};
 use reqwest::Url;
 use serde::Deserialize;
@@ -30,6 +31,7 @@ const STEADY_AFTER: Duration = Duration::from_secs(60);
 const MESSAGE_MAX: usize = 1024 * 1024;
 const CLAUDES_AT_ONCE: usize = 2;
 const JOBS_PER_SESSION: usize = 3;
+const CHILDREN_STOP_LIMIT: Duration = Duration::from_secs(5);
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -124,6 +126,7 @@ struct Jobs {
     capacity: Arc<Semaphore>,
     replies: UnboundedSender<String>,
     log: fn(&str),
+    stop: Stop,
 }
 
 #[derive(Default)]
@@ -149,6 +152,17 @@ fn leave(sessions: &Sessions, session_id: &str) {
         if waiting.jobs == 0 {
             sessions.remove(session_id);
         }
+    }
+}
+
+struct Queued {
+    sessions: Sessions,
+    session_id: String,
+}
+
+impl Drop for Queued {
+    fn drop(&mut self) {
+        leave(&self.sessions, &self.session_id);
     }
 }
 
@@ -239,12 +253,13 @@ impl Jobs {
             }
         };
         let (claude, url, token, replies) = (self.claude.clone(), self.url.clone(), self.token.clone(), self.replies.clone());
-        let (sessions, capacity, log) = (self.sessions.clone(), self.capacity.clone(), self.log);
+        let (sessions, capacity, log, stop) = (self.sessions.clone(), self.capacity.clone(), self.log, self.stop.clone());
         tokio::spawn(async move {
+            let _queued = Queued { sessions, session_id: job.session_id.clone() };
             let _turn = turn.lock().await;
             let _slot = capacity.acquire_owned().await;
             log(&format!("Claude Code starts in {} for Session {}", job.path, job.session_id));
-            match claude::run(&claude, &url, &token, &job).await {
+            match claude::run(&claude, &url, &token, &job, &stop).await {
                 Ok(()) => {
                     log(&format!("Claude Code is done for Session {}", job.session_id));
                     let _ = replies.send(json!({ "type": "job_done", "sessionId": job.session_id }).to_string());
@@ -254,7 +269,6 @@ impl Jobs {
                     let _ = replies.send(failed(&job.session_id, &why));
                 }
             }
-            leave(&sessions, &job.session_id);
         });
     }
 }
@@ -269,12 +283,20 @@ async fn serve(socket: Socket, helper: &Helper, jobs: &mut Jobs, replies: &mut U
     let mut ping = interval(PING_EVERY);
     let mut heard = Instant::now();
     let mut opening = true;
+    let (found, mut checked) = unbounded_channel::<Vec<Checkout>>();
     loop {
         let outgoing = tokio::select! {
             biased;
             _ = rescan.tick() => {
                 let dirs = helper.settings.dirs.clone();
-                let checkouts = tokio::task::spawn_blocking(move || find_checkouts(&dirs)).await.unwrap_or_default();
+                let found = found.clone();
+                tokio::spawn(async move {
+                    let checkouts = tokio::task::spawn_blocking(move || find_checkouts(&dirs)).await.unwrap_or_default();
+                    let _ = found.send(checkouts);
+                });
+                continue;
+            }
+            Some(checkouts) = checked.recv() => {
                 jobs.reported = checkouts.iter().map(|checkout| checkout.path.clone()).collect();
                 let mut report = json!({ "type": "checkouts", "checkouts": checkouts });
                 if std::mem::take(&mut opening) {
@@ -318,7 +340,23 @@ enum Outgoing {
     Reply(String),
 }
 
+#[cfg(unix)]
+async fn shutdown() {
+    use tokio::signal::unix::{signal, SignalKind};
+    let Ok(mut terminate) = signal(SignalKind::terminate()) else { return std::future::pending().await };
+    tokio::select! {
+        _ = terminate.recv() => {}
+        _ = tokio::signal::ctrl_c() => {}
+    }
+}
+
+#[cfg(not(unix))]
+async fn shutdown() {
+    let _ = tokio::signal::ctrl_c().await;
+}
+
 pub async fn run_helper(helper: Helper) {
+    let (stopper, stop) = Stopper::new();
     let (sender, mut replies) = unbounded_channel();
     let mut jobs = Jobs {
         claude: helper.claude.clone(),
@@ -329,7 +367,19 @@ pub async fn run_helper(helper: Helper) {
         capacity: Arc::new(Semaphore::new(CLAUDES_AT_ONCE)),
         replies: sender,
         log: helper.log,
+        stop,
     };
+    let log = helper.log;
+    let capacity = jobs.capacity.clone();
+    tokio::select! {
+        _ = keep_line(&helper, &mut jobs, &mut replies) => {}
+        _ = shutdown() => log("stopping: no more jobs are taken and Claude Code is stopped"),
+    }
+    stopper.stop();
+    let _ = timeout(CHILDREN_STOP_LIMIT, capacity.acquire_many(CLAUDES_AT_ONCE as u32)).await;
+}
+
+async fn keep_line(helper: &Helper, jobs: &mut Jobs, replies: &mut UnboundedReceiver<String>) {
     let log = helper.log;
     let mut backoff = Backoff { failures: 0 };
     loop {
@@ -337,7 +387,7 @@ pub async fn run_helper(helper: Helper) {
             Ok(socket) => {
                 log(&format!("connected to {}", helper.settings.url));
                 let opened = Instant::now();
-                serve(socket, &helper, &mut jobs, &mut replies).await;
+                serve(socket, helper, jobs, replies).await;
                 backoff.steady(opened.elapsed());
                 log("the line closed, opening it again");
                 false

@@ -1,6 +1,5 @@
+import type { Chef } from "./chef-build";
 import { openChef } from "./chef-session";
-
-type Chef = Awaited<ReturnType<typeof openChef>>;
 
 const adr = (file: string) => `docs/adr/${file}`;
 
@@ -231,6 +230,9 @@ describe("the docs of a Codebase", () => {
   it.each([
     ["leaves the checkout", "../other/GLOSSARY.md", outside],
     ["is absolute", "/etc/GLOSSARY.md", outside],
+    ["names a Windows drive", "C:/x/GLOSSARY.md", outside],
+    ["uses backslashes", "src\\..\\other/GLOSSARY.md", outside],
+    ["holds a NUL", "src/\u0000/GLOSSARY.md", outside],
     ["is not a glossary file", "src/billing/index.ts", outside],
     [
       "another Context writes",

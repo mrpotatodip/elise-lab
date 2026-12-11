@@ -7,6 +7,8 @@ export const QUESTIONS = [
   { id: "Q2", title: "Who may read it?", recommendation: "Only the owner." },
 ];
 
+export const ONE_QUESTION = QUESTIONS.slice(0, 1);
+
 export const ANSWERS = {
   answers: [
     { id: "Q1", kind: "accept", note: "keep it small" },

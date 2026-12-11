@@ -211,8 +211,15 @@ fn chef_claude(record: &Path, args: &[String]) {
     if record.join("chef-noread").exists() {
         std::thread::sleep(std::time::Duration::from_secs(600));
     }
+    if record.join("chef-quits").exists() {
+        eprintln!("the stub quit before it read the job");
+        std::process::exit(1);
+    }
     let mut stdin = String::new();
     std::io::stdin().read_to_string(&mut stdin).unwrap();
+    if record.join("chef-grandchild").exists() {
+        std::mem::forget(Command::new("sleep").arg("30").spawn().unwrap());
+    }
     let run = serde_json::json!({
         "cwd": std::env::current_dir().unwrap(),
         "args": args,

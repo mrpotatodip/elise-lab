@@ -106,7 +106,7 @@ async fn run() -> Exit {
     if let Err(why) = chef::check_claude(&claude).await {
         return problem(Exit::Error, &why);
     }
-    run_helper(Helper { settings, token, name: chef::mac_name(), claude, log }).await;
+    run_helper(Helper { settings, token, name: chef::mac_name().await, claude, log }).await;
     Exit::Ok
 }
 

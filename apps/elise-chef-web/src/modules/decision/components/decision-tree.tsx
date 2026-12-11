@@ -1,17 +1,17 @@
 import type { ChefDecision } from "@repo/contracts/chef";
-import { AnswerText } from "#/components/ui/answer-text";
+import { AnswerText } from "#/modules/shared";
 import { GitFork } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { cn } from "#/lib/utils";
 import { type DecisionNode, decisionNodesOf } from "../utils/decision-nodes";
 
-const STATES: Record<ChefDecision["state"], { mark: string; label: string }> = {
+const STATES = {
   settled: { mark: "bg-mark-success", label: "settled" },
   deferred: { mark: "bg-mark-neutral", label: "deferred" },
   open: { mark: "bg-mark-warning", label: "open" },
   to_check: { mark: "bg-mark-info", label: "to check" },
-};
+} satisfies Record<ChefDecision["state"], { mark: string; label: string }>;
 
 const Mark = ({ className }: { className: string }) => (
   <span aria-hidden="true" className={cn("inline-block size-2 shrink-0 rounded-full", className)} />

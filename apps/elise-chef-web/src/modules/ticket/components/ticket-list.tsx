@@ -4,15 +4,19 @@ import { Badge } from "#/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Markdown } from "#/components/ui/markdown";
+import { safeHref } from "#/lib/safe-href";
 import { cn } from "#/lib/utils";
 import { TicketAddDialog } from "./ticket-add-dialog";
 
-const STATUS: Record<ChefTicket["status"], { label: string; variant: "neutral" | "info" | "warning" | "success" }> = {
+const STATUS = {
   open: { label: "Open", variant: "neutral" },
   in_progress: { label: "In progress", variant: "info" },
   in_review: { label: "In review", variant: "warning" },
   done: { label: "Done", variant: "success" },
-};
+} as const satisfies Record<
+  ChefTicket["status"],
+  { label: string; variant: "neutral" | "info" | "warning" | "success" }
+>;
 
 const criterionMark = ({ met }: ChefCriterion) => {
   if (met === null) return { mark: "bg-mark-neutral", label: "not reported" };
@@ -23,7 +27,7 @@ type TicketListProps = {
   tickets: readonly ChefTicket[];
   decisions: readonly ChefDecision[];
   hasSpec: boolean;
-  onAdd?: (body: AddChefTicketBody) => Promise<unknown>;
+  onAdd?: (body: AddChefTicketBody) => Promise<void>;
 };
 
 export function TicketList({ tickets, decisions, hasSpec, onAdd }: TicketListProps) {
@@ -106,7 +110,7 @@ function TicketCard({ ticket }: { ticket: ChefTicket }) {
             {ticket.pullRequest ? (
               <>
                 {ticket.branch ? " · " : null}
-                <a href={ticket.pullRequest} target="_blank" rel="noreferrer" className="underline">
+                <a href={safeHref(ticket.pullRequest)} target="_blank" rel="noreferrer" className="underline">
                   {ticket.pullRequest}
                 </a>
               </>

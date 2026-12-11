@@ -1,5 +1,5 @@
 import type { ChefSpecRevision } from "@repo/contracts/chef";
-import { AnswerText } from "#/components/ui/answer-text";
+import { AnswerText } from "#/modules/shared";
 import { Badge } from "#/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { Markdown } from "#/components/ui/markdown";

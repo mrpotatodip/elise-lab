@@ -1,4 +1,4 @@
-use super::claude::is_glossary;
+use super::claude::require_glossary;
 use serde::Serialize;
 use std::fs::{self, File};
 use std::io::Read;
@@ -100,9 +100,7 @@ pub(super) fn read_docs(root: &Path) -> Result<Vec<DocFile>, String> {
     };
     files.extend(map);
     for path in glossaries {
-        if !is_glossary(&path) {
-            return Err(format!("{path} is not a glossary path the Runner reads"));
-        }
+        require_glossary(&path)?;
         if checkout.has(&path) {
             files.push(checkout.read(&path)?);
         }

@@ -11,7 +11,7 @@ type SessionFrameProps = {
   status: ReactNode;
   decisions: ReactNode;
   docsSetup?: ReactNode;
-  onAddTicket?: (body: AddChefTicketBody) => Promise<unknown>;
+  onAddTicket?: (body: AddChefTicketBody) => Promise<void>;
   children: ReactNode;
 };
 

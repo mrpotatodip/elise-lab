@@ -6,10 +6,6 @@ import { Toaster as Sonner } from "sonner";
 
 type ToasterProps = ComponentProps<typeof Sonner>;
 
-// -----
-// The dashboard's Toaster, with the system's colour scheme in place of its
-// theme picker: Chef has no picker.
-// -----
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner

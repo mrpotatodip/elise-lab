@@ -9,6 +9,8 @@ import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { useSessionActions } from "../hooks/use-session-actions";
 import { SessionNoteSchema } from "../schemas/session-schemas";
 
+type NextStepMeta = { action: ChefActionValue };
+
 const WHY_GREYED = {
   waiting: null,
   working: "The agent is still working. The buttons come back when it has finished.",
@@ -40,7 +42,7 @@ type SessionNextStepProps = { session: ChefSession };
 
 export function SessionNextStep({ session }: SessionNextStepProps) {
   const { sendAction } = useSessionActions(session.id);
-  const defaultMeta: { action: ChefActionValue } = { action: "keep_going" };
+  const defaultMeta: NextStepMeta = { action: "keep_going" };
   const form = useForm({
     defaultValues: { note: "" },
     validators: { onSubmit: SessionNoteSchema },

@@ -2,14 +2,9 @@ import { chefAdrs, chefCodebases, chefContexts, chefGlossaryTerms, chefSessions 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { Conflict, type DbError, NotFound, pgCode, toDbError } from "#/errors";
+import { type Conflict, type DbError, NotFound, takenAtOnce, toDbError } from "#/errors";
 import type { DocContext, DocTerm } from "./utils/doc-files";
 import type { ParsedDocs } from "./utils/doc-parse";
-
-const takenAtOnce = (cause: unknown) =>
-  pgCode(cause) === "23505"
-    ? new Conflict({ message: "Something else wrote the same entry at the same time. Call again." })
-    : toDbError(cause);
 
 export type StoredCodebase = { id: string; docsImportedAt: Date | null; glossaryMapNotes: string };
 

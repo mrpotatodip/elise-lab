@@ -34,7 +34,10 @@ export const adrSlug = (title: string) =>
     .replace(/^-+|-+$/g, "") || "adr";
 
 export const isGlossaryPath = (path: string) =>
-  /(^|\/)GLOSSARY\.md$/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+  /(^|\/)GLOSSARY\.md$/.test(path) &&
+  !/[\\:]/.test(path) &&
+  !path.includes("\u0000") &&
+  path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
 const adrFile = (adr: DocAdr): DocFile => {
   const frontmatter = adr.status ? `---\nstatus: ${adr.status}\n---\n\n` : "";

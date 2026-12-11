@@ -46,10 +46,11 @@ mod tools;
 mod untrusted;
 
 pub use claude_code::claude_code_ready;
-pub(crate) use claude_code::defined_options;
+pub(crate) use claude_code::{claude_command, lacking_options};
 pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 pub use job::{claim, claim_scan, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;
 pub use resume::{check_kept, refused};
 pub use saved::{kept_folders, remove_kept, work_folder, KeptFolder, NotRemoved, KEPT_DAYS};
+pub(crate) use tools::start_when_free;
 pub use tools::Tools;

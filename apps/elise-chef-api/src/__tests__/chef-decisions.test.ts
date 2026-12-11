@@ -1,9 +1,5 @@
+import { type Chef, QUESTIONS } from "./chef-build";
 import { openChef } from "./chef-session";
-
-const QUESTIONS = [
-  { id: "Q1", title: "Where does it live?", recommendation: "In the api." },
-  { id: "Q2", title: "Who may read it?", recommendation: "Only the owner." },
-];
 
 const frontierIds = (result: { value: { frontier: { id: string }[] } }) => result.value.frontier.map(({ id }) => id);
 
@@ -44,8 +40,6 @@ describe("the Decisions of a Session", () => {
     expect(frontierIds(await chef.tool("get_frontier", { sessionId }))).toEqual(["Q3"]);
     await chef.close();
   });
-
-  type Chef = Awaited<ReturnType<typeof openChef>>;
 
   it.each([
     [

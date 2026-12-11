@@ -1,35 +1,25 @@
 use super::CHEF_TOKEN_VARIABLE;
-use crate::scan::defined_options;
-use crate::store::{CLI_ACCESS_VARIABLE, TOKEN_VARIABLE};
+use crate::scan::{claude_command, lacking_options, start_when_free, Stop, Tools};
+use crate::store::CLI_ACCESS_VARIABLE;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
-use tokio::process::Command;
+use tokio::task::JoinHandle;
+use tokio::time::timeout;
 
 const JOB_LIMIT: Duration = Duration::from_secs(30 * 60);
+const DRAIN_LIMIT: Duration = Duration::from_secs(3);
 const ERROR_TAIL: usize = 1000;
-const ASK_LIMIT: Duration = Duration::from_secs(30);
+const CLAUDE_MDS_VARIABLE: &str = "CLAUDE_CODE_DISABLE_CLAUDE_MDS";
 
-const NEEDED_OPTIONS: [&str; 13] = [
-    "--print",
-    "--restricted",
-    "--tools",
-    "--allowedTools",
-    "--permission-mode",
-    "--strict-mcp-config",
-    "--mcp-config",
-    "--settings",
-    "--setting-sources",
-    "--disable-slash-commands",
-    "--no-chrome",
-    "--session-id",
-    "--resume",
-];
+const MORE_OPTIONS: [&str; 8] =
+    ["--print", "--restricted", "--allowedTools", "--mcp-config", "--settings", "--disable-slash-commands", "--session-id", "--resume"];
 
-const SECRET_FILES: [&str; 18] = [
+const SECRET_FILES: [&str; 17] = [
     "Read(**/.env)",
     "Read(**/.env.*)",
     "Read(**/.envrc)",
@@ -44,7 +34,6 @@ const SECRET_FILES: [&str; 18] = [
     "Read(**/.pypirc)",
     "Read(**/.aws/**)",
     "Read(**/.git/**)",
-    "Read(**/.git/config)",
     "Read(**/.git-credentials)",
     "Read(**/credentials*)",
     "Read(**/secrets.*)",
@@ -63,7 +52,7 @@ fn job_limit() -> Duration {
 
 const AGENT_FILES: [&str; 3] = ["Edit(**/CLAUDE.md)", "Edit(**/CLAUDE.local.md)", "Edit(**/AGENTS.md)"];
 
-pub(super) fn is_glossary(path: &str) -> bool {
+fn is_glossary(path: &str) -> bool {
     let plain = |part: &str| {
         !part.is_empty()
             && !part.starts_with('.')
@@ -73,18 +62,31 @@ pub(super) fn is_glossary(path: &str) -> bool {
     path.split('/').all(plain) && path.rsplit('/').next() == Some("GLOSSARY.md")
 }
 
-fn export_files(glossaries: &[String]) -> Vec<&str> {
-    let mut files = vec!["docs/adr/[0-9][0-9][0-9][0-9]-*.md", "GLOSSARY-MAP.md", "GLOSSARY.md"];
-    files.extend(glossaries.iter().map(String::as_str).filter(|path| is_glossary(path) && *path != "GLOSSARY.md"));
-    files
+pub(super) fn require_glossary(path: &str) -> Result<(), String> {
+    if is_glossary(path) {
+        Ok(())
+    } else {
+        Err(format!("{path} is not a glossary path the Runner reads"))
+    }
 }
 
-fn permissions(checkout: &str, glossaries: &[String]) -> Value {
-    let files = export_files(glossaries);
+fn export_files(glossaries: &[String]) -> Result<Vec<&str>, String> {
+    let mut files = vec!["docs/adr/[0-9][0-9][0-9][0-9]-*.md", "GLOSSARY-MAP.md", "GLOSSARY.md"];
+    for path in glossaries {
+        require_glossary(path)?;
+        if path != "GLOSSARY.md" {
+            files.push(path);
+        }
+    }
+    Ok(files)
+}
+
+fn permissions(checkout: &str, glossaries: &[String]) -> Result<Value, String> {
+    let files = export_files(glossaries)?;
     let allow: Vec<String> = files.iter().map(|file| format!("Edit(/{checkout}/{file})")).collect();
     let beneath = files.iter().map(|file| format!("Edit(/{checkout}/{file}/*)"));
     let deny: Vec<String> = SECRET_FILES.into_iter().chain(AGENT_FILES).map(String::from).chain(beneath).collect();
-    json!({ "allow": allow, "deny": deny })
+    Ok(json!({ "allow": allow, "deny": deny }))
 }
 
 #[derive(Deserialize)]
@@ -99,13 +101,13 @@ pub(super) struct Job {
     pub message: String,
 }
 
-fn args(chef_url: &str, job: &Job) -> Vec<String> {
+fn args(chef_url: &str, job: &Job) -> Result<Vec<String>, String> {
     let header = format!("Bearer ${{{CHEF_TOKEN_VARIABLE}}}");
     let mcp =
         json!({ "mcpServers": { "chef": { "type": "http", "url": format!("{chef_url}/mcp"), "headers": { "Authorization": header } } } });
-    let settings = json!({ "permissions": permissions(&job.path, &job.glossaries) });
+    let settings = json!({ "permissions": permissions(&job.path, &job.glossaries)? });
     let session = if job.resume { "--resume" } else { "--session-id" };
-    [
+    Ok([
         "--print",
         "--restricted",
         "--tools",
@@ -127,7 +129,7 @@ fn args(chef_url: &str, job: &Job) -> Vec<String> {
         &job.session_id,
     ]
     .map(String::from)
-    .to_vec()
+    .to_vec())
 }
 
 fn tail(text: &[u8]) -> String {
@@ -137,52 +139,76 @@ fn tail(text: &[u8]) -> String {
     text.chars().skip(skip).collect()
 }
 
-pub(super) async fn run(claude: &Path, chef_url: &str, token: &str, job: &Job) -> Result<(), String> {
-    let mut child = Command::new(claude)
-        .args(args(chef_url, job))
+type Kept = Arc<Mutex<Vec<u8>>>;
+
+pub(super) async fn run(claude: &Path, chef_url: &str, token: &str, job: &Job, stop: &Stop) -> Result<(), String> {
+    if stop.is_stopped() {
+        return Err(HELPER_STOPPED.to_string());
+    }
+    let args = args(chef_url, job)?;
+    let mut command = claude_command(Some(claude), None)?;
+    command
+        .args(args)
         .current_dir(&job.path)
-        .env(CHEF_TOKEN_VARIABLE, token)
-        .env_remove(TOKEN_VARIABLE)
+        .env_remove(CLAUDE_MDS_VARIABLE)
         .env_remove(CLI_ACCESS_VARIABLE)
+        .env(CHEF_TOKEN_VARIABLE, token)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| format!("Claude Code did not start: {error}"))?;
+        .kill_on_drop(true);
+    let mut child = start_when_free(|| command.spawn()).await.map_err(|error| format!("Claude Code did not start: {error}"))?;
     let mut stdin = child.stdin.take().ok_or("Claude Code has no input")?;
-    let stdout = tokio::spawn(drain(child.stdout.take().ok_or("Claude Code has no output")?));
-    let stderr = tokio::spawn(drain(child.stderr.take().ok_or("Claude Code has no output")?));
+    let (out, err) = (Kept::default(), Kept::default());
+    let mut out_task = tokio::spawn(drain(child.stdout.take().ok_or("Claude Code has no output")?, out.clone()));
+    let mut err_task = tokio::spawn(drain(child.stderr.take().ok_or("Claude Code has no output")?, err.clone()));
     let prompt = format!("{}\n\n{}", job.instructions, job.message);
     let limit = job_limit();
-    let finished = tokio::time::timeout(limit, async {
-        stdin.write_all(prompt.as_bytes()).await.map_err(|error| format!("Claude Code did not take the job: {error}"))?;
-        drop(stdin);
-        child.wait().await.map_err(|error| format!("Claude Code could not be waited for: {error}"))
-    })
-    .await;
-    let status = match finished {
-        Ok(status) => status,
-        Err(_) => {
-            let _ = child.kill().await;
-            stdout.abort();
-            stderr.abort();
-            return Err(format!("Claude Code did not finish within {} and was stopped", spoken(limit)));
-        }
+    let finished = tokio::select! {
+        finished = timeout(limit, async {
+            let wrote = stdin.write_all(prompt.as_bytes()).await;
+            drop(stdin);
+            (wrote, child.wait().await)
+        }) => Some(finished),
+        _ = stop.stopped() => None,
     };
-    let (stdout, stderr) = (stdout.await.unwrap_or_default(), stderr.await.unwrap_or_default());
+    let Some(finished) = finished else {
+        let _ = child.kill().await;
+        out_task.abort();
+        err_task.abort();
+        return Err(HELPER_STOPPED.to_string());
+    };
+    let Ok((wrote, status)) = finished else {
+        let _ = child.kill().await;
+        out_task.abort();
+        err_task.abort();
+        return Err(format!("Claude Code did not finish within {} and was stopped", spoken(limit)));
+    };
+    let (stdout, stderr) = (settled(&mut out_task, &out).await, settled(&mut err_task, &err).await);
+    let said = if stderr.is_empty() { tail(&stdout) } else { tail(&stderr) };
+    if let Err(error) = wrote {
+        return Err(format!("Claude Code did not take the job: {error}: {said}"));
+    }
     let status = match status {
         Ok(status) => status,
         Err(why) => {
             let _ = child.kill().await;
-            return Err(why);
+            return Err(format!("Claude Code could not be waited for: {why}"));
         }
     };
     if status.success() {
         return Ok(());
     }
-    let said = if stderr.is_empty() { tail(&stdout) } else { tail(&stderr) };
     Err(format!("Claude Code ended with {status}: {said}"))
+}
+
+const HELPER_STOPPED: &str = "Claude Code was stopped because the helper was stopped";
+
+async fn settled(task: &mut JoinHandle<()>, kept: &Kept) -> Vec<u8> {
+    if timeout(DRAIN_LIMIT, &mut *task).await.is_err() {
+        task.abort();
+    }
+    kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
 }
 
 fn spoken(limit: Duration) -> String {
@@ -193,36 +219,30 @@ fn spoken(limit: Duration) -> String {
     }
 }
 
-async fn drain(mut pipe: impl AsyncRead + Unpin) -> Vec<u8> {
-    let (mut kept, mut chunk) = (Vec::new(), [0u8; 8192]);
+async fn drain(mut pipe: impl AsyncRead + Unpin, kept: Kept) {
+    let mut chunk = [0u8; 8192];
     while let Ok(count) = pipe.read(&mut chunk).await {
         if count == 0 {
             break;
         }
+        let mut kept = kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         kept.extend_from_slice(&chunk[..count]);
         if kept.len() > ERROR_TAIL * 4 {
-            kept.drain(..kept.len() - ERROR_TAIL * 4);
+            let extra = kept.len() - ERROR_TAIL * 4;
+            kept.drain(..extra);
         }
     }
-    kept
 }
 
 pub async fn check_claude(claude: &Path) -> Result<(), String> {
     let update = "Update it with `claude update`, then run `elise chef run` again.";
-    let mut command = Command::new(claude);
-    command.arg("--help").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
-    let output = match tokio::time::timeout(ASK_LIMIT, command.output()).await {
-        Ok(Ok(output)) if output.status.success() => output,
-        _ => return Err(format!("Claude Code did not answer `claude --help`, so Chef cannot tell what it supports. {update}")),
-    };
-    let help = String::from_utf8_lossy(&output.stdout);
-    let listed = defined_options(&help);
-    let lacking: Vec<&str> = NEEDED_OPTIONS.into_iter().filter(|option| !listed.contains(option)).collect();
-    if lacking.is_empty() {
-        return Ok(());
+    let tools = Tools { claude: Some(claude.to_path_buf()), node: None, skills: PathBuf::new() };
+    match lacking_options(&tools, &MORE_OPTIONS, &Stop::never()).await {
+        None => Err(format!("Claude Code did not answer `claude --help`, so Chef cannot tell what it supports. {update}")),
+        Some(lacking) if lacking.is_empty() => Ok(()),
+        Some(lacking) => Err(format!(
+            "Claude Code on this computer has no {} option, and Chef needs it to limit what Claude may do. {update}",
+            lacking.join(", ")
+        )),
     }
-    Err(format!(
-        "Claude Code on this computer has no {} option, and Chef needs it to limit what Claude may do. {update}",
-        lacking.join(", ")
-    ))
 }

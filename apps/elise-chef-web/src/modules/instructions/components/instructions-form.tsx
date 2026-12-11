@@ -9,11 +9,11 @@ import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { useInstructionsActions } from "../hooks/use-instructions-actions";
 import { InstructionsFormSchema } from "../schemas/instructions-schemas";
 
-const LABELS: Record<ChefInstructions["kind"], { title: string; when: string }> = {
+const LABELS = {
   grill: { title: "Grill", when: "Sent when a Session starts, for each submitted Round and for Keep going." },
   spec: { title: "Spec", when: "Sent for Make spec." },
   tickets: { title: "Tickets", when: "Sent for Make tickets." },
-};
+} satisfies Record<ChefInstructions["kind"], { title: string; when: string }>;
 
 type InstructionsFormProps = { instructions: ChefInstructions };
 

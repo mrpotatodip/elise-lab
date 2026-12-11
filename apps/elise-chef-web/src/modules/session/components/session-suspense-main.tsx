@@ -49,7 +49,9 @@ function SessionView({ sessionId }: SessionSuspenseMainProps) {
         </Badge>
       }
       docsSetup={<SessionDocsSetup sessionId={sessionId} />}
-      onAddTicket={(body) => addTicket.mutateAsync(body)}
+      onAddTicket={async (body) => {
+        await addTicket.mutateAsync(body);
+      }}
       decisions={
         <DecisionTree
           decisions={session.decisions}

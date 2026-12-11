@@ -7,10 +7,6 @@ import { NAV_ACTIVE as ACTIVE, NAV_ICON as ICON, NAV_ROW as ROW, NavHint as Hint
 
 type ShellSidebarProps = { collapsed: boolean; canToggle: boolean; onToggle: () => void };
 
-// -----
-// The dashboard's sidebar, with Chef's three places: Sessions, then Instructions
-// and Tokens under a hairline (the dashboard's "Account" group).
-// -----
 export function ShellSidebar({ collapsed, canToggle, onToggle }: ShellSidebarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inSessions = pathname === "/" || pathname.startsWith("/sessions/");

@@ -16,9 +16,6 @@ export default defineConfig({
     "anti-slop-effect/require-try-promise-catch": "error",
     "typescript/consistent-type-definitions": ["error", "type"],
     "typescript/no-explicit-any": "error",
-    // -----
-    // Effect's tagged errors discriminate on its own `_tag` field.
-    // -----
     "no-underscore-dangle": ["error", { allow: ["_tag"] }],
   },
   overrides: [

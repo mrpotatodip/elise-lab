@@ -258,21 +258,31 @@ fn a_job_starts_claude_in_the_checkout_and_each_round_continues_that_session() {
 }
 
 #[test]
-fn a_glossary_path_from_chef_that_could_widen_the_write_rules_is_left_out() {
+fn a_glossary_path_from_chef_that_could_widen_the_write_rules_fails_the_job() {
     let (mac, chef) = (Mac::new(), Chef::start());
     mac.login(&chef);
     let _helper = mac.start_helper();
     let mut line = chef.accept();
     line.read();
-    let mut job = mac.job(false);
-    job["glossaries"] =
-        json!(["**/GLOSSARY.md", "../GLOSSARY.md", "/etc/GLOSSARY.md", ".claude/GLOSSARY.md", "a/CLAUDE.md", "a),Edit(**/GLOSSARY.md"]);
-
-    line.send(&job);
-
-    let runs = mac.wait_for_claude(1);
-    let settings: Value = serde_json::from_str(value_after(&args_of(&runs[0]), "--settings").unwrap()).unwrap();
-    assert_eq!(settings["permissions"]["allow"].as_array().unwrap().len(), 3);
+    let paths = [
+        "**/GLOSSARY.md",
+        "../GLOSSARY.md",
+        "/etc/GLOSSARY.md",
+        ".claude/GLOSSARY.md",
+        "a/CLAUDE.md",
+        "a),Edit(**/GLOSSARY.md",
+        "a\\b/GLOSSARY.md",
+        "a:b/GLOSSARY.md",
+        "a\0b/GLOSSARY.md",
+    ];
+    for path in paths {
+        let mut job = mac.job(false);
+        job["glossaries"] = json!([path]);
+        line.send(&job);
+        let reply = line.read();
+        assert_eq!(reply["type"], "job_failed", "{path}: {reply}");
+    }
+    assert!(mac.claude_runs().is_empty());
 }
 
 #[test]
@@ -576,6 +586,31 @@ fn a_claude_that_never_reads_its_input_is_stopped_at_the_time_limit() {
 
     let reply = line.read();
     assert_eq!(reply["type"], "job_failed", "{reply}");
+}
+
+#[test]
+fn a_grandchild_holding_the_pipes_open_does_not_hang_the_job() {
+    let mac = Mac::new();
+    std::fs::write(mac.root.join("record/chef-grandchild"), "").unwrap();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[]);
+
+    line.send(&mac.job(false));
+
+    let reply = line.read();
+    assert_eq!(reply["type"], "job_done", "{reply}");
+}
+
+#[test]
+fn a_claude_that_quits_before_reading_the_job_is_reported_with_what_it_said() {
+    let mac = Mac::new();
+    std::fs::write(mac.root.join("record/chef-quits"), "").unwrap();
+    let (_chef, _helper, mut line) = started_helper(&mac, &[]);
+
+    line.send(&mac.job_with(SESSION, &"x".repeat(500_000)));
+
+    let reply = line.read();
+    assert_eq!(reply["type"], "job_failed", "{reply}");
+    assert!(reply["message"].as_str().unwrap().contains("the stub quit before it read the job"), "{reply}");
 }
 
 #[test]

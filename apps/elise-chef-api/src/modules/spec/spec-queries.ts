@@ -3,7 +3,7 @@ import { chefSpecRevisions } from "@repo/db-elise/schema";
 import { desc, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { type DbError, toDbError } from "#/errors";
+import { type Conflict, type DbError, takenAtOnce, toDbError } from "#/errors";
 
 export type StoredRevision = ChefSpecRevision & { ticketsWritten: boolean };
 
@@ -34,7 +34,7 @@ export const saveRevisionEffect = (
   sessionId: string,
   number: number,
   spec: { title: string; body: string; decisions: ChefSpecDecision[] },
-): Effect.Effect<void, DbError> => {
+): Effect.Effect<void, Conflict | DbError> => {
   const written = { ...spec, writtenAt: new Date(), ticketsWritten: false };
   return Effect.tryPromise({
     try: () =>
@@ -42,6 +42,6 @@ export const saveRevisionEffect = (
         .insert(chefSpecRevisions)
         .values({ sessionId, number, ...written })
         .onConflictDoUpdate({ target: [chefSpecRevisions.sessionId, chefSpecRevisions.number], set: written }),
-    catch: toDbError,
+    catch: takenAtOnce,
   });
 };

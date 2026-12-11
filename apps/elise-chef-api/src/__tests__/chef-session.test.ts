@@ -1,9 +1,5 @@
+import { QUESTIONS } from "./chef-build";
 import { openChef } from "./chef-session";
-
-const QUESTIONS = [
-  { id: "Q1", title: "Where does it live?", body: "Two places fit.", recommendation: "In the api." },
-  { id: "Q2", title: "Who may read it?", recommendation: "Only the owner." },
-];
 
 describe("a Chef Session", () => {
   it("gives the agent the Answers the page submits", async () => {

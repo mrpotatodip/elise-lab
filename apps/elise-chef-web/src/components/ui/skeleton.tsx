@@ -5,10 +5,6 @@ function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>)
   return <div data-slot="skeleton" className={cn("rounded-lg bg-muted", className)} {...props} />;
 }
 
-// -----
-// bg-muted is the card header's own colour and vanishes there, so a bar that
-// sits inside a card uses a foreground tint instead.
-// -----
 function SkeletonBar({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <Skeleton className={cn("bg-foreground/10", className)} {...props} />;
 }

@@ -13,14 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { SkeletonCard } from "#/components/ui/skeleton";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { ShellPageHeader } from "#/modules/shell";
-import { TokenNewSchema } from "../schemas/token-schemas";
+import { TokenNewSchema, type TokenNewValues } from "../schemas/token-schemas";
 import { useSuspenseTokens } from "../hooks/use-token";
 import { useTokenActions } from "../hooks/use-token-actions";
 
-const SCOPE_LABELS: Record<ChefTokenScopeValue, string> = {
+const SCOPE_LABELS = {
   mcp: "Coding agent",
   helper: "Helper on a Mac",
-};
+} satisfies Record<ChefTokenScopeValue, string>;
 
 const SCOPE_ITEMS = CHEF_TOKEN_SCOPE_VALUES.map((scope) => ({ value: scope, label: SCOPE_LABELS[scope] }));
 
@@ -41,7 +41,7 @@ export function TokenSuspenseMain() {
 function TokenView() {
   const tokens = useSuspenseTokens();
   const { createToken, revokeToken } = useTokenActions();
-  const defaultValues: { name: string; scope: ChefTokenScopeValue } = { name: "", scope: "mcp" };
+  const defaultValues: TokenNewValues = { name: "", scope: "mcp" };
   const form = useForm({
     defaultValues,
     validators: { onSubmit: TokenNewSchema },

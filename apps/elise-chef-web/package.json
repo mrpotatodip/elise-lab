@@ -6,6 +6,9 @@
   "imports": {
     "#/*": "./src/*"
   },
+  "externalReads": [
+    "apps/elise-frontend-web/tools/oxlint/anti-slop"
+  ],
   "scripts": {
     "dev": "vite dev --port 3400 --strictPort",
     "dev:log": "vite dev --port 3400 --strictPort > .dev.log 2>&1",

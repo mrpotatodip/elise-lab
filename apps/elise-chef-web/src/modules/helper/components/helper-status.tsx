@@ -1,6 +1,6 @@
-import { chefHelperTooOldFor, chefTooOldText } from "@repo/contracts/chef";
 import { Badge } from "#/components/ui/badge";
 import { useHelpers } from "../hooks/use-helpers";
+import { helperTooOldFor, tooOldText } from "../utils/helper-too-old";
 
 type HelperStatusProps = { helperId?: string };
 
@@ -11,7 +11,7 @@ export function HelperStatus({ helperId }: HelperStatusProps) {
   if (!helpers) return null;
   const connected = helpers.filter((helper) => helper.connected && (!helperId || helper.id === helperId));
 
-  const tooOld = [...new Set(connected.flatMap((helper) => chefHelperTooOldFor(helper.protocol)))];
+  const tooOld = [...new Set(connected.flatMap((helper) => helperTooOldFor(helper.protocol)))];
 
   return (
     <output className="flex flex-wrap items-center gap-2 text-sm">
@@ -30,7 +30,7 @@ export function HelperStatus({ helperId }: HelperStatusProps) {
       )}
       {tooOld.map((kind) => (
         <Badge key={kind} variant="destructive" className="whitespace-normal">
-          {chefTooOldText(kind)}
+          {tooOldText(kind)}
         </Badge>
       ))}
     </output>

@@ -6,7 +6,7 @@ use tokio::time::sleep;
 
 pub(super) const BUSY_TRIES: u64 = 5;
 
-pub(super) async fn start_when_free<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+pub(crate) async fn start_when_free<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     for attempt in 1..BUSY_TRIES {
         match start() {
             Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => sleep(Duration::from_millis(50 * attempt)).await,

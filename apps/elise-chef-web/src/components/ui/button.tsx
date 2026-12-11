@@ -10,12 +10,6 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground shadow-primary hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        // -----
-        // Transparent, not bg-background: an outline button sits on a card
-        // as often as on the page, and those are different surfaces once a
-        // dark theme is in play. Borrowing the surface beneath is correct
-        // on both; pinning it to the page colour punches a hole in a card.
-        // -----
         outline: "border border-input bg-transparent shadow-control hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",

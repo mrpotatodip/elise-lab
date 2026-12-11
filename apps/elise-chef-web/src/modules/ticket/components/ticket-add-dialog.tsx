@@ -19,12 +19,12 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Textarea } from "#/components/ui/textarea";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
-import { TicketAddSchema } from "../schemas/ticket-schemas";
+import { TicketAddSchema, type TicketAddValues } from "../schemas/ticket-schemas";
 
 type TicketAddDialogProps = {
   tickets: readonly ChefTicket[];
   decisions: readonly ChefDecision[];
-  onAdd: (body: AddChefTicketBody) => Promise<unknown>;
+  onAdd: (body: AddChefTicketBody) => Promise<void>;
 };
 
 export function TicketAddDialog({ tickets, decisions, onAdd }: TicketAddDialogProps) {
@@ -46,13 +46,7 @@ export function TicketAddDialog({ tickets, decisions, onAdd }: TicketAddDialogPr
 type TicketAddFormProps = TicketAddDialogProps & { onDone: () => void };
 
 function TicketAddForm({ tickets, decisions, onAdd, onDone }: TicketAddFormProps) {
-  const defaultValues: {
-    title: string;
-    description: string;
-    criteria: string[];
-    blockedBy: number[];
-    decisions: string[];
-  } = { title: "", description: "", criteria: [""], blockedBy: [], decisions: [] };
+  const defaultValues: TicketAddValues = { title: "", description: "", criteria: [""], blockedBy: [], decisions: [] };
   const form = useForm({
     defaultValues,
     validators: { onSubmit: TicketAddSchema },

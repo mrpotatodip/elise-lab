@@ -1,5 +1,5 @@
 import type { ChefAnswer, ChefQuestion, ChefRound } from "@repo/contracts/chef";
-import { AnswerText } from "#/components/ui/answer-text";
+import { AnswerText } from "#/modules/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 
 const recordedAnswer = (question: ChefQuestion, answer: ChefAnswer | undefined) => {

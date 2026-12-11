@@ -20,8 +20,9 @@ pub fn saved_settings(file: &Path) -> Option<Settings> {
     serde_json::from_str(&fs::read_to_string(file).ok()?).ok()
 }
 
-pub fn mac_name() -> String {
-    let said = Command::new("hostname").output().ok().map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string());
+pub async fn mac_name() -> String {
+    let asked = tokio::task::spawn_blocking(|| Command::new("hostname").output().ok()).await.ok().flatten();
+    let said = asked.map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string());
     said.filter(|name| !name.is_empty()).unwrap_or_else(|| "Mac".to_string())
 }
 
@@ -41,7 +42,7 @@ pub fn login_settings(saved: Option<Settings>, url: Option<String>, dirs: &[Stri
 }
 
 pub async fn login(settings: &Settings, token: &str, tokens: &dyn TokenStore, file: &Path) -> Result<(), LoginFailed> {
-    match check_line(settings, token, &mac_name()).await {
+    match check_line(settings, token, &mac_name().await).await {
         Ok(()) => {}
         Err(LineRefused::Token) => return Err(LoginFailed::Refused),
         Err(LineRefused::Unreachable(why)) => return Err(LoginFailed::Unreachable(why)),

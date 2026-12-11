@@ -10,7 +10,7 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ChefDb } from "#/deps";
-import { type DbError, toDbError } from "#/errors";
+import { type Conflict, type DbError, takenAtOnce, toDbError } from "#/errors";
 
 const byKey = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
@@ -101,7 +101,7 @@ export const saveTicketsEffect = (
   sessionId: string,
   revision: number,
   drafts: readonly TicketDraft[],
-): Effect.Effect<void, DbError> => {
+): Effect.Effect<void, Conflict | DbError> => {
   const written = drafts.map(({ rowId }) => rowId);
   const rows = drafts.map(({ rowId, isNew, number, title, description }) =>
     isNew
@@ -135,7 +135,7 @@ export const saveTicketsEffect = (
         db.delete(chefTicketDecisions).where(inArray(chefTicketDecisions.ticketId, written)),
         ...links,
       ]),
-    catch: toDbError,
+    catch: takenAtOnce,
   });
 };
 
@@ -144,7 +144,7 @@ export const addTicketEffect = (
   sessionId: string,
   revision: number,
   draft: Omit<TicketDraft, "isNew">,
-): Effect.Effect<void, DbError> => {
+): Effect.Effect<void, Conflict | DbError> => {
   const { rowId, number, title, description, criteria, blockedByIds, decisionIds } = draft;
   return Effect.tryPromise({
     try: () =>
@@ -164,7 +164,7 @@ export const addTicketEffect = (
           ? [db.insert(chefTicketDecisions).values(decisionIds.map((decisionId) => ({ ticketId: rowId, decisionId })))]
           : []),
       ]),
-    catch: toDbError,
+    catch: takenAtOnce,
   });
 };
 
