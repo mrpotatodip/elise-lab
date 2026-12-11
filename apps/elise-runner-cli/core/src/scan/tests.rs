@@ -3,7 +3,7 @@ use super::audit::{audit, check_scope};
 use super::checker_prompt::Skill;
 use super::checks::{clear_covered_in, node_arguments};
 use super::control::{Event, OnEvent, Stop};
-use super::critic::CriticSkill;
+use super::critic::{Critic, CriticSkill};
 use super::fake_agent::FakeAgent;
 use super::files::Report;
 use super::hunter_prompt::HunterSkill;
@@ -53,6 +53,39 @@ fn every_sentence_the_runner_copies_from_the_bundled_skill_is_found() {
     );
 
     assert_eq!(built, (Ok(()), Ok(()), Ok(()), Ok(()), Ok(()), Ok(())));
+}
+
+#[test]
+fn the_recon_and_critic_prompts_hold_no_more_to_check_block_and_no_more_attack_class_name() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
+    let work = std::env::temp_dir().join("elise-no-more-blocks-no-such-work-folder");
+    let job = test_job();
+
+    let recon = recon_prompt(&folder, &job, &work, "abc123").unwrap();
+    let critic =
+        Critic { skill: &CriticSkill::read(&folder).unwrap(), job: &job, work: &work, wave: 1, ledger: &[], uncovered: &[] }.prompt();
+
+    for (who, prompt) in [("recon", &recon), ("critic", &critic)] {
+        assert!(!prompt.contains("More to check"), "{who} prompt names a More to check block");
+        assert!(!prompt.contains("Server recomputation of price and quote at commit"), "{who} prompt holds a More to check bullet");
+        assert!(!prompt.contains("Sanitizer output re-interpretation"), "{who} prompt names a More attack classes block");
+        assert!(prompt.contains("**Absent and uneven controls**"), "{who} prompt lost an ordinary class");
+    }
+}
+
+#[test]
+fn the_recon_prompt_names_the_default_classes_of_its_profile() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
+    let work = std::env::temp_dir().join("elise-default-classes-no-such-work-folder");
+    let mut quick = test_job();
+    quick.profile = Some("quick".to_string());
+    let mut standard = test_job();
+    standard.profile = Some("standard".to_string());
+
+    let (quick, standard) = (recon_prompt(&folder, &quick, &work, "abc").unwrap(), recon_prompt(&folder, &standard, &work, "abc").unwrap());
+
+    assert!(quick.contains("leave it out for the usual five"), "{quick}");
+    assert!(standard.contains("leave it out for the usual six, which include Absent and uneven controls"), "{standard}");
 }
 
 pub(super) fn test_job() -> Job {

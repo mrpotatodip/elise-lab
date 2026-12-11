@@ -3,7 +3,7 @@ use super::candidates::candidates;
 use super::files::agent_text;
 use super::job::{Job, Profile};
 use super::runner_phase::{listed, short};
-use super::skill_text::{between, companion_list, core_principles, part, read_file, RUNNER_RULES};
+use super::skill_text::{between, companion_list, core_principles, part, read_file, without_more_blocks, RUNNER_RULES};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -60,7 +60,7 @@ impl CriticSkill {
         Ok(CriticSkill {
             principles: core_principles(&main)?,
             rules: part(between(&hunting, "## Coverage-critic waves", "The parent rejects proposed units"), "coverage critic rules")?,
-            classes: read_file(folder, "ATTACK-CLASSES.md")?.trim().to_string(),
+            classes: without_more_blocks(&read_file(folder, "ATTACK-CLASSES.md")?),
             folder: folder.to_path_buf(),
         })
     }

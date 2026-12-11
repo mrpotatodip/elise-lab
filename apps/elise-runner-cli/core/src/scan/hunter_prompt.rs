@@ -137,6 +137,9 @@ impl Hunt<'_> {
                 capped(&pack)
             ));
         }
+        if let Some(more) = agent_text(&out.join(HUNT_PACKS_DIR).join(format!("group-{}.more.md", self.group))) {
+            parts.push(more.trim().to_string());
+        }
         parts.push(format!(
             "Name each unit by its short coverage_id above, and give every one of them exactly one entry in \"units\". Every check's agent_id is {}, its method is \"source\" and its artifact is null.",
             self.agent_id

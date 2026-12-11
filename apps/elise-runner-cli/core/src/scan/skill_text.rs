@@ -73,6 +73,22 @@ fn companion_class<'a>(text: &'a str, name: &str) -> Option<&'a str> {
         .or_else(|| from_line(text, &format!("**{name}**"), |line| line.starts_with("## ") || line.starts_with("**")))
 }
 
+pub(super) fn without_more_blocks(classes: &str) -> String {
+    let mut skipping = false;
+    let kept: Vec<&str> = classes
+        .lines()
+        .filter(|line| {
+            if line.starts_with("**More to check") {
+                skipping = true;
+            } else if line.starts_with("## ") || line.starts_with("**") {
+                skipping = false;
+            }
+            !skipping
+        })
+        .collect();
+    kept.join("\n").trim().to_string()
+}
+
 fn safe_file(file: &str) -> bool {
     file.ends_with(".md") && file.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
@@ -129,7 +145,19 @@ pub(super) fn companion_list(folder: &Path) -> Vec<String> {
         .filter_map(|name| {
             let text = read_file(folder, name).ok()?;
             let when = from_line(&text, "#### When to use this file", |line| line.starts_with("## "))?;
-            let classes: Vec<&str> = text.lines().filter_map(|line| line.strip_prefix("**")?.strip_suffix("**")).collect();
+            let mut in_more = false;
+            let classes: Vec<&str> = text
+                .lines()
+                .filter_map(|line| {
+                    if line.starts_with("## ") {
+                        in_more = line.starts_with("## More attack classes");
+                    }
+                    if in_more {
+                        return None;
+                    }
+                    line.strip_prefix("**")?.strip_suffix("**")
+                })
+                .collect();
             Some(format!("{name}\n{when}\nIts classes: {}", classes.join("; ")))
         })
         .collect()

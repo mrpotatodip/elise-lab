@@ -1,6 +1,6 @@
 use super::files::agent_text;
 use super::job::Job;
-use super::skill_text::{between, companion_list, core_principles, part, read_file, RUNNER_RULES};
+use super::skill_text::{between, companion_list, core_principles, part, read_file, without_more_blocks, RUNNER_RULES};
 use crate::repo_index::REPO_INDEX_FILE;
 use crate::routes::ROUTE_LIST_FILE;
 use serde_json::Value;
@@ -60,7 +60,7 @@ pub(super) fn recon_prompt(skill: &Path, job: &Job, work: &Path, commit: &str) -
         between(&recon, "## Architecture summary and companion selection", "## Deterministic coverage ledger"),
         "architecture summary rules",
     )?);
-    parts.push(classes.trim().to_string());
+    parts.push(without_more_blocks(&classes));
     parts.push(format!("The companion files and when each applies:\n\n{}", companion_list(skill).join("\n\n")));
     parts.extend(included(
         work,
@@ -69,6 +69,9 @@ pub(super) fn recon_prompt(skill: &Path, job: &Job, work: &Path, commit: &str) -
     ));
     parts.extend(included(work, ROUTE_LIST_FILE, ROUTE_ASK));
     parts.extend(previous_map(work));
-    parts.push(ANSWER_SHAPE.to_string());
+    parts.push(ANSWER_SHAPE.replace(
+        "the usual five)",
+        if profile == "quick" { "the usual five)" } else { "the usual six, which include Absent and uneven controls)" },
+    ));
     Ok(parts.join("\n\n"))
 }

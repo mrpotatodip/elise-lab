@@ -126,7 +126,7 @@ fn a_large_ledger_is_split_into_even_groups_a_multiple_of_the_hunters_at_once_wi
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
     let ledger = ledger_of(result);
-    assert_eq!(ledger.len(), 250);
+    assert_eq!(ledger.len(), 300);
     let groups = assignments_of(result);
     assert_eq!(groups.len() % 6, 0, "{}", groups.len());
     let sizes: Vec<usize> = groups.iter().map(|group| ids_of(group).len()).collect();
