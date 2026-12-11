@@ -84,6 +84,7 @@ fn the_recon_prompt_names_the_default_classes_of_its_profile() {
 
     let (quick, standard) = (recon_prompt(&folder, &quick, &work, "abc").unwrap(), recon_prompt(&folder, &standard, &work, "abc").unwrap());
 
+    assert!(!quick.contains("USUAL_CLASSES") && !standard.contains("USUAL_CLASSES"));
     assert!(quick.contains("leave it out for the usual five"), "{quick}");
     assert!(standard.contains("leave it out for the usual six, which include Absent and uneven controls"), "{standard}");
 }
@@ -114,6 +115,28 @@ pub(super) fn test_job() -> Job {
 
 pub(super) fn full_job(profile_cap_usd: Option<f64>, max_budget_usd: f64) -> Job {
     Job { skill: "full".into(), profile_cap_usd, max_budget_usd, ..test_job() }
+}
+
+pub(super) fn bundled_skill_folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")
+}
+
+pub(super) fn work_with_architecture_notes(name: &str) -> PathBuf {
+    let work = std::env::temp_dir().join(format!("elise-{name}-{}", std::process::id()));
+    fs::create_dir_all(work.join("out")).unwrap();
+    fs::write(work.join("out/architecture.md"), "ARCH NOTES").unwrap();
+    work
+}
+
+pub(super) fn shared_start<'a>(a: &'a str, b: &str) -> &'a str {
+    let length = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
+    &a[..length]
+}
+
+pub(super) fn assert_in_shared_start(start: &str, parts: &[&str]) {
+    for part in parts {
+        assert!(start.contains(part), "missing from the shared start: {part}");
+    }
 }
 
 // An old Worker sends neither profile field and a new one sends both: the job must read either way.

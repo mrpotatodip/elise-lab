@@ -2,12 +2,14 @@ use super::control::{Stop, STOPPED};
 use super::details::write_scan_details;
 use super::files::tail;
 use super::fixes::fix_findings;
+use super::hunter_prompt::capped;
 use super::job::Job;
 use super::phases::{leave_hunt_packs, VALIDATED_AFTER};
 use super::route_map::{add_routes_to_list, RECON_LIST_FILE};
 use super::tools::start_when_free;
 use super::tools::{validator_path, Tools};
 use crate::hunt_packs::HUNT_PACKS_DIR;
+use serde::Deserialize;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -142,20 +144,46 @@ fn clear_covered_fingerprints(path: &Path) {
     }
 }
 
-pub(super) fn take_rejected(work: &Path) -> Vec<String> {
-    let mut ids: Vec<String> = Vec::new();
+pub(super) struct Rejection {
+    pub(super) id: String,
+    pub(super) message: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RejectedEntry {
+    Id(String),
+    Why { coverage_id: String, message: Option<String> },
+}
+
+impl From<RejectedEntry> for Rejection {
+    fn from(entry: RejectedEntry) -> Rejection {
+        match entry {
+            RejectedEntry::Id(id) => Rejection { id, message: None },
+            RejectedEntry::Why { coverage_id, message } => Rejection { id: coverage_id, message },
+        }
+    }
+}
+
+pub(super) fn take_rejected(work: &Path) -> Vec<Rejection> {
+    let mut rejections: Vec<Rejection> = Vec::new();
     for name in [REJECTED_UPDATES, REFUSED_UPDATES] {
         let file = work.join("out").join(name);
-        let listed: Vec<serde_json::Value> =
+        let listed: Vec<RejectedEntry> =
             fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
-        let more = listed.into_iter().filter_map(|entry| match entry {
-            serde_json::Value::String(id) => Some(id),
-            other => other["coverage_id"].as_str().map(str::to_string),
-        });
-        ids.extend(more.filter(|id| !ids.contains(id)).collect::<Vec<_>>());
+        for rejection in listed.into_iter().map(Rejection::from) {
+            if !rejections.iter().any(|known| known.id == rejection.id) {
+                rejections.push(rejection);
+            }
+        }
         let _ = fs::remove_file(file);
     }
-    ids
+    rejections
+}
+
+fn refusals_file(refused: Vec<(Option<String>, String)>) -> serde_json::Value {
+    let entries = refused.into_iter().filter_map(|(id, message)| Some(serde_json::json!({ "coverage_id": id?, "message": message })));
+    serde_json::Value::Array(entries.collect())
 }
 
 fn refuse_bad_updates(work: &Path) {
@@ -166,8 +194,7 @@ fn refuse_bad_updates(work: &Path) {
     if refused.is_empty() {
         return;
     }
-    let ids: Vec<String> = refused.into_iter().filter_map(|(id, _)| id).collect();
-    let _ = fs::write(work.join("out").join(REFUSED_UPDATES), serde_json::json!(ids).to_string());
+    let _ = fs::write(work.join("out").join(REFUSED_UPDATES), refusals_file(refused).to_string());
     let _ = fs::write(&file, serde_json::json!(good).to_string());
 }
 
@@ -192,10 +219,10 @@ fn apply_check_updates_typed(work: &Path) -> bool {
     };
     let done = crate::ledger::apply_check_updates(&mut ledger, updates);
     if !done.refused.is_empty() {
-        let mut ids: Vec<String> =
+        let mut entries: Vec<serde_json::Value> =
             fs::read_to_string(out.join(REFUSED_UPDATES)).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
-        ids.extend(done.refused.into_iter().filter_map(|(id, _)| id));
-        let _ = fs::write(out.join(REFUSED_UPDATES), serde_json::json!(ids).to_string());
+        entries.extend(refusals_file(done.refused).as_array().cloned().unwrap_or_default());
+        let _ = fs::write(out.join(REFUSED_UPDATES), serde_json::Value::Array(entries).to_string());
     }
     if done.applied > 0 {
         if let Ok(text) = serde_json::to_string_pretty(&ledger) {
@@ -287,8 +314,14 @@ pub(super) async fn add_more_blocks_to_packs(tools: &Tools, work: &Path, stop: &
     packs.sort();
     for pack in packs {
         let more = pack.with_extension("more.md");
+        let shown = pack.with_extension("shown.txt");
         let _ = fs::remove_file(&more);
-        let _ = skill_script_said(tools, work, stop, "pick-more-blocks.cjs", &[pack, more], "the hunt pack").await;
+        let Some(text) = fs::read_to_string(&pack).ok().map(|text| capped(&text)) else { continue };
+        if fs::write(&shown, text).is_err() {
+            continue;
+        }
+        let _ = skill_script_said(tools, work, stop, "pick-more-blocks.cjs", &[shown.clone(), more], "the hunt pack").await;
+        let _ = fs::remove_file(shown);
     }
 }
 
@@ -355,5 +388,26 @@ impl CheckFailure {
         match self {
             CheckFailure::Environment(message) | CheckFailure::Content(message) => message,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rejected_unit_keeps_the_reason_the_ledger_builder_gave() {
+        let work = std::env::temp_dir().join(format!("elise-rejected-{}", std::process::id()));
+        fs::create_dir_all(work.join("out")).unwrap();
+        let rejected = serde_json::json!([{ "coverage_id": "u1", "message": "block X is not a heading" }, "u2"]);
+        fs::write(work.join("out").join(REJECTED_UPDATES), rejected.to_string()).unwrap();
+        let refused = refusals_file(vec![(Some("u3".to_string()), "bad checks".to_string())]);
+        fs::write(work.join("out").join(REFUSED_UPDATES), refused.to_string()).unwrap();
+
+        let taken: Vec<(String, Option<String>)> = take_rejected(&work).into_iter().map(|r| (r.id, r.message)).collect();
+        let _ = fs::remove_dir_all(&work);
+
+        let said = |id: &str, message: Option<&str>| (id.to_string(), message.map(str::to_string));
+        assert_eq!(taken, [said("u1", Some("block X is not a heading")), said("u2", None), said("u3", Some("bad checks"))]);
     }
 }

@@ -2,8 +2,9 @@ use super::answer::{distinct, from_the_root, in_repo, Refusals};
 use super::candidates::candidates;
 use super::files::agent_text;
 use super::job::{Job, Profile};
+use super::runner_phase::MONEY;
 use super::runner_phase::{listed, short};
-use super::skill_text::{between, companion_list, core_principles, part, read_file, without_more_blocks, RUNNER_RULES};
+use super::skill_text::{between, companion_list, core_principles, more_block_names, part, read_file, without_more_blocks, RUNNER_RULES};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -51,6 +52,7 @@ pub(super) struct CriticSkill {
     principles: String,
     rules: String,
     classes: String,
+    more_blocks: Vec<String>,
     folder: PathBuf,
 }
 
@@ -61,6 +63,7 @@ impl CriticSkill {
             principles: core_principles(&main)?,
             rules: part(between(&hunting, "## Coverage-critic waves", "The parent rejects proposed units"), "coverage critic rules")?,
             classes: without_more_blocks(&read_file(folder, "ATTACK-CLASSES.md")?),
+            more_blocks: more_block_names(folder),
             folder: folder.to_path_buf(),
         })
     }
@@ -153,6 +156,7 @@ pub(super) struct Reviewed {
 }
 
 pub(super) struct Review<'a> {
+    pub(super) skill: &'a CriticSkill,
     pub(super) job: &'a Job,
     pub(super) repo: &'a Path,
     pub(super) wave: u64,
@@ -178,7 +182,8 @@ fn inside(path: &str, folders: &[String]) -> bool {
 
 impl Review<'_> {
     pub(super) fn read(&self, ledger: &[Value], answer: &Value, mut refusals: Refusals) -> Result<Reviewed, String> {
-        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, converged: true, queued: HashMap::new(), refused: Vec::new() };
+        let converged = self.deferral != Some(MONEY);
+        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, converged, queued: HashMap::new(), refused: Vec::new() };
         let reassigned = answer["reassign_ids"].as_array().ok_or("reassign_ids must be a list, empty when there is none")?;
         let missing = answer["missing_units"].as_array().ok_or("missing_units must be a list, empty when there is none")?;
         let mut ids = Vec::new();
@@ -263,6 +268,11 @@ impl Review<'_> {
         if !class.contains(".md#") {
             class = format!("{CLASS_PREFIX}{class}");
         }
+        if self.skill.more_blocks.contains(&class) {
+            return Err(format!(
+                "{class} is a block of hints, never a unit's attack class. Name the ordinary class or companion class it belongs to."
+            ));
+        }
         let paths = distinct(
             listed(proposed, "starting_paths").map(from_the_root).filter(|path| in_repo(self.repo, path).is_some()).map(str::to_string),
         );
@@ -332,32 +342,61 @@ impl Review<'_> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::{assert_in_shared_start, bundled_skill_folder, full_job, shared_start, work_with_architecture_notes};
     use super::*;
 
     #[test]
     fn the_critics_rules_are_found_in_the_bundled_skill() {
-        let skill = CriticSkill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
+        let skill = CriticSkill::read(&bundled_skill_folder()).unwrap();
 
         assert!(skill.rules.contains("\"missing_units\"") && skill.rules.contains("It proposes coverage, not findings."));
     }
 
     #[test]
     fn two_critic_prompts_of_one_scan_are_the_same_up_to_the_end_of_the_shared_part() {
-        let skill = CriticSkill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
-        let job = super::super::tests::full_job(Some(12.0), 50.0);
-        let work = std::env::temp_dir().join(format!("elise-critic-order-{}", std::process::id()));
-        std::fs::create_dir_all(work.join("out")).unwrap();
-        std::fs::write(work.join("out/architecture.md"), "ARCH NOTES").unwrap();
+        let skill = CriticSkill::read(&bundled_skill_folder()).unwrap();
+        let job = full_job(Some(12.0), 50.0);
+        let work = work_with_architecture_notes("critic-order");
         let (first, second) = (vec![json!({ "surface": "FIRST-SURFACE" })], vec![json!({ "surface": "SECOND-SURFACE" })]);
         let build = |wave, ledger: &[Value]| Critic { skill: &skill, job: &job, work: &work, wave, ledger, uncovered: &[] }.prompt();
 
         let (a, b) = (build(1, &first), build(2, &second));
-        let shared = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
         let _ = std::fs::remove_dir_all(&work);
 
-        let prefix = &a[..shared];
-        for part in [&skill.rules, &skill.classes, &skill.principles, "ARCH NOTES"] {
-            assert!(prefix.contains(part), "missing from the shared start: {part}");
-        }
+        assert_in_shared_start(shared_start(&a, &b), &[&skill.rules, &skill.classes, &skill.principles, "ARCH NOTES"]);
+    }
+
+    fn deep_review(deferral: Option<&'static str>) -> Reviewed {
+        let skill = CriticSkill::read(&bundled_skill_folder()).unwrap();
+        let job = Job { profile: Some("deep".to_string()), ..full_job(None, 50.0) };
+        let review = Review { skill: &skill, job: &job, repo: Path::new("."), wave: 1, deferral };
+        review.read(&[], &json!({ "missing_units": [], "reassign_ids": [] }), Refusals::new(false)).unwrap()
+    }
+
+    #[test]
+    fn an_empty_critic_pass_converges_unless_money_deferred_it() {
+        assert!(deep_review(None).converged);
+        assert!(!deep_review(Some(MONEY)).converged);
+    }
+
+    #[test]
+    fn a_missing_unit_named_after_a_more_block_is_refused() {
+        let skill = CriticSkill::read(&bundled_skill_folder()).unwrap();
+        let job = Job { profile: Some("deep".to_string()), ..full_job(None, 50.0) };
+        let review = Review { skill: &skill, job: &job, repo: Path::new("."), wave: 1, deferral: None };
+        let unit = |class: &str| json!({ "surface": "s", "boundary": "b", "subsystem": "x", "reason": "r", "attack_class": class, "starting_paths": ["Cargo.toml"] });
+        let answer = json!({
+            "reassign_ids": [],
+            "missing_units": [
+                unit("ATTACK-CLASSES.md#More to check: API styles"),
+                unit("CLIENT-SIDE.md#Sanitizer output re-interpretation"),
+                unit("ATTACK-CLASSES.md#Access control"),
+            ],
+        });
+
+        let reviewed = review.read(&[], &answer, Refusals::new(true)).unwrap();
+
+        assert_eq!(reviewed.ledger.len(), 1, "{:?}", reviewed.refused);
+        assert_eq!(reviewed.refused.len(), 2, "{:?}", reviewed.refused);
     }
 }

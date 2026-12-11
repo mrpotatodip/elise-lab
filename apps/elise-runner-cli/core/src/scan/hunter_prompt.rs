@@ -59,7 +59,7 @@ fn blocks_of(units: &[(String, Value)]) -> Vec<&str> {
         .collect()
 }
 
-fn capped(pack: &str) -> String {
+pub(super) fn capped(pack: &str) -> String {
     if pack.len() <= PACK_MAX {
         return pack.to_string();
     }
@@ -150,11 +150,12 @@ impl Hunt<'_> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::{assert_in_shared_start, bundled_skill_folder, full_job, shared_start, work_with_architecture_notes};
     use super::*;
 
     #[test]
     fn every_part_of_the_hunter_prompt_is_found_in_the_bundled_skill() {
-        let skill = HunterSkill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
+        let skill = HunterSkill::read(&bundled_skill_folder()).unwrap();
 
         assert!(skill.method.contains("READ THE CODE AT DEPTH"));
         assert!(skill.validation.starts_with("## Candidate gate"));
@@ -163,12 +164,9 @@ mod tests {
 
     #[test]
     fn two_hunter_prompts_of_one_scan_are_the_same_up_to_the_end_of_the_shared_part() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
-        let skill = HunterSkill::read(&folder).unwrap();
-        let job = super::super::tests::full_job(Some(12.0), 50.0);
-        let work = std::env::temp_dir().join(format!("elise-hunter-order-{}", std::process::id()));
-        std::fs::create_dir_all(work.join("out")).unwrap();
-        std::fs::write(work.join("out/architecture.md"), "ARCH NOTES").unwrap();
+        let skill = HunterSkill::read(&bundled_skill_folder()).unwrap();
+        let job = full_job(Some(12.0), 50.0);
+        let work = work_with_architecture_notes("hunter-order");
         let why = HashMap::new();
         let first = vec![("u1".to_string(), json!({ "surface": "FIRST-SURFACE" }))];
         let second = vec![("u1".to_string(), json!({ "surface": "SECOND-SURFACE" }))];
@@ -176,13 +174,10 @@ mod tests {
             |agent_id, group, units| Hunt { skill: &skill, job: &job, work: &work, agent_id, group, units, why_open: &why }.prompt();
 
         let (a, b) = (build("agent-AAA", 1, &first), build("agent-BBB", 2, &second));
-        let shared = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
         let _ = std::fs::remove_dir_all(&work);
 
-        let prefix = &a[..shared];
-        for part in [&skill.method, &skill.validation, &skill.result, &skill.consolidation, &skill.schema, "ARCH NOTES"] {
-            assert!(prefix.contains(part), "missing from the shared start: {part}");
-        }
+        let parts = [&skill.method, &skill.validation, &skill.result, &skill.consolidation, &skill.schema, "ARCH NOTES"];
+        assert_in_shared_start(shared_start(&a, &b), &parts);
         assert!(a.contains("agent-AAA") && a.contains("FIRST-SURFACE"));
     }
 }

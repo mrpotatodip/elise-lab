@@ -1,19 +1,9 @@
 #!/usr/bin/env node
 "use strict";
 
-/**
- * Elise's own script, not part of the upstream skill. The app that runs a Scan on a person's computer runs it for each
- * hunter group; the agent never does.
- * Usage: node pick-more-blocks.cjs <hunt-pack.md> <more-blocks.md>
- * Reads the Hunt pack of a hunter group (a `## <path>` heading, then the file's text) and writes the More to check
- * blocks of ATTACK-CLASSES.md, and the "More attack classes" blocks of the companion files, that the words of the code
- * select (upstream's `companionSection` rules and limits, from attack-classes.cjs). Writes nothing when none is selected.
- */
-
 const fs = require("node:fs");
 const { COMPANION_LIMITS, MORE_FILE, codeWords, companionParts, companionScores, moreChecks } = require("./attack-classes.cjs");
 
-/** The files of a Hunt pack: [{ path, text }]. */
 function packFiles(pack) {
   const files = [];
   for (const line of pack.split("\n")) {
@@ -24,7 +14,6 @@ function packFiles(pack) {
   return files;
 }
 
-/** The More blocks the code of `files` selects: [{ file, name, text }], highest score first, within moreBytes. */
 function pickMoreBlocks(files, dir = __dirname) {
   const words = codeWords(files);
   const known = [...words.keys()];

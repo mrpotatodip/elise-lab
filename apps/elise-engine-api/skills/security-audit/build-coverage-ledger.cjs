@@ -32,7 +32,6 @@ const DEFAULT_CLASSES = [
   "Cryptography and secrets",
   "Business logic",
 ];
-// `standard` and `deep` add the class of absent and uneven controls; `quick` keeps the five.
 const defaultClasses = (profile) => (profile === "quick" ? DEFAULT_CLASSES : [...DEFAULT_CLASSES, "Absent and uneven controls"]);
 const CLASS_PREFIX = "ATTACK-CLASSES.md#";
 const MAX_ERRORS = 20;
@@ -221,8 +220,6 @@ function hasWellFormedChecks(update) {
 
 const blockFiles = new Map();
 
-// The block names an update lists that no heading or bold name of the Skill files carries.
-// Same rule as the block check of validate-coverage-ledger.cjs, which a bad name would fail later.
 function unknownBlocks(update) {
   const excluded = Array.isArray(update.excluded_blocks) ? update.excluded_blocks.map((entry) => (isObject(entry) ? entry.block : entry)) : [];
   const named = [update.ordinary_attack_class_block, ...(Array.isArray(update.selected_companion_blocks) ? update.selected_companion_blocks : []), ...excluded];
@@ -235,11 +232,11 @@ function blockExists(ref) {
   const name = ref.slice(at + 1).trim();
   if (at < 1 || name === "" || !/^[A-Z0-9-]+\.md$/.test(file)) return false;
   if (!blockFiles.has(file)) {
-    let text = null;
+    let text;
     try {
       text = fs.readFileSync(path.join(__dirname, file), "utf8");
     } catch {
-      // no such file
+      text = null;
     }
     blockFiles.set(file, text);
   }

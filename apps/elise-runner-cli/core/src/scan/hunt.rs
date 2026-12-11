@@ -75,7 +75,7 @@ async fn critic_pass(
     let key = runs.kept_key(&asked).unwrap_or_else(|| ids.take("critic"));
     let prompt = Critic { skill, job: phase.job, work, wave, ledger: &ledger, uncovered }.prompt();
     runs.ask(Ask { key: key.clone(), job: asked, prompt, schema: CRITIC_ANSWER });
-    let review = Review { job: phase.job, repo: &work.join("repo"), wave, deferral };
+    let review = Review { skill, job: phase.job, repo: &work.join("repo"), wave, deferral };
     while let Some(turn) = runs.next(spent).await? {
         match turn {
             Turn::Answered(reply) => {

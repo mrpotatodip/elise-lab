@@ -152,11 +152,12 @@ impl About<'_> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::{assert_in_shared_start, bundled_skill_folder, shared_start};
     use super::*;
 
     #[test]
     fn every_part_of_the_checker_prompt_is_found_in_the_bundled_skill() {
-        let skill = Skill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
+        let skill = Skill::read(&bundled_skill_folder()).unwrap();
 
         assert!(skill.candidate_prompt.contains("Try to refute it"));
         assert!(skill.record_checks.contains("For `needs_validation`, require it to check"));
@@ -167,7 +168,7 @@ mod tests {
 
     #[test]
     fn two_checker_prompts_of_one_scan_are_the_same_up_to_the_end_of_the_shared_part() {
-        let skill = Skill::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit")).unwrap();
+        let skill = Skill::read(&bundled_skill_folder()).unwrap();
         let scope = vec!["src".to_string()];
         let (first, second) = (vec![json!({ "surface": "FIRST-SURFACE" })], vec![json!({ "surface": "SECOND-SURFACE" })]);
         let about = |agent_id, fingerprint, units| About {
@@ -180,19 +181,14 @@ mod tests {
             open: None,
             scope: &scope,
         };
-        let shared = |a: &str, b: &str| a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
 
         let (a, b) = (about("agent-AAA", "fp-AAA", &first), about("agent-BBB", "fp-BBB", &second));
         let (check_a, check_b) = (a.check(&[json!({ "title": "ONE" })]), b.check(&[json!({ "title": "TWO" })]));
         let (final_a, final_b) = (a.final_check(&json!({ "title": "ONE" })), b.final_check(&json!({ "title": "TWO" })));
 
-        let check_prefix = &check_a[..shared(&check_a, &check_b)];
-        for part in [&skill.candidate_prompt, &skill.record_checks, &skill.principles, &skill.schema, "ARCH NOTES"] {
-            assert!(check_prefix.contains(part), "missing from the shared start of a check: {part}");
-        }
-        let final_prefix = &final_a[..shared(&final_a, &final_b)];
-        for part in [&skill.final_checks, &skill.principles, &skill.schema, "ARCH NOTES"] {
-            assert!(final_prefix.contains(part), "missing from the shared start of a final check: {part}");
-        }
+        let check_parts = [&skill.candidate_prompt, &skill.record_checks, &skill.principles, &skill.schema, "ARCH NOTES"];
+        assert_in_shared_start(shared_start(&check_a, &check_b), &check_parts);
+        let final_parts = [&skill.final_checks, &skill.principles, &skill.schema, "ARCH NOTES"];
+        assert_in_shared_start(shared_start(&final_a, &final_b), &final_parts);
     }
 }

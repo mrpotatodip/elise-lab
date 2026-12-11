@@ -86,12 +86,9 @@ const RULES = {
     const passes = facts.metadata.critic_passes;
     const last = passes.at(-1);
     const lastTwo = passes.slice(-2);
+    if (!passes.every((pass) => pass.accepted === 0 || facts.maxWave > pass.wave)) return false;
     if (lastTwo.length === 2 && lastTwo.every((pass) => pass.converged === true)) return true;
-    return (
-      last !== undefined &&
-      last.accepted === 0 &&
-      passes.every((pass) => pass.accepted === 0 || facts.maxWave > pass.wave)
-    );
+    return last !== undefined && last.accepted === 0;
   },
   "final-records-separate-verifier": (facts) => everyFinalRecordHasVerifierOutside(facts, everyoneOn),
 } satisfies Record<ProfileCheckRowId, (facts: ProfileCheckFacts) => boolean>;

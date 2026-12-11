@@ -305,9 +305,19 @@ describe("checkRunnerProfile", () => {
             critic_passes: [
               { wave: 1, accepted: 2, converged: false },
               { wave: 2, accepted: 1, converged: true },
-              { wave: 2, accepted: 1, converged: true },
+              { wave: 3, accepted: 1, converged: true },
             ],
           },
+          ledger: [
+            coveredBy("a", "hunter-a", {
+              canonical_refs: lifecycleRefs("auth", "request"),
+              wave: 4,
+              attempts: [{ wave: 1, agent_id: "hunter-a0" }],
+            }),
+            candidateOf("b", "hunter-b", ["verifier-v1"], "fp-1", {
+              canonical_refs: lifecycleRefs("billing", "startup"),
+            }),
+          ],
         }),
       ],
     ] as const)("%s", (_name, profile, files) => {
@@ -336,6 +346,20 @@ describe("checkRunnerProfile", () => {
           metadata: {
             critic_passes: [
               { wave: 1, accepted: 2, converged: false },
+              { wave: 2, accepted: 1, converged: true },
+            ],
+          },
+        }),
+        "standard",
+      ],
+      [
+        "Exhaustive whose two converged passes accepted work that no later hunter wave took meets Balanced",
+        "deep",
+        exhaustiveOf("final-v1", {
+          metadata: {
+            critic_passes: [
+              { wave: 1, accepted: 2, converged: false },
+              { wave: 2, accepted: 1, converged: true },
               { wave: 2, accepted: 1, converged: true },
             ],
           },
