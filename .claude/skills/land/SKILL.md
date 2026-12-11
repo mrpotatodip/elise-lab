@@ -50,9 +50,9 @@ Deploy a committed ref, and name it: the main checkout is often behind and dirty
 - Engine, dashboard, marketing: `node scripts/deploy-clean.mjs apps/<app> origin/main`.
 - Held app: in a worktree on a new `root/chore/deploy-<app>-<topic>` branch cut from its live commit, cherry-pick the merged squash commits, run `pnpm check:apps`, and deploy that commit. A cherry-pick that drags the held change along stops the deploy of that app.
 
-The engine deploy needs Docker running; its failures are in `docs/ops.md`.
+The engine deploy skips the container image (`--containers-rollout=none`), so it needs no Docker; its failures are in `docs/ops.md`.
 
-The Runner CLI ships by an `elise-runner-v*` tag, which is a public release: report it as pending unless the user named it.
+The Runner CLI ships by an `elise-runner-v*` tag, which is a public release: report it as pending unless the user named it. When they did, follow `.claude/skills/release-runner/SKILL.md`.
 
 Verify each deploy with `curl -s -o /dev/null -w "%{http_code}"`: `https://api.eliselab.com/me` is 401, `https://app.eliselab.com` and `https://eliselab.com` answer 200 or a redirect.
 

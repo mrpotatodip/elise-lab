@@ -13,24 +13,6 @@ use serde_json::{json, Value};
 
 const LIST_LIMIT: usize = 100;
 
-pub fn take_repo(rest: &[String]) -> Result<(Vec<String>, Option<String>), String> {
-    let mut kept = Vec::new();
-    let mut repo = None;
-    let mut items = rest.iter();
-    while let Some(item) = items.next() {
-        if item != "--repo" && !item.starts_with("--repo=") {
-            kept.push(item.clone());
-            continue;
-        }
-        let value = if item == "--repo" { items.next().map(String::as_str) } else { item.strip_prefix("--repo=") };
-        match value {
-            Some(value) if !value.is_empty() && !value.starts_with("--") => repo = Some(value.to_string()),
-            _ => return Err("`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
-        }
-    }
-    Ok((kept, repo))
-}
-
 fn money(usd: f64) -> String {
     format!("${usd:.2}")
 }

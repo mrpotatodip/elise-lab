@@ -214,6 +214,10 @@ export const UPLOAD_STORAGE_FULL_MESSAGE = `An account can store at most ${UPLOA
 export const UPLOAD_APP_NAME_PATTERN = /^[A-Za-z0-9](?:[\w .-]{0,78}[\w.-])?$/;
 export const UPLOAD_APP_NAME_MESSAGE =
   "An app name is letters, digits, spaces, '.', '-' and '_', starts with a letter or digit, has no slash and is at most 80 characters";
+export const UPLOAD_APP_CODES = {
+  notUploadApp: "NOT_AN_UPLOAD_APP",
+  nameTaken: "UPLOAD_APP_NAME_TAKEN",
+} as const;
 
 // -----
 // GitLab addresses (docs/adr/0008-git-providers.md). A path is

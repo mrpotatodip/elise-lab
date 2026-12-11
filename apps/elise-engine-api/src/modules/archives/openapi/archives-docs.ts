@@ -1,5 +1,10 @@
 import { describeRoute } from "hono-openapi";
-import { UploadArchiveListSchema, UploadArchiveRemovedSchema, UploadArchiveSchema } from "@repo/contracts/elise";
+import {
+  RenamedUploadAppSchema,
+  UploadArchiveListSchema,
+  UploadArchiveRemovedSchema,
+  UploadArchiveSchema,
+} from "@repo/contracts/elise";
 import {
   EXAMPLE_ACCOUNT_ID,
   EXAMPLE_BASE_URL,
@@ -81,6 +86,37 @@ export const removeArchiveDoc = describeRoute({
   responses: {
     200: jsonResponse("The zip is removed.", envelope(UploadArchiveRemovedSchema)),
     ...errorResponses(400, 401, 403, 404),
+  },
+});
+
+export const renameUploadAppDoc = describeRoute({
+  tags: ["repos"],
+  security: SERVICE_SECURITY,
+  summary: "Rename an upload app",
+  description: routeText({
+    context:
+      "Changes an upload app's name in place. The app keeps its ID, zips, Scans, findings and History, and past Scans show the new name. Only an upload app can be renamed: a git Repo's name is its address on the host.",
+    steps: [
+      "The login must hold the Power `company:repos:delete` (a Tenant admin or Workspace admin), else 403. The service token alone is a 401.",
+      "The body `name` follows the rule for naming an upload app (400 if it fails).",
+      "The Worker finds the repo in the account, 404 if there is none or it is removed, 409 with `NOT_AN_UPLOAD_APP` for a git Repo, 409 while a Scan of it is queued or running.",
+      "It refuses a name another upload app in the account has, however it is cased, removed apps included (409 with `UPLOAD_APP_NAME_TAKEN`; the message says when the holder is removed).",
+      "It sets the name on the repo, on its past Scans and on their Runner jobs, and writes `repo.renamed` to the Audit trail with the old and new name. The same name is a no-op success with no Audit row; a change of casing only is a rename.",
+    ],
+    example: [
+      "Rename an upload app:",
+      bash(
+        `curl -X PATCH ${EXAMPLE_BASE_URL}/repos/${APP_ID} \\`,
+        AUTH,
+        `  -H "x-account-id: ${EXAMPLE_ACCOUNT_ID}" \\`,
+        '  -H "content-type: application/json" \\',
+        `  -d '{"name": "Billing"}'`,
+      ),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("The app's ID and new name.", envelope(RenamedUploadAppSchema)),
+    ...errorResponses(400, 401, 403, 404, 409),
   },
 });
 

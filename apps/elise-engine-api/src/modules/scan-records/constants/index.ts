@@ -101,9 +101,9 @@ export const SCAN_RECORDS_PROFILE_CHECK_ROWS: readonly ProfileCheckRow[] = [
     id: "critic-waves-to-clean",
     profile: "deep",
     requirement:
-      "Critic waves ran until one accepted nothing, and each wave that accepted work was followed by a later hunter wave",
+      "Critic waves ran until one accepted nothing, and each wave that accepted work was followed by a later hunter wave, or two critic passes in a row were converged",
     file: "run-metadata.json",
-    field: "critic_passes[].wave and accepted, against wave in coverage-ledger.json",
+    field: "critic_passes[].wave, accepted and converged, against wave in coverage-ledger.json",
     needsSkillChange: true,
   },
   {

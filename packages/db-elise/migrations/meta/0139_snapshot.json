@@ -1,6 +1,6 @@
 {
-  "id": "3dca6960-711c-4a44-89dc-429d2c2f6074",
-  "prevId": "cc63f782-fa71-4249-a800-edd34f4c4c3d",
+  "id": "67633fa5-e130-42e1-991c-07f87b9900ec",
+  "prevId": "9ddc909f-45f5-4866-afc5-367a2967093e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1643,12 +1643,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "exported_at": {
-          "name": "exported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -2775,12 +2769,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "import_error": {
-          "name": "import_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3201,13 +3189,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "by_hand": {
-          "name": "by_hand",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -6879,6 +6860,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "plain_json": {
+          "name": "plain_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attack_path_json": {
+          "name": "attack_path_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

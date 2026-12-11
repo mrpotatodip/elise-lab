@@ -43,8 +43,8 @@ _Avoid_: Database, S3
 ## The agent
 
 **Agent**:
-The Claude Code program that runs inside the container and reads the repo.
-_Avoid_: Bot, AI
+The coding agent program that reads the repo during a Scan: inside the container in our cloud, and on the person's computer for an Agent run of a Runner. Today it is Claude Code; the aim is that a Runner starts whichever coding agent program the person already uses, on that person's own login. The Agent is the program, not the company whose model it calls.
+_Avoid_: Bot, AI, engine (that is the Worker), provider (that is where the code comes from)
 
 **Coding agent**:
 An AI program a person works in on their own code, which drives the Elise CLI for them: it starts a Scan, reports the Findings, and may fix the code. It does not decide about risk; the person does.
@@ -93,6 +93,10 @@ _Avoid_: Map (that is `architecture.md`), file list, manifest
 **Hunt pack**:
 The text of the files one hunter group starts from, put in one file by a Runner before `hunt`, so a hunter reads its group's code in one turn and opens other files only to follow a call. It holds whole files up to a line limit, only inside the scope, and lists the rest by path. A file in a pack counts as reviewed only when the hunter says it judged it. It is not a Scan file, and an older Runner makes none.
 _Avoid_: Bundle (an Archive is a zip), context, snapshot
+
+**More to check block**:
+An extra checklist in the Skill's list of attack classes, with the words that select it. A Runner adds one to a hunter group's Hunt pack when that group's code uses enough of its words. It is never the attack class of a Coverage unit, and it makes no unit of its own.
+_Avoid_: Attack class, companion class
 
 **Route list**:
 The routes a Runner finds in a Repo's code for Hono, Express, Next.js and TanStack Start (server routes and server functions), only inside the scope. It is a floor for `recon`: each route is in the agent's map or left out with a reason, and the Runner adds the others to the map, so each gets Coverage units. The new flow makes it, behind the Runner setting. It is not a Scan file, and a Repo of another framework has none.
@@ -149,7 +153,7 @@ A profile Scan (any Profile) that ran out of money while the Skill could still w
 _Avoid_: Incomplete, failed Scan
 
 **Profile check**:
-What the engine says a succeeded Runner Scan did, against the Profile it asked for: `met` (it did that Profile's work), `lesser` (it did the work of a smaller Profile, which is named) or `unmet` (it did the work of none). It is a pure function of the files the agent wrote (`coverage-ledger.json`, `run-metadata.json`, `findings.json`), `checkRunnerProfile`, and reads the one table in the `scan-records` constants (`SCAN_RECORDS_PROFILE_CHECK_ROWS`: each row names its requirement, file and field). A Profile requires its rows and those of every smaller Profile, so a result is never raised above what the files show. The files are the agent's own account: the check measures what the agent says it did, and no file proves a sub-agent was fresh. A ledger the agent could not have written honestly (a verifier recorded on a unit with no wave or no owner, an attempt out of order, a critic pass after a wave that never ran) is `unmet`. A Partial Scan (money ran out) is not checked, and a cloud Scan is not checked. The result is stored as `profile_met` on the Scan row, set with the findings of a succeeded Runner Scan (a Scan whose params carry a `runnerId`): `met` stores the profile asked for, `lesser` stores the smaller profile, `unmet` stores `none`, and a Scan that was not checked (a cloud Scan, a Partial Scan, a Scan that did not succeed, an old row) stores null, which reads as today. It is plain text, not a database enum, and the Scan's response carries it as `profileMet`. A unit a Focused run defers on purpose (`quick_profile_final_critic`) never counts against Focused, and counts as proof that its critic pass ran. A verification shortfall is `run_status: "incomplete"` with `incomplete_reason: "verification_unavailable"`, which fails the Profile check (never `money_exhausted`, never a `PARTIAL:` line). Rows that need a fact only the edited Skill records (`critic_passes` and `final_verifiers` in `run-metadata.json`) are not shown by a Scan from an app built before that change, which therefore reads `lesser` or `unmet` for that reason, until the Runner app is rebuilt. Left out of the table, because no file shows them: that each of the Skill's six phases ran, an independent second pass over units covered in a prior run (a Runner Scan has no prior run), and that a sub-agent was a fresh one. "Coverage" is not the word for this check: the dashboard's Coverage control picks the Profile, and the coverage ledger is a list of units.
+What the engine says a succeeded Runner Scan did, against the Profile it asked for: `met` (it did that Profile's work), `lesser` (it did the work of a smaller Profile, which is named) or `unmet` (it did the work of none). It is a pure function of the files the agent wrote (`coverage-ledger.json`, `run-metadata.json`, `findings.json`), `checkRunnerProfile`, and reads the one table in the `scan-records` constants (`SCAN_RECORDS_PROFILE_CHECK_ROWS`: each row names its requirement, file and field). A Profile requires its rows and those of every smaller Profile, so a result is never raised above what the files show. The files are the agent's own account: the check measures what the agent says it did, and no file proves a sub-agent was fresh. A ledger the agent could not have written honestly (a verifier recorded on a unit with no wave or no owner, an attempt out of order, a critic pass after a wave that never ran) is `unmet`. A Partial Scan (money ran out) is not checked, and a cloud Scan is not checked. The result is stored as `profile_met` on the Scan row, set with the findings of a succeeded Runner Scan (a Scan whose params carry a `runnerId`): `met` stores the profile asked for, `lesser` stores the smaller profile, `unmet` stores `none`, and a Scan that was not checked (a cloud Scan, a Partial Scan, a Scan that did not succeed, an old row) stores null, which reads as today. It is plain text, not a database enum, and the Scan's response carries it as `profileMet`. A unit a Focused run defers on purpose (`quick_profile_final_critic`) never counts against Focused, and counts as proof that its critic pass ran. A `deep` run's critic waves count as finished when one pass accepted nothing, or when two passes in a row accepted only units that repeat a covered unit's attack class and boundary (the Runner marks those passes converged). A verification shortfall is `run_status: "incomplete"` with `incomplete_reason: "verification_unavailable"`, which fails the Profile check (never `money_exhausted`, never a `PARTIAL:` line). Rows that need a fact only the edited Skill records (`critic_passes` and `final_verifiers` in `run-metadata.json`) are not shown by a Scan from an app built before that change, which therefore reads `lesser` or `unmet` for that reason, until the Runner app is rebuilt. Left out of the table, because no file shows them: that each of the Skill's six phases ran, an independent second pass over units covered in a prior run (a Runner Scan has no prior run), and that a sub-agent was a fresh one. "Coverage" is not the word for this check: the dashboard's Coverage control picks the Profile, and the coverage ledger is a list of units.
 _Avoid_: Coverage check, coverage
 
 **Coverage unit**:
@@ -207,7 +211,7 @@ The credentials the git on a Runner's computer already holds for a host (a crede
 _Avoid_: Connection, token (that is the Runner token)
 
 **Upload app**:
-A named app whose code comes from zips the user uploaded, not from a git host: a Repo with Provider `upload`, the name as its path, no host and one hidden Branch named `upload`. The name is unique inside an Account. All its zips are versions of the same code and share one History, with the Archive's content hash standing in for the commit.
+A named app whose code comes from zips the user uploaded, not from a git host: a Repo with Provider `upload`, the name as its path, no host and one hidden Branch named `upload`. The name is unique inside an Account and can be changed with `elise archives rename`. All its zips are versions of the same code and share one History, with the Archive's content hash standing in for the commit.
 _Avoid_: upload (as a noun for the zip: that is an Archive)
 
 **Archive**:
@@ -249,6 +253,14 @@ _Avoid_: Waiver, exception
 **Finding**:
 One security problem a Scan's verifier decided, with a status of `confirmed` or `needs_validation`.
 _Avoid_: Bug, issue, vulnerability (until a person checks it)
+
+**Attack path**:
+The ordered steps through the code that lead from an entry point to the harm, kept with a Finding (`trace` in the record, `attackPath` in the response). Each step has a kind, a short label, a file and a line. The confirmed Finding marks the step where the fix goes. The finding sheet draws it as the problem picture and the fix picture. It is never called a Trace, and it is not the Scan's Trace.
+_Avoid_: Trace (that is the Scan's list of Trace entries), call chain, data flow
+
+**Plain words**:
+The short explanation a Scan's verifier writes into a Finding record for a reader who does not code: a summary, who could do it, what would happen, and the fix (confirmed) or what to check (`needs_validation`). The Skill's findings check refuses a record whose plain words are missing, too long or use a word from its jargon list. A Finding stored without them shows only its technical text.
+_Avoid_: Summary (the Report has one), simple view
 
 **Live finding**:
 A Finding of a running Scan, shown before the Scan ends. The Scan's final Findings replace it when the Scan succeeds, and it is dropped when the Scan is stopped or fails. No one can make a decision or write a Comment on it.

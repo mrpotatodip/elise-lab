@@ -73,6 +73,42 @@ fn companion_class<'a>(text: &'a str, name: &str) -> Option<&'a str> {
         .or_else(|| from_line(text, &format!("**{name}**"), |line| line.starts_with("## ") || line.starts_with("**")))
 }
 
+const MORE_TO_CHECK: &str = "**More to check";
+const MORE_ATTACK_CLASSES: &str = "## More attack classes";
+
+fn lines_outside_blocks<'a>(text: &'a str, heading: &str) -> Vec<&'a str> {
+    let bold = heading.starts_with("**");
+    let mut skipping = false;
+    text.lines()
+        .filter(|line| {
+            if line.starts_with(heading) {
+                skipping = true;
+            } else if line.starts_with("## ") || (bold && line.starts_with("**")) {
+                skipping = false;
+            }
+            !skipping
+        })
+        .collect()
+}
+
+pub(super) fn without_more_blocks(classes: &str) -> String {
+    lines_outside_blocks(classes, MORE_TO_CHECK).join("\n").trim().to_string()
+}
+
+pub(super) fn more_block_names(folder: &Path) -> Vec<String> {
+    let mut names = Vec::new();
+    if let Ok(classes) = read_file(folder, "ATTACK-CLASSES.md") {
+        let bold = classes.lines().filter(|line| line.starts_with(MORE_TO_CHECK));
+        names.extend(bold.filter_map(|line| line[2..].split("**").next()).map(|name| format!("ATTACK-CLASSES.md#{name}")));
+    }
+    for file in companion_files(folder) {
+        let Ok(text) = read_file(folder, &file) else { continue };
+        let more = from_line(&text, MORE_ATTACK_CLASSES, |line| line.starts_with("## ")).unwrap_or_default();
+        names.extend(more.lines().filter_map(|line| line.strip_prefix("**")?.strip_suffix("**")).map(|name| format!("{file}#{name}")));
+    }
+    names
+}
+
 fn safe_file(file: &str) -> bool {
     file.ends_with(".md") && file.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
@@ -115,7 +151,7 @@ pub(super) fn blocks_text(folder: &Path, blocks: &[&str]) -> Vec<String> {
     texts
 }
 
-pub(super) fn companion_list(folder: &Path) -> Vec<String> {
+fn companion_files(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder)
         .into_iter()
         .flatten()
@@ -125,11 +161,18 @@ pub(super) fn companion_list(folder: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+pub(super) fn companion_list(folder: &Path) -> Vec<String> {
+    companion_files(folder)
         .iter()
         .filter_map(|name| {
             let text = read_file(folder, name).ok()?;
             let when = from_line(&text, "#### When to use this file", |line| line.starts_with("## "))?;
-            let classes: Vec<&str> = text.lines().filter_map(|line| line.strip_prefix("**")?.strip_suffix("**")).collect();
+            let classes: Vec<&str> = lines_outside_blocks(&text, MORE_ATTACK_CLASSES)
+                .into_iter()
+                .filter_map(|line| line.strip_prefix("**")?.strip_suffix("**"))
+                .collect();
             Some(format!("{name}\n{when}\nIts classes: {}", classes.join("; ")))
         })
         .collect()

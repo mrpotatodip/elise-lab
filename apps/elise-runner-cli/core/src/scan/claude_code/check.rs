@@ -1,6 +1,7 @@
-use super::agent::{claude_command, start_when_free};
-use super::control::{Stop, STOPPED};
-use super::tools::Tools;
+use super::super::agent::{NotReady, Readiness};
+use super::super::control::{Stop, STOPPED};
+use super::super::tools::{start_when_free, Tools};
+use super::run::claude_command;
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::time::timeout;
@@ -16,7 +17,20 @@ const ASK_TIMEOUT: Duration = Duration::from_secs(30);
 const UPDATE: &str =
     "Update it by running `claude update` (an npm install: `npm install -g @anthropic-ai/claude-code@latest`), then start the Scan again.";
 
-pub async fn check_claude(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
+const SIGNED_OUT: &str = "`claude` is not signed in. Run `claude auth login` as the user the Runner runs as.";
+
+pub(super) async fn ready(tools: &Tools, check: Readiness, stop: &Stop) -> Result<(), NotReady> {
+    if check.check_sign_in {
+        match answer(tools, &["auth", "status"], stop).await.map_err(NotReady)? {
+            Answer::Said(_) => {}
+            Answer::Refused => return Err(NotReady(SIGNED_OUT.to_string())),
+            Answer::Silent => return Err(NotReady(did_not_answer("auth status", "whether it is signed in"))),
+        }
+    }
+    usable(tools, check.answers_in_a_schema, stop).await.map_err(NotReady)
+}
+
+async fn usable(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String> {
     let said = ask(tools, "--version", stop).await?;
     let found = said.split_whitespace().next().unwrap_or_default();
     let oldest = OLDEST_CLAUDE_THAT_HOLDS_THE_TOOL_LIST.map(|part| part.to_string()).join(".");
@@ -52,18 +66,36 @@ pub(crate) fn defined_options(help: &str) -> Vec<&str> {
 }
 
 async fn ask(tools: &Tools, flag: &str, stop: &Stop) -> Result<String, String> {
+    match answer(tools, &[flag], stop).await? {
+        Answer::Said(said) => Ok(said),
+        Answer::Refused | Answer::Silent => Err(did_not_answer(flag, "that it can limit what the agent may use")),
+    }
+}
+
+fn did_not_answer(command: &str, unknown: &str) -> String {
+    format!("Claude Code did not answer `claude {command}`, so this Runner cannot tell {unknown}. Nothing was run. {UPDATE}")
+}
+
+enum Answer {
+    Said(String),
+    Refused,
+    Silent,
+}
+
+async fn answer(tools: &Tools, args: &[&str], stop: &Stop) -> Result<Answer, String> {
     if stop.is_stopped() {
         return Err(STOPPED.to_string());
     }
-    let mut command = claude_command(tools)?;
-    command.arg(flag).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    let mut command = claude_command(tools.claude.as_deref(), tools.node.as_deref())?;
+    command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     let child = start_when_free(|| command.spawn()).await.map_err(|e| format!("Could not start Claude Code: {e}"))?;
     let answered = tokio::select! {
         answered = timeout(ASK_TIMEOUT, child.wait_with_output()) => answered,
         _ = stop.stopped() => return Err(STOPPED.to_string()),
     };
     match answered {
-        Ok(Ok(output)) if output.status.success() => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-        _ => Err(format!("Claude Code did not answer `claude {flag}`, so this Runner cannot tell that it can limit what the agent may use. Nothing was run. {UPDATE}")),
+        Ok(Ok(output)) if output.status.success() => Ok(Answer::Said(String::from_utf8_lossy(&output.stdout).into_owned())),
+        Ok(Ok(_)) => Ok(Answer::Refused),
+        _ => Ok(Answer::Silent),
     }
 }

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 const WRANGLER_DEPLOY = ["exec", "wrangler", "deploy"];
 
 export const DEPLOY_STEPS = {
-  "apps/elise-engine-api": [WRANGLER_DEPLOY],
+  "apps/elise-engine-api": [[...WRANGLER_DEPLOY, "--containers-rollout=none"]],
   "apps/elise-frontend-web": [["exec", "vite", "build"], WRANGLER_DEPLOY],
   "apps/elise-marketing-web": [["exec", "astro", "build"], WRANGLER_DEPLOY],
 };

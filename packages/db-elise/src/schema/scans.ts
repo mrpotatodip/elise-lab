@@ -297,6 +297,8 @@ export const scanFindings = pgTable(
     evidence: text("evidence"),
     fix: text("fix"),
     needs: text("needs"),
+    plainJson: text("plain_json"),
+    attackPathJson: text("attack_path_json"),
     origin: text("origin").$type<FindingOriginValue>().notNull().default("new"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

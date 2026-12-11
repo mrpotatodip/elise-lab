@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 Prove the change works on **`dev`** before it goes live: every acceptance criterion gets a verdict backed by **evidence** you observed in the running app, never one inferred from reading the code. The audit reports; fixing what fails is the caller's job.
 
-**Every write goes to `dev`.** Before each write command (`db:migrate`, `db:exec`, `db:set-password`, a sign-up, a form you submit), run `pnpm db:target` and go on only when every row reads `dev` or `http://localhost:8787`. `engine:probe`, `scan:run` and the Runner talk to the deployed Worker and the live database whatever the target says, so leave them out of the audit.
+**Every write goes to `dev`.** Before each write command (`db:migrate`, `db:exec`, `db:set-password`, a sign-up, a form you submit), run `pnpm db:target` and go on only when every row reads `dev` or `http://localhost:8787`. `engine:probe`, `scan:run` and a release build of the Runner talk to the deployed Worker and the live database whatever the target says, so leave them out of the audit. A change to the Runner or the Elise CLI follows **Runner** below.
 
 ## 1. Checklist
 
@@ -68,8 +68,20 @@ Report, in this order:
 - **Writes on dev**: migrations applied, passwords set, logins and rows created.
 - **Untestable**: each with its reason and where it can be checked (the deployed Worker after deploy, a Runner release, the user by hand).
 
+## Runner
+
+A change under `apps/elise-runner-cli` is checked on **debug** builds (`cargo build -p elise-runner-cli` in the checkout under test, and in a detached worktree of `origin/main` for the before side). A release build ignores the debug variables, signs in with the user's keychain login and runs every command against the live Account.
+
+Run every `elise` with this environment, so a command that parses runs nowhere live:
+
+- `ELISE_RUNNER_HOME` set to a fresh folder in the scratchpad: no keychain, no real token.
+- `ELISE_ENGINE_URL=http://127.0.0.1:9`: every engine call fails at once.
+- `ELISE_PARSE_ONLY=1` for a check about how a command line is read: it prints the parsed result and exits.
+
+`node apps/elise-runner-cli/scripts/cli-compare.mjs <before> <after>` diffs the help, topics, `commands` and completions output of two builds, and takes `--inputs FILE` for a list of bad inputs to compare. It refuses a release build and sets up the environment itself, so prefer it to running `elise` by hand. Steps 2 to 5 apply only when the change also touches the engine or the dashboard.
+
 ## Local limits
 
-- **Scans** fail in local `wrangler dev` on Apple Silicon, and the Runner and CLI talk to the deployed Worker: untestable locally.
+- **Scans** fail in local `wrangler dev` on Apple Silicon: untestable locally.
 - **Email** is never delivered from `wrangler dev`. Check the engine's `.dev.log` for the send, or the row it depends on (a verification token).
 - **Stripe**: checkout runs on the test keys, but a webhook reaches the local engine only through `stripe listen --forward-to localhost:8787/stripe/webhook`; without it, a Plan change after payment is untestable.

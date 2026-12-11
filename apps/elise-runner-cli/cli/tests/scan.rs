@@ -378,6 +378,24 @@ fn run_claims_the_scan_on_this_computer_and_exits_with_its_result() {
 }
 
 #[test]
+fn run_keeps_claiming_a_scan_whose_job_is_not_there_yet_and_runs_it() {
+    let (engine, mut runner) = seeded();
+    paired(&engine, &runner);
+    runner.stub_tools(&["claude", "node"]);
+    engine.queue_job(job(NEW_SCAN_ID, PLAIN));
+    engine.answer_no_job_to_claims(2);
+
+    let output = runner.run(&["scan", "acme/widgets", "--run", "--yes", "--timeout", "2"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let results = engine.results();
+    assert_eq!(results.len(), 1, "{}", output.stderr);
+    assert_eq!((results[0].0.as_str(), results[0].1["state"].clone()), (NEW_SCAN_ID, json!("succeeded")));
+    assert_eq!(engine.claims().iter().filter(|claim| claim["scanId"] == NEW_SCAN_ID).count(), 3);
+    assert!(!output.stderr.contains("Following it"), "{}", output.stderr);
+}
+
+#[test]
 fn run_follows_a_scan_another_process_took_and_leaves_the_waiting_ones() {
     let (engine, runner) = seeded();
     paired(&engine, &runner);

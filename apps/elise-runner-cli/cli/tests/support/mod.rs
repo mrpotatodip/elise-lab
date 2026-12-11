@@ -41,6 +41,7 @@ pub struct State {
     job_checks_fail: Option<u16>,
     claims_held: bool,
     a_claim_was_held: bool,
+    empty_claims: usize,
     no_login_routes: bool,
     login_starts: Vec<String>,
     login_pending: bool,
@@ -77,6 +78,8 @@ pub struct State {
     archive_uploads: Vec<Upload>,
     archive_removals: Vec<String>,
     archive_refusal: Option<(u16, String)>,
+    renames: Vec<(String, serde_json::Value)>,
+    rename_refusal: Option<(u16, String)>,
     notes: comments::Notes,
     triage_puts: Vec<serde_json::Value>,
     reason_checks: Vec<serde_json::Value>,
@@ -148,6 +151,10 @@ impl Engine {
 
     pub fn queue_job(&self, job: String) {
         self.state.lock().unwrap().jobs.push_back(job);
+    }
+
+    pub fn answer_no_job_to_claims(&self, count: usize) {
+        self.state.lock().unwrap().empty_claims = count;
     }
 
     // The zip an upload Scan's job downloads. A Scan with none answers as Elise does once the zip
@@ -329,6 +336,14 @@ impl Engine {
 
     pub fn refuse_archive_uploads(&self, status: u16, message: &str) {
         self.state.lock().unwrap().archive_refusal = Some((status, message.to_string()));
+    }
+
+    pub fn renames(&self) -> Vec<(String, serde_json::Value)> {
+        self.state.lock().unwrap().renames.clone()
+    }
+
+    pub fn refuse_renames(&self, status: u16, message: &str) {
+        self.state.lock().unwrap().rename_refusal = Some((status, message.to_string()));
     }
 
     pub fn script_new_scan(&self, statuses: &[&str]) {
@@ -793,6 +808,10 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             let job_state = if state.cancelled.contains(&scan_id) { "cancelled" } else { "claimed" };
             (200, format!(r#"{{"data":{{"state":"{job_state}"}},"error":null}}"#))
         }
+        ("POST", "/runners/claim") if live && state.empty_claims > 0 => {
+            state.empty_claims -= 1;
+            (200, r#"{"data":null,"error":null}"#.to_string())
+        }
         ("POST", "/runners/claim") if live => match next_job(&mut state.jobs, &request.body) {
             Some(job) => (200, format!(r#"{{"data":{job},"error":null}}"#)),
             None => (200, r#"{"data":null,"error":null}"#.to_string()),
@@ -961,7 +980,7 @@ fn route_scope(method: &str, segments: &[&str], removed_only: bool) -> Option<&'
         ("PUT", ["findings", "triage"]) | ("PATCH", ["findings", "comments", _]) => "start",
         ("DELETE", ["repos", _, "archives", _] | ["findings", "comments", _]) => "start",
         ("POST", ["repos", _, "restore"] | ["projects"]) => "admin",
-        ("PUT", ["repos", _, "project"]) | ("PATCH", ["projects", _] | ["usage", "budget"]) => "admin",
+        ("PUT", ["repos", _, "project"]) | ("PATCH", ["repos", _] | ["projects", _] | ["usage", "budget"]) => "admin",
         ("DELETE", ["repos", _] | ["projects", _] | ["usage", "anthropic-key"]) => "admin",
         _ => return None,
     })
@@ -1064,6 +1083,19 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
                 state.repos.push(upload_app_json(NEW_APP_ID, body["repo"].as_str().unwrap_or_default()));
             }
             data(serde_json::json!({ "id": NEW_APP_ID }))
+        }
+        ("PATCH", ["repos", id]) => {
+            if let Some((status, message)) = state.rename_refusal.clone() {
+                return refusal(status, &message);
+            }
+            let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            let name = body["name"].as_str().unwrap_or_default().to_string();
+            state.renames.push((id.to_string(), body));
+            if let Some(app) = state.repos.iter_mut().find(|repo| repo["id"] == *id) {
+                app["url"] = name.clone().into();
+                app["canonical"] = name.to_lowercase().into();
+            }
+            data(serde_json::json!({ "id": id, "name": name }))
         }
         ("GET", ["repos", id, "archives"]) => match (repo_of(state, id), state.app_archives.get(*id)) {
             (None, None) => refusal(404, "Upload app not found"),
@@ -1376,7 +1408,24 @@ pub fn verdict_json(commit: &str, verdict: &str) -> serde_json::Value {
     })
 }
 
+fn sweep_test_homes_older_than_an_hour() {
+    static SWEPT: std::sync::Once = std::sync::Once::new();
+    SWEPT.call_once(|| {
+        let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+        for entry in entries.flatten() {
+            if !entry.file_name().to_string_lossy().starts_with("elise-test-") {
+                continue;
+            }
+            let age = entry.metadata().and_then(|meta| meta.modified()).ok().and_then(|time| time.elapsed().ok());
+            if age.is_some_and(|age| age > std::time::Duration::from_secs(3600)) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    });
+}
+
 pub fn temp_home() -> PathBuf {
+    sweep_test_homes_older_than_an_hour();
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!("elise-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1407,6 +1456,7 @@ impl Runner {
                 ("ELISE_LOGIN_CHECK_MS", "50".to_string()),
                 ("ELISE_JOB_CHECK_MS", "200".to_string()),
                 ("ELISE_SCAN_POLL_MS", "50".to_string()),
+                ("ELISE_SCAN_CLAIM_MS", "50".to_string()),
                 ("ELISE_OLD_FLOW", "1".to_string()),
             ],
             cwd: None,
@@ -1417,7 +1467,15 @@ impl Runner {
     pub fn new_flow(&mut self) {
         self.env.retain(|(name, _)| *name != "ELISE_OLD_FLOW");
     }
+}
 
+impl Drop for Runner {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.home);
+    }
+}
+
+impl Runner {
     pub fn run(&self, args: &[&str], stdin: &str) -> Output {
         let output = self.run_allowing_token(args, stdin);
         for token in issued_tokens(&self.engine.lock().unwrap()) {

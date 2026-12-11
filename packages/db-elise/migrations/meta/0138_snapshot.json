@@ -1,6 +1,6 @@
 {
-  "id": "cc63f782-fa71-4249-a800-edd34f4c4c3d",
-  "prevId": "67633fa5-e130-42e1-991c-07f87b9900ec",
+  "id": "9ddc909f-45f5-4866-afc5-367a2967093e",
+  "prevId": "3aa15b2d-1ee8-4cdf-ad23-d190e0403a49",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1643,12 +1643,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "exported_at": {
-          "name": "exported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -2714,12 +2708,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "helper_id": {
           "name": "helper_id",
           "type": "uuid",
@@ -2745,12 +2733,6 @@
           "notNull": true,
           "default": 0
         },
-        "unconfirmed_answers": {
-          "name": "unconfirmed_answers",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "listening_until": {
           "name": "listening_until",
           "type": "timestamp with time zone",
@@ -2771,12 +2753,6 @@
         },
         "action_note": {
           "name": "action_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "import_error": {
-          "name": "import_error",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2856,12 +2832,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "chef_sessions_action_kind": {
-          "name": "chef_sessions_action_kind",
-          "value": "\"chef_sessions\".\"action_kind\" in ('make_spec', 'make_tickets', 'keep_going')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.chef_spec_revisions": {
@@ -3281,13 +3252,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "scope": {
-          "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'mcp'"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3337,12 +3301,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "chef_tokens_scope": {
-          "name": "chef_tokens_scope",
-          "value": "\"chef_tokens\".\"scope\" in ('mcp', 'helper')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.parties": {
@@ -6872,6 +6831,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "plain_json": {
+          "name": "plain_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attack_path_json": {
+          "name": "attack_path_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

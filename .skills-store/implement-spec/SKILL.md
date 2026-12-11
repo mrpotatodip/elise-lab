@@ -30,12 +30,11 @@ Load the deferred T3 tools with ToolSearch before the first call: `t3_background
 
 4. Use **implementer subagents** to implement each ticket, each in its own worktree on its own branch. Give each one the ticket number, the spec's path in the integration branch, and the tracker CLI's full path (a subagent's `PATH` may lack it; the tracker doc names it). Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
-   - runs `pnpm worktree:env` before any dev server, browser check or db script;
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
    - reports, for each new test, the failing output from before the change (a test never seen red is reported as such)
 
-   Check each branch name with `BRANCH=<name> pnpm lint:branch` before `git checkout -b` or `git worktree add -b`: the hook otherwise fails at commit time, and a dot (`release-0.14.0`) fails it.
+   Make the integration branch's worktree and each ticket's with `pnpm worktree:new <branch> <base>` (base: `origin/main` for the integration branch, the integration branch for a ticket). It checks the branch name (a dot, as in `release-0.14.0`, fails it), installs `node_modules` for the pre-commit hook and links the env files.
 
    Run at most **2 implementer subagents** at once unless the user names another number: more overload the machine and hit the rate limit. Start the next ticket when one finishes.
 

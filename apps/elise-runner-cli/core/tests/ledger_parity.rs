@@ -21,9 +21,13 @@ fn node(script: &str, args: &[&Path]) -> bool {
 }
 
 fn built_ledger(dir: &Path) -> Value {
+    built_ledger_of(dir, LIST)
+}
+
+fn built_ledger_of(dir: &Path, text: &str) -> Value {
     let list = dir.join("list.json");
     let ledger = dir.join("built.json");
-    std::fs::write(&list, LIST).unwrap();
+    std::fs::write(&list, text).unwrap();
     assert!(Command::new("node")
         .arg(skill().join("build-coverage-ledger.cjs"))
         .args(["build"])
@@ -129,6 +133,42 @@ fn the_typed_reader_and_the_skills_validator_agree_on_every_ledger_in_the_set() 
         }
     }
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_entry_without_classes_gets_five_default_classes_in_quick_and_standard_and_six_in_deep() {
+    let dir = std::env::temp_dir().join(format!("eliselab-default-classes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let list = dir.join("list.json");
+    std::fs::write(
+        &list,
+        r#"{"entries":[{"surface":"src/a.ts#GET /a","boundary":"src/a.ts#guard","subsystem":"packages/api","paths":["src/a.ts"]}]}"#,
+    )
+    .unwrap();
+    let classes_in = |profile: &str| -> Vec<String> {
+        let ledger = dir.join(format!("{profile}.json"));
+        let built = Command::new("node")
+            .arg(skill().join("build-coverage-ledger.cjs"))
+            .arg("build")
+            .arg(&list)
+            .arg(&ledger)
+            .arg(profile)
+            .output()
+            .unwrap();
+        assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+        let units: Value = serde_json::from_str(&std::fs::read_to_string(ledger).unwrap()).unwrap();
+        units.as_array().unwrap().iter().map(|unit| unit["attack_class"].as_str().unwrap().to_string()).collect()
+    };
+
+    let (quick, standard, deep) = (classes_in("quick"), classes_in("standard"), classes_in("deep"));
+    let _ = std::fs::remove_dir_all(dir);
+
+    assert_eq!(quick.len(), 5, "{quick:?}");
+    assert_eq!(standard.len(), 5, "{standard:?}");
+    assert_eq!(deep.len(), 6, "{deep:?}");
+    assert!(!quick.iter().any(|class| class.contains("Absent and uneven controls")), "{quick:?}");
+    assert!(!standard.iter().any(|class| class.contains("Absent and uneven controls")), "{standard:?}");
+    assert!(deep.iter().any(|class| class.contains("Absent and uneven controls")), "{deep:?}");
 }
 
 #[test]
@@ -258,4 +298,40 @@ fn an_update_for_a_unit_not_in_the_ledger_is_left_for_the_merge_script() {
     let done = apply_check_updates(&mut ledger, vec![json!({"coverage_id":"unit-new"})]);
 
     assert_eq!((done.applied, done.left.len()), (0, 1));
+}
+
+#[test]
+fn an_update_naming_a_block_the_skill_does_not_have_is_rejected_and_the_rest_of_the_ledger_is_kept() {
+    let dir = std::env::temp_dir().join(format!("eliselab-ledger-blocks-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ledger_file = dir.join("ledger.json");
+    let updates_file = dir.join("updates.json");
+    let two_classes =
+        LIST.replace(r#""classes":["Resource and file handling"]"#, r#""classes":["Resource and file handling","Injection"]"#);
+    std::fs::write(&ledger_file, built_ledger_of(&dir, &two_classes).to_string()).unwrap();
+    let ledger: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(&ledger_file).unwrap()).unwrap();
+    let (bad, good) = (ledger[0]["coverage_id"].as_str().unwrap(), ledger[1]["coverage_id"].as_str().unwrap());
+    let updates = json!([
+        {"coverage_id": bad, "selected_companion_blocks": ["ATTACK-CLASSES.md#More to check: Nothing of the kind"], "status": "covered", "agent_id": "hunter-1", "reviewed_paths": ["src/upload.ts"], "local_checks": [check()]},
+        {"coverage_id": good, "selected_companion_blocks": ["ATTACK-CLASSES.md#More to check: API styles"], "status": "covered", "agent_id": "hunter-1", "reviewed_paths": ["src/upload.ts"], "local_checks": [check()]}
+    ]);
+    std::fs::write(&updates_file, updates.to_string()).unwrap();
+
+    let merged = Command::new("node")
+        .arg(skill().join("build-coverage-ledger.cjs"))
+        .arg("merge")
+        .arg(&ledger_file)
+        .arg(&updates_file)
+        .output()
+        .unwrap();
+
+    assert!(merged.status.success(), "{}", String::from_utf8_lossy(&merged.stderr));
+    let after: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(&ledger_file).unwrap()).unwrap();
+    let unit = |id: &str| after.iter().find(|unit| unit["coverage_id"] == id).unwrap().clone();
+    assert_eq!(unit(bad)["status"], "planned");
+    assert_eq!(unit(good)["status"], "covered");
+    let rejected: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(dir.join("ledger-updates.rejected.json")).unwrap()).unwrap();
+    assert_eq!(rejected.len(), 1);
+    assert_eq!(rejected[0]["coverage_id"], bad);
+    assert!(rejected[0]["message"].as_str().unwrap().contains("More to check: Nothing of the kind"), "{}", rejected[0]);
 }

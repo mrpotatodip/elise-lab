@@ -1,6 +1,6 @@
 {
-  "id": "22a5894e-b0d8-45eb-baab-9cdf92ded8be",
-  "prevId": "2bf665dd-6f45-432e-a6ed-f492443fa011",
+  "id": "b6b478c5-5d05-40a7-8a18-d0a70e08931a",
+  "prevId": "fa801fdb-6d05-4587-9097-97438c70a73c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1716,320 +1716,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.chef_decision_dependencies": {
-      "name": "chef_decision_dependencies",
-      "schema": "",
-      "columns": {
-        "decision_id": {
-          "name": "decision_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "depends_on_id": {
-          "name": "depends_on_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "chef_decision_dependencies_decision_id_chef_decisions_id_fk": {
-          "name": "chef_decision_dependencies_decision_id_chef_decisions_id_fk",
-          "tableFrom": "chef_decision_dependencies",
-          "tableTo": "chef_decisions",
-          "columnsFrom": [
-            "decision_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "chef_decision_dependencies_depends_on_id_chef_decisions_id_fk": {
-          "name": "chef_decision_dependencies_depends_on_id_chef_decisions_id_fk",
-          "tableFrom": "chef_decision_dependencies",
-          "tableTo": "chef_decisions",
-          "columnsFrom": [
-            "depends_on_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "chef_decision_dependencies_decision_id_depends_on_id_pk": {
-          "name": "chef_decision_dependencies_decision_id_depends_on_id_pk",
-          "columns": [
-            "decision_id",
-            "depends_on_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.chef_decisions": {
-      "name": "chef_decisions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "answer_question_id": {
-          "name": "answer_question_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reopen_reason": {
-          "name": "reopen_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_chef_decisions_session_key": {
-          "name": "uq_chef_decisions_session_key",
-          "columns": [
-            {
-              "expression": "session_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "chef_decisions_session_id_chef_sessions_id_fk": {
-          "name": "chef_decisions_session_id_chef_sessions_id_fk",
-          "tableFrom": "chef_decisions",
-          "tableTo": "chef_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "chef_decisions_answer_question_id_chef_questions_id_fk": {
-          "name": "chef_decisions_answer_question_id_chef_questions_id_fk",
-          "tableFrom": "chef_decisions",
-          "tableTo": "chef_questions",
-          "columnsFrom": [
-            "answer_question_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "chef_decisions_state": {
-          "name": "chef_decisions_state",
-          "value": "\"chef_decisions\".\"state\" in ('open', 'deferred', 'settled', 'to_check')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.chef_helpers": {
-      "name": "chef_helpers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "owner_party_id": {
-          "name": "owner_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_id": {
-          "name": "token_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checkouts": {
-          "name": "checkouts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "seen_at": {
-          "name": "seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "chef_helpers_owner_party_id_parties_id_fk": {
-          "name": "chef_helpers_owner_party_id_parties_id_fk",
-          "tableFrom": "chef_helpers",
-          "tableTo": "parties",
-          "columnsFrom": [
-            "owner_party_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "chef_helpers_token_id_chef_tokens_id_fk": {
-          "name": "chef_helpers_token_id_chef_tokens_id_fk",
-          "tableFrom": "chef_helpers",
-          "tableTo": "chef_tokens",
-          "columnsFrom": [
-            "token_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.chef_instructions": {
-      "name": "chef_instructions",
-      "schema": "",
-      "columns": {
-        "owner_party_id": {
-          "name": "owner_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "chef_instructions_owner_party_id_parties_id_fk": {
-          "name": "chef_instructions_owner_party_id_parties_id_fk",
-          "tableFrom": "chef_instructions",
-          "tableTo": "parties",
-          "columnsFrom": [
-            "owner_party_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "chef_instructions_owner_party_id_kind_pk": {
-          "name": "chef_instructions_owner_party_id_kind_pk",
-          "columns": [
-            "owner_party_id",
-            "kind"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "chef_instructions_kind": {
-          "name": "chef_instructions_kind",
-          "value": "\"chef_instructions\".\"kind\" in ('grill', 'spec', 'tickets')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.chef_questions": {
       "name": "chef_questions",
       "schema": "",
@@ -2255,18 +1941,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "helper_id": {
-          "name": "helper_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "agent_error": {
-          "name": "agent_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2318,100 +1992,6 @@
           "tableTo": "chef_codebases",
           "columnsFrom": [
             "codebase_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "chef_sessions_helper_id_chef_helpers_id_fk": {
-          "name": "chef_sessions_helper_id_chef_helpers_id_fk",
-          "tableFrom": "chef_sessions",
-          "tableTo": "chef_helpers",
-          "columnsFrom": [
-            "helper_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.chef_tokens": {
-      "name": "chef_tokens",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "owner_party_id": {
-          "name": "owner_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "uq_chef_tokens_hash": {
-          "name": "uq_chef_tokens_hash",
-          "columns": [
-            {
-              "expression": "token_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "chef_tokens_owner_party_id_parties_id_fk": {
-          "name": "chef_tokens_owner_party_id_parties_id_fk",
-          "tableFrom": "chef_tokens",
-          "tableTo": "parties",
-          "columnsFrom": [
-            "owner_party_id"
           ],
           "columnsTo": [
             "id"
@@ -5953,6 +5533,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "plain_json": {
+          "name": "plain_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attack_path_json": {
+          "name": "attack_path_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

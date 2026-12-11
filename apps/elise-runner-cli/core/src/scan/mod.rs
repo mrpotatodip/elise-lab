@@ -10,12 +10,13 @@ mod candidates;
 mod check;
 mod checker_prompt;
 mod checks;
-mod claude_check;
-mod claude_failure;
+mod claude_code;
 mod clone;
 mod control;
 mod critic;
 mod details;
+#[cfg(test)]
+mod fake_agent;
 mod files;
 mod fixes;
 mod hunt;
@@ -23,7 +24,6 @@ mod hunt_answer;
 mod hunter_prompt;
 mod job;
 mod kept_answers;
-mod limits;
 mod markdown;
 mod merge;
 mod open_checks;
@@ -43,9 +43,10 @@ mod spend;
 #[cfg(test)]
 mod tests;
 mod tools;
+mod untrusted;
 
-pub use claude_check::check_claude;
-pub(crate) use claude_check::defined_options;
+pub use claude_code::claude_code_ready;
+pub(crate) use claude_code::defined_options;
 pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 pub use job::{claim, claim_scan, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;

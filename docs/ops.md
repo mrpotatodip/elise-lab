@@ -13,7 +13,7 @@ Claude Code in the sandbox image is `linux/amd64`. On Apple Silicon, Docker (Col
 
 ## Deploy fails with `meta.db: input/output error`
 
-`wrangler deploy` builds the image with Docker, which needs Docker running (Colima) and about 3 GB free on the Mac. If the Mac's disk fills while Docker writes, Docker's image store is damaged. Signs: the build error above, and `docker system prune` failing on a blob with `input/output error`.
+The engine deploy (`scripts/deploy-steps.mjs`) passes `--containers-rollout=none`, so it no longer builds the cloud Scan image and needs no Docker. This section applies only to a plain `wrangler deploy`, which builds the image with Docker: that needs Docker running (Colima) and about 3 GB free on the Mac. If the Mac's disk fills while Docker writes, Docker's image store is damaged. Signs: the build error above, and `docker system prune` failing on a blob with `input/output error`.
 
 1. Free space: `df -h /System/Volumes/Data` (the disk filling was the trigger).
 2. `colima delete --force && colima start --cpu 2 --memory 4 --disk 100`. Pass the settings: a plain `colima start` after a delete uses 2 GiB of memory. The delete removes every local image and container (there are no volumes), so it needs a person's approval.

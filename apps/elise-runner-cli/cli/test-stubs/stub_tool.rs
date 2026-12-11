@@ -107,6 +107,15 @@ fn list_of_units(count: usize) -> String {
     format!(r#"{{"entries":[{}]}}"#, entries.join(","))
 }
 
+fn put_listed_files_in_repo(list: &str) {
+    let list: serde_json::Value = serde_json::from_str(list).unwrap();
+    for path in list["entries"].as_array().unwrap().iter().flat_map(|entry| entry["paths"].as_array().unwrap()) {
+        let file = Path::new("repo").join(path.as_str().unwrap());
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "export {};\n").unwrap();
+    }
+}
+
 fn append(path: &Path, line: &str) {
     let mut file = OpenOptions::new().create(true).append(true).open(path).unwrap();
     file.write_all(format!("{line}\n").as_bytes()).unwrap();
@@ -147,7 +156,9 @@ fn git(record: &Path, args: &[String]) {
             fs::create_dir_all(&target).unwrap();
             fs::write(target.join("README"), "hello\n").unwrap();
             fs::create_dir_all(target.join("src")).unwrap();
-            fs::write(target.join("src/upload.ts"), "export const upload = 1;\n").unwrap();
+            for name in ["upload", "api", "authz", "new", "second"] {
+                fs::write(target.join(format!("src/{name}.ts")), format!("export const {name} = 1;\n").repeat(5)).unwrap();
+            }
             for line in fs::read_to_string(record.join("repo-files.jsonl")).unwrap_or_default().lines() {
                 let file: serde_json::Value = serde_json::from_str(line).unwrap();
                 let path = target.join(file["path"].as_str().unwrap());
@@ -300,9 +311,11 @@ fn claude(record: &Path, args: &[String]) {
     }
     if prompt.contains("phase=recon") && prompt.contains("list=big") {
         fs::write("out/recon-list.json", big_list()).unwrap();
+        put_listed_files_in_repo(&big_list());
     }
     if let Some(count) = prompt.split("list=units").nth(1).and_then(|rest| rest.split_whitespace().next()).and_then(|n| n.parse().ok()) {
         fs::write("out/recon-list.json", list_of_units(count)).unwrap();
+        put_listed_files_in_repo(&list_of_units(count));
     }
     if prompt.contains("phase=recon") && prompt.contains("list=bad") {
         fs::write("out/recon-list.json", SHORT_LIST.replace("src/upload.ts\"]", "../upload.ts\"]")).unwrap();
