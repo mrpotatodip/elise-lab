@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { FindingPlainSchema, type FindingPlain } from "@repo/contracts/elise";
+import {
+  AttackPathStepSchema,
+  FindingPlainSchema,
+  type AttackPathStep,
+  type FindingPlain,
+} from "@repo/contracts/elise";
 import {
   isSealed,
   openBytes,
@@ -61,6 +66,12 @@ const PlainJsonSchema = z.string().transform((text, ctx) => {
   return parsed.success ? parsed.data : z.NEVER;
 });
 
+const AttackPathJsonSchema = z.string().transform((text, ctx) => {
+  const parsed = z.safeParse(z.array(AttackPathStepSchema).min(1), JSON.parse(text));
+  if (!parsed.success) ctx.issues.push({ code: "custom", message: "not an Attack path", input: text });
+  return parsed.success ? parsed.data : z.NEVER;
+});
+
 export const openFindingPlain = async (
   unsealer: Unsealer,
   plainJson: string | null | undefined,
@@ -69,6 +80,17 @@ export const openFindingPlain = async (
   const opened = await unsealer.text(plainJson);
   if (!opened.startsWith("{")) return undefined;
   const parsed = PlainJsonSchema.safeParse(opened);
+  return parsed.success ? parsed.data : undefined;
+};
+
+export const openAttackPath = async (
+  unsealer: Unsealer,
+  attackPathJson: string | null | undefined,
+): Promise<AttackPathStep[] | undefined> => {
+  if (attackPathJson === null || attackPathJson === undefined) return undefined;
+  const opened = await unsealer.text(attackPathJson);
+  if (!opened.startsWith("[")) return undefined;
+  const parsed = AttackPathJsonSchema.safeParse(opened);
   return parsed.success ? parsed.data : undefined;
 };
 

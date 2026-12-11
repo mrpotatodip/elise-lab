@@ -299,6 +299,8 @@ export const scanFindings = pgTable(
     needs: text("needs"),
     // Sealed JSON of the record's plain words. Null for a row stored before them or from an older Runner.
     plainJson: text("plain_json"),
+    // Sealed JSON of the record's Attack path (kind, label, file, line per step, in order). Null when the record has none.
+    attackPathJson: text("attack_path_json"),
     origin: text("origin").$type<FindingOriginValue>().notNull().default("new"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

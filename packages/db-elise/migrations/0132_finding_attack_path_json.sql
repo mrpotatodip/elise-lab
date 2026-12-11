@@ -1,0 +1,1 @@
+ALTER TABLE "scan_findings" ADD COLUMN "attack_path_json" text;

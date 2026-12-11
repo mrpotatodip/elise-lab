@@ -25,7 +25,14 @@ export const FindingPlainSchema = z.object({
   check: z.string().optional(),
 });
 
-const AttackPathEntrySchema = z.object({ label: z.string().optional() });
+// One step of the Attack path (the record's ordered `trace`). Every field is optional on a record:
+// one from an older Runner has no label.
+const AttackPathEntrySchema = z.object({
+  kind: z.string().optional(),
+  label: z.string().optional(),
+  file: z.string().optional(),
+  line: z.number().int().optional(),
+});
 
 export const ConfirmedFindingRecordSchema = z.object({
   verdict: z.literal("confirmed"),

@@ -31,7 +31,7 @@ import {
 } from "#/modules/scan-ledger";
 import { sourceProviderOf, type SourceProviderId } from "#/providers/registry";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import { openFindingPlain, openFindingText, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
+import { openAttackPath, openFindingPlain, openFindingText, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 import { branchStateOf, isUnresolved, latestScanOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
 import { weighedScanWhere } from "#/modules/verdict/queries";
 import { diffRowsEffect, entryOf, fixCheckDiffEffect } from "./diff-rows-queries";
@@ -150,6 +150,7 @@ export const repoFindingsEffect = (
           ...row,
           finding: await openFindingText(unsealer, row.finding),
           plain: await openFindingPlain(unsealer, row.finding.plainJson),
+          attackPath: await openAttackPath(unsealer, row.finding.attackPathJson),
           triage: row.triage && { ...row.triage, note: await unsealer.textOrNull(row.triage.note) },
         })),
       );
@@ -158,7 +159,18 @@ export const repoFindingsEffect = (
   }).pipe(
     Effect.map((rows) =>
       byBranchOf(rows, (row): RepoFinding => {
-        const { finding, plain, firstSeenScanId, unchecked, checkedNotFound, history, triage, person, url } = row;
+        const {
+          finding,
+          plain,
+          attackPath,
+          firstSeenScanId,
+          unchecked,
+          checkedNotFound,
+          history,
+          triage,
+          person,
+          url,
+        } = row;
         return {
           id: finding.id,
           scanId: finding.scanId,
@@ -177,6 +189,7 @@ export const repoFindingsEffect = (
           fix: finding.fix,
           needs: finding.needs,
           plain,
+          attackPath,
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView(triage, person) : null,
           state: branchStateOf(row),

@@ -34,7 +34,13 @@ const PLAIN = {
   fix: "Check the customer on every order lookup.",
 };
 
-const record = (id: string, extra: { plain?: typeof PLAIN } = {}) => ({
+const STEPS = [
+  { kind: "entrypoint", label: "Customer asks for an order", file: "src/routes.ts", line: 4 },
+  { kind: "propagation", label: "Order number goes on unchecked", file: "src/orders.ts", line: 9 },
+  { kind: "sink", label: "Any order is returned", file: "src/orders.ts", line: 21 },
+];
+
+const record = (id: string, extra: { plain?: typeof PLAIN; trace?: unknown[] } = {}) => ({
   verdict: "confirmed",
   fingerprint: id,
   title: `Problem ${id}`,
@@ -130,5 +136,37 @@ describe("a Finding's plain words", () => {
     );
 
     expect([found?.scanId, found?.plain?.summary]).toEqual(["branch-new", "Newest words."]);
+  });
+});
+
+describe("a Finding's Attack path", () => {
+  it("comes back unsealed and in order from the findings query, and sits sealed in the database", async () => {
+    await recordScan("with-path", [record("A-1", { trace: STEPS.map((step) => ({ ...step, scope: "x" })) })]);
+    const row = await stored("with-path");
+    const [finding] = await listed("with-path");
+
+    expect(finding.attackPath).toEqual(STEPS);
+    expect(row.attackPathJson).toMatch(SEALED);
+  });
+
+  it("is absent for a record without one, or whose steps have no label", async () => {
+    await recordScan("without-path", [
+      record("A-2"),
+      record("A-3", { trace: STEPS.map(({ label: _label, ...step }) => step) }),
+    ]);
+    const rows = await listed("without-path");
+
+    expect(rows.map((finding) => finding.attackPath)).toEqual([undefined, undefined]);
+  });
+
+  it("is the newest Scan's on a Branch", async () => {
+    await recordScan("path-old", [record("A-4", { trace: STEPS })]);
+    await recordScan("path-new", [record("A-4", { trace: STEPS.slice(0, 1) })]);
+    const { findings } = await run(listRepoFindingsSvc(test.http, acme, repoId, { limit: 50 }, TEST_DATA_MASTER_KEY));
+    const found = RepoFindingListSchema.parse({ findings, nextCursor: null }).findings.find(
+      (finding) => finding.title === "Problem A-4",
+    );
+
+    expect([found?.scanId, found?.attackPath]).toEqual(["path-new", STEPS.slice(0, 1)]);
   });
 });

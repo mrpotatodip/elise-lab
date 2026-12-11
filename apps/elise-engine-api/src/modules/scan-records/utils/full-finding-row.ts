@@ -12,6 +12,16 @@ const validationPlanText = (plan: { local?: string; deployment?: string }): stri
   return parts.length === 0 ? null : parts.join("\n");
 };
 
+const attackPathJsonOf = (finding: FullFinding): string | null => {
+  const steps = (finding.trace ?? []).map((step) =>
+    step.kind && step.label && step.file && step.line !== undefined
+      ? { kind: step.kind, label: step.label, file: step.file, line: step.line }
+      : null,
+  );
+  const whole = steps.length > 0 && steps.every((step) => step !== null);
+  return whole ? JSON.stringify(steps) : null;
+};
+
 export const fullFindingRowOf = async (
   finding: FullFinding,
   params: Pick<ScanParams, "accountId" | "scanId">,
@@ -32,6 +42,7 @@ export const fullFindingRowOf = async (
     evidenceFiles: finding.evidence.map((entry) => entry.file),
     actor: finding.plain?.who ?? null,
     plainJson: finding.plain ? JSON.stringify(finding.plain) : null,
+    attackPathJson: attackPathJsonOf(finding),
     impact: finding.description,
     evidence: finding.evidence.length === 0 ? null : finding.evidence.map((entry) => entry.description).join("\n"),
     fix: confirmed ? finding.remediation.strategy : null,

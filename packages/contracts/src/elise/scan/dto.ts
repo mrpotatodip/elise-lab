@@ -282,6 +282,14 @@ export const FindingTriageSchema = z.object({
   decidedBy: z.string().nullable().default(null),
 });
 
+// One step of a Finding's Attack path, in order: who sends what, each step in the code, then the place of the harm.
+export const AttackPathStepSchema = z.object({
+  kind: z.string(),
+  label: z.string(),
+  file: z.string(),
+  line: z.number().int(),
+});
+
 export const FindingSchema = z.object({
   id: z.uuid(),
   scanId: z.string(),
@@ -301,6 +309,8 @@ export const FindingSchema = z.object({
   needs: z.string().nullable(),
   // Optional while an older engine does not send it, and absent for a Finding stored without plain words.
   plain: FindingPlainSchema.optional(),
+  // Optional while an older engine does not send it, and absent for a Finding stored without an Attack path.
+  attackPath: z.array(AttackPathStepSchema).optional(),
   createdAt: z.string(),
   triage: FindingTriageSchema.nullable(),
 });
@@ -548,6 +558,7 @@ export type RepoListQuery = z.infer<typeof RepoListQuerySchema>;
 export type RepoBranch = z.infer<typeof RepoBranchSchema>;
 export type RepoBranchList = z.infer<typeof RepoBranchListSchema>;
 export type RepoDetail = z.infer<typeof RepoDetailSchema>;
+export type AttackPathStep = z.infer<typeof AttackPathStepSchema>;
 export type RepoFinding = z.infer<typeof RepoFindingSchema>;
 export type RepoFindingsQuery = z.infer<typeof RepoFindingsQuerySchema>;
 export type RepoFindingList = z.infer<typeof RepoFindingListSchema>;
