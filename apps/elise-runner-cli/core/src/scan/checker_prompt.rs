@@ -6,10 +6,18 @@ use std::path::Path;
 const REPORTING: &str = "VALIDATION-AND-REPORTING.md";
 const SKILL: &str = "SKILL.md";
 const SCHEMA: &str = "report-schema.json";
+const JARGON: &str = "plain-jargon.json";
 
 pub(super) const CHECK_ANSWER: &str = r#"{"type":"object","properties":{"decision":{"type":"string","enum":["confirmed","needs_validation","rejected"]},"record":{"type":"object"}},"required":["decision","record"]}"#;
 
 pub(super) const FINAL_ANSWER: &str = r#"{"type":"object","properties":{"decision":{"type":"string","enum":["verified","replace"]},"fingerprint":{"type":"string"},"reason":{"type":"string"},"record":{"type":"object"}},"required":["decision"]}"#;
+
+fn plain_rules(reporting: &str, folder: &Path) -> Result<String, String> {
+    let rules = part(between(reporting, "### Plain words in the record", "### Phase 5:"), "rules for the plain fields")?;
+    let words: Vec<String> = serde_json::from_str(&read_file(folder, JARGON)?)
+        .map_err(|e| format!("The audit skill's {JARGON} is not a list of words: {e}."))?;
+    Ok(format!("{rules}\n\nWords that no plain field or label may contain: {}.", words.join(", ")))
+}
 
 pub(super) struct Skill {
     candidate_prompt: String,
@@ -17,6 +25,7 @@ pub(super) struct Skill {
     final_checks: String,
     principles: String,
     schema: String,
+    plain_rules: String,
     folder: std::path::PathBuf,
 }
 
@@ -32,6 +41,7 @@ impl Skill {
             final_checks: part(between(&reporting, "### Phase 5:", "### Phase 6:"), "final verification rules")?,
             principles: core_principles(&skill)?,
             schema: part(serde_json::from_str::<Value>(&schema).ok().map(|schema| schema.to_string()).as_deref(), "report schema")?,
+            plain_rules: plain_rules(&reporting, folder)?,
             folder: folder.to_path_buf(),
         })
     }
@@ -89,6 +99,7 @@ impl About<'_> {
             parts.push(format!("The architecture notes of this audit:\n{}", self.architecture));
         }
         parts.push(format!("report-schema.json, the shape a record must match:\n{}", self.skill.schema));
+        parts.push(self.skill.plain_rules.clone());
     }
 
     fn own_context(&self, parts: &mut Vec<String>) {

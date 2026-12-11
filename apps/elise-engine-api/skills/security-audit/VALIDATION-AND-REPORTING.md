@@ -81,6 +81,20 @@ node <skill-dir>/validate-coverage-ledger.cjs <output-dir>/coverage-ledger.json 
 
 Fix every structural and semantic error before continuing. `<target>` is the repository root under review. With `--repo <target>`, the findings validator checks each `trace` and `evidence` location: the file must be a regular file inside `<target>`, and the line must not be past the last line of the file. The ledger validator checks that each local check artifact is an existing regular file below the directory of the ledger file. With its options it also checks the block names against the skill files, the paths against `<target>`, the candidate fingerprints against `findings.json`, and that the parent owns no live unit or check: a run in which one agent did every role fails here. Each validator accepts exactly one input path and rejects an unknown option. The findings validator rejects input beyond 5 MiB, 1,000 top-level findings, or 64 nesting levels, and caps reported error output at 100 messages. Validator success proves format and ledger consistency only.
 
+### Plain words in the record
+
+Every `confirmed` and `needs_validation` record carries `plain` and a `label` on each `trace` entry; a `confirmed` record also carries `fix_at`. A `rejected` record carries none of them. The reader of these fields does not code: write for a founder or a manager.
+
+- `plain.summary`: what the problem is, in at most two sentences.
+- `plain.who`: who could do it, such as anyone on the internet, a signed-in user or a team member.
+- `plain.what_happens`: the harm in everyday words, such as "someone could read other customers' invoices".
+- `plain.fix` (`confirmed` only): the fix in one sentence.
+- `plain.check` (`needs_validation` only): what a person should check, in plain words.
+- `label` on every `trace` entry: at most six words that say what happens at that step.
+- `fix_at` (`confirmed` only): the position, counted from 0, of the `trace` entry where the fix goes.
+
+In these fields use no file names, no code and no security terms. Do not use any word of `plain-jargon.json` (matched as a whole word, in any letter case); `validate-findings.cjs` refuses the record when one appears, and also when a field is missing for the verdict, is over its length limit, has a label of more than six words, or has a `fix_at` that is not a `trace` position. Keep the technical words in the other fields, where they are.
+
 ### Phase 5: Verify the final records with fresh eyes
 
 Launch one fresh `research` verifier per final `confirmed` and `needs_validation` record, within the limit on agents at once in `SKILL.md`. This verifier checks the structured record, not the hunter write-up, and remains inside source/local boundaries.

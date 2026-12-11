@@ -37,6 +37,43 @@
             "minLength": 1,
             "visibleContent": true
           },
+          "plain": {
+            "type": "object",
+            "description": "The record in plain words for a reader who does not code. validate-findings.cjs checks the length limits and the words of plain-jargon.json.",
+            "properties": {
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "At most two sentences."
+              },
+              "who": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "Who could do it."
+              },
+              "what_happens": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "The harm in everyday words."
+              },
+              "fix": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "The fix in one sentence."
+              }
+            },
+            "required": ["summary", "who", "what_happens", "fix"],
+            "additionalProperties": false
+          },
+          "fix_at": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The position, counted from 0, of the trace entry where the fix goes."
+          },
           "trace": {
             "type": "array",
             "minItems": 1,
@@ -47,6 +84,12 @@
                 "kind": {
                   "type": "string",
                   "enum": ["entrypoint", "propagation", "sink"]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "visibleContent": true,
+                  "description": "At most six words, for the picture's box. Plain words, as in plain."
                 },
                 "file": {
                   "type": "string",
@@ -67,7 +110,7 @@
                   "visibleContent": true
                 }
               },
-              "required": ["kind", "file", "line", "scope", "description"],
+              "required": ["kind", "label", "file", "line", "scope", "description"],
               "additionalProperties": false
             }
           },
@@ -257,6 +300,8 @@
           "description",
           "root_cause",
           "intended_behavior",
+          "plain",
+          "fix_at",
           "trace",
           "evidence",
           "conditions",
@@ -295,6 +340,38 @@
             "minLength": 1,
             "visibleContent": true
           },
+          "plain": {
+            "type": "object",
+            "description": "The record in plain words for a reader who does not code. validate-findings.cjs checks the length limits and the words of plain-jargon.json.",
+            "properties": {
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "At most two sentences."
+              },
+              "who": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "Who could do it."
+              },
+              "what_happens": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "The harm in everyday words."
+              },
+              "check": {
+                "type": "string",
+                "minLength": 1,
+                "visibleContent": true,
+                "description": "What a person should check, in plain words."
+              }
+            },
+            "required": ["summary", "who", "what_happens", "check"],
+            "additionalProperties": false
+          },
           "trace": {
             "type": "array",
             "minItems": 1,
@@ -305,6 +382,12 @@
                 "kind": {
                   "type": "string",
                   "enum": ["entrypoint", "propagation", "sink"]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "visibleContent": true,
+                  "description": "At most six words, for the picture's box. Plain words, as in plain."
                 },
                 "file": {
                   "type": "string",
@@ -325,7 +408,7 @@
                   "visibleContent": true
                 }
               },
-              "required": ["kind", "file", "line", "scope", "description"],
+              "required": ["kind", "label", "file", "line", "scope", "description"],
               "additionalProperties": false
             }
           },
@@ -387,6 +470,7 @@
           "title",
           "description",
           "claimed_root_cause",
+          "plain",
           "trace",
           "evidence",
           "blockers",
