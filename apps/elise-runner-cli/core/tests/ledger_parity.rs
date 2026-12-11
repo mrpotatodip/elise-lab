@@ -136,7 +136,7 @@ fn the_typed_reader_and_the_skills_validator_agree_on_every_ledger_in_the_set() 
 }
 
 #[test]
-fn an_entry_without_classes_gets_five_default_classes_in_quick_and_six_in_standard() {
+fn an_entry_without_classes_gets_five_default_classes_in_quick_and_standard_and_six_in_deep() {
     let dir = std::env::temp_dir().join(format!("eliselab-default-classes-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let list = dir.join("list.json");
