@@ -197,8 +197,54 @@ fn deep_hunts_again_until_a_critic_finds_nothing() {
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (3, 3));
-    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 1}, {"wave": 2, "accepted": 1}, {"wave": 3, "accepted": 0}]));
+    assert_eq!(
+        passes(&result),
+        json!([
+            {"wave": 1, "accepted": 1, "converged": false},
+            {"wave": 2, "accepted": 1, "converged": true},
+            {"wave": 3, "accepted": 0, "converged": true}
+        ])
+    );
     assert_eq!(state(&unit(&result, EXPORT)), ("covered", 3, Some("hunter-3")));
+}
+
+#[test]
+fn deep_stops_its_critic_waves_after_two_converged_passes_in_a_row() {
+    let mut scan = staged(
+        "deep",
+        &[
+            recon(0.0),
+            first_hunter(),
+            critic_after(1, found(&[missing(ADMIN)], &[])),
+            later_hunter("hunter-2", &["u1"]),
+            critic_after(2, found(&[missing(EXPORT)], &[])),
+            later_hunter("hunter-3", &["u1"]),
+            critic_after(3, found(&[missing("src/admin.ts#GET /health")], &[])),
+            later_hunter("hunter-4", &["u1"]),
+        ],
+    );
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (4, 3));
+    assert_eq!(
+        passes(&result),
+        json!([
+            {"wave": 1, "accepted": 1, "converged": false},
+            {"wave": 2, "accepted": 1, "converged": true},
+            {"wave": 3, "accepted": 1, "converged": true}
+        ])
+    );
+}
+
+#[test]
+fn quick_and_standard_critic_passes_carry_no_converged_field() {
+    let mut scan = staged("quick", &[recon(0.0), first_hunter(), critic_after(1, found(&[], &[]))]);
+
+    let result = scan.run();
+
+    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 0}]));
 }
 
 #[test]
@@ -287,7 +333,7 @@ fn a_scoped_scan_records_a_gap_outside_its_folders_without_hunting_it() {
         (Some("out_of_scope"), Some("no unit covers the admin route")),
         "{noted}"
     );
-    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 0}]));
+    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 0, "converged": true}]));
 }
 
 #[test]

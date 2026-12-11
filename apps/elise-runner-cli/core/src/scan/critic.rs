@@ -147,6 +147,7 @@ impl Critic<'_> {
 pub(super) struct Reviewed {
     pub(super) ledger: Vec<Value>,
     pub(super) accepted: usize,
+    pub(super) converged: bool,
     pub(super) queued: HashMap<String, String>,
     pub(super) refused: Vec<String>,
 }
@@ -177,7 +178,7 @@ fn inside(path: &str, folders: &[String]) -> bool {
 
 impl Review<'_> {
     pub(super) fn read(&self, ledger: &[Value], answer: &Value, mut refusals: Refusals) -> Result<Reviewed, String> {
-        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, queued: HashMap::new(), refused: Vec::new() };
+        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, converged: true, queued: HashMap::new(), refused: Vec::new() };
         let reassigned = answer["reassign_ids"].as_array().ok_or("reassign_ids must be a list, empty when there is none")?;
         let missing = answer["missing_units"].as_array().ok_or("missing_units must be a list, empty when there is none")?;
         let mut ids = Vec::new();
@@ -211,6 +212,7 @@ impl Review<'_> {
             return;
         };
         reviewed.accepted += 1;
+        reviewed.converged = false;
         let held_for_its_candidate = self.deferral.filter(|_| status == "candidate");
         if let Some(deferral) = held_for_its_candidate {
             let mut unresolved: Vec<String> = listed(unit, "unresolved").map(str::to_string).collect();
@@ -312,9 +314,14 @@ impl Review<'_> {
         if let Some(lifecycle) = lifecycle {
             unit["lifecycle"] = json!(lifecycle);
         }
+        let repeats = reviewed
+            .ledger
+            .iter()
+            .any(|known| known["status"] == "covered" && known["attack_class"] == class.as_str() && known["boundary"] == boundary.as_str());
         reviewed.ledger.push(unit);
         if !outside {
             reviewed.accepted += 1;
+            reviewed.converged &= repeats;
             if self.deferral.is_none() {
                 reviewed.queued.insert(id, why);
             }

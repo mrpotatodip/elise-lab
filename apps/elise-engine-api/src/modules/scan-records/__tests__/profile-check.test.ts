@@ -53,7 +53,7 @@ type Unit = {
 type MetadataExtra = {
   run_status?: string;
   incomplete_reason?: string;
-  critic_passes?: { wave: number; accepted: number | string[] }[];
+  critic_passes?: { wave: number; accepted: number | string[]; converged?: boolean }[];
   final_verifiers?: { fingerprint: string; agent_id: string }[];
   phase_completed?: number | string;
   phase_2_note?: string;
@@ -297,6 +297,19 @@ describe("checkRunnerProfile", () => {
         "deep",
         exhaustiveOf("final-v1"),
       ],
+      [
+        "Exhaustive whose critic waves ended on two converged passes in a row",
+        "deep",
+        exhaustiveOf("final-v1", {
+          metadata: {
+            critic_passes: [
+              { wave: 1, accepted: 2, converged: false },
+              { wave: 2, accepted: 1, converged: true },
+              { wave: 2, accepted: 1, converged: true },
+            ],
+          },
+        }),
+      ],
     ] as const)("%s", (_name, profile, files) => {
       expect(verdictOf(profile, files)).toEqual({ result: "met" });
     });
@@ -314,6 +327,19 @@ describe("checkRunnerProfile", () => {
         "Exhaustive whose critic never came back clean meets Balanced",
         "deep",
         exhaustiveOf("final-v1", { metadata: { critic_passes: [{ wave: 1, accepted: 2 }] } }),
+        "standard",
+      ],
+      [
+        "Exhaustive with one converged pass, after one that was not, meets Balanced",
+        "deep",
+        exhaustiveOf("final-v1", {
+          metadata: {
+            critic_passes: [
+              { wave: 1, accepted: 2, converged: false },
+              { wave: 2, accepted: 1, converged: true },
+            ],
+          },
+        }),
         "standard",
       ],
       [

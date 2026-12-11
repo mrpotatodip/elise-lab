@@ -5,6 +5,7 @@ use super::critic::{deferral, Critic, CriticSkill, Review, CRITIC_ANSWER};
 use super::files::agent_text;
 use super::hunt_answer::read_hunt_answer;
 use super::hunter_prompt::{Hunt, HunterSkill, HUNT_ANSWER};
+use super::job::Profile;
 use super::phases::{leave_hunt_packs, Halt};
 use super::runner_phase::{
     listed, metadata_of, note_gaps, note_refused, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
@@ -38,6 +39,9 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let mut earlier_passes = 0;
     loop {
         let wave = hunt_wave(phase, &skill, &mut runs, &mut ids, &why_open, spent).await?;
+        if wave.uncovered.is_empty() && phase.job.profile() == Profile::Deep && converged_twice(phase.work) {
+            return Ok(());
+        }
         let deferral = if wave.out_of_money { Some(MONEY) } else { deferral(phase.job.profile(), earlier_passes) };
         why_open = critic_pass(phase, &critic, &mut runs, &mut ids, &wave.uncovered, deferral, spent).await?;
         if why_open.is_empty() {
@@ -45,6 +49,12 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
         }
         earlier_passes += 1;
     }
+}
+
+fn converged_twice(work: &Path) -> bool {
+    let metadata = metadata_of(work);
+    let passes = metadata.get("critic_passes").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    passes.len() >= 2 && passes[passes.len() - 2..].iter().all(|pass| pass["converged"] == true)
 }
 
 async fn critic_pass(
@@ -84,7 +94,11 @@ async fn critic_pass(
                 write_out(work, LEDGER, &Value::Array(reviewed.ledger))?;
                 let mut metadata = metadata_of(work);
                 let mut passes = metadata.get("critic_passes").and_then(Value::as_array).cloned().unwrap_or_default();
-                passes.push(json!({ "wave": wave, "accepted": reviewed.accepted }));
+                let mut pass = json!({ "wave": wave, "accepted": reviewed.accepted });
+                if phase.job.profile() == Profile::Deep {
+                    pass["converged"] = json!(reviewed.converged);
+                }
+                passes.push(pass);
                 metadata.insert("critic_passes".to_string(), passes.into());
                 if deferral == Some(MONEY) && reviewed.accepted > 0 {
                     note_gaps(&mut metadata, &BTreeSet::from([MONEY]), false);
