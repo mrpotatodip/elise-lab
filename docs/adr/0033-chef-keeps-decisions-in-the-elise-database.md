@@ -2,6 +2,8 @@
 status: accepted
 ---
 
+> Changed by ADR 0035 (2026-12-10): a Session has no Codebase, the helper runs in a scratch folder, and Export and Import give way to `elise chef pull`. Read the Codebase, Export and Import parts below with that in mind.
+
 # Chef: hosted planning, Claude Code on the owner's Mac through `elise chef`
 
 Agreed 2026-12-09 in a grilling Session; replaces ADR 0032. Chef is the owner's own planning tool. The owner answers a Session's Rounds in a web page, and Chef keeps the Sessions, Rounds, Answers, Decisions, ADRs, glossary terms, the Spec and its Tickets. Chef lives in this monorepo and keeps its records in the EliseLAB Neon database, in tables named `chef_*` (a new table group). It never changes how EliseLAB works: EliseLAB's own specs stay GitHub issues.

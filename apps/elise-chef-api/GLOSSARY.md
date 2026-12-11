@@ -9,24 +9,20 @@ The user's hosted planning tool, a web page plus an api, where they answer the R
 _Avoid_: grill UI, grilling app
 
 **Helper**:
-The hidden `elise chef run` command on the user's Mac. It reports the git checkouts there as Codebases and starts Claude Code in one for each job Chef sends. The page calls it the agent when it says whether one is connected.
+The hidden `elise chef run` command on the user's Mac. It starts Claude Code in a scratch folder of its own for each Session Chef sends it. The page calls it the agent when it says whether one is connected.
 _Avoid_: daemon, Runner (the engine's word)
 
 **Chef token**:
 What a Helper, or a coding agent started by hand, signs in to Chef with. A helper token opens a Helper's line and the MCP tools; an agent's token opens only the tools. Made and revoked in the page; Chef stores only its hash.
 _Avoid_: API key, access token (the engine's word)
 
-**Codebase**:
-One source tree the user plans in, known by its git remote, with a local path where Exports are written. Every Session belongs to one Codebase.
-_Avoid_: Repo, Project (the engine's words), workspace
-
 **Context**:
-A part of a Codebase with its own glossary, such as the EliseLAB engine or Chef. A glossary term belongs to one Context; an ADR belongs to the Codebase and may name one Context. ADR numbers run once per Codebase.
+A part of a source tree with its own glossary, such as the EliseLAB engine or Chef. Chef knows no source tree: a Context is named only when a Pull puts a glossary term in it.
 _Avoid_: module, area, domain
 
 **Session**:
-One grilling of one topic in one Codebase, from the first Round until Shared understanding. Never a login session (the engine's word).
-_Avoid_: interview, conversation, chat, grilling session
+One grilling of one idea, from the idea text and its title through the first Round until Shared understanding. A Session belongs to no source tree. Never a login session (the engine's word).
+_Avoid_: interview, conversation, chat, grilling session, Codebase (removed: a Session has none)
 
 **Round**:
 The Questions asked together at one time; it ends when the user submits it.
@@ -55,16 +51,12 @@ A choice an Answer settles. A Question can have an Answer and still leave its De
 _Avoid_: resolution, outcome
 
 **ADR**:
-A Decision promoted because it is hard to reverse, surprising without context and the result of a real trade-off. It gets a number and a written reason. Chef holds the record; the repo's `docs/adr/` file is an Export of it.
+A Decision promoted because it is hard to reverse, surprising without context and the result of a real trade-off. It gets a written reason, and a number only when a Pull writes it into a checkout. Chef holds the record.
 _Avoid_: design doc, decision record (for a plain Decision)
 
-**Export**:
-Writing an ADR or a glossary term from Chef into a repo's markdown file. The file is a copy: edit in Chef, not in the file.
-_Avoid_: sync, publish
-
-**Import**:
-Reading a Codebase's existing ADR and glossary files into Chef, once. Afterwards Chef holds them and the files are Exports.
-_Avoid_: migration, seed
+**Pull**:
+The `elise chef pull <session>` command, run inside a checkout: it writes the Session's ADRs, glossary terms, Spec and Tickets there as files. It numbers ADRs from the checkout's `docs/adr/`, puts glossary terms in the right Context, never overwrites a file an earlier Pull wrote, and opens no GitHub issues.
+_Avoid_: export, sync, import, publish
 
 **Decision tree**:
 All the Decisions of a Session, each under the Decisions it depends on.
