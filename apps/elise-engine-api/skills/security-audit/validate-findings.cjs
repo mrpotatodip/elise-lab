@@ -2,7 +2,10 @@
 
 /**
  * Validates findings.json against report-schema.json.
- * Usage: node validate-findings.cjs <path-to-findings.json>
+ * Usage: node validate-findings.cjs [--repo <dir>] <path-to-findings.json>
+ *
+ * With --repo, each trace and evidence location must also name a regular file
+ * inside <dir> and a line that is not past the last line of that file.
  *
  * This is a dependency-free interpreter for the JSON Schema keywords used by
  * report-schema.json, plus finding-specific checks that are clearer in code.
@@ -46,11 +49,17 @@ const LIMITS = Object.freeze({
   canonicalKeyBytes: 1024 * 1024,
   uniqueSetBytes: 5 * 1024 * 1024,
   validationErrors: 100,
+  sourceFileBytes: 64 * 1024 * 1024,
 });
+const USAGE = [
+  "Usage: node validate-findings.cjs [--repo <dir>] <path-to-findings.json>",
+  "  --repo <dir>  Also check each trace and evidence location against the source",
+  "                in <dir>. The file must be a regular file inside <dir>. The line",
+  "                must not be past the last line of the file.",
+].join("\n");
 const VISIBLE_CONTENT = /[^\p{White_Space}\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u;
 const PATH_FORBIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
-const WINDOWS_RESERVED_COMPONENT =
-  /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/iu;
+const WINDOWS_RESERVED_COMPONENT = /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(?:\.|$)/iu;
 const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const UNSAFE_DIAGNOSTIC_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
 const MAX_DIAGNOSTIC_STRING_LENGTH = 256;
@@ -61,15 +70,18 @@ class SafeInputError extends Error {}
 function escapeUnsafeDiagnosticCharacters(value) {
   return String(value).replace(UNSAFE_DIAGNOSTIC_CHARACTER, (character) => {
     const codePoint = character.codePointAt(0);
-    return codePoint <= 0xffff ? `\\u${codePoint.toString(16).padStart(4, "0")}` : `\\u{${codePoint.toString(16)}}`;
+    return codePoint <= 0xffff
+      ? `\\u${codePoint.toString(16).padStart(4, "0")}`
+      : `\\u{${codePoint.toString(16)}}`;
   });
 }
 
 function safeQuote(value) {
   let serialized;
   if (typeof value === "string") {
-    const clipped =
-      value.length > MAX_DIAGNOSTIC_STRING_LENGTH ? `${value.slice(0, MAX_DIAGNOSTIC_STRING_LENGTH)}...` : value;
+    const clipped = value.length > MAX_DIAGNOSTIC_STRING_LENGTH
+      ? `${value.slice(0, MAX_DIAGNOSTIC_STRING_LENGTH)}...`
+      : value;
     serialized = JSON.stringify(clipped);
   } else if (value === null || typeof value === "boolean") {
     serialized = String(value);
@@ -82,7 +94,9 @@ function safeQuote(value) {
 }
 
 function propertyPath(base, key) {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ? `${base}.${key}` : `${base}[${safeQuote(key)}]`;
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)
+    ? `${base}.${key}`
+    : `${base}[${safeQuote(key)}]`;
 }
 
 function createErrorList() {
@@ -114,10 +128,8 @@ function deepEqual(left, right) {
   if (left !== null && typeof left === "object") {
     const leftKeys = Object.keys(left);
     const rightKeys = Object.keys(right);
-    return (
-      leftKeys.length === rightKeys.length &&
-      leftKeys.every((key) => hasOwn(right, key) && deepEqual(left[key], right[key]))
-    );
+    return leftKeys.length === rightKeys.length &&
+      leftKeys.every((key) => hasOwn(right, key) && deepEqual(left[key], right[key]));
   }
   return false;
 }
@@ -186,14 +198,12 @@ function canonicalKey(value) {
       append("]");
     } else if (type === "object") {
       append("object:{");
-      Object.keys(item)
-        .sort()
-        .forEach((key, index) => {
-          if (index > 0) append(",");
-          append(JSON.stringify(key));
-          append(":");
-          encode(item[key]);
-        });
+      Object.keys(item).sort().forEach((key, index) => {
+        if (index > 0) append(",");
+        append(JSON.stringify(key));
+        append(":");
+        encode(item[key]);
+      });
       append("}");
     } else {
       append(`${type}:${String(item)}`);
@@ -212,18 +222,10 @@ function collectDataLimitErrors(value, location = "$data") {
     const current = stack.pop();
     if (current.value === null || typeof current.value !== "object") continue;
     if (current.depth > LIMITS.nestingDepth) {
-      return [
-        escapeUnsafeDiagnosticCharacters(
-          `${current.location}: exceeds ${LIMITS.nestingDepth} level nesting depth limit`,
-        ),
-      ];
+      return [escapeUnsafeDiagnosticCharacters(`${current.location}: exceeds ${LIMITS.nestingDepth} level nesting depth limit`)];
     }
     if (seen.has(current.value)) {
-      return [
-        escapeUnsafeDiagnosticCharacters(
-          `${current.location}: input must not contain repeated or cyclic object references`,
-        ),
-      ];
+      return [escapeUnsafeDiagnosticCharacters(`${current.location}: input must not contain repeated or cyclic object references`)];
     }
     seen.add(current.value);
 
@@ -271,15 +273,14 @@ function collectSchemaErrors(schema, location = "schema") {
     if (hasOwn(node, "description") && typeof node.description !== "string") {
       errors.push(`${p}.description: expected string`);
     }
-    if (hasOwn(node, "type") && !SUPPORTED_TYPES.has(node.type)) {
+    if (hasOwn(node, "type") && (!SUPPORTED_TYPES.has(node.type))) {
       errors.push(`${p}.type: unsupported type ${safeQuote(node.type)}`);
     }
     if (hasOwn(node, "properties")) {
       if (node.properties === null || typeof node.properties !== "object" || Array.isArray(node.properties)) {
         errors.push(`${p}.properties: expected object`);
       } else {
-        for (const key of Object.keys(node.properties))
-          check(node.properties[key], propertyPath(`${p}.properties`, key));
+        for (const key of Object.keys(node.properties)) check(node.properties[key], propertyPath(`${p}.properties`, key));
       }
     }
     if (hasOwn(node, "required")) {
@@ -372,7 +373,7 @@ function validate(value, schema, p, errors) {
   if (hasOwn(schema, "oneOf")) {
     const results = schema.oneOf.map((branch) => collectUnchecked(value, branch, p));
     const passingIndexes = results
-      .map((branchErrors, index) => (branchErrors.length === 0 ? index : -1))
+      .map((branchErrors, index) => branchErrors.length === 0 ? index : -1)
       .filter((index) => index !== -1);
 
     if (passingIndexes.length !== 1) {
@@ -380,12 +381,7 @@ function validate(value, schema, p, errors) {
       if (passingIndexes.length === 0 && value !== null && typeof value === "object" && !Array.isArray(value)) {
         const matchingDiscriminators = schema.oneOf
           .map((branch, index) => ({ discriminator: findDiscriminator(branch), index }))
-          .filter(
-            ({ discriminator }) =>
-              discriminator &&
-              hasOwn(value, discriminator.key) &&
-              deepEqual(value[discriminator.key], discriminator.value),
-          );
+          .filter(({ discriminator }) => discriminator && hasOwn(value, discriminator.key) && deepEqual(value[discriminator.key], discriminator.value));
         if (matchingDiscriminators.length === 1) {
           errors.push(...results[matchingDiscriminators[0].index]);
         }
@@ -401,11 +397,7 @@ function validate(value, schema, p, errors) {
     errors.push(`${p}: invalid value ${safeQuote(value)} (expected one of ${allowed})`);
   }
 
-  if (
-    hasOwn(schema, "type") &&
-    typeOf(value) !== schema.type &&
-    !(schema.type === "integer" && typeOf(value) === "number" && Number.isInteger(value))
-  ) {
+  if (hasOwn(schema, "type") && typeOf(value) !== schema.type && !(schema.type === "integer" && typeOf(value) === "number" && Number.isInteger(value))) {
     errors.push(`${p}: expected ${schema.type}, got ${typeOf(value)}`);
     return;
   }
@@ -466,7 +458,7 @@ function validate(value, schema, p, errors) {
         errors.push(`${p}: must contain a visible character`);
       }
     }
-    if (hasOwn(schema, "pattern") && !new RegExp(schema.pattern).test(value)) {
+    if (hasOwn(schema, "pattern") && !(new RegExp(schema.pattern).test(value))) {
       errors.push(`${p}: must match pattern ${JSON.stringify(schema.pattern)}`);
     }
   }
@@ -489,27 +481,15 @@ function collect(value, schema, p = "$data") {
 }
 
 function isSafeRelativeSourcePath(value) {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    !hasValidUnicodeScalarValues(value) ||
-    value.trim() !== value ||
-    PATH_FORBIDDEN_CHARACTER.test(value) ||
-    value.includes("\\") ||
-    value.includes(":")
-  )
-    return false;
-  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.startsWith("~"))
-    return false;
+  if (typeof value !== "string" || value.length === 0 || !hasValidUnicodeScalarValues(value) || value.trim() !== value || PATH_FORBIDDEN_CHARACTER.test(value) || value.includes("\\") || value.includes(":")) return false;
+  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.startsWith("~")) return false;
   const segments = value.split("/");
-  return segments.every(
-    (segment) =>
-      segment !== "" &&
-      segment !== "." &&
-      segment !== ".." &&
-      !/[ .]$/u.test(segment) &&
-      !WINDOWS_RESERVED_COMPONENT.test(segment),
-  );
+  return segments.every((segment) =>
+    segment !== "" &&
+    segment !== "." &&
+    segment !== ".." &&
+    !/[ .]$/u.test(segment) &&
+    !WINDOWS_RESERVED_COMPONENT.test(segment));
 }
 
 function collectFindingSemanticErrors(findings) {
@@ -550,9 +530,7 @@ function collectFindingSemanticErrors(findings) {
     if (finding.remediation && Array.isArray(finding.remediation.code_changes)) {
       finding.remediation.code_changes.forEach((change, changeIndex) => {
         if (change && hasOwn(change, "file_name") && !isSafeRelativeSourcePath(change.file_name)) {
-          errors.push(
-            `${base}.remediation.code_changes[${changeIndex}].file_name: must be a safe repository-relative source path`,
-          );
+          errors.push(`${base}.remediation.code_changes[${changeIndex}].file_name: must be a safe repository-relative source path`);
         }
       });
     }
@@ -572,9 +550,7 @@ function collectFindingSemanticErrors(findings) {
       }
       for (let traceIndex = 1; traceIndex < last; traceIndex++) {
         if (finding.trace[traceIndex] && finding.trace[traceIndex].kind !== "propagation") {
-          errors.push(
-            `${base}.trace[${traceIndex}].kind: must be "propagation", got ${safeQuote(finding.trace[traceIndex].kind)}`,
-          );
+          errors.push(`${base}.trace[${traceIndex}].kind: must be "propagation", got ${safeQuote(finding.trace[traceIndex].kind)}`);
         }
       }
     }
@@ -582,39 +558,23 @@ function collectFindingSemanticErrors(findings) {
     const verdict = finding.verdict;
     if (verdict === "confirmed") {
       for (const forbidden of ["claimed_root_cause", "blockers", "validation_plan", "reason"]) {
-        if (hasOwn(finding, forbidden))
-          errors.push(`${base}: confirmed finding must not contain ${safeQuote(forbidden)}`);
+        if (hasOwn(finding, forbidden)) errors.push(`${base}: confirmed finding must not contain ${safeQuote(forbidden)}`);
       }
-      if (
-        !finding.execution ||
-        typeof finding.execution !== "object" ||
-        typeof finding.execution.observed_result !== "string" ||
-        !hasVisibleProse(finding.execution.observed_result)
-      ) {
+      if (!finding.execution || typeof finding.execution !== "object" || typeof finding.execution.observed_result !== "string" || !hasVisibleProse(finding.execution.observed_result)) {
         errors.push(`${base}: confirmed finding requires a visible execution observed_result`);
       }
-      if (
-        !finding.remediation ||
-        typeof finding.remediation !== "object" ||
-        typeof finding.remediation.strategy !== "string" ||
-        !hasVisibleProse(finding.remediation.strategy)
-      ) {
+      if (!finding.remediation || typeof finding.remediation !== "object" || typeof finding.remediation.strategy !== "string" || !hasVisibleProse(finding.remediation.strategy)) {
         errors.push(`${base}: confirmed finding requires visible remediation`);
       }
       const overall = finding.severity && finding.severity.overall_severity;
       const impact = finding.severity && finding.severity.impact && finding.severity.impact.score;
-      if (
-        SEVERITY_RANK.has(overall) &&
-        SEVERITY_RANK.has(impact) &&
-        SEVERITY_RANK.get(overall) > SEVERITY_RANK.get(impact)
-      ) {
+      if (SEVERITY_RANK.has(overall) && SEVERITY_RANK.has(impact) && SEVERITY_RANK.get(overall) > SEVERITY_RANK.get(impact)) {
         errors.push(`${base}.severity.overall_severity: cannot exceed demonstrated impact ${safeQuote(impact)}`);
       }
     } else if (verdict === "needs_validation") {
       if (hasOwn(finding, "severity")) errors.push(`${base}: needs_validation finding must not contain "severity"`);
       for (const forbidden of ["execution", "remediation", "reason", "root_cause"]) {
-        if (hasOwn(finding, forbidden))
-          errors.push(`${base}: needs_validation finding must not contain ${safeQuote(forbidden)}`);
+        if (hasOwn(finding, forbidden)) errors.push(`${base}: needs_validation finding must not contain ${safeQuote(forbidden)}`);
       }
       const plan = finding.validation_plan;
       const hasLocalPlan = plan && typeof plan.local === "string" && hasVisibleProse(plan.local);
@@ -624,8 +584,7 @@ function collectFindingSemanticErrors(findings) {
       }
     } else if (verdict === "rejected") {
       for (const forbidden of ["severity", "execution", "remediation", "blockers", "validation_plan", "root_cause"]) {
-        if (hasOwn(finding, forbidden))
-          errors.push(`${base}: rejected finding must not contain ${safeQuote(forbidden)}`);
+        if (hasOwn(finding, forbidden)) errors.push(`${base}: rejected finding must not contain ${safeQuote(forbidden)}`);
       }
     }
   });
@@ -633,7 +592,7 @@ function collectFindingSemanticErrors(findings) {
   return errors;
 }
 
-function validateDocument(findings, schema) {
+function validateDocument(findings, schema, repoRoot = null) {
   const schemaErrors = collectSchemaErrors(schema);
   if (schemaErrors.length > 0) return schemaErrors;
   const limitErrors = collectDataLimitErrors(findings, "$");
@@ -641,6 +600,9 @@ function validateDocument(findings, schema) {
   const errors = collectUnchecked(findings, schema, "$");
   if (errors.length < LIMITS.validationErrors) {
     errors.push(...collectFindingSemanticErrors(findings));
+  }
+  if (repoRoot !== null && errors.length < LIMITS.validationErrors) {
+    errors.push(...collectSourceLocationErrors(findings, repoRoot));
   }
   return errors;
 }
@@ -652,22 +614,47 @@ function loadSchema(schemaPath) {
   return schema;
 }
 
-function readFileWithinLimit(file) {
+// Opens a file without following a symlink at the final path component and
+// without blocking on a FIFO. A platform that lacks O_NOFOLLOW or O_NONBLOCK
+// gets the same refusals from an lstat before the open and an fstat on the open
+// descriptor: both must describe the same regular file.
+function openWithoutFollowing(file, label) {
   const noFollow = fs.constants.O_NOFOLLOW;
   const nonBlock = fs.constants.O_NONBLOCK;
-  if (!Number.isInteger(noFollow) || noFollow === 0 || !Number.isInteger(nonBlock) || nonBlock === 0) {
-    throw new SafeInputError("OS no-follow and nonblocking input protection is unavailable");
+  const hasNoFollow = Number.isInteger(noFollow) && noFollow !== 0;
+  const hasNonBlock = Number.isInteger(nonBlock) && nonBlock !== 0;
+
+  let before = null;
+  if (!hasNoFollow || !hasNonBlock) {
+    before = fs.lstatSync(file, { bigint: true });
+    if (before.isSymbolicLink()) throw new SafeInputError(`${label} must not be a symlink`);
+    if (!before.isFile()) throw new SafeInputError(`${label} must be a regular file`);
   }
 
   let descriptor;
   try {
-    descriptor = fs.openSync(file, fs.constants.O_RDONLY | noFollow | nonBlock);
+    descriptor = fs.openSync(file, fs.constants.O_RDONLY | (hasNoFollow ? noFollow : 0) | (hasNonBlock ? nonBlock : 0));
   } catch (error) {
     if (error && (error.code === "ELOOP" || error.code === "EMLINK")) {
-      throw new SafeInputError("input must not be a symlink");
+      throw new SafeInputError(`${label} must not be a symlink`);
     }
     throw error;
   }
+  if (before === null) return descriptor;
+  try {
+    const after = fs.fstatSync(descriptor, { bigint: true });
+    if (!after.isFile() || after.dev !== before.dev || after.ino !== before.ino) {
+      throw new SafeInputError(`${label} changed while the validator opened it`);
+    }
+  } catch (error) {
+    fs.closeSync(descriptor);
+    throw error;
+  }
+  return descriptor;
+}
+
+function readFileWithinLimit(file) {
+  const descriptor = openWithoutFollowing(file, "input");
   try {
     const stat = fs.fstatSync(descriptor);
     if (!stat.isFile()) {
@@ -699,6 +686,114 @@ function readFileWithinLimit(file) {
   }
 }
 
+function countLinesWithinLimit(file, label) {
+  const descriptor = openWithoutFollowing(file, label);
+  try {
+    const stat = fs.fstatSync(descriptor);
+    if (!stat.isFile()) {
+      throw new SafeInputError(`${label} must be a regular file`);
+    }
+    if (stat.size > LIMITS.sourceFileBytes) {
+      throw new SafeInputError(`${label} exceeds ${LIMITS.sourceFileBytes} byte limit`);
+    }
+
+    // A line ends at a line feed, at a carriage return, or at the pair of the two.
+    // Bytes after the last line end are one more line.
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    let bytesRead = 0;
+    let lines = 0;
+    let lastByte = 0x0a;
+    while (true) {
+      const count = fs.readSync(descriptor, buffer, 0, buffer.length, null);
+      if (count === 0) break;
+      bytesRead += count;
+      if (bytesRead > LIMITS.sourceFileBytes) {
+        throw new SafeInputError(`${label} exceeds ${LIMITS.sourceFileBytes} byte limit`);
+      }
+      for (let index = 0; index < count; index++) {
+        const byte = buffer[index];
+        if (byte === 0x0d || (byte === 0x0a && lastByte !== 0x0d)) lines++;
+        lastByte = byte;
+      }
+    }
+    return lastByte === 0x0a || lastByte === 0x0d ? lines : lines + 1;
+  } finally {
+    fs.closeSync(descriptor);
+  }
+}
+
+function resolveRepositoryRoot(directory) {
+  if (typeof directory !== "string" || directory.length === 0) return null;
+  try {
+    const root = fs.realpathSync(directory);
+    return fs.statSync(root).isDirectory() ? root : null;
+  } catch {
+    return null;
+  }
+}
+
+function isPathInside(root, candidate) {
+  const relative = path.relative(root, candidate);
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+// Returns the line count of one repository file, or the reason the file is not usable.
+function inspectSourceFile(root, file) {
+  const label = `source file ${safeQuote(file)}`;
+  let resolved;
+  try {
+    resolved = fs.realpathSync(path.join(root, ...file.split("/")));
+  } catch (error) {
+    const missing = error && (error.code === "ENOENT" || error.code === "ENOTDIR");
+    return { reason: missing ? `${label} does not exist in the repository directory` : `${label} could not be opened or read safely` };
+  }
+  if (!isPathInside(root, resolved)) {
+    return { reason: `${label} resolves outside the repository directory` };
+  }
+  try {
+    return { lines: countLinesWithinLimit(resolved, label) };
+  } catch (error) {
+    return { reason: error instanceof SafeInputError ? error.message : `${label} could not be opened or read safely` };
+  }
+}
+
+function collectSourceLocationErrors(findings, repoRoot) {
+  const errors = createErrorList();
+  if (!Array.isArray(findings)) return errors;
+  const root = resolveRepositoryRoot(repoRoot);
+  if (root === null) {
+    errors.push("$: repository directory must be an existing directory");
+    return errors;
+  }
+
+  const inspected = new Map();
+  findings.forEach((finding, index) => {
+    if (errors.length >= LIMITS.validationErrors) return;
+    if (!finding || typeof finding !== "object" || Array.isArray(finding)) return;
+    for (const field of ["trace", "evidence"]) {
+      if (!hasOwn(finding, field) || !Array.isArray(finding[field])) continue;
+      finding[field].forEach((entry, entryIndex) => {
+        if (errors.length >= LIMITS.validationErrors) return;
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return;
+        // The schema and semantic checks already report a missing or malformed file or line.
+        if (!hasOwn(entry, "file") || !isSafeRelativeSourcePath(entry.file)) return;
+        if (!hasOwn(entry, "line") || !Number.isInteger(entry.line) || entry.line < 1) return;
+
+        const base = `$[${index}].${field}[${entryIndex}]`;
+        if (!inspected.has(entry.file)) inspected.set(entry.file, inspectSourceFile(root, entry.file));
+        const source = inspected.get(entry.file);
+        if (hasOwn(source, "reason")) {
+          errors.push(`${base}.file: ${source.reason}`);
+        } else if (entry.line > source.lines) {
+          errors.push(`${base}.line: ${entry.line} is past the last line of source file ${safeQuote(entry.file)}, which has ${source.lines} line(s)`);
+        }
+      });
+    }
+  });
+
+  return errors;
+}
+
 function enforceJsonTextLimits(contents) {
   const containers = [];
   let inString = false;
@@ -721,13 +816,13 @@ function enforceJsonTextLimits(contents) {
         escaped = false;
       } else if (character === "\\") {
         escaped = true;
-      } else if (character === '"') {
+      } else if (character === "\"") {
         inString = false;
       }
       continue;
     }
 
-    if (character === '"') {
+    if (character === "\"") {
       markArrayItem();
       inString = true;
     } else if (character === "[" || character === "{") {
@@ -751,10 +846,39 @@ function enforceJsonTextLimits(contents) {
   }
 }
 
-function run(file) {
-  if (!file) {
-    console.error("Usage: node validate-findings.cjs <path-to-findings.json>");
+// Returns null for an argument list that is not exactly one input path plus an optional --repo <dir>.
+function parseArguments(argv) {
+  let file = null;
+  let repo = null;
+  for (let index = 0; index < argv.length; index++) {
+    const argument = argv[index];
+    if (argument === "--repo") {
+      if (repo !== null || index + 1 >= argv.length || argv[index + 1] === "") return null;
+      repo = argv[++index];
+    } else if (argument === "" || argument.startsWith("-") || file !== null) {
+      return null;
+    } else {
+      file = argument;
+    }
+  }
+  return file === null ? null : { file, repo };
+}
+
+function run(argv) {
+  const options = parseArguments(argv);
+  if (options === null) {
+    console.error(USAGE);
     return 1;
+  }
+  const { file } = options;
+
+  let repoRoot = null;
+  if (options.repo !== null) {
+    repoRoot = resolveRepositoryRoot(options.repo);
+    if (repoRoot === null) {
+      console.error("Failed to read repository directory: --repo must name an existing directory");
+      return 1;
+    }
   }
 
   let schema;
@@ -792,7 +916,7 @@ function run(file) {
 
   let errors;
   try {
-    errors = validateDocument(findings, schema);
+    errors = validateDocument(findings, schema, repoRoot);
   } catch {
     console.error("Failed to validate findings JSON: unexpected validation error");
     return 1;
@@ -821,4 +945,4 @@ module.exports = {
   validateDocument,
 };
 
-if (require.main === module) process.exit(run(process.argv[2]));
+if (require.main === module) process.exit(run(process.argv.slice(2)));
