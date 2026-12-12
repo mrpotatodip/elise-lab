@@ -16,6 +16,7 @@ Reviewers read [General](docs/standards/general.md) and the scope files that mat
 | [Effect](docs/standards/effect.md) | Code written with the `effect` library: effects, typed errors, and the boundary where they run |
 | [Runner](docs/standards/runner.md) | The Runner's Rust code in `apps/elise-runner-cli`: files the agent writes, tests, crate boundaries |
 | [Database](docs/standards/database.md) | `packages/db-elise`: table names, schema and migrations |
+| [Env](docs/standards/env.md) | `.env.schema` files and the env vars a project reads |
 | [Agents development](docs/standards/agents-development.md) | A backend's chat-bot agents and the tools they call: `{module}/agents/` and `{module}/agent-tools/` |
 
 Each scope is its own file under `docs/standards/` with one top-level `#` heading, and every section heading inside it starts with the scope name ("Hono JS:", "React:"). Add a new scope (for example Drizzle) as its own file and a row in this table. Don't mix its rules into another scope.

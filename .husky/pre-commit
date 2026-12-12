@@ -1,2 +1,3 @@
 pnpm lint:branch
 node scripts/check-changed.mjs
+node scripts/env-schema.mjs scan

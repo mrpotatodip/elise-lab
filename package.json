@@ -6,7 +6,7 @@
     "dev": "pnpm --recursive --parallel dev",
     "build": "pnpm --recursive build",
     "lint:branch": "node scripts/lint-branch-name.mjs",
-    "env:has": "node scripts/env-has.mjs",
+    "env:check": "node scripts/env-schema.mjs check",
     "db:target": "node scripts/db-target.mjs",
     "prepare": "husky",
     "check": "pnpm --filter @repo/contracts --filter @repo/db-elise --filter elise-engine-api --filter elise-frontend-web check",
@@ -26,7 +26,8 @@
     "husky": "^9.1.7",
     "oxfmt": "0.80.0",
     "react-doctor": "^0.9.12",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "varlock": "1.26.0"
   },
   "pnpm": {
     "overrides": {

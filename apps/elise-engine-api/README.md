@@ -39,7 +39,7 @@ pnpm dev:log    # same, output teed to .dev.log
 pnpm check      # tsc, tsc on tests, oxlint, vitest
 ```
 
-Copy `.dev.vars.example` to `.dev.vars` first. Scans fail in local `wrangler dev` on Apple Silicon, so test them on the deployed Worker. `docs/ops.md` (repo root) covers that and the `meta.db: input/output error` deploy failure.
+Create `.dev.vars` first: `.env.schema` in this folder lists every key (safe local values under `@example`), and `pnpm env:check apps/elise-engine-api` names what is missing (`docs/standards/env.md`). Scans fail in local `wrangler dev` on Apple Silicon, so test them on the deployed Worker. `docs/ops.md` (repo root) covers that and the `meta.db: input/output error` deploy failure.
 
 To read one route against the live database without a token, run `pnpm -s --filter elise-engine-api live:get /repos <accountId>` from the repo root.
 

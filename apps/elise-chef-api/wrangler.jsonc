@@ -18,6 +18,6 @@
     "ChefSessionObject": { "type": "durable-object", "storage": "sqlite" },
     "ChefHelperObject": { "type": "durable-object", "storage": "sqlite" },
   },
-  // Secrets and local values (.dev.vars.example): DATABASE_URL, CHEF_OWNER_PARTY_ID, CHEF_WEB_URL
+  // Secrets and local values (.env.schema): DATABASE_URL, CHEF_OWNER_PARTY_ID, CHEF_WEB_URL
   "dev": { "port": 3401, "inspector_port": 9401 },
 }

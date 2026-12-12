@@ -21,7 +21,7 @@ export const findGitConfigProblems = () => {
 // this check's: the scan's finding on AUTH_TRUSTED_ORIGINS tracks it.
 // Comments and trailing commas are valid in wrangler.jsonc; the first replace keeps
 // strings (their `//` is part of a URL).
-const jsonc = (text) =>
+export const jsonc = (text) =>
   JSON.parse(
     text
       .replace(/("(?:[^"\\]|\\.)*")|\/\/.*$|\/\*[\s\S]*?\*\//gm, (_, string) => string ?? "")

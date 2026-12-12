@@ -30,12 +30,12 @@ You need Node, pnpm 10 and Docker (the sandbox container).
 
 ```bash
 pnpm install
-cp apps/elise-engine-api/.dev.vars.example apps/elise-engine-api/.dev.vars
-cp apps/elise-frontend-web/.dev.vars.example apps/elise-frontend-web/.dev.vars
+pnpm env:check apps/elise-engine-api
+pnpm env:check apps/elise-frontend-web
 pnpm dev
 ```
 
-Fill in `.dev.vars` in both apps. The engine's `DATABASE_URL` comes from `packages/db-elise/.env`. The engine is up when this prints `401`:
+Create `.dev.vars` in both apps: `pnpm env:check <app>` names the keys still to set, and each app's `.env.schema` gives safe local values under `@example` (rules: `docs/standards/env.md`). The engine's `DATABASE_URL` comes from `packages/db-elise/.env`. The engine is up when this prints `401`:
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}" localhost:8787/me

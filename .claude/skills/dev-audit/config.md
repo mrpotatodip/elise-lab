@@ -12,7 +12,7 @@ This file belongs to the repo whose `git remote get-url origin` (or, with no rem
 - **Guard:** `pnpm db:target`. Passes when every row it prints reads `dev` or `http://localhost:8787`, except the Chef row, which may read `not set` when `apps/elise-chef-api/.dev.vars` is absent and the change is not a Chef one.
 - **Switch:** `pnpm db:target dev`.
 - **Reset:** `pnpm db:target reset-dev` copies production over `dev`. It wipes every earlier test on `dev`, including another session's: ask the user first.
-- **Config files:** `apps/elise-engine-api/.dev.vars`, `apps/elise-engine-api/.env`, `packages/db-elise/.env`, `apps/elise-frontend-web/.dev.vars`, and for a Chef change `apps/elise-chef-api/.dev.vars` (`.dev.vars.example` in that folder names its values). In a worktree under `.claude/worktrees/`, copy them from the main checkout with `node -e 'require("fs").copyFileSync(a, b)'`; the secret-read hook refuses `cp` on these files.
+- **Config files:** `apps/elise-engine-api/.dev.vars`, `apps/elise-engine-api/.env`, `packages/db-elise/.env`, `apps/elise-frontend-web/.dev.vars`, and for a Chef change `apps/elise-chef-api/.dev.vars` (`.env.schema` in that folder names its values). In a worktree under `.claude/worktrees/`, copy them from the main checkout with `node -e 'require("fs").copyFileSync(a, b)'`; the secret-read hook refuses `cp` on these files.
 
 ## Writes
 
