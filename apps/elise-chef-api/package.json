@@ -7,9 +7,12 @@
   "imports": {
     "#/*": "./src/*"
   },
+  "externalReads": [
+    "scripts/env-schema.mjs"
+  ],
   "scripts": {
-    "dev": "wrangler dev",
-    "dev:log": "wrangler dev > .dev.log 2>&1",
+    "dev": "node ../../scripts/env-schema.mjs check . && wrangler dev",
+    "dev:log": "node ../../scripts/env-schema.mjs check . && wrangler dev > .dev.log 2>&1",
     "build": "tsc --noEmit",
     "lint": "oxlint src",
     "test": "vitest run",
