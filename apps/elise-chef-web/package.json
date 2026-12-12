@@ -7,11 +7,12 @@
     "#/*": "./src/*"
   },
   "externalReads": [
-    "apps/elise-frontend-web/tools/oxlint/anti-slop"
+    "apps/elise-frontend-web/tools/oxlint/anti-slop",
+    "scripts/env-schema.mjs"
   ],
   "scripts": {
-    "dev": "vite dev --port 3400 --strictPort",
-    "dev:log": "vite dev --port 3400 --strictPort > .dev.log 2>&1",
+    "dev": "node ../../scripts/env-schema.mjs check . && vite dev --port 3400 --strictPort",
+    "dev:log": "node ../../scripts/env-schema.mjs check . && vite dev --port 3400 --strictPort > .dev.log 2>&1",
     "build": "vite build",
     "lint": "oxlint src",
     "cf-typegen": "wrangler types --include-runtime=false",
