@@ -43,6 +43,12 @@ A check that needs a signed-in person uses a login on `dev` with the right Plan 
 - **Data:** `db:query` on `dev` for the rows a check writes.
 - **Errors:** the tail of each app's `.dev.log`, and the browser console.
 
+## Rule tests
+
+- **Where:** oracles (`*.oracle.test.ts`). `docs/standards/oracles.md` rule 1.1 lists the areas and their modules; this file holds no copy.
+- **Run one file:** `pnpm --filter <app> exec vitest run <path to the oracle file>`, with the app that owns the file. Plain vitest only: `oracles:gaps` is slow and stays out of the audit.
+- **Next step:** `/oracles-design` when the oracle misses a case the audit found; `/oracles-explore` for an area with no oracle.
+
 ## Other targets
 
 ### Runner

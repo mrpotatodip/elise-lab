@@ -43,6 +43,14 @@ Commands that write: <migrate, seed, set-password, a sign-up, a form you submit,
 - **Data:** <the read-only query command on the test database>
 - **Errors:** <the log files, and the browser console>
 
+## Rule tests
+
+<optional: delete this section when the repo has no rule tests (tests that check a product rule on generated inputs)>
+
+- **Where:** <where the rule tests live, and the file that lists their areas>
+- **Run one file:** <the command that runs one rule-test file once, with the repo's plain test runner>
+- **Next step:** <the skill to suggest when the test misses a case the audit found, and the one when no test covers the area>
+
 ## Other targets
 
 <one subsection per thing that is not the web app (a CLI, a desktop or mobile app, a worker) with how to build it so it runs only against test or fake endpoints; delete this section when there are none>

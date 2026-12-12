@@ -28,7 +28,9 @@ Done when you hold the config's **Test environment**, **Writes** and **Reaches p
 
 Read the target: `gh issue view <n>` for the spec and each sub-issue, or `gh pr view <n>`, plus the diff against `origin/main`. Turn every acceptance criterion into one **check**: what to do, what you expect to see, and how you will observe it (a screen in the browser, a response from the local API, a row in the test database). A criterion that local runs cannot reach (see **Local limits**) gets the verdict **untestable** now, with the reason.
 
-Done when every acceptance criterion of the spec and every ticket maps to a check or an untestable verdict.
+When the config has **Rule tests**, note on each check the rule-test area that covers its rule, or **none**.
+
+Done when every acceptance criterion of the spec and every ticket maps to a check or an untestable verdict, and each check names its rule-test area or none.
 
 ## 2. Point at the test environment
 
@@ -58,7 +60,9 @@ Run every check and record its evidence with the tools in **Observe**: screens, 
 
 A check is **pass** when what you observed matches the expected result, **fail** when it does not (keep the observed result and the steps that got there), and **untestable** when step 1 said so. Re-run a fail once to tell a real fail from a flaky one.
 
-Done when every check has a verdict and every pass or fail has evidence.
+Run each mapped rule-test file once, as **Rule tests** says, on the checkout under test, and record pass or fail as **rule evidence**. Rule evidence sits beside the app evidence and never replaces it: a check passes only on what you observed in the running app.
+
+Done when every check has a verdict, every pass or fail has evidence, and every mapped rule-test file has a recorded result.
 
 ## 7. Report
 
@@ -67,6 +71,15 @@ Stop the servers you started, and close the tabs you opened. Leave the target on
 Report, in this order:
 
 - **Verdicts**: one line per check: criterion, verdict, evidence (what you saw, a screenshot path or a query result).
+- **Rule tests** (each check with a mapped area): its row below and the config's next step. A rule test checks a rule on many generated inputs; the audit checks a few real cases end to end. The pair tells a wrong rule from wrong wiring.
+
+  | Rule test | Audit | Meaning | Next step |
+  | --- | --- | --- | --- |
+  | pass | pass | rule right and wired | none |
+  | pass | fail | the test misses this case, or the wiring is broken | the config's skill for a missed case, red first |
+  | fail | any | the rule's logic is broken | fix the logic; the test already shows it |
+  | none | fail in rule logic | no test covers the rule | the config's skill for an uncovered area |
+
 - **Writes on the test environment**: migrations applied, passwords set, logins and rows created.
 - **Untestable**: each with its reason and where it can be checked (production after deploy, a release build, the user by hand).
 

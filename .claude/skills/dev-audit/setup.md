@@ -23,6 +23,7 @@ Fill each section from the repo, and note the file each answer came from:
 - **Test logins**: seed scripts, fixtures, and the users table in the schema.
 - **Observe**: the browser tool the project's docs name, the log paths the start scripts write.
 - **Reaches production**: scripts named deploy, prod, live or release; every hard-coded production URL; builds that read a real keychain or token.
+- **Rule tests**: files that check a rule on generated inputs (`*.oracle.test.ts`, property tests), the doc that lists their areas, and the skills for writing them. Fill the section when the repo has them, pointing to that doc instead of copying its list; otherwise delete it.
 - **Other targets** and **Local limits**: each app folder that is not the web app, and each outside service the code calls (payments, email, queues, cloud-only APIs).
 
 Done when every section holds an answer or a question for the user.
