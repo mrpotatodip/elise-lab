@@ -24,6 +24,8 @@ Commands that write: <migrate, seed, set-password, a sign-up, a form you submit,
 
 ## Migrate
 
+<optional: delete this section when the repo has no migrations>
+
 <the dry-run command, then the apply command>. Done when <the output that means nothing is pending>.
 
 ## Run

@@ -1,6 +1,6 @@
 # Dev audit setup
 
-Build [config.md](config.md) in this folder from [config-template.md](config-template.md): every section filled with this repo's real commands, so `/dev-audit` can run here. The config's **guard** is the command that proves the local tools point at the test environment; every write the audit makes trusts it, and trusts **Reaches production** to name everything the guard cannot stop. Find what the repo shows; ask the user for what only they know.
+Build [config.md](config.md) in this folder from [config-template.md](config-template.md), copying its header (the title, the intro paragraph and the **Repo** rule) unchanged: every section filled with this repo's real commands, so `/dev-audit` can run here. The config's **guard** is the command that proves the local tools point at the test environment; every write the audit makes trusts it, and trusts **Reaches production** to name everything the guard cannot stop. Find what the repo shows; ask the user for what only they know.
 
 Setup builds the config and stops. The audit runs on the next `/dev-audit`, so the questions below get the user's full attention.
 
@@ -36,7 +36,7 @@ Ask in one round with AskUserQuestion:
 - **Reaches production**: show the list you found and ask what is missing.
 - Every section step 2 left as a question.
 
-The config needs a guard: a command that prints where the local tools point. When the repo has none, stop here, tell the user the audit needs one to keep its writes on test data, and offer to write a small script for it. Write the config once the guard exists.
+The config needs a guard: a command that prints where the local tools point. When the repo has none, stop here, tell the user the audit needs one to keep its writes on test data, and offer to write a small script for it. Setup resumes when the user runs `/dev-audit setup` again once the guard exists.
 
 Done when the user has answered every question and the guard exists.
 
