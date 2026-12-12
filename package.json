@@ -6,7 +6,6 @@
     "dev": "pnpm --recursive --parallel dev",
     "build": "pnpm --recursive build",
     "lint:branch": "node scripts/lint-branch-name.mjs",
-    "env:has": "node scripts/env-has.mjs",
     "env:check": "node scripts/env-schema.mjs check",
     "db:target": "node scripts/db-target.mjs",
     "prepare": "husky",

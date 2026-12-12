@@ -48,7 +48,7 @@ An Import is refused whole when a file would not Export back unchanged, such as 
 
 ## Run it
 
-`.dev.vars.example` names the three values. `pnpm db:target dev` writes `DATABASE_URL` into `.dev.vars` once that file exists. Then `pnpm --filter elise-chef-api dev` (port 3401) and `pnpm --filter elise-chef-web dev` (port 3400). By hand in Claude Code: make a "Coding agent" token on the page's Tokens screen, once run `claude mcp add --transport http chef http://localhost:3401/mcp --header "Authorization: Bearer <token>"`, then `/grill-with-docs-ui`.
+`.env.schema` in this folder names the three values (`docs/standards/env.md`). `pnpm db:target dev` writes `DATABASE_URL` into `.dev.vars` once that file exists. Then `pnpm --filter elise-chef-api dev` (port 3401) and `pnpm --filter elise-chef-web dev` (port 3400). By hand in Claude Code: make a "Coding agent" token on the page's Tokens screen, once run `claude mcp add --transport http chef http://localhost:3401/mcp --header "Authorization: Bearer <token>"`, then `/grill-with-docs-ui`.
 
 ## Tests
 
