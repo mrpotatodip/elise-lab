@@ -21,6 +21,7 @@ pnpm format:check                            # list the files oxfmt would change
 pnpm dev                                     # engine (8787), dashboard (3100) and marketing site (3200) together; first run: copy `.dev.vars.example` to `.dev.vars` in both apps (engine `DATABASE_URL`: `packages/db-elise/.env`); in a worktree, `pnpm worktree:env` links the main checkout's files instead. Up when `curl -s -o /dev/null -w "%{http_code}" localhost:8787/me` prints 401
 pnpm --filter elise-engine-api dev:log       # wrangler dev, output teed to apps/elise-engine-api/.dev.log (the dashboard has the same `dev:log`)
 pnpm env:has apps/elise-engine-api/.dev.vars KEY...  # which keys a `.dev.vars` or `.env` sets (names only, never values); the secret-read hook refuses `cat`, `head`, `grep` and `cut` on those files
+pnpm env:check <project>                     # checks a project's local env values against its `.env.schema` (varlock): silent when valid, names the bad keys when not; `KEY= pnpm env:check …` simulates a missing key; how to add a var: `docs/standards/env.md`
 pnpm dev:stop                                # free ports 8787 and 3100 from stale servers
 pnpm worktree:new <branch> [base]            # .claude/worktrees/<last part of branch> from origin/main: checks the branch name, no upstream, installs node_modules, links the env files
 pnpm worktrees:prune                         # list .claude/worktrees with merged-PR state; `-- --remove` deletes only clean, merged ones
