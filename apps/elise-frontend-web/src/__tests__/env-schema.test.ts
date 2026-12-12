@@ -9,7 +9,7 @@ const validUrl = "http://localhost:8787";
 
 describe("dashboard env schema", () => {
   it.each([
-    { name: "valid values pass", values: { ELISE_ENGINE_URL: validUrl }, ok: true, names: null },
+    { name: "valid values pass", values: { ELISE_ENGINE_URL: validUrl }, ok: true, names: "" },
     {
       name: "an empty ELISE_ENGINE_URL fails",
       values: { ELISE_ENGINE_URL: "" },
@@ -25,6 +25,6 @@ describe("dashboard env schema", () => {
   ])("$name", ({ values, ok, names }) => {
     const result = checkValues(project, values);
     expect(result.ok).toBe(ok);
-    expect(names === null || result.output.includes(names)).toBe(true);
+    expect(result.output).toContain(names);
   });
 });

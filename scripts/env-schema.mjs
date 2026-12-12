@@ -61,7 +61,10 @@ export const checkValues = (projectDir, values) => {
       encoding: "utf8",
       env: { PATH: process.env.PATH, ...values },
     });
-    return { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
+    return {
+      ok: result.status === 0,
+      output: `${result.error?.message ?? ""}${result.stdout ?? ""}${result.stderr ?? ""}`,
+    };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

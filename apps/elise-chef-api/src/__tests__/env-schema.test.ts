@@ -13,7 +13,7 @@ const valid = {
 
 describe("Chef API env schema", () => {
   it.each([
-    { name: "valid values pass", values: valid, ok: true, names: null },
+    { name: "valid values pass", values: valid, ok: true, names: "" },
     {
       name: "an empty CHEF_OWNER_PARTY_ID fails",
       values: { ...valid, CHEF_OWNER_PARTY_ID: "" },
@@ -29,6 +29,6 @@ describe("Chef API env schema", () => {
   ])("$name", ({ values, ok, names }) => {
     const result = checkValues(project, values);
     expect(result.ok).toBe(ok);
-    expect(names === null || result.output.includes(names)).toBe(true);
+    expect(result.output).toContain(names);
   });
 });

@@ -9,12 +9,12 @@ const validUrl = `postgres://user:${randomBytes(12).toString("hex")}@localhost:5
 
 describe("db-elise env schema", () => {
   it.each([
-    { name: "valid values pass", values: { DATABASE_URL: validUrl }, ok: true, names: null },
+    { name: "valid values pass", values: { DATABASE_URL: validUrl }, ok: true, names: "" },
     { name: "an empty DATABASE_URL fails", values: { DATABASE_URL: "" }, ok: false, names: "DATABASE_URL" },
     { name: "a malformed DATABASE_URL fails", values: { DATABASE_URL: "not-a-url" }, ok: false, names: "DATABASE_URL" },
   ])("$name", ({ values, ok, names }) => {
     const result = checkValues(project, values);
     expect(result.ok).toBe(ok);
-    expect(names === null || result.output.includes(names)).toBe(true);
+    expect(result.output).toContain(names);
   });
 });
