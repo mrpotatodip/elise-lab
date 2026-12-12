@@ -4,7 +4,8 @@
   "compatibility_date": "2026-09-15",
   // Files resolves native Linux errno names through node:os.
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
+  // Traces (open beta) add R2, Queue, Durable Object, email and fetch spans with no code. Stored traces count toward Observability usage, so keep the sampling rate at 0.1 or lower (#917).
+  "observability": { "enabled": true, "traces": { "enabled": true, "head_sampling_rate": 0.1 } },
   // Cloudflare creates the DNS record and certificate for a custom domain; the zone must be on this account.
   "routes": [{ "pattern": "api.eliselab.com", "custom_domain": true }],
   "containers": [

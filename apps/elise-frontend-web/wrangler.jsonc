@@ -4,8 +4,10 @@
   "main": "@tanstack/react-start/server-entry",
   "compatibility_date": "2026-07-26",
   "compatibility_flags": ["nodejs_compat"],
+  // Traces (open beta) add outgoing fetch spans with no code. Stored traces count toward Observability usage, so keep the sampling rate at 0.1 or lower (#917).
   "observability": {
     "enabled": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 },
   },
   "routes": [{ "pattern": "app.eliselab.com", "custom_domain": true }],
   "vars": { "ELISE_ENGINE_URL": "https://api.eliselab.com" },
