@@ -218,6 +218,7 @@ fn check_every() -> Duration {
     POLL_EVERY
 }
 
+#[tracing::instrument(name = "engine_call", level = "debug", skip_all, fields(call = "job_state"))]
 async fn check_job(token: &str, scan_id: &str) -> Option<Unwanted> {
     #[derive(Deserialize)]
     struct JobState {
@@ -260,6 +261,7 @@ pub async fn run_job(
     trace::scope(sink, live::scope(live, run_traced_job(token, job, tools, settings, on_event, stop))).await
 }
 
+#[tracing::instrument(name = "scan", skip_all, fields(scan_id = %job.scan_id, state = tracing::field::Empty))]
 async fn run_traced_job(
     token: &str,
     mut job: Job,
@@ -308,6 +310,7 @@ async fn run_traced_job(
             send_spent(token, &job.scan_id, &work).await;
         }
         let kept = work.is_dir().then(|| work.clone());
+        tracing::Span::current().record("state", if matches!(why, Unwanted::Cancelled) { "cancelled" } else { "removed" });
         on_event(Event::StoppedFromElise { repo: label, kept });
         return match why {
             Unwanted::Cancelled => JobEnd::StoppedFromElise,
@@ -317,6 +320,7 @@ async fn run_traced_job(
     let ended = ended.map_err(|error| blame_the_stop_for_any_failure_after_it(stop, error));
     let report = ended.unwrap_or_else(|error| failed_report(&work, error));
     let ok = report.state == "succeeded";
+    tracing::Span::current().record("state", report.state);
     let message = report.error.clone().unwrap_or_default();
     let sent = send_report(token, &job.scan_id, &report).await;
     on_event(Event::ResultSent { sent: sent != Sent::No });
@@ -389,8 +393,10 @@ struct Reported {
     spend_only: bool,
 }
 
+#[tracing::instrument(name = "engine_call", skip_all, fields(call = "report", state = report.state, attempts = tracing::field::Empty))]
 async fn send_report(token: &str, scan_id: &str, report: &Report) -> Sent {
     for attempt in 1..=REPORT_TRIES {
+        tracing::Span::current().record("attempts", attempt);
         let answer =
             client().post(format!("{}/runners/jobs/{}/result", engine_url(), scan_id)).bearer_auth(token).json(report).send().await;
         if let Ok(response) = answer {

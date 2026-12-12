@@ -308,7 +308,7 @@ pub const COMMANDS: &[Spec] = &[
         name: "run",
         group: "Run Scans",
         summary: "Claim and run Scans until stopped.",
-        usage: "elise run [--once] [--parallel N] [--json]",
+        usage: "elise run [--once] [--parallel N] [--verbose] [--json]",
         about: "Runs each Scan on this computer with your own Claude. Ctrl-C stops every running Scan and sends its report first.",
         flags: &[
             Flag {
@@ -326,6 +326,14 @@ pub const COMMANDS: &[Spec] = &[
                 default: "1",
                 cost: "N Scans at once use N times the CPU, memory and Claude usage.",
                 about: "Run up to N Scans at once, from 1 to 3.",
+            },
+            Flag {
+                name: "--verbose",
+                short: None,
+                value: None,
+                default: "off",
+                cost: "A larger log file per Scan.",
+                about: "Record more detail in the Scan's local log file (also each request to Elise). Every Scan writes one under the `logs` folder of Elise's data folder; the last 10 are kept. Nothing is sent over the network.",
             },
             Flag {
                 name: "--json",

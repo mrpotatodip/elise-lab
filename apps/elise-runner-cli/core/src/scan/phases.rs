@@ -20,6 +20,7 @@ use crate::routes::write_route_list;
 use crate::trace;
 use std::path::Path;
 use std::time::Duration;
+use tracing::Instrument;
 
 // The four Phases in order, each with the time slot the cloud gives it, in minutes: 90 in all. The
 // clone, the validators and the repair run are outside these 90 minutes.
@@ -199,12 +200,23 @@ async fn run_each_phase(
                 restore_checkpoint(work)?;
             }
             let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event };
-            match phase {
-                "recon" => recon_phase(step, spent).await?,
-                "hunt" => hunt_phase(step, spent).await?,
-                VALIDATED_AFTER => check_phase(step, spent).await?,
-                _ => report_in_code(job, work, phase, money(cap - spent.used()), on_event).await?,
+            let before = spent.used();
+            let span = tracing::info_span!("phase", phase, cost_usd = tracing::field::Empty, ok = tracing::field::Empty);
+            let ran = async {
+                let ran = match phase {
+                    "recon" => recon_phase(step, spent).await,
+                    "hunt" => hunt_phase(step, spent).await,
+                    VALIDATED_AFTER => check_phase(step, spent).await,
+                    _ => report_in_code(job, work, phase, money(cap - spent.used()), on_event).await.map_err(Halt::from),
+                };
+                let span = tracing::Span::current();
+                span.record("cost_usd", money(spent.used() - before));
+                span.record("ok", ran.is_ok());
+                ran
             }
+            .instrument(span)
+            .await;
+            ran?;
             done.push(phase.to_string());
             write_checkpoint(work, job, &done, spent.used());
             continue;

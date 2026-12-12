@@ -219,9 +219,11 @@ impl<'a> EngineClient<'a> {
         self.finish(request, self.opened_for).await
     }
 
+    #[tracing::instrument(name = "engine_call", level = "debug", skip_all, fields(call = "cli", status = tracing::field::Empty))]
     async fn finish(&self, request: reqwest::RequestBuilder, needed: Scope) -> Result<reqwest::Response, Denied> {
         let response = request.send().await.map_err(|_| Denied::Offline)?;
         let status = response.status();
+        tracing::Span::current().record("status", status.as_u16());
         if status.is_success() {
             return Ok(response);
         }

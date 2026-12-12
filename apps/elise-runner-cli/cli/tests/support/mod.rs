@@ -1550,7 +1550,11 @@ impl Runner {
     }
 
     pub fn home_files(&self) -> Vec<PathBuf> {
-        std::fs::read_dir(&self.home).unwrap().map(|entry| entry.unwrap().path()).filter(|path| *path != self.work_root()).collect()
+        std::fs::read_dir(&self.home)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| *path != self.work_root() && *path != self.home.join("logs"))
+            .collect()
     }
 
     pub fn work_root(&self) -> PathBuf {

@@ -130,7 +130,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Status { json } => commands::status(&store, json).await,
             Command::Doctor { hosts, json } => commands::doctor(&store, &hosts, json).await,
             Command::Unpair { json } => commands::unpair(&store, json).await,
-            Command::Run { once, parallel, json } => commands::run(&store, once, parallel, json).await,
+            Command::Run { once, parallel, json, verbose } => commands::run(&store, once, parallel, json, verbose).await,
             Command::Resume { scan_id, json } => scans::resume(&store, &scan_id, json).await,
             Command::Scans { repo, json } => scans::scans(&store, repo.as_deref(), json).await,
             Command::ScanShow { scan_id, json } => scans::show(&store, &scan_id, json).await,

@@ -690,7 +690,8 @@ pub(crate) async fn run_scan(store: &Store, scan_id: &str, json: bool) -> Option
     }
 }
 
-pub async fn run(store: &Store, once: bool, parallel: usize, json: bool) -> Exit {
+pub async fn run(store: &Store, once: bool, parallel: usize, json: bool, verbose: bool) -> Exit {
+    elise_runner_core::telemetry::init(verbose);
     work(store, once, parallel, json, None).await
 }
 

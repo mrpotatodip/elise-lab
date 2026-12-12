@@ -66,7 +66,7 @@ fn every_command_parses_its_plain_form() {
         (vec!["status"], Command::Status { json: false }),
         (vec!["doctor"], Command::Doctor { hosts: vec![], json: false }),
         (vec!["unpair"], Command::Unpair { json: false }),
-        (vec!["run"], Command::Run { once: false, parallel: 1, json: false }),
+        (vec!["run"], Command::Run { once: false, parallel: 1, json: false, verbose: false }),
         (vec!["resume", "latest"], Command::Resume { scan_id: word("latest"), json: false }),
         (vec!["repos"], Command::Repos { json: false }),
         (vec!["runners"], Command::Runners { json: false }),
@@ -194,7 +194,7 @@ fn every_value_flag_takes_both_forms_and_names_what_it_takes_when_missing() {
         (vec!["scan"], "--model", "m", scan(ScanArgs { model: text("m"), ..ScanArgs::default() })),
         (vec!["scan"], "--effort", "high", scan(ScanArgs { effort: text("high"), ..ScanArgs::default() })),
         (vec!["scan"], "--folder", "src", scan(ScanArgs { folders: vec![word("src")], ..ScanArgs::default() })),
-        (vec!["run"], "--parallel", "2", Command::Run { once: false, parallel: 2, json: false }),
+        (vec!["run"], "--parallel", "2", Command::Run { once: false, parallel: 2, json: false, verbose: false }),
         (vec!["scans"], "--repo", "o/n", Command::Scans { repo: text("o/n"), json: false }),
         (vec!["skill", "install"], "--dir", "/tmp/x", Command::SkillInstall { dir: text("/tmp/x"), json: false }),
         (vec!["findings"], "--scan", "abc", findings(None, None, Some("abc"), None)),
@@ -366,7 +366,7 @@ fn parallel_takes_only_one_to_three() {
         assert_eq!(usage(&["run", &format!("--parallel={bad}")]), expected, "--parallel={bad}");
     }
     for good in [1usize, 2, 3] {
-        let expected = Command::Run { once: false, parallel: good, json: false };
+        let expected = Command::Run { once: false, parallel: good, json: false, verbose: false };
         assert_eq!(command(&["run", "--parallel", &good.to_string()]), expected);
         assert_eq!(command(&["run", &format!("--parallel={good}")]), expected);
     }
@@ -386,7 +386,8 @@ fn switches_and_the_short_yes() {
         (vec!["pair", "C", "--print-token", "--json"], Command::Pair { code: word("C"), yes: false, print_token: true, json: true }),
         (vec!["status", "--json"], Command::Status { json: true }),
         (vec!["login", "--no-browser"], Command::Login { no_browser: true, json: false }),
-        (vec!["run", "--once", "--json"], Command::Run { once: true, parallel: 1, json: true }),
+        (vec!["run", "--once", "--json"], Command::Run { once: true, parallel: 1, json: true, verbose: false }),
+        (vec!["run", "--verbose"], Command::Run { once: false, parallel: 1, json: false, verbose: true }),
         (vec!["trace", "latest", "--summary"], Command::Trace { scan_id: word("latest"), summary: true, json: false }),
         (vec!["scan", "-y"], scan(ScanArgs { yes: true, ..ScanArgs::default() })),
         (
@@ -789,7 +790,10 @@ fn scan_flags_and_repo_can_come_in_any_order() {
 fn the_same_flag_given_twice_is_won_by_the_last_in_every_command() {
     assert_eq!(command(&["scan", "--branch", "a", "--branch", "b"]), scan(ScanArgs { branch: text("b"), ..ScanArgs::default() }));
     assert_eq!(command(&["scans", "--repo", "a", "--repo", "b"]), Command::Scans { repo: text("b"), json: false });
-    assert_eq!(command(&["run", "--parallel", "1", "--parallel", "2"]), Command::Run { once: false, parallel: 2, json: false });
+    assert_eq!(
+        command(&["run", "--parallel", "1", "--parallel", "2"]),
+        Command::Run { once: false, parallel: 2, json: false, verbose: false }
+    );
     assert_eq!(
         command(&["findings", "--severity", "low", "--severity", "high"]),
         Command::Results(Results::Findings { scan: None, repo: None, severity: text("high"), status: None, open: false, json: false }),

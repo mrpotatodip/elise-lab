@@ -143,7 +143,7 @@ Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, runners (
 Claim and run Scans until stopped.
 
 ```
-elise run [--once] [--parallel N] [--json]
+elise run [--once] [--parallel N] [--verbose] [--json]
 ```
 
 Runs each Scan on this computer with your own Claude. Ctrl-C stops every running Scan and sends its report first.
@@ -154,6 +154,7 @@ Needs: A paired Runner, git, and `claude` signed in.
 | --- | --- | --- | --- |
 | `--once` | off | A Scan that is queued runs and uses your Claude plan. | Claim the Scans that are queued, run them and exit. |
 | `--parallel` `<N>` | 1 | N Scans at once use N times the CPU, memory and Claude usage. | Run up to N Scans at once, from 1 to 3. |
+| `--verbose` | off | A larger log file per Scan. | Record more detail in the Scan's local log file (also each request to Elise). Every Scan writes one under the `logs` folder of Elise's data folder; the last 10 are kept. Nothing is sent over the network. |
 | `--json` | off | none | Print one JSON event per line on standard output while Scans run. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
