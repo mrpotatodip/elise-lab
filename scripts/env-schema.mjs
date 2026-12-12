@@ -67,14 +67,60 @@ export const checkValues = (projectDir, values) => {
   }
 };
 
+const valuesWithOverrides = (projectDir) => {
+  const values = localValues(projectDir);
+  for (const { key } of schemaItems(projectDir)) if (key in process.env) values[key] = process.env[key];
+  return values;
+};
+
+const scanStaged = (projectDir, values) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "env-scan-"));
+  try {
+    fs.copyFileSync(path.join(projectDir, ".env.schema"), path.join(tmp, ".env.schema"));
+    const result = spawnSync(
+      path.join(repoRoot, "node_modules/.bin/varlock"),
+      ["scan", "--staged", "--path", `${tmp}/`],
+      { cwd: repoRoot, encoding: "utf8", env: { PATH: process.env.PATH, ...values } },
+    );
+    return { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+};
+
+const scanAll = () => {
+  let failed = false;
+  for (const parent of ["apps", "packages"]) {
+    const parentDir = path.join(repoRoot, parent);
+    if (!fs.existsSync(parentDir)) continue;
+    for (const name of fs.readdirSync(parentDir).toSorted()) {
+      const dir = path.join(parentDir, name);
+      if (!fs.existsSync(path.join(dir, ".env.schema"))) continue;
+      const values = valuesWithOverrides(dir);
+      const hasSecret = schemaItems(dir).some(({ key, sensitive }) => sensitive && values[key]);
+      if (!hasSecret) continue;
+      const result = scanStaged(dir, values);
+      if (!result.ok) {
+        failed = true;
+        console.error(`env-schema: staged files leak a value of ${parent}/${name}`);
+        console.error(result.output);
+      }
+    }
+  }
+  if (failed) process.exit(1);
+};
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, dir] = process.argv.slice(2);
+  if (command === "scan" && !dir) {
+    scanAll();
+    process.exit(0);
+  }
   if (command !== "check" || !dir) {
-    console.error("usage: node scripts/env-schema.mjs check <projectDir>");
+    console.error("usage: node scripts/env-schema.mjs check <projectDir> | scan");
     process.exit(2);
   }
-  const values = localValues(dir);
-  for (const { key } of schemaItems(dir)) if (key in process.env) values[key] = process.env[key];
+  const values = valuesWithOverrides(dir);
   const result = checkValues(dir, values);
   if (!result.ok) {
     console.error(`env-schema: ${dir} (ENVIRONMENT=${values.ENVIRONMENT ?? "unset"}) is invalid`);
