@@ -20,9 +20,16 @@ type CallOptions = {
   deps?: Partial<AppDeps>;
   headers?: Record<string, string>;
   withoutExecutionContext?: boolean;
+  path?: string;
 };
 
-const callWith = async ({ telemetry = {}, deps = {}, headers = {}, withoutExecutionContext }: CallOptions = {}) => {
+const callWith = async ({
+  telemetry = {},
+  deps = {},
+  headers = {},
+  withoutExecutionContext,
+  path = TRACE_PATH,
+}: CallOptions = {}) => {
   const recording = recordingTracer();
   const pending: Promise<unknown>[] = [];
   const context: ExecutionContext = {
@@ -34,12 +41,11 @@ const callWith = async ({ telemetry = {}, deps = {}, headers = {}, withoutExecut
     tracer: recording.tracer,
     sampleRate: 1,
     exportSpans: async () => undefined,
-    accountIdOnSpans: false,
     ...telemetry,
   };
   const { app } = buildApp(testDeps({ telemetry: enabled, ...deps }));
   const res = await app.fetch(
-    new Request(`http://localhost${TRACE_PATH}`, { headers }),
+    new Request(`http://localhost${path}`, { headers }),
     fakeBindings().env,
     withoutExecutionContext ? undefined : context,
   );
@@ -56,9 +62,8 @@ describe("request tracing", () => {
     expect(spans.map((span) => span.name)).toEqual(["GET /scans/:scanId/trace"]);
   });
 
-  it("puts the Account id on the root span once the access check passes, when the switch is on", async () => {
+  it("puts the Account id on the root span once the access check passes, by default", async () => {
     const { spans } = await callWith({
-      telemetry: { accountIdOnSpans: true },
       deps: { sessionUserId: async () => "user-1", userHasAccount: async () => true },
       headers: { "x-account-id": ACCOUNT },
     });
@@ -66,9 +71,8 @@ describe("request tracing", () => {
     expect(spans[0]?.attributes.get(ACCOUNT_KEY)).toBe(ACCOUNT);
   });
 
-  it("leaves the Account id off the span on a 403, switch on", async () => {
+  it("leaves the Account id off the span on a 403", async () => {
     const { res, spans } = await callWith({
-      telemetry: { accountIdOnSpans: true },
       deps: { sessionUserId: async () => "user-1", userHasAccount: async () => false },
       headers: { "x-account-id": ACCOUNT },
     });
@@ -78,11 +82,29 @@ describe("request tracing", () => {
 
   it("leaves the Account id off the span when the switch is off", async () => {
     const { spans } = await callWith({
+      telemetry: { accountIdOnSpans: false },
       deps: { sessionUserId: async () => "user-1", userHasAccount: async () => true },
       headers: { "x-account-id": ACCOUNT },
     });
 
     expect(spans[0]?.attributes.has(ACCOUNT_KEY)).toBe(false);
+  });
+
+  it("puts the Account id on the span once requirePower passes, and not on a 403", async () => {
+    const power = (allowed: boolean) =>
+      callWith({
+        path: "/usage/credit/entries",
+        deps: { sessionUserId: async () => "user-1", userHasPower: async () => allowed },
+        headers: { "x-account-id": ACCOUNT },
+      });
+    const granted = await power(true);
+    const refused = await power(false);
+
+    expect([
+      granted.spans[0]?.attributes.get(ACCOUNT_KEY),
+      refused.res.status,
+      refused.spans[0]?.attributes.has(ACCOUNT_KEY),
+    ]).toEqual([ACCOUNT, 403, false]);
   });
 
   it("records nothing for an unsampled request", async () => {

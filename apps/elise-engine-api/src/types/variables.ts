@@ -73,7 +73,7 @@ export type Telemetry =
       tracer: Tracer.Tracer;
       sampleRate: number;
       exportSpans: (spans: ReadonlyArray<Tracer.Span>) => Promise<void>;
-      accountIdOnSpans: boolean;
+      accountIdOnSpans?: boolean;
     };
 
 // -----

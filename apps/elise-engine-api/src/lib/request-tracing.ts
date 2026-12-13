@@ -88,7 +88,7 @@ export const requestTracing = (deps: AppDeps) =>
 
     try {
       await requestContext.run(
-        { tracer: root.tracer, rootSpan: root.rootSpan, accountIdOnSpans: telemetry.accountIdOnSpans },
+        { tracer: root.tracer, rootSpan: root.rootSpan, accountIdOnSpans: telemetry.accountIdOnSpans ?? true },
         next,
       );
     } finally {
