@@ -104,7 +104,7 @@ beforeAll(async () => {
     .values({ id: USER, name: "Admin", email: "admin@example.com", emailVerified: true, partyId: acme.partyId });
   await test.raw
     .update(platformMasterPlans)
-    .set({ stripePriceId: MONTHLY, stripeLifetimePriceId: LIFETIME })
+    .set({ stripePriceId: MONTHLY, lifetimePriceUsd: "699.00", stripeLifetimePriceId: LIFETIME })
     .where(eq(platformMasterPlans.key, "runner"));
   await test.raw
     .update(platformMasterPlans)
@@ -127,7 +127,7 @@ beforeEach(async () => {
 });
 
 describe("Lifetime on offer", () => {
-  it("lists a one-time price for Business and none for Starter", async () => {
+  it("lists a one-time price only for a Plan whose row has one", async () => {
     const response = await callAs(app, accountId, "/usage/plan/offers");
     const body = z.object({ data: PlanOffersSchema }).parse(await response.json());
     expect(body.data.map((offer) => [offer.key, offer.lifetimePriceUsd])).toEqual([

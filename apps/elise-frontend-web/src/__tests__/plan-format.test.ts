@@ -22,10 +22,10 @@ import {
   planUpgradeOffer,
 } from "#/modules/plan/utils/plan-format";
 
-const free = (scansLeft: number) => ({ scanLimit: 3, scansLeft, resetsAt: "2027-01-01T00:00:00.000Z" });
+const free = (scansLeft: number) => ({ scanLimit: 5, scansLeft, resetsAt: "2027-01-01T00:00:00.000Z" });
 
 const OFFERS = [
-  { key: "runner", label: "Business", monthlyPriceUsd: 35, includedCreditUsd: 0, maxMembers: 20 },
+  { key: "runner", label: "Team", monthlyPriceUsd: 12, includedCreditUsd: 0, maxMembers: 20 },
   { key: "solo", label: "Starter", monthlyPriceUsd: 6, includedCreditUsd: 0, maxMembers: 3 },
 ];
 
@@ -33,8 +33,8 @@ describe("planUpgradeOffer", () => {
   it.each([
     { members: 1, pendingInvites: 0, label: "Upgrade to Starter, $6 a month" },
     { members: 2, pendingInvites: 1, label: "Upgrade to Starter, $6 a month" },
-    { members: 3, pendingInvites: 1, label: "Upgrade to Business, $35 a month" },
-  ])("offers a plan that holds $members people and $pendingInvites invites", ({ label, ...seats }) => {
+    { members: 3, pendingInvites: 1, label: "Upgrade to Team, $12 a month" },
+  ])("offers the cheapest plan that holds $members people and $pendingInvites invites", ({ label, ...seats }) => {
     const found = planUpgradeOffer(OFFERS, seats);
 
     expect(found && planUpgradeLabel(found)).toBe(label);
@@ -47,7 +47,7 @@ describe("planUpgradeOffer", () => {
 
 describe("planFreeView", () => {
   it.each([
-    ["Scans left, to anyone", 2, false, "none", "2 of 3 Free Scans left"],
+    ["Scans left, to anyone", 2, false, "none", "2 of 5 Free Scans left"],
     ["the limit, to an admin", 0, true, "upgrade", "No Free Scans left"],
     ["the limit, to a member", 0, false, "askAdmin", "No Free Scans left"],
   ] as const)("reads %s", (_name, scansLeft, canManage, next, words) => {
