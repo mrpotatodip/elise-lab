@@ -5,8 +5,8 @@
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "wrangler dev",
-    "dev:log": "wrangler dev > .dev.log 2>&1",
+    "dev": "node ../../scripts/env-schema.mjs check . && wrangler dev",
+    "dev:log": "node ../../scripts/env-schema.mjs check . && wrangler dev > .dev.log 2>&1",
     "deploy": "node ../../scripts/deploy-app.mjs apps/elise-engine-api",
     "build": "tsc --noEmit",
     "lint": "oxlint src",
@@ -17,7 +17,8 @@
     "check": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit && oxlint src && vitest run"
   },
   "externalReads": [
-    "apps/elise-runner-cli/core/src/scan/checks.rs"
+    "apps/elise-runner-cli/core/src/scan/checks.rs",
+    "scripts/env-schema.mjs"
   ],
   "dependencies": {
     "@cloudflare/sandbox": "^1.0.3",

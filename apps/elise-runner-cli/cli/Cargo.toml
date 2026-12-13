@@ -26,4 +26,6 @@ tokio = { version = "1.54.1", features = ["rt", "time", "signal", "macros"] }
 workspace = true
 
 [dev-dependencies]
+# The fake Chef server in tests/chef.rs.
+tungstenite = "0.30"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

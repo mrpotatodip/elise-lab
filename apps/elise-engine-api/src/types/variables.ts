@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { Effect } from "effect";
+import type { Effect, Tracer } from "effect";
 import type { AccessPower, CliAccessScope, RunnerIdentity, ScanUsage } from "@repo/contracts/elise";
 import type { DbConnectType, PoolDbType, TenantDbType } from "#/lib/db-connection";
 import type { StripeGateway } from "#/modules/stripe/types";
@@ -66,12 +66,23 @@ export type Bindings = {
   RUNNER_MAILBOX: DurableObjectNamespace<RunnerMailboxObject>;
 };
 
+export type Telemetry =
+  | { enabled: false }
+  | {
+      enabled: true;
+      tracer: Tracer.Tracer;
+      sampleRate: number;
+      exportSpans: (spans: ReadonlyArray<Tracer.Span>) => Promise<void>;
+      accountIdOnSpans?: boolean;
+    };
+
 // -----
 // The two questions the access checks ask, so a
 // test can answer them without a database.
 // -----
 export type AppDeps = {
   cloudScansOffered: boolean;
+  telemetry: Telemetry;
   scanRepo: (env: Bindings, db: TenantDbType) => ScanRepo;
   monthSpend: (db: TenantDbType, accountId: string) => Effect.Effect<MonthSpend, DbError>;
   startTrial: (db: TenantDbType, accountId: string) => Effect.Effect<PlanState | null, DbError>;

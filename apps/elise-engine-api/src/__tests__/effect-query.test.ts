@@ -1,6 +1,9 @@
-import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { Context, Effect, Option } from "effect";
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { AppError } from "#/lib/errors";
+import { requestContext } from "#/lib/request-context";
+import { recordingTracer } from "./recording-tracer";
 import {
   Conflict,
   ExternalError,
@@ -59,5 +62,34 @@ describe("runEffect", () => {
 
     expect(error.statusCode).toBe(500);
     expect(error.message).toBe("Unexpected failure");
+  });
+
+  it("runs with the request's tracer, under its root span", async () => {
+    const recording = recordingTracer();
+    const rootSpan = recording.tracer.span("GET /x", Option.none(), Context.empty(), [], 0n, "server");
+
+    await requestContext.run({ tracer: recording.tracer, rootSpan, accountIdOnSpans: false }, () =>
+      runEffect(Effect.void.pipe(Effect.withSpan("child"))),
+    );
+
+    expect(
+      recording.spans.map((span) => [span.name, Option.isSome(span.parent) ? span.parent.value.spanId : null]),
+    ).toEqual([
+      ["GET /x", null],
+      ["child", rootSpan.spanId],
+    ]);
+  });
+
+  it("logs a defect with its whole stack, redacted, instead of cutting it at 500 characters", async () => {
+    const out = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await runEffect(Effect.die(new Error(`${"word ".repeat(300)}for ana@example.com`))).catch(() => undefined);
+    const [[line]] = out.mock.calls;
+    const { cause } = z.object({ cause: z.string() }).parse(JSON.parse(String(line)));
+    out.mockRestore();
+    expect([cause.length > 1500, cause.includes("ana@example.com"), cause.endsWith("...")]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 });

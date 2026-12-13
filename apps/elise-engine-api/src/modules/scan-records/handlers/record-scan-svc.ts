@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import { poolConnect, type AppTxDbType } from "#/lib/db-connection";
 import type { DbError, ExternalError, ParseError } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import type { ScanParams, ScanState } from "#/schemas";
 import { scanWritesAllowedOf } from "#/modules/scan-lifecycle";
 import { writeScanRecordEffect } from "#/modules/scan-records/queries";
@@ -18,15 +19,17 @@ export const recordScanSvc = (
 ): Effect.Effect<void, DbError | ExternalError | ParseError> =>
   Effect.gen(function* () {
     if (!env.DATABASE_URL) {
-      yield* Effect.sync(() => console.warn("scan records: DATABASE_URL is not set, so the scan is not recorded"));
+      yield* Effect.sync(() => log.warn("scan records: DATABASE_URL is not set, so the scan is not recorded"));
       return;
     }
     const { db, close } = poolConnect(env.DATABASE_URL);
     yield* recordScanTxSvc(db, env, params, status, error, usage).pipe(Effect.ensuring(Effect.promise(close)));
   });
 
-const warnDropped = (scanId: string, state: ScanState) =>
-  Effect.sync(() => console.warn(`scan records: ${scanId} has ended as ${state}, so its results are dropped`));
+const warnDropped = ({ scanId, accountId }: ScanParams, state: ScanState) =>
+  Effect.sync(() =>
+    log.warn("scan records: the scan has ended, so its results are dropped", { scanId, accountId, state }),
+  );
 
 const mayWriteResults = (state: ScanState) => scanWritesAllowedOf(state) === "all";
 
@@ -37,9 +40,9 @@ export const recordScanResultsSvc = (
 ): Effect.Effect<void, DbError | ExternalError | ParseError> =>
   Effect.gen(function* () {
     const target = yield* port.scanOf(params);
-    if (!mayWriteResults(target.status)) return yield* warnDropped(params.scanId, target.status);
+    if (!mayWriteResults(target.status)) return yield* warnDropped(params, target.status);
     const write = yield* port.write(params, target, results, mayWriteResults);
-    if (!write.written) yield* warnDropped(params.scanId, write.status);
+    if (!write.written) yield* warnDropped(params, write.status);
   });
 
 export const recordScanTxSvc = (

@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { runEffect } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import type { QueuedEmail } from "#/modules/email/types";
 
 export const enqueueEmailsQuietly = (
@@ -13,7 +14,7 @@ export const enqueueEmailsQuietly = (
         Effect.tryPromise({ try: () => enqueue(mail), catch: (cause) => cause }).pipe(
           Effect.match({
             onSuccess: () => undefined,
-            onFailure: () => console.error("Email not queued", { kind: mail.kind }),
+            onFailure: () => log.error("Email not queued", { kind: mail.kind }),
           }),
         ),
       { discard: true },

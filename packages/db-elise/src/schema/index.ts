@@ -7,6 +7,7 @@ export * from "./access-role-powers";
 export * from "./auth";
 export * from "./chat-bot";
 export * from "./chat-bot-durable-stream";
+export * from "./chef";
 export * from "./platform-invite-codes";
 export * from "./platform-master-plans";
 export * from "./platform-free-settings";

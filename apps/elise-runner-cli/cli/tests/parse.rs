@@ -25,6 +25,7 @@ fn describe(parsed: &Parsed) -> String {
         Parsed::Completions(shell) => format!("completions {shell}"),
         Parsed::Version => "version".to_string(),
         Parsed::Usage(message) => format!("usage: {message}"),
+        Parsed::Chef(_) => "chef".to_string(),
     }
 }
 

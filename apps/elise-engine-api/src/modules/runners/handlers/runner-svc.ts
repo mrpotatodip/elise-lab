@@ -11,7 +11,7 @@ import {
 import type { AppDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, Forbidden, NotFound, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import type { FreeSwitch } from "#/modules/billing";
-import { errorChainForLog } from "#/lib/redact-log";
+import { log } from "#/lib/log";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import {
   RUNNER_NOT_FOUND,
@@ -74,7 +74,7 @@ const reopenMailbox = (mailbox: RunnerMailbox) =>
   Effect.tryPromise({ try: () => mailbox.reopen(), catch: toExternalError }).pipe(
     Effect.retry({ times: RUNNER_NOTE_TRIES - 1 }),
     Effect.catchTag("ExternalError", (error) =>
-      Effect.sync(() => console.error("Runner mailbox not reopened", errorChainForLog(error))).pipe(
+      Effect.sync(() => log.error("Runner mailbox not reopened", { error })).pipe(
         Effect.andThen(new Conflict({ message: RUNNER_REMOVE_HALF_DONE })),
       ),
     ),
@@ -84,15 +84,13 @@ const closeLateMailbox = (mailbox: RunnerMailbox) =>
   closeMailbox(mailbox).pipe(
     Effect.retry({ times: RUNNER_NOTE_TRIES - 1 }),
     Effect.catchTag("ExternalError", (error) =>
-      Effect.sync(() => console.error("Mailbox of a removed Runner not closed", errorChainForLog(error))),
+      Effect.sync(() => log.error("Mailbox of a removed Runner not closed", { error })),
     ),
   );
 
 export const markRunnerSeenSvc = (mailbox: RunnerMailbox, nowMs: number): Effect.Effect<void> =>
   Effect.tryPromise({ try: () => mailbox.seen(nowMs), catch: toExternalError }).pipe(
-    Effect.catchTag("ExternalError", (error) =>
-      Effect.sync(() => console.error("Runner last seen not saved", errorChainForLog(error))),
-    ),
+    Effect.catchTag("ExternalError", (error) => Effect.sync(() => log.error("Runner last seen not saved", { error }))),
   );
 
 const withMailboxLastSeen = (mailboxOf: RunnerMailboxOf, { runner, tokenHash }: ListedRunner) => {

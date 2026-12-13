@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./response": "./src/response.ts",
     "./chat-bots": "./src/chat-bots/index.ts",
+    "./chef": "./src/chef/index.ts",
     "./elise": "./src/elise/index.ts"
   },
   "scripts": {
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "@repo/chat-bot-api": "workspace:*",
+    "effect": "^3.22.6",
     "zod": "^4.4.3"
   }
 }

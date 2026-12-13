@@ -7,17 +7,20 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3100 --strictPort",
+    "dev": "node ../../scripts/env-schema.mjs check . && vite dev --port 3100 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint src",
     "deploy": "node ../../scripts/deploy-app.mjs apps/elise-frontend-web",
     "cf-typegen": "wrangler types",
-    "dev:log": "vite dev --port 3100 --strictPort > .dev.log 2>&1",
+    "dev:log": "node ../../scripts/env-schema.mjs check . && vite dev --port 3100 --strictPort > .dev.log 2>&1",
     "check": "tsc --noEmit && oxlint src && vitest run",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
+  "externalReads": [
+    "scripts/env-schema.mjs"
+  ],
   "dependencies": {
     "@base-ui/react": "^1.5.0",
     "@repo/contracts": "workspace:*",

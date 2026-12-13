@@ -7,7 +7,8 @@ import { realAppDeps } from "#/lib/app-deps";
 import { AppError, TooManyRequestsError } from "#/lib/errors";
 import { rateLimitByIp } from "#/lib/rate-limit";
 import { openApiDocument, requireOpenApiEnabled, validationErrorResponse } from "#/lib/openapi-document";
-import { errorChainForLog } from "#/lib/redact-log";
+import { log } from "#/lib/log";
+import { requestTracing } from "#/lib/request-tracing";
 import { requireScanAccess } from "#/lib/require-scan-access";
 import { requireTwoFactor } from "#/lib/require-two-factor";
 import archivesRoutes, { runUploadRetention } from "#/modules/archives";
@@ -42,6 +43,8 @@ export { RunnerMailboxObject } from "#/modules/runners/lib";
 
 export const buildApp = (deps: AppDeps = realAppDeps) => {
   const app = new Hono<AppEnv>();
+
+  app.use("*", requestTracing(deps));
 
   app.use("*", async (c, next) => {
     c.set("deps", deps);
@@ -94,7 +97,7 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
 
     if (err instanceof AppError) {
       const internal = err.statusCode >= 500;
-      if (internal) console.error("AppError reached app.onError", errorChainForLog(err));
+      if (internal) log.error("AppError reached app.onError", { error: err });
       // SAFETY: AppError subclasses only use 4xx and 5xx codes, never a no-content status.
       return c.json(
         { data: null, error: { code: err.code, message: internal ? "Internal server error" : err.message } },
@@ -102,7 +105,7 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
       );
     }
 
-    console.error("Unclassified error reached app.onError", errorChainForLog(err));
+    log.error("Unclassified error reached app.onError", { error: err });
     return c.json({ data: null, error: { code: "INTERNAL_ERROR", message: "Internal server error" } }, 500);
   });
 

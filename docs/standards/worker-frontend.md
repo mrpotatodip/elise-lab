@@ -17,7 +17,7 @@
 
 **1.2 `[House]` The browser never calls a service that needs a secret.** A server function calls it, and the secret stays in the Worker. Put the call in `{module}/api/` and keep the helper that attaches the secret in a server-only file in the same folder.
 
-**1.3 `[House]` Declare every binding and secret in `wrangler.jsonc` and `.dev.vars.example`, then run `pnpm cf-typegen`.** The generated `worker-configuration.d.ts` is the only type source for `env`. Don't hand-write an `Env` type.
+**1.3 `[House]` Declare every binding and secret in `wrangler.jsonc` and the app's `.env.schema` (`docs/standards/env.md`), then run `pnpm cf-typegen`.** The generated `worker-configuration.d.ts` is the only type source for `env`. Don't hand-write an `Env` type.
 
 ---
 

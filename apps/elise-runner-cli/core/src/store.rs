@@ -8,6 +8,8 @@ pub const HEADLESS_KEYCHAIN_SERVICE: &str = "com.eliselab.runner.headless";
 
 pub const HEADLESS_CLI_ACCESS_KEYCHAIN_SERVICE: &str = "com.eliselab.runner.headless.cli-access";
 
+pub const CHEF_KEYCHAIN_SERVICE: &str = "com.eliselab.chef";
+
 pub const TOKEN_VARIABLE: &str = "ELISE_RUNNER_TOKEN";
 
 pub const CLI_ACCESS_VARIABLE: &str = "ELISE_TOKEN";

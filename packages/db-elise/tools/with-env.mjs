@@ -21,6 +21,13 @@ if (!env) {
 }
 
 const [script, ...args] = process.argv.slice(2);
+
+const schema = spawnSync("node", [path.join(here, "../../scripts/env-schema.mjs"), "check", "."], {
+  cwd: here,
+  stdio: "inherit",
+});
+if (schema.status !== 0) process.exit(1);
+
 const result = spawnSync("tsx", [`--env-file=${env}`, script, ...args], {
   cwd: here,
   stdio: "inherit",

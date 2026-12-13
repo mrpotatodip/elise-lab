@@ -18,7 +18,7 @@ import { dashboardLinkOf, enqueueEmailsQuietly, type QueuedEmail } from "#/modul
 import { listAdminEmailsEffect, noticeNamesEffect } from "#/modules/two-factor";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { ExternalError, type DbError, type Forbidden } from "#/lib/effect-query";
-import { errorChainForLog } from "#/lib/redact-log";
+import { log } from "#/lib/log";
 import type { FreeSwitch } from "#/modules/billing";
 import { generateInviteToken, hashInviteToken } from "#/modules/team/lib";
 import {
@@ -67,8 +67,8 @@ const queueInviteEmail = (
     });
   }).pipe(
     Effect.catchTags({
-      DbError: (error) => Effect.sync(() => console.error("Invite email not queued", errorChainForLog(error))),
-      ExternalError: (error) => Effect.sync(() => console.error("Invite email not queued", errorChainForLog(error))),
+      DbError: (error) => Effect.sync(() => log.error("Invite email not queued", { error })),
+      ExternalError: (error) => Effect.sync(() => log.error("Invite email not queued", { error })),
     }),
   );
 
@@ -115,7 +115,7 @@ const noticeContext = (db: AppDbType, accountId: string, actorUserId: string) =>
   noticeNamesEffect(db, accountId, actorUserId).pipe(
     Effect.catchTag("DbError", (error) =>
       Effect.sync(() => {
-        console.error("Two-factor notice names not read", errorChainForLog(error));
+        log.error("Two-factor notice names not read", { accountId, error });
         return { accountName: "your account", actorName: "An admin" };
       }),
     ),
@@ -162,7 +162,7 @@ export const setTwoFactorRequirementSvc = (
     const admins = yield* listAdminEmailsEffect(db, accountId).pipe(
       Effect.catchTag("DbError", (error) =>
         Effect.sync(() => {
-          console.error("Two-factor notice recipients not read", errorChainForLog(error));
+          log.error("Two-factor notice recipients not read", { accountId, error });
           return [];
         }),
       ),

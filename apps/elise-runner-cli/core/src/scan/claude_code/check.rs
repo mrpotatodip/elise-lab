@@ -38,13 +38,24 @@ async fn usable(tools: &Tools, new_flow: bool, stop: &Stop) -> Result<(), String
         return Err(too_old(&format!("it is version \"{found}\" and this Runner needs {oldest} or newer")));
     }
     let help = ask(tools, "--help", stop).await?;
-    let listed = defined_options(&help);
     let more: &[&str] = if new_flow { &NEW_FLOW_OPTIONS } else { &[] };
-    let lacking: Vec<&str> = NEEDED_OPTIONS.iter().chain(more).copied().filter(|option| !listed.contains(option)).collect();
+    let lacking = lacking_from(&help, more);
     if lacking.is_empty() {
         Ok(())
     } else {
         Err(too_old(&format!("it has no {} option", lacking.join(", "))))
+    }
+}
+
+fn lacking_from(help: &str, more: &[&str]) -> Vec<String> {
+    let listed = defined_options(help);
+    NEEDED_OPTIONS.iter().chain(more).filter(|option| !listed.contains(option)).map(|option| option.to_string()).collect()
+}
+
+pub(crate) async fn lacking_options(tools: &Tools, more: &[&str], stop: &Stop) -> Option<Vec<String>> {
+    match answer(tools, &["--help"], stop).await {
+        Ok(Answer::Said(help)) => Some(lacking_from(&help, more)),
+        _ => None,
     }
 }
 

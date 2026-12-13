@@ -188,19 +188,60 @@ fn ask_helper(helper: &str, host: &str) -> String {
     String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).into_owned()
 }
 
-const HELP_OPTIONS: [&str; 9] = [
+const HELP_OPTIONS: [&str; 15] = [
     "--allowedTools, --allowed-tools",
+    "--disable-slash-commands",
     "--json-schema",
     "--max-budget-usd",
+    "--mcp-config",
     "--no-chrome",
     "--permission-mode",
     "--print",
+    "--restricted",
+    "--resume",
+    "--session-id",
     "--setting-sources",
+    "--settings",
     "--strict-mcp-config",
     "--tools",
 ];
 
+fn chef_claude(record: &Path, args: &[String]) {
+    append(&record.join("chef-pids.txt"), &std::process::id().to_string());
+    if record.join("chef-noread").exists() {
+        std::thread::sleep(std::time::Duration::from_secs(600));
+    }
+    if record.join("chef-quits").exists() {
+        eprintln!("the stub quit before it read the job");
+        std::process::exit(1);
+    }
+    let mut stdin = String::new();
+    std::io::stdin().read_to_string(&mut stdin).unwrap();
+    if record.join("chef-grandchild").exists() {
+        std::mem::forget(Command::new("sleep").arg("30").spawn().unwrap());
+    }
+    let run = serde_json::json!({
+        "cwd": std::env::current_dir().unwrap(),
+        "args": args,
+        "stdin": stdin,
+        "token": std::env::var("ELISE_CHEF_TOKEN").ok(),
+    });
+    append(&record.join("chef-claude.jsonl"), &run.to_string());
+    if let Some(millis) = stdin.rsplit_once("SLEEP:").and_then(|(_, rest)| rest.trim().parse::<u64>().ok()) {
+        append(&record.join("chef-live.log"), "+");
+        std::thread::sleep(std::time::Duration::from_millis(millis));
+        append(&record.join("chef-live.log"), "-");
+    }
+    if stdin.ends_with("FAIL") {
+        eprintln!("the stub was told to fail");
+        std::process::exit(1);
+    }
+}
+
 fn claude(record: &Path, args: &[String]) {
+    if args.iter().any(|arg| arg == "mcp__chef") {
+        return chef_claude(record, args);
+    }
     if args.len() >= 2 && args[0] == "auth" && args[1] == "status" {
         if record.join("claude-signed-out").exists() {
             eprintln!("Not logged in");
