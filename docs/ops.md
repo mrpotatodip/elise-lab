@@ -29,7 +29,7 @@ A migration that changes a key or adds a NOT NULL column that the new code write
 Another admin does a 2FA reset from the Team list: ask for that first. Only when the Account has no other admin who can reset the Login, the operator does the same by hand, after confirming by another channel that the person asking is the owner.
 
 1. Find the Login: `pnpm -s --filter @repo/db-elise db:query "select id, email, two_factor_enabled from auth_user where email = '<email>'" --table`.
-2. Clear it in one transaction (live database: ask first; try `--dry` before): `pnpm --filter @repo/db-elise db:exec "delete from auth_two_factor where user_id = '<id>'; update auth_user set two_factor_enabled = false where id = '<id>'; delete from auth_session where user_id = '<id>'"`.
+2. Clear it (live database: ask first; try `--dry` before, which should print `1 row(s)`). `db:exec` takes one statement, so the two deletes ride along with the update: `pnpm --filter @repo/db-elise db:exec "with factor as (delete from auth_two_factor where user_id = '<id>'), sessions as (delete from auth_session where user_id = '<id>') update auth_user set two_factor_enabled = false where id = '<id>'"`.
 3. Tell the person to sign in with the password: the dashboard sends them straight to setup, with no skip. A lock after wrong codes needs no step of its own, as the `auth_two_factor` row holding it is gone.
 4. Note it in the Audit trail by hand if the Account needs it; the manual route writes no entry and sends no Security notice.
 
