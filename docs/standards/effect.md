@@ -162,7 +162,7 @@ export async function runEffect<A>(effect: Effect.Effect<A, AppFailure>): Promis
   const failure = Cause.failureOption(exit.cause);
   if (Option.isSome(failure)) throw toAppError(failure.value);
 
-  console.error(Cause.pretty(exit.cause));
+  log.error("Unexpected failure in an effect", { cause: Cause.pretty(exit.cause) });
   throw new InternalError("Unexpected failure", { cause: Cause.squash(exit.cause) });
 }
 ```

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CREDIT_LIFETIME_PLACES } from "@repo/contracts/elise";
 import type { AppTxDbType } from "#/lib/db-connection";
 import { ExternalError, toExternalError, type DbError } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { STRIPE_BLOCKING_DISPUTE_STATUSES } from "#/modules/stripe/constants";
 import {
   lifetimePlacesTakenEffect,
@@ -64,7 +65,7 @@ export const syncLifetimePaymentSvc = (
       (yield* tenantExistsEffect(db, accountId)) &&
       (yield* planExistsEffect(db, lifetimePlanId));
     if (!known || !customerId) {
-      console.warn("Stripe lifetime payment ignored: no Account, Plan or customer for it", { paymentIntentId });
+      log.warn("Stripe lifetime payment ignored: no Account, Plan or customer for it", { paymentIntentId });
       return { handled: false };
     }
 
@@ -77,11 +78,11 @@ export const syncLifetimePaymentSvc = (
     if (firstRecord) {
       const places = 1 + (yield* lifetimePlacesTakenEffect(db, accountId));
       if (places > CREDIT_LIFETIME_PLACES) {
-        console.warn("Stripe lifetime purchases are over the limit", { places, accountId, paymentIntentId });
+        log.warn("Stripe lifetime purchases are over the limit", { places, accountId, paymentIntentId });
       }
     }
     if (payments > 1) {
-      console.warn("Stripe lifetime paid more than once by one Account: refund the extra payment", {
+      log.warn("Stripe lifetime paid more than once by one Account: refund the extra payment", {
         accountId,
         paymentIntentId,
       });

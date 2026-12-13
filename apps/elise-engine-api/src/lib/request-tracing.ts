@@ -1,6 +1,7 @@
 import { Context, Exit, Option, Tracer } from "effect";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
+import { log } from "#/lib/log";
 import { requestContext } from "#/lib/request-context";
 import type { Context as HonoContext } from "hono";
 import type { AppDeps, AppEnv, Telemetry } from "#/types/variables";
@@ -38,7 +39,7 @@ const flushSpans = async (
   try {
     await exportSpans(buffer);
   } catch (cause) {
-    console.error(`telemetry export failed: ${cause instanceof Error ? cause.name : "unknown"}`);
+    log.error("telemetry export failed", { cause });
   }
 };
 
@@ -60,7 +61,7 @@ const openRootSpan = (c: HonoContext<AppEnv>, telemetry: EnabledTelemetry) => {
     rootSpan.attribute("http.request.method", c.req.method);
     return { tracer, rootSpan, buffer };
   } catch (cause) {
-    console.error(`telemetry span failed: ${cause instanceof Error ? cause.name : "unknown"}`);
+    log.error("telemetry span failed", { cause });
     return null;
   }
 };
@@ -75,7 +76,7 @@ const closeRootSpan = (
     root.rootSpan.end(nowNanos(), Exit.void);
     c.executionCtx.waitUntil(flushSpans(telemetry.exportSpans, root.buffer));
   } catch (cause) {
-    console.error(`telemetry flush failed: ${cause instanceof Error ? cause.name : "unknown"}`);
+    log.error("telemetry flush failed", { cause });
   }
 };
 

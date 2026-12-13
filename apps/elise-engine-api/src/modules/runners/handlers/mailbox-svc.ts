@@ -1,13 +1,12 @@
 import { Effect } from "effect";
 import type { DbConnectType } from "#/lib/db-connection";
 import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
-import { errorChainForLog } from "#/lib/redact-log";
+import { log } from "#/lib/log";
 import { RUNNER_NOTE_TRIES, RUNNER_NOTE_UNKNOWN } from "#/modules/runners/constants";
 import { failQueuedRunnerJobEffect, findRunnerTokenHashEffect } from "#/modules/runners/queries";
 import type { RunnerJobNote, RunnerMailbox, RunnerMailboxOf } from "#/modules/runners/types";
 
-const logged = (message: string) => (error: ExternalError) =>
-  Effect.sync(() => console.error(message, errorChainForLog(error)));
+const logged = (message: string) => (error: ExternalError) => Effect.sync(() => log.error(message, { error }));
 
 export const waitingNoteSvc = (mailbox: RunnerMailbox, sources: readonly string[]): Effect.Effect<number | null> =>
   Effect.tryPromise({ try: () => mailbox.waitingNote(sources), catch: toExternalError }).pipe(

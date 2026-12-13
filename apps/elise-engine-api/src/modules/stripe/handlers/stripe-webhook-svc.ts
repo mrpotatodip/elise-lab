@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AppTxDbType } from "#/lib/db-connection";
+import { log } from "#/lib/log";
 import {
   Invalid,
   toExternalError,
@@ -61,7 +62,7 @@ export const handleStripeEventSvc = (
     if (!subscription.priceId) return { handled: false };
     const plan = yield* planOfPriceEffect(db, subscription.priceId);
     if (!plan) {
-      console.warn("Stripe event ignored: no plan has this stripe_price_id", {
+      log.warn("Stripe event ignored: no plan has this stripe_price_id", {
         eventType: event.type,
         subscriptionId: subscription.id,
         priceId: subscription.priceId,
@@ -73,7 +74,7 @@ export const handleStripeEventSvc = (
     const hintedExists = hinted ? yield* tenantExistsEffect(db, hinted) : false;
     const tenantId = hinted && hintedExists ? hinted : yield* tenantOfStripeCustomerEffect(db, subscription.customerId);
     if (!tenantId) {
-      console.warn("Stripe event ignored: no Account found for the subscription", {
+      log.warn("Stripe event ignored: no Account found for the subscription", {
         eventType: event.type,
         subscriptionId: subscription.id,
         customerId: subscription.customerId,
@@ -82,7 +83,7 @@ export const handleStripeEventSvc = (
     }
     if (yield* holdsLifetimeEffect(db, tenantId)) {
       if (STRIPE_WEBHOOK_PAID_CHECKOUT_EVENTS.includes(event.type)) {
-        console.warn("Stripe subscription paid after a lifetime purchase: refund it by hand", {
+        log.warn("Stripe subscription paid after a lifetime purchase: refund it by hand", {
           accountId: tenantId,
           subscriptionId: subscription.id,
         });

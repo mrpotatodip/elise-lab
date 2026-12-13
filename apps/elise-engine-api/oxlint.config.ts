@@ -150,6 +150,32 @@ export default defineConfig({
     },
     {
       // -----
+      // Every console call in src goes through `src/lib/log.ts`
+      // (Hono JS 5.6).
+      // -----
+      files: ["src/**"],
+      rules: {
+        "no-console": "error",
+      },
+    },
+    {
+      // -----
+      // The logging boundary: it takes any value a caller logs and
+      // returns a redacted one, so it reads `unknown` on purpose, and
+      // it is the one file that writes to the console (Hono JS 5.6).
+      // -----
+      files: ["src/lib/log.ts"],
+      rules: {
+        "no-console": "off",
+        "anti-slop/no-unknown-parameters": "off",
+        "anti-slop/no-unknown-returns": "off",
+        "anti-slop/no-runtime-typeof": "off",
+        "anti-slop/no-known-value-widening": "off",
+        "anti-slop/no-unsafe-dictionary-type": "off",
+      },
+    },
+    {
+      // -----
       // Reads `.shape`, which is Zod's own name for a schema's fields.
       // -----
       files: ["src/lib/document-fields.ts"],

@@ -2,6 +2,7 @@ import { Files } from "@cloudflare/sandbox";
 import { DurableObject } from "cloudflare:workers";
 import type { HandoverFile, ScanUsage, TraceEntry } from "@repo/contracts/elise";
 import { SCAN_KEPT_FILES } from "#/constants";
+import { log } from "#/lib/log";
 import type { ScanFiles } from "#/lib/scan-file-types";
 import type { ScanOptions } from "#/schemas";
 import type { Bindings } from "#/types/variables";
@@ -62,7 +63,7 @@ import {
   type PhaseStart,
 } from "#/modules/scan-sandbox/utils";
 
-const parseLog = (log: string | null | undefined) => (log == null ? null : parseAgentUsage(log));
+const parseLog = (agentLog: string | null | undefined) => (agentLog == null ? null : parseAgentUsage(agentLog));
 
 type SandboxContext = DurableObjectState & { exports: { Outbound: OutboundExport } };
 
@@ -106,10 +107,10 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   }
 
   async prepare(repoUrl: string, ref?: string, anthropicKey?: OutboundAnthropicKey): Promise<ScanCheckout> {
-    console.log("scan: starting container");
+    log.info("scan: starting container", this.#logIds());
     await this.#start(canonicalRepo(repoUrl), anthropicKey);
     if ((await this.#readText(SCAN_SANDBOX_CLONED_MARKER)) === null) {
-      console.log("scan: cloning", repoUrl, ref ?? "");
+      log.info("scan: cloning", { ...this.#logIds(), hasRef: ref !== undefined });
       await this.#sh(buildCloneScript(), ref ? [repoUrl, ref] : [repoUrl], SCAN_SANDBOX_CLONE_GUARD_MS);
       await this.#files.writeFile(SCAN_SANDBOX_CLONED_MARKER, "ok");
     }
@@ -129,7 +130,13 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   }
 
   async launchAgent(options: ScanOptions): Promise<void> {
-    console.log("scan: running agent", options);
+    log.info("scan: running agent", {
+      ...this.#logIds(),
+      model: options.model,
+      effort: options.effort,
+      profile: options.profile,
+      maxBudgetUsd: options.maxBudgetUsd,
+    });
     await this.#openMeter(options.maxBudgetUsd);
     await this.#files.writeFile(SCAN_PHASES_PROMPT_PATH, buildAgentPrompt(options));
     await this.#container.exec(["/bin/sh", "-c", buildAgentScript(options)], {
@@ -158,7 +165,12 @@ export class FullScanSandbox extends DurableObject<Bindings> {
       });
     }
     const remaining = remainingUsd(meter);
-    console.log(`scan: phase ${phase} starts, $${remaining.toFixed(4)} of the $${options.maxBudgetUsd} cap left`);
+    log.info("scan: a phase starts", {
+      ...this.#logIds(),
+      phase,
+      remainingUsd: Number(remaining.toFixed(4)),
+      capUsd: options.maxBudgetUsd,
+    });
     if (Number(remaining.toFixed(6)) <= 0) {
       throw new Error(`the budget cap of $${options.maxBudgetUsd} was reached before the ${phase} phase could start`);
     }
@@ -204,9 +216,9 @@ export class FullScanSandbox extends DurableObject<Bindings> {
 
   async agentLogTail(): Promise<string> {
     const files = await this.#currentFiles();
-    const log = (await this.#logEnd(files.log)) ?? "";
+    const agentLog = (await this.#logEnd(files.log)) ?? "";
     const err = (await this.#readText(files.err))?.trim();
-    const text = agentErrorText(log, SCAN_SANDBOX_LOG_TAIL_CHARS) || "(no agent log)";
+    const text = agentErrorText(agentLog, SCAN_SANDBOX_LOG_TAIL_CHARS) || "(no agent log)";
     return `${err ? `${err.slice(-SCAN_SANDBOX_LOG_TAIL_CHARS)} ` : ""}${text}`;
   }
 
@@ -250,7 +262,7 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   }
 
   async readFiles(): Promise<ScanFiles> {
-    console.log("scan: reading deliverables");
+    log.info("scan: reading deliverables", this.#logIds());
     const files: ScanFiles = {};
     for (const name of SCAN_KEPT_FILES) {
       const text = await this.#readText(`${SCAN_PHASES_OUT_DIR}/${name}`);
@@ -263,9 +275,13 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   }
 
   async destroy(): Promise<void> {
-    console.log("scan: destroying container");
+    log.info("scan: destroying container", this.#logIds());
     if (this.#container.running) await this.#container.destroy();
     await this.ctx.storage.deleteAll();
+  }
+
+  #logIds() {
+    return { scanId: this.ctx.id.name };
   }
 
   async #startedPhases(): Promise<FullPhase[]> {

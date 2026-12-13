@@ -387,7 +387,8 @@ describe("a Lifetime over a Subscription", () => {
     await completed("pi_1");
     subscription("sub_late", "active");
     await deliver("checkout.session.completed", { id: "cs_2", mode: "subscription", subscription: "sub_late" });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("refund it by hand"), {
+    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({
+      message: expect.stringContaining("refund it by hand"),
       accountId,
       subscriptionId: "sub_late",
     });

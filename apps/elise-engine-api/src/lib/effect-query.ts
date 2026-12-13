@@ -10,8 +10,8 @@ import {
   UnreadableError,
   ValidationError,
 } from "#/lib/errors";
+import { log } from "#/lib/log";
 import { requestContext } from "#/lib/request-context";
-import { redactForLog } from "#/lib/redact-log";
 
 export class DbError extends Data.TaggedError("DbError")<{
   cause: unknown;
@@ -87,7 +87,7 @@ export async function runEffect<A>(effect: Effect.Effect<A, AppFailure>): Promis
   if (Exit.isSuccess(exit)) return exit.value;
   const failure = Cause.failureOption(exit.cause);
   if (Option.isSome(failure)) throw toAppError(failure.value);
-  console.error(redactForLog(Cause.pretty(exit.cause)));
+  log.error("Unexpected failure in an effect", { cause: Cause.pretty(exit.cause) });
   throw new InternalServiceError("Unexpected failure", { cause: Cause.squash(exit.cause) });
 }
 

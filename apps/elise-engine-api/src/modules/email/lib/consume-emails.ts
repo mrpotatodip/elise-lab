@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { ExternalError, runEffect } from "#/lib/effect-query";
-import { errorChainForLog } from "#/lib/redact-log";
+import { log } from "#/lib/log";
 import {
   EMAIL_DEAD_LETTER_QUEUE,
   EMAIL_LONG_WAIT_SECONDS,
@@ -22,7 +22,7 @@ const recordStatus = (mail: QueuedEmail, status: "sent" | "failed", record: Reco
     catch: (cause) => new ExternalError({ cause }),
   }).pipe(
     Effect.catchTag("ExternalError", (error) =>
-      Effect.sync(() => console.error("Invite email status not recorded", { status, error: errorChainForLog(error) })),
+      Effect.sync(() => log.error("Invite email status not recorded", { status, error })),
     ),
   );
 };
@@ -57,7 +57,7 @@ export const consumeEmails = (
           Effect.matchEffect({
             onSuccess: (sent) =>
               Effect.suspend(() => {
-                console.log("Email sent", { kind: mail.kind, messageId: sent.messageId });
+                log.info("Email sent", { kind: mail.kind, messageId: sent.messageId });
                 message.ack();
                 return recordStatus(mail, "sent", record);
               }),
@@ -65,7 +65,7 @@ export const consumeEmails = (
               Effect.suspend(() => {
                 const code = sendErrorCode(error);
                 const rule = retryRuleOf(code);
-                console.error("Email not sent", { kind: mail.kind, code, rule, attempt: message.attempts });
+                log.error("Email not sent", { kind: mail.kind, code, rule, attempt: message.attempts });
                 if (rule !== "drop") {
                   message.retry({
                     delaySeconds:
@@ -92,7 +92,7 @@ export const consumeDeadLetters = (batch: MessageBatch<QueueBody>, record: Recor
       (message) =>
         Effect.suspend(() => {
           const mail = withKind(message.body);
-          console.error("Email dead-lettered", { kind: mail.kind });
+          log.error("Email dead-lettered", { kind: mail.kind });
           message.ack();
           return recordStatus(mail, "failed", record);
         }),

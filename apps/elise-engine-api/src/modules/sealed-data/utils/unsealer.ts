@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { log } from "#/lib/log";
 import { AttackPathJsonSchema, PlainJsonSchema } from "#/modules/sealed-data/schemas";
 import {
   isSealed,
@@ -30,13 +31,13 @@ export const makeUnsealer = (key: DataKey | null, accountId: string): Unsealer =
     if (!isSealed(value)) return value;
     const opened = key === null ? null : await openText(key, accountId, value);
     if (opened !== null) return opened;
-    console.error("Sealed text cannot be read", { accountId });
+    log.error("Sealed text cannot be read", { accountId });
     return CANNOT_READ;
   };
   const object = async (stored: StoredObject): Promise<ReadableStream | ArrayBuffer | null> => {
     if (stored.customMetadata?.[SEALED_OBJECT_KEY] !== SEALED_OBJECT_VERSION) return stored.body;
     const opened = key === null ? null : await openBytes(key, accountId, await stored.arrayBuffer());
-    if (opened === null) console.error("Sealed file cannot be read", { accountId });
+    if (opened === null) log.error("Sealed file cannot be read", { accountId });
     return opened;
   };
   return { text, textOrNull: async (value) => (value === null ? null : text(value)), object };
