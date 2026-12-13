@@ -67,7 +67,40 @@ pub(super) enum Waited {
 // `agent.log`, the Scan's log, which the engine reads the cost from; the single run writes `agent.log`
 // itself. `Err` here is a run that did not start; one that outran its limit or failed is `Ok`, so its
 // spend counts.
+#[tracing::instrument(
+    name = "agent_run",
+    skip_all,
+    fields(run = run.name, budget_usd = run.budget_usd, limit_secs = run.limit.as_secs(), cost_usd = tracing::field::Empty, end = tracing::field::Empty)
+)]
 pub(super) async fn run(claude: &ClaudeCode, run: AgentRun<'_>) -> Result<AgentOutcome, String> {
+    let ran = run_claude(claude, run).await;
+    let span = tracing::Span::current();
+    match &ran {
+        Ok(outcome) => {
+            span.record("end", end_code(&outcome.end));
+            if let Some(cost) = outcome.usage.as_ref().and_then(|usage| usage.cost_usd) {
+                span.record("cost_usd", cost);
+            }
+        }
+        Err(_) => {
+            span.record("end", "not_started");
+        }
+    }
+    ran
+}
+
+fn end_code(end: &End) -> &'static str {
+    match end {
+        End::Done => "done",
+        End::NoAnswer => "no_answer",
+        End::Failed { .. } => "failed",
+        End::BudgetSpent => "budget_spent",
+        End::TimedOut { .. } => "timed_out",
+        End::Stopped => "stopped",
+    }
+}
+
+async fn run_claude(claude: &ClaudeCode, run: AgentRun<'_>) -> Result<AgentOutcome, String> {
     if run.stop.is_stopped() {
         return Err(STOPPED.to_string());
     }

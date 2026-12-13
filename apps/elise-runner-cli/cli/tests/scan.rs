@@ -360,6 +360,22 @@ fn wait_that_times_out_exits_8_and_leaves_the_scan_running() {
 }
 
 #[test]
+fn run_writes_the_same_local_span_file_as_elise_run() {
+    let (engine, mut runner) = seeded();
+    paired(&engine, &runner);
+    runner.stub_tools(&["claude", "node"]);
+    engine.queue_job(job(WAITING_SCAN, PLAIN));
+    engine.queue_job(job(NEW_SCAN_ID, PLAIN));
+
+    let output = runner.run(&["scan", "acme/widgets", "--run", "--yes"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let file = runner.home.join("logs").join(format!("scan-{NEW_SCAN_ID}.jsonl"));
+    let log = std::fs::read_to_string(&file).unwrap_or_else(|why| panic!("no span file {}: {why}", file.display()));
+    assert!(log.lines().any(|line| line.contains("\"name\":\"scan\"") && line.contains("\"state\":\"succeeded\"")), "{log}");
+}
+
+#[test]
 fn run_claims_the_scan_on_this_computer_and_exits_with_its_result() {
     let (engine, mut runner) = seeded();
     paired(&engine, &runner);
