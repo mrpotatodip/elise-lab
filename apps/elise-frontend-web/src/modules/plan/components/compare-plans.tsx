@@ -174,9 +174,9 @@ export function ComparePlans({ data, offers, from, canManage, switching, onSwitc
   const firstSubscribable = views.find((view) => view.action === "subscribe" && view.blocked === null)?.offer.key;
 
   return (
-    <section aria-label="Compare plans" className="grid gap-4">
+    <section aria-label="Paid plans" className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold tracking-tight">Compare plans</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{offers.length === 1 ? "Paid plan" : "Paid plans"}</h2>
         {planYearlyOffered(offers) && !yearlyLocked && (
           <div className="flex items-center gap-3">
             {chosen === "year" && <Badge variant="success">2 months free</Badge>}

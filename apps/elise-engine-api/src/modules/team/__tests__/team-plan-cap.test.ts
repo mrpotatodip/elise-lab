@@ -96,7 +96,7 @@ describe("createInviteEffect and the plan's member cap", () => {
 
     expect([await attempt(starter, "one@example.com"), await attempt(starter, "two@example.com")]).toEqual([
       "invited",
-      expect.stringContaining("Business holds up to 20 people."),
+      expect.stringContaining("Team holds up to 20 people."),
     ]);
   });
 

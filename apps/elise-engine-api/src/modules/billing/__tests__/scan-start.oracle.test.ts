@@ -35,7 +35,7 @@ type History = {
 
 const DAY = 24 * 60 * 60 * 1000;
 const GRACE = 7 * DAY;
-const MONTH_SCANS = 3;
+const MONTH_SCANS = 5;
 const DAY_STARTS = 10;
 const PLACES = 1;
 
@@ -74,7 +74,7 @@ const arbitrary: fc.Arbitrary<History> = fc.record({
   pastDueFor: fc.oneof(fc.integer({ min: 0, max: 2 * GRACE }), fc.constantFrom(GRACE - 1, GRACE, GRACE + 1)),
   enforced: fc.boolean(),
   freeSwitch: fc.boolean(),
-  monthScans: fc.nat({ max: 5 }),
+  monthScans: fc.nat({ max: 7 }),
   startsToday: fc.nat({ max: 12 }),
   paused: fc.boolean(),
   held: fc.record({
@@ -194,7 +194,7 @@ oracleProperty<History, Answer>({
   id: "scan-start-plan",
   law: {
     statement:
-      "With the Free switch on, an Account with no Subscription, a Trial, or a canceled or incomplete Subscription is on Free; past due and unpaid never are. On Free: a pause, 3 Scans used in the UTC month, or 10 starts used in the UTC day refuse the start, and an Account holding more than 1 Repo (or Runner) starts only on the picked one, with FREE_PICK_NEEDED when no held one is picked and FREE_NOT_PICKED for another. Off Free: no Plan, or a canceled or incomplete Subscription, is refused with NO_ACTIVE_PLAN when billing is enforced and allowed when it is not, a Trial that has ended (the exact instant of its end date counts as ended) with NO_ACTIVE_PLAN, an unpaid Plan with PAYMENT_FAILED, a past-due Plan with PAYMENT_FAILED once 7 days have passed since it went past due. Each refusal carries the code of a rule that applies.",
+      "With the Free switch on, an Account with no Subscription, a Trial, or a canceled or incomplete Subscription is on Free; past due and unpaid never are. On Free: a pause, 5 Scans used in the UTC month, or 10 starts used in the UTC day refuse the start, and an Account holding more than 1 Repo (or Runner) starts only on the picked one, with FREE_PICK_NEEDED when no held one is picked and FREE_NOT_PICKED for another. Off Free: no Plan, or a canceled or incomplete Subscription, is refused with NO_ACTIVE_PLAN when billing is enforced and allowed when it is not, a Trial that has ended (the exact instant of its end date counts as ended) with NO_ACTIVE_PLAN, an unpaid Plan with PAYMENT_FAILED, a past-due Plan with PAYMENT_FAILED once 7 days have passed since it went past due. Each refusal carries the code of a rule that applies.",
     authority:
       "docs/adr/0030-free-plan-replaces-the-trial.md; docs/adr/0025-plans-credit-holds-and-budgets.md: Who may start a Scan, The Trial; apps/elise-engine-api/GLOSSARY.md: Free, Trial, Plan",
     limits:
@@ -241,8 +241,8 @@ oracleProperty<History, Answer>({
       { name: "past due is not free", history: { ...base, kind: "past_due", freeSwitch: true, monthScans: 5 } },
       { name: "unpaid is not free", history: { ...base, kind: "unpaid", freeSwitch: true, monthScans: 5 } },
       { name: "active is not free", history: { ...base, freeSwitch: true, monthScans: 5, startsToday: 12 } },
-      { name: "two scans used", history: { ...base, kind: "none", freeSwitch: true, monthScans: 2 } },
-      { name: "three scans used", history: { ...base, kind: "none", freeSwitch: true, monthScans: 3 } },
+      { name: "four scans used", history: { ...base, kind: "none", freeSwitch: true, monthScans: 4 } },
+      { name: "five scans used", history: { ...base, kind: "none", freeSwitch: true, monthScans: 5 } },
       { name: "nine starts today", history: { ...base, kind: "none", freeSwitch: true, startsToday: 9 } },
       { name: "ten starts today", history: { ...base, kind: "none", freeSwitch: true, startsToday: 10 } },
       { name: "paused", history: { ...base, kind: "none", freeSwitch: true, paused: true } },
@@ -391,7 +391,7 @@ oracleProperty<History, Answer>({
       ) ??
       differs(
         "month",
-        "Free has 3 Scans a month",
+        "Free has 5 Scans a month",
         [month.scanLimit, month.scansLeft],
         [expected.scanLimit, expected.scansLeft],
       ) ??

@@ -17,7 +17,7 @@ export const createPlanCheckoutDoc = describeRoute({
   security: SERVICE_SECURITY,
   description: routeText({
     context:
-      'An admin subscribes the account to a plan: the JSON body `{ "planKey": "solo" }` names it, and a request with no body means `runner` (Business). The answer is the Stripe Checkout URL to send the browser to. Checkout changes nothing here: the Subscription is written only when Stripe\'s webhook arrives. `"interval": "lifetime"` opens one payment instead (ADR 0020), payable for an hour, and is allowed over a monthly or yearly Subscription.',
+      'An admin subscribes the account to a plan: the JSON body `{ "planKey": "runner" }` names it, and a request with no body means `runner` (Team). The answer is the Stripe Checkout URL to send the browser to. Checkout changes nothing here: the Subscription is written only when Stripe\'s webhook arrives. `"interval": "lifetime"` opens one payment instead (ADR 0020), payable for an hour, and is allowed over a monthly or yearly Subscription.',
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
       "The Worker answers 409 when the account holds a lifetime purchase, and, for a monthly or yearly checkout, while it has an active or past-due Stripe Subscription.",
@@ -48,7 +48,7 @@ export const changePlanDoc = describeRoute({
   security: SERVICE_SECURITY,
   description: routeText({
     context:
-      "An admin moves an account with an active Stripe Subscription to another plan, for example Starter to Business. The answer names the plan asked for. Only Stripe's webhook writes the Subscription, so the account moves to the new plan when the webhook arrives. Stripe prorates the difference on the next invoice.",
+      "An admin moves an account with an active Stripe Subscription to another plan, for example Starter to Team. The answer names the plan asked for. Only Stripe's webhook writes the Subscription, so the account moves to the new plan when the webhook arrives. Stripe prorates the difference on the next invoice.",
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
       "The Worker answers 409 unless the account has an active Stripe Subscription (an operator grant and a lifetime purchase are refused), and when the account is already on the plan.",
@@ -57,7 +57,7 @@ export const changePlanDoc = describeRoute({
       "The Worker swaps the subscription item's price in Stripe and returns the plan key.",
     ],
     example: [
-      "Move to Business:",
+      "Move to Team:",
       bash(
         `curl -X POST ${EXAMPLE_BASE_URL}/usage/plan/change \\`,
         '  -H "cookie: $SESSION_COOKIE" \\',

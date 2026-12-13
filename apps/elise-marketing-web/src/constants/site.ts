@@ -172,32 +172,26 @@ export const RUNNER = {
 // yearly price). The per-month figures and the "months free" badge are worked out from them.
 // -----
 const PLAN_USD = {
-  starter: { month: 6, year: 60 },
-  runner: { month: 35, year: 350 },
+  team: { month: 12, year: 120 },
 } as const;
 
 // -----
 // Lifetime (ADR 0020) is not on sale until a person finishes the checks
 // in #548 and the plan rows hold a Stripe lifetime price. All lifetime
 // copy on the pricing section, What to know and the terms sits behind
-// this, so the rest of the site can be deployed with it off.
+// this, so the rest of the site can be deployed with it off. The $699
+// was set against the old $35 plan: pick a new price before a sale.
 // -----
 export const LIFETIME_ON_SALE: boolean = false;
 
-export const LIFETIME_USD = { business: 699 } as const;
+export const LIFETIME_USD = { team: 699 } as const;
 
 const usd = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
 const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
-const PAID_PLAN_POINTS = (members: number) => [
-  "No monthly limit on scans",
-  "Up to 200 repositories",
-  `Up to ${members} members`,
-];
-
 export const PRICING = {
-  note: `Every plan shows every finding, fix and report. Scans run on your own Runner and AI subscription, which you pay for directly. We add no charge per scan. Starter and Business are billed monthly or yearly by card through Stripe.${LIFETIME_ON_SALE ? " You can also buy Business once, as lifetime." : ""}`,
+  note: `Every plan shows every finding, fix and report. Scans run on your own Runner and AI subscription, which you pay for directly. We add no charge per scan. Team is billed monthly or yearly by card through Stripe.${LIFETIME_ON_SALE ? " You can also buy Team once, as lifetime." : ""}`,
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
   action: "Create an account",
@@ -209,26 +203,18 @@ export const PRICING = {
       priceUnit: "no card needed",
       summary: "For one person.",
       points: [
-        "3 successful scans a month, at any coverage level",
+        "5 successful scans a month, at any coverage level",
         "1 repository, 1 Runner",
         "3 saved zip files, up to 50 MB each",
       ],
     },
     {
-      name: "Starter",
-      price: usd(PLAN_USD.starter.month),
-      yearlyPrice: usd(PLAN_USD.starter.year),
-      yearlyPerMonth: perMonth(PLAN_USD.starter.year),
-      summary: "For a team of up to 3.",
-      points: PAID_PLAN_POINTS(3),
-    },
-    {
-      name: "Business",
-      price: usd(PLAN_USD.runner.month),
-      yearlyPrice: usd(PLAN_USD.runner.year),
-      yearlyPerMonth: perMonth(PLAN_USD.runner.year),
-      summary: "For a team of up to 20.",
-      points: PAID_PLAN_POINTS(20),
+      name: "Team",
+      price: usd(PLAN_USD.team.month),
+      yearlyPrice: usd(PLAN_USD.team.year),
+      yearlyPerMonth: perMonth(PLAN_USD.team.year),
+      summary: "One price for 1 to 20 people.",
+      points: ["No monthly limit on scans", "Up to 200 repositories", "Up to 20 members"],
     },
   ],
 } as const;
@@ -239,10 +225,8 @@ export const PRICING = {
 // -----
 export const LIFETIME_OFFERS = LIFETIME_ON_SALE
   ? {
-      note: "Or pay once for Business. Lifetime never renews, lasts as long as the product does and is limited to 100 accounts. You get the plan's normal dashboard features. AI usage, hosted scans and future paid add-ons are not included. You have 14 days to ask for a full refund.",
-      offers: [
-        { name: "Business lifetime", price: usd(LIFETIME_USD.business), summary: "Up to 20 members per account." },
-      ],
+      note: "Or pay once for Team. Lifetime never renews, lasts as long as the product does and is limited to 100 accounts. You get the plan's normal dashboard features. AI usage, hosted scans and future paid add-ons are not included. You have 14 days to ask for a full refund.",
+      offers: [{ name: "Team lifetime", price: usd(LIFETIME_USD.team), summary: "Up to 20 members per account." }],
       link: "Read the lifetime terms.",
     }
   : null;

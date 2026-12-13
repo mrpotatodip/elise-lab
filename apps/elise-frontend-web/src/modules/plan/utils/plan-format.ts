@@ -1,6 +1,5 @@
 import type { CreditEntry, PlanDetails, PlanOffer } from "@repo/contracts/elise";
 import { usageUsd } from "#/modules/usage";
-import { PLAN_UPGRADE_KEY } from "../constants";
 
 type StatusView = { label: string; variant: "success" | "warning" | "destructive" | "neutral"; note: string | null };
 
@@ -216,10 +215,10 @@ export const planFreeStartView = (free: NonNullable<PlanDetails["free"]>, isAdmi
 
 export const planUpgradeOffer = (offers: PlanOffer[], seats: PlanDetails["seats"] | undefined) => {
   const used = seats === undefined ? 0 : seats.members + seats.pendingInvites;
-  const fits = offers
+  const [cheapest] = offers
     .filter((offer) => offer.maxMembers >= used)
     .toSorted((a, b) => a.monthlyPriceUsd - b.monthlyPriceUsd);
-  return fits.find((offer) => offer.key === PLAN_UPGRADE_KEY) ?? fits[0] ?? null;
+  return cheapest ?? null;
 };
 
 export const planUpgradeLabel = (offer: Pick<PlanOffer, "label" | "monthlyPriceUsd">) =>

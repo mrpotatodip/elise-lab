@@ -51,7 +51,8 @@ const subscribe = async (tenantId: string, status: "active" | "canceled" | "unpa
 };
 
 const succeeded: Seeded = { status: "succeeded" };
-const THREE_USED = [succeeded, succeeded, succeeded];
+const FOUR_USED = [succeeded, succeeded, succeeded, succeeded];
+const ALL_USED = [...FOUR_USED, succeeded];
 
 beforeAll(async () => {
   test = await openTestDb();
@@ -81,7 +82,7 @@ describe("who is on Free", () => {
   });
 
   it("takes in an Account whose Subscription has ended", async () => {
-    const tenantId = await accountWith("lapsed", THREE_USED);
+    const tenantId = await accountWith("lapsed", ALL_USED);
     await subscribe(tenantId, "canceled");
 
     expect((await start(tenantId)).error?.code).toBe("FREE_SCAN_LIMIT");
@@ -91,7 +92,7 @@ describe("who is on Free", () => {
     ["a paying Account", "active", 201, null],
     ["an unpaid Account whose Subscription has not ended", "unpaid", 429, "PAYMENT_FAILED"],
   ] as const)("leaves out %s", async (_name, status, answer, code) => {
-    const tenantId = await accountWith(`paid-${status}`, THREE_USED);
+    const tenantId = await accountWith(`paid-${status}`, ALL_USED);
     await subscribe(tenantId, status);
 
     const res = await start(tenantId);
@@ -100,7 +101,7 @@ describe("who is on Free", () => {
   });
 
   it("is nobody while the switch is off: the first Scan starts the Trial", async () => {
-    const tenantId = await accountWith("off", THREE_USED);
+    const tenantId = await accountWith("off", ALL_USED);
 
     expect((await start(tenantId, { FREE_PLAN: "false" })).status).toBe(201);
     const [account] = await test.raw.select().from(tenants).where(eq(tenants.id, tenantId));
@@ -108,27 +109,19 @@ describe("who is on Free", () => {
   });
 });
 
-describe("Free runs 3 succeeded Scans a month", () => {
+describe("Free runs 5 succeeded Scans a month", () => {
   it.each<[string, Seeded[], number]>([
-    ["2 succeeded", [succeeded, succeeded], 201],
-    ["3 succeeded", THREE_USED, 429],
-    ["a running Scan, which holds a place", [succeeded, succeeded, { status: "running" }], 429],
-    ["a queued Scan, which holds a place", [succeeded, succeeded, { status: "queued" }], 429],
-    [
-      "failed and stopped Scans, which use none",
-      [succeeded, succeeded, { status: "failed" }, { status: "stopped" }],
-      201,
-    ],
+    ["4 succeeded", FOUR_USED, 201],
+    ["5 succeeded", ALL_USED, 429],
+    ["a running Scan, which holds a place", [...FOUR_USED, { status: "running" }], 429],
+    ["a queued Scan, which holds a place", [...FOUR_USED, { status: "queued" }], 429],
+    ["failed and stopped Scans, which use none", [...FOUR_USED, { status: "failed" }, { status: "stopped" }], 201],
     [
       "a Scan and the Resumed Scan that succeeded, which count once",
-      [succeeded, { status: "failed" }, { ...succeeded, resumes: 1 }],
+      [succeeded, succeeded, succeeded, { status: "failed" }, { ...succeeded, resumes: 3 }],
       201,
     ],
-    [
-      "last month's Scans, which do not carry over",
-      [{ ...succeeded, createdAt: LAST_MONTH }, succeeded, succeeded],
-      201,
-    ],
+    ["last month's Scans, which do not carry over", [{ ...succeeded, createdAt: LAST_MONTH }, ...FOUR_USED], 201],
   ])("after %s", async (name, seeded, answer) => {
     const tenantId = await accountWith(name.replaceAll(/\W+/g, "-"), seeded);
 
@@ -138,7 +131,7 @@ describe("Free runs 3 succeeded Scans a month", () => {
   });
 
   it("lets only one of two starts at once take the last place", async () => {
-    const tenantId = await accountWith("race", [succeeded, succeeded]);
+    const tenantId = await accountWith("race", FOUR_USED);
 
     const answers = await Promise.all([start(tenantId), start(tenantId)]);
 
@@ -172,7 +165,7 @@ describe("Free shows the Scans left and the reset date", () => {
 
     const data = await read(tenantId, path, FREE_ON);
 
-    expect(data.free).toEqual({ scanLimit: 3, scansLeft: 2, resetsAt: NEXT_MONTH });
+    expect(data.free).toEqual({ scanLimit: 5, scansLeft: 4, resetsAt: NEXT_MONTH });
     expect(data.trial).toBeUndefined();
   });
 
