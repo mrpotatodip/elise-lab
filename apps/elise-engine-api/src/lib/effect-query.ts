@@ -10,6 +10,7 @@ import {
   UnreadableError,
   ValidationError,
 } from "#/lib/errors";
+import { requestContext } from "#/lib/request-context";
 import { redactForLog } from "#/lib/redact-log";
 
 export class DbError extends Data.TaggedError("DbError")<{
@@ -74,8 +75,15 @@ export function toAppError(failure: AppFailure): AppError {
   }
 }
 
+export const runEffectExit = <A, E>(effect: Effect.Effect<A, E>): Promise<Exit.Exit<A, E>> => {
+  const context = requestContext.getStore();
+  return Effect.runPromiseExit(
+    context ? effect.pipe(Effect.withTracer(context.tracer), Effect.withParentSpan(context.rootSpan)) : effect,
+  );
+};
+
 export async function runEffect<A>(effect: Effect.Effect<A, AppFailure>): Promise<A> {
-  const exit = await Effect.runPromiseExit(effect);
+  const exit = await runEffectExit(effect);
   if (Exit.isSuccess(exit)) return exit.value;
   const failure = Cause.failureOption(exit.cause);
   if (Option.isSome(failure)) throw toAppError(failure.value);

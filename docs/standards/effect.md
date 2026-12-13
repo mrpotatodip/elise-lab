@@ -230,4 +230,4 @@ The three layer rules (6.1, 6.2, 6.4) are on for `handlers/` and `queries/`, and
 
 **6.8 `[House]` Queues, workflow steps and the sandbox's public methods may also run effects.** They are entry points the platform calls, like a route. A workflow step runs one effect, once, and adds no `Effect.retry` of its own: Cloudflare already retries the step (2.8).
 
-**6.9 `[House]` The engine does not use `Layer` or `Context.Tag`.** Pass dependencies as arguments or through the app's dependency object (`AppDeps`), as 5.2 says.
+**6.9 `[House]` The engine does not use `Layer` or `Context.Tag`.** Pass dependencies as arguments or through the app's dependency object (`AppDeps`), as 5.2 says. The run point (`runEffect`) may provide the tracer once, from the request context; modules still declare no requirements.

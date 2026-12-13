@@ -70,6 +70,14 @@ _Avoid_: Activity (the dashboard uses that for the per-day Scan count), log, eve
 One line of a Trace: a label such as Reasoning, Reading files, Searching, Running a command or Writing, or the start or end of a Phase. Consecutive entries with the same label merge into one with a count and a time span. It holds no text, path, pattern, command or tool result from the agent. A Trace entry is never a Step, and a Phase is never a Trace entry.
 _Avoid_: Event, log line
 
+**Telemetry trace**:
+The timed record of one request through the engine, made of spans and sent to a tracing backend (spec #917). Each request gets one, with a root span named after its route pattern; a valid incoming `traceparent` continues the caller's trace. It holds names, timings and codes, never customer data. "Trace" and "Trace entry" keep their Scan meaning (ADR 0009): say "telemetry trace" for this one.
+_Avoid_: Trace (that is the Scan's list of Trace entries), log
+
+**Span**:
+One timed step inside a telemetry trace, such as a request, a database call or a Workflow step. It has a name, a start and end, a parent and a few attributes. It is never a Step, a Phase or a Trace entry.
+_Avoid_: Step, Trace entry
+
 **Phase**:
 One of the four runs of a full Scan, in order: `recon`, `hunt`, `check` and `report`. In the cloud each is a Detached run; on a Runner a Phase has any number of Agent runs that the app starts, and `report` has none (ADR 0028). A Runner Scan has Phases when its job carries Phase prompts (`phasePrompts`); from Runner 0.13.0 the app writes its own prompts and ignores their text. They share the one Pool, of which `hunt` leaves 30% for `check`. Each has its own time slot (10, 45, 25 and 10 minutes). Runner 0.12.1 and older run each Phase as one run on the engine's prompt, with one repair run, in a 5-minute slot of its own, when the validators fail after `check`. Only a full Scan has Phases; a lite Scan is one run, and so is a Runner Scan whose job carries no Phase prompts (an older engine). ADR 0006 holds the rules.
 _Avoid_: Step (that is cloning, auditing or saving), stage

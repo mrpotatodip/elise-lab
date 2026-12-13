@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { Effect } from "effect";
+import type { Effect, Tracer } from "effect";
 import type { AccessPower, CliAccessScope, RunnerIdentity, ScanUsage } from "@repo/contracts/elise";
 import type { DbConnectType, PoolDbType, TenantDbType } from "#/lib/db-connection";
 import type { StripeGateway } from "#/modules/stripe/types";
@@ -72,6 +72,10 @@ export type Bindings = {
 // -----
 export type AppDeps = {
   cloudScansOffered: boolean;
+  tracer: Tracer.Tracer;
+  traceSampleRate: number;
+  exportSpans: (spans: ReadonlyArray<Tracer.Span>) => Promise<void>;
+  accountIdOnSpans: boolean;
   scanRepo: (env: Bindings, db: TenantDbType) => ScanRepo;
   monthSpend: (db: TenantDbType, accountId: string) => Effect.Effect<MonthSpend, DbError>;
   startTrial: (db: TenantDbType, accountId: string) => Effect.Effect<PlanState | null, DbError>;

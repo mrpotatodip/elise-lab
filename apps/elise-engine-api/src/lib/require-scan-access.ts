@@ -2,6 +2,7 @@ import type { AccessPower } from "@repo/contracts/elise";
 import { createMiddleware } from "hono/factory";
 import { callerUserId } from "#/lib/caller";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "#/lib/errors";
+import { annotateAccount } from "#/lib/request-tracing";
 import { hasServiceToken } from "#/lib/require-service-token";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
@@ -14,7 +15,11 @@ const powerFor = (method: string, path: string): AccessPower =>
     : "company:dashboard:read";
 
 export const requireScanAccess = createMiddleware<AppEnv>(async (c, next) => {
-  if (await hasServiceToken(c)) return next();
+  if (await hasServiceToken(c)) {
+    const vouched = AccountHeaderSchema.safeParse({ "x-account-id": c.req.header("x-account-id") });
+    if (vouched.success) annotateAccount(vouched.data["x-account-id"]);
+    return next();
+  }
 
   const deps = c.get("deps");
   const userId = await callerUserId(c);
@@ -29,5 +34,6 @@ export const requireScanAccess = createMiddleware<AppEnv>(async (c, next) => {
     throw new ForbiddenError("Your role in this account cannot open this");
   }
   c.set("userId", userId);
+  annotateAccount(header.data["x-account-id"]);
   await next();
 });

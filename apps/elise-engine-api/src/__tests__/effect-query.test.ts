@@ -1,6 +1,8 @@
-import { Effect } from "effect";
+import { Context, Effect, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { AppError } from "#/lib/errors";
+import { requestContext } from "#/lib/request-context";
+import { recordingTracer } from "./recording-tracer";
 import {
   Conflict,
   ExternalError,
@@ -59,5 +61,21 @@ describe("runEffect", () => {
 
     expect(error.statusCode).toBe(500);
     expect(error.message).toBe("Unexpected failure");
+  });
+
+  it("runs with the request's tracer, under its root span", async () => {
+    const recording = recordingTracer();
+    const rootSpan = recording.tracer.span("GET /x", Option.none(), Context.empty(), [], 0n, "server");
+
+    await requestContext.run({ tracer: recording.tracer, rootSpan, accountIdOnSpans: false }, () =>
+      runEffect(Effect.void.pipe(Effect.withSpan("child"))),
+    );
+
+    expect(
+      recording.spans.map((span) => [span.name, Option.isSome(span.parent) ? span.parent.value.spanId : null]),
+    ).toEqual([
+      ["GET /x", null],
+      ["child", rootSpan.spanId],
+    ]);
   });
 });

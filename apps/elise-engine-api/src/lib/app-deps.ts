@@ -3,6 +3,7 @@ import { ScanUsageSchema } from "@repo/contracts/elise";
 import { createAuth, verifiedUserId } from "#/lib/auth";
 import { dbConnect, withPool, withTenant } from "#/lib/db-connection";
 import { runEffect } from "#/lib/effect-query";
+import { noopTracer } from "#/lib/request-tracing";
 import { linkScanArchiveEffect } from "#/modules/archives/queries";
 import { startTrialEffect } from "#/modules/billing";
 import { cliAccessIdentitySvc } from "#/modules/cli-access";
@@ -33,6 +34,10 @@ const sessionUserId = async (c: Context<AppEnv>): Promise<string | undefined> =>
 
 export const realAppDeps: AppDeps = {
   cloudScansOffered: false,
+  tracer: noopTracer,
+  traceSampleRate: 1,
+  exportSpans: async () => undefined,
+  accountIdOnSpans: false,
   scanRepo: (env, db) => tenantScanRepo(db, env.DATA_MASTER_KEY),
   monthSpend: (db, accountId) => monthSpendEffect(db, accountId, monthStartOf(new Date())),
   startTrial: (db, accountId) => startTrialEffect(db, accountId, new Date()),
