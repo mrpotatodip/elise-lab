@@ -77,6 +77,20 @@ describe("log keeps only the two allowed ids", () => {
   });
 });
 
+describe("log hides the values of a failed query", () => {
+  const failed = `Failed query: select 1 where token = $1\nparams: reset-password:${BEARER_SECRET},second`;
+
+  it.each([
+    { name: "an error and its cause", fields: { error: new Error(failed, { cause: new Error("connection lost") }) } },
+    { name: "a defect with its stack", fields: { cause: `Error: ${failed}\n    at run (worker.js:1:1)` } },
+  ])("in $name, and keeps what follows", ({ fields }) => {
+    const text = textOf("query failed", fields);
+    expect(text).not.toContain(BEARER_SECRET);
+    expect(text).toContain("params <redacted>");
+    expect(text).toMatch(/connection lost|at run/);
+  });
+});
+
 describe("log field names", () => {
   it.each([
     { name: "profile", value: "lite" },

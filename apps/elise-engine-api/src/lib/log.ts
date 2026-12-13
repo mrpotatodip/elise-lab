@@ -1,7 +1,11 @@
 const UUID_SOURCE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UUID = new RegExp(UUID_SOURCE, "gi");
 
+const QUERY_PARAMS = /\bparams:[\s\S]*?(?=\n\s+at |(?![\s\S]))/g;
+const HIDDEN_PARAMS = "params <redacted>";
+
 const TEXT_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [QUERY_PARAMS, HIDDEN_PARAMS],
   [/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)]+/gi, "<url>"],
   [/\bgithub\.com[/:][^\s"'<>)]+/gi, "<url>"],
   [/\bBearer\s+[^\s"']+/gi, "Bearer <token>"],
@@ -71,7 +75,7 @@ function errorChainForLog(error: Error): string {
   const lines: string[] = [];
   let current: Error | undefined = error;
   while (current && lines.length < MAX_CHAIN) {
-    lines.push(`${current.name}: ${current.message}`);
+    lines.push(`${current.name}: ${current.message}`.replace(QUERY_PARAMS, HIDDEN_PARAMS));
     current = current.cause instanceof Error ? current.cause : undefined;
   }
   return redactForLog(lines.join("\n"));
