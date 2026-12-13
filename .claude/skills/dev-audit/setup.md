@@ -6,7 +6,9 @@ Setup builds the config and stops. The audit runs on the next `/dev-audit`, so t
 
 ## 1. Existing file
 
-When [config.md](config.md) exists, check its **Repo** line as its header says.
+A [config.md](config.md) that is absent is missing, even when git still holds a copy: build a new one from the template and leave the old one unread.
+
+When it exists, check its **Repo** line as its header says.
 
 - **Another repo's file:** tell the user, and start over from the template.
 - **This repo's file:** when the user ran `/dev-audit setup`, ask: update it, or start over. When setup started because the file has no **Guard**, update it. For an update, keep each section that still matches the repo, and go through steps 2 to 4 for the rest.
@@ -19,12 +21,12 @@ Fill each section from the repo, and note the file each answer came from:
 
 - **Repo**: as the template's placeholder says.
 - **Run**, **Migrate**, **Writes**: the scripts in every `package.json` (or `Makefile`, `justfile`, `docker-compose.yml`, `Procfile`), the README, and `CLAUDE.md` / `AGENTS.md`.
-- **Test environment**: `.env.example` and its siblings, any script that switches the database URL, docker-compose database services.
-- **Test logins**: seed scripts, fixtures, and the users table in the schema.
+- **Test environment**: `.env.example`, `.env.schema` and their siblings, any script that switches the database URL, docker-compose database services.
+- **Test logins**: seed scripts, fixtures, the users table in the schema, and how to find a user with a given role or plan.
 - **Observe**: the browser tool the project's docs name, the log paths the start scripts write.
 - **Reaches production**: scripts named deploy, prod, live or release; every hard-coded production URL; builds that read a real keychain or token.
 - **Rule tests**: files that check a rule on generated inputs (`*.oracle.test.ts`, property tests), the doc that lists their areas, and the skills for writing them. Fill the section when the repo has them, pointing to that doc instead of copying its list; otherwise delete it.
-- **Other targets** and **Local limits**: each app folder that is not the web app, and each outside service the code calls (payments, email, queues, cloud-only APIs).
+- **Other targets** and **Local limits**: each app folder that is not the web app, and each outside service the code calls (payments, email, queues, cloud-only APIs). For each target, find its start command and log, how to tell it is up, and any script that compares or checks its builds.
 
 Done when every section holds an answer or a question for the user.
 
