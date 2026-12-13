@@ -15,9 +15,9 @@ const powerFor = (method: string, path: string): AccessPower =>
     : "company:dashboard:read";
 
 export const requireScanAccess = createMiddleware<AppEnv>(async (c, next) => {
+  const header = AccountHeaderSchema.safeParse({ "x-account-id": c.req.header("x-account-id") });
   if (await hasServiceToken(c)) {
-    const vouched = AccountHeaderSchema.safeParse({ "x-account-id": c.req.header("x-account-id") });
-    if (vouched.success) annotateAccount(vouched.data["x-account-id"]);
+    if (header.success) annotateAccount(header.data["x-account-id"]);
     return next();
   }
 
@@ -25,7 +25,6 @@ export const requireScanAccess = createMiddleware<AppEnv>(async (c, next) => {
   const userId = await callerUserId(c);
   if (!userId) throw new UnauthorizedError();
 
-  const header = AccountHeaderSchema.safeParse({ "x-account-id": c.req.header("x-account-id") });
   if (!header.success) throw new ValidationError("x-account-id: must be the ID of one of your accounts");
   if (!(await deps.userHasAccount(c, userId, header.data["x-account-id"]))) {
     throw new ForbiddenError("You have no role in this account");

@@ -4,7 +4,6 @@ export type RecordedSpan = {
   name: string;
   parent: Option.Option<Tracer.AnySpan>;
   attributes: Map<string, unknown>;
-  ended: boolean;
 };
 
 export const recordingTracer = () => {
@@ -12,7 +11,7 @@ export const recordingTracer = () => {
   const tracer = Tracer.make({
     span: (name, parent, context, links, startTime, kind) => {
       const attributes = new Map<string, unknown>();
-      const recorded: RecordedSpan = { name, parent, attributes, ended: false };
+      const recorded: RecordedSpan = { name, parent, attributes };
       spans.push(recorded);
       const span: Tracer.Span = {
         _tag: "Span",
@@ -26,9 +25,7 @@ export const recordingTracer = () => {
         links,
         sampled: true,
         kind,
-        end: () => {
-          recorded.ended = true;
-        },
+        end: () => undefined,
         attribute: (key, value) => {
           attributes.set(key, value);
         },

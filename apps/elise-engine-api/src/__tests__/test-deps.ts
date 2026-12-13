@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import { noopTracer } from "#/lib/request-tracing";
 import type { AppDeps } from "#/types/variables";
 import { fakeStripe } from "./fake-stripe";
 import { fakeTypeSafe } from "./fake-typesafe";
@@ -8,10 +7,7 @@ import { memoryScanRepo } from "./memory-scan-repo";
 import { noOwnerDb, noRunnerDb, noTenantDb } from "./no-tenant-db";
 
 export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
-  tracer: noopTracer,
-  traceSampleRate: 1,
-  exportSpans: async () => undefined,
-  accountIdOnSpans: false,
+  telemetry: { enabled: false },
   scanRepo: () => memoryScanRepo().repo,
   monthSpend: () =>
     Effect.succeed({

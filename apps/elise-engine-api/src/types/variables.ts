@@ -66,16 +66,23 @@ export type Bindings = {
   RUNNER_MAILBOX: DurableObjectNamespace<RunnerMailboxObject>;
 };
 
+export type Telemetry =
+  | { enabled: false }
+  | {
+      enabled: true;
+      tracer: Tracer.Tracer;
+      sampleRate: number;
+      exportSpans: (spans: ReadonlyArray<Tracer.Span>) => Promise<void>;
+      accountIdOnSpans: boolean;
+    };
+
 // -----
 // The two questions the access checks ask, so a
 // test can answer them without a database.
 // -----
 export type AppDeps = {
   cloudScansOffered: boolean;
-  tracer: Tracer.Tracer;
-  traceSampleRate: number;
-  exportSpans: (spans: ReadonlyArray<Tracer.Span>) => Promise<void>;
-  accountIdOnSpans: boolean;
+  telemetry: Telemetry;
   scanRepo: (env: Bindings, db: TenantDbType) => ScanRepo;
   monthSpend: (db: TenantDbType, accountId: string) => Effect.Effect<MonthSpend, DbError>;
   startTrial: (db: TenantDbType, accountId: string) => Effect.Effect<PlanState | null, DbError>;
