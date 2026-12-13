@@ -8,6 +8,7 @@ import { AppError, TooManyRequestsError } from "#/lib/errors";
 import { rateLimitByIp } from "#/lib/rate-limit";
 import { openApiDocument, requireOpenApiEnabled, validationErrorResponse } from "#/lib/openapi-document";
 import { errorChainForLog } from "#/lib/redact-log";
+import { requestTracing } from "#/lib/request-tracing";
 import { requireScanAccess } from "#/lib/require-scan-access";
 import { requireTwoFactor } from "#/lib/require-two-factor";
 import archivesRoutes, { runUploadRetention } from "#/modules/archives";
@@ -42,6 +43,8 @@ export { RunnerMailboxObject } from "#/modules/runners/lib";
 
 export const buildApp = (deps: AppDeps = realAppDeps) => {
   const app = new Hono<AppEnv>();
+
+  app.use("*", requestTracing(deps));
 
   app.use("*", async (c, next) => {
     c.set("deps", deps);

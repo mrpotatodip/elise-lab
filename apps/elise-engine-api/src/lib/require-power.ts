@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { callerUserId } from "#/lib/caller";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "#/lib/errors";
+import { annotateAccount } from "#/lib/request-tracing";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
@@ -21,6 +22,7 @@ export const assertPower = async (c: Context<AppEnv>, power: AccessPower): Promi
   if (!(await deps.userHasPower(c, userId, header.data["x-account-id"], power))) {
     throw new ForbiddenError("Your role in this account cannot do this");
   }
+  annotateAccount(header.data["x-account-id"]);
   return userId;
 };
 

@@ -7,6 +7,7 @@ import { memoryScanRepo } from "./memory-scan-repo";
 import { noOwnerDb, noRunnerDb, noTenantDb } from "./no-tenant-db";
 
 export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
+  telemetry: { enabled: false },
   scanRepo: () => memoryScanRepo().repo,
   monthSpend: () =>
     Effect.succeed({

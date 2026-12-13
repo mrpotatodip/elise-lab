@@ -2,6 +2,7 @@ import type { AccessPower } from "@repo/contracts/elise";
 import { createMiddleware } from "hono/factory";
 import { callerUserId } from "#/lib/caller";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "#/lib/errors";
+import { annotateAccount } from "#/lib/request-tracing";
 import { hasServiceToken } from "#/lib/require-service-token";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
@@ -14,13 +15,16 @@ const powerFor = (method: string, path: string): AccessPower =>
     : "company:dashboard:read";
 
 export const requireScanAccess = createMiddleware<AppEnv>(async (c, next) => {
-  if (await hasServiceToken(c)) return next();
+  const header = AccountHeaderSchema.safeParse({ "x-account-id": c.req.header("x-account-id") });
+  if (await hasServiceToken(c)) {
+    if (header.success) annotateAccount(header.data["x-account-id"]);
+    return next();
+  }
 
   const deps = c.get("deps");
   const userId = await callerUserId(c);
   if (!userId) throw new UnauthorizedError();
 
-  const header = AccountHeaderSchema.safeParse({ "x-account-id": c.req.header("x-account-id") });
   if (!header.success) throw new ValidationError("x-account-id: must be the ID of one of your accounts");
   if (!(await deps.userHasAccount(c, userId, header.data["x-account-id"]))) {
     throw new ForbiddenError("You have no role in this account");
@@ -29,5 +33,6 @@ export const requireScanAccess = createMiddleware<AppEnv>(async (c, next) => {
     throw new ForbiddenError("Your role in this account cannot open this");
   }
   c.set("userId", userId);
+  annotateAccount(header.data["x-account-id"]);
   await next();
 });
