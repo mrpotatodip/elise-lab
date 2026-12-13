@@ -333,7 +333,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: None,
                 default: "off",
                 cost: "A larger log file per Scan.",
-                about: "Record more detail in the Scan's local log file (also each request to Elise). Every Scan writes one under the `logs` folder of Elise's data folder; the last 10 are kept. Nothing is sent over the network.",
+                about: "Record more detail in the Scan's local log file (also the Scan's check for a stop from Elise). Every Scan writes one under the `logs` folder of Elise's data folder; the last 10 are kept. Nothing is sent over the network.",
             },
             Flag {
                 name: "--json",

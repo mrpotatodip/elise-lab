@@ -253,6 +253,7 @@ pub async fn run_job(
     on_scan_event: OnScanEvent<'_>,
     stop: &Stop,
 ) -> JobEnd {
+    crate::telemetry::init();
     let scan_id = job.scan_id.clone();
     let on_event = |event: Event| on_scan_event(&scan_id, event);
     let on_event: OnEvent<'_> = &on_event;

@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Once};
 use std::time::Instant;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -25,10 +25,19 @@ pub fn log_dir() -> Option<PathBuf> {
     dirs::data_local_dir().filter(|folder| folder.is_absolute()).map(|folder| folder.join("elise-runner").join("logs"))
 }
 
-pub fn init(verbose: bool) {
-    let Some(dir) = log_dir() else { return };
-    let max = if verbose { Level::DEBUG } else { Level::INFO };
-    let _ = tracing::subscriber::set_global_default(FileSpans::new(dir, KEEP_SCANS, max));
+static VERBOSE: AtomicBool = AtomicBool::new(false);
+static INSTALL: Once = Once::new();
+
+pub fn set_verbose(verbose: bool) {
+    VERBOSE.store(verbose, Ordering::Relaxed);
+}
+
+pub fn init() {
+    INSTALL.call_once(|| {
+        let Some(dir) = log_dir() else { return };
+        let max = if VERBOSE.load(Ordering::Relaxed) { Level::DEBUG } else { Level::INFO };
+        let _ = tracing::subscriber::set_global_default(FileSpans::new(dir, KEEP_SCANS, max));
+    });
 }
 
 type Shared = Arc<Mutex<File>>;

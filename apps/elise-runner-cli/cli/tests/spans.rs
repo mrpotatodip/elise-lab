@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, Engine, Runner, CODE};
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
-const ALLOWED_FIELDS: [&str; 11] =
-    ["scan_id", "state", "phase", "cost_usd", "ok", "run", "budget_usd", "limit_secs", "end", "call", "attempts"];
+const ALLOWED_FIELDS: [&str; 12] =
+    ["scan_id", "state", "phase", "cost_usd", "ok", "run", "budget_usd", "limit_secs", "end", "call", "attempts", "status"];
 
 fn spans_of(log: &str) -> Vec<Value> {
     log.lines().map(|line| serde_json::from_str(line).unwrap_or_else(|why| panic!("not a JSON line ({why}): {line}"))).collect()
@@ -30,7 +30,7 @@ fn a_scan_writes_its_span_tree_to_a_local_file_with_no_code_path_prompt_or_findi
     stubs.script_agents(&[recon, hunter, clean_critic()]);
     engine.queue_job(job_with_profile("scan_spans", "standard", PHASES).to_string());
 
-    let output = runner.run(&["run", "--once"], "");
+    let output = runner.run(&["run", "--once", "--verbose"], "");
 
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let log = std::fs::read_to_string(runner.home.join("logs").join("scan-scan_spans.jsonl")).expect("the Scan wrote its span file");
@@ -52,6 +52,7 @@ fn a_scan_writes_its_span_tree_to_a_local_file_with_no_code_path_prompt_or_findi
     let recon_phase = phases.iter().find(|phase| phase["fields"]["phase"] == "recon").unwrap();
     assert_eq!(recon_phase["fields"]["cost_usd"], 0.5, "{log}");
     assert!(!named("engine_call").is_empty(), "{log}");
+    assert!(spans.iter().any(|span| span["level"] == "DEBUG"), "--verbose recorded no DEBUG span: {log}");
 
     for span in &spans {
         for field in span["fields"].as_object().unwrap().keys() {
