@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { buildAuth, type AuthConfig } from "#/lib/auth";
+import { log } from "#/lib/log";
 import { VERIFICATION_EMAIL_NOT_QUEUED_LOG } from "#/modules/sign-up/constants";
 
 export const sendVerificationEmailQuietly = (config: AuthConfig, email: string): Effect.Effect<void> =>
@@ -9,6 +10,6 @@ export const sendVerificationEmailQuietly = (config: AuthConfig, email: string):
   }).pipe(
     Effect.match({
       onSuccess: () => undefined,
-      onFailure: (cause) => console.error(VERIFICATION_EMAIL_NOT_QUEUED_LOG, cause),
+      onFailure: (cause) => log.error(VERIFICATION_EMAIL_NOT_QUEUED_LOG, { error: cause }),
     }),
   );

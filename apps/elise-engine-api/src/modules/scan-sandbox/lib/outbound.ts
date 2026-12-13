@@ -1,4 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { log } from "#/lib/log";
 import type { Bindings } from "#/types/variables";
 import { ANTHROPIC_KEY_UNREADABLE, openKey } from "#/modules/anthropic-key";
 import { SCAN_SANDBOX_MAX_OUTPUT_TOKENS } from "#/modules/scan-sandbox/constants";
@@ -69,7 +70,7 @@ export class Outbound extends WorkerEntrypoint<Bindings, OutboundProps> {
     if (!(await sandbox.meterReserve(reserved))) return blocked(BUDGET_REFUSED);
     let queue: Promise<void> = Promise.resolve();
     const enqueue = (work: () => Promise<void>) => {
-      queue = queue.then(work).catch(() => console.error("meter update failed"));
+      queue = queue.then(work).catch(() => log.error("meter update failed"));
       this.ctx.waitUntil(queue);
     };
     let released = false;

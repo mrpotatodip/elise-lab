@@ -10,6 +10,7 @@ import { authAccount, authSession, authTwoFactor, authUser, authVerification } f
 import { MAX_SESSIONS_PER_LOGIN } from "#/constants";
 import { poolConnect, type PoolDbType } from "#/lib/db-connection";
 import { runEffect } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { isPendingTwoFactorStep, trimSessions } from "#/lib/trim-sessions";
 import type { QueuedEmail, TwoFactorNoticeEmail } from "#/modules/email";
 import {
@@ -53,7 +54,8 @@ const LOCK_FRESH_SECONDS = 10;
 const CODE_PATHS = new Set(["/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
 type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
-const settle = (work: Promise<unknown>, what: string) => work.catch(() => console.error(`two-factor ${what} failed`));
+const settle = (work: Promise<unknown>, what: string) =>
+  work.catch(() => log.error("two-factor step failed", { what }));
 
 const sessionBeforeBearer = async (ctx: AuthHookContext) => {
   const direct = await getSessionFromCtx(ctx);
@@ -209,7 +211,7 @@ export const buildAuth = (config: AuthConfig) => {
             changedAt: new Date().toISOString(),
             link: `${config.dashboardUrl}/forgot-password`,
           })
-          .catch(() => console.error("password-reset-done enqueue failed"));
+          .catch(() => log.error("password-reset-done enqueue failed"));
       },
     },
     emailVerification: {
@@ -333,7 +335,7 @@ export const buildAuth = (config: AuthConfig) => {
           after: async (session, context) => {
             if (await isPendingTwoFactorStep(config.db, session.userId, context?.path)) return;
             await trimSessions(config.db, session.userId, MAX_SESSIONS_PER_LOGIN, session.id).catch(() =>
-              console.error("session limit trim failed"),
+              log.error("session limit trim failed"),
             );
           },
         },

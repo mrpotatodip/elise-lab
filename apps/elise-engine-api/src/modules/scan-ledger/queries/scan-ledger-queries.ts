@@ -13,6 +13,7 @@ import {
 import { SCANS_RESUME_ALREADY_RESUMED_MESSAGE, SCAN_SERVABLE_FILES } from "#/constants";
 import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { freeKeepEffect, freeUseEffect, lockFreePlacesEffect } from "#/modules/billing";
@@ -355,7 +356,7 @@ const endedScanWriteEffect = (
     );
     if (dropped.length > 0)
       yield* Effect.sync(() =>
-        console.warn(`scan ledger: ${scanId} has ended, so its ${dropped.join(", ")} write changed nothing`),
+        log.warn("scan ledger: the scan has ended, so a write changed nothing", { scanId, accountId, dropped }),
       );
   });
 

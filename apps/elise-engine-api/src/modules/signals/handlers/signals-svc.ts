@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import type { CheckAcceptedRiskBody, Signal, SignalsSettings } from "@repo/contracts/elise";
 import type { AppDbType } from "#/lib/db-connection";
 import { NotFound, toExternalError, type DbError } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { unsealerEffect } from "#/modules/sealed-data";
 import { SIGNAL_NO_THRESHOLD } from "#/modules/signals/constants";
 import {
@@ -59,7 +60,9 @@ export const askWeakReasonSvc = (
     catch: toExternalError,
   }).pipe(
     Effect.catchTag("ExternalError", (cause) =>
-      Effect.sync(() => console.error("signals: the weak-reason check got no answer", cause)).pipe(Effect.as(null)),
+      Effect.sync(() => log.error("signals: the weak-reason check got no answer", { error: cause })).pipe(
+        Effect.as(null),
+      ),
     ),
   );
 };

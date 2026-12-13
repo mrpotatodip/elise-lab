@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { scanSignals, scans, tenants } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { repoFindingsEffect } from "#/modules/repos/queries";
 import { unsealerEffect } from "#/modules/sealed-data";
 import { isUnresolved } from "#/modules/repos/utils";
@@ -36,7 +37,9 @@ const textOf = (finding: {
 });
 
 const pairNotChecked = (cause: DbError | ExternalError) =>
-  Effect.sync(() => console.error("signals: a possible-duplicate pair was not checked", cause)).pipe(Effect.as(false));
+  Effect.sync(() => log.error("signals: a possible-duplicate pair was not checked", { error: cause })).pipe(
+    Effect.as(false),
+  );
 
 export const detectDuplicateSignalsSvc = (
   db: AppDbType,

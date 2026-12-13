@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { Effect } from "effect";
 import { runEffect } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { tenantEffectOf } from "#/lib/tenant-effect";
 import { dashboardLinkOf, enqueueEmailsQuietly } from "#/modules/email";
 import { noticeAudienceEffect } from "#/modules/usage";
@@ -21,7 +22,7 @@ export const notifyKeyChange = async (
       Effect.match({
         onSuccess: (found) => found,
         onFailure: () => {
-          console.error("Anthropic key notice audience not read", { change });
+          log.error("Anthropic key notice audience not read", { change, accountId });
           return null;
         },
       }),

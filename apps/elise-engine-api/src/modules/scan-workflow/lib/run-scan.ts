@@ -1,6 +1,7 @@
 import type { WorkflowStep } from "cloudflare:workers";
 import { ScanUsageSchema, type ScanUsage } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import type { ScanParams, ScanState } from "#/schemas";
 import type { ScanPatch } from "#/modules/scan-ledger";
 import { saveScanFilesEffect } from "#/modules/scan-store";
@@ -17,6 +18,7 @@ import type { PollResult, ScanRunDeps } from "#/modules/scan-workflow/types";
 
 export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: WorkflowStep): Promise<{ ok: true }> => {
   const { sandbox, ledger, reports } = deps;
+  const ids = { scanId: params.scanId, accountId: params.accountId };
   const mark = (name: string, patch: ScanPatch) =>
     step.do(name, SCAN_WORKFLOW_STEPS.quick, async () => {
       await runEffect(ledger.mark(params.accountId, params.scanId, patch));
@@ -33,7 +35,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
     try {
       await recordStep(status, error, usage);
     } catch (cause) {
-      console.error("scan: could not record the scan in the database", cause instanceof Error ? cause.message : cause);
+      log.error("scan: could not record the scan in the database", { ...ids, error: cause });
     }
   };
 
@@ -44,7 +46,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
         return true;
       });
     } catch (cause) {
-      console.error("scan: could not settle the credit", cause instanceof Error ? cause.message : cause);
+      log.error("scan: could not settle the credit", { ...ids, error: cause });
     }
   };
 
@@ -55,7 +57,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
         return true;
       });
     } catch (cause) {
-      console.error("scan: could not look for possible duplicates", cause instanceof Error ? cause.message : cause);
+      log.error("scan: could not look for possible duplicates", { ...ids, error: cause });
     }
   };
 
@@ -64,7 +66,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
     try {
       await runEffect(ledger.heartbeat(params.accountId, params.scanId));
     } catch (cause) {
-      console.error("scan: could not send the heartbeat", cause instanceof Error ? cause.message : cause);
+      log.error("scan: could not send the heartbeat", { ...ids, error: cause });
     }
   };
 
@@ -74,7 +76,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
       const entries = await sandbox.drainTrace(ended);
       if (entries.length > 0) await deps.saveTrace(params, { entries });
     } catch (cause) {
-      console.error("scan: could not send the trace", cause instanceof Error ? cause.message : cause);
+      log.error("scan: could not send the trace", { ...ids, error: cause });
     }
   };
 
@@ -121,7 +123,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
         ScanUsageSchema.nullable().parse(await sandbox.readUsage()),
       );
     } catch {
-      console.error("scan: could not read the usage");
+      log.error("scan: could not read the usage", ids);
     }
   };
 
@@ -173,7 +175,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
           return files.length;
         });
       } catch (cause) {
-        console.error("scan: could not hand over the decided problems", cause instanceof Error ? cause.message : cause);
+        log.error("scan: could not hand over the decided problems", { ...ids, error: cause });
       }
       for (const phase of deps.phases) await runPhase(phase);
       await readUsage();
@@ -208,7 +210,7 @@ export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: Workf
     try {
       await mark("status-failed", { status: "failed", error, usage });
     } catch {
-      console.error("scan: could not write the failed status");
+      log.error("scan: could not write the failed status", ids);
     }
     await record("failed", error, usage);
     await settle("failed", usage);

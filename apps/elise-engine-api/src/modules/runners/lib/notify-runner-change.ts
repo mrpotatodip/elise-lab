@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { Effect } from "effect";
 import type { AccessPower } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { tenantEffectOf } from "#/lib/tenant-effect";
 import { dashboardLinkOf, enqueueEmailsQuietly } from "#/modules/email";
 import { listLoginsWithPowerEffect } from "#/modules/me/queries";
@@ -25,7 +26,7 @@ export const notifyRunnerChange = async (c: Context<AppEnv>, change: RunnerChang
       Effect.match({
         onSuccess: (logins) => logins.map((login) => login.email),
         onFailure: () => {
-          console.error("Runner notice recipients not read", { kind: change.kind });
+          log.error("Runner notice recipients not read", { kind: change.kind, accountId: change.accountId });
           return [];
         },
       }),

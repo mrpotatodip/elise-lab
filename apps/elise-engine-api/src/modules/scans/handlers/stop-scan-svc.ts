@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import { NotFound, type Conflict, type DbError } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import type { ScanStatus } from "#/schemas";
 import type { ScanRepo } from "#/modules/scan-ledger";
 import type { SettleStopped } from "#/modules/scans/types";
@@ -25,7 +26,7 @@ export const stopScanSvc = (
     }
     const usage = yield* Effect.promise(() =>
       teardown(scanId).catch((cause: unknown) => {
-        console.error(`stop scan ${scanId}: the sandbox was not torn down`, cause);
+        log.error("stop scan: the sandbox was not torn down", { scanId, accountId, error: cause });
         return null;
       }),
     );

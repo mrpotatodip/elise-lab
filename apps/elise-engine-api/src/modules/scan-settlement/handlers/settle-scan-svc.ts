@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import type { ScanStateValue, ScanUsage } from "@repo/contracts/elise";
 import type { AppTxDbType } from "#/lib/db-connection";
 import type { DbError } from "#/lib/effect-query";
+import { log } from "#/lib/log";
 import { planOfEffect } from "#/modules/billing";
 import { settleCreditEffect, settlementOf } from "#/modules/credit";
 import { storedStatusEffect } from "#/modules/scan-settlement/queries";
@@ -25,7 +26,7 @@ export const settleScanSvc = (
     if (plan === null) return { settled: false, reason: "no_plan" } as const;
     const settlement = settlementOf({ status, costUsd: input.usage?.costUsd ?? null, markup: plan.creditMarkup });
     if (!settlement.ok) {
-      console.error(`scan ${scanId}: succeeded with no cost, so its credit hold was left in place`);
+      log.error("scan settlement: succeeded with no cost, so its credit hold was left in place", { scanId, accountId });
       return { settled: false, reason: "missing_cost" } as const;
     }
     const settled = yield* settleCreditEffect(db, { tenantId: accountId, scanId, chargeUsd: settlement.chargeUsd });

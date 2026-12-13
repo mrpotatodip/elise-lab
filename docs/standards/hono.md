@@ -254,11 +254,19 @@ limit: z.coerce.number().int().min(1).max(100).default(25),
 
 **5.3 `[House]` Validation failures must come back in the envelope too.** By default, `@hono/zod-validator` returns `400` with `{ success: false, error: <ZodError> }`, which skips `app.onError` and breaks the envelope. Routes should use a shared validator that passes a failure hook and throws `ValidationError`, so every 400 has the same shape as every other error.
 
-**5.4 `[House]` Only `app.onError` logs a 500.** It logs the unknown error with `console.error` and returns the fixed message `"Internal server error"`. It never sends `err.message`, a stack trace or a DB error text to the client.
+**5.4 `[House]` Only `app.onError` logs a 500.** It logs the unknown error with `log.error` (5.6) and returns the fixed message `"Internal server error"`. It never sends `err.message`, a stack trace or a DB error text to the client.
 
 **5.5 `[House]` The top-level app defines `app.notFound`**, so an unknown path returns `{ data: null, error: { code: "NOT_FOUND", … } }` instead of Hono's plain-text `404 Not Found`.
 
 - **Only the top-level app.** Hono calls `notFound` only on the app that serves the request (the one whose `fetch` is exported). A `notFound` on a sub-app mounted with `app.route()` is never called, so it goes in `src/index.ts` even when a sub-app owns `onError`.
+
+**5.6 `[House]` Every engine log goes through `log` in `src/lib/log.ts`, as a constant message plus fields.** `log.error`, `log.warn` and `log.info` write one JSON line to `console.error`, `console.warn` and `console.info`. A bare `console.*` in `src/` is a lint error (`no-console`). The owner's decision (#921): `scanId` and `accountId` may appear in a log or span, and everything else is redacted. A regex cannot tell those UUIDs from others in free text, so the rule is by field name:
+
+- **Allowed ids.** A top-level field named exactly `scanId` or `accountId` keeps its value when that value is a whole id: a scan id (nine base-36 characters, a dash and a UUID, or a bare UUID) or an Account id (a UUID). Any other value in those fields, and the same names nested deeper, go through the normal redaction. Every other UUID, in the message or in any other field, becomes `<id>`.
+- **Message.** Write a constant. Put every variable in a field: a message that interpolates a value is redacted only on a best-effort basis.
+- **Dropped fields.** The name is split into words at camelCase, `_` and `-` (`accessToken` is `access`, `token`). A field with a word `url`, `uri`, `email`, `token`, `secret`, `password`, `path`, `file`, `prompt`, `finding`, `authorization`, `cookie`, `key`, `content`, `body` or `branch` (or its plural), or named exactly `ref`, `repo` or `repoName`, logs as `<redacted>`, whatever its value. A word is matched whole: `profile`, `inputTokens`, `reports`, `keyboard`, `repoId` and `contentType` keep their value.
+- **Other values.** A string is redacted for URLs, `github.com` paths, bearer tokens and the vendor token prefixes (the CLI, Anthropic, GitHub, Stripe and Slack ones; the list is in `src/lib/log.ts`), emails, UUIDs and file paths, and cut at 500 characters. An `error`-level `cause` field (the `Cause.pretty` text of a defect) gets a cap of 8000 instead, so the stack survives with its paths redacted. An `Error` becomes its name and message chain (8 deep, same redaction). A `Date` is its ISO string. Objects and lists are walked 3 levels deep, then `<redacted>`. Numbers, booleans and `null` pass as they are. A field whose value is `undefined` is left out. Any other value (a `Map`, a `Set`, a function, a bigint, an invalid `Date`) is `<redacted>`.
+- **Never log** repo contents, prompts, findings or model output, even under a field name the list does not catch: the name list is a net, not a licence.
 
 ---
 
@@ -341,7 +349,7 @@ Sub-resources nest under the parent: `POST /:id/members`, `DELETE /:id/members/:
 | `scripts/check-contract-copies.mjs`: no schema with a contract's name | Contracts 1.5, 3.7 |
 | `anti-slop/no-error-handling-in-routes` | 5.1 |
 | `anti-slop/no-http-exception-throw` | 5.2 |
-| `no-console` in `api/` | 5.4 |
+| `no-console` in `src/` (only `src/lib/log.ts` may write to the console) | 5.4, 5.6 |
 | `no-restricted-imports`: `hono` in `handlers/`, `queries/`, `utils/` | 2.3 |
 | `node/no-process-env` | 7.1 |
 | `no-restricted-imports`: a file inside another folder (not its barrel) | 8.2 |
