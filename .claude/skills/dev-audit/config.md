@@ -39,7 +39,7 @@ This file belongs to the repo whose `git remote get-url origin` (or, with no rem
 ## Run
 
 - **Start**, in the background:
-  - Engine, port 8787, log `apps/elise-engine-api/.dev.log`: `ANTHROPIC_API_KEY=unused pnpm --filter elise-engine-api dev:log --enable-containers=false --var STRIPE_BRANDING_ICON_FILE_ID: --var STRIPE_BRANDING_LOGO_FILE_ID:`. The prefix only satisfies the env check when the local key is empty (cloud Scans are not offered). The two `--var`s blank live-mode file ids that a Stripe test key rejects.
+  - Engine, port 8787, log `apps/elise-engine-api/.dev.log`: `ANTHROPIC_API_KEY=unused pnpm --filter elise-engine-api dev:log --enable-containers=false --var STRIPE_BRANDING_ICON_FILE_ID: --var STRIPE_BRANDING_LOGO_FILE_ID: --var DASHBOARD_URL:http://localhost:3100`. The prefix only satisfies the env check when the local key is empty (cloud Scans are not offered). The two `STRIPE_` `--var`s blank live-mode file ids that a Stripe test key rejects. `DASHBOARD_URL` keeps the links in local emails off the live dashboard: never follow a mail link to another host.
   - Dashboard, port 3100, log `apps/elise-frontend-web/.dev.log`: `pnpm --filter elise-frontend-web dev:log`.
 - **Port owner:** `lsof -ti tcp:8787 -sTCP:LISTEN`, then `lsof -a -p <pid> -d cwd`. `pnpm dev:stop` kills every server started under the repo folder, worktrees included: ask first when another checkout holds a port.
 - **Up when:** `curl -s -o /dev/null -w "%{http_code}" localhost:8787/me` prints `401`, and the same on `http://localhost:3100` prints `200` or a `3xx`.

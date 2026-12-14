@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { and, eq, gt, isNull, lte, ne, or } from "drizzle-orm";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware, getSessionFromCtx, APIError } from "better-auth/api";
+import { createAuthMiddleware, getSessionFromCtx, APIError, isAPIError } from "better-auth/api";
 import { bearer, twoFactor } from "better-auth/plugins";
 import { z } from "zod";
 import { sha256Hex } from "@repo/db-elise";
@@ -340,6 +340,16 @@ export const buildAuth = (config: AuthConfig) => {
           },
         },
       },
+    },
+    onAPIError: {
+      onError: (error) => {
+        if (!isAPIError(error)) throw error;
+        if (error.status === "INTERNAL_SERVER_ERROR") log.error("sign-in library", { error });
+      },
+    },
+    logger: {
+      log: (level, message, ...args) =>
+        log[level === "debug" ? "info" : level]("sign-in library", { detail: message, args }),
     },
     advanced: {
       ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
