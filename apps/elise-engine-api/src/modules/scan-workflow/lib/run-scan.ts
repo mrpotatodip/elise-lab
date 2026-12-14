@@ -16,7 +16,11 @@ import {
 import { RunnerWaitSchema } from "#/modules/scan-workflow/schemas";
 import type { PollResult, ScanRunDeps } from "#/modules/scan-workflow/types";
 
-export const runScan = async (deps: ScanRunDeps, params: ScanParams, step: WorkflowStep): Promise<{ ok: true }> => {
+export const runScan = async (
+  deps: ScanRunDeps,
+  params: ScanParams,
+  step: Pick<WorkflowStep, "do" | "sleep">,
+): Promise<{ ok: true }> => {
   const { sandbox, ledger, reports } = deps;
   const ids = { scanId: params.scanId, accountId: params.accountId };
   const mark = (name: string, patch: ScanPatch) =>

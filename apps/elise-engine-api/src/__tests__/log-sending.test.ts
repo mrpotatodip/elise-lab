@@ -96,8 +96,12 @@ describe("sending a batch over OTLP", () => {
 
 const env = (): Bindings => fakeBindings(AXIOM).env;
 
-// SAFETY: only the workflow's step shape (name, config, work) is called here.
 const runOnce = async (_name: string, _config: WorkflowStepConfig, callback: () => Promise<boolean>) => callback();
+Object.assign(runOnce, {
+  bind: () => {
+    throw new Error("a Workflow step is an RPC stub: it has no bind");
+  },
+});
 
 // SAFETY: only do is used here; it runs the callback once, as a first attempt does.
 const oneAttempt: WorkflowStep = { do: runOnce, sleep: async () => undefined } as never;

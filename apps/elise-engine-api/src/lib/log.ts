@@ -225,5 +225,8 @@ export const log = {
   error: (message: string, fields?: LogFields) => write("error", message, fields),
   warn: (message: string, fields?: LogFields) => write("warn", message, fields),
   info: (message: string, fields?: LogFields) => write("info", message, fields),
-  requestDone: ({ route, ...fields }: RequestDone) => write("info", "request done", fields, route),
+  requestDone: ({ route, scanId, ...fields }: RequestDone) => {
+    const known = scanId !== undefined && KEPT_ID_FORMATS.get("scanId")?.test(scanId) === true;
+    write("info", "request done", { ...fields, scanId: known ? scanId : undefined }, route);
+  },
 };

@@ -2,8 +2,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { Effect } from "effect";
 import { runEffect } from "#/lib/effect-query";
 import { dbConnect } from "#/lib/db-connection";
-import { withLogScope } from "#/lib/log";
-import { otlpLogSender } from "#/lib/log-sender";
+import { log, withLogScope } from "#/lib/log";
 import type { ScanParams } from "#/schemas";
 import { realAppDeps } from "#/lib/app-deps";
 import { handoverFilesSvc } from "#/modules/decided-problems";
@@ -24,14 +23,19 @@ import { settleScanCredit } from "./settle-scan-credit";
 
 export class FullScanWorkflow extends WorkflowEntrypoint<Bindings, ScanParams> {
   run(event: WorkflowEvent<ScanParams>, step: WorkflowStep) {
-    const send = otlpLogSender(this.env);
+    const send = realAppDeps.logSender(this.env);
     const ids = { scanId: event.payload.scanId, accountId: event.payload.accountId };
-    return withLogScope(send, null, { message: "scan workflow failed", fields: ids }, () =>
-      this.#scan(event, loggedSteps(step, send)),
+    return withLogScope(send, null, null, () =>
+      this.#scan(event, loggedSteps(step, send)).catch((cause: unknown) => {
+        // SAFETY: only the class name is read, and the cause is thrown on unchanged.
+        const errorName = (cause as Error | undefined)?.name;
+        log.error("scan workflow failed", { ...ids, errorName });
+        throw cause;
+      }),
     );
   }
 
-  async #scan(event: WorkflowEvent<ScanParams>, step: WorkflowStep) {
+  async #scan(event: WorkflowEvent<ScanParams>, step: Pick<WorkflowStep, "do" | "sleep">) {
     return runScan(
       {
         maxPolls: maxPollsOf(event.payload.runnerId),

@@ -1,6 +1,7 @@
 import { createMiddleware } from "hono/factory";
 import { callerUserId } from "#/lib/caller";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "#/lib/errors";
+import { annotateAccount } from "#/lib/request-tracing";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
@@ -15,5 +16,6 @@ export const requireAccountMember = createMiddleware<AppEnv>(async (c, next) => 
     throw new ForbiddenError("You have no role in this account");
   }
   c.set("userId", userId);
+  annotateAccount(header.data["x-account-id"]);
   await next();
 });

@@ -272,7 +272,7 @@ limit: z.coerce.number().int().min(1).max(100).default(25),
 
 - **One summary line for each request.** `requestLog` writes `request done` with the request id, method, route pattern, status, duration, `scanId` from the route and the Account id once access has passed. Add another line only when something needs explaining, never one for each function.
 - **Levels.** `error` needs a person, `warn` is odd but handled, `info` is normal activity.
-- **An error is logged once,** where it is handled, with its cause. A failed Workflow step is not logged on each attempt: the run logs it when it gives up.
+- **An error is logged once,** where it is handled, with its cause. A failed Workflow step is not logged on each attempt: the run logs it when it gives up, with the error's class name only, because a Scan's error text can hold agent output or repo names.
 - **The route is the pattern, never the URL.** Sign-in traffic is one `/auth/*` route, and the `action` field names it from the fixed list in `src/lib/request-log.ts`, with `other` for anything else. Never log a path or a query string: some carry reset or verification tokens.
 - **Work with no request opens its own batch** with `withLogScope`: a queue batch, a cron job, a Workflow step and run, a Sandbox Durable Object method that logs and `Outbound`. A new background entry point, or a Sandbox method that starts to log, must do the same or its lines stay in the console.
 - **Logging never breaks or slows a request.** A failed send is reported in the console only (`log send failed`).

@@ -65,6 +65,12 @@ describe("one line per request", () => {
     expect([res.status, done[0]?.fields["accountId"]]).toEqual([403, undefined]);
   });
 
+  it("leaves out a path value that is not a Scan id", async () => {
+    const { sent } = await callWith({ path: "/scans/acme-vault" });
+
+    expect(JSON.stringify(sent)).not.toContain("acme-vault");
+  });
+
   it("takes the request id from an incoming traceparent", async () => {
     const { done } = await callWith({
       headers: { traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01" },

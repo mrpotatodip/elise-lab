@@ -275,10 +275,10 @@ export class FullScanSandbox extends DurableObject<Bindings> {
   }
 
   readFiles(): Promise<ScanFiles> {
-    return this.#logged(() => this.#readKeptFiles());
+    return this.#logged(() => this.#readFiles());
   }
 
-  async #readKeptFiles(): Promise<ScanFiles> {
+  async #readFiles(): Promise<ScanFiles> {
     log.info("scan: reading deliverables", this.#logIds());
     const files: ScanFiles = {};
     for (const name of SCAN_KEPT_FILES) {
