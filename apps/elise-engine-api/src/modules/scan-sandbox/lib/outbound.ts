@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { log } from "#/lib/log";
+import { log, withLogScope } from "#/lib/log";
+import { otlpLogSender } from "#/lib/log-sender";
 import type { Bindings } from "#/types/variables";
 import { ANTHROPIC_KEY_UNREADABLE, openKey } from "#/modules/anthropic-key";
 import { SCAN_SANDBOX_MAX_OUTPUT_TOKENS } from "#/modules/scan-sandbox/constants";
@@ -27,7 +28,16 @@ const parseMessagesBody = (text: string) => {
 };
 
 export class Outbound extends WorkerEntrypoint<Bindings, OutboundProps> {
-  async fetch(request: Request): Promise<Response> {
+  fetch(request: Request): Promise<Response> {
+    return withLogScope(
+      otlpLogSender(this.env),
+      (promise) => this.ctx.waitUntil(promise),
+      { message: "outbound call failed" },
+      () => this.#forward(request),
+    );
+  }
+
+  async #forward(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const target = allowedOutboundTarget(url, request.method);
     if (target === null) return blocked(`${request.method} ${url.hostname}${url.pathname}`);

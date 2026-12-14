@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { RUNNER_IDLE_WAIT_HEADER, RunnerClaimBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { UnauthorizedError } from "#/lib/errors";
+import { annotateAccount } from "#/lib/request-tracing";
 import { zValidator } from "#/lib/zod-validator";
 import { r2TextStore } from "#/modules/previous-map";
 import { RUNNER_IDLE_WAIT_SECONDS } from "#/modules/runners/constants";
@@ -20,7 +21,11 @@ app.post("/claim", claimJobDoc, zValidator("json", RunnerClaimBodySchema), async
       mailbox: await runnerMailboxFor(c),
       sources: c.req.valid("json").sources,
       scanId: c.req.valid("json").scanId,
-      identify: () => deps.runnerIdentity(c, token),
+      identify: async () => {
+        const identity = await deps.runnerIdentity(c, token);
+        if (identity) annotateAccount(identity.accountId);
+        return identity;
+      },
       db: () => deps.runnerDb(c.env),
       previousMaps: r2TextStore(c.env.REPORTS),
       masterKey: c.env.DATA_MASTER_KEY,

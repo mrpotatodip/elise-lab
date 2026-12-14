@@ -8,6 +8,7 @@ import { noOwnerDb, noRunnerDb, noTenantDb } from "./no-tenant-db";
 
 export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
   telemetry: { enabled: false },
+  logSender: () => null,
   scanRepo: () => memoryScanRepo().repo,
   monthSpend: () =>
     Effect.succeed({

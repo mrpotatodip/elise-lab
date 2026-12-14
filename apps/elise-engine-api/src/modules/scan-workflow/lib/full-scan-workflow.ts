@@ -2,6 +2,8 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { Effect } from "effect";
 import { runEffect } from "#/lib/effect-query";
 import { dbConnect } from "#/lib/db-connection";
+import { withLogScope } from "#/lib/log";
+import { otlpLogSender } from "#/lib/log-sender";
 import type { ScanParams } from "#/schemas";
 import { realAppDeps } from "#/lib/app-deps";
 import { handoverFilesSvc } from "#/modules/decided-problems";
@@ -15,12 +17,21 @@ import { recordScanSvc } from "#/modules/scan-records";
 import { SCAN_PHASES_ORDER } from "#/modules/scan-phases";
 import { keepTraceBatchSvc } from "#/modules/scan-trace/handlers";
 import type { Bindings } from "#/types/variables";
+import { loggedSteps } from "./logged-steps";
 import { maxPollsOf } from "./max-polls";
 import { runScan } from "./run-scan";
 import { settleScanCredit } from "./settle-scan-credit";
 
 export class FullScanWorkflow extends WorkflowEntrypoint<Bindings, ScanParams> {
-  async run(event: WorkflowEvent<ScanParams>, step: WorkflowStep) {
+  run(event: WorkflowEvent<ScanParams>, step: WorkflowStep) {
+    const send = otlpLogSender(this.env);
+    const ids = { scanId: event.payload.scanId, accountId: event.payload.accountId };
+    return withLogScope(send, null, { message: "scan workflow failed", fields: ids }, () =>
+      this.#scan(event, loggedSteps(step, send)),
+    );
+  }
+
+  async #scan(event: WorkflowEvent<ScanParams>, step: WorkflowStep) {
     return runScan(
       {
         maxPolls: maxPollsOf(event.payload.runnerId),

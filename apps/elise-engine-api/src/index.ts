@@ -7,7 +7,8 @@ import { realAppDeps } from "#/lib/app-deps";
 import { AppError, TooManyRequestsError } from "#/lib/errors";
 import { rateLimitByIp } from "#/lib/rate-limit";
 import { openApiDocument, requireOpenApiEnabled, validationErrorResponse } from "#/lib/openapi-document";
-import { log } from "#/lib/log";
+import { log, withLogScope } from "#/lib/log";
+import { requestLog } from "#/lib/request-log";
 import { requestTracing } from "#/lib/request-tracing";
 import { requireScanAccess } from "#/lib/require-scan-access";
 import { requireTwoFactor } from "#/lib/require-two-factor";
@@ -44,6 +45,7 @@ export { RunnerMailboxObject } from "#/modules/runners/lib";
 export const buildApp = (deps: AppDeps = realAppDeps) => {
   const app = new Hono<AppEnv>();
 
+  app.use("*", requestLog(deps));
   app.use("*", requestTracing(deps));
 
   app.use("*", async (c, next) => {
@@ -151,17 +153,28 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
   return { app, routes };
 };
 
+const backgroundRun = <A>(env: Bindings, ctx: ExecutionContext, failed: string, work: () => Promise<A>) =>
+  withLogScope(realAppDeps.logSender(env), (promise) => ctx.waitUntil(promise), { message: failed }, work);
+
 export default {
   fetch: buildApp().app.fetch,
   queue: (batch: MessageBatch<QueueBody>, env: Bindings, ctx: ExecutionContext) =>
-    handleEmailQueue(
-      batch,
-      env,
-      recordInviteStatusOf(env, (promise) => ctx.waitUntil(promise)),
+    backgroundRun(env, ctx, "email queue batch failed", () =>
+      handleEmailQueue(
+        batch,
+        env,
+        recordInviteStatusOf(env, (promise) => ctx.waitUntil(promise)),
+      ),
     ),
   scheduled: (_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
-    ctx.waitUntil(runUploadRetention(env, (promise) => ctx.waitUntil(promise)));
-    ctx.waitUntil(runFreeAlert(env, (promise) => ctx.waitUntil(promise)));
+    ctx.waitUntil(
+      backgroundRun(env, ctx, "upload retention failed", () =>
+        runUploadRetention(env, (promise) => ctx.waitUntil(promise)),
+      ),
+    );
+    ctx.waitUntil(
+      backgroundRun(env, ctx, "free plan alert failed", () => runFreeAlert(env, (promise) => ctx.waitUntil(promise))),
+    );
   },
 };
 

@@ -2,7 +2,8 @@ import { Files } from "@cloudflare/sandbox";
 import { DurableObject } from "cloudflare:workers";
 import type { HandoverFile, ScanUsage, TraceEntry } from "@repo/contracts/elise";
 import { SCAN_KEPT_FILES } from "#/constants";
-import { log } from "#/lib/log";
+import { log, withLogScope } from "#/lib/log";
+import { otlpLogSender } from "#/lib/log-sender";
 import type { ScanFiles } from "#/lib/scan-file-types";
 import type { ScanOptions } from "#/schemas";
 import type { Bindings } from "#/types/variables";
@@ -106,7 +107,11 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     await this.ctx.storage.put<Meter>(SCAN_SANDBOX_METER_KEY, withSpend(meter, model, tokens));
   }
 
-  async prepare(repoUrl: string, ref?: string, anthropicKey?: OutboundAnthropicKey): Promise<ScanCheckout> {
+  prepare(repoUrl: string, ref?: string, anthropicKey?: OutboundAnthropicKey): Promise<ScanCheckout> {
+    return this.#logged(() => this.#prepare(repoUrl, ref, anthropicKey));
+  }
+
+  async #prepare(repoUrl: string, ref?: string, anthropicKey?: OutboundAnthropicKey): Promise<ScanCheckout> {
     log.info("scan: starting container", this.#logIds());
     await this.#start(canonicalRepo(repoUrl), anthropicKey);
     if ((await this.#readText(SCAN_SANDBOX_CLONED_MARKER)) === null) {
@@ -129,7 +134,11 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     );
   }
 
-  async launchAgent(options: ScanOptions): Promise<void> {
+  launchAgent(options: ScanOptions): Promise<void> {
+    return this.#logged(() => this.#launchAgent(options));
+  }
+
+  async #launchAgent(options: ScanOptions): Promise<void> {
     log.info("scan: running agent", {
       ...this.#logIds(),
       model: options.model,
@@ -147,7 +156,11 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     });
   }
 
-  async launchPhase(options: ScanOptions, phase: FullPhase): Promise<void> {
+  launchPhase(options: ScanOptions, phase: FullPhase): Promise<void> {
+    return this.#logged(() => this.#launchPhase(options, phase));
+  }
+
+  async #launchPhase(options: ScanOptions, phase: FullPhase): Promise<void> {
     const meter = await this.#openMeter(options.maxBudgetUsd);
     const started = await this.#startedPhases();
     if (!started.includes(phase)) {
@@ -261,7 +274,11 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     return null;
   }
 
-  async readFiles(): Promise<ScanFiles> {
+  readFiles(): Promise<ScanFiles> {
+    return this.#logged(() => this.#readKeptFiles());
+  }
+
+  async #readKeptFiles(): Promise<ScanFiles> {
     log.info("scan: reading deliverables", this.#logIds());
     const files: ScanFiles = {};
     for (const name of SCAN_KEPT_FILES) {
@@ -274,10 +291,18 @@ export class FullScanSandbox extends DurableObject<Bindings> {
     return files;
   }
 
-  async destroy(): Promise<void> {
+  destroy(): Promise<void> {
+    return this.#logged(() => this.#destroy());
+  }
+
+  async #destroy(): Promise<void> {
     log.info("scan: destroying container", this.#logIds());
     if (this.#container.running) await this.#container.destroy();
     await this.ctx.storage.deleteAll();
+  }
+
+  #logged<A>(work: () => Promise<A>): Promise<A> {
+    return withLogScope(otlpLogSender(this.env), (promise) => this.ctx.waitUntil(promise), null, work);
   }
 
   #logIds() {

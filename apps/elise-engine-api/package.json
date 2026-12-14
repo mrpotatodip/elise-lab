@@ -22,6 +22,8 @@
   ],
   "dependencies": {
     "@cloudflare/sandbox": "^1.0.3",
+    "@effect/opentelemetry": "0.63.0",
+    "@effect/platform": "0.96.2",
     "@repo/contracts": "workspace:*",
     "@repo/db-elise": "workspace:*",
     "@scalar/hono-api-reference": "^0.12.9",
