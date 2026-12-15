@@ -4,6 +4,8 @@ status: accepted
 
 # The model judges code, the Runner does the rest
 
+Note, 2026-12, decided and not built yet: ADR 0040 moves one judgment to the Runner. The Agent returns quoted facts, and the Runner sets the Finding's status from a fixed table.
+
 A Runner Scan used one Agent to manage others in `hunt` and `check`, and another to write the Report. In one measured Scan, about 60% of the time went to copying, sorting and waiting. When such a manager stopped, finished work could be lost. So the Runner starts each Agent run itself, saves each answer as it arrives, and writes the Report from the saved records. Terms: `apps/elise-engine-api/GLOSSARY.md` (Agent run, Phase, Pool, Profile check). It changes parts of ADR 0006 for Runner Scans. Cloud code is unchanged.
 
 ## The rules
