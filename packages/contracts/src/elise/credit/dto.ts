@@ -41,6 +41,7 @@ export const FreeScansSchema = z.object({
   scanLimit: z.number().int().min(1),
   scansLeft: z.number().int().min(0),
   resetsAt: z.string(),
+  period: z.literal("day").optional(),
   paused: z.boolean().optional(),
   keep: FreeKeepSchema.optional(),
 });
