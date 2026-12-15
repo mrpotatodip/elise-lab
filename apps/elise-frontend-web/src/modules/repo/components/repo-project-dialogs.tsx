@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -19,7 +19,7 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { writeProblem } from "#/lib/engine-timeout";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { fieldAria, fieldMessage } from "#/lib/form-field";
 import { reportEvent } from "#/lib/reload-rules";
 import {
@@ -28,9 +28,14 @@ import {
   moveRepoToProject,
   PROJECT_NAME_MAX,
   ProjectNameDetailsSchema,
+  REPO_ROLE_MAX,
   renameProject,
+  setRepoRole,
+  startCrossCheck,
   type Project,
 } from "#/modules/project";
+import { runnersQuery } from "#/modules/runner";
+import { crossCheckRefusal } from "../utils/repo-cross-check-refusal";
 
 const failure = (what: string) => (error: Error) => toast.error(writeProblem(`We couldn't ${what}.`, error));
 
@@ -297,6 +302,150 @@ export function MoveRepoDialog({ repoId, repoLabel, current, projects }: MoveRep
           <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
           <Button disabled={move.isPending || picked === current} onClick={() => move.mutate(picked)}>
             {move.isPending ? "Moving…" : "Move"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type RepoRoleDialogProps = { repoId: string; repoLabel: string; current: string | null };
+
+export function RepoRoleDialog({ repoId, repoLabel, current }: RepoRoleDialogProps) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(current ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const refresh = useProjectRefresh();
+  const save = useMutation({
+    mutationFn: (role: string | null) => setRepoRole({ data: { repoId, role } }),
+    onSuccess: async () => {
+      setOpen(false);
+      await refresh();
+    },
+    onError: (error: Error) => setProblem(error.message),
+  });
+  const role = text.trim() === "" ? null : text.trim();
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setText(current ?? "");
+          setProblem(null);
+        }
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Set the role of ${repoLabel}`} />}>
+        {current ? `Role: ${current}` : "Set role…"}
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Role of {repoLabel}</DialogTitle>
+          <DialogDescription>
+            What this repository is in the project, like frontend or api. A cross-check uses it to tell the repositories
+            apart. Leave it empty to clear it.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="grid gap-2">
+          <Label htmlFor={`role-${repoId}`}>Role</Label>
+          <Input
+            id={`role-${repoId}`}
+            autoComplete="off"
+            maxLength={REPO_ROLE_MAX}
+            placeholder="frontend"
+            value={text}
+            aria-invalid={problem !== null}
+            aria-describedby={problem === null ? undefined : `role-${repoId}-error`}
+            onChange={(event) => {
+              setText(event.target.value);
+              setProblem(null);
+            }}
+          />
+          {problem !== null && <FieldError id={`role-${repoId}-error`} message={problem} />}
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+          <Button disabled={save.isPending || role === current} onClick={() => save.mutate(role)}>
+            {save.isPending ? "Saving…" : role === null ? "Clear role" : "Save role"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type CrossCheckDialogProps = { project: Project; repoCount: number };
+
+export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { data: runners } = useQuery({ ...runnersQuery(), retry: retryRead, enabled: open });
+  const connected = (runners ?? []).filter((runner) => runner.state === "connected");
+  const runner = connected.find((item) => item.id === picked) ?? connected[0];
+  const start = useMutation({
+    mutationFn: (runnerId: string) => startCrossCheck({ data: { projectId: project.id, runner_id: runnerId } }),
+    onSuccess: () => {
+      setOpen(false);
+      toast.success("Cross-check queued on your computer.");
+    },
+    onError: (error: Error) => setProblem(crossCheckRefusal(error.message)),
+  });
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setProblem(null);
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Cross-check ${project.name}`} />}>
+        Cross-check…
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Cross-check {project.name}</DialogTitle>
+          <DialogDescription>
+            Reads the open findings of the {repoCount} repositories in this project against each other, on your computer
+            and your own Claude. Every repository must be checked out on that computer. The result is a hint on each
+            finding: it changes no status and no decision.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="grid gap-2">
+          {runners !== undefined && runner === undefined ? (
+            <p className="text-sm text-muted-foreground">No computer is connected. Open Elise on one and try again.</p>
+          ) : (
+            connected.length > 1 && (
+              <>
+                <Label htmlFor={`cross-check-${project.id}`}>Computer</Label>
+                <Select
+                  value={runner?.id}
+                  items={connected.map((item) => ({ value: item.id, label: item.name }))}
+                  onValueChange={(next) => setPicked(next)}
+                >
+                  <SelectTrigger id={`cross-check-${project.id}`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {connected.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            )
+          )}
+          {problem !== null && <FieldError id={`cross-check-${project.id}-error`} message={problem} />}
+        </DialogBody>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+          <Button disabled={start.isPending || runner === undefined} onClick={() => runner && start.mutate(runner.id)}>
+            {start.isPending ? "Starting…" : "Start cross-check"}
           </Button>
         </DialogFooter>
       </DialogContent>

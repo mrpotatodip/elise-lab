@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type {
   AttackPathStep,
+  CrossCheckVerdict,
   Finding as RecordedFinding,
   FindingPlain,
   FindingTriage,
@@ -63,6 +64,7 @@ export type FindingDetail = {
   needs: string | null;
   plain?: FindingPlain;
   attackPath?: AttackPathStep[];
+  crossCheck?: CrossCheckVerdict | null;
   triage: Pick<FindingTriage, "status" | "note" | "acceptedUntil"> | null;
 };
 
@@ -115,6 +117,7 @@ export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
     needs: f.needs,
     plain: f.plain,
     attackPath: f.attackPath,
+    crossCheck: f.crossCheck,
     triage: f.triage ? { status: f.triage.status, note: f.triage.note, acceptedUntil: f.triage.acceptedUntil } : null,
   },
 });

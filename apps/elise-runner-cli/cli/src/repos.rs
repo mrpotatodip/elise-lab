@@ -31,6 +31,7 @@ pub fn repo_json(repo: &RepoRow, projects: &[ProjectRow]) -> Value {
         "host": repo.host(),
         "url": repo.url,
         "project": project_name(projects, repo),
+        "role": repo.role,
         "private": repo.is_private,
         "defaultBranch": repo.default_branch,
     })

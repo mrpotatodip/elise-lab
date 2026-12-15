@@ -3,6 +3,10 @@ import { engineJson, jsonPost } from "#/lib/engine-client";
 import { engineAuth } from "#/modules/auth/server/session";
 import {
   CreateProjectInputSchema,
+  CrossCheckStartedSchema,
+  RepoRoleResultSchema,
+  SetRepoRoleInputSchema,
+  StartCrossCheckInputSchema,
   MoveRepoInputSchema,
   ProjectDeletedSchema,
   ProjectInputSchema,
@@ -46,6 +50,28 @@ export const moveRepoToProject = createServerFn({ method: "POST" })
       RepoProjectSchema,
       `/repos/${data.repoId}/project`,
       { ...jsonPost(JSON.stringify({ projectId: data.projectId })), method: "PUT" },
+      await engineAuth(),
+    ),
+  );
+
+export const setRepoRole = createServerFn({ method: "POST" })
+  .validator(SetRepoRoleInputSchema)
+  .handler(async ({ data }) =>
+    engineJson(
+      RepoRoleResultSchema,
+      `/repos/${data.repoId}/project-role`,
+      { ...jsonPost(JSON.stringify({ role: data.role })), method: "PUT" },
+      await engineAuth(),
+    ),
+  );
+
+export const startCrossCheck = createServerFn({ method: "POST" })
+  .validator(StartCrossCheckInputSchema)
+  .handler(async ({ data }) =>
+    engineJson(
+      CrossCheckStartedSchema,
+      `/projects/${data.projectId}/cross-check`,
+      jsonPost(JSON.stringify({ runner_id: data.runner_id })),
       await engineAuth(),
     ),
   );

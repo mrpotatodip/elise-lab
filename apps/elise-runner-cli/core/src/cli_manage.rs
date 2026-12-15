@@ -64,6 +64,26 @@ pub async fn move_repo(client: &EngineClient<'_>, repo_id: &str, project_id: Opt
     client.put::<Value>(&format!("/repos/{repo_id}/project"), &json!({ "projectId": project_id })).await.map(|_| ())
 }
 
+#[derive(Deserialize)]
+pub struct RoleSet {
+    pub role: Option<String>,
+}
+
+pub async fn set_role(client: &EngineClient<'_>, repo_id: &str, role: Option<&str>) -> Result<RoleSet, Denied> {
+    client.put(&format!("/repos/{repo_id}/project-role"), &json!({ "role": role })).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossCheckStarted {
+    pub job_id: String,
+    pub repos: u64,
+}
+
+pub async fn start_cross_check(client: &EngineClient<'_>, project_id: &str, runner_id: &str) -> Result<CrossCheckStarted, Denied> {
+    client.post(&format!("/projects/{project_id}/cross-check"), &json!({ "runner_id": runner_id })).await
+}
+
 #[derive(Debug, PartialEq)]
 pub enum FoundProject<'a> {
     One(&'a ProjectRow),

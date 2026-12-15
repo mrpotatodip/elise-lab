@@ -3,6 +3,8 @@ use crate::commands::{confirm, fail};
 use crate::json;
 use crate::manage_args::Request;
 use crate::repos::{print_table, repo_json};
+use crate::scan::choose_runner;
+use crate::scan_args::ScanArgs;
 use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_manage::{self, FoundProject};
@@ -23,7 +25,66 @@ pub async fn run(store: &Store, request: Request, interactive: bool) -> Exit {
         Request::ProjectsCreate { name, json } => projects_create(store, &name, json).await,
         Request::ProjectsRename { project, name, json } => projects_rename(store, &project, &name, json).await,
         Request::ProjectsDelete { project, yes, json } => projects_delete(store, &project, yes, interactive, json).await,
+        Request::ProjectsRole { repo, role, json } => projects_role(store, &repo, role.as_deref(), json).await,
+        Request::ProjectsCrosscheck { project, runner, json } => projects_crosscheck(store, &project, runner, json).await,
     }
+}
+
+async fn projects_role(store: &Store, text: &str, role: Option<&str>, json: bool) -> Exit {
+    let client = match access::client(store, Scope::Admin, json) {
+        Ok(client) => client,
+        Err(exit) => return exit,
+    };
+    let repo = match access::repo(&client, text, json).await {
+        Ok(target) => target.repo,
+        Err(exit) => return exit,
+    };
+    let set = match cli_manage::set_role(&client, &repo.id, role.map(str::trim)).await {
+        Ok(set) => set,
+        Err(why) => return access::denied(json, why),
+    };
+    match &set.role {
+        Some(role) => json::say(json, &format!("{} is the {role} of its Project.", repo.name())),
+        None => json::say(json, &format!("Cleared the role of {}.", repo.name())),
+    }
+    if json {
+        return json::emit(Exit::Ok, json!({ "repo": short_repo(&repo), "role": set.role }), None);
+    }
+    Exit::Ok
+}
+
+async fn projects_crosscheck(store: &Store, text: &str, runner: Option<String>, json: bool) -> Exit {
+    let client = match access::client(store, Scope::Start, json) {
+        Ok(client) => client,
+        Err(exit) => return exit,
+    };
+    let project = match project_of(&client, text, json).await {
+        Ok(project) => project,
+        Err(exit) => return exit,
+    };
+    let args = ScanArgs { runner, json, ..ScanArgs::default() };
+    let runner = match choose_runner(store, &client, &args).await {
+        Ok(runner) => runner,
+        Err(exit) => return exit,
+    };
+    let started = match cli_manage::start_cross_check(&client, &project.id, &runner.id).await {
+        Ok(started) => started,
+        Err(why) => return access::denied(json, why),
+    };
+    json::say(
+        json,
+        &format!("Cross-check of {} queued for {} on {} repos. Its Runner reads them together.", project.name, runner.name, started.repos),
+    );
+    if json {
+        let shown = json!({
+            "jobId": started.job_id,
+            "project": short_project(&project),
+            "runner": { "id": runner.id, "name": runner.name },
+            "repos": started.repos,
+        });
+        return json::emit(Exit::Ok, shown, None);
+    }
+    Exit::Ok
 }
 
 fn needs_yes(json: bool, command: &str) -> Exit {
