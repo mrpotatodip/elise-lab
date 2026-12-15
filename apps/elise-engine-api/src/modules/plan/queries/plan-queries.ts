@@ -11,6 +11,7 @@ import {
 } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import { accountOwnerEffect } from "#/modules/account-owner";
 import type { BillingContext, PlanByKey } from "#/modules/plan/types";
 import { freeScansEffect, isOnFree } from "#/modules/billing";
 import type { Bindings } from "#/types/variables";
@@ -128,6 +129,7 @@ export const planDetailsEffect = (
   tenantId: string,
   now: Date,
   env: Pick<Bindings, "FREE_PLAN">,
+  callerUserId?: string,
 ): Effect.Effect<PlanDetails, DbError> =>
   Effect.gen(function* () {
     const row = yield* Effect.tryPromise({
@@ -171,6 +173,7 @@ export const planDetailsEffect = (
           catch: toDbError,
         });
     const seats = yield* seatsEffect(db, tenantId, now);
+    const owner = yield* accountOwnerEffect(db, tenantId, callerUserId);
     const { scans } = yield* monthSpendEffect(db, tenantId, monthStartOf(now));
     const trial = trialEndsAt
       ? { status: now < trialEndsAt ? ("active" as const) : ("used" as const), endsAt: trialEndsAt.toISOString() }
@@ -197,5 +200,6 @@ export const planDetailsEffect = (
       cancelAtPeriodEnd: row?.cancelAtPeriodEnd ?? false,
       scans,
       seats,
+      owner,
     };
   });

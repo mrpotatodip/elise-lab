@@ -45,7 +45,7 @@ export async function seedTenant(test: TestDb, slug = "acme") {
   await test.raw.insert(partyPersons).values({ partyId: party.id, firstName: "Ada", lastName: "Rossi" });
   const [tenant] = await test.raw
     .insert(tenants)
-    .values({ partyId: party.id, name: slug, slug, timezone: "UTC" })
+    .values({ partyId: party.id, ownerPartyId: party.id, name: slug, slug, timezone: "UTC" })
     .returning();
   return { tenantId: tenant.id, partyId: party.id };
 }

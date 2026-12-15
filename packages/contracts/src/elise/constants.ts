@@ -171,6 +171,12 @@ export const FREE_START_CODES = {
 } as const;
 
 // -----
+// Only the Account owner pays (ADR 0041): checkout, the Billing
+// portal and a Plan change refuse anyone else with 403 and this code.
+// -----
+export const ACCOUNT_OWNER_ONLY_CODE = "ACCOUNT_OWNER_ONLY";
+
+// -----
 // Repos and branches: caps per Account and per Repo
 // -----
 export const REPO_LIMIT_PER_TENANT = 200;

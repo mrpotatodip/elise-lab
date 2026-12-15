@@ -105,7 +105,13 @@ export const insertAccountEffect = (
 
           const [tenant] = await tx
             .insert(tenants)
-            .values({ partyId, name: account.accountName, slug: account.slug, timezone: account.timezone })
+            .values({
+              partyId,
+              ownerPartyId: partyId,
+              name: account.accountName,
+              slug: account.slug,
+              timezone: account.timezone,
+            })
             .returning();
           await ensureTenantRoles(tx, tenant.id);
           const tenantAdminRole = await findTenantRole(tx, tenant.id, TENANT_ADMIN_ROLE_KEY);

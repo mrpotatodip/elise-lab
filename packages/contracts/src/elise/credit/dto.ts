@@ -9,6 +9,7 @@ import {
   TRIAL_STATUS_VALUES,
 } from "../enums";
 import { SCAN_PROFILES } from "../scan/dto";
+import { AccountOwnerSchema } from "../team/dto";
 import { CREDIT_DEFAULT_PLAN_KEY } from "./constants";
 
 // -----
@@ -113,6 +114,7 @@ export const PlanDetailsSchema = z.object({
   cancelAtPeriodEnd: z.boolean().optional(),
   scans: z.number().int().min(0),
   seats: z.object({ members: z.number().int().min(0), pendingInvites: z.number().int().min(0) }),
+  owner: AccountOwnerSchema.optional(),
 });
 
 export type PlanTrial = z.infer<typeof PlanTrialSchema>;

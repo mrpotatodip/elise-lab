@@ -85,9 +85,21 @@ export const TeamInviteSchema = z.object({
   emailStatusAt: z.iso.datetime().nullable().optional(),
 });
 
+// -----
+// The Account owner (ADR 0041): the person who pays. isCaller says
+// whether the person asking is the owner. Optional on the reads while
+// an older engine does not send it.
+// -----
+export const AccountOwnerSchema = z.object({
+  partyId: TeamPartyIdSchema,
+  name: z.string(),
+  isCaller: z.boolean(),
+});
+
 export const TeamListSchema = z.object({
   members: z.array(TeamMemberSchema),
   invites: z.array(TeamInviteSchema),
+  owner: AccountOwnerSchema.optional(),
 });
 
 export const CreatedTeamInviteSchema = z.object({
@@ -122,6 +134,7 @@ export type CreateTeamInviteBody = z.infer<typeof CreateTeamInviteBodySchema>;
 export type AcceptTeamInviteBody = z.infer<typeof AcceptTeamInviteBodySchema>;
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 export type TeamInvite = z.infer<typeof TeamInviteSchema>;
+export type AccountOwner = z.infer<typeof AccountOwnerSchema>;
 export type TeamList = z.infer<typeof TeamListSchema>;
 export type CreatedTeamInvite = z.infer<typeof CreatedTeamInviteSchema>;
 export type TeamDeleted = z.infer<typeof TeamDeletedSchema>;

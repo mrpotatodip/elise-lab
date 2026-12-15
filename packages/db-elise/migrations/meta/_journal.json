@@ -1002,6 +1002,13 @@
       "when": 1797145380055,
       "tag": "0142_team_plan_twelve_dollars",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1797367403155,
+      "tag": "0143_account_owner",
+      "breakpoints": true
     }
   ]
 }

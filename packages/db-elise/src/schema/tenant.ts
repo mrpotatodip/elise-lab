@@ -33,6 +33,12 @@ export const tenants = pgTable(
     partyId: uuid("party_id")
       .notNull()
       .references(() => parties.id, { onDelete: "restrict" }),
+    // -----
+    // The Account owner (ADR 0041): the person who signed up and
+    // created the Account, and the only one who pays. Null only
+    // until the migration backfills it.
+    // -----
+    ownerPartyId: uuid("owner_party_id").references(() => partyPersons.partyId, { onDelete: "restrict" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     timezone: text("timezone").notNull(),

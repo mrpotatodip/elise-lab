@@ -35,8 +35,8 @@ import {
 } from "#/modules/team/queries";
 import type { InviteMailer, NoticeMailer, TeamFailure } from "#/modules/team/types";
 
-export const listTeamSvc = (db: AppDbType, accountId: string): Effect.Effect<TeamList, DbError> =>
-  listTeamEffect(db, accountId, new Date());
+export const listTeamSvc = (db: AppDbType, accountId: string, userId: string): Effect.Effect<TeamList, DbError> =>
+  listTeamEffect(db, accountId, new Date(), userId);
 
 export const listTeamRolesSvc = (db: AppDbType, accountId: string): Effect.Effect<TeamRoles, DbError> =>
   listAssignableRolesEffect(db, accountId);
