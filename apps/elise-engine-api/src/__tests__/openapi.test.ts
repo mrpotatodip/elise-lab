@@ -70,6 +70,7 @@ describe("GET /openapi.json", () => {
       "GET /scans/{scanId}/trace",
       "GET /team",
       "GET /team/invites/{token}",
+      "GET /team/owner-transfer",
       "GET /team/roles",
       "GET /team/two-factor-requirement",
       "GET /usage",

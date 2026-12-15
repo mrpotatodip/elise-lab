@@ -3,6 +3,7 @@ import {
   AcceptedTeamInviteSchema,
   CreatedTeamInviteSchema,
   OwnerTransferEndedSchema,
+  OwnerTransferReadSchema,
   OwnerTransferSchema,
   TeamInvitePreviewSchema,
   TeamListSchema,
@@ -38,6 +39,7 @@ export const listTeamDoc = describeRoute({
       "The Worker checks the session and that the login's Role in the account named by `x-account-id` holds `company:team:members:read`.",
       "The Worker reads the members with their Role and Groups.",
       "The Worker reads the invites that are not revoked, not accepted and not expired.",
+      "The owner and the named member also get `ownerTransfer` while an ownership transfer waits.",
     ],
     example: ["List the team:", bash(`curl ${EXAMPLE_BASE_URL}/team \\`, SESSION, ACCOUNT)],
   }),
@@ -99,6 +101,28 @@ export const createTeamInviteDoc = describeRoute({
 });
 
 const TRANSFER_EXAMPLE = `{ "id": "${INVITE_ID}", "toPartyId": "0c1f6d3a-7a3f-4a58-9d3e-5f1c0a7b9a10", "expiresAt": "2026-11-15T09:00:00.000Z" }`;
+
+export const readOwnerTransferDoc = describeRoute({
+  tags: ["team"],
+  security: SERVICE_SECURITY,
+  summary: "Read the waiting ownership transfer",
+  description: routeText({
+    context:
+      "Any member asks who owns the account and whether an offer waits for them. A member who is neither the owner nor the named person gets `ownerTransfer: null`.",
+    steps: [
+      "The Worker checks the session and that the caller holds a Role in the account.",
+      "An expired, cancelled or answered transfer is not shown.",
+    ],
+    example: ["Read the offer:", bash(`curl ${EXAMPLE_BASE_URL}/team/owner-transfer \\`, SESSION, ACCOUNT)],
+  }),
+  responses: {
+    200: jsonResponse(
+      "The owner and the waiting transfer, if the caller may see it.",
+      envelope(OwnerTransferReadSchema),
+    ),
+    ...errorResponses(400, 401, 403),
+  },
+});
 
 export const startOwnerTransferDoc = describeRoute({
   tags: ["team"],

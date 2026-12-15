@@ -265,3 +265,38 @@ describe("the named member accepts", () => {
     ]);
   });
 });
+
+describe("reading the waiting transfer", () => {
+  const ReadSchema = z.object({
+    data: z.object({ ownerTransfer: z.object({ toPartyId: z.string(), forCaller: z.boolean() }).nullish() }),
+  });
+  const read = async (who: Who, path: "/team" | "/team/owner-transfer") => {
+    const response = await callAs(app, accountId, path, { userId: who });
+    const transfer = ReadSchema.parse(await response.json()).data.ownerTransfer;
+    return transfer ? [transfer.toPartyId, transfer.forCaller] : null;
+  };
+
+  it("shows it on the Team read to the owner and a named admin, and to no other admin", async () => {
+    await startTo("ada", "cy");
+    const owner = await read("ada", "/team");
+    const named = await read("cy", "/team");
+    await startTo("ada", "bob");
+    expect([owner, named, await read("cy", "/team")]).toEqual([[partyOf.cy, false], [partyOf.cy, true], null]);
+  });
+
+  it("shows it to a named member who cannot read the Team, and to no other member", async () => {
+    await startTo("ada", "bob");
+    expect([
+      await read("bob", "/team/owner-transfer"),
+      await read("ada", "/team/owner-transfer"),
+      await read("dee", "/team/owner-transfer"),
+      await read("cy", "/team/owner-transfer"),
+    ]).toEqual([[partyOf.bob, true], [partyOf.bob, false], null, null]);
+  });
+
+  it("shows nothing once the transfer expired", async () => {
+    await startTo("ada", "bob");
+    await test.raw.update(tenantOwnerTransfers).set({ expiresAt: new Date(Date.now() - 1000) });
+    expect([await read("ada", "/team"), await read("bob", "/team/owner-transfer")]).toEqual([null, null]);
+  });
+});

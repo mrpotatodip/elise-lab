@@ -4,7 +4,7 @@ import { Button, buttonVariants } from "#/components/ui/button";
 import { retryRead } from "#/lib/engine-timeout";
 import { PLAN_PAGE_LABEL } from "../constants";
 import { planOffersQuery, planQuery, usePlanActions } from "../hooks";
-import { planUpgradeOffer, planUpgradeLabel } from "../utils";
+import { planAskOwner, planUpgradeOffer, planUpgradeLabel } from "../utils";
 
 const SIZE = "h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left";
 
@@ -18,6 +18,9 @@ export function PlanUpgradeButton() {
         Loading plans…
       </Button>
     );
+
+  const owner = plan.data?.owner;
+  if (owner?.isCaller === false) return <p>{planAskOwner(owner, "upgrade the plan")}</p>;
 
   const offer = planUpgradeOffer(offers.data ?? [], plan.data?.seats);
   if (offer === null)

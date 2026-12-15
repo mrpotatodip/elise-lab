@@ -17,9 +17,10 @@ import {
 } from "#/components/ui/dialog";
 import { Segmented } from "#/components/ui/segmented";
 import { PLAN_POINTS, PLAN_REFUND_LINE, PLAN_YEARLY_BACK_LINE } from "../constants";
-import { usePlanActions } from "../hooks";
+import { useAccountOwner, usePlanActions } from "../hooks";
 import type { PlanDetails, PlanOffer } from "../schemas";
 import {
+  planAskOwner,
   planCardViews,
   planMemberCap,
   planPriceView,
@@ -168,6 +169,7 @@ type ComparePlansProps = {
 
 export function ComparePlans({ data, offers, from, canManage, switching, onSwitched }: ComparePlansProps) {
   const [chosen, setChosen] = useState<PlanInterval>("month");
+  const owner = useAccountOwner();
   const views = planCardViews(data, offers, chosen);
   const shown = planShownInterval(data, chosen);
   const yearlyLocked = planYearlyLocked(data);
@@ -280,7 +282,7 @@ export function ComparePlans({ data, offers, from, canManage, switching, onSwitc
                   </div>
                 ) : (
                   <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-                    Ask an account admin to change the plan.
+                    {planAskOwner(owner, "change the plan")}
                   </p>
                 ))}
             </CardContent>

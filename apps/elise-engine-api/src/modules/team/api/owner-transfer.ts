@@ -4,17 +4,38 @@ import { runEffect } from "#/lib/effect-query";
 import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { AccountHeaderSchema } from "#/schemas";
-import { answerOwnerTransferSvc, cancelOwnerTransferSvc, startOwnerTransferSvc } from "#/modules/team/handlers";
+import {
+  answerOwnerTransferSvc,
+  cancelOwnerTransferSvc,
+  readOwnerTransferSvc,
+  startOwnerTransferSvc,
+} from "#/modules/team/handlers";
 import { requireAccountMember } from "#/modules/team/lib";
 import {
   acceptOwnerTransferDoc,
   cancelOwnerTransferDoc,
   declineOwnerTransferDoc,
+  readOwnerTransferDoc,
   startOwnerTransferDoc,
 } from "#/modules/team/openapi";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
+
+app.get(
+  "/owner-transfer",
+  readOwnerTransferDoc,
+  requireAccountMember,
+  zValidator("header", AccountHeaderSchema),
+  async (c) => {
+    const { "x-account-id": accountId } = c.req.valid("header");
+    const userId = userIdOf(c);
+    const data = await c
+      .get("deps")
+      .withTenant(c, accountId, (db) => runEffect(readOwnerTransferSvc(db, accountId, userId)));
+    return c.json({ data, error: null });
+  },
+);
 
 app.post(
   "/owner-transfer",

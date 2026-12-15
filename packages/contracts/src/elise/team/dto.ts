@@ -111,10 +111,26 @@ export const OwnerTransferSchema = z.object({
 
 export const OwnerTransferEndedSchema = z.object({ id: z.uuid() });
 
+// -----
+// The transfer still waiting, as a read shows it. Only the owner and
+// the named member get it; forCaller is true for the named member.
+// -----
+export const WaitingOwnerTransferSchema = OwnerTransferSchema.extend({ forCaller: z.boolean() });
+
+// -----
+// GET /team/owner-transfer: open to any member, because a named member
+// may hold no Power to read the Team.
+// -----
+export const OwnerTransferReadSchema = z.object({
+  owner: AccountOwnerSchema.optional(),
+  ownerTransfer: WaitingOwnerTransferSchema.nullable(),
+});
+
 export const TeamListSchema = z.object({
   members: z.array(TeamMemberSchema),
   invites: z.array(TeamInviteSchema),
   owner: AccountOwnerSchema.optional(),
+  ownerTransfer: WaitingOwnerTransferSchema.optional(),
 });
 
 export const CreatedTeamInviteSchema = z.object({
@@ -153,6 +169,8 @@ export type AccountOwner = z.infer<typeof AccountOwnerSchema>;
 export type StartOwnerTransferBody = z.infer<typeof StartOwnerTransferBodySchema>;
 export type OwnerTransfer = z.infer<typeof OwnerTransferSchema>;
 export type OwnerTransferEnded = z.infer<typeof OwnerTransferEndedSchema>;
+export type WaitingOwnerTransfer = z.infer<typeof WaitingOwnerTransferSchema>;
+export type OwnerTransferRead = z.infer<typeof OwnerTransferReadSchema>;
 export type TeamList = z.infer<typeof TeamListSchema>;
 export type CreatedTeamInvite = z.infer<typeof CreatedTeamInviteSchema>;
 export type TeamDeleted = z.infer<typeof TeamDeletedSchema>;

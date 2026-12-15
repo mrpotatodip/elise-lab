@@ -8,6 +8,7 @@ import {
   type CreateTeamInviteBody,
   type OwnerTransfer,
   type OwnerTransferEnded,
+  type OwnerTransferRead,
   type StartOwnerTransferBody,
   type TeamInvite,
   type TeamInvitePreview,
@@ -38,11 +39,18 @@ import {
   resetTwoFactorEffect,
   revokeInviteEffect,
   setTwoFactorRequirementEffect,
+  waitingOwnerTransferEffect,
 } from "#/modules/team/queries";
 import type { InviteMailer, NoticeMailer, TeamFailure } from "#/modules/team/types";
 
 export const listTeamSvc = (db: AppDbType, accountId: string, userId: string): Effect.Effect<TeamList, DbError> =>
   listTeamEffect(db, accountId, new Date(), userId);
+
+export const readOwnerTransferSvc = (
+  db: AppDbType,
+  accountId: string,
+  userId: string,
+): Effect.Effect<OwnerTransferRead, DbError> => waitingOwnerTransferEffect(db, accountId, userId, new Date());
 
 export const listTeamRolesSvc = (db: AppDbType, accountId: string): Effect.Effect<TeamRoles, DbError> =>
   listAssignableRolesEffect(db, accountId);

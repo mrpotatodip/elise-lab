@@ -1,15 +1,16 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { Effect } from "effect";
 import { findTenantRole, partyRoles, tenantOwnerTransfers, tenants, type TTenantOwnerTransfer } from "@repo/db-elise";
 import {
   TENANT_ADMIN_ROLE_KEY,
   type OwnerTransfer,
   type OwnerTransferEnded,
+  type OwnerTransferRead,
   type OwnerTransferResolutionValue,
 } from "@repo/contracts/elise";
-import type { AppTxDbType } from "#/lib/db-connection";
+import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
-import { requireAccountOwnerEffect } from "#/modules/account-owner";
+import { accountOwnerEffect, requireAccountOwnerEffect } from "#/modules/account-owner";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
   TEAM_MEMBER_NOT_FOUND,
@@ -68,6 +69,36 @@ const shown = (transfer: Pick<TTenantOwnerTransfer, "id" | "toPartyId" | "expire
   toPartyId: transfer.toPartyId,
   expiresAt: transfer.expiresAt.toISOString(),
 });
+
+export const waitingOwnerTransferEffect = (
+  db: AppDbType,
+  tenantId: string,
+  callerUserId: string | undefined,
+  now: Date,
+): Effect.Effect<OwnerTransferRead, DbError> =>
+  Effect.gen(function* () {
+    const owner = yield* accountOwnerEffect(db, tenantId, callerUserId);
+    const ownerTransfer = yield* Effect.tryPromise({
+      try: async () => {
+        if (!callerUserId) return null;
+        const [waiting] = await db
+          .select()
+          .from(tenantOwnerTransfers)
+          .where(
+            and(
+              eq(tenantOwnerTransfers.tenantId, tenantId),
+              isNull(tenantOwnerTransfers.resolution),
+              gt(tenantOwnerTransfers.expiresAt, now),
+            ),
+          );
+        if (!waiting) return null;
+        const forCaller = waiting.toPartyId === (await actorPartyOf(db, callerUserId));
+        return forCaller || owner?.isCaller ? { ...shown(waiting), forCaller } : null;
+      },
+      catch: toDbError,
+    });
+    return { owner, ownerTransfer };
+  });
 
 export const startOwnerTransferEffect = (
   db: AppTxDbType,

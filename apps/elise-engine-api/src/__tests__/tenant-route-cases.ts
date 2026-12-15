@@ -216,6 +216,7 @@ export const CROSS_ACCOUNT_CASES = {
     method: "POST",
     expect: "not-found",
   },
+  "GET /team/owner-transfer": serviceTest("modules/team/__tests__/owner-transfer.test.ts"),
   "POST /team/owner-transfer": serviceTest("modules/team/__tests__/owner-transfer.test.ts"),
   "DELETE /team/owner-transfer": serviceTest("modules/team/__tests__/owner-transfer.test.ts"),
   "POST /team/owner-transfer/accept": serviceTest("modules/team/__tests__/owner-transfer.test.ts"),

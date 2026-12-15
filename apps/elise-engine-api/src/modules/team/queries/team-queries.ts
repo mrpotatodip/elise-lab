@@ -34,7 +34,7 @@ import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db
 import { Conflict, DbError, Forbidden, Invalid, NotFound, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import { TRIAL_MAX_MEMBERS } from "#/lib/trial-plan";
-import { accountOwnerEffect } from "#/modules/account-owner";
+import { waitingOwnerTransferEffect } from "./owner-transfer-queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { readOnFree } from "#/modules/billing";
 import { createPersonLogin } from "#/modules/person-logins";
@@ -180,9 +180,10 @@ export const listTeamEffect = (
 
     const groupsOfMember = groupIdsBy(memberGroups);
     const groupsOfInvite = groupIdsBy(inviteGroups);
-    const owner = yield* accountOwnerEffect(db, tenantId, callerUserId);
+    const { owner, ownerTransfer } = yield* waitingOwnerTransferEffect(db, tenantId, callerUserId, now);
     return {
       owner,
+      ownerTransfer: ownerTransfer ?? undefined,
       members: members.map((member) => ({ ...member, groupIds: groupsOfMember.get(member.partyId) ?? [] })),
       invites: invites.map((invite) => ({
         ...invite,

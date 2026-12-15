@@ -32,6 +32,8 @@ import type { PlanDetails, PlanOffer } from "../schemas";
 import type { PlanCheckoutReturn } from "../types";
 import {
   PLAN_STATUS_VIEW,
+  planAskOwner,
+  planOwnerSentence,
   planBilledYearlySentence,
   planBillingAction,
   planConfirmingPayment,
@@ -116,6 +118,11 @@ function CheckoutNote({
   return null;
 }
 
+function OwnerLine({ owner }: { owner: PlanDetails["owner"] }) {
+  if (owner === undefined) return null;
+  return <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">{planOwnerSentence(owner)}</p>;
+}
+
 const ALERT_VARIANT = { success: "success", warning: "warning", destructive: "destructive", neutral: "info" } as const;
 
 const ACTION = buttonVariants({ variant: "outline", size: "sm" });
@@ -160,6 +167,7 @@ function NoPlanView({
           )
         }
       />
+      <OwnerLine owner={data.owner} />
       <CheckoutNote checkout={checkout} confirming={confirming} gaveUp={gaveUp} />
       {free !== undefined && !confirming && (
         <>
@@ -249,6 +257,8 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
         badges={<Badge variant={status.variant}>{status.label}</Badge>}
       />
 
+      <OwnerLine owner={data.owner} />
+
       <CheckoutNote checkout={checkout} confirming={confirming} gaveUp={gaveUp} />
 
       {status.note !== null && (
@@ -281,7 +291,7 @@ export function PlanCard({ checkout }: { checkout?: PlanCheckoutReturn }) {
                 {billing === "support" ? (
                   <PlanSupportLine lead={PLAN_SUPPORT_LINE} />
                 ) : (
-                  "Ask an account admin to change the plan."
+                  planAskOwner(data.owner, "change the plan")
                 )}
               </p>
             )
