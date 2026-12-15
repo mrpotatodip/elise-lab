@@ -15,6 +15,7 @@ export * from "./tenant-subscriptions";
 export * from "./tenant-lifetime-purchases";
 export * from "./tenant-credit-ledger";
 export * from "./tenant-team-invites";
+export * from "./tenant-owner-transfers";
 export * from "./tenant-anthropic-keys";
 export * from "./tenant-data-keys";
 export * from "./tenant-runners";

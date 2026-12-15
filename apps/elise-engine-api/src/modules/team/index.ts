@@ -5,6 +5,7 @@ import {
   createTeamInviteAPI,
   listTeamAPI,
   listTeamRolesAPI,
+  ownerTransferAPI,
   previewTeamInviteAPI,
   resetTeamMemberTwoFactorAPI,
   revokeTeamInviteAPI,
@@ -18,6 +19,7 @@ app.route("/", listTeamRolesAPI);
 app.route("/", createTeamInviteAPI);
 app.route("/", revokeTeamInviteAPI);
 app.route("/", resetTeamMemberTwoFactorAPI);
+app.route("/", ownerTransferAPI);
 app.route("/", twoFactorRequirementAPI);
 app.route("/", previewTeamInviteAPI);
 app.route("/", acceptTeamInviteAPI);

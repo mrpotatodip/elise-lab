@@ -96,6 +96,21 @@ export const AccountOwnerSchema = z.object({
   isCaller: z.boolean(),
 });
 
+// -----
+// Handing the Account to a member (ADR 0041): the owner starts a
+// transfer to a member and the member accepts or declines it. One
+// transfer waits per Account and it stops after TEAM_INVITE_TTL_MS.
+// -----
+export const StartOwnerTransferBodySchema = z.object({ partyId: TeamPartyIdSchema });
+
+export const OwnerTransferSchema = z.object({
+  id: z.uuid(),
+  toPartyId: TeamPartyIdSchema,
+  expiresAt: z.iso.datetime(),
+});
+
+export const OwnerTransferEndedSchema = z.object({ id: z.uuid() });
+
 export const TeamListSchema = z.object({
   members: z.array(TeamMemberSchema),
   invites: z.array(TeamInviteSchema),
@@ -135,6 +150,9 @@ export type AcceptTeamInviteBody = z.infer<typeof AcceptTeamInviteBodySchema>;
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 export type TeamInvite = z.infer<typeof TeamInviteSchema>;
 export type AccountOwner = z.infer<typeof AccountOwnerSchema>;
+export type StartOwnerTransferBody = z.infer<typeof StartOwnerTransferBodySchema>;
+export type OwnerTransfer = z.infer<typeof OwnerTransferSchema>;
+export type OwnerTransferEnded = z.infer<typeof OwnerTransferEndedSchema>;
 export type TeamList = z.infer<typeof TeamListSchema>;
 export type CreatedTeamInvite = z.infer<typeof CreatedTeamInviteSchema>;
 export type TeamDeleted = z.infer<typeof TeamDeletedSchema>;

@@ -36,6 +36,8 @@ const MANAGER_ROUTES: Array<[string, string, string | undefined]> = [
   ["GET", "/team/roles", undefined],
   ["POST", "/team/invites", JSON.stringify({ email: "bo@example.com", role: "workspace_member" })],
   ["DELETE", `/team/invites/${ID}`, undefined],
+  ["POST", "/team/owner-transfer", JSON.stringify({ partyId: ID })],
+  ["DELETE", "/team/owner-transfer", undefined],
   ["POST", `/team/members/${ID}/two-factor/reset`, undefined],
   ["GET", "/team/two-factor-requirement", undefined],
   ["PUT", "/team/two-factor-requirement", JSON.stringify({ required: true })],

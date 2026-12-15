@@ -23,6 +23,9 @@ export const TEAM_EMAIL_TAKEN = "A login with this email already exists";
 export const TEAM_MEMBER_NOT_FOUND = "Member not found";
 export const TEAM_RESET_SELF = "Ask another admin to reset your Two-factor";
 export const TEAM_RESET_ADMIN_FORBIDDEN = "Only an owner can reset another admin's Two-factor";
+export const TEAM_TRANSFER_SELF = "You already own this account";
+export const TEAM_TRANSFER_NOT_FOUND = "No ownership transfer is waiting for you";
+export const TEAM_TRANSFER_NONE_WAITING = "No ownership transfer is waiting";
 export const TEAM_WORKSPACE_ADMIN_ROLE_KEY = "workspace_admin";
 
 export const TEAM_PENDING_EMAIL_CONSTRAINT = "uq_tenant_team_invites_pending_email";
