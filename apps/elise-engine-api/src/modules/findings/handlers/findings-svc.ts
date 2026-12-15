@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import type { FindingList, FindingsQuery, FindingTriage, FindingTriageBody } from "@repo/contracts/elise";
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, NotFound, type DbError, type ExternalError } from "#/lib/effect-query";
+import { attachCrossChecksEffect } from "#/modules/cross-check";
 import { sealerEffect, unsealerEffect } from "#/modules/sealed-data";
 import {
   defaultBranchScannedEffect,
@@ -15,13 +16,18 @@ export const listFindingsSvc = (
   accountId: string,
   query: FindingsQuery,
   masterKey: string | undefined,
-): Effect.Effect<FindingList, DbError> =>
+  withCrossCheck = false,
+): Effect.Effect<FindingList, DbError | ExternalError> =>
   Effect.gen(function* () {
     const unsealer = yield* unsealerEffect(db, masterKey, accountId);
     const rows = yield* listFindingsEffect(db, accountId, query, unsealer);
     const hasMore = rows.length > query.limit;
     const offset = query.cursor ? Number(query.cursor) : 0;
-    const page = { findings: rows.slice(0, query.limit), nextCursor: hasMore ? String(offset + query.limit) : null };
+    const shown = rows.slice(0, query.limit);
+    const page = {
+      findings: withCrossCheck ? yield* attachCrossChecksEffect(db, accountId, shown, unsealer) : shown,
+      nextCursor: hasMore ? String(offset + query.limit) : null,
+    };
     if (query.scanId) return page;
     const scanned = rows.length > 0 || (yield* defaultBranchScannedEffect(db, accountId, query.repo));
     return { ...page, scanned };

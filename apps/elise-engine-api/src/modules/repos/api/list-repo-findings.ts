@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { RepoFindingsQuerySchema, RepoParamSchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { mayReadCrossCheck } from "#/lib/may-read-cross-check";
 import { zValidator } from "#/lib/zod-validator";
 import { listRepoFindingsSvc } from "#/modules/repos/handlers";
 import { listRepoFindingsDoc } from "#/modules/repos/openapi";
@@ -19,10 +20,11 @@ app.get(
     const { "x-account-id": accountId } = c.req.valid("header");
     const { repoId } = c.req.valid("param");
     const query = c.req.valid("query");
+    const withCrossCheck = await mayReadCrossCheck(c, accountId);
     const data = await c
       .get("deps")
       .withTenant(c, accountId, (db) =>
-        runEffect(listRepoFindingsSvc(db, accountId, repoId, query, c.env.DATA_MASTER_KEY)),
+        runEffect(listRepoFindingsSvc(db, accountId, repoId, query, c.env.DATA_MASTER_KEY, withCrossCheck)),
       );
     return c.json({ data, error: null });
   },

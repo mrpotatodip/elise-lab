@@ -216,3 +216,20 @@ export const DEFAULT_SOURCE_PROVIDER = "github" satisfies SourceProviderValue;
 export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive"] as const;
 
 export type RunnerJobSourceValue = (typeof RUNNER_JOB_SOURCE_VALUES)[number];
+
+// -----
+// What a Cross-check says of a Finding (ADR 0038). Twin of the CHECK
+// constraint on scan_cross_check_verdicts in db-elise. A closed set,
+// so an agent can branch on it.
+// -----
+export const CROSS_CHECK_VERDICT_VALUES = ["confirmed", "mitigated", "unverified"] as const;
+
+export type CrossCheckVerdictValue = (typeof CROSS_CHECK_VERDICT_VALUES)[number];
+
+// -----
+// How a Cross-check run ended, as the Runner reports it. Only a
+// succeeded one writes verdicts.
+// -----
+export const CROSS_CHECK_OUTCOME_VALUES = ["succeeded", "failed", "stopped"] as const;
+
+export type CrossCheckOutcomeValue = (typeof CROSS_CHECK_OUTCOME_VALUES)[number];

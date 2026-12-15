@@ -120,6 +120,15 @@ export const PROJECT_LIMIT_PER_TENANT = 50;
 export const REPO_ROLE_MAX = PROJECT_NAME_MAX;
 
 // -----
+// Cross-check: what one result may carry (ADR 0038)
+// -----
+export const CROSS_CHECK_VERDICTS_MAX = 500;
+export const CROSS_CHECK_CITATIONS_MAX = 10;
+export const CROSS_CHECK_REPOS_MAX = 20;
+export const CROSS_CHECK_NOTE_MAX = 2000;
+export const CROSS_CHECK_FILE_MAX = 1000;
+
+// -----
 // Verdict: an accepted risk lasts at most this many days;
 // a pass needs succeeded scans of the commit whose weights
 // add up to VERDICT_MIN_SCANS. A scan weighs what its Skill

@@ -56,6 +56,7 @@ export const NOT_TENANT_ROUTES: readonly string[] = [
   "GET /runners/jobs/:scanId/archive",
   "POST /runners/jobs/:scanId/trace",
   "POST /runners/jobs/:scanId/findings",
+  "POST /runners/cross-checks/:projectId/result",
   "GET /runners/me",
   "DELETE /runners/me",
   "DELETE /cli-access/me",

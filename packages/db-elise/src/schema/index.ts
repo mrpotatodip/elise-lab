@@ -27,5 +27,6 @@ export * from "./scans";
 export * from "./finished-scan";
 export * from "./scan-finding-comments";
 export * from "./scan-signals";
+export * from "./scan-cross-check-verdicts";
 export * from "./scan-trace-entries";
 export * from "./scan-upload-archives";

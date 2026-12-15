@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { CrossCheckVerdictSchema } from "../cross-check";
 import { FindingPlainSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
@@ -312,6 +313,7 @@ export const FindingSchema = z.object({
   attackPath: z.array(AttackPathStepSchema).optional(),
   createdAt: z.string(),
   triage: FindingTriageSchema.nullable(),
+  crossCheck: CrossCheckVerdictSchema.nullable().optional(),
 });
 
 export const FindingListItemSchema = FindingSchema.extend({

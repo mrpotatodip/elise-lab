@@ -1,0 +1,355 @@
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
+import {
+  scanCrossCheckVerdicts,
+  scanFindings,
+  scanFindingTriage,
+  scanRepos,
+  scans,
+  tenantProjects,
+} from "@repo/db-elise/schema";
+import {
+  CrossCheckResultSavedSchema,
+  CrossCheckVerdictSchema,
+  type AccessPower,
+  type CrossCheckCitation,
+  type RunnerIdentity,
+  type SaveCrossCheckResultBody,
+} from "@repo/contracts/elise";
+import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
+import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
+
+const RUNNER_TOKEN = "cross-check-runner-token";
+const OTHER_RUNNER_TOKEN = "cross-check-other-runner-token";
+const WEB_URL = "https://github.com/acme/web";
+const API_URL = "https://github.com/acme/api";
+const LONE_URL = "https://github.com/acme/lone";
+const WEB_COMMIT = "web-commit-1";
+const API_COMMIT = "api-commit-1";
+const NOTE = "the API checks the user id in src/auth.ts";
+
+const fp = (letter: string) => letter.repeat(64);
+const FP_A = fp("a");
+const FP_B = fp("b");
+
+const DASHBOARD: ReadonlySet<AccessPower> = new Set<AccessPower>(["company:dashboard:read", "company:summary:read"]);
+const WATCHER: ReadonlySet<AccessPower> = new Set<AccessPower>(["company:summary:read"]);
+
+let test: TestDb;
+let tenantId: string;
+let otherTenantId: string;
+let projectId: string;
+let otherProjectId: string;
+let web: string;
+let api: string;
+let lone: string;
+let otherRepo: string;
+let runner: RunnerIdentity;
+let otherRunner: RunnerIdentity;
+let held: ReadonlySet<AccessPower> = DASHBOARD;
+let counter = 0;
+
+const identities = new Map<string, () => RunnerIdentity>([
+  [RUNNER_TOKEN, () => runner],
+  [OTHER_RUNNER_TOKEN, () => otherRunner],
+]);
+const app = tenantRouteApp(() => test, {
+  sessionUserId: async () => "reader",
+  userHasPower: async (_c, _userId, _accountId, power) => held.has(power),
+  runnerIdentity: async (_c, token) => identities.get(token)?.() ?? null,
+});
+
+const Envelope = z.object({ data: z.unknown(), error: z.unknown() });
+const FindingsOut = z.object({
+  findings: z.array(z.object({ fingerprint: z.string(), crossCheck: CrossCheckVerdictSchema.nullish() })),
+});
+
+const commits = (over: { web?: string; api?: string } = {}) => [
+  { repoId: web, branch: "main", commit: over.web ?? WEB_COMMIT },
+  { repoId: api, branch: "main", commit: over.api ?? API_COMMIT },
+];
+
+const judged = (
+  verdict: "confirmed" | "mitigated" | "unverified",
+  over: Partial<{ repoId: string; fingerprint: string; citations: CrossCheckCitation[]; note: string | null }> = {},
+) => ({
+  repoId: web,
+  fingerprint: FP_A,
+  verdict,
+  citations: [{ repoId: api, file: "src/auth.ts", line: 12 }],
+  note: NOTE,
+  ...over,
+});
+
+const resultOf = (over: Partial<SaveCrossCheckResultBody> = {}): SaveCrossCheckResultBody => ({
+  outcome: "succeeded",
+  repos: commits(),
+  verdicts: [judged("mitigated")],
+  ...over,
+});
+
+const post = async (body: SaveCrossCheckResultBody, project = projectId, token = RUNNER_TOKEN) => {
+  const { env } = fakeBindings();
+  const res = await app.fetch(
+    new Request(`http://localhost/runners/cross-checks/${project}/result`, {
+      method: "POST",
+      headers: new Headers({ authorization: `Bearer ${token}`, "content-type": "application/json" }),
+      body: JSON.stringify(body),
+    }),
+    env,
+    testExecutionContext,
+  );
+  return { status: res.status, body: Envelope.parse(await res.json()) };
+};
+
+const findingsOf = async (scanId: string) => {
+  const res = await callAs(app, tenantId, `/findings?scanId=${scanId}`);
+  return FindingsOut.parse(Envelope.parse(await res.json()).data).findings;
+};
+const verdictOf = async (scanId: string, fingerprint: string) =>
+  (await findingsOf(scanId)).find((finding) => finding.fingerprint === fingerprint)?.crossCheck ?? null;
+const rows = () => test.raw.select().from(scanCrossCheckVerdicts);
+const verdictRoute = async (repoId: string) =>
+  Envelope.parse(await (await callAs(app, tenantId, `/repos/${repoId}/verdict`)).json());
+
+const seedScan = async (repoId: string, commitSha: string, createdAt: string, accountId = tenantId) => {
+  counter += 1;
+  const id = `cc-scan-${counter}`;
+  await test.raw.insert(scans).values(
+    scanValues(accountId, repoId, id, createdAt, {
+      skill: "full",
+      branch: "main",
+      branchId: await branchIdOf(test, repoId),
+      commitSha,
+    }),
+  );
+  return id;
+};
+const seedFinding = (scanId: string, fingerprint: string, title: string) =>
+  test.raw.insert(scanFindings).values({
+    tenantId,
+    scanId,
+    findingId: title,
+    fingerprint,
+    status: "confirmed",
+    severity: "high",
+    title,
+    class: "authz",
+  });
+
+let webScan: string;
+let apiScan: string;
+
+beforeAll(async () => {
+  test = await openTestDb();
+  tenantId = (await seedTenant(test, "acme")).tenantId;
+  const other = await seedTenant(test, "other");
+  otherTenantId = other.tenantId;
+  web = await seedRepo(test, tenantId, WEB_URL);
+  api = await seedRepo(test, tenantId, API_URL);
+  lone = await seedRepo(test, tenantId, LONE_URL);
+  otherRepo = await seedRepo(test, otherTenantId, "https://github.com/other/app");
+  [{ id: projectId }, { id: otherProjectId }] = [
+    ...(await test.raw.insert(tenantProjects).values({ tenantId, name: "Shop" }).returning()),
+    ...(await test.raw.insert(tenantProjects).values({ tenantId: otherTenantId, name: "Shop" }).returning()),
+  ];
+  await test.raw.update(scanRepos).set({ projectId, projectRole: "frontend" }).where(eq(scanRepos.id, web));
+  await test.raw.update(scanRepos).set({ projectId, projectRole: "api" }).where(eq(scanRepos.id, api));
+  runner = { runnerId: crypto.randomUUID(), name: "laptop", accountId: tenantId, accountName: "acme" };
+  otherRunner = { runnerId: crypto.randomUUID(), name: "other", accountId: otherTenantId, accountName: "other" };
+  webScan = await seedScan(web, WEB_COMMIT, "2026-12-01T00:00:00Z");
+  apiScan = await seedScan(api, API_COMMIT, "2026-12-01T00:00:00Z");
+  await seedFinding(webScan, FP_A, "Client trusts the user id");
+  await seedFinding(webScan, FP_B, "Other web finding");
+  await seedFinding(apiScan, FP_B, "API finding");
+});
+
+afterAll(async () => {
+  await test.close();
+});
+
+beforeEach(async () => {
+  held = DASHBOARD;
+  await test.raw.delete(scanCrossCheckVerdicts);
+  await test.raw
+    .delete(scans)
+    .where(and(eq(scans.tenantId, tenantId), eq(scans.skill, "full"), eq(scans.commitSha, "newer-commit")));
+});
+
+describe("POST /runners/cross-checks/:projectId/result", () => {
+  it("keeps a verdict with its citation, note and commits, and shows it on the Finding", async () => {
+    const saved = await post(resultOf());
+
+    expect(saved.status).toBe(200);
+    expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toEqual({ recorded: true, stored: 1, downgraded: 0 });
+    expect(await verdictOf(webScan, FP_A)).toMatchObject({
+      verdict: "mitigated",
+      citations: [{ repoId: api, file: "src/auth.ts", line: 12 }],
+      note: NOTE,
+      commits: commits(),
+      outOfDate: false,
+    });
+  });
+
+  it.each(["confirmed", "mitigated"] as const)(
+    "stores a %s verdict with no citation as unverified",
+    async (verdict) => {
+      const saved = await post(resultOf({ verdicts: [judged(verdict, { citations: [] })] }));
+
+      expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toEqual({ recorded: true, stored: 1, downgraded: 1 });
+      expect(await verdictOf(webScan, FP_A)).toMatchObject({ verdict: "unverified", citations: [] });
+    },
+  );
+
+  it("refuses a citation that names a Repo outside the Project and writes nothing", async () => {
+    const refused = await post(
+      resultOf({
+        verdicts: [
+          judged("confirmed", { fingerprint: FP_B }),
+          judged("mitigated", { citations: [{ repoId: lone, file: "a.ts", line: 1 }] }),
+        ],
+      }),
+    );
+
+    expect(refused.status).toBe(400);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it.each([
+    ["a Finding", (repoId: string) => judged("confirmed", { repoId })],
+    ["a citation", (repoId: string) => judged("confirmed", { citations: [{ repoId, file: "a.ts", line: 1 }] })],
+    ["a commit", () => judged("confirmed")],
+  ])("refuses %s that names a Repo of another Account and writes nothing", async (label, verdictFor) => {
+    const verdicts = [verdictFor(otherRepo)];
+    const repos = label === "a commit" ? [...commits(), { repoId: otherRepo, branch: "main", commit: "x" }] : commits();
+    const refused = await post(resultOf({ verdicts, repos }));
+
+    expect(refused.status).toBe(400);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("refuses a verdict for a Finding the Repo does not hold", async () => {
+    const refused = await post(resultOf({ verdicts: [judged("confirmed", { fingerprint: fp("9") })] }));
+
+    expect(refused.status).toBe(400);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("answers 404 for a Project of another Account", async () => {
+    expect((await post(resultOf(), otherProjectId)).status).toBe(404);
+  });
+
+  it("answers 401 for a token no Runner holds", async () => {
+    expect((await post(resultOf(), projectId, "nobody")).status).toBe(401);
+  });
+
+  it("gives a Finding the result does not mention no verdict row", async () => {
+    await post(resultOf());
+
+    expect((await rows()).map((row) => row.fingerprint)).toEqual([FP_A]);
+    expect(await verdictOf(webScan, FP_B)).toBeNull();
+  });
+
+  it("replaces the verdict of each Finding it judges and keeps the one of a Finding it skips", async () => {
+    await post(
+      resultOf({
+        verdicts: [judged("mitigated"), judged("confirmed", { fingerprint: FP_B })],
+      }),
+    );
+    await post(
+      resultOf({
+        repos: commits({ web: "web-commit-2" }),
+        verdicts: [judged("confirmed", { note: "no check found" })],
+      }),
+    );
+
+    expect(await verdictOf(webScan, FP_A)).toMatchObject({
+      verdict: "confirmed",
+      note: "no check found",
+      commits: commits({ web: "web-commit-2" }),
+    });
+    expect(await verdictOf(webScan, FP_B)).toMatchObject({ verdict: "confirmed", commits: commits() });
+    expect(await rows()).toHaveLength(2);
+  });
+
+  it.each(["failed", "stopped"] as const)("writes and changes nothing for a %s run", async (outcome) => {
+    await post(resultOf());
+    const before = await rows();
+
+    const ended = await post(
+      resultOf({
+        outcome,
+        verdicts: [judged("confirmed", { note: "new" }), judged("mitigated", { fingerprint: FP_B })],
+      }),
+    );
+
+    expect(CrossCheckResultSavedSchema.parse(ended.body.data)).toEqual({ recorded: false, stored: 0, downgraded: 0 });
+    expect(await rows()).toEqual(before);
+  });
+
+  it("seals the note and the citations at rest and opens them on read", async () => {
+    await post(resultOf());
+    const [row] = await rows();
+
+    expect(row.note?.startsWith("sealed:v1:")).toBe(true);
+    expect(row.citationsJson.startsWith("sealed:v1:")).toBe(true);
+    expect(JSON.stringify(row)).not.toContain("src/auth.ts");
+    expect((await verdictOf(webScan, FP_A))?.note).toBe(NOTE);
+  });
+});
+
+describe("a verdict beside a Finding", () => {
+  it("changes no decision, no Finding and no Verdict", async () => {
+    const decisionsBefore = await test.raw.select().from(scanFindingTriage);
+    const findingsBefore = (await findingsOf(webScan)).map(({ crossCheck: _hint, ...rest }) => rest);
+    const verdictBefore = await verdictRoute(web);
+
+    await post(resultOf({ verdicts: [judged("mitigated"), judged("confirmed", { fingerprint: FP_B })] }));
+
+    expect(await test.raw.select().from(scanFindingTriage)).toEqual(decisionsBefore);
+    expect((await findingsOf(webScan)).map(({ crossCheck: _hint, ...rest }) => rest)).toEqual(findingsBefore);
+    expect(await verdictRoute(web)).toEqual(verdictBefore);
+  });
+
+  it.each([
+    ["the Finding's Repo", () => web],
+    ["the cited Repo", () => api],
+  ])("reads as out of date when %s has a newer Scan of another commit", async (_label, repoOf) => {
+    await post(resultOf());
+    await seedScan(repoOf(), "newer-commit", "2999-01-01T00:00:00Z");
+
+    const stale = await verdictOf(webScan, FP_A);
+
+    expect(stale).toMatchObject({ verdict: "mitigated", outOfDate: true });
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("stays current when a newer Scan read the same commit", async () => {
+    await post(resultOf());
+    await seedScan(web, WEB_COMMIT, "2999-01-01T00:00:00Z");
+
+    expect((await verdictOf(webScan, FP_A))?.outOfDate).toBe(false);
+  });
+
+  it("is hidden from a login without the Dashboard Power", async () => {
+    await post(resultOf());
+    held = WATCHER;
+
+    const res = await callAs(app, tenantId, `/repos/${web}/findings`);
+    const seen = FindingsOut.parse(Envelope.parse(await res.json()).data).findings;
+
+    expect(seen.map((finding) => finding.fingerprint).toSorted()).toEqual([FP_A, FP_B]);
+    expect(seen.map((finding) => finding.crossCheck ?? null)).toEqual([null, null]);
+  });
+
+  it("shows on the Repo's Findings for a login with the Dashboard Power", async () => {
+    await post(resultOf());
+
+    const res = await callAs(app, tenantId, `/repos/${web}/findings`);
+    const seen = FindingsOut.parse(Envelope.parse(await res.json()).data).findings;
+
+    expect(seen.find((finding) => finding.fingerprint === FP_A)?.crossCheck?.verdict).toBe("mitigated");
+  });
+});
