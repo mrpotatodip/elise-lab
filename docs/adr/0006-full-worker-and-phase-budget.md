@@ -1,5 +1,7 @@
 # Full worker, profiles and one budget pool
 
+Note, 2026-12, decided and not built yet: ADR 0039 removes the `quick` and `deep` Profiles. Every new Scan does the `standard` work, with a $24 cap. The rules below on the Pool, Partial Scans and lowering or raising the limit still hold.
+
 How `apps/elise-engine-api` runs a Scan with the `full` Skill, how a Scan's Budget cap is set from its Profile and spent, and who may run one. Terms: `apps/elise-engine-api/GLOSSARY.md` (Full worker, Profile, Phase, Runner, Partial Scan, Budget cap, Pool, Verdict weight, Outbound handler). A Step is still cloning, auditing or saving; a Phase is a part of the audit and is never called a Step.
 
 ## Two workers inside one Worker

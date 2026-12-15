@@ -1,5 +1,7 @@
 # Can this commit ship?
 
+Note, 2026-12, decided and not built yet: ADR 0039 leaves one Profile for new Scans. A new Scan weighs 1 when it met the standard work and 0 when it didn't. Old Scans keep the weight they earned.
+
 How `GET /repos/:repoId/verdict?commit=<sha>` decides in `apps/elise-engine-api`. Terms: `apps/elise-engine-api/GLOSSARY.md` (Verdict, Verdict weight, Partial Scan, Accepted risk, Prior finding). Rules in code: `modules/verdict/utils/judge-commit.ts`.
 
 ## What a Verdict claims
