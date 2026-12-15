@@ -17,7 +17,7 @@ Read only. Run `git fetch --prune`, then work out:
 - **Review**: a PR that changes `apps/elise-runner-cli` or the `full` Skill needs a `/code-review` (the repo skill) before it merges (`apps/elise-runner-cli/CLAUDE.md`). With none on record, say so in the plan.
 - **Hold**: whether a live app is kept off `main`. Read project memory and the open issues it names. A held app runs a deploy-only branch (`root/chore/deploy-*`), recorded in memory with the live commit.
 - **Migrate**: migrations in `packages/db-elise` that are not applied to the live database, proven with `pnpm --filter @repo/db-elise db:rehearse`.
-- **Deploy**: for each app, what changed since its **live commit** (recorded in memory) in its folder or in `packages/`. An unrecorded live commit counts as changed; say so. For a contracts change, take the order from `docs/standards/contracts.md` section 5.
+- **Deploy**: for each app, what changed since its **live commit**: the git tag `live/engine`, `live/dashboard` or `live/marketing`, which `scripts/deploy-clean.mjs` moves on each deploy. List it with `git log --oneline live/<app>..origin/main -- apps/<app> packages/`, and name every commit that is not part of the PRs being landed (it ships too: ask about it). A missing tag counts as changed; say so. For a contracts change, take the order from `docs/standards/contracts.md` section 5.
 - **Clean**: every candidate from step 4, by name.
 
 Show the plan with what will stay undone and why (held app, human ticket, Runner release), then wait for the yes.
@@ -56,7 +56,7 @@ The Runner CLI ships by an `elise-runner-v*` tag, which is a public release: rep
 
 Verify each deploy with `curl -s -o /dev/null -w "%{http_code}"`: `https://api.eliselab.com/me` is 401, `https://app.eliselab.com` and `https://eliselab.com` answer 200 or a redirect.
 
-Done when every planned app passes its check and memory records its new live commit and branch.
+Done when every planned app passes its check and its `live/<app>` tag names the deployed commit (`git push -f origin live/<app>` when the user wants it shared). Memory records only a held app's deploy-only branch, never a live commit.
 
 ## 4. Clean
 

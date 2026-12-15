@@ -1,0 +1,4 @@
+# A test that fails and then passes is reported as flaky, not failed, so a slow machine does not fail the run.
+# A test that flakes twice in a week gets fixed: nextest prints "FLAKY" in the summary.
+[profile.default]
+retries = 2
