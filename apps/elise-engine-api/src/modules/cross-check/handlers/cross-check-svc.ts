@@ -13,6 +13,7 @@ import {
   CROSS_CHECK_REPO_NOT_IN_PROJECT,
 } from "#/modules/cross-check/constants";
 import {
+  finishCrossCheckJobsEffect,
   findingKey,
   heldFindingKeysEffect,
   projectRepoIdsEffect,
@@ -42,7 +43,10 @@ export const saveCrossCheckResultSvc = (
     const accountId = runner.accountId;
     const members = yield* projectRepoIdsEffect(db, accountId, projectId);
     if (members === null) return yield* new NotFound({ message: CROSS_CHECK_PROJECT_NOT_FOUND });
-    if (body.outcome !== "succeeded") return NOTHING_RECORDED;
+    if (body.outcome !== "succeeded") {
+      yield* finishCrossCheckJobsEffect(db, accountId, runner.runnerId, projectId, "failed", now);
+      return NOTHING_RECORDED;
+    }
 
     const named = [
       ...body.repos.map((commit) => commit.repoId),
@@ -72,6 +76,7 @@ export const saveCrossCheckResultSvc = (
       catch: toExternalError,
     });
     yield* upsertVerdictsEffect(db, accountId, rows, now);
+    yield* finishCrossCheckJobsEffect(db, accountId, runner.runnerId, projectId, "succeeded", now);
     return {
       recorded: true,
       stored: rows.length,

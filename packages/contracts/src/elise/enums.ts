@@ -211,9 +211,12 @@ export const DEFAULT_SOURCE_PROVIDER = "github" satisfies SourceProviderValue;
 
 // -----
 // What a Runner job reads: a git clone, or an uploaded zip (an
-// archive). Not a database enum: only the job carries it.
+// archive). cross_check is not a source but a job kind: a Runner
+// that lists it in its claim knows how to run a Cross-check, and
+// the engine starts one only on such a Runner. Not a database enum:
+// only the job carries it.
 // -----
-export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive"] as const;
+export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive", "cross_check"] as const;
 
 export type RunnerJobSourceValue = (typeof RUNNER_JOB_SOURCE_VALUES)[number];
 

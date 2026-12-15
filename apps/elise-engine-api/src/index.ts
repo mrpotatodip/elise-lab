@@ -17,7 +17,7 @@ import authRoutes from "#/modules/auth";
 import { runFreeAlert } from "#/modules/billing/api";
 import cliAccessRoutes from "#/modules/cli-access";
 import filesRoutes from "#/modules/files";
-import { saveCrossCheckResultAPI } from "#/modules/cross-check";
+import { claimCrossCheckAPI, saveCrossCheckResultAPI, startCrossCheckAPI } from "#/modules/cross-check";
 import findingCommentsRoutes from "#/modules/finding-comments";
 import findingsRoutes from "#/modules/findings";
 import groupsRoutes from "#/modules/groups";
@@ -130,12 +130,14 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
     .route("/team", teamRoutes)
     .route("/groups", groupsRoutes)
     .route("/projects", projectsRoutes)
+    .route("/projects", startCrossCheckAPI)
     .route("/repos", moveRepoProjectAPI)
     .route("/repos", setRepoRoleAPI)
     .route("/repos", reposRoutes)
     .route("/repos", verdictRoutes)
     .route("/repos", archivesRoutes)
     .route("/runners", saveCrossCheckResultAPI)
+    .route("/runners", claimCrossCheckAPI)
     .route("/runners", runnersRoutes)
     .route("/cli-access", cliAccessRoutes)
     .route("/stripe", stripeRoutes);

@@ -22,6 +22,7 @@ export type AuditAction =
   | "repo.project.moved"
   | "repo.project.role.set"
   | "repo.project.role.cleared"
+  | "cross_check.started"
   | "finding.triage.set"
   | "finding.risk.accepted"
   | "finding.comment.deleted"

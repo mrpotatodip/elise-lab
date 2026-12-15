@@ -2,11 +2,13 @@ import { z } from "zod";
 import {
   CROSS_CHECK_CITATIONS_MAX,
   CROSS_CHECK_FILE_MAX,
+  CROSS_CHECK_JOB_FINDINGS_PER_REPO,
+  CROSS_CHECK_MAX_BUDGET_USD,
   CROSS_CHECK_NOTE_MAX,
   CROSS_CHECK_REPOS_MAX,
   CROSS_CHECK_VERDICTS_MAX,
 } from "../constants";
-import { CROSS_CHECK_OUTCOME_VALUES, CROSS_CHECK_VERDICT_VALUES } from "../enums";
+import { CROSS_CHECK_OUTCOME_VALUES, CROSS_CHECK_VERDICT_VALUES, FINDING_SEVERITY_VALUES } from "../enums";
 
 // -----
 // A Cross-check verdict is a hint (ADR 0038): it never changes a
@@ -81,6 +83,86 @@ export const CrossCheckVerdictSchema = z.object({
   judgedAt: z.iso.datetime(),
 });
 
+// -----
+// A request to start a Cross-check for the Project in the path, on
+// one of the person's Runners. The Runner must list cross_check in
+// its claim sources, or the request is refused with a reason that
+// tells the person to update it. max_budget_usd is the spend limit
+// of the run on the person's own Claude.
+// -----
+export const StartCrossCheckBodySchema = z.object({
+  runner_id: z.uuid(),
+  max_budget_usd: z.number().positive().max(CROSS_CHECK_MAX_BUDGET_USD).optional(),
+});
+
+// -----
+// jobId names the Runner job, the handle the Runner claims it by.
+// -----
+export const CrossCheckStartedSchema = z.object({
+  jobId: z.string(),
+  projectId: z.uuid(),
+  repos: z.number().int(),
+});
+
+// -----
+// One open Finding handed to the Runner, in the words the Scan
+// wrote. The text is opened for the Runner and sealed again at
+// rest (ADR 0018). The fingerprint is the key a verdict answers
+// with.
+// -----
+export const CrossCheckJobFindingSchema = z.object({
+  fingerprint: z.string(),
+  findingId: z.string(),
+  severity: z.enum(FINDING_SEVERITY_VALUES).nullable(),
+  title: z.string(),
+  class: z.string(),
+  file: z.string().nullable(),
+  line: z.number().int().nullable(),
+  actor: z.string().nullable(),
+  impact: z.string().nullable(),
+  evidence: z.string().nullable(),
+  fix: z.string().nullable(),
+  needs: z.string().nullable(),
+});
+
+// -----
+// One Repo of the Project: repo is the name or URL the Runner
+// finds the checkout by, role the label the person gave it (null
+// when none), findings its open Findings, worst first, at most
+// CROSS_CHECK_JOB_FINDINGS_PER_REPO.
+// -----
+export const CrossCheckJobRepoSchema = z.object({
+  repoId: z.uuid(),
+  repo: z.string(),
+  provider: z.string(),
+  role: z.string().nullable(),
+  findings: z.array(CrossCheckJobFindingSchema).max(CROSS_CHECK_JOB_FINDINGS_PER_REPO),
+});
+
+// -----
+// What a Runner gets when it claims a Cross-check (POST
+// /runners/cross-checks/claim, data is null when none waits). The
+// Runner checks that every Repo is on its computer, runs the
+// agent, and sends the result to POST
+// /runners/cross-checks/:projectId/result with the commit of each
+// Repo it read. An older Runner never claims one.
+// -----
+export const CrossCheckJobSchema = z.object({
+  kind: z.literal("cross_check"),
+  jobId: z.string(),
+  projectId: z.uuid(),
+  projectName: z.string(),
+  repos: z.array(CrossCheckJobRepoSchema).min(2).max(CROSS_CHECK_REPOS_MAX),
+  model: z.string(),
+  effort: z.string(),
+  maxBudgetUsd: z.number().positive(),
+});
+
+export type StartCrossCheckBody = z.infer<typeof StartCrossCheckBodySchema>;
+export type CrossCheckStarted = z.infer<typeof CrossCheckStartedSchema>;
+export type CrossCheckJobFinding = z.infer<typeof CrossCheckJobFindingSchema>;
+export type CrossCheckJobRepo = z.infer<typeof CrossCheckJobRepoSchema>;
+export type CrossCheckJob = z.infer<typeof CrossCheckJobSchema>;
 export type CrossCheckCitation = z.infer<typeof CrossCheckCitationSchema>;
 export type CrossCheckCommit = z.infer<typeof CrossCheckCommitSchema>;
 export type CrossCheckResultVerdict = z.infer<typeof CrossCheckResultVerdictSchema>;

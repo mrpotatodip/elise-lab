@@ -129,6 +129,19 @@ export const CROSS_CHECK_NOTE_MAX = 2000;
 export const CROSS_CHECK_FILE_MAX = 1000;
 
 // -----
+// Cross-check job: the open Findings one Repo hands to the Runner,
+// and the spend limit when a request sets none.
+// -----
+export const CROSS_CHECK_JOB_FINDINGS_PER_REPO = 100;
+export const CROSS_CHECK_DEFAULT_BUDGET_USD = 5;
+
+// -----
+// The same ceiling as a Runner Scan (RUNNER_SPEND_LIMIT_MAX_USD in
+// scan/dto, which cross-check/dto cannot import: scan/dto imports it).
+// -----
+export const CROSS_CHECK_MAX_BUDGET_USD = 50;
+
+// -----
 // Verdict: an accepted risk lasts at most this many days;
 // a pass needs succeeded scans of the commit whose weights
 // add up to VERDICT_MIN_SCANS. A scan weighs what its Skill

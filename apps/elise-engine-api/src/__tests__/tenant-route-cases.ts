@@ -57,6 +57,7 @@ export const NOT_TENANT_ROUTES: readonly string[] = [
   "POST /runners/jobs/:scanId/trace",
   "POST /runners/jobs/:scanId/findings",
   "POST /runners/cross-checks/:projectId/result",
+  "POST /runners/cross-checks/claim",
   "GET /runners/me",
   "DELETE /runners/me",
   "DELETE /cli-access/me",
@@ -236,6 +237,13 @@ export const CROSS_ACCOUNT_CASES = {
     method: "POST",
     body: { name: OTHER_PROJECT_NAME },
     expect: "created",
+  },
+  "POST /projects/:projectId/cross-check": {
+    kind: "run",
+    path: `/projects/${OTHER_PROJECT_ID}/cross-check`,
+    method: "POST",
+    body: { runner_id: "00000000-0000-4000-8000-0000000000c1" },
+    expect: "not-found",
   },
   "PATCH /projects/:projectId": {
     kind: "run",
