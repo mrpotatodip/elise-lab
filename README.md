@@ -19,7 +19,7 @@ An account can store its own Anthropic key. Without one, scans use the platform 
 | --- | --- |
 | `apps/elise-engine-api` | The Worker: Hono, Effect, better-auth. Scans, accounts, teams, billing. |
 | `apps/elise-frontend-web` | The dashboard: TanStack Start, port 3100. It calls the engine from server functions only. |
-| `apps/elise-runner-cli` | EliseLAB Runner, a Tauri desktop app that runs scans on your own computer with your own Claude Code. |
+| `apps/elise-runner-cli` | EliseLAB Runner, the `elise` CLI and its core. It runs scans on your own computer with your own Claude Code. |
 | `packages/db-elise` | Drizzle schema, Neon client, migrations. |
 | `packages/contracts` | Zod schemas for every request and response both apps share. |
 | `packages/chat-bot*` | Chat-bot runtime, API, React UI and durable stream. Kept on purpose, see `docs/adr/0001-keep-chat-bot-packages.md`. |

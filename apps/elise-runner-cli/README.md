@@ -10,7 +10,7 @@
 
 ## How it is built
 
-The folder is one Cargo workspace (`Cargo.toml`, one `Cargo.lock`, one `target`) with two crates: the core (`elise-runner-core`) and the command-line program (`elise-runner-cli`, which builds the binary `elise`). The core holds everything a Runner does: pairing, login, the token store and the Scan. `cli` parses the command line, calls the core and logs the core's events (claimed, Phase started and ended with its cost and what is left of the Pool, repair started, result sent, ended). It tells the core where `claude`, `node` and the built-in Skill are (`Tools`).
+The folder is one Cargo workspace (`Cargo.toml`, one `Cargo.lock`, one `target`) with two crates: the core (`elise-runner-core`) and the command-line program (`elise-runner-cli`, which builds the binary `elise`). The core holds pairing, login, the token store and the Scan. `cli` parses the command line, calls the core and logs the core's events (claimed, Phase started and ended with its cost and what is left of the Pool, repair started, result sent, ended). It tells the core where `claude`, `node` and the built-in Skill are (`Tools`).
 
 | Path | What it is |
 | --- | --- |
