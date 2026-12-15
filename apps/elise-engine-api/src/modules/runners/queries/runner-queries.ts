@@ -100,11 +100,11 @@ export const listRunnersEffect = (
   db: AppDbType,
   tenantId: string,
   now: Date,
-  callerUserId?: string,
+  ownerUserId?: string,
 ): Effect.Effect<ListedRunner[], DbError> =>
   Effect.tryPromise({
     try: async () => {
-      const callerParty = callerUserId === undefined ? null : await actorPartyOf(db, callerUserId);
+      const callerParty = ownerUserId === undefined ? null : await actorPartyOf(db, ownerUserId);
       const rows = await db
         .select({ runner: tenantRunners, firstName: partyPersons.firstName, lastName: partyPersons.lastName })
         .from(tenantRunners)

@@ -11,7 +11,7 @@ import { holdCreditEffect, settleCreditEffect } from "#/modules/credit";
 import { enqueueEmail } from "#/modules/email";
 import { runnerIdentitySvc } from "#/modules/runners/handlers";
 import { durableRunnerMailbox } from "#/modules/runners/lib";
-import { findConnectedRunnerEffect } from "#/modules/runners/queries";
+import { findOwnedConnectedRunnerEffect } from "#/modules/runners/queries";
 import { userHasAccountEffect, userHasPowerEffect } from "#/modules/me";
 import { tenantScanRepo } from "#/modules/scan-ledger";
 import { InternalServiceError } from "#/lib/errors";
@@ -40,7 +40,7 @@ export const realAppDeps: AppDeps = {
   monthSpend: (db, accountId) => monthSpendEffect(db, accountId, monthStartOf(new Date())),
   startTrial: (db, accountId) => startTrialEffect(db, accountId, new Date()),
   holdCredit: (db, accountId, scanId, holdUsd) => holdCreditEffect(db, { tenantId: accountId, scanId, holdUsd }),
-  connectedRunnerSources: findConnectedRunnerEffect,
+  connectedRunnerSources: findOwnedConnectedRunnerEffect,
   linkArchive: linkScanArchiveEffect,
   releaseCredit: (db, accountId, scanId) => settleCreditEffect(db, { tenantId: accountId, scanId, chargeUsd: 0 }),
   teardownScan: async (env, scanId) => {

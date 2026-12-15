@@ -29,7 +29,14 @@ import {
   useIsFreeAdmin,
 } from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
-import { RunnerGitLoginHint, runnerCanStart, runnerShownState, runnersQuery } from "#/modules/runner";
+import {
+  RUNNER_QUEUE_TIMEOUT_MINUTES,
+  RunnerGitLoginHint,
+  runnerCanStart,
+  runnerPickable,
+  runnerShownState,
+  runnersQuery,
+} from "#/modules/runner";
 import {
   SCAN_DEFAULT_BRANCH,
   SCAN_EFFORT_OPTIONS,
@@ -232,7 +239,7 @@ export function ScanNewForm({
   const isFreeAdmin = useIsFreeAdmin();
   const freeStartBlocked = credit?.free !== undefined && planFreeStartView(credit.free, isFreeAdmin)?.blocked === true;
   const connectedRunners = (runners ?? [])
-    .filter((item) => item.mine === true && item.state === "connected" && item.id === (keptRunnerId ?? item.id))
+    .filter((item) => runnerPickable(item) && item.id === (keptRunnerId ?? item.id))
     .toSorted((a, b) => (b.lastSeenAt ?? b.pairedAt ?? "").localeCompare(a.lastSeenAt ?? a.pairedAt ?? ""));
   const now = useNow();
   const [heldRunnerId, setHeldRunnerId] = useState<string>();
@@ -601,8 +608,9 @@ export function ScanNewForm({
         {runner !== undefined &&
           (runnerAway ? (
             <p className="text-sm leading-relaxed text-status-warning">
-              Start the Runner. {runner.name} is not running. Run <code className="font-mono">elise run</code> on that
-              computer, then start the audit.
+              {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. The scan
+              fails if nothing picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes. Start audit stays off until it
+              runs.
             </p>
           ) : (
             <p className="text-sm leading-relaxed text-muted-foreground">

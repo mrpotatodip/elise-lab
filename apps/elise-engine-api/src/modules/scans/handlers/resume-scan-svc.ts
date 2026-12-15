@@ -46,7 +46,8 @@ export const submitResumeSvc = (
       const options = yield* Effect.try(() => ScanOptionsSchema.parse(JSON.parse(source.job?.optionsJson ?? ""))).pipe(
         Effect.mapError(() => new Invalid({ message: JOB_OPTIONS_UNREADABLE })),
       );
-      const sources = yield* deps.connectedRunnerSources(db, accountId, runnerId, actorUserId);
+      const ownedSourcesOf = (id: string) => deps.connectedRunnerSources(db, accountId, id, actorUserId);
+      const sources = yield* ownedSourcesOf(runnerId);
       if (sources === null) return yield* new Invalid({ message: RESUME_RUNNER_GONE_MESSAGE });
       const spend = yield* spendStartingTrialEffect(env, db, deps, accountId, runnerId);
       return yield* queueScanSvc(
@@ -67,7 +68,7 @@ export const submitResumeSvc = (
         },
         spend,
         (newScanId, holdUsd) => deps.holdCredit(db, accountId, newScanId, holdUsd),
-        (id) => deps.connectedRunnerSources(db, accountId, id, actorUserId),
+        ownedSourcesOf,
         undefined,
         actorUserId,
         scanId,
