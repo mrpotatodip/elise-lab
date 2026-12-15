@@ -13,9 +13,11 @@ pub enum Request {
     ProjectsCreate { name: String, json: bool },
     ProjectsRename { project: String, name: String, json: bool },
     ProjectsDelete { project: String, yes: bool, json: bool },
+    ProjectsRole { repo: String, role: Option<String>, json: bool },
+    ProjectsCrosscheck { project: String, runner: Option<String>, json: bool },
 }
 
-pub const COMMANDS: [&str; 9] = [
+pub const COMMANDS: [&str; 11] = [
     "repos-add",
     "repos-remove",
     "repos-restore",
@@ -25,6 +27,8 @@ pub const COMMANDS: [&str; 9] = [
     "projects-create",
     "projects-rename",
     "projects-delete",
+    "projects-role",
+    "projects-crosscheck",
 ];
 
 fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
@@ -53,6 +57,17 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
         ("projects-rename", _) => usage("`projects rename` needs a Project and a new name: `elise projects rename <project> <name>`"),
         ("projects-delete", [project]) => Ok(Request::ProjectsDelete { project: project.to_string(), yes, json }),
         ("projects-delete", _) => usage("`projects delete` needs one Project: `elise projects delete <project>`"),
+        ("projects-role", [repo, role]) if !line.switch("--none") => {
+            Ok(Request::ProjectsRole { repo: repo.to_string(), role: Some(role.to_string()), json })
+        }
+        ("projects-role", [repo]) if line.switch("--none") => Ok(Request::ProjectsRole { repo: repo.to_string(), role: None, json }),
+        ("projects-role", _) => {
+            usage("`projects role` needs a repo and a role, or a repo and `--none`: `elise projects role <repo> <role>`")
+        }
+        ("projects-crosscheck", [project]) => {
+            Ok(Request::ProjectsCrosscheck { project: project.to_string(), runner: line.text("--runner"), json })
+        }
+        ("projects-crosscheck", _) => usage("`projects crosscheck` needs one Project: `elise projects crosscheck <project>`"),
         _ => Err(line::too_many(spec, &positional)),
     }
 }

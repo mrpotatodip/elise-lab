@@ -66,6 +66,7 @@ pub struct State {
     runners: Vec<serde_json::Value>,
     scan_posts: Vec<serde_json::Value>,
     repo_posts: Vec<serde_json::Value>,
+    cross_check_posts: Vec<(String, serde_json::Value)>,
     status_script: VecDeque<String>,
     reports: BTreeMap<String, String>,
     scan_start_refusal: Option<(u16, String)>,
@@ -320,6 +321,10 @@ impl Engine {
 
     pub fn repo_posts(&self) -> Vec<serde_json::Value> {
         self.state.lock().unwrap().repo_posts.clone()
+    }
+
+    pub fn cross_check_posts(&self) -> Vec<(String, serde_json::Value)> {
+        self.state.lock().unwrap().cross_check_posts.clone()
     }
 
     pub fn add_archive(&self, repo_id: &str, archive: serde_json::Value) {
@@ -975,7 +980,8 @@ fn route_scope(method: &str, segments: &[&str], removed_only: bool) -> Option<&'
         ("GET", ["repos", _, "findings" | "verdict" | "archives"]) => "read",
         ("GET", ["scans", _, "diff" | "trace"] | ["scans", _, "files", _]) => "read",
         ("POST", ["scans"] | ["repos"] | ["findings", "comments"] | ["findings", "signals", "weak-reason"]) => "start",
-        ("POST", ["scans", _, "stop" | "resume"] | ["repos", _, "branches" | "archives"]) => "start",
+        ("POST", ["scans", _, "stop" | "resume"] | ["repos", _, "branches" | "archives"] | ["projects", _, "cross-check"]) => "start",
+        ("PUT", ["repos", _, "project-role"]) => "admin",
         ("POST", ["findings", "signals", _, "dismiss"]) => "start",
         ("PUT", ["findings", "triage"]) | ("PATCH", ["findings", "comments", _]) => "start",
         ("DELETE", ["repos", _, "archives", _] | ["findings", "comments", _]) => "start",

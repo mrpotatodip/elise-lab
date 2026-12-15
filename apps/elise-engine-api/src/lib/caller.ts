@@ -32,6 +32,7 @@ const CLI_ROUTES: readonly CliRoute[] = [
   { method: "POST", path: /^\/scans\/?$/, scope: "start" },
   { method: "POST", path: /^\/scans\/[^/]+\/(stop|resume)\/?$/, scope: "start" },
   { method: "POST", path: /^\/repos\/?$/, scope: "start" },
+  { method: "POST", path: /^\/projects\/[^/]+\/cross-check\/?$/, scope: "start" },
   { method: "POST", path: /^\/repos\/[^/]+\/(branches|archives)\/?$/, scope: "start" },
   { method: "DELETE", path: /^\/repos\/[^/]+\/archives\/[^/]+\/?$/, scope: "start" },
   { method: "PUT", path: /^\/findings\/triage\/?$/, scope: "start", decides: true },

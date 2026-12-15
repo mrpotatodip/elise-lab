@@ -153,6 +153,7 @@ describe("CLI access on the routes a CLI may use", () => {
     ["PATCH", `/findings/comments/${MISSING_SCAN}`],
     ["DELETE", `/findings/comments/${MISSING_SCAN}`],
     ["GET", "/findings/signals?repo=x"],
+    ["POST", `/projects/${MISSING_SCAN}/cross-check`],
   ])("reaches %s %s with a start token and refuses a read token", async (method, path) => {
     const start = await call(path, { token: await tokenFor("start"), method, body: {} });
     const read = await call(path, { token: await tokenFor("read"), method, body: {} });
@@ -167,6 +168,7 @@ describe("CLI access on the routes a CLI may use", () => {
     ["PATCH", `/repos/${MISSING_SCAN}`],
     ["POST", `/repos/${MISSING_SCAN}/restore`],
     ["PUT", `/repos/${MISSING_SCAN}/project`],
+    ["PUT", `/repos/${MISSING_SCAN}/project-role`],
     ["GET", "/repos?removed=true"],
     ["POST", "/projects"],
     ["PATCH", `/projects/${MISSING_SCAN}`],

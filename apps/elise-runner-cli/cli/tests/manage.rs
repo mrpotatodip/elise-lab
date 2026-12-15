@@ -197,6 +197,54 @@ fn repos_move_puts_a_repo_in_a_project_and_none_takes_it_out() {
 }
 
 #[test]
+fn projects_role_sets_and_clears_the_role_of_a_repo_in_a_project() {
+    let (_engine, runner) = seeded("admin");
+    ok(&runner, &["repos", "move", "acme/widgets", CORE, "--json"]);
+
+    let set = ok(&runner, &["projects", "role", "acme/widgets", "frontend", "--json"]);
+    let shown = ok(&runner, &["repos", "--json"]);
+    let cleared = ok(&runner, &["projects", "role", "acme/widgets", "--none", "--json"]);
+
+    assert_eq!((set["repo"]["name"].clone(), set["role"].clone()), (json!("acme/widgets"), json!("frontend")));
+    assert_eq!(shown["repos"][0]["role"], "frontend");
+    assert_eq!(cleared["role"], Value::Null);
+}
+
+#[test]
+fn a_role_the_engine_refuses_is_shown_with_its_message() {
+    let (_engine, runner) = seeded("admin");
+
+    let shown = failure(&runner, &["projects", "role", "acme/widgets", "frontend", "--json"], 1, "refused");
+
+    assert_eq!(shown["error"]["message"], "A Repo needs a Project before it has a role");
+}
+
+#[test]
+fn projects_crosscheck_starts_a_cross_check_on_the_chosen_runner() {
+    let (engine, runner) = seeded("admin");
+    engine.add_runner("e1111111-1111-4111-8111-111111111111", "Laptop", "connected");
+    ok(&runner, &["repos", "move", "acme/widgets", CORE, "--json"]);
+    ok(&runner, &["repos", "move", "acme/gadgets", CORE, "--json"]);
+
+    let started = ok(&runner, &["projects", "crosscheck", "Core platform", "--json"]);
+
+    assert_eq!(started["jobId"], "cc_test");
+    assert_eq!(started["project"], json!({ "id": CORE, "name": "Core platform" }));
+    assert_eq!(engine.cross_check_posts(), vec![(CORE.to_string(), json!({ "runner_id": "e1111111-1111-4111-8111-111111111111" }))]);
+}
+
+#[test]
+fn a_cross_check_the_engine_refuses_is_shown_with_its_message() {
+    let (engine, runner) = seeded("start");
+    engine.add_runner("e1111111-1111-4111-8111-111111111111", "Laptop", "connected");
+
+    let shown = failure(&runner, &["projects", "crosscheck", "Core platform", "--json"], 1, "refused");
+
+    assert_eq!(shown["error"]["message"], "A Cross-check needs a Project with at least two Repos");
+    assert!(engine.cross_check_posts().is_empty());
+}
+
+#[test]
 fn an_unknown_project_is_named_in_the_error() {
     let (_engine, runner) = seeded("admin");
 
