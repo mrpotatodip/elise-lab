@@ -7,7 +7,7 @@ EliseLAB: a pnpm workspace. A Worker clones a public GitHub repo into a Cloudfla
 - `apps/elise-engine-api` — the Worker (Hono, Effect, better-auth). Its `CLAUDE.md` loads when you work there
 - `apps/elise-frontend-web` — the dashboard (TanStack Start, port 3100). Its `CLAUDE.md` loads when you work there
 - `apps/elise-marketing-web` — the public marketing site (Astro, static, port 3200). Its `CLAUDE.md` loads when you work there
-- `apps/elise-runner-cli` — the Runner (Rust): the `elise` CLI, the desktop app and their shared core. Its `CLAUDE.md` loads when you work there
+- `apps/elise-runner-cli` — the Runner (Rust): the `elise` CLI and its core. Its `CLAUDE.md` loads when you work there
 - `packages/db-elise` — Drizzle schema, Neon client, migrations. Rules: `packages/db-elise/README.md`
 - `packages/contracts` — Zod schemas shared by API and frontend (`@repo/contracts/elise`)
 - `packages/chat-bot*` — chat-bot runtime, API, React UI and durable stream. Kept on purpose: `docs/adr/0001-keep-chat-bot-packages.md`

@@ -1,7 +1,7 @@
 [package]
 name = "elise-runner-cli"
 version = "0.21.0"
-description = "The headless Elise Runner: pairs and runs Scans from a terminal"
+description = "The Elise Runner: pairs and runs Scans from a terminal"
 edition = "2021"
 
 [[bin]]

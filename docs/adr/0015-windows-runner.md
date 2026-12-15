@@ -8,7 +8,7 @@ Terms: `apps/elise-engine-api/GLOSSARY.md` (Runner). Agreed in spec #393.
 
 - **x64 only.** Windows on ARM runs the x64 build under emulation, and the installer says so. There is no ARM build.
 - **Unsigned.** The `.exe` is not code signed, so Windows may show a SmartScreen warning on a download from a browser. The PowerShell installer avoids most of it, and the docs explain the prompt. Signing is revisited after real use.
-- **CLI only.** The desktop app is not built for Windows (as in spec #248).
+- **CLI only.** The desktop app is not built for Windows (as in spec #248). Note, 2026-12: the desktop app was removed in #958, so the CLI is now the only Runner on every system.
 - **No unix shell in the Runner.** The clone runs as direct `git` calls, and the git token reaches git through an inline credential helper that git runs with its own bundled shell. No helper script or permission bit is needed, and the token is never on a command line.
 - **Install.** `install.ps1` (`irm … | iex`) puts `elise-runner.exe` in `%LOCALAPPDATA%\elise-runner\bin` and the user PATH, with no administrator rights.
 

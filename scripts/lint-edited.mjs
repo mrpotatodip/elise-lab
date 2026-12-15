@@ -179,6 +179,10 @@ const changed = () => {
 
 const files = input.tool_name === "Bash" ? changed() : [input.tool_input?.file_path].filter(Boolean);
 
+// Format first: `pnpm check:apps` fails on a file oxfmt would change, and the edit that caused it is long gone by then.
+const formattable = files.filter((file) => /\.(ts|tsx|js|mjs|css)$/.test(file) && fs.existsSync(file));
+if (formattable.length) spawnSync("pnpm", ["exec", "oxfmt", "--write", ...formattable], { cwd: root, stdio: "ignore" });
+
 const byApp = new Map();
 for (const file of files) {
   if (!/\.(ts|tsx)$/.test(file)) continue;

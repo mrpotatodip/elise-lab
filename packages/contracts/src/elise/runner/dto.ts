@@ -89,7 +89,7 @@ export const RunnerRemovedSchema = z.object({
 // the agent the prompt. The Worker
 // builds the prompt, so the audit's words stay in one place.
 // profile and profileCapUsd are the Scan's profile and the Scan's
-// spend limit, for a Runner app that runs the full Skill. Both are
+// spend limit, for a Runner that runs the full Skill. Both are
 // optional: an old Worker sends neither, and an old app ignores them.
 // maxBudgetUsd carries the same limit, and the Runner takes no credit.
 // phasePrompts are the four Phase prompts in order, each with its Phase

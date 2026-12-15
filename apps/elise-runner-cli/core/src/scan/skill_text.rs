@@ -16,11 +16,11 @@ const SHARED_SECTIONS: [&str; 3] = ["## Core discipline", "## Universal moves", 
 pub(super) fn read_file(folder: &Path, name: &str) -> Result<String, String> {
     fs::read_to_string(folder.join(name))
         .map(|text| text.replace("\r\n", "\n"))
-        .map_err(|e| format!("Could not read the audit skill's {name}: {e}. Reinstall the Elise Runner app."))
+        .map_err(|e| format!("Could not read the audit skill's {name}: {e}. Reinstall elise."))
 }
 
 pub(super) fn part(found: Option<&str>, what: &str) -> Result<String, String> {
-    found.map(str::to_string).ok_or_else(|| format!("The audit skill has no {what} this app knows. Update the Elise Runner app."))
+    found.map(str::to_string).ok_or_else(|| format!("The audit skill has no {what} this version of elise knows. Update elise."))
 }
 
 pub(super) fn consolidation_rule(hunting: &str) -> Result<String, String> {

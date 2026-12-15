@@ -62,7 +62,7 @@ pub(super) async fn run_phases(
     let names: Vec<&str> = job.phase_prompts.iter().map(|p| p.phase.as_str()).collect();
     if names != PHASES.map(|(phase, _)| phase) {
         return Err(format!(
-            "The job's Phases ({}) are not the four this runner runs: recon, hunt, check and report. Update the Elise Runner app.",
+            "The job's Phases ({}) are not the four this runner runs: recon, hunt, check and report. Update elise.",
             names.join(", ")
         ));
     }

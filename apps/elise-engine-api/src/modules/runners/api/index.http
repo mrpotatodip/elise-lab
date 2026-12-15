@@ -11,7 +11,7 @@ Content-Type: application/json
 
 ###
 
-# Pair. The Runner app sends this; no session. Any case, with or without the dash.
+# Pair. The Runner sends this; no session. Any case, with or without the dash.
 POST {{baseUrl}}/runners/enroll
 Content-Type: application/json
 
@@ -67,7 +67,7 @@ Authorization: Bearer <runner-token>
 
 ###
 
-# Disconnect. The Runner app sends this when the person presses Disconnect; the token stops working.
+# Disconnect. The Runner sends this when the person presses Disconnect; the token stops working.
 DELETE {{baseUrl}}/runners/me
 Authorization: Bearer <runner-token>
 

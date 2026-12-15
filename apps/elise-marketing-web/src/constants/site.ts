@@ -103,7 +103,7 @@ export const STEPS = [
 
 // Under "Get the Runner". The command and the releases page are the ones the dashboard's Getting
 // started guide shows (GETTING_STARTED_INSTALL_COMMAND and GETTING_STARTED_DESKTOP_URL), so keep them equal.
-// The site offers only the terminal Runner (the `elise` binary), not the desktop app.
+// The site offers the Runner as the `elise` binary.
 // The download buttons follow the newest release, as install.sh and install.ps1 do, so a release
 // needs no site change (the file names come from .github/workflows/release-elise-runner.yml).
 const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";

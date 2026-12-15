@@ -20,6 +20,8 @@ Work from whatever is already in the conversation context. If the user passes a 
 
 If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary, and respect ADRs in the area you're touching.
 
+Confirm with `rg` every route, function or file a ticket relies on: a ticket that assumes one that does not exist is wrong (a "remove a member" ticket once assumed a route the engine never had). For each field a contract change adds, list its readers across every app, the Rust CLI included, and give each reader a ticket or a stated non-goal.
+
 Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
 
 ### 3. Draft vertical slices
