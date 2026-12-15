@@ -73,6 +73,7 @@ export const RunnerSchema = z.object({
   pairedAt: z.iso.datetime().nullable(),
   lastSeenAt: z.iso.datetime().nullable(),
   createdByName: z.string().nullable().optional(),
+  mine: z.boolean().optional(),
 });
 
 export const RunnersSchema = z.array(RunnerSchema);
