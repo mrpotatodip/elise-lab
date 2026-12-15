@@ -808,6 +808,7 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             let job_state = if state.cancelled.contains(&scan_id) { "cancelled" } else { "claimed" };
             (200, format!(r#"{{"data":{{"state":"{job_state}"}},"error":null}}"#))
         }
+        ("POST", "/runners/cross-checks/claim") if live => (200, r#"{"data":null,"error":null}"#.to_string()),
         ("POST", "/runners/claim") if live && state.empty_claims > 0 => {
             state.empty_claims -= 1;
             (200, r#"{"data":null,"error":null}"#.to_string())

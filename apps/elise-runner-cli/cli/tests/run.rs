@@ -445,14 +445,14 @@ fn a_passing_branch_list_prints_nothing_new_and_the_clone_goes_on() {
 
 // The Runner tells Elise which job sources it reads, so Elise hands it upload Scans.
 #[test]
-fn a_claim_reports_that_this_runner_reads_git_and_archives() {
+fn a_claim_reports_that_this_runner_reads_git_archives_and_cross_checks() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     runner.stub_tools(&["claude", "node"]);
 
     runner.run(&["run", "--once"], "");
 
-    assert_eq!(engine.claims(), [serde_json::json!({ "sources": ["git", "archive"] })]);
+    assert_eq!(engine.claims(), [serde_json::json!({ "sources": ["git", "archive", "cross_check"] })]);
 }
 
 // An upload Scan downloads its zip, unpacks it without its top folder, runs on it with no git at
