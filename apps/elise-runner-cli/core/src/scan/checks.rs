@@ -337,10 +337,7 @@ pub(super) async fn skill_script_said(
     let node = tools.node.as_ref().ok_or_else(|| Environment("Node.js is not installed on this computer, or this app cannot find it. A full audit is checked with Node.js: install it from https://nodejs.org, then start the scan again.".to_string()))?;
     let skill = tools.skills.join("security-audit");
     if !skill.join(script).is_file() {
-        return Err(Environment(format!(
-            "The audit skill's check ({script}) was not found in {}. Reinstall the Elise Runner app.",
-            skill.display()
-        )));
+        return Err(Environment(format!("The audit skill's check ({script}) was not found in {}. Reinstall elise.", skill.display())));
     }
     let mut command = Command::new(node);
     command

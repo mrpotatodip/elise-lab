@@ -242,7 +242,7 @@ describe("buildAgentPrompt", () => {
     expect(buildPhasePrompt(full, "hunt")).not.toContain("hunt-packs");
   });
 
-  it("keeps the Runner app's copy of the agents-at-once number equal to the engine's", () => {
+  it("keeps the Runner's copy of the agents-at-once number equal to the engine's", () => {
     const source = readFileSync(
       new URL("../../../../../elise-runner-cli/core/src/scan/checks.rs", import.meta.url).pathname,
       "utf8",

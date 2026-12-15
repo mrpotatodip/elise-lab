@@ -28,7 +28,6 @@ This file belongs to the repo whose `git remote get-url origin` (or, with no rem
 - `pnpm engine:probe` and `pnpm scan:run` without `--local`; `scan:run` also costs money.
 - The installed `elise`, any release build and `runner:install-local`: production is hard-coded.
 - A debug `elise` without `ELISE_ENGINE_URL` (calls production) or without `ELISE_RUNNER_HOME` (uses the real keychain).
-- The desktop app, `app:dev` included: real keychain, production unless overridden.
 - The marketing site's "Sign in" and "Create an account" links.
 - `pnpm db:target live`, `neonctl` on the `production` branch, `seal:backfill` (never run by an agent).
 
@@ -86,7 +85,6 @@ A release build ignores those variables and runs every command against the live 
 ## Local limits
 
 - **Cloud Scans:** not offered, and the container fails on Apple Silicon (`docs/ops.md`).
-- **Desktop app:** check by hand on a release build.
 - **Stripe:** test mode is allowed. a copy of production holds live price ids or none, so checkout fails until the `platform_master_plans` row on `dev` holds a test price id. A webhook reaches the local engine through `stripe listen --forward-to localhost:8787/stripe/webhook`, or by signing an event with `STRIPE_WEBHOOK_SECRET`.
 - **TypeSafe Signals:** real API, allowed, only when `TYPESAFE_API_KEY` is set locally.
 - **Email delivery, DNS, custom domains, cron timing:** local only shows the queued text; check delivery in production after deploy.
