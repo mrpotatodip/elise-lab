@@ -17,9 +17,6 @@ pub(super) trait Agent: Send + Sync {
     fn instruction_files(&self) -> &'static [&'static str];
     fn usage_line(&self, total: &Usage) -> String;
     fn stop_message(&self, phase: &str, why: StoppedBy<'_>, said: &str) -> String;
-    fn cost_in_older_log(&self, _log: &str) -> Option<f64> {
-        None
-    }
 }
 
 #[derive(Clone, Copy)]

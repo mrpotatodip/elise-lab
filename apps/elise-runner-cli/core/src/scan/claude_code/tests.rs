@@ -2,7 +2,6 @@ use super::super::agent::{Access, Agent, AgentOutcome, End, FailureKind};
 use super::super::files::Report;
 use super::super::job::Job;
 use super::super::phases::MINUTE;
-use super::super::resume::logged_spend;
 use super::super::spend::budget_for;
 #[cfg(unix)]
 use super::super::tests::{
@@ -522,27 +521,4 @@ fn the_engine_reads_only_the_resumed_scans_own_usage_from_the_log() {
 
     assert_eq!(engine_reads(&report), sums_of(4.0, 3));
     let _ = fs::remove_dir_all(&stage.root);
-}
-
-fn claude_log(cost: f64) -> String {
-    format!(
-        "{{\"type\":\"assistant\",\"message\":{{\"model\":\"claude-sonnet-4-5\"}}}}\n{{\"type\":\"result\",\"subtype\":\"success\",\"total_cost_usd\":{cost}}}\n"
-    )
-}
-
-#[test]
-fn resume_reads_a_work_folder_from_an_older_runner_through_claudes_logs() {
-    let work = std::env::temp_dir().join(format!("eliselab-resume-test-{}-older", std::process::id()));
-    let _ = fs::remove_dir_all(&work);
-    fs::create_dir_all(&work).unwrap();
-    fs::write(work.join("agent-recon.log"), claude_log(1.25)).unwrap();
-    fs::write(work.join("earlier-scan_a-agent-hunt.log"), claude_log(3.5)).unwrap();
-    fs::write(work.join("agent-check-fp-1-1.log"), claude_log(0.4)).unwrap();
-    fs::write(work.join("agent-check-fp-1-1.held"), "2").unwrap();
-    fs::write(work.join("agent-check-fp-2-1.log"), "{\"type\":\"assistant\"").unwrap();
-    fs::write(work.join("agent-check-fp-2-1.held"), "0.75").unwrap();
-    fs::write(work.join("agent.log"), claude_log(9.0)).unwrap();
-    fs::write(work.join("agent-runs.jsonl"), "{\"phase\":\"recon\",\"run\":{\"costUsd\":1.25}}\n").unwrap();
-    assert_eq!(logged_spend(&claude_code_without_tools(), &work), 5.9);
-    let _ = fs::remove_dir_all(&work);
 }
