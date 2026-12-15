@@ -330,7 +330,7 @@ export const submitScanSvc = (
               input,
               spend,
               (scanId, holdUsd) => deps.holdCredit(db, accountId, scanId, holdUsd),
-              (runnerId) => deps.connectedRunnerSources(db, accountId, runnerId),
+              (runnerId) => deps.connectedRunnerSources(db, accountId, runnerId, actorUserId),
               (link) => deps.linkArchive(db, accountId, link),
               actorUserId,
             ),

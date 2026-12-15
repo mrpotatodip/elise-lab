@@ -35,7 +35,6 @@ let userId: string;
 let counter = 0;
 
 const app = tenantRouteApp(() => test, {
-  sessionUserId: async () => "admin-user",
   connectedRunnerSources: realAppDeps.connectedRunnerSources,
 });
 const NOW = new Date("2026-11-25T09:00:00Z");
@@ -111,7 +110,7 @@ const seedScan = async (
 
 const resume = (scanId: string, as = tenantId) => {
   const bindings = fakeBindings();
-  return { bindings, res: callAs(app, as, `/scans/${scanId}/resume`, { method: "POST", env: bindings.env }) };
+  return { bindings, res: callAs(app, as, `/scans/${scanId}/resume`, { method: "POST", env: bindings.env, userId }) };
 };
 const rowOf = async (scanId: string) => (await test.raw.select().from(scans).where(eq(scans.id, scanId)))[0];
 

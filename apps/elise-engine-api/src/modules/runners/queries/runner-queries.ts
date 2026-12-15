@@ -96,18 +96,26 @@ export const claimPairingEffect = (
     catch: toDbError,
   }).pipe(Effect.flatMap((rows) => identityOrNull(db, rows)));
 
-export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<ListedRunner[], DbError> =>
+export const listRunnersEffect = (
+  db: AppDbType,
+  tenantId: string,
+  now: Date,
+  callerUserId?: string,
+): Effect.Effect<ListedRunner[], DbError> =>
   Effect.tryPromise({
-    try: () =>
-      db
+    try: async () => {
+      const callerParty = callerUserId === undefined ? null : await actorPartyOf(db, callerUserId);
+      const rows = await db
         .select({ runner: tenantRunners, firstName: partyPersons.firstName, lastName: partyPersons.lastName })
         .from(tenantRunners)
         .leftJoin(partyPersons, eq(partyPersons.partyId, tenantRunners.createdBy))
         .where(and(eq(tenantRunners.tenantId, tenantId), isNull(tenantRunners.revokedAt)))
-        .orderBy(desc(tenantRunners.createdAt)),
+        .orderBy(desc(tenantRunners.createdAt));
+      return { rows, callerParty };
+    },
     catch: toDbError,
   }).pipe(
-    Effect.map((rows) =>
+    Effect.map(({ rows, callerParty }) =>
       rows.map(({ runner: row, firstName, lastName }): ListedRunner => {
         const live = row.pairingExpiresAt !== null && row.pairingExpiresAt > now;
         const runner: Runner = {
@@ -119,6 +127,7 @@ export const listRunnersEffect = (db: AppDbType, tenantId: string, now: Date): E
           pairedAt: row.pairedAt?.toISOString() ?? null,
           lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
           createdByName: firstName === null ? null : `${firstName} ${lastName}`.trim(),
+          mine: callerParty !== null && row.createdBy === callerParty,
         };
         return { runner, tokenHash: row.tokenHash };
       }),

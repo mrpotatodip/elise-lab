@@ -637,11 +637,11 @@ describe("an upload Scan on a Runner", () => {
   );
 
   it("remembers what the Runner reported, so an upload Scan can be refused before it is queued", async () => {
-    const before = await run(findConnectedRunnerEffect(test.http, tenantId, runnerId));
+    const before = await run(findConnectedRunnerEffect(test.http, tenantId, runnerId, userId));
     await run(claimJobSvc(test.http, runnerId, ["archive", "git", "svn"]));
-    const after = await run(findConnectedRunnerEffect(test.http, tenantId, runnerId));
+    const after = await run(findConnectedRunnerEffect(test.http, tenantId, runnerId, userId));
     await run(claimJobSvc(test.http, runnerId));
-    const older = await run(findConnectedRunnerEffect(test.http, tenantId, runnerId));
+    const older = await run(findConnectedRunnerEffect(test.http, tenantId, runnerId, userId));
 
     expect([before, after, older]).toEqual([["git"], ["git", "archive"], ["git"]]);
   });
