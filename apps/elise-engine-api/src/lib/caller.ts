@@ -45,6 +45,7 @@ const CLI_ROUTES: readonly CliRoute[] = [
   { method: "DELETE", path: /^\/repos\/[^/]+\/?$/, scope: "admin" },
   { method: "POST", path: /^\/repos\/[^/]+\/restore\/?$/, scope: "admin" },
   { method: "PUT", path: /^\/repos\/[^/]+\/project\/?$/, scope: "admin" },
+  { method: "PUT", path: /^\/repos\/[^/]+\/project-role\/?$/, scope: "admin" },
   { method: "POST", path: /^\/projects\/?$/, scope: "admin" },
   { method: "PATCH", path: /^\/projects\/[^/]+\/?$/, scope: "admin" },
   { method: "DELETE", path: /^\/projects\/[^/]+\/?$/, scope: "admin" },

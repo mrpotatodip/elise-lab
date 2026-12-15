@@ -21,7 +21,7 @@ import findingCommentsRoutes from "#/modules/finding-comments";
 import findingsRoutes from "#/modules/findings";
 import groupsRoutes from "#/modules/groups";
 import meRoutes from "#/modules/me";
-import projectsRoutes, { moveRepoProjectAPI } from "#/modules/projects";
+import projectsRoutes, { moveRepoProjectAPI, setRepoRoleAPI } from "#/modules/projects";
 import reposRoutes from "#/modules/repos";
 import runnersRoutes from "#/modules/runners";
 import scansRoutes from "#/modules/scans";
@@ -130,6 +130,7 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
     .route("/groups", groupsRoutes)
     .route("/projects", projectsRoutes)
     .route("/repos", moveRepoProjectAPI)
+    .route("/repos", setRepoRoleAPI)
     .route("/repos", reposRoutes)
     .route("/repos", verdictRoutes)
     .route("/repos", archivesRoutes)

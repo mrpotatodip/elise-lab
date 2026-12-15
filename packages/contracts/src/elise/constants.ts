@@ -116,6 +116,8 @@ export const TEAM_INVITE_GROUP_LIMIT = 20;
 // -----
 export const PROJECT_NAME_MAX = 60;
 export const PROJECT_LIMIT_PER_TENANT = 50;
+// A role is a short free label of a Repo in a Project, as long as a Project name at most.
+export const REPO_ROLE_MAX = PROJECT_NAME_MAX;
 
 // -----
 // Verdict: an accepted risk lasts at most this many days;

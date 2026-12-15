@@ -256,6 +256,13 @@ export const CROSS_ACCOUNT_CASES = {
     body: { projectId: OTHER_PROJECT_ID },
     expect: "not-found",
   },
+  "PUT /repos/:repoId/project-role": {
+    kind: "run",
+    path: `/repos/${OTHER_REPO_ID}/project-role`,
+    method: "PUT",
+    body: { role: "frontend" },
+    expect: "not-found",
+  },
   "PUT /groups/:groupId/members/:partyId": {
     kind: "run",
     path: `/groups/${OTHER_GROUP_ID}/members/${OTHER_PARTY_ID}`,

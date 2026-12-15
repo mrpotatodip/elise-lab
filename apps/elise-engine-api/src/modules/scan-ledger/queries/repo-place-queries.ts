@@ -23,7 +23,7 @@ export const restoreRemovedRepo = (
   const live = sql`(select count(*) from scan_repos where tenant_id = ${accountId} and removed_at is null) < ${places.limit}`;
   return db
     .update(scanRepos)
-    .set({ removedAt: null, projectId: null })
+    .set({ removedAt: null, projectId: null, projectRole: null })
     .where(and(repoWhere, isNotNull(scanRepos.removedAt), live))
     .returning({ id: scanRepos.id })
     .then(([row]) => row?.id ?? null);

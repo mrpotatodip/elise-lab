@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PROJECT_NAME_MAX } from "../constants";
+import { PROJECT_NAME_MAX, REPO_ROLE_MAX } from "../constants";
 
 export const ProjectIdSchema = z.uuid();
 
@@ -38,6 +38,21 @@ export const RepoProjectSchema = z.object({
   projectId: ProjectIdSchema.nullable(),
 });
 
+export const RepoRoleSchema = z
+  .string()
+  .trim()
+  .min(1, "Give the role a name.")
+  .max(REPO_ROLE_MAX, `Use ${REPO_ROLE_MAX} characters or fewer.`);
+
+export const SetRepoRoleBodySchema = z.object({
+  role: RepoRoleSchema.nullable(),
+});
+
+export const RepoRoleResultSchema = z.object({
+  repoId: z.uuid(),
+  role: z.string().nullable(),
+});
+
 export type ProjectParam = z.infer<typeof ProjectParamSchema>;
 export type CreateProjectBody = z.infer<typeof CreateProjectBodySchema>;
 export type RenameProjectBody = z.infer<typeof RenameProjectBodySchema>;
@@ -46,3 +61,5 @@ export type ProjectList = z.infer<typeof ProjectListSchema>;
 export type ProjectDeleted = z.infer<typeof ProjectDeletedSchema>;
 export type MoveRepoBody = z.infer<typeof MoveRepoBodySchema>;
 export type RepoProject = z.infer<typeof RepoProjectSchema>;
+export type SetRepoRoleBody = z.infer<typeof SetRepoRoleBodySchema>;
+export type RepoRoleResult = z.infer<typeof RepoRoleResultSchema>;

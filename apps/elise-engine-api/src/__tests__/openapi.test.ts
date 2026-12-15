@@ -119,6 +119,7 @@ describe("GET /openapi.json", () => {
       "PUT /findings/triage",
       "PUT /groups/{groupId}/members/{partyId}",
       "PUT /repos/{repoId}/project",
+      "PUT /repos/{repoId}/project-role",
       "PUT /team/two-factor-requirement",
       "PUT /usage/anthropic-key",
       "PUT /usage/plan/free-selection",

@@ -435,6 +435,7 @@ export const RepoSchema = z.object({
   canonical: z.string(),
   isPrivate: z.boolean().nullable().optional(),
   projectId: z.uuid().nullable().optional(),
+  role: z.string().nullable().optional(),
   defaultBranch: z.string().nullable(),
   branchNames: z.array(z.string()),
   scans: z.number().int().min(0),
