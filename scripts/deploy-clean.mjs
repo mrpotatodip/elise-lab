@@ -20,6 +20,11 @@ if (!DEPLOY_APPS.includes(app) || ref.startsWith("-") || extra.length > 0) {
   process.exit(2);
 }
 
+const LIVE_NAME = {
+  "apps/elise-engine-api": "engine",
+  "apps/elise-frontend-web": "dashboard",
+  "apps/elise-marketing-web": "marketing",
+};
 const INSTALL = ["install", "--frozen-lockfile"];
 const git = (...gitArgs) => {
   const result = spawnSync("git", gitArgs, { encoding: "utf8" });
@@ -48,7 +53,12 @@ try {
   } else {
     runSteps([INSTALL], dir);
     runSteps(DEPLOY_STEPS[app], join(dir, app));
-    console.log(`deploy-clean: deployed commit ${sha.slice(0, 7)}`);
+    // The tag is the record of what is live: `git log live/engine..origin/main -- apps/elise-engine-api packages` lists what the next deploy ships.
+    const tag = `live/${LIVE_NAME[app]}`;
+    git("tag", "-f", tag, sha);
+    console.log(
+      `deploy-clean: deployed commit ${sha.slice(0, 7)}, tag ${tag} moved (local; push with: git push -f origin ${tag})`,
+    );
   }
 } finally {
   if (made) spawnSync("git", ["worktree", "remove", "--force", dir], { cwd: root });

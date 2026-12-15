@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { RunnerJobSourceValue } from "@repo/contracts/elise";
-import { scanArchiveLinks, scanRunnerJobs, scans, tenantRunners, type TScanRunnerJob } from "@repo/db-elise";
+import { authUser, scanArchiveLinks, scanRunnerJobs, scans, tenantRunners, type TScanRunnerJob } from "@repo/db-elise";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import type { JobReport, NewRunnerJob } from "#/modules/runners/types";
@@ -173,23 +173,27 @@ export const recordRunnerSourcesEffect = (
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-export const findConnectedRunnerEffect = (
+export const findOwnedConnectedRunnerEffect = (
   db: AppDbType,
   tenantId: string,
   runnerId: string,
+  ownerUserId?: string,
 ): Effect.Effect<string[] | null, DbError> =>
-  Effect.tryPromise({
-    try: () =>
-      db
-        .select({ jobSources: tenantRunners.jobSources })
-        .from(tenantRunners)
-        .where(
-          and(
-            eq(tenantRunners.id, runnerId),
-            eq(tenantRunners.tenantId, tenantId),
-            isNotNull(tenantRunners.tokenHash),
-            isNull(tenantRunners.revokedAt),
-          ),
-        ),
-    catch: toDbError,
-  }).pipe(Effect.map(([row]) => row?.jobSources ?? null));
+  ownerUserId === undefined
+    ? Effect.succeed(null)
+    : Effect.tryPromise({
+        try: () =>
+          db
+            .select({ jobSources: tenantRunners.jobSources })
+            .from(tenantRunners)
+            .innerJoin(authUser, and(eq(authUser.partyId, tenantRunners.createdBy), eq(authUser.id, ownerUserId)))
+            .where(
+              and(
+                eq(tenantRunners.id, runnerId),
+                eq(tenantRunners.tenantId, tenantId),
+                isNotNull(tenantRunners.tokenHash),
+                isNull(tenantRunners.revokedAt),
+              ),
+            ),
+        catch: toDbError,
+      }).pipe(Effect.map(([row]) => row?.jobSources ?? null));

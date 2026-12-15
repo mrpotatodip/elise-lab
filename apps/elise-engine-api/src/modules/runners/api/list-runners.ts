@@ -13,7 +13,9 @@ const app = new Hono<AppEnv>();
 
 app.get("/", listRunnersDoc, requireAccountMember, zValidator("header", AccountHeaderSchema), async (c) => {
   const { "x-account-id": accountId } = c.req.valid("header");
-  const data = await runEffect(listRunnersSvc(tenantEffectOf(c, accountId), runnerMailboxesOf(c), accountId));
+  const data = await runEffect(
+    listRunnersSvc(tenantEffectOf(c, accountId), runnerMailboxesOf(c), accountId, c.get("userId")),
+  );
   return c.json({ data, error: null });
 });
 
