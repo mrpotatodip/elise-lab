@@ -7,13 +7,10 @@ import {
   type FreeScans,
 } from "@repo/contracts/elise";
 import {
-  BILLING_FREE_DAILY_START_LIMIT_MESSAGE,
-  BILLING_FREE_NOT_PICKED_MESSAGE,
+  BILLING_FREE_OWNER_ONLY_MESSAGE,
   BILLING_FREE_PAUSED_MESSAGE,
-  BILLING_FREE_PICK_NEEDED_MESSAGE,
   BILLING_FREE_SCAN_LIMIT_MESSAGE,
-  BILLING_FREE_SCANS_A_MONTH,
-  BILLING_FREE_STARTS_A_DAY,
+  BILLING_FREE_SCANS_A_DAY,
 } from "#/modules/billing/constants";
 import type { FreeBlock, FreeHeld, FreeUse, PlanState } from "#/modules/billing/types";
 import type { Bindings } from "#/types/variables";
@@ -31,13 +28,8 @@ export const effectivePlanOf = (env: Pick<Bindings, "FREE_PLAN">, plan: PlanStat
 };
 
 export const freeWindowOf = (now: Date) => {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  return {
-    monthStart: new Date(Date.UTC(year, month, 1)),
-    dayStart: new Date(Date.UTC(year, month, now.getUTCDate())),
-    resetsAt: new Date(Date.UTC(year, month + 1, 1)),
-  };
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return { dayStart, resetsAt: new Date(dayStart.getTime() + 24 * 60 * 60 * 1000) };
 };
 
 const keptOf = (heldIds: string[], max: number, pickedId: string | null) => {
@@ -51,26 +43,21 @@ export const freeKeepOf = (held: FreeHeld): FreeKeep => {
   return { ...(repoId !== undefined && { repoId }), ...(runnerId !== undefined && { runnerId }) };
 };
 
-export const freePickRefusalOf = (keptId: string | null | undefined, wantedId: string) => {
-  if (keptId === undefined || keptId === wantedId) return null;
-  return keptId === null
-    ? { code: FREE_START_CODES.pickNeeded, message: BILLING_FREE_PICK_NEEDED_MESSAGE }
-    : { code: FREE_START_CODES.notPicked, message: BILLING_FREE_NOT_PICKED_MESSAGE };
-};
+export const freeOwnerRefusalOf = (callerIsOwner: boolean) =>
+  callerIsOwner ? null : { code: FREE_START_CODES.ownerOnly, message: BILLING_FREE_OWNER_ONLY_MESSAGE };
 
 export const freeScansOf = (use: FreeUse, now: Date, keep: FreeKeep = {}): FreeScans => ({
-  scanLimit: BILLING_FREE_SCANS_A_MONTH,
-  scansLeft: Math.max(0, BILLING_FREE_SCANS_A_MONTH - use.monthScans),
+  scanLimit: BILLING_FREE_SCANS_A_DAY,
+  scansLeft: Math.max(0, BILLING_FREE_SCANS_A_DAY - use.dayScans),
   resetsAt: freeWindowOf(now).resetsAt.toISOString(),
+  period: "day",
   ...(use.heldByPause && { paused: true }),
   ...(Object.keys(keep).length > 0 && { keep }),
 });
 
 export const freeBlockOf = (use: FreeUse): FreeBlock | null => {
   if (use.heldByPause) return { code: FREE_LIMIT_CODES.paused, message: BILLING_FREE_PAUSED_MESSAGE };
-  if (use.monthScans >= BILLING_FREE_SCANS_A_MONTH)
+  if (use.dayScans >= BILLING_FREE_SCANS_A_DAY)
     return { code: FREE_LIMIT_CODES.scan, message: BILLING_FREE_SCAN_LIMIT_MESSAGE };
-  if (use.startsToday >= BILLING_FREE_STARTS_A_DAY)
-    return { code: FREE_LIMIT_CODES.dailyStart, message: BILLING_FREE_DAILY_START_LIMIT_MESSAGE };
   return null;
 };

@@ -19,10 +19,10 @@ let test: TestDb;
 const app = tenantRouteApp(() => test, {
   sessionUserId: async (c) => c.req.header("x-account-id")?.concat("-", c.env.SCAN_API_TOKEN),
   userHasPower: async (_c, userId, _accountId, power) =>
-    hasAccessPower(ACCESS_ROLE_GRANTS[userId.endsWith("-member") ? "workspace_member" : "tenant_admin"], power),
+    hasAccessPower(ACCESS_ROLE_GRANTS[userId.includes("-member") ? "workspace_member" : "tenant_admin"], power),
 });
 
-type Person = "admin" | "member";
+type Person = "admin" | "admin2" | "member" | "member2";
 
 const asPerson = (person: Person) => ({ FREE_PLAN: "true", SCAN_API_TOKEN: person });
 
@@ -81,7 +81,9 @@ const endedAccount = async (slug: string, repoNames = ["one", "two"], runnerName
   const { tenantId, partyId } = await seedTenant(test, slug);
   await ensureTenantRoles(test.raw, tenantId);
   await addPerson(tenantId, "admin", TENANT_ADMIN_ROLE_KEY, partyId);
+  await addPerson(tenantId, "admin2", TENANT_ADMIN_ROLE_KEY, await newParty());
   await addPerson(tenantId, "member", "workspace_member", await newParty());
+  await addPerson(tenantId, "member2", "workspace_member", await newParty());
   const [plan] = await test.raw.select().from(platformMasterPlans).where(eq(platformMasterPlans.key, "runner"));
   await test.raw.insert(tenantSubscriptions).values({ tenantId, planId: plan.id, status: "canceled", source: "grant" });
   const repos: string[] = [];
@@ -116,63 +118,31 @@ afterAll(async () => {
   await test.close();
 });
 
-describe("an Account whose paid plan ended starts Scans on the picked Repo and Runner", () => {
-  it.each(["/usage/plan", "/usage/credit"])("asks for the missing pick on %s", async (path) => {
-    const { tenantId } = await endedAccount(`asked${path.replaceAll("/", "-")}`);
+const names = (count: number) => Array.from({ length: count }, (_, index) => `repo${index}`);
+const runnerNames = (count: number) => Array.from({ length: count }, (_, index) => `box${index}`);
 
-    expect(await keepOf(tenantId, path)).toEqual({ repoId: null, runnerId: null });
-  });
-
-  it("starts no Scan before the pick", async () => {
+describe("an Account whose paid plan ended starts Scans with no pick", () => {
+  it("starts on any Repo and Runner it holds", async () => {
     const { tenantId, runners } = await endedAccount("unpicked");
 
-    expect(outcome(await start(tenantId, "one", runners[0]))).toEqual([409, "FREE_PICK_NEEDED"]);
+    expect(outcome(await start(tenantId, "two", runners[1]))).toEqual([201, null]);
   });
 
-  it("starts a Scan on what the admin picked, and shows the pick", async () => {
-    const { tenantId, repos, runners } = await endedAccount("picked");
+  it("keeps all 15 Repos and 15 Runners working, and adds no 16th Repo", async () => {
+    const { tenantId, runners } = await endedAccount("fifteen", names(15), runnerNames(15));
+
+    expect(outcome(await start(tenantId, "repo14", runners[14]))).toEqual([201, null]);
+    expect(outcome(await start(tenantId, "newcomer", runners[0]))).toEqual([409, "FREE_REPO_LIMIT"]);
+  });
+
+  it("still saves a pick, and shows what is over the limit of 10", async () => {
+    const { tenantId, repos, runners } = await endedAccount("picked", names(11), runnerNames(11));
+    expect(await keepOf(tenantId)).toEqual({ repoId: null, runnerId: null });
 
     expect((await pick(tenantId, { repoId: repos[1], runnerId: runners[1] })).status).toBe(200);
 
     expect(await keepOf(tenantId)).toEqual({ repoId: repos[1], runnerId: runners[1] });
-    expect(outcome(await start(tenantId, "two", runners[1]))).toEqual([201, null]);
-  });
-
-  it.each([
-    ["another Repo", "one", 1],
-    ["another Runner", "two", 0],
-    ["a Runner paired after the plan ended", "two", 2],
-  ])("refuses %s", async (name, repo, runner) => {
-    const account = await endedAccount(name.replaceAll(" ", "-"), ["one", "two"], ["mac", "box", "late"]);
-    await pick(account.tenantId, { repoId: account.repos[1], runnerId: account.runners[1] });
-
-    const res = await start(account.tenantId, repo, account.runners[runner]);
-
-    expect(outcome(res)).toEqual([409, "FREE_NOT_PICKED"]);
-  });
-
-  it("asks only for what is over the limit", async () => {
-    const { tenantId, partyId, runners } = await endedAccount("one-runner", ["one", "two"], ["mac"]);
-    await addRunner(tenantId, partyId, "waiting", false);
-
-    expect(await keepOf(tenantId)).toEqual({ repoId: null });
-    expect(outcome(await start(tenantId, "one", runners[0]))).toEqual([409, "FREE_PICK_NEEDED"]);
-  });
-
-  it("asks for nothing when the Account holds 1 of each", async () => {
-    const { tenantId, runners } = await endedAccount("small", ["one"], ["mac"]);
-
-    expect(await keepOf(tenantId)).toBeUndefined();
-    expect(outcome(await start(tenantId, "one", runners[0]))).toEqual([201, null]);
-  });
-
-  it("asks again once the picked Repo is removed", async () => {
-    const { tenantId, repos } = await endedAccount("repicked", ["one", "two", "three"], ["mac"]);
-    await pick(tenantId, { repoId: repos[0] });
-
-    await call(tenantId, `/repos/${repos[0]}`, { method: "DELETE" });
-
-    expect(await keepOf(tenantId)).toEqual({ repoId: null });
+    expect(outcome(await start(tenantId, "repo5", runners[5]))).toEqual([201, null]);
   });
 
   it("takes no pick of another Account's Repo or Runner", async () => {
@@ -185,21 +155,32 @@ describe("an Account whose paid plan ended starts Scans on the picked Repo and R
     ];
 
     expect(answers.map((res) => res.status)).toEqual([404, 404]);
-    expect(await keepOf(mine.tenantId)).toEqual({ repoId: null, runnerId: null });
+    expect(await keepOf(mine.tenantId)).toBeUndefined();
   });
 });
 
-describe("only admins start Scans on Free", () => {
+describe("only the owner starts Scans on Free, in a Team of 4 that stopped paying", () => {
   it.each([
-    ["start a Scan", (tenantId: string, runnerId: string) => start(tenantId, "one", runnerId, "member")],
-    [
-      "resume a Scan",
-      (tenantId: string) => call(tenantId, "/scans/nothing/resume", { person: "member", method: "POST" }),
-    ],
-  ])("a member cannot %s", async (name, act) => {
-    const { tenantId, runners } = await endedAccount(name.replaceAll(" ", "-"), ["one"], ["mac"]);
+    ["admin2", "start a Scan"],
+    ["member", "start a Scan"],
+    ["member2", "start a Scan"],
+    ["admin2", "resume a Scan"],
+    ["member", "resume a Scan"],
+  ] as const)("%s cannot %s", async (person, action) => {
+    const { tenantId, runners } = await endedAccount(`${person}-${action.replaceAll(" ", "-")}`, ["one"], ["mac"]);
 
-    expect(outcome(await act(tenantId, runners[0]))).toEqual([403, "FREE_ADMIN_ONLY"]);
+    const res =
+      action === "start a Scan"
+        ? await start(tenantId, "one", runners[0], person)
+        : await call(tenantId, "/scans/nothing/resume", { person, method: "POST" });
+
+    expect(outcome(res)).toEqual([403, "FREE_OWNER_ONLY"]);
+  });
+
+  it("the owner starts", async () => {
+    const { tenantId, runners } = await endedAccount("owner-starts", ["one"], ["mac"]);
+
+    expect(outcome(await start(tenantId, "one", runners[0]))).toEqual([201, null]);
   });
 
   it("a member cannot pick", async () => {
@@ -236,7 +217,7 @@ describe("the limits of the paid plan", () => {
     const { tenantId, runners } = await endedAccount("ungranted");
     await test.raw.delete(tenantSubscriptions).where(subscriptionOf(tenantId));
 
-    expect(outcome(await start(tenantId, "one", runners[0]))).toEqual([409, "FREE_PICK_NEEDED"]);
+    expect(outcome(await start(tenantId, "one", runners[0], "member"))).toEqual([403, "FREE_OWNER_ONLY"]);
   });
 });
 

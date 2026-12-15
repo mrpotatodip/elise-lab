@@ -16,7 +16,7 @@ import { Conflict, NotFound, toDbError, toExternalError, type DbError, type Exte
 import { log } from "#/lib/log";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { freeKeepEffect, freeUseEffect, lockFreePlacesEffect } from "#/modules/billing";
+import { freeUseEffect, lockFreePlacesEffect } from "#/modules/billing";
 import { findRunnerTokenHashEffect } from "#/modules/runners/queries";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import type { ScanParams, ScanStatus } from "#/schemas";
@@ -511,7 +511,6 @@ const scanWrites = (
 
   activeSince: (accountId, nowMs) => activeScansEffect(db, accountId, nowMs, masterKey),
   freeUse: (accountId, nowMs) => freeUseEffect(db, accountId, new Date(nowMs)),
-  freeKeep: (accountId) => freeKeepEffect(db, accountId),
   stop: (accountId, scanId, now) => stopScanEffect(db, accountId, scanId, now),
   stoppedUsage: (accountId, scanId, usage) => stoppedUsageEffect(db, accountId, scanId, usage),
   runnerTokenHash: (accountId, runnerId) =>

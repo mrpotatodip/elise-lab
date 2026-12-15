@@ -73,14 +73,13 @@ const pauseHoldEffect = (db: AppDbType, tenantId: string) =>
 const scanCountsEffect = (db: AppDbType, tenantId: string, now: Date) =>
   Effect.tryPromise({
     try: async () => {
-      const { monthStart, dayStart } = freeWindowOf(now);
+      const { dayStart } = freeWindowOf(now);
       const [found] = await db
         .select({
-          monthScans: sql<number>`(count(*) filter (where ${finishedScanSql()} or ${liveScansSql(now.getTime())}))::int`,
-          startsToday: sql<number>`(count(*) filter (where ${gte(scans.createdAt, dayStart)}))::int`,
+          dayScans: sql<number>`(count(*) filter (where ${finishedScanSql()} or ${liveScansSql(now.getTime())}))::int`,
         })
         .from(scans)
-        .where(and(eq(scans.tenantId, tenantId), gte(scans.createdAt, monthStart)));
+        .where(and(eq(scans.tenantId, tenantId), gte(scans.createdAt, dayStart)));
       return found;
     },
     catch: toDbError,

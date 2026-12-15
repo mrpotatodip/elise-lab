@@ -4,8 +4,7 @@ import { z } from "zod";
 import {
   effectivePlanOf,
   freeBlockOf,
-  freeKeepOf,
-  freePickRefusalOf,
+  freeOwnerRefusalOf,
   freeScansOf,
   freeWindowOf,
   scanBlockOf,
@@ -13,11 +12,8 @@ import {
 import type { PlanState } from "#/modules/billing/types";
 
 const KINDS = ["none", "trial", "active", "past_due", "unpaid", "canceled", "incomplete"] as const;
-const IDS = ["r0", "r1", "r2", "r3"] as const;
 
 type Kind = (typeof KINDS)[number];
-type Id = (typeof IDS)[number];
-type Held = { repos: number; runners: number; pickedRepo: Id | null; pickedRunner: Id | null };
 type History = {
   now: number;
   kind: Kind;
@@ -25,19 +21,14 @@ type History = {
   pastDueFor: number;
   enforced: boolean;
   freeSwitch: boolean;
-  monthScans: number;
-  startsToday: number;
+  dayScans: number;
   paused: boolean;
-  held: Held;
-  wantedRepo: Id;
-  wantedRunner: Id;
+  callerIsOwner: boolean;
 };
 
 const DAY = 24 * 60 * 60 * 1000;
 const GRACE = 7 * DAY;
-const MONTH_SCANS = 5;
-const DAY_STARTS = 10;
-const PLACES = 1;
+const DAY_SCANS = 5;
 
 const NOW = Date.UTC(2026, 11, 4, 12);
 
@@ -48,15 +39,10 @@ const base: History = {
   pastDueFor: DAY,
   enforced: true,
   freeSwitch: false,
-  monthScans: 0,
-  startsToday: 0,
+  dayScans: 0,
   paused: false,
-  held: { repos: 1, runners: 1, pickedRepo: null, pickedRunner: null },
-  wantedRepo: "r0",
-  wantedRunner: "r0",
+  callerIsOwner: true,
 };
-
-const heldIds = (count: number): string[] => IDS.slice(0, count);
 
 const arbitrary: fc.Arbitrary<History> = fc.record({
   now: fc.oneof(
@@ -74,17 +60,9 @@ const arbitrary: fc.Arbitrary<History> = fc.record({
   pastDueFor: fc.oneof(fc.integer({ min: 0, max: 2 * GRACE }), fc.constantFrom(GRACE - 1, GRACE, GRACE + 1)),
   enforced: fc.boolean(),
   freeSwitch: fc.boolean(),
-  monthScans: fc.nat({ max: 7 }),
-  startsToday: fc.nat({ max: 12 }),
+  dayScans: fc.nat({ max: 7 }),
   paused: fc.boolean(),
-  held: fc.record({
-    repos: fc.nat({ max: 3 }),
-    runners: fc.nat({ max: 3 }),
-    pickedRepo: fc.option(fc.constantFrom(...IDS), { nil: null }),
-    pickedRunner: fc.option(fc.constantFrom(...IDS), { nil: null }),
-  }),
-  wantedRepo: fc.constantFrom(...IDS),
-  wantedRunner: fc.constantFrom(...IDS),
+  callerIsOwner: fc.boolean(),
 });
 
 const planOf = (history: History): PlanState | null => {
@@ -111,20 +89,17 @@ type Answer = {
   scansLeft: number;
   scanLimit: number;
   paused: boolean;
-  keep: { repoId?: string | null; runnerId?: string | null };
   resetsAt: string;
-  monthStart: string;
   dayStart: string;
 };
 
 const StartSchema = z.object({ onFree: z.boolean(), code: z.string().nullable() });
-const MonthSchema = z.object({
+const DaySchema = z.object({
   scansLeft: z.number(),
   scanLimit: z.number(),
   paused: z.boolean(),
-  keep: z.object({ repoId: z.string().nullable().optional(), runnerId: z.string().nullable().optional() }),
+  period: z.string().nullable(),
   resetsAt: z.string(),
-  monthStart: z.string(),
   dayStart: z.string(),
 });
 
@@ -132,39 +107,15 @@ const pad = (value: number) => String(value).padStart(2, "0");
 
 const answerOf = (history: History): Answer => {
   const when = new Date(history.now);
-  const [year, month, day] = [when.getUTCFullYear(), when.getUTCMonth() + 1, when.getUTCDate()];
-  const next = month === 12 ? `${year + 1}-01` : `${year}-${pad(month + 1)}`;
+  const [year, month, day] = [when.getUTCFullYear(), when.getUTCMonth(), when.getUTCDate()];
+  const next = new Date(Date.UTC(year, month, day + 1));
   const onFree = history.freeSwitch && ["none", "trial", "canceled", "incomplete"].includes(history.kind);
   const codes: string[] = [];
-  const keep: Answer["keep"] = {};
 
   if (onFree) {
     if (history.paused) codes.push("FREE_PLAN_PAUSED");
-    if (history.monthScans >= MONTH_SCANS) codes.push("FREE_SCAN_LIMIT");
-    if (history.startsToday >= DAY_STARTS) codes.push("FREE_DAILY_START_LIMIT");
-    const places = [
-      {
-        key: "repoId" as const,
-        held: history.held.repos,
-        picked: history.held.pickedRepo,
-        wanted: history.wantedRepo,
-        ids: heldIds(history.held.repos),
-      },
-      {
-        key: "runnerId" as const,
-        held: history.held.runners,
-        picked: history.held.pickedRunner,
-        wanted: history.wantedRunner,
-        ids: heldIds(history.held.runners),
-      },
-    ];
-    for (const { key, held, picked, wanted, ids } of places) {
-      if (held <= PLACES) continue;
-      const stillHeld = picked !== null && ids.includes(picked);
-      keep[key] = stillHeld ? picked : null;
-      if (!stillHeld) codes.push("FREE_PICK_NEEDED");
-      else if (picked !== wanted) codes.push("FREE_NOT_PICKED");
-    }
+    if (history.dayScans >= DAY_SCANS) codes.push("FREE_SCAN_LIMIT");
+    if (!history.callerIsOwner) codes.push("FREE_OWNER_ONLY");
   } else if (history.kind === "none") {
     if (history.enforced) codes.push("NO_ACTIVE_PLAN");
   } else if (history.kind === "trial") {
@@ -180,13 +131,11 @@ const answerOf = (history: History): Answer => {
   return {
     onFree,
     codes,
-    scansLeft: Math.max(0, MONTH_SCANS - history.monthScans),
-    scanLimit: MONTH_SCANS,
+    scansLeft: Math.max(0, DAY_SCANS - history.dayScans),
+    scanLimit: DAY_SCANS,
     paused: history.paused,
-    keep,
-    resetsAt: `${next}-01T00:00:00.000Z`,
-    monthStart: `${year}-${pad(month)}-01T00:00:00.000Z`,
-    dayStart: `${year}-${pad(month)}-${pad(day)}T00:00:00.000Z`,
+    resetsAt: next.toISOString(),
+    dayStart: `${year}-${pad(month + 1)}-${pad(day)}T00:00:00.000Z`,
   };
 };
 
@@ -194,19 +143,18 @@ oracleProperty<History, Answer>({
   id: "scan-start-plan",
   law: {
     statement:
-      "With the Free switch on, an Account with no Subscription, a Trial, or a canceled or incomplete Subscription is on Free; past due and unpaid never are. On Free: a pause, 5 Scans used in the UTC month, or 10 starts used in the UTC day refuse the start, and an Account holding more than 1 Repo (or Runner) starts only on the picked one, with FREE_PICK_NEEDED when no held one is picked and FREE_NOT_PICKED for another. Off Free: no Plan, or a canceled or incomplete Subscription, is refused with NO_ACTIVE_PLAN when billing is enforced and allowed when it is not, a Trial that has ended (the exact instant of its end date counts as ended) with NO_ACTIVE_PLAN, an unpaid Plan with PAYMENT_FAILED, a past-due Plan with PAYMENT_FAILED once 7 days have passed since it went past due. Each refusal carries the code of a rule that applies.",
+      "With the Free switch on, an Account with no Subscription, a Trial, or a canceled or incomplete Subscription is on Free; past due and unpaid never are. On Free: a pause, 5 Scans used in the UTC day (succeeded, queued or running), or a caller who is not the Account owner refuse the start, and the count resets at the next UTC midnight. Off Free: no Plan, or a canceled or incomplete Subscription, is refused with NO_ACTIVE_PLAN when billing is enforced and allowed when it is not, a Trial that has ended (the exact instant of its end date counts as ended) with NO_ACTIVE_PLAN, an unpaid Plan with PAYMENT_FAILED, a past-due Plan with PAYMENT_FAILED once 7 days have passed since it went past due; the owner rule does not apply. Each refusal carries the code of a rule that applies.",
     authority:
-      "docs/adr/0030-free-plan-replaces-the-trial.md; docs/adr/0025-plans-credit-holds-and-budgets.md: Who may start a Scan, The Trial; apps/elise-engine-api/GLOSSARY.md: Free, Trial, Plan",
+      "docs/adr/0041-free-for-the-owner-team-for-the-people.md; docs/adr/0030-free-plan-replaces-the-trial.md; docs/adr/0025-plans-credit-holds-and-budgets.md: Who may start a Scan, The Trial; apps/elise-engine-api/GLOSSARY.md: Free, Trial, Plan, Account owner",
     limits:
-      "Not a past-due Plan with no past-due time, which code wins when several rules apply, the Scan counts a database query returns, or the order the start handler runs them in.",
+      "Not a past-due Plan with no past-due time, which code wins when several rules apply, the Scan counts a database query returns, how the caller is found to be the owner, or the order the start handler runs them in.",
   },
   owns: [
     "src/modules/billing/utils/billing-utils.ts#scanBlockOf",
     "src/modules/billing/utils/free-utils.ts#isOnFree",
     "src/modules/billing/utils/free-utils.ts#effectivePlanOf",
     "src/modules/billing/utils/free-utils.ts#freeWindowOf",
-    "src/modules/billing/utils/free-utils.ts#freeKeepOf",
-    "src/modules/billing/utils/free-utils.ts#freePickRefusalOf",
+    "src/modules/billing/utils/free-utils.ts#freeOwnerRefusalOf",
     "src/modules/billing/utils/free-utils.ts#freeScansOf",
     "src/modules/billing/utils/free-utils.ts#freeBlockOf",
   ],
@@ -238,61 +186,22 @@ oracleProperty<History, Answer>({
       { name: "free, running trial", history: { ...base, kind: "trial", freeSwitch: true } },
       { name: "free, canceled", history: { ...base, kind: "canceled", freeSwitch: true } },
       { name: "free, incomplete", history: { ...base, kind: "incomplete", freeSwitch: true } },
-      { name: "past due is not free", history: { ...base, kind: "past_due", freeSwitch: true, monthScans: 5 } },
-      { name: "unpaid is not free", history: { ...base, kind: "unpaid", freeSwitch: true, monthScans: 5 } },
-      { name: "active is not free", history: { ...base, freeSwitch: true, monthScans: 5, startsToday: 12 } },
-      { name: "four scans used", history: { ...base, kind: "none", freeSwitch: true, monthScans: 4 } },
-      { name: "five scans used", history: { ...base, kind: "none", freeSwitch: true, monthScans: 5 } },
-      { name: "nine starts today", history: { ...base, kind: "none", freeSwitch: true, startsToday: 9 } },
-      { name: "ten starts today", history: { ...base, kind: "none", freeSwitch: true, startsToday: 10 } },
+      { name: "past due is not free", history: { ...base, kind: "past_due", freeSwitch: true, dayScans: 5 } },
+      { name: "unpaid is not free", history: { ...base, kind: "unpaid", freeSwitch: true, dayScans: 5 } },
+      {
+        name: "active is not free, so no owner is asked",
+        history: { ...base, freeSwitch: true, dayScans: 5, callerIsOwner: false },
+      },
+      { name: "four scans used today", history: { ...base, kind: "none", freeSwitch: true, dayScans: 4 } },
+      { name: "five scans used today", history: { ...base, kind: "none", freeSwitch: true, dayScans: 5 } },
       { name: "paused", history: { ...base, kind: "none", freeSwitch: true, paused: true } },
       {
-        name: "two repos, picked one wanted",
-        history: {
-          ...base,
-          kind: "none",
-          freeSwitch: true,
-          held: { repos: 2, runners: 1, pickedRepo: "r1", pickedRunner: null },
-          wantedRepo: "r1",
-        },
+        name: "free, another person than the owner",
+        history: { ...base, kind: "none", freeSwitch: true, callerIsOwner: false },
       },
       {
-        name: "two repos, another wanted",
-        history: {
-          ...base,
-          kind: "none",
-          freeSwitch: true,
-          held: { repos: 2, runners: 1, pickedRepo: "r1", pickedRunner: null },
-          wantedRepo: "r0",
-        },
-      },
-      {
-        name: "two repos, none picked",
-        history: {
-          ...base,
-          kind: "none",
-          freeSwitch: true,
-          held: { repos: 2, runners: 1, pickedRepo: null, pickedRunner: null },
-        },
-      },
-      {
-        name: "two runners, the pick was removed",
-        history: {
-          ...base,
-          kind: "none",
-          freeSwitch: true,
-          held: { repos: 1, runners: 2, pickedRepo: null, pickedRunner: "r3" },
-          wantedRunner: "r3",
-        },
-      },
-      {
-        name: "two runners, picked one wanted",
-        history: {
-          ...base,
-          kind: "none",
-          freeSwitch: true,
-          held: { repos: 1, runners: 2, pickedRepo: null, pickedRunner: "r0" },
-        },
+        name: "free, ended plan, another person than the owner",
+        history: { ...base, kind: "canceled", freeSwitch: true, callerIsOwner: false },
       },
       {
         name: "last day of the year",
@@ -313,30 +222,20 @@ oracleProperty<History, Answer>({
     try {
       const now = new Date(history.now);
       const { onFree, plan } = effectivePlanOf({ FREE_PLAN: history.freeSwitch ? "true" : "false" }, planOf(history));
-      const use = { monthScans: history.monthScans, startsToday: history.startsToday, heldByPause: history.paused };
-      const keep = onFree
-        ? freeKeepOf({
-            repoIds: heldIds(history.held.repos),
-            runnerIds: heldIds(history.held.runners),
-            pickedRepoId: history.held.pickedRepo,
-            pickedRunnerId: history.held.pickedRunner,
-          })
-        : {};
+      const use = { dayScans: history.dayScans, heldByPause: history.paused };
       const refusal =
         (onFree ? null : scanBlockOf(plan, history.enforced, now)) ??
-        (onFree ? freeBlockOf(use) : null) ??
-        freePickRefusalOf(keep.runnerId, history.wantedRunner) ??
-        freePickRefusalOf(keep.repoId, history.wantedRepo);
+        (onFree ? freeOwnerRefusalOf(history.callerIsOwner) : null) ??
+        (onFree ? freeBlockOf(use) : null);
       const window = freeWindowOf(now);
       observe("start", { onFree, code: refusal?.code ?? null });
-      const scans = freeScansOf(use, now, keep);
-      observe("month", {
+      const scans = freeScansOf(use, now);
+      observe("day", {
         scansLeft: scans.scansLeft,
         scanLimit: scans.scanLimit,
         paused: scans.paused === true,
-        keep: scans.keep ?? {},
+        period: scans.period ?? null,
         resetsAt: scans.resetsAt,
-        monthStart: window.monthStart.toISOString(),
         dayStart: window.dayStart.toISOString(),
       });
     } catch (error) {
@@ -350,8 +249,8 @@ oracleProperty<History, Answer>({
         expected: null,
       });
     const startRead = StartSchema.safeParse(seen[0]?.value);
-    const monthRead = MonthSchema.safeParse(seen[1]?.value);
-    if (!startRead.success || !monthRead.success)
+    const dayRead = DaySchema.safeParse(seen[1]?.value);
+    if (!startRead.success || !dayRead.success)
       return violation(
         "start",
         "the rules answer in the shape callers read",
@@ -362,7 +261,7 @@ oracleProperty<History, Answer>({
         },
       );
     const start = startRead.data;
-    const month = monthRead.data;
+    const day = dayRead.data;
     const owed = expected.codes;
     return (
       differs("start", "an Account is on Free when the written rule says so", start.onFree, expected.onFree) ??
@@ -384,19 +283,18 @@ oracleProperty<History, Answer>({
             },
           )) ??
       differs(
-        "month",
-        "the month and the day are counted in UTC",
-        [month.monthStart, month.dayStart, month.resetsAt],
-        [expected.monthStart, expected.dayStart, expected.resetsAt],
+        "day",
+        "the day is counted in UTC and resets at the next UTC midnight",
+        [day.dayStart, day.resetsAt],
+        [expected.dayStart, expected.resetsAt],
       ) ??
       differs(
-        "month",
-        "Free has 5 Scans a month",
-        [month.scanLimit, month.scansLeft],
-        [expected.scanLimit, expected.scansLeft],
+        "day",
+        "Free has 5 Scans a day",
+        [day.scanLimit, day.scansLeft, day.period],
+        [expected.scanLimit, expected.scansLeft, "day"],
       ) ??
-      differs("month", "a pause is shown", month.paused, expected.paused) ??
-      differs("month", "the kept Repo and Runner are the picked ones", month.keep, expected.keep) ??
+      differs("day", "a pause is shown", day.paused, expected.paused) ??
       pass
     );
   },
@@ -418,13 +316,13 @@ oracleProperty<History, Answer>({
         ),
     },
     {
-      name: "a month that starts in local time is rejected",
-      law: "the month and the day are counted in UTC",
+      name: "a day that starts in local time is rejected",
+      law: "the day is counted in UTC and resets at the next UTC midnight",
       history: { fixed: "first moment of a year" },
       corrupt: (trace) =>
         trace.map((seen) =>
-          seen.checkpoint === "month"
-            ? { ...seen, value: { ...MonthSchema.parse(seen.value), monthStart: "2026-12-01T00:00:00.000Z" } }
+          seen.checkpoint === "day"
+            ? { ...seen, value: { ...DaySchema.parse(seen.value), dayStart: "2026-12-31T00:00:00.000Z" } }
             : seen,
         ),
     },

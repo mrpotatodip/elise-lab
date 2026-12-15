@@ -144,8 +144,8 @@ export const FINDING_THREAD_EVENT_LIMIT = 200;
 // dashboard can tell it apart and offer the upgrade.
 // -----
 export const FREE_MEMBERS_MAX = 1;
-export const FREE_REPOS_MAX = 1;
-export const FREE_RUNNERS_MAX = 1;
+export const FREE_REPOS_MAX = 10;
+export const FREE_RUNNERS_MAX = 10;
 export const FREE_ZIPS_MAX = 3;
 export const FREE_LIMIT_CODES = {
   member: "FREE_MEMBER_LIMIT",
@@ -158,13 +158,15 @@ export const FREE_LIMIT_CODES = {
 } as const;
 
 // -----
-// Who starts Scans on Free, and on what. Only a person who holds
-// FREE_ADMIN_POWER starts one. An Account whose paid plan ended may
-// hold more Repos or Runners than Free does: such a person picks one
-// of each to keep using, and a Scan runs on those only.
+// Who starts Scans on Free (ADR 0041). Only the Account owner starts
+// one: another person gets 403 with ownerOnly. The engine no longer
+// returns adminOnly, pickNeeded or notPicked; they stay here until the
+// dashboard stops reading them. FREE_ADMIN_POWER still guards the pick
+// route, which goes away with the pick.
 // -----
 export const FREE_ADMIN_POWER = "company:repos:delete";
 export const FREE_START_CODES = {
+  ownerOnly: "FREE_OWNER_ONLY",
   adminOnly: "FREE_ADMIN_ONLY",
   pickNeeded: "FREE_PICK_NEEDED",
   notPicked: "FREE_NOT_PICKED",

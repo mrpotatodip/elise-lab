@@ -1,6 +1,6 @@
 import type { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
-import type { DbError, ExternalError, Invalid } from "#/lib/effect-query";
+import type { DbError, Invalid } from "#/lib/effect-query";
 import type { ScanArchiveLink } from "#/modules/archives/queries";
 import type { ScanParams } from "#/schemas";
 import type { AppDeps, Bindings } from "#/types/variables";
@@ -15,6 +15,7 @@ export type CreateScanEnv = Pick<
   | "EFFORT"
   | "MAX_BUDGET_FULL_USD"
   | "MAX_ACTIVE_SCANS"
+  | "MAX_ACTIVE_FREE_SCANS"
   | "MAX_ACTIVE_FULL_SCANS"
   | "MONTHLY_BUDGET_USD"
   | "BUDGET_ALLOWANCE_USD"
@@ -37,8 +38,6 @@ export type SubmitScanDeps = Pick<
 export type RunnerSources = (runnerId: string) => Effect.Effect<string[] | null, DbError>;
 
 export type LinkArchive = (link: ScanArchiveLink) => Effect.Effect<void, Invalid | DbError>;
-
-export type StarterIsAdmin = Effect.Effect<boolean, ExternalError>;
 
 export type QueuedScan = { params: ScanParams; holdUsd: number };
 export type SettleStopped = (input: {

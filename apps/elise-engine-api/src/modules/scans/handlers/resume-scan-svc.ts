@@ -19,7 +19,7 @@ import {
   startScanSvc,
 } from "./create-scan-svc";
 import type { ScanQueued } from "#/modules/scans/schemas";
-import type { StarterIsAdmin, SubmitScanDeps } from "#/modules/scans/types";
+import type { SubmitScanDeps } from "#/modules/scans/types";
 import { resumeRefusalOf } from "#/modules/scans/utils";
 import type { Bindings } from "#/types/variables";
 
@@ -30,11 +30,10 @@ export const submitResumeSvc = (
   accountId: string,
   scanId: string,
   actorUserId?: string,
-  isAdmin?: StarterIsAdmin,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | Forbidden | NotFound | DbError | ExternalError> =>
   tenant((db) =>
     Effect.gen(function* () {
-      yield* requireFreeStarterEffect(env, yield* deps.monthSpend(db, accountId), isAdmin);
+      yield* requireFreeStarterEffect(env, db, yield* deps.monthSpend(db, accountId), accountId, actorUserId);
       const repo = deps.scanRepo(env, db);
       const source = yield* repo.resumeSource(accountId, scanId);
       if (source === null) return yield* new NotFound({ message: "Scan not found" });
