@@ -9,6 +9,6 @@ app.route("/", createProjectAPI);
 app.route("/", renameProjectAPI);
 app.route("/", deleteProjectAPI);
 
-export { moveRepoProjectAPI } from "./api";
+export { moveRepoProjectAPI, setRepoRoleAPI } from "./api";
 
 export default app;

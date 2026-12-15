@@ -5,7 +5,7 @@ import type { Project } from "#/modules/project";
 import { ScanStatusBadge, ScanTime } from "#/modules/scan";
 import type { Repo } from "../schemas";
 import { repoListName, repoName } from "../utils";
-import { MoveRepoDialog } from "./repo-project-dialogs";
+import { MoveRepoDialog, RepoRoleDialog } from "./repo-project-dialogs";
 import { RepoOpenFindings } from "./repo-open-findings";
 
 const column = dataTableColumns<Repo>();
@@ -98,12 +98,21 @@ export const writeColumns = (projects: readonly Project[]) =>
       header: () => <span className="sr-only">Actions</span>,
       meta: { cell: "text-right" },
       cell: ({ row }) => (
-        <MoveRepoDialog
-          repoId={row.original.id}
-          repoLabel={repoName(row.original.url)}
-          current={row.original.projectId ?? null}
-          projects={projects}
-        />
+        <span className="inline-flex items-center justify-end gap-1">
+          {row.original.projectId && (
+            <RepoRoleDialog
+              repoId={row.original.id}
+              repoLabel={repoName(row.original.url)}
+              current={row.original.role ?? null}
+            />
+          )}
+          <MoveRepoDialog
+            repoId={row.original.id}
+            repoLabel={repoName(row.original.url)}
+            current={row.original.projectId ?? null}
+            projects={projects}
+          />
+        </span>
       ),
     }),
   ]);

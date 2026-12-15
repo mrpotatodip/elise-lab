@@ -1002,6 +1002,34 @@
       "when": 1797145380055,
       "tag": "0142_team_plan_twelve_dollars",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1797325441829,
+      "tag": "0143_repo_project_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1797326330569,
+      "tag": "0144_cross_check_verdicts",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1797356660925,
+      "tag": "0145_scan_cross_check_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1797365400599,
+      "tag": "0146_cross_check_reason_hmac",
+      "breakpoints": true
     }
   ]
 }

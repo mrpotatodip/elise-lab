@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { RunnerJobParamSchema, SaveLiveFindingsBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { runnerOf } from "#/lib/runner-of";
 import { zValidator } from "#/lib/zod-validator";
 import { saveLiveFindingsSvc } from "#/modules/live-findings/handlers";
 import { saveLiveFindingsDoc } from "#/modules/live-findings/openapi";
-import { runnerOf } from "#/modules/runners/lib";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

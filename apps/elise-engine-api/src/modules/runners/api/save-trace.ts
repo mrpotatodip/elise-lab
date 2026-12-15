@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { RunnerJobParamSchema, SaveTraceBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { runnerOf } from "#/lib/runner-of";
 import { zValidator } from "#/lib/zod-validator";
-import { runnerOf } from "#/modules/runners/lib";
 import { saveTraceSvc } from "#/modules/scan-trace/handlers";
 import { saveTraceDoc } from "#/modules/scan-trace/openapi";
 import type { AppEnv } from "#/types/variables";

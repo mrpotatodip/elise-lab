@@ -1,8 +1,11 @@
+import { Effect } from "effect";
 import { Hono } from "hono";
 import { FindingTriageBodySchema, FindingsQuerySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { mayReadCrossCheck } from "#/lib/may-read-cross-check";
 import { assertPower } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
+import { attachCrossChecksSvc } from "#/modules/cross-check";
 import { listFindingsSvc, setFindingTriageSvc } from "#/modules/findings/handlers";
 import { listFindingsDoc, setFindingTriageDoc } from "#/modules/findings/openapi";
 import { AccountHeaderSchema } from "#/schemas";
@@ -18,9 +21,22 @@ app.get(
   async (c) => {
     const { "x-account-id": accountId } = c.req.valid("header");
     const query = c.req.valid("query");
+    const withCrossCheck = await mayReadCrossCheck(c, accountId);
     const data = await c
       .get("deps")
-      .withTenant(c, accountId, (db) => runEffect(listFindingsSvc(db, accountId, query, c.env.DATA_MASTER_KEY)));
+      .withTenant(c, accountId, (db) =>
+        runEffect(
+          listFindingsSvc(db, accountId, query, c.env.DATA_MASTER_KEY).pipe(
+            Effect.flatMap((page) =>
+              withCrossCheck
+                ? attachCrossChecksSvc(db, accountId, page.findings, c.env.DATA_MASTER_KEY).pipe(
+                    Effect.map((findings) => ({ ...page, findings })),
+                  )
+                : Effect.succeed(page),
+            ),
+          ),
+        ),
+      );
     return c.json({ data, error: null });
   },
 );

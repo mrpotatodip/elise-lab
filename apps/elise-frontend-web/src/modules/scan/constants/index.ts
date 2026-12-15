@@ -1,3 +1,4 @@
+export * from "./scan-cross-check-copy";
 export * from "./scan-option-copy";
 export * from "./scan-finding-section-copy";
 export * from "./scan-picture-copy";

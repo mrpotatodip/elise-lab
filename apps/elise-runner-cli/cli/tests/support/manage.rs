@@ -31,7 +31,12 @@ fn path_of(url: &str) -> String {
 pub fn answer(request: &Request, state: &mut State, segments: &[&str], query: &str) -> Option<(u16, String)> {
     let admin_only = matches!(
         (request.method.as_str(), segments),
-        ("DELETE", ["repos", _]) | ("POST", ["repos", _, "restore"]) | ("PUT", ["repos", _, "project"]) | (_, ["projects", ..])
+        ("DELETE", ["repos", _])
+            | ("POST", ["repos", _, "restore"])
+            | ("PUT", ["repos", _, "project"])
+            | ("PUT", ["repos", _, "project-role"])
+            | (_, ["projects"])
+            | (_, ["projects", _])
     ) && request.method != "GET";
     if admin_only && !is_admin(request, state) {
         return Some(refusal(403, SCOPE_REFUSED));
@@ -108,6 +113,29 @@ pub fn answer(request: &Request, state: &mut State, segments: &[&str], query: &s
             };
             repo["projectId"] = project.clone();
             Some(data(json!({ "repoId": id, "projectId": project })))
+        }
+        ("PUT", ["repos", id, "project-role"]) => {
+            let role = body_of(request)["role"].clone();
+            let Some(repo) = state.repos.iter_mut().find(|repo| repo["id"] == *id && !removed(repo)) else {
+                return Some(refusal(404, "Repo not found"));
+            };
+            if repo["projectId"].is_null() {
+                return Some(invalid("A Repo needs a Project before it has a role"));
+            }
+            repo["role"] = role.clone();
+            Some(data(json!({ "repoId": id, "role": role })))
+        }
+        ("POST", ["projects", id, "cross-check"]) => {
+            let Some(project) = state.projects.iter().find(|project| project["id"] == *id) else {
+                return Some(refusal(404, "Project not found"));
+            };
+            let inside = state.repos.iter().filter(|repo| repo["projectId"] == project["id"] && !removed(repo)).count();
+            if inside < 2 {
+                return Some(invalid("A Cross-check needs a Project with at least two Repos"));
+            }
+            let body = body_of(request);
+            state.cross_check_posts.push((id.to_string(), body));
+            Some((201, json!({ "data": { "jobId": "cc_test", "projectId": id, "repos": inside }, "error": null }).to_string()))
         }
         ("POST", ["projects"]) => {
             let name = body_of(request)["name"].as_str().unwrap_or_default().to_string();

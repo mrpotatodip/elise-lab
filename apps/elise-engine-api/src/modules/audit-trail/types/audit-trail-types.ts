@@ -20,6 +20,9 @@ export type AuditAction =
   | "project.renamed"
   | "project.deleted"
   | "repo.project.moved"
+  | "repo.project.role.set"
+  | "repo.project.role.cleared"
+  | "cross_check.started"
   | "finding.triage.set"
   | "finding.risk.accepted"
   | "finding.comment.deleted"
@@ -37,7 +40,7 @@ export type AuditAction =
 export type AuditDetails = {
   name?: string;
   email?: string;
-  role?: string;
+  role?: string | null;
   partyId?: string;
   groupIds?: string[];
   projectId?: string | null;

@@ -760,6 +760,23 @@ async fn work(store: &Store, once: bool, parallel: usize, json: bool, mut claime
                     Some(job) => Claimed::Job(job),
                     None => scan::claim(&token).await,
                 };
+                let claimed = match claimed {
+                    Claimed::Nothing { .. } => match scan::claim_cross_check(&token).await {
+                        scan::CrossClaimed::Job(job) => {
+                            offline = false;
+                            claimed_any = true;
+                            let token = token.clone();
+                            running.push(Box::pin(async move { scan::run_cross_check(&token, *job, find_tools, on_event, stop).await }));
+                            if once && running.len() >= parallel {
+                                break;
+                            }
+                            continue;
+                        }
+                        scan::CrossClaimed::Removed => Claimed::Removed,
+                        scan::CrossClaimed::Nothing => claimed,
+                    },
+                    other => other,
+                };
                 match claimed {
                     Claimed::Job(job) => {
                         offline = false;

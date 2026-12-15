@@ -1,5 +1,11 @@
 import { describeRoute } from "hono-openapi";
-import { ProjectDeletedSchema, ProjectListSchema, ProjectSchema, RepoProjectSchema } from "@repo/contracts/elise";
+import {
+  ProjectDeletedSchema,
+  ProjectListSchema,
+  ProjectSchema,
+  RepoProjectSchema,
+  RepoRoleResultSchema,
+} from "@repo/contracts/elise";
 import {
   EXAMPLE_ACCOUNT_ID,
   EXAMPLE_BASE_URL,
@@ -133,5 +139,34 @@ export const moveRepoProjectDoc = describeRoute({
   responses: {
     200: jsonResponse("The repo and its project.", envelope(RepoProjectSchema)),
     ...errorResponses(400, 401, 403, 404),
+  },
+});
+
+export const setRepoRoleDoc = describeRoute({
+  tags: ["repos"],
+  security: SERVICE_SECURITY,
+  summary: "Set or clear the role of a repo in its project",
+  description: routeText({
+    context:
+      "A role is a short free label such as `frontend` or `api`, up to 60 characters. A repo has at most one, and only while it is in a project: taking it out of its project, moving it to another one or deleting the project clears the role. `role` is `null` to clear it. `GET /repos` returns it as `role`.",
+    steps: [
+      CHECK,
+      "The Worker answers 404 if the Repo is not in the account or was removed, and 409 if it is in no project.",
+      "The Worker sets or clears the role and writes an audit row.",
+    ],
+    example: [
+      "Give a repo the role frontend:",
+      bash(
+        `curl -X PUT ${EXAMPLE_BASE_URL}/repos/${REPO_ID}/project-role \\`,
+        SESSION,
+        ACCOUNT + " \\",
+        '  -H "Content-Type: application/json" \\',
+        `  -d '{"role":"frontend"}'`,
+      ),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("The repo and its role.", envelope(RepoRoleResultSchema)),
+    ...errorResponses(400, 401, 403, 404, 409),
   },
 });

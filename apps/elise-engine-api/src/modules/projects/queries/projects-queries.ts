@@ -7,6 +7,7 @@ import {
   type ProjectDeleted,
   type ProjectList,
   type RepoProject,
+  type RepoRoleResult,
 } from "@repo/contracts/elise";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, DbError, Forbidden, NotFound, toDbError } from "#/lib/effect-query";
@@ -18,6 +19,7 @@ import {
   PROJECT_NAME_TAKEN,
   PROJECT_NOT_FOUND,
   PROJECT_REPO_NOT_FOUND,
+  PROJECT_ROLE_NEEDS_PROJECT,
 } from "#/modules/projects/constants";
 import type { ProjectFailure } from "#/modules/projects/types";
 
@@ -124,6 +126,10 @@ export const deleteProjectEffect = (
       db.transaction(async (tx) => {
         const actorPartyId = await actorOf(tx, userId);
         const project = await projectOf(tx, tenantId, projectId);
+        await tx
+          .update(scanRepos)
+          .set({ projectRole: null })
+          .where(and(eq(scanRepos.projectId, projectId), eq(scanRepos.tenantId, tenantId)));
         await tx.delete(tenantProjects).where(eq(tenantProjects.id, projectId));
         await insertAuditEntry(tx, {
           actorPartyId,
@@ -154,7 +160,11 @@ export const moveRepoEffect = (
           .where(and(eq(scanRepos.id, repoId), eq(scanRepos.tenantId, tenantId), isNull(scanRepos.removedAt)));
         if (!repo) return refuse(new NotFound({ message: PROJECT_REPO_NOT_FOUND }));
         if (projectId !== null) await projectOf(tx, tenantId, projectId);
-        await tx.update(scanRepos).set({ projectId }).where(eq(scanRepos.id, repoId));
+        const stays = repo.projectId === projectId;
+        await tx
+          .update(scanRepos)
+          .set(stays ? { projectId } : { projectId, projectRole: null })
+          .where(eq(scanRepos.id, repoId));
         await insertAuditEntry(tx, {
           actorPartyId,
           action: "repo.project.moved",
@@ -164,6 +174,37 @@ export const moveRepoEffect = (
           after: { projectId },
         });
         return { repoId, projectId };
+      }),
+    catch: classify,
+  });
+
+export const setRepoRoleEffect = (
+  db: AppTxDbType,
+  tenantId: string,
+  userId: string,
+  repoId: string,
+  role: string | null,
+): Effect.Effect<RepoRoleResult, ProjectFailure> =>
+  Effect.tryPromise({
+    try: () =>
+      db.transaction(async (tx) => {
+        const actorPartyId = await actorOf(tx, userId);
+        const [repo] = await tx
+          .select({ projectId: scanRepos.projectId, projectRole: scanRepos.projectRole })
+          .from(scanRepos)
+          .where(and(eq(scanRepos.id, repoId), eq(scanRepos.tenantId, tenantId), isNull(scanRepos.removedAt)));
+        if (!repo) return refuse(new NotFound({ message: PROJECT_REPO_NOT_FOUND }));
+        if (repo.projectId === null) return refuse(new Conflict({ message: PROJECT_ROLE_NEEDS_PROJECT }));
+        await tx.update(scanRepos).set({ projectRole: role }).where(eq(scanRepos.id, repoId));
+        await insertAuditEntry(tx, {
+          actorPartyId,
+          action: role === null ? "repo.project.role.cleared" : "repo.project.role.set",
+          subjectId: repoId,
+          tenantId,
+          before: { role: repo.projectRole },
+          after: { role },
+        });
+        return { repoId, role };
       }),
     catch: classify,
   });

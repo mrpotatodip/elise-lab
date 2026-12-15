@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import type { Project, ProjectDeleted, ProjectList, RepoProject } from "@repo/contracts/elise";
+import type { Project, ProjectDeleted, ProjectList, RepoProject, RepoRoleResult } from "@repo/contracts/elise";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import type { DbError } from "#/lib/effect-query";
 import {
@@ -8,6 +8,7 @@ import {
   listProjectsEffect,
   moveRepoEffect,
   renameProjectEffect,
+  setRepoRoleEffect,
 } from "#/modules/projects/queries";
 import type { ProjectFailure } from "#/modules/projects/types";
 
@@ -43,3 +44,11 @@ export const moveRepoSvc = (
   repoId: string,
   projectId: string | null,
 ): Effect.Effect<RepoProject, ProjectFailure> => moveRepoEffect(db, accountId, userId, repoId, projectId);
+
+export const setRepoRoleSvc = (
+  db: AppTxDbType,
+  accountId: string,
+  userId: string,
+  repoId: string,
+  role: string | null,
+): Effect.Effect<RepoRoleResult, ProjectFailure> => setRepoRoleEffect(db, accountId, userId, repoId, role);

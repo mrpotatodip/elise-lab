@@ -36,6 +36,7 @@ export class Forbidden extends Data.TaggedError("Forbidden")<{
 }> {}
 export class Invalid extends Data.TaggedError("Invalid")<{
   message: string;
+  code?: string;
 }> {}
 export class Unreadable extends Data.TaggedError("Unreadable")<{
   message: string;
@@ -61,7 +62,7 @@ export function toAppError(failure: AppFailure): AppError {
     case "Forbidden":
       return new ForbiddenError(failure.message, failure.code);
     case "Invalid":
-      return new ValidationError(failure.message);
+      return new ValidationError(failure.message, failure.code);
     case "Unreadable":
       return new UnreadableError(failure.message);
     case "RateLimited":

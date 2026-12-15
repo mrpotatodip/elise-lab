@@ -56,6 +56,7 @@ import {
   type ScanStatus,
 } from "#/modules/scan";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
+import { REPO_COVERED_FIRST_COPY } from "../constants";
 import { repoFindingsQuery, repoQuery } from "../hooks";
 import type { RepoFinding } from "../schemas";
 import {
@@ -92,6 +93,8 @@ const inFilter = (f: RepoFinding, value: FindingFilter) =>
   (value === "duplicate"
     ? f.triage?.status === "duplicate"
     : f.triage?.status !== "duplicate" && findingGroup(f.state, f.triage) === value);
+
+const isCoveredElsewhere = (f: RepoFinding) => f.crossCheck?.verdict === "mitigated";
 
 const asFilter = (value: string | null): FindingFilter => FILTER_VALUES.find((filter) => filter === value) ?? "action";
 
@@ -474,10 +477,12 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     query === ""
       ? inGroup
       : inGroup.filter((f) => [f.title, f.file ?? "", f.class].some((text) => text.toLowerCase().includes(query)));
-  const findings =
-    blockers.size === 0
-      ? matching
-      : matching.toSorted((a, b) => Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)));
+  const findings = matching.toSorted(
+    (a, b) =>
+      Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)) ||
+      Number(isCoveredElsewhere(b)) - Number(isCoveredElsewhere(a)),
+  );
+  const coveredCount = findings.filter(isCoveredElsewhere).length;
   const selectedFinding = selected === undefined ? undefined : all.find((f) => f.id === selected);
   if (selected !== undefined && selectedFinding === undefined) setSelected(undefined);
   const emptyCopy = repoEmptyCopy(filter, hasNextPage);
@@ -518,6 +523,12 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
               <>
                 <br />
                 Open a row for details.
+              </>
+            )}
+            {coveredCount > 0 && (
+              <>
+                <br />
+                {REPO_COVERED_FIRST_COPY(coveredCount)}
               </>
             )}
           </p>

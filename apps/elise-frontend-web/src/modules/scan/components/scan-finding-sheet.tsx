@@ -4,6 +4,7 @@ import { Button } from "#/components/ui/button";
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from "#/components/ui/sheet";
 import type { Finding } from "../schemas";
 import { scanFindingNeighbours } from "../utils/scan-finding-neighbours";
+import { ScanCrossCheck } from "./scan-cross-check";
 import { ScanFindingDetail } from "./scan-finding-detail";
 import { ScanFindingHeader } from "./scan-finding-header";
 
@@ -41,6 +42,7 @@ export function ScanFindingSheet({
   const visibleIndex = selected === undefined ? -1 : ids.indexOf(selected);
   if (visibleIndex >= 0 && visibleIndex !== lastIndex) setLastIndex(visibleIndex);
   const { previous, next, position } = scanFindingNeighbours(ids, selected ?? "", lastIndex);
+  const covered = finding?.detail?.crossCheck?.verdict === "mitigated";
 
   return (
     <Sheet
@@ -80,7 +82,9 @@ export function ScanFindingSheet({
               />
             </SheetHeader>
             <SheetBody className="grid content-start gap-8">
+              {covered && <ScanCrossCheck crossCheck={finding.detail?.crossCheck} />}
               {status}
+              {!covered && <ScanCrossCheck crossCheck={finding.detail?.crossCheck} />}
               <ScanFindingDetail finding={finding} layout="sheet" />
               {finding.detail && (
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-6">

@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { sha256Hex } from "@repo/db-elise";
 import {
+  crossCheckRunnerJobs,
+  scanCrossCheckVerdicts,
   scanFindingComments,
   scanFindings,
   scanFindingTriage,
@@ -14,6 +16,7 @@ import {
   scanUploadArchives,
   tenantCreditLedger,
   tenantDataKeys,
+  tenantProjects,
   tenantRunners,
 } from "@repo/db-elise/schema";
 import { fakeBindings, TEST_DATA_MASTER_KEY } from "#/__tests__/fake-bindings";
@@ -143,6 +146,25 @@ beforeAll(async () => {
     optionsJson: "{}",
     priorsJson: "",
   });
+  const [project] = await test.raw.insert(tenantProjects).values({ tenantId: acme, name: "Shop" }).returning();
+  await test.raw.insert(crossCheckRunnerJobs).values({
+    id: "cc_backfill",
+    tenantId: acme,
+    projectId: project.id,
+    runnerId: runner.id,
+    state: "failed",
+    payloadJson: '{"plain":"job"}',
+    reason: "plain reason",
+  });
+  await test.raw.insert(scanCrossCheckVerdicts).values({
+    tenantId: acme,
+    repoId,
+    fingerprint: await sha256Hex("F-1"),
+    verdict: "mitigated",
+    citationsJson: "[]",
+    note: "plain verdict note",
+    commitsJson: [],
+  });
   const files = ["REPORT.md", "findings.json", "architecture.md"];
   for (const name of files) await bindings.env.REPORTS.put(fileKey(acme, name), plain(`plain ${name}`));
   await test.raw.insert(scanFiles).values(
@@ -177,6 +199,8 @@ const plainTextLeft = async () => {
   const jobs = await test.raw.select().from(scanRunnerJobs);
   const ledger = await test.raw.select().from(tenantCreditLedger);
   const archives = await test.raw.select().from(scanUploadArchives);
+  const verdicts = await test.raw.select().from(scanCrossCheckVerdicts);
+  const checkJobs = await test.raw.select().from(crossCheckRunnerJobs);
   const [scan] = await test.raw.select().from(scans).where(eq(scans.id, "s1"));
   return [
     ...findings.flatMap((row) => [row.findingId, row.title, row.class, row.impact]),
@@ -185,6 +209,8 @@ const plainTextLeft = async () => {
     ...jobs.flatMap((row) => [row.prompt, row.optionsJson, row.priorsJson]),
     ...ledger.map((row) => row.note),
     ...archives.map((row) => row.label),
+    ...verdicts.flatMap((row) => [row.note, row.citationsJson]),
+    ...checkJobs.flatMap((row) => [row.payloadJson, row.reason]),
     scan.error,
   ].filter((value) => value !== null && !SEALED.test(value));
 };
@@ -237,7 +263,12 @@ describe("sealBackfillEffect", () => {
 
     expect(findings.map((row) => row.fingerprintHmac)).toContain(hmacOfF1);
     expect(findings.every((row) => row.fingerprint.length === 64 && row.fingerprintHmac !== null)).toBe(true);
-    expect([repoRow.fingerprintHmac, triage.fingerprintHmac]).toEqual([hmacOfF1, hmacOfF1]);
+    const [verdict] = await test.raw.select().from(scanCrossCheckVerdicts);
+    expect([repoRow.fingerprintHmac, triage.fingerprintHmac, verdict.fingerprintHmac]).toEqual([
+      hmacOfF1,
+      hmacOfF1,
+      hmacOfF1,
+    ]);
     expect(repoRow.fingerprint).toBe(await sha256Hex("F-1"));
   });
 

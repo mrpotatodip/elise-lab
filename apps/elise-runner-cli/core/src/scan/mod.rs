@@ -14,6 +14,7 @@ mod claude_code;
 mod clone;
 mod control;
 mod critic;
+mod cross_check;
 mod details;
 #[cfg(test)]
 mod fake_agent;
@@ -48,6 +49,7 @@ mod untrusted;
 pub use claude_code::claude_code_ready;
 pub(crate) use claude_code::{claude_command, lacking_options};
 pub use control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
+pub use cross_check::{claim_cross_check, run_cross_check, CrossCheckJob, CrossClaimed};
 pub use job::{claim, claim_scan, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use phases::run_label;
 pub use resume::{check_kept, refused};

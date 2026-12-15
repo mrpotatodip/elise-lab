@@ -2,9 +2,9 @@ import { Hono } from "hono";
 import { RunnerJobParamSchema, RunnerJobResultBodySchema } from "@repo/contracts/elise";
 import { dbConnect } from "#/lib/db-connection";
 import { runEffect } from "#/lib/effect-query";
+import { runnerOf } from "#/lib/runner-of";
 import { zValidator } from "#/lib/zod-validator";
 import { reportJobSvc } from "#/modules/runners/handlers";
-import { runnerOf } from "#/modules/runners/lib";
 import { reportJobDoc } from "#/modules/runners/openapi";
 import type { AppEnv } from "#/types/variables";
 

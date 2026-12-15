@@ -211,8 +211,51 @@ export const DEFAULT_SOURCE_PROVIDER = "github" satisfies SourceProviderValue;
 
 // -----
 // What a Runner job reads: a git clone, or an uploaded zip (an
-// archive). Not a database enum: only the job carries it.
+// archive). cross_check is not a source but a job kind: a Runner
+// that lists it in its claim knows how to run a Cross-check, and
+// the engine starts one only on such a Runner. Not a database enum:
+// only the job carries it.
 // -----
-export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive"] as const;
+export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive", "cross_check"] as const;
 
 export type RunnerJobSourceValue = (typeof RUNNER_JOB_SOURCE_VALUES)[number];
+
+// -----
+// What a Cross-check says of a Finding (ADR 0038). Twin of the CHECK
+// constraint on scan_cross_check_verdicts in db-elise. A closed set,
+// so an agent can branch on it.
+// -----
+export const CROSS_CHECK_VERDICT_VALUES = ["confirmed", "mitigated", "unverified"] as const;
+
+export type CrossCheckVerdictValue = (typeof CROSS_CHECK_VERDICT_VALUES)[number];
+
+// -----
+// How a Cross-check run ended, as the Runner reports it. Only a
+// succeeded one writes verdicts.
+// -----
+export const CROSS_CHECK_OUTCOME_VALUES = ["succeeded", "failed", "stopped"] as const;
+
+export type CrossCheckOutcomeValue = (typeof CROSS_CHECK_OUTCOME_VALUES)[number];
+
+// -----
+// Why the engine refused to start a Cross-check, as the code of the
+// refusal. The dashboard picks its words from the code, never from
+// the message. A new value needs the dashboard deployed first
+// (contracts.md 5.2).
+// -----
+export const CROSS_CHECK_REFUSAL_CODE_VALUES = [
+  "cross_check_needs_two_repos",
+  "cross_check_runner_not_connected",
+  "cross_check_runner_too_old",
+  "cross_check_already_running",
+] as const;
+
+export type CrossCheckRefusalCodeValue = (typeof CROSS_CHECK_REFUSAL_CODE_VALUES)[number];
+
+// -----
+// Why a verdict reads as out of date: a newer Scan of a branch the
+// run read, or a later run that did not judge the Finding again.
+// -----
+export const CROSS_CHECK_OUT_OF_DATE_REASON_VALUES = ["newer_scan", "not_judged_again"] as const;
+
+export type CrossCheckOutOfDateReasonValue = (typeof CROSS_CHECK_OUT_OF_DATE_REASON_VALUES)[number];
