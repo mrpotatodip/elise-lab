@@ -21,7 +21,7 @@ pub enum RunnerError {
     InvalidCode,
     Unreachable,
     KeychainFailed,
-    // Accepting a pairing that is not waiting: the app was restarted, or it was answered twice.
+    // Accepting a pairing that is not waiting: the Runner was restarted, or it was answered twice.
     PairingLost,
 }
 

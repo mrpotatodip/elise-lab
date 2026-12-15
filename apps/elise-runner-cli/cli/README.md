@@ -2,7 +2,7 @@
 
 `elise` (its package is still `elise-runner-cli`) is a command-line program that runs Scans started in Elise on this computer, with no window. Pair it with a one-time code, start it, and leave it running on a server, a build machine or a terminal-only box. It claims the Scans that are started for it in the dashboard, runs them, and logs what it does to standard output.
 
-It is a Runner like the desktop app (the folder above): both run Scans through one shared core, `core/` (`elise-runner-core`), so a Scan behaves the same whichever runs it. Its rules are in `docs/adr/0006-full-worker-and-phase-budget.md`, under "Runner Scans". To Elise the two are two Runners. On one computer each is paired with its own code and holds its own token, so neither reads or changes the other's. The desktop app runs one Scan at a time. The headless Runner runs one by default, and up to three with `--parallel`. The headless Runner shows in the Runners list in Elise like any other Runner, and removing it there stops it claiming Scans.
+It is the Runner: it runs Scans through the shared core, `core/` (`elise-runner-core`). Its rules are in `docs/adr/0006-full-worker-and-phase-budget.md`, under "Runner Scans". A computer has one Runner and one token. It runs one Scan at a time by default, and up to three with `--parallel`. It shows in the Runners list in Elise, and removing it there stops it claiming Scans.
 
 It supports macOS, Linux and Windows (x64). Windows is new: it needs Git for Windows (Claude Code needs it too) and is not signed yet, so Windows may show a SmartScreen warning on the first run. Windows on ARM runs the x64 build under emulation. Decision record: `docs/adr/0015-windows-runner.md`.
 
@@ -13,7 +13,7 @@ It supports macOS, Linux and Windows (x64). Windows is new: it needs Git for Win
 - Node.js (`node`). The Skill's validators run on it.
 - A way to connect: `elise login` (approve in the browser), or a pairing code. Add a Runner in Elise to get a code. A code works once and expires after 10 minutes.
 
-`claude` and `node` are found the way the desktop app finds them. A Scan fails with an error that names the one it could not find.
+`elise` finds `claude` in the usual places, then asks a login shell, and finds `node` the same way. A Scan fails with an error that names the one it could not find.
 
 ## Command reference
 
@@ -1114,14 +1114,14 @@ When Elise rejects the token during `run` (an admin removed the Runner), the pro
 In this order:
 
 1. `ELISE_RUNNER_TOKEN`, if set. It is read only: `pair`, `login` and `unpair` refuse to manage a token that came from it, and say so.
-2. The system keychain (macOS Keychain, Windows Credential Manager, or a Secret Service on Linux), under the service name `com.eliselab.runner.headless`. The desktop app uses `com.eliselab.runner`, which is why the two are separate Runners.
+2. The system keychain (macOS Keychain, Windows Credential Manager, or a Secret Service on Linux), under the service name `com.eliselab.runner.headless`.
 3. When the computer has no keychain service, as on many Linux servers, a file in your config folder (`~/.config/elise-runner/token` on Linux), created readable by you only (on Windows, in your user profile's config folder, `%APPDATA%\elise-runner\token`, where the default folder access rules apply).
 
 `status` names the store in use.
 
 ## What a run does
 
-`run` runs a Scan as the desktop app does: clone, the four Phases on one Pool, the validators and upload. It logs one plain line per step on standard output, each starting `[owner/name scanId]`: claimed, each Phase started and ended with what it spent and what is left of the Pool, result sent or not, and how the Scan ended. The lines are plain so that systemd, Docker or a CI log can capture them.
+`run` runs a Scan: clone, the four Phases on one Pool, the validators and upload. It logs one plain line per step on standard output, each starting `[owner/name scanId]`: claimed, each Phase started and ended with what it spent and what is left of the Pool, result sent or not, and how the Scan ended. The lines are plain so that systemd, Docker or a CI log can capture them.
 
 The Runner runs the Scan and the agent only judges the code (ADR 0028):
 
@@ -1141,13 +1141,13 @@ The Runner clones only `https://` addresses, with your own git login and no term
 
 - `github.com`: `https://github.com/owner/name`.
 - `gitlab.com`: `https://gitlab.com/group/name`, with groups inside groups. A pasted branch view (`…/-/tree/main`) or a trailing `.git` still names the repository.
-- A GitLab server your company runs: only a host you list in `settings.json`, in the same config folder as the token file (`~/.config/elise-runner/settings.json` on Linux): `{"gitlabHosts": ["git.example.com"]}`. A host that only Elise's job names is refused, so a forged job cannot send this computer to clone from somewhere else. The file is read again for every Scan. The desktop app reads a `settings.json` in its own config folder.
+- A GitLab server your company runs: only a host you list in `settings.json`, in the same config folder as the token file (`~/.config/elise-runner/settings.json` on Linux): `{"gitlabHosts": ["git.example.com"]}`. A host that only Elise's job names is refused, so a forged job cannot send this computer to clone from somewhere else. The file is read again for every Scan.
 
 A private `gitlab.com` repository clones with your own git login (checked 2026-11-19, #227). The Runner never asks for a password, so store the login once with a normal `git clone` in a terminal. A gitlab.com fine-grained token needs the project permission "Code: Download", and GitLab refuses an account password when two-factor sign-in is on. A private GitHub repository was checked on 2026-11-20 (`git ls-remote` with the login saved in the keychain worked). A private repository on a company GitLab server is not tested yet.
 
 Git login on a computer: sign in once with the provider's CLI (`gh auth login` then `gh auth setup-git`, or `glab auth login`), or store a read-only token with a normal `git clone` in a terminal. Before it clones, the Runner checks git access and, when it fails, the Scan error names the host and the fix. The Runner prints the fix and never runs it. `elise doctor` runs the same check ahead of time.
 
-A headless Runner with no keychain (CI, a container) can take one git token in `ELISE_GIT_TOKEN`. It is opt-in and is for those places: on a computer with a git login, leave it unset. For each clone the Runner writes a temporary credential helper that answers only for the host that Scan clones from (the host of the checked address, never one the job text alone names), and deletes it when the clone ends, success or failure. The token goes into no file: the helper reads it from the clone's own environment. The agent never gets `ELISE_GIT_TOKEN`. Make it a read-only token (GitHub: fine-grained "Contents: read"; GitLab: `read_repository`).
+A Runner with no keychain (CI, a container) can take one git token in `ELISE_GIT_TOKEN`. It is opt-in and is for those places: on a computer with a git login, leave it unset. For each clone the Runner writes a temporary credential helper that answers only for the host that Scan clones from (the host of the checked address, never one the job text alone names), and deletes it when the clone ends, success or failure. The token goes into no file: the helper reads it from the clone's own environment. The agent never gets `ELISE_GIT_TOKEN`. Make it a read-only token (GitHub: fine-grained "Contents: read"; GitLab: `read_repository`).
 
 An upload Scan reads a zip instead of a clone. Each claim tells Elise this Runner reads zips (`{"sources":["git","archive"]}`); an older Runner says nothing, and Elise refuses to start an upload Scan on it, asking to update it. The Runner downloads the zip of the job it claimed (Elise serves it to no other Runner) and unpacks it in the work folder: a path with `..` or an absolute path refuses the whole zip, links are skipped, and the limits are 50 MB of zip, 250 MB unpacked, 20,000 files and 20 path levels. When everything sits in one top folder, that folder is removed, so `app-1.2/src/a.rs` and `app-1.3/src/a.rs` are both `src/a.rs`. The same clean-up as after a clone follows. A zip removed while its Scan waited fails the Scan with that reason.
 

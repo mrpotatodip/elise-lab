@@ -1,8 +1,8 @@
 # Runner
 
-**Covers:** the Rust code in `apps/elise-runner-cli` (`core`, `cli`, `src-tauri`).
+**Covers:** the Rust code in `apps/elise-runner-cli` (`core`, `cli`).
 
-**Doesn't cover:** the Runner's page in `apps/elise-runner-cli/src/` (General), or the Skill's own scripts.
+**Doesn't cover:** the Skill's own scripts.
 
 **Reference module:** `core/src/ledger.rs`.
 
@@ -30,4 +30,4 @@
 
 ## 3. Runner: Crate boundaries
 
-**3.1 `[House]` Behaviour lives in `core`.** `cli` and `src-tauri` parse input, call the core and show its events. A Scan behaves the same from either.
+**3.1 `[House]` Behaviour lives in `core`.** `cli` parses input, calls the core and shows its events. It holds no Scan rule.

@@ -176,9 +176,7 @@
   "apps/elise-runner-cli/core/src/scan/spend.rs": 21,
   "apps/elise-runner-cli/core/src/scan/tests.rs": 38,
   "apps/elise-runner-cli/core/src/scan/tools.rs": 10,
-  "apps/elise-runner-cli/core/src/scan/untrusted.rs": 6,
-  "apps/elise-runner-cli/src-tauri/src/lib.rs": 8,
-  "apps/elise-runner-cli/src-tauri/src/main.rs": 1
+  "apps/elise-runner-cli/core/src/scan/untrusted.rs": 6
  },
  "github": 4
 }

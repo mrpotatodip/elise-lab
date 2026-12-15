@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-The Runner: one Cargo workspace with `core` (everything but drawing a window), `cli` (the `elise` binary) and `src-tauri` (the desktop app, `src/` is its page). How it is built: `README.md`. CLI commands, tokens and debug variables: `cli/README.md`.
+The Runner: one Cargo workspace with `core` (pairing, login, the token store and the Scan) and `cli` (the `elise` binary). There is one Runner per computer. How it is built: `README.md`. CLI commands, tokens and debug variables: `cli/README.md`.
 
 ## Commands
 
 ```bash
-pnpm --filter elise-runner-cli check                  # tsc, cargo fmt, clippy (-D warnings) and the core and cli tests (cargo nextest when installed, else cargo test)
+pnpm --filter elise-runner-cli check                  # cargo fmt, clippy (-D warnings) and the core and cli tests (cargo nextest when installed, else cargo test)
 cargo test -p elise-runner-cli --test ledger          # one test file, from this folder
 pnpm --filter elise-runner-cli runner:install-local   # build this checkout's `elise` and install it over ~/.local/bin/elise: ask first. `elise --version` then names the commit
 ```
@@ -17,5 +17,5 @@ pnpm --filter elise-runner-cli runner:install-local   # build this checkout's `e
 
 ## Rules
 
-- A PR that changes this app or the `full` Skill gets `/code-review` (the repo skill) before it merges, also when the work was done without subagents. Standards: `docs/standards/runner.md`.
+- A PR that changes the Runner or the `full` Skill gets `/code-review` (the repo skill) before it merges, also when the work was done without subagents. Standards: `docs/standards/runner.md`.
 - The `full` Skill (`../elise-engine-api/skills/security-audit/`) is built into the binary, so a Skill edit is a Runner change.

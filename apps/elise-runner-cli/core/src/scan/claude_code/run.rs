@@ -27,7 +27,7 @@ fn is_batch_file(program: &Path) -> bool {
 }
 
 fn claude_of(claude: Option<&Path>) -> Result<&Path, String> {
-    claude.ok_or_else(|| "Claude Code is not installed on this computer, or this app cannot find it. Install it from https://claude.com/claude-code and sign in, then start the scan again.".to_string())
+    claude.ok_or_else(|| "Claude Code is not installed on this computer, or elise cannot find it. Install it from https://claude.com/claude-code and sign in, then start the scan again.".to_string())
 }
 
 pub(crate) fn claude_command(claude: Option<&Path>, node: Option<&Path>) -> Result<Command, String> {

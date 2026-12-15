@@ -3,7 +3,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-pub const DESKTOP_KEYCHAIN_SERVICE: &str = "com.eliselab.runner";
 pub const HEADLESS_KEYCHAIN_SERVICE: &str = "com.eliselab.runner.headless";
 
 pub const HEADLESS_CLI_ACCESS_KEYCHAIN_SERVICE: &str = "com.eliselab.runner.headless.cli-access";

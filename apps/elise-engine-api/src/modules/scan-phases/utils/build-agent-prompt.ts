@@ -16,7 +16,7 @@ export const CONTAINER_PLACE: PromptPlace = {
 // -----
 // A full audit ends by validating findings.json and coverage-ledger.json. In the
 // container the agent runs the validators. On a Runner it may not run node at all
-// (the computer is the person's, and the repo is untrusted), so the Runner app runs
+// (the computer is the person's, and the repo is untrusted), so the Runner runs
 // them after the agent ends, and the agent writes both files by hand.
 // -----
 const VALIDATION_BY_AGENT =
