@@ -4,18 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "app:dev": "tauri dev",
-    "app:build": "tauri build",
     "runner:install-local": "node scripts/install-local.mjs",
-    "check": "tsc --noEmit && cargo fmt --check --quiet && cargo clippy --quiet -p elise-runner-core -p elise-runner-cli --all-targets -- -D warnings && node scripts/cargo-test.mjs"
-  },
-  "dependencies": {
-    "@tauri-apps/api": "^2.12.4"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2.12.4",
-    "typescript": "^5.4.5",
-    "vite": "^8.0.13"
+    "check": "cargo fmt --check --quiet && cargo clippy --quiet -p elise-runner-core -p elise-runner-cli --all-targets -- -D warnings && node scripts/cargo-test.mjs"
   },
   "externalReads": [
     "apps/elise-engine-api/skills",
