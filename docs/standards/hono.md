@@ -268,6 +268,16 @@ limit: z.coerce.number().int().min(1).max(100).default(25),
 - **Other values.** A string is redacted for URLs, `github.com` paths, bearer tokens and the vendor token prefixes (the CLI, Anthropic, GitHub, Stripe and Slack ones; the list is in `src/lib/log.ts`), emails, UUIDs and file paths, and cut at 500 characters. An `error`-level `cause` field (the `Cause.pretty` text of a defect) gets a cap of 8000 instead, so the stack survives with its paths redacted. An `Error` becomes its name and message chain (8 deep, same redaction). A `Date` is its ISO string. Objects and lists are walked 3 levels deep, then `<redacted>`. Numbers, booleans and `null` pass as they are. A field whose value is `undefined` is left out. Any other value (a `Map`, a `Set`, a function, a bigint, an invalid `Date`) is `<redacted>`.
 - **Never log** repo contents, prompts, findings or model output, even under a field name the list does not catch: the name list is a net, not a licence.
 
+**5.7 `[House]` Engine lines go to Axiom in batches, one `request done` line for each request (#954).** `log` writes to the console and hands the same redacted line to the batch of the current request or background run, which is sent over OTLP behind the response (`src/lib/log.ts`, `src/lib/log-sender.ts`). Without the `AXIOM_TOKEN` secret nothing is sent.
+
+- **One summary line for each request.** `requestLog` writes `request done` with the request id, method, route pattern, status, duration, `scanId` from the route and the Account id once access has passed. Add another line only when something needs explaining, never one for each function.
+- **Levels.** `error` needs a person, `warn` is odd but handled, `info` is normal activity.
+- **An error is logged once,** where it is handled, with its cause. A failed Workflow step is not logged on each attempt: the run logs it when it gives up, with the error's class name only, because a Scan's error text can hold agent output or repo names.
+- **The route is the pattern, never the URL.** Sign-in traffic is one `/auth/*` route, and the `action` field names it from the fixed list in `src/lib/request-log.ts`, with `other` for anything else. Never log a path or a query string: some carry reset or verification tokens.
+- **Work with no request opens its own batch** with `withLogScope`: a queue batch, a cron job, a Workflow step and run, a Sandbox Durable Object method that logs and `Outbound`. A new background entry point, or a Sandbox method that starts to log, must do the same or its lines stay in the console.
+- **Logging never breaks or slows a request.** A failed send is reported in the console only (`log send failed`).
+- Audit records stay in the database. Logs in Axiom expire after 30 days.
+
 ---
 
 ## 6. Hono JS: Middleware and auth

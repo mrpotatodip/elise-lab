@@ -1,7 +1,7 @@
 import { Context, Exit, Option, Tracer } from "effect";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
-import { log } from "#/lib/log";
+import { currentLogScope, log } from "#/lib/log";
 import { requestContext } from "#/lib/request-context";
 import type { Context as HonoContext } from "hono";
 import type { AppDeps, AppEnv, Telemetry } from "#/types/variables";
@@ -17,6 +17,8 @@ const parseTraceparent = (header: string | undefined) => {
     sampled: (Number.parseInt(match[3]!, 16) & 1) === 1,
   });
 };
+
+export const traceIdOf = (header: string | undefined): string | undefined => parseTraceparent(header)?.traceId;
 
 const nowNanos = () => BigInt(Date.now()) * 1_000_000n;
 
@@ -98,6 +100,8 @@ export const requestTracing = (deps: AppDeps) =>
   });
 
 export const annotateAccount = (accountId: string): void => {
+  const logScope = currentLogScope();
+  if (logScope) logScope.accountId = accountId;
   const context = requestContext.getStore();
   if (context?.accountIdOnSpans) context.rootSpan.attribute("elise.account.id", accountId);
 };

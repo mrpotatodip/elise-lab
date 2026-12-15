@@ -5,6 +5,7 @@ import type { DbConnectType, PoolDbType, TenantDbType } from "#/lib/db-connectio
 import type { StripeGateway } from "#/modules/stripe/types";
 import type { TypeSafeGateway } from "#/modules/typesafe";
 import type { DbError, Invalid } from "#/lib/effect-query";
+import type { LogSender } from "#/lib/log";
 import type { PlanState } from "#/modules/billing";
 import type { CliAccessIdentity, CliCaller } from "#/modules/cli-access";
 import type { ScanArchiveLink } from "#/modules/archives/queries";
@@ -32,6 +33,9 @@ export type Bindings = {
   ANTHROPIC_API_KEY: string;
   KEY_ENCRYPTION_SECRET?: string;
   DATA_MASTER_KEY: string;
+  AXIOM_TOKEN?: string;
+  AXIOM_LOGS_URL?: string;
+  AXIOM_LOGS_DATASET?: string;
   TYPESAFE_API_KEY?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
@@ -83,6 +87,7 @@ export type Telemetry =
 export type AppDeps = {
   cloudScansOffered: boolean;
   telemetry: Telemetry;
+  logSender: (env: Bindings) => LogSender | null;
   scanRepo: (env: Bindings, db: TenantDbType) => ScanRepo;
   monthSpend: (db: TenantDbType, accountId: string) => Effect.Effect<MonthSpend, DbError>;
   startTrial: (db: TenantDbType, accountId: string) => Effect.Effect<PlanState | null, DbError>;

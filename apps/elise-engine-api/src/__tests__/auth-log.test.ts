@@ -69,7 +69,10 @@ describe("the sign-in library's log lines", () => {
 
     expect(res.status).toBe(500);
     const written = lines();
-    expect(written.map((line) => JSON.parse(line).message)).toEqual(["Unclassified error reached app.onError"]);
+    expect(written.map((line) => JSON.parse(line).message)).toEqual([
+      "Unclassified error reached app.onError",
+      "request done",
+    ]);
     expect(PRIVATE.filter((value) => written.join("\n").includes(value))).toEqual([]);
   });
 });

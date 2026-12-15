@@ -3,6 +3,7 @@ import { ApproveRunnerLoginBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { ForbiddenError, ValidationError } from "#/lib/errors";
 import { assertPower, userIdOf } from "#/lib/require-power";
+import { annotateAccount } from "#/lib/request-tracing";
 import { requireSession } from "#/lib/require-session";
 import { zValidator } from "#/lib/zod-validator";
 import { CLI_ACCESS_NO_CHOICE, CLI_ACCESS_ROLE_REFUSED } from "#/modules/cli-access/constants";
@@ -33,6 +34,7 @@ app.post(
       const held = await Promise.all(needs.powers.map((power) => deps.userHasPower(c, actorUserId, accountId, power)));
       if (!(needs.all ? held.every(Boolean) : held.some(Boolean))) throw new ForbiddenError(CLI_ACCESS_ROLE_REFUSED);
     }
+    annotateAccount(accountId);
     const ip = c.req.header("cf-connecting-ip") ?? "local";
     const data = await deps.withTenant(c, accountId, (db) =>
       runEffect(approveRunnerLoginSvc(c.env, db, accountId, actorUserId, ip, body)),

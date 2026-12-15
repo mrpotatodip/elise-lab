@@ -78,6 +78,8 @@
     "STRIPE_BRANDING_LOGO_FILE_ID": "file_1UeV8FJwpb6MWU7eo8WtPrkC",
     "DASHBOARD_URL": "https://app.eliselab.com",
     "EMAIL_FROM": "no-reply@hello.eliselab.com",
+    "AXIOM_LOGS_URL": "https://us-east-1.aws.edge.axiom.co/v1/logs",
+    "AXIOM_LOGS_DATASET": "elise-trial-logs",
     "AUTH_BASE_URL": "https://api.eliselab.com",
     "AUTH_TRUSTED_ORIGINS": "https://api.eliselab.com,https://app.eliselab.com,http://localhost:3000",
   },
@@ -90,5 +92,6 @@
   // AUTH_BASE_URL is an origin with no path: better-auth reads a path in it as the whole mount path and drops basePath ("/auth").
   // Secrets (wrangler secret put / --secrets-file): ANTHROPIC_API_KEY, SCAN_API_TOKEN, DATABASE_URL, AUTH_SECRET, DATA_MASTER_KEY
   // DATA_MASTER_KEY: 32 random bytes in base64 (openssl rand -base64 32). It locks every Account's Data key (ADR 0018). Keep a copy in a second secret store: if it is lost, every Account's sealed text is lost.
+  // Optional: AXIOM_TOKEN, an ingest-only Axiom token. With it the Worker sends its log lines to AXIOM_LOGS_DATASET; without it (local development, tests) nothing is sent.
   // Optional, for accounts that bring their own Anthropic key: KEY_ENCRYPTION_SECRET (any long random string; changing it makes every saved key unreadable, and those accounts' scans stop until they save the key again)
 }

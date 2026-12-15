@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 const UUID_SOURCE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UUID = new RegExp(UUID_SOURCE, "gi");
 
@@ -114,11 +116,117 @@ const fieldsForLog = (entries: ReadonlyArray<readonly [string, unknown]>, depth:
 export type LogFields = { readonly [name: string]: unknown };
 type LogLevel = "error" | "warn" | "info";
 
-const logLine = (level: LogLevel, message: string, fields: LogFields = {}): string =>
-  JSON.stringify({ ...fieldsForLog(Object.entries(fields), 0, level), level, message: redactForLog(message) });
+export type LogRecord = { time: Date; level: LogLevel; message: string; fields: LogFields };
+export type LogSender = (records: ReadonlyArray<LogRecord>) => Promise<void>;
+type WaitUntil = (promise: Promise<unknown>) => void;
+
+const CONSOLE: Record<LogLevel, (line: string) => void> = {
+  error: (line) => console.error(line),
+  warn: (line) => console.warn(line),
+  info: (line) => console.info(line),
+};
+
+export type LogScope = {
+  readonly requestId: string;
+  accountId: string | undefined;
+  add: (record: LogRecord) => void;
+  run: <A>(work: () => A) => A;
+  close: () => Promise<void>;
+};
+
+const scopes = new AsyncLocalStorage<LogScope>();
+
+export const currentLogScope = (): LogScope | undefined => scopes.getStore();
+
+const write = (level: LogLevel, message: string, fields: LogFields = {}, routePattern?: string): void => {
+  const scope = scopes.getStore();
+  const safe = fieldsForLog(Object.entries(fields), 0, level);
+  if (routePattern !== undefined) safe["route"] = routePattern;
+  if (scope !== undefined) safe["requestId"] = scope.requestId;
+  const redacted = redactForLog(message);
+  CONSOLE[level](JSON.stringify({ ...safe, level, message: redacted }));
+  scope?.add({ time: new Date(), level, message: redacted, fields: safe });
+};
+
+export const openLogScope = (
+  send: LogSender | null,
+  waitUntil: WaitUntil | null,
+  requestId: string = crypto.randomUUID().replaceAll("-", ""),
+): LogScope => {
+  const pending: LogRecord[] = [];
+  let closed = false;
+
+  const ship = async (): Promise<void> => {
+    if (send === null || pending.length === 0) return;
+    const batch = pending.splice(0);
+    await scopes.exit(async () => {
+      try {
+        await send(batch);
+      } catch (cause) {
+        write("error", "log send failed", { cause });
+      }
+    });
+  };
+
+  const deliver = (): Promise<void> => {
+    const sending = ship();
+    if (waitUntil === null) return sending;
+    waitUntil(sending);
+    return Promise.resolve();
+  };
+
+  const scope: LogScope = {
+    requestId,
+    accountId: undefined,
+    add: (record) => {
+      if (send === null) return;
+      pending.push(record);
+      if (closed) void deliver();
+    },
+    run: (work) => scopes.run(scope, work),
+    close: () => {
+      closed = true;
+      return deliver();
+    },
+  };
+  return scope;
+};
+
+export const withLogScope = <A>(
+  send: LogSender | null,
+  waitUntil: WaitUntil | null,
+  failure: { message: string; fields?: LogFields } | null,
+  work: () => Promise<A>,
+): Promise<A> => {
+  const scope = openLogScope(send, waitUntil);
+  return scope.run(async () => {
+    try {
+      return await work();
+    } catch (cause) {
+      if (failure !== null) write("error", failure.message, { ...failure.fields, error: cause });
+      throw cause;
+    } finally {
+      await scope.close();
+    }
+  });
+};
+
+export type RequestDone = {
+  route: string;
+  method: string;
+  status: number;
+  durationMs: number;
+  action: string | undefined;
+  accountId: string | undefined;
+  scanId: string | undefined;
+};
 
 export const log = {
-  error: (message: string, fields?: LogFields) => console.error(logLine("error", message, fields)),
-  warn: (message: string, fields?: LogFields) => console.warn(logLine("warn", message, fields)),
-  info: (message: string, fields?: LogFields) => console.info(logLine("info", message, fields)),
+  error: (message: string, fields?: LogFields) => write("error", message, fields),
+  warn: (message: string, fields?: LogFields) => write("warn", message, fields),
+  info: (message: string, fields?: LogFields) => write("info", message, fields),
+  requestDone: ({ route, scanId, ...fields }: RequestDone) => {
+    const known = scanId !== undefined && KEPT_ID_FORMATS.get("scanId")?.test(scanId) === true;
+    write("info", "request done", { ...fields, scanId: known ? scanId : undefined }, route);
+  },
 };
