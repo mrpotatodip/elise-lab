@@ -7,16 +7,6 @@ import { tenants } from "./tenant";
 
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
 
-// -----
-// The work a person's request for a Cross-check hands to a Runner
-// (ADR 0038). It is not a Scan, so it has no scans row: id is its
-// own handle. payload_json is the sealed job (the Project's Repos,
-// their roles, their open Findings and the spend limit: Account
-// text, ADR 0018), written when the request is accepted. The
-// Runner claims it with one UPDATE (claimed) and sends the result
-// to the Project's result route; that marks the job succeeded or
-// failed. Only the Runner named in runner_id claims it.
-// -----
 export const crossCheckRunnerJobs = pgTable(
   "scan_cross_check_jobs",
   {

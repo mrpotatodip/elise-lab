@@ -1,5 +1,12 @@
 import type { CrossCheckVerdictValue } from "@repo/contracts/elise";
 
+export const SCAN_CROSS_CHECK_LABELS = {
+  heading: "Cross-check",
+  outOfDate: "Out of date: a newer scan exists on one of these branches",
+  read: "Read",
+  hintOnly: ". A hint only: it does not change this finding's status.",
+} as const;
+
 export const SCAN_CROSS_CHECK_COPY = {
   confirmed: {
     label: "Missing in another repository",

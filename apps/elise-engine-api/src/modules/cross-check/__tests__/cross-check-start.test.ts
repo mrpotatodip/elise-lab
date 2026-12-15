@@ -14,6 +14,7 @@ import {
   tenantRunners,
 } from "@repo/db-elise/schema";
 import {
+  CROSS_CHECK_JOB_FINDINGS_PER_REPO,
   CrossCheckJobSchema,
   CrossCheckStartedSchema,
   type AccessPower,
@@ -260,7 +261,10 @@ describe("POST /projects/:projectId/cross-check", () => {
     const refused = await start(loneProjectId, { runner_id: runnerId });
 
     expect(refused.status).toBe(400);
-    expect(refused.body).toMatchObject({ data: null, error: { message: expect.stringContaining("two Repos") } });
+    expect(refused.body).toMatchObject({
+      data: null,
+      error: { code: "cross_check_needs_two_repos", message: expect.stringContaining("two Repos") },
+    });
     expect(await jobRows()).toEqual([]);
   });
 
@@ -278,14 +282,51 @@ describe("POST /projects/:projectId/cross-check", () => {
     const refused = await start(projectId, { runner_id: otherRunnerId });
 
     expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ error: { code: "cross_check_runner_not_connected" } });
     expect(await jobRows()).toEqual([]);
+  });
+
+  it("tells the Runner when a Repo had more open Findings than the job carries", async () => {
+    const scanId = "cc-start-scan-many";
+    await test.raw.insert(scans).values(
+      scanValues(tenantId, api, scanId, "2026-12-02T00:00:00Z", {
+        skill: "full",
+        branch: "main",
+        branchId: await branchIdOf(test, api),
+        commitSha: "commit-many",
+      }),
+    );
+    await test.raw.insert(scanFindings).values(
+      Array.from({ length: CROSS_CHECK_JOB_FINDINGS_PER_REPO + 1 }, (_, index) => ({
+        tenantId,
+        scanId,
+        findingId: `Extra ${index}`,
+        fingerprint: `${index}`.padStart(64, "f"),
+        status: "confirmed" as const,
+        severity: "high" as const,
+        title: `Extra ${index}`,
+        class: "authz",
+      })),
+    );
+    await start(projectId, { runner_id: runnerId });
+
+    const job = CrossCheckJobSchema.parse((await claim()).body.data);
+    await test.raw.delete(scanFindings).where(eq(scanFindings.scanId, scanId));
+    await test.raw.delete(scans).where(eq(scans.id, scanId));
+
+    expect(job.repos.map((repo) => [repo.repo, repo.findings.length, repo.truncated]).toSorted()).toEqual([
+      [API_URL, CROSS_CHECK_JOB_FINDINGS_PER_REPO, true],
+      [WEB_URL, 1, false],
+    ]);
   });
 
   it("refuses a Runner too old to know the job kind, tells the person to update, and queues nothing", async () => {
     const refused = await start(projectId, { runner_id: oldRunnerId });
 
     expect(refused.status).toBe(400);
-    expect(refused.body).toMatchObject({ error: { message: expect.stringContaining("Update") } });
+    expect(refused.body).toMatchObject({
+      error: { code: "cross_check_runner_too_old", message: expect.stringContaining("Update") },
+    });
     expect(await jobRows()).toEqual([]);
   });
 

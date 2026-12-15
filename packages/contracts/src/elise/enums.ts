@@ -236,3 +236,17 @@ export type CrossCheckVerdictValue = (typeof CROSS_CHECK_VERDICT_VALUES)[number]
 export const CROSS_CHECK_OUTCOME_VALUES = ["succeeded", "failed", "stopped"] as const;
 
 export type CrossCheckOutcomeValue = (typeof CROSS_CHECK_OUTCOME_VALUES)[number];
+
+// -----
+// Why the engine refused to start a Cross-check, as the code of the
+// refusal. The dashboard picks its words from the code, never from
+// the message. A new value needs the dashboard deployed first
+// (contracts.md 5.2).
+// -----
+export const CROSS_CHECK_REFUSAL_CODE_VALUES = [
+  "cross_check_needs_two_repos",
+  "cross_check_runner_not_connected",
+  "cross_check_runner_too_old",
+] as const;
+
+export type CrossCheckRefusalCodeValue = (typeof CROSS_CHECK_REFUSAL_CODE_VALUES)[number];

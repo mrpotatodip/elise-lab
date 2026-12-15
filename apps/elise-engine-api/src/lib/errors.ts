@@ -25,8 +25,8 @@ export class NotFoundErrorPipeline extends AppError {
 }
 
 export class ValidationError extends AppError {
-  constructor(message: string) {
-    super(message, 400, "VALIDATION_ERROR");
+  constructor(message: string, code = "VALIDATION_ERROR") {
+    super(message, 400, code);
   }
 }
 

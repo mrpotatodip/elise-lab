@@ -13,6 +13,7 @@ import {
   Invalid,
   NotFound,
   RateLimited,
+  toDbError,
   toExternalError,
   type DbError,
   type ExternalError,
@@ -20,17 +21,20 @@ import {
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { effectivePlanOf, scanBlockOf } from "#/modules/billing";
 import {
+  CROSS_CHECK_FORBIDDEN,
   CROSS_CHECK_JOB_NEEDS_TWO_REPOS,
+  CROSS_CHECK_MIN_REPOS,
+  CROSS_CHECK_NEEDS_TWO_REPOS_CODE,
   CROSS_CHECK_PROJECT_NOT_FOUND,
   CROSS_CHECK_RUNNER_NOT_CONNECTED,
+  CROSS_CHECK_RUNNER_NOT_CONNECTED_CODE,
   CROSS_CHECK_RUNNER_TOO_OLD,
+  CROSS_CHECK_RUNNER_TOO_OLD_CODE,
 } from "#/modules/cross-check/constants";
 import { insertCrossCheckJobEffect, projectStartEffect } from "#/modules/cross-check/queries";
 import { listFindingsEffect } from "#/modules/findings/queries";
 import { sealerEffect } from "#/modules/sealed-data";
 import type { AppDeps, Bindings } from "#/types/variables";
-
-const MIN_REPOS = 2;
 
 export const startCrossCheckSvc = (
   env: Pick<Bindings, "FREE_PLAN" | "MODEL" | "EFFORT" | "DATA_MASTER_KEY">,
@@ -45,7 +49,8 @@ export const startCrossCheckSvc = (
   Effect.gen(function* () {
     const project = yield* projectStartEffect(db, accountId, projectId);
     if (project === null) return yield* new NotFound({ message: CROSS_CHECK_PROJECT_NOT_FOUND });
-    if (project.repos.length < MIN_REPOS) return yield* new Invalid({ message: CROSS_CHECK_JOB_NEEDS_TWO_REPOS });
+    if (project.repos.length < CROSS_CHECK_MIN_REPOS)
+      return yield* new Invalid({ message: CROSS_CHECK_JOB_NEEDS_TWO_REPOS, code: CROSS_CHECK_NEEDS_TWO_REPOS_CODE });
 
     const spend = yield* deps.monthSpend(db, accountId);
     const { onFree, plan } = effectivePlanOf(env, spend.plan);
@@ -53,11 +58,16 @@ export const startCrossCheckSvc = (
     if (block) return yield* new RateLimited(block);
 
     const sources = yield* deps.connectedRunnerSources(db, accountId, body.runner_id);
-    if (sources === null) return yield* new Invalid({ message: CROSS_CHECK_RUNNER_NOT_CONNECTED });
-    if (!sources.includes("cross_check")) return yield* new Invalid({ message: CROSS_CHECK_RUNNER_TOO_OLD });
+    if (sources === null)
+      return yield* new Invalid({
+        message: CROSS_CHECK_RUNNER_NOT_CONNECTED,
+        code: CROSS_CHECK_RUNNER_NOT_CONNECTED_CODE,
+      });
+    if (!sources.includes("cross_check"))
+      return yield* new Invalid({ message: CROSS_CHECK_RUNNER_TOO_OLD, code: CROSS_CHECK_RUNNER_TOO_OLD_CODE });
 
-    const actorPartyId = yield* Effect.promise(() => actorPartyOf(db, userId));
-    if (actorPartyId === null) return yield* new Forbidden({ message: "Forbidden" });
+    const actorPartyId = yield* Effect.tryPromise({ try: () => actorPartyOf(db, userId), catch: toDbError });
+    if (actorPartyId === null) return yield* new Forbidden({ message: CROSS_CHECK_FORBIDDEN });
 
     const sealer = yield* sealerEffect(db, env.DATA_MASTER_KEY, accountId);
     const repos: CrossCheckJobRepo[] = [];
@@ -73,6 +83,7 @@ export const startCrossCheckSvc = (
         repo: repo.url,
         provider: repo.provider,
         role: repo.role,
+        truncated: found.length > CROSS_CHECK_JOB_FINDINGS_PER_REPO,
         findings: found.slice(0, CROSS_CHECK_JOB_FINDINGS_PER_REPO).map((finding) => ({
           fingerprint: finding.fingerprint,
           findingId: finding.findingId,

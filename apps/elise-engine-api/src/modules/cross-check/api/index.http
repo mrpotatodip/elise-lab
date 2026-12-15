@@ -1,0 +1,40 @@
+@baseUrl = http://localhost:8787
+@account = 0b8c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+
+# Start a Cross-check for a Project with at least two Repos, on one of the account's Runners. Needs the session of a login with the Dashboard Power. The Runner must be new enough to list cross_check, or the answer is 400 with the code cross_check_runner_too_old. max_budget_usd is optional.
+POST {{baseUrl}}/projects/<project id>/cross-check
+Authorization: Bearer <session-token>
+x-account-id: {{account}}
+Content-Type: application/json
+
+{ "runner_id": "<runner id>", "max_budget_usd": 5 }
+
+###
+
+# Claim the waiting Cross-check job. The Runner sends this with its own token; data is null when none waits.
+POST {{baseUrl}}/runners/cross-checks/claim
+Authorization: Bearer <runner-token>
+
+###
+
+# Send the result of a Cross-check. The Runner sends this with its own token, for a job it claimed: 409 otherwise. A failed or stopped run writes nothing.
+POST {{baseUrl}}/runners/cross-checks/<project id>/result
+Authorization: Bearer <runner-token>
+Content-Type: application/json
+
+{
+  "outcome": "succeeded",
+  "repos": [
+    { "repoId": "<web repo id>", "branch": "main", "commit": "abc123" },
+    { "repoId": "<api repo id>", "branch": "main", "commit": "def456" }
+  ],
+  "verdicts": [
+    {
+      "repoId": "<web repo id>",
+      "fingerprint": "<finding fingerprint>",
+      "verdict": "mitigated",
+      "citations": [{ "repoId": "<api repo id>", "file": "src/auth.ts", "line": 12 }],
+      "note": "The API checks the user id."
+    }
+  ]
+}

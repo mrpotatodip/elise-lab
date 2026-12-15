@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { CrossCheckJobSchema, type CrossCheckJob } from "@repo/contracts/elise";
 import type { DbConnectType } from "#/lib/db-connection";
-import { toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import { toExternalError, toParseError, type DbError, type ExternalError, type ParseError } from "#/lib/effect-query";
 import { claimCrossCheckJobEffect, finishCrossCheckJobsEffect } from "#/modules/cross-check/queries";
 import { unsealerEffect } from "#/modules/sealed-data";
 
@@ -10,14 +10,17 @@ export const claimCrossCheckSvc = (
   runnerId: string,
   masterKey: string | undefined,
   now: Date,
-): Effect.Effect<CrossCheckJob | null, DbError | ExternalError> =>
+): Effect.Effect<CrossCheckJob | null, DbError | ExternalError | ParseError> =>
   Effect.gen(function* () {
     const row = yield* claimCrossCheckJobEffect(db, runnerId, now);
     if (row === null) return null;
     const unsealer = yield* unsealerEffect(db, masterKey, row.tenantId);
     const text = yield* Effect.tryPromise({ try: () => unsealer.text(row.payloadJson), catch: toExternalError });
-    const parsed = CrossCheckJobSchema.safeParse(JSON.parse(text));
-    if (parsed.success) return parsed.data;
-    yield* finishCrossCheckJobsEffect(db, row.tenantId, runnerId, row.projectId, "failed", now);
-    return yield* Effect.fail(toExternalError(parsed.error));
+    const parsed = yield* Effect.try({
+      try: () => CrossCheckJobSchema.parse(JSON.parse(text)),
+      catch: toParseError,
+    }).pipe(
+      Effect.tapError(() => finishCrossCheckJobsEffect(db, row.tenantId, runnerId, row.projectId, "failed", now)),
+    );
+    return parsed;
   });

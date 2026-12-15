@@ -26,6 +26,14 @@ describe("the Cross-check verdict in the Finding sheet", () => {
     expect(html).not.toContain("Out of date");
   });
 
+  it("names the repository of the cited file and of each commit", () => {
+    const html = renderToStaticMarkup(
+      <ScanCrossCheck crossCheck={verdict({ repos: [{ repoId: REPO, repo: "https://github.com/acme/api" }] })} />,
+    );
+    expect(html).toContain("acme/api src/auth/guard.ts:42");
+    expect(html).toContain("acme/api main at 0123456");
+  });
+
   it("flags a verdict whose branch has a newer scan, and keeps it visible", () => {
     const html = renderToStaticMarkup(<ScanCrossCheck crossCheck={verdict({ outOfDate: true })} />);
     expect(html).toContain("Out of date");

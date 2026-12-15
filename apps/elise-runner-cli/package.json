@@ -11,6 +11,7 @@
     "apps/elise-engine-api/skills",
     "packages/contracts/fixtures/chef-helper",
     "packages/contracts/fixtures/chef-import",
+    "packages/contracts/fixtures/cross-check-citations",
     "packages/contracts/fixtures/profile-check",
     "packages/contracts/fixtures/scan-settings",
     "packages/contracts/fixtures/trace-classifier",

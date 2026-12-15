@@ -4,6 +4,7 @@ import {
   MoveRepoBodySchema,
   ProjectNameSchema,
   ProjectParamSchema,
+  REPO_ROLE_MAX,
   RenameProjectBodySchema,
   SetRepoRoleBodySchema,
   StartCrossCheckBodySchema,
@@ -31,3 +32,5 @@ export const SetRepoRoleInputSchema = SetRepoRoleBodySchema.extend({ repoId: z.u
 export const StartCrossCheckInputSchema = StartCrossCheckBodySchema.extend({ projectId: z.uuid() });
 
 export const ProjectNameDetailsSchema = z.object({ name: ProjectNameSchema });
+
+export const RepoRoleDetailsSchema = z.object({ role: z.string().max(REPO_ROLE_MAX) });

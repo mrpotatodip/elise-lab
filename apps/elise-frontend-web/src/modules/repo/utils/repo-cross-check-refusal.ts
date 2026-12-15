@@ -1,10 +1,18 @@
-const REFUSALS = [
-  ["at least two Repos", "Add a second repository to this project first."],
-  ["not connected", "That computer is not connected. Open Elise on it and try again."],
-  ["too old", "Elise on that computer is too old for a cross-check. Update it and try again."],
-  ["Project not found", "This project no longer exists. Reload the page."],
-  ["Forbidden", "Your role can't start scans, so it can't start a cross-check."],
-] as const;
+import { CROSS_CHECK_REFUSAL_CODE_VALUES } from "@repo/contracts/elise";
+import { EngineFailure, isForbidden } from "#/lib/engine-failure";
+import {
+  REPO_CROSS_CHECK_FORBIDDEN,
+  REPO_CROSS_CHECK_NOT_FOUND,
+  REPO_CROSS_CHECK_REFUSALS,
+} from "../constants/repo-cross-check-copy";
 
-export const crossCheckRefusal = (message: string): string =>
-  REFUSALS.find(([part]) => message.includes(part))?.[1] ?? message;
+const NOT_FOUND = 404;
+
+export const crossCheckRefusal = (error: Error): string => {
+  if (!(error instanceof EngineFailure)) return error.message;
+  const code = CROSS_CHECK_REFUSAL_CODE_VALUES.find((known) => known === error.code);
+  if (code) return REPO_CROSS_CHECK_REFUSALS[code];
+  if (error.kind === "EngineRefused" && error.status === NOT_FOUND) return REPO_CROSS_CHECK_NOT_FOUND;
+  if (isForbidden(error)) return REPO_CROSS_CHECK_FORBIDDEN;
+  return error.message;
+};

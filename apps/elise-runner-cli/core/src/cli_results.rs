@@ -115,6 +115,15 @@ pub enum CrossCheckVerdict {
     Unknown,
 }
 
+impl CrossCheckVerdict {
+    pub fn in_the_closed_set(self) -> Self {
+        match self {
+            Self::Unknown => Self::Unverified,
+            known => known,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CrossCheck {
@@ -124,6 +133,8 @@ pub struct CrossCheck {
     pub note: Option<String>,
     #[serde(default)]
     pub commits: Vec<Value>,
+    #[serde(default)]
+    pub repos: Vec<Value>,
     #[serde(default)]
     pub out_of_date: bool,
 }

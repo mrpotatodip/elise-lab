@@ -19,7 +19,9 @@ export const saveCrossCheckResultDoc = describeRoute({
       "A Cross-check reads the open Findings of the Repos of one Project against each other on a Runner. A verdict is a hint beside a Finding (ADR 0038): it never changes a Finding, a decision, the Verdict or `--fail-on`. A new result replaces the verdict of each Finding it judges, and a Finding it skips keeps its old verdict.",
     steps: [
       "The Worker reads the bearer token and finds the Runner. A Project of another account is 404.",
+      "The Runner must hold a claimed job for this Project, or the result is refused with 409 and nothing is written.",
       "A run with outcome `failed` or `stopped` writes and changes nothing (`recorded: false`).",
+      "A successful run makes the verdict of every Finding of the Project it did not judge read as out of date.",
       "Every Repo the result names (a Finding's Repo, a citation, a commit) must be a Repo of the Project, or the whole result is refused with 400 and nothing is written. So is a verdict for a Finding its Repo does not hold.",
       "A verdict other than `unverified` with no citation is stored as `unverified` and counted in `downgraded`.",
       "The note and the citations are sealed at rest. Each verdict keeps the commit of each Repo in `repos`.",
@@ -36,7 +38,7 @@ export const saveCrossCheckResultDoc = describeRoute({
   }),
   responses: {
     200: jsonResponse("How many verdicts were stored.", envelope(CrossCheckResultSavedSchema)),
-    ...errorResponses(400, 401, 404),
+    ...errorResponses(400, 401, 404, 409),
   },
 });
 

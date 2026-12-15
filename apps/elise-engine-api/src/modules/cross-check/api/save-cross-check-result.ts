@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { CrossCheckParamSchema, SaveCrossCheckResultBodySchema } from "@repo/contracts/elise";
+import { ProjectParamSchema, SaveCrossCheckResultBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { zValidator } from "#/lib/zod-validator";
 import { saveCrossCheckResultSvc } from "#/modules/cross-check/handlers";
@@ -12,7 +12,7 @@ const app = new Hono<AppEnv>();
 app.post(
   "/cross-checks/:projectId/result",
   saveCrossCheckResultDoc,
-  zValidator("param", CrossCheckParamSchema),
+  zValidator("param", ProjectParamSchema),
   zValidator("json", SaveCrossCheckResultBodySchema),
   async (c) => {
     const runner = await runnerOf(c);

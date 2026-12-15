@@ -4,16 +4,6 @@ import { CROSS_CHECK_VERDICT_VALUES, type CrossCheckCommit, type CrossCheckVerdi
 import { scanRepos } from "./scans";
 import { tenants } from "./tenant";
 
-// -----
-// What a Cross-check said of one Finding (ADR 0038), kept per Repo
-// and fingerprint like a decision, and only the latest one. A hint:
-// it never changes a Finding, a decision or the Verdict. The
-// citations (with their file names) and the note are Account text,
-// so both are sealed (ADR 0018); the citations are one sealed JSON
-// list. commits_json holds the commit of each Repo the check read.
-// judged_at is when the verdict was last written, so a Scan made
-// after it with another commit makes it out of date.
-// -----
 export const scanCrossCheckVerdicts = pgTable(
   "scan_cross_check_verdicts",
   {

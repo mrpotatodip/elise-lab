@@ -21,6 +21,7 @@ const RETRY_AFTER: Duration = Duration::from_secs(5);
 const VERDICTS_MAX: usize = 500;
 const CITATIONS_MAX: usize = 10;
 const NOTE_MAX: usize = 2000;
+const FILE_MAX: usize = 1000;
 const REPOS_FOLDER: &str = "repos";
 
 const ANSWER_SCHEMA: &str = r#"{"type":"object","properties":{"verdicts":{"type":"array","items":{"type":"object","properties":{"repoId":{"type":"string"},"fingerprint":{"type":"string"},"verdict":{"type":"string","enum":["confirmed","mitigated","unverified"]},"citations":{"type":"array","items":{"type":"object","properties":{"repoId":{"type":"string"},"file":{"type":"string"},"line":{"type":"integer"}},"required":["repoId","file","line"]}},"note":{"type":"string"}},"required":["repoId","fingerprint","verdict"]}}},"required":["verdicts"]}"#;
@@ -44,6 +45,8 @@ struct JobRepo {
     repo: String,
     role: Option<String>,
     findings: Vec<Value>,
+    #[serde(default)]
+    truncated: bool,
 }
 
 pub enum CrossClaimed {
@@ -104,15 +107,24 @@ struct Citation {
 struct Judged {
     repo_id: String,
     fingerprint: String,
-    verdict: String,
     #[serde(default)]
-    citations: Vec<Citation>,
-    note: Option<String>,
+    verdict: Value,
+    #[serde(default)]
+    citations: Value,
+    #[serde(default)]
+    note: Value,
 }
 
 #[derive(Deserialize)]
 struct Answered {
-    verdicts: Vec<Judged>,
+    verdicts: Vec<Value>,
+}
+
+fn citations_of(raw: &Value) -> (Vec<Citation>, bool) {
+    let Some(items) = raw.as_array() else { return (Vec::new(), raw.is_null()) };
+    let read: Vec<Citation> = items.iter().filter_map(|item| serde_json::from_value(item.clone()).ok()).collect();
+    let whole = read.len() == items.len();
+    (read, whole)
 }
 
 struct Done {
@@ -212,7 +224,8 @@ fn prompt_of(job: &CrossCheckJob) -> String {
     for repo in &job.repos {
         let lines: Vec<String> = repo.findings.iter().map(Value::to_string).collect();
         let shown = if lines.is_empty() { "None.".to_string() } else { lines.join("\n") };
-        parts.push(format!("Open Findings of {} (repoId {}), worst first, one on each line:\n{shown}", repo.repo, repo.repo_id));
+        let cut = if repo.truncated { " This is only the first part of the list: more open Findings exist and are left out." } else { "" };
+        parts.push(format!("Open Findings of {} (repoId {}), worst first, one on each line:{cut}\n{shown}", repo.repo, repo.repo_id));
     }
     parts.push("Answer with the verdicts list only, each verdict keyed by the repoId and fingerprint of its Finding.".to_string());
     parts.join("\n\n")
@@ -222,7 +235,7 @@ fn citation_holds(root: &Path, citation: &Citation) -> bool {
     let file = Path::new(&citation.file);
     let plain = citation.line >= 1
         && !citation.file.is_empty()
-        && citation.file.len() <= 1000
+        && citation.file.len() <= FILE_MAX
         && file.components().all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
     if !plain {
         return false;
@@ -255,27 +268,31 @@ fn judged(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>)
         .collect();
     let mut seen = HashSet::new();
     let mut verdicts = Vec::new();
-    for item in answered.verdicts {
+    for raw in answered.verdicts {
+        let Ok(item) = serde_json::from_value::<Judged>(raw) else { continue };
         if !known.contains(&(item.repo_id.as_str(), item.fingerprint.as_str()))
             || !seen.insert((item.repo_id.clone(), item.fingerprint.clone()))
         {
             continue;
         }
         let claimed = match item.verdict.as_str() {
-            "confirmed" => "confirmed",
-            "mitigated" => "mitigated",
+            Some("confirmed") => "confirmed",
+            Some("mitigated") => "mitigated",
             _ => "unverified",
         };
-        let citations: Vec<Citation> = item.citations.into_iter().take(CITATIONS_MAX).collect();
-        let held = !citations.is_empty()
+        let (cited, whole) = citations_of(&item.citations);
+        let citations: Vec<Citation> = cited.into_iter().take(CITATIONS_MAX).collect();
+        let held = whole
+            && !citations.is_empty()
             && citations.iter().all(|cited| roots.get(&cited.repo_id).is_some_and(|root| citation_holds(root, cited)));
+        let said = item.note.as_str().map(str::to_string);
         let (verdict, citations, note) = match (claimed, held) {
-            ("unverified", _) => ("unverified", Vec::new(), note_of(item.note, "")),
-            (claimed, true) => (claimed, citations, note_of(item.note, "")),
+            ("unverified", _) => ("unverified", Vec::new(), note_of(said, "")),
+            (claimed, true) => (claimed, citations, note_of(said, "")),
             (_, false) => (
                 "unverified",
                 Vec::new(),
-                note_of(item.note, "The Runner could not find the cited file in the checked-out Repo, so this verdict is unverified."),
+                note_of(said, "The Runner could not find the cited file in the checked-out Repo, so this verdict is unverified."),
             ),
         };
         verdicts.push(Verdict { repo_id: item.repo_id, fingerprint: item.fingerprint, verdict, citations, note });
@@ -344,7 +361,7 @@ async fn send_result(token: &str, project_id: &str, result: &CheckResult) -> Sen
         if let Ok(response) = client().post(url).bearer_auth(token).json(result).send().await {
             match response.status() {
                 StatusCode::UNAUTHORIZED => return Sent::Removed,
-                StatusCode::NOT_FOUND => return Sent::No,
+                StatusCode::NOT_FOUND | StatusCode::CONFLICT => return Sent::No,
                 status if status.is_success() => return Sent::Yes,
                 _ => {}
             }
@@ -354,6 +371,14 @@ async fn send_result(token: &str, project_id: &str, result: &CheckResult) -> Sen
         }
     }
     Sent::No
+}
+
+fn cut_note(job: &CrossCheckJob) -> String {
+    let cut: Vec<&str> = job.repos.iter().filter(|repo| repo.truncated).map(|repo| repo.repo.as_str()).collect();
+    if cut.is_empty() {
+        return String::new();
+    }
+    format!(" Only the first open Findings of these Repos were read, the rest were left out: {}.", cut.join(", "))
 }
 
 pub async fn run_cross_check(token: &str, job: CrossCheckJob, tools: FindTools<'_>, on_event: impl Fn(&str, Event), stop: &Stop) -> JobEnd {
@@ -366,7 +391,7 @@ pub async fn run_cross_check(token: &str, job: CrossCheckJob, tools: FindTools<'
     let message = match (&error, &sent) {
         (_, Sent::No) => "The result could not be sent to Elise.".to_string(),
         (Some(error), _) => error.clone(),
-        (None, _) => format!("{} verdicts were sent to Elise.", result.verdicts.len()),
+        (None, _) => format!("{} verdicts were sent to Elise.{}", result.verdicts.len(), cut_note(&job)),
     };
     on_event(&job.job_id, Event::ResultSent { sent: !matches!(sent, Sent::No) });
     on_event(&job.job_id, Event::Ended { ok, repo: label, message, kept: None });
@@ -547,5 +572,154 @@ mod tests {
         let answer = json!({ "verdicts": [{ "repoId": WEB, "fingerprint": "invented", "verdict": "unverified" }] });
 
         assert!(judged(&job(), &answer, &HashMap::new()).unwrap().is_empty());
+    }
+
+    fn api_root(name: &str) -> (PathBuf, HashMap<String, PathBuf>) {
+        let base = tmp(name);
+        let root = base.join("api");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/auth.ts"), "one\ntwo\n").unwrap();
+        fs::write(base.join("secret.txt"), "outside\n").unwrap();
+        let roots = HashMap::from([(API.to_string(), root)]);
+        (base, roots)
+    }
+
+    fn mitigated(citations: Value) -> Value {
+        json!({ "verdicts": [{ "repoId": WEB, "fingerprint": "fp-web", "verdict": "mitigated", "citations": citations, "note": "n" }] })
+    }
+
+    fn cite(file: &str) -> Value {
+        json!({ "repoId": API, "file": file, "line": 1 })
+    }
+
+    #[test]
+    fn the_shared_citation_rule_holds_for_every_fixture_case() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/cross-check-citations/cases.json");
+        let fixture: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        let (base, roots) = api_root("fixture");
+        for case in fixture["cases"].as_array().unwrap() {
+            let citations = if case["cites"].as_bool().unwrap() { json!([cite("src/auth.ts")]) } else { json!([]) };
+            let answer =
+                json!({ "verdicts": [{ "repoId": WEB, "fingerprint": "fp-web", "verdict": case["verdict"], "citations": citations }] });
+
+            let verdicts = judged(&job(), &answer, &roots).unwrap();
+
+            assert_eq!(verdicts[0].verdict, case["stored"].as_str().unwrap(), "{}", case["name"]);
+        }
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_citation_that_leaves_the_repo_is_not_held() {
+        let (base, roots) = api_root("escape");
+        let outside = base.join("secret.txt");
+
+        for file in ["../secret.txt", "src/../../secret.txt", outside.to_str().unwrap(), "/etc/passwd"] {
+            let verdicts = judged(&job(), &mitigated(json!([cite(file)])), &roots).unwrap();
+
+            assert_eq!(verdicts[0].verdict, "unverified", "{file}");
+            assert!(verdicts[0].citations.is_empty(), "{file}");
+        }
+        assert_eq!(judged(&job(), &mitigated(json!([cite("src/auth.ts")])), &roots).unwrap()[0].verdict, "mitigated");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_second_verdict_for_the_same_finding_is_dropped() {
+        let (base, roots) = api_root("duplicate");
+        let answer = json!({ "verdicts": [
+            { "repoId": WEB, "fingerprint": "fp-web", "verdict": "mitigated", "citations": [cite("src/auth.ts")] },
+            { "repoId": WEB, "fingerprint": "fp-web", "verdict": "confirmed", "citations": [cite("src/auth.ts")] }
+        ] });
+
+        let verdicts = judged(&job(), &answer, &roots).unwrap();
+
+        assert_eq!(verdicts.len(), 1);
+        assert_eq!(verdicts[0].verdict, "mitigated");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn an_unknown_verdict_word_becomes_unverified_and_the_other_verdicts_stay() {
+        let (base, roots) = api_root("unknown");
+        let mut two = job();
+        two.repos[0].findings.push(json!({ "fingerprint": "fp-two" }));
+        let answer = json!({ "verdicts": [
+            { "repoId": WEB, "fingerprint": "fp-web", "verdict": "probably", "citations": [cite("src/auth.ts")], "note": "n" },
+            { "repoId": WEB, "fingerprint": "fp-two", "verdict": "confirmed", "citations": [cite("src/auth.ts")] }
+        ] });
+
+        let verdicts = judged(&two, &answer, &roots).unwrap();
+
+        assert_eq!(verdicts.iter().map(|v| v.verdict).collect::<Vec<_>>(), ["unverified", "confirmed"]);
+        assert!(verdicts[0].citations.is_empty());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_malformed_item_is_dropped_or_downgraded_alone() {
+        let (base, roots) = api_root("malformed");
+        let mut two = job();
+        two.repos[0].findings.push(json!({ "fingerprint": "fp-two" }));
+        let answer = json!({ "verdicts": [
+            "not an object",
+            { "fingerprint": "no-repo" },
+            { "repoId": WEB, "fingerprint": "fp-web", "verdict": 7, "citations": "src/auth.ts", "note": ["x"] },
+            { "repoId": WEB, "fingerprint": "fp-two", "verdict": "mitigated", "citations": [cite("src/auth.ts"), { "file": 1 }] }
+        ] });
+
+        let verdicts = judged(&two, &answer, &roots).unwrap();
+
+        assert_eq!(
+            verdicts.iter().map(|v| (v.fingerprint.as_str(), v.verdict)).collect::<Vec<_>>(),
+            [("fp-web", "unverified"), ("fp-two", "unverified")]
+        );
+        assert!(judged(&two, &json!({ "verdicts": "none" }), &roots).is_err());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_caps_on_verdicts_citations_and_notes_hold() {
+        let (base, roots) = api_root("caps");
+        let mut many = job();
+        many.repos[0].findings = (0..VERDICTS_MAX + 5).map(|at| json!({ "fingerprint": format!("fp-{at}") })).collect();
+        let eleven: Vec<Value> = (0..=CITATIONS_MAX).map(|_| cite("src/auth.ts")).collect();
+        let long = "n".repeat(NOTE_MAX + 50);
+        let verdicts_in: Vec<Value> = (0..VERDICTS_MAX + 5)
+            .map(
+                |at| json!({ "repoId": WEB, "fingerprint": format!("fp-{at}"), "verdict": "mitigated", "citations": eleven, "note": long }),
+            )
+            .collect();
+
+        let verdicts = judged(&many, &json!({ "verdicts": verdicts_in }), &roots).unwrap();
+
+        assert_eq!(verdicts.len(), VERDICTS_MAX);
+        assert_eq!(verdicts[0].citations.len(), CITATIONS_MAX);
+        assert_eq!(verdicts[0].note.as_ref().unwrap().chars().count(), NOTE_MAX);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_caps_equal_the_contract_limits() {
+        let text = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/src/elise/constants.ts")).unwrap();
+        let limit = |name: &str| -> usize {
+            let line = text.lines().find(|line| line.starts_with(&format!("export const {name} = "))).unwrap();
+            line.rsplit('=').next().unwrap().trim().trim_end_matches(';').parse().unwrap()
+        };
+
+        assert_eq!(limit("CROSS_CHECK_VERDICTS_MAX"), VERDICTS_MAX);
+        assert_eq!(limit("CROSS_CHECK_CITATIONS_MAX"), CITATIONS_MAX);
+        assert_eq!(limit("CROSS_CHECK_NOTE_MAX"), NOTE_MAX);
+        assert_eq!(limit("CROSS_CHECK_FILE_MAX"), FILE_MAX);
+    }
+
+    #[test]
+    fn a_repo_whose_findings_were_cut_says_so_to_the_agent_and_the_person() {
+        let mut cut = job();
+        cut.repos[0].truncated = true;
+
+        assert!(prompt_of(&cut).contains("only the first part of the list"));
+        assert!(cut_note(&cut).contains("https://github.com/acme/web"));
+        assert!(!cut_note(&job()).contains("acme"));
     }
 }

@@ -4,11 +4,7 @@ import type { RunnerJobStateValue } from "@repo/contracts/elise";
 import { crossCheckRunnerJobs, scanRepos, tenantProjects, type TCrossCheckRunnerJob } from "@repo/db-elise/schema";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-
-export type ProjectStart = {
-  name: string;
-  repos: { id: string; url: string; provider: string; role: string | null }[];
-};
+import type { ProjectStart } from "#/modules/cross-check/types";
 
 export const projectStartEffect = (
   db: AppDbType,
@@ -65,6 +61,29 @@ export const claimCrossCheckJobEffect = (
     },
     catch: toDbError,
   }).pipe(Effect.map(([row]) => row ?? null));
+
+export const hasClaimedCrossCheckJobEffect = (
+  db: AppDbType,
+  tenantId: string,
+  runnerId: string,
+  projectId: string,
+): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ id: crossCheckRunnerJobs.id })
+        .from(crossCheckRunnerJobs)
+        .where(
+          and(
+            eq(crossCheckRunnerJobs.tenantId, tenantId),
+            eq(crossCheckRunnerJobs.runnerId, runnerId),
+            eq(crossCheckRunnerJobs.projectId, projectId),
+            eq(crossCheckRunnerJobs.state, "claimed"),
+          ),
+        )
+        .limit(1),
+    catch: toDbError,
+  }).pipe(Effect.map((rows) => rows.length > 0));
 
 export const finishCrossCheckJobsEffect = (
   db: AppDbType,

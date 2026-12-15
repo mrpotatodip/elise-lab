@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { CrossCheckParamSchema, StartCrossCheckBodySchema } from "@repo/contracts/elise";
+import { ProjectParamSchema, StartCrossCheckBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
@@ -15,7 +15,7 @@ app.post(
   startCrossCheckDoc,
   requirePower("company:dashboard:read"),
   zValidator("header", AccountHeaderSchema),
-  zValidator("param", CrossCheckParamSchema),
+  zValidator("param", ProjectParamSchema),
   zValidator("json", StartCrossCheckBodySchema),
   async (c) => {
     const { "x-account-id": accountId } = c.req.valid("header");

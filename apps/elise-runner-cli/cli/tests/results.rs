@@ -297,10 +297,14 @@ fn findings_json_carries_the_cross_check_verdict_and_null_when_there_is_none() {
         "citations": [{ "repoId": GADGETS, "file": "src/guard.ts", "line": 7 }],
         "note": "The API checks the owner.",
         "commits": [{ "repoId": GADGETS, "branch": "main", "commit": COMMIT }],
+        "repos": [{ "repoId": GADGETS, "repo": "https://github.com/acme/gadgets" }],
         "outOfDate": true,
         "judgedAt": "2026-12-16T10:00:00.000Z",
     });
     engine.add_finding(judged);
+    let mut newer = finding_json(SCAN, "acme/widgets", Some("low"), "confirmed", "Judged by a newer Elise");
+    newer["crossCheck"] = json!({ "verdict": "contradicted", "citations": [], "note": null, "commits": [], "outOfDate": false });
+    engine.add_finding(newer);
 
     let shown = json_of(&runner.run(&["findings", "--scan", SCAN, "--json"], ""));
 
@@ -314,9 +318,12 @@ fn findings_json_carries_the_cross_check_verdict_and_null_when_there_is_none() {
             "citations": [{ "repoId": GADGETS, "file": "src/guard.ts", "line": 7 }],
             "note": "The API checks the owner.",
             "commits": [{ "repoId": GADGETS, "branch": "main", "commit": COMMIT }],
+            "repos": [{ "repoId": GADGETS, "repo": "https://github.com/acme/gadgets" }],
             "outOfDate": true,
         })
     );
+    let from_newer = found.iter().find(|finding| finding["title"] == "Judged by a newer Elise").unwrap();
+    assert_eq!(from_newer["crossCheck"]["verdict"], "unverified");
     assert_eq!(without["crossCheck"], Value::Null);
 }
 

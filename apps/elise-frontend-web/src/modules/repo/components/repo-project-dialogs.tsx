@@ -29,12 +29,14 @@ import {
   PROJECT_NAME_MAX,
   ProjectNameDetailsSchema,
   REPO_ROLE_MAX,
+  RepoRoleDetailsSchema,
   renameProject,
   setRepoRole,
   startCrossCheck,
   type Project,
 } from "#/modules/project";
 import { runnersQuery } from "#/modules/runner";
+import { REPO_CROSS_CHECK_COPY, REPO_ROLE_COPY } from "../constants";
 import { crossCheckRefusal } from "../utils/repo-cross-check-refusal";
 
 const failure = (what: string) => (error: Error) => toast.error(writeProblem(`We couldn't ${what}.`, error));
@@ -313,7 +315,6 @@ type RepoRoleDialogProps = { repoId: string; repoLabel: string; current: string 
 
 export function RepoRoleDialog({ repoId, repoLabel, current }: RepoRoleDialogProps) {
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState(current ?? "");
   const [problem, setProblem] = useState<string | null>(null);
   const refresh = useProjectRefresh();
   const save = useMutation({
@@ -324,53 +325,74 @@ export function RepoRoleDialog({ repoId, repoLabel, current }: RepoRoleDialogPro
     },
     onError: (error: Error) => setProblem(error.message),
   });
-  const role = text.trim() === "" ? null : text.trim();
+  const form = useForm({
+    defaultValues: { role: current ?? "" },
+    validators: { onSubmit: RepoRoleDetailsSchema },
+    onSubmit: ({ value }) => save.mutate(value.role.trim() === "" ? null : value.role.trim()),
+  });
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         if (next) {
-          setText(current ?? "");
+          form.reset({ role: current ?? "" });
           setProblem(null);
         }
         setOpen(next);
       }}
     >
       <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Set the role of ${repoLabel}`} />}>
-        {current ? `Role: ${current}` : "Set role…"}
+        {current ? REPO_ROLE_COPY.current(current) : REPO_ROLE_COPY.none}
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Role of {repoLabel}</DialogTitle>
-          <DialogDescription>
-            What this repository is in the project, like frontend or api. A cross-check uses it to tell the repositories
-            apart. Leave it empty to clear it.
-          </DialogDescription>
+          <DialogDescription>{REPO_ROLE_COPY.description}</DialogDescription>
         </DialogHeader>
-        <DialogBody className="grid gap-2">
-          <Label htmlFor={`role-${repoId}`}>Role</Label>
-          <Input
-            id={`role-${repoId}`}
-            autoComplete="off"
-            maxLength={REPO_ROLE_MAX}
-            placeholder="frontend"
-            value={text}
-            aria-invalid={problem !== null}
-            aria-describedby={problem === null ? undefined : `role-${repoId}-error`}
-            onChange={(event) => {
-              setText(event.target.value);
-              setProblem(null);
-            }}
-          />
-          {problem !== null && <FieldError id={`role-${repoId}-error`} message={problem} />}
-        </DialogBody>
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-          <Button disabled={save.isPending || role === current} onClick={() => save.mutate(role)}>
-            {save.isPending ? "Saving…" : role === null ? "Clear role" : "Save role"}
-          </Button>
-        </DialogFooter>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void form.handleSubmit();
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <form.Field name="role">
+            {(field) => (
+              <DialogBody className="grid gap-2">
+                <Label htmlFor={`role-${repoId}`}>{REPO_ROLE_COPY.label}</Label>
+                <Input
+                  id={`role-${repoId}`}
+                  name={field.name}
+                  autoComplete="off"
+                  maxLength={REPO_ROLE_MAX}
+                  placeholder={REPO_ROLE_COPY.placeholder}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => {
+                    field.handleChange(event.target.value);
+                    setProblem(null);
+                  }}
+                  {...fieldAria(field, `role-${repoId}`)}
+                />
+                {fieldMessage(field) && <FieldError id={`role-${repoId}`} message={fieldMessage(field)} />}
+                {problem !== null && <FieldError id={`role-${repoId}-refused`} message={problem} />}
+              </DialogBody>
+            )}
+          </form.Field>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+            <form.Subscribe selector={(state) => state.values.role.trim()}>
+              {(role) => (
+                <Button type="submit" disabled={save.isPending || role === (current ?? "")}>
+                  {save.isPending ? REPO_ROLE_COPY.saving : role === "" ? REPO_ROLE_COPY.clear : REPO_ROLE_COPY.save}
+                </Button>
+              )}
+            </form.Subscribe>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -389,9 +411,9 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
     mutationFn: (runnerId: string) => startCrossCheck({ data: { projectId: project.id, runner_id: runnerId } }),
     onSuccess: () => {
       setOpen(false);
-      toast.success("Cross-check queued on your computer.");
+      toast.success(REPO_CROSS_CHECK_COPY.queued);
     },
-    onError: (error: Error) => setProblem(crossCheckRefusal(error.message)),
+    onError: (error: Error) => setProblem(crossCheckRefusal(error)),
   });
 
   return (
@@ -403,24 +425,20 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
       }}
     >
       <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Cross-check ${project.name}`} />}>
-        Cross-check…
+        {REPO_CROSS_CHECK_COPY.trigger}
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Cross-check {project.name}</DialogTitle>
-          <DialogDescription>
-            Reads the open findings of the {repoCount} repositories in this project against each other, on your computer
-            and your own Claude. Every repository must be checked out on that computer. The result is a hint on each
-            finding: it changes no status and no decision.
-          </DialogDescription>
+          <DialogDescription>{REPO_CROSS_CHECK_COPY.description(repoCount)}</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-2">
           {runners !== undefined && runner === undefined ? (
-            <p className="text-sm text-muted-foreground">No computer is connected. Open Elise on one and try again.</p>
+            <p className="text-sm text-muted-foreground">{REPO_CROSS_CHECK_COPY.noComputer}</p>
           ) : (
             connected.length > 1 && (
               <>
-                <Label htmlFor={`cross-check-${project.id}`}>Computer</Label>
+                <Label htmlFor={`cross-check-${project.id}`}>{REPO_CROSS_CHECK_COPY.computer}</Label>
                 <Select
                   value={runner?.id}
                   items={connected.map((item) => ({ value: item.id, label: item.name }))}
@@ -445,7 +463,7 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
           <Button disabled={start.isPending || runner === undefined} onClick={() => runner && start.mutate(runner.id)}>
-            {start.isPending ? "Starting…" : "Start cross-check"}
+            {start.isPending ? REPO_CROSS_CHECK_COPY.starting : REPO_CROSS_CHECK_COPY.start}
           </Button>
         </DialogFooter>
       </DialogContent>

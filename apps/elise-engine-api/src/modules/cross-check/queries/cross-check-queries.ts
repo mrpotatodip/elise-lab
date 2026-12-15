@@ -1,15 +1,18 @@
-import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
 import { Effect } from "effect";
+import { CrossCheckCitationSchema, type CrossCheckRepoName, type CrossCheckVerdict } from "@repo/contracts/elise";
 import {
-  CrossCheckCitationSchema,
-  type CrossCheckCommit,
-  type CrossCheckVerdict,
-  type CrossCheckVerdictValue,
-} from "@repo/contracts/elise";
-import { scanCrossCheckVerdicts, scanFindings, scanRepos, scans, tenantProjects } from "@repo/db-elise/schema";
+  crossCheckRunnerJobs,
+  scanCrossCheckVerdicts,
+  scanFindings,
+  scanRepos,
+  scans,
+  tenantProjects,
+} from "@repo/db-elise/schema";
 import { z } from "zod";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import type { SealedVerdictRow } from "#/modules/cross-check/types";
 import type { Unsealer } from "#/modules/sealed-data";
 
 export const findingKey = (repoId: string, fingerprint: string) => `${repoId}:${fingerprint}`;
@@ -57,15 +60,6 @@ export const heldFindingKeysEffect = (
             ),
         catch: toDbError,
       }).pipe(Effect.map((rows) => new Set(rows.map((row) => findingKey(row.repoId, row.fingerprint)))));
-
-export type SealedVerdictRow = {
-  repoId: string;
-  fingerprint: string;
-  verdict: CrossCheckVerdictValue;
-  citationsJson: string;
-  note: string | null;
-  commits: CrossCheckCommit[];
-};
 
 export const upsertVerdictsEffect = (
   db: AppDbType,
@@ -116,11 +110,11 @@ const newerScansEffect = (
   tenantId: string,
   repoIds: readonly string[],
   since: Date,
-): Effect.Effect<{ repoId: string; branch: string | null; commitSha: string | null }[], DbError> =>
+): Effect.Effect<{ repoId: string; branch: string | null; commitSha: string | null; createdAt: Date }[], DbError> =>
   Effect.tryPromise({
     try: () =>
       db
-        .select({ repoId: scans.repoId, branch: scans.branch, commitSha: scans.commitSha })
+        .select({ repoId: scans.repoId, branch: scans.branch, commitSha: scans.commitSha, createdAt: scans.createdAt })
         .from(scans)
         .where(
           and(
@@ -133,6 +127,49 @@ const newerScansEffect = (
         ),
     catch: toDbError,
   });
+
+const lastRunFinishedEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repoIds: readonly string[],
+): Effect.Effect<Map<string, Date>, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ repoId: scanRepos.id, finishedAt: max(crossCheckRunnerJobs.finishedAt) })
+        .from(scanRepos)
+        .innerJoin(crossCheckRunnerJobs, eq(crossCheckRunnerJobs.projectId, scanRepos.projectId))
+        .where(
+          and(
+            eq(scanRepos.tenantId, tenantId),
+            inArray(scanRepos.id, [...repoIds]),
+            eq(crossCheckRunnerJobs.state, "succeeded"),
+          ),
+        )
+        .groupBy(scanRepos.id),
+    catch: toDbError,
+  }).pipe(
+    Effect.map(
+      (rows) =>
+        new Map(rows.flatMap((row) => (row.finishedAt === null ? [] : [[row.repoId, row.finishedAt] as const]))),
+    ),
+  );
+
+const repoNamesEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repoIds: readonly string[],
+): Effect.Effect<CrossCheckRepoName[], DbError> =>
+  repoIds.length === 0
+    ? Effect.succeed([])
+    : Effect.tryPromise({
+        try: () =>
+          db
+            .select({ repoId: scanRepos.id, repo: scanRepos.url })
+            .from(scanRepos)
+            .where(and(eq(scanRepos.tenantId, tenantId), inArray(scanRepos.id, [...repoIds]))),
+        catch: toDbError,
+      });
 
 export const attachCrossChecksEffect = <Finding extends { id: string; fingerprint: string }>(
   db: AppDbType,
@@ -181,25 +218,52 @@ export const attachCrossChecksEffect = <Finding extends { id: string; fingerprin
       null,
     );
     const newer = since && readRepoIds.length > 0 ? yield* newerScansEffect(db, tenantId, readRepoIds, since) : [];
-    const opened = new Map<string, CrossCheckVerdict>();
+    const lastRun =
+      stored.length > 0
+        ? yield* lastRunFinishedEffect(db, tenantId, [...new Set(stored.map((row) => row.repoId))])
+        : new Map<string, Date>();
+    const readable = [];
     for (const [key, row] of rowOf) {
       const note = yield* Effect.tryPromise({ try: () => unsealer.textOrNull(row.note), catch: toExternalError });
       const citationsText = yield* Effect.tryPromise({
         try: () => unsealer.text(row.citationsJson),
         catch: toExternalError,
       });
-      const citations = CitationsSchema.safeParse(yield* parsedJsonEffect(citationsText));
-      const outOfDate = row.commitsJson.some((commit) =>
-        newer.some(
-          (scan) => scan.repoId === commit.repoId && scan.branch === commit.branch && scan.commitSha !== commit.commit,
-        ),
-      );
+      const citations = yield* Effect.try(() => CitationsSchema.parse(JSON.parse(citationsText))).pipe(Effect.orDie);
+      readable.push({ key, row, note, citations });
+    }
+    const named = yield* repoNamesEffect(db, tenantId, [
+      ...new Set(
+        readable.flatMap(({ row, citations }) => [
+          row.repoId,
+          ...row.commitsJson.map((commit) => commit.repoId),
+          ...citations.map((citation) => citation.repoId),
+        ]),
+      ),
+    ]);
+    const opened = new Map<string, CrossCheckVerdict>();
+    for (const { key, row, note, citations } of readable) {
+      const used = new Set([row.repoId, ...row.commitsJson.map((c) => c.repoId), ...citations.map((c) => c.repoId)]);
+      const repos = named.filter((name) => used.has(name.repoId));
+      const lastRunAt = lastRun.get(row.repoId);
+      const outOfDate =
+        (lastRunAt !== undefined && lastRunAt > row.judgedAt) ||
+        row.commitsJson.some((commit) =>
+          newer.some(
+            (scan) =>
+              scan.repoId === commit.repoId &&
+              scan.branch === commit.branch &&
+              scan.commitSha !== commit.commit &&
+              scan.createdAt > row.judgedAt,
+          ),
+        );
       opened.set(key, {
         verdict: row.verdict,
-        citations: citations.success ? citations.data : [],
+        citations,
         note,
         commits: row.commitsJson,
-        outOfDate: outOfDate,
+        repos,
+        outOfDate,
         judgedAt: row.judgedAt.toISOString(),
       });
     }
@@ -208,5 +272,3 @@ export const attachCrossChecksEffect = <Finding extends { id: string; fingerprin
       return { ...finding, crossCheck: (repoId && opened.get(findingKey(repoId, finding.fingerprint))) || null };
     });
   });
-
-const parsedJsonEffect = (text: string) => Effect.try(() => JSON.parse(text)).pipe(Effect.orElseSucceed(() => null));

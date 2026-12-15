@@ -1,15 +1,20 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  crossCheckRunnerJobs,
   scanCrossCheckVerdicts,
   scanFindings,
   scanFindingTriage,
   scanRepos,
   scans,
   tenantProjects,
+  tenantRunners,
 } from "@repo/db-elise/schema";
 import {
+  CROSS_CHECK_VERDICT_VALUES,
   CrossCheckResultSavedSchema,
   CrossCheckVerdictSchema,
   type AccessPower,
@@ -61,6 +66,25 @@ const app = tenantRouteApp(() => test, {
   runnerIdentity: async (_c, token) => identities.get(token)?.() ?? null,
 });
 
+const CitationCasesSchema = z.object({
+  cases: z.array(
+    z.object({
+      name: z.string(),
+      verdict: z.enum(CROSS_CHECK_VERDICT_VALUES),
+      cites: z.boolean(),
+      stored: z.enum(CROSS_CHECK_VERDICT_VALUES),
+    }),
+  ),
+});
+const CITATION_CASES = CitationCasesSchema.parse(
+  JSON.parse(
+    readFileSync(
+      resolve(__dirname, "../../../../../../packages/contracts/fixtures/cross-check-citations/cases.json"),
+      "utf8",
+    ),
+  ),
+).cases;
+
 const Envelope = z.object({ data: z.unknown(), error: z.unknown() });
 const FindingsOut = z.object({
   findings: z.array(z.object({ fingerprint: z.string(), crossCheck: CrossCheckVerdictSchema.nullish() })),
@@ -104,6 +128,18 @@ const post = async (body: SaveCrossCheckResultBody, project = projectId, token =
   return { status: res.status, body: Envelope.parse(await res.json()) };
 };
 
+const claimJob = async (state: "claimed" | "queued" = "claimed") => {
+  counter += 1;
+  await test.raw.insert(crossCheckRunnerJobs).values({
+    id: `cc_test_${counter}`,
+    tenantId,
+    projectId,
+    runnerId: runner.runnerId,
+    state,
+    payloadJson: "{}",
+  });
+};
+
 const findingsOf = async (scanId: string) => {
   const res = await callAs(app, tenantId, `/findings?scanId=${scanId}`);
   return FindingsOut.parse(Envelope.parse(await res.json()).data).findings;
@@ -144,7 +180,8 @@ let apiScan: string;
 
 beforeAll(async () => {
   test = await openTestDb();
-  tenantId = (await seedTenant(test, "acme")).tenantId;
+  const acme = await seedTenant(test, "acme");
+  tenantId = acme.tenantId;
   const other = await seedTenant(test, "other");
   otherTenantId = other.tenantId;
   web = await seedRepo(test, tenantId, WEB_URL);
@@ -159,6 +196,9 @@ beforeAll(async () => {
   await test.raw.update(scanRepos).set({ projectId, projectRole: "api" }).where(eq(scanRepos.id, api));
   runner = { runnerId: crypto.randomUUID(), name: "laptop", accountId: tenantId, accountName: "acme" };
   otherRunner = { runnerId: crypto.randomUUID(), name: "other", accountId: otherTenantId, accountName: "other" };
+  await test.raw
+    .insert(tenantRunners)
+    .values({ id: runner.runnerId, tenantId, name: "laptop", createdBy: acme.partyId });
   webScan = await seedScan(web, WEB_COMMIT, "2026-12-01T00:00:00Z");
   apiScan = await seedScan(api, API_COMMIT, "2026-12-01T00:00:00Z");
   await seedFinding(webScan, FP_A, "Client trusts the user id");
@@ -173,6 +213,8 @@ afterAll(async () => {
 beforeEach(async () => {
   held = DASHBOARD;
   await test.raw.delete(scanCrossCheckVerdicts);
+  await test.raw.delete(crossCheckRunnerJobs);
+  await claimJob();
   await test.raw
     .delete(scans)
     .where(and(eq(scans.tenantId, tenantId), eq(scans.skill, "full"), eq(scans.commitSha, "newer-commit")));
@@ -193,13 +235,12 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
     });
   });
 
-  it.each(["confirmed", "mitigated"] as const)(
-    "stores a %s verdict with no citation as unverified",
-    async (verdict) => {
-      const saved = await post(resultOf({ verdicts: [judged(verdict, { citations: [] })] }));
+  it.each(CITATION_CASES.map((fixture) => [fixture.name, fixture] as const))(
+    "applies the shared citation rule: %s",
+    async (_name, fixture) => {
+      await post(resultOf({ verdicts: [judged(fixture.verdict, fixture.cites ? {} : { citations: [] })] }));
 
-      expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toEqual({ recorded: true, stored: 1, downgraded: 1 });
-      expect(await verdictOf(webScan, FP_A)).toMatchObject({ verdict: "unverified", citations: [] });
+      expect((await verdictOf(webScan, FP_A))?.verdict).toBe(fixture.stored);
     },
   );
 
@@ -245,6 +286,38 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
     expect((await post(resultOf(), projectId, "nobody")).status).toBe(401);
   });
 
+  it.each([
+    ["no job at all", async () => {}],
+    ["a job that only waits", () => claimJob("queued")],
+  ])("refuses a result for %s and writes nothing", async (_label, setup) => {
+    await test.raw.delete(crossCheckRunnerJobs);
+    await setup();
+
+    const refused = await post(resultOf());
+
+    expect(refused.status).toBe(409);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("refuses a second result for a job that already ended", async () => {
+    await post(resultOf());
+
+    const again = await post(resultOf({ verdicts: [judged("confirmed")] }));
+
+    expect(again.status).toBe(409);
+    expect((await rows())[0]?.verdict).toBe("mitigated");
+  });
+
+  it("marks the verdict of a Finding a later successful run did not judge as out of date", async () => {
+    await post(resultOf({ verdicts: [judged("mitigated"), judged("confirmed", { fingerprint: FP_B })] }));
+    await claimJob();
+
+    await post(resultOf({ verdicts: [judged("confirmed", { note: "again" })] }));
+
+    expect(await verdictOf(webScan, FP_A)).toMatchObject({ verdict: "confirmed", outOfDate: false });
+    expect(await verdictOf(webScan, FP_B)).toMatchObject({ verdict: "confirmed", outOfDate: true });
+  });
+
   it("gives a Finding the result does not mention no verdict row", async () => {
     await post(resultOf());
 
@@ -258,6 +331,7 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
         verdicts: [judged("mitigated"), judged("confirmed", { fingerprint: FP_B })],
       }),
     );
+    await claimJob();
     await post(
       resultOf({
         repos: commits({ web: "web-commit-2" }),
@@ -276,6 +350,7 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
 
   it.each(["failed", "stopped"] as const)("writes and changes nothing for a %s run", async (outcome) => {
     await post(resultOf());
+    await claimJob();
     const before = await rows();
 
     const ended = await post(
@@ -324,6 +399,34 @@ describe("a verdict beside a Finding", () => {
 
     expect(stale).toMatchObject({ verdict: "mitigated", outOfDate: true });
     expect(await rows()).toHaveLength(1);
+  });
+
+  it("judges each verdict against its own time, not the oldest one's", async () => {
+    await post(resultOf({ verdicts: [judged("mitigated"), judged("confirmed", { fingerprint: FP_B })] }));
+    await test.raw.update(crossCheckRunnerJobs).set({ finishedAt: new Date("2026-12-01T00:00:00Z") });
+    await test.raw
+      .update(scanCrossCheckVerdicts)
+      .set({ judgedAt: new Date("2026-12-02T00:00:00Z") })
+      .where(eq(scanCrossCheckVerdicts.fingerprint, FP_A));
+    await test.raw
+      .update(scanCrossCheckVerdicts)
+      .set({ judgedAt: new Date("2026-12-10T00:00:00Z") })
+      .where(eq(scanCrossCheckVerdicts.fingerprint, FP_B));
+    await seedScan(web, "newer-commit", "2026-12-05T00:00:00Z");
+
+    expect((await verdictOf(webScan, FP_A))?.outOfDate).toBe(true);
+    expect((await verdictOf(webScan, FP_B))?.outOfDate).toBe(false);
+  });
+
+  it("names the Repos a verdict cites and read", async () => {
+    await post(resultOf());
+
+    const verdict = await verdictOf(webScan, FP_A);
+
+    expect(verdict?.repos?.toSorted((a, b) => a.repo.localeCompare(b.repo))).toEqual([
+      { repoId: api, repo: API_URL },
+      { repoId: web, repo: WEB_URL },
+    ]);
   });
 
   it("stays current when a newer Scan read the same commit", async () => {
