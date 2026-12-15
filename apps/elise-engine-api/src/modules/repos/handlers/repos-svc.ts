@@ -1,6 +1,5 @@
 import { Effect } from "effect";
-import { Invalid, NotFound, type Conflict, type DbError, type ExternalError } from "#/lib/effect-query";
-import { attachCrossChecksEffect } from "#/modules/cross-check";
+import { Invalid, NotFound, type Conflict, type DbError } from "#/lib/effect-query";
 import type {
   RepoBranchList,
   RepoDetail,
@@ -66,8 +65,7 @@ export const listRepoFindingsSvc = (
   repoId: string,
   query: RepoFindingsQuery,
   masterKey?: string,
-  withCrossCheck = false,
-): Effect.Effect<RepoFindingList, NotFound | DbError | ExternalError> =>
+): Effect.Effect<RepoFindingList, NotFound | DbError> =>
   Effect.gen(function* () {
     const unsealer = yield* unsealerEffect(db, masterKey, accountId);
     const repo = yield* getRepoEffect(db, accountId, repoId);
@@ -89,11 +87,7 @@ export const listRepoFindingsSvc = (
       );
     const offset = query.cursor ? Number(query.cursor) : 0;
     const end = offset + query.limit;
-    const shown = wanted.slice(offset, end);
-    return {
-      findings: withCrossCheck ? yield* attachCrossChecksEffect(db, accountId, shown, unsealer) : shown,
-      nextCursor: wanted.length > end ? String(end) : null,
-    };
+    return { findings: wanted.slice(offset, end), nextCursor: wanted.length > end ? String(end) : null };
   });
 
 export const scanDiffSvc = (

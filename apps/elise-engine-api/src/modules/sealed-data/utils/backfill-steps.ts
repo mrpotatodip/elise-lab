@@ -38,6 +38,18 @@ export const BACKFILL_STEPS: readonly BackfillStep[] = [
     fingerprint: "mapped",
   },
   {
+    table: "scan_cross_check_verdicts",
+    keys: ["id"],
+    columns: [{ name: "note" }, { name: "citations_json" }],
+    fingerprint: "mapped",
+  },
+  {
+    table: "scan_cross_check_jobs",
+    keys: ["id"],
+    columns: [{ name: "payload_json" }, { name: "reason" }],
+    fingerprint: null,
+  },
+  {
     table: "scan_runner_jobs",
     keys: ["scan_id"],
     columns: ["prompt", "options_json", "priors_json", "error", "files_json"].map((name) => ({ name })),

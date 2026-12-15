@@ -13,6 +13,7 @@ export const scanCrossCheckVerdicts = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     repoId: uuid("repo_id").notNull(),
     fingerprint: text("fingerprint").notNull(),
+    fingerprintHmac: text("fingerprint_hmac"),
     verdict: text("verdict").$type<CrossCheckVerdictValue>().notNull(),
     citationsJson: text("citations_json").notNull(),
     note: text("note"),

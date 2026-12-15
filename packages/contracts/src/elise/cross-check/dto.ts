@@ -4,11 +4,19 @@ import {
   CROSS_CHECK_FILE_MAX,
   CROSS_CHECK_JOB_FINDINGS_PER_REPO,
   CROSS_CHECK_MAX_BUDGET_USD,
+  CROSS_CHECK_MIN_REPOS,
   CROSS_CHECK_NOTE_MAX,
+  CROSS_CHECK_REASON_MAX,
   CROSS_CHECK_REPOS_MAX,
   CROSS_CHECK_VERDICTS_MAX,
 } from "../constants";
-import { CROSS_CHECK_OUTCOME_VALUES, CROSS_CHECK_VERDICT_VALUES, FINDING_SEVERITY_VALUES } from "../enums";
+import {
+  CROSS_CHECK_OUT_OF_DATE_REASON_VALUES,
+  CROSS_CHECK_OUTCOME_VALUES,
+  CROSS_CHECK_VERDICT_VALUES,
+  FINDING_SEVERITY_VALUES,
+  RUNNER_JOB_STATE_VALUES,
+} from "../enums";
 
 export const CrossCheckCitationSchema = z.object({
   repoId: z.uuid(),
@@ -31,15 +39,20 @@ export const CrossCheckResultVerdictSchema = z.object({
 });
 
 export const SaveCrossCheckResultBodySchema = z.object({
+  jobId: z.string().min(1),
   outcome: z.enum(CROSS_CHECK_OUTCOME_VALUES),
   repos: z.array(CrossCheckCommitSchema).max(CROSS_CHECK_REPOS_MAX).default([]),
   verdicts: z.array(CrossCheckResultVerdictSchema).max(CROSS_CHECK_VERDICTS_MAX).default([]),
+  reason: z.string().max(CROSS_CHECK_REASON_MAX).nullish(),
 });
+
+export const CrossCheckResultSchema = SaveCrossCheckResultBodySchema;
 
 export const CrossCheckResultSavedSchema = z.object({
   recorded: z.boolean(),
   stored: z.number().int(),
   downgraded: z.number().int(),
+  dropped: z.number().int(),
 });
 
 export const CrossCheckRepoNameSchema = z.object({
@@ -54,7 +67,14 @@ export const CrossCheckVerdictSchema = z.object({
   commits: z.array(CrossCheckCommitSchema),
   repos: z.array(CrossCheckRepoNameSchema).optional(),
   outOfDate: z.boolean(),
+  outOfDateReason: z.enum(CROSS_CHECK_OUT_OF_DATE_REASON_VALUES).nullable().optional(),
   judgedAt: z.iso.datetime(),
+});
+
+export const CrossCheckRunSchema = z.object({
+  state: z.enum(RUNNER_JOB_STATE_VALUES),
+  reason: z.string().nullable(),
+  at: z.iso.datetime(),
 });
 
 export const StartCrossCheckBodySchema = z.object({
@@ -97,7 +117,7 @@ export const CrossCheckJobSchema = z.object({
   jobId: z.string(),
   projectId: z.uuid(),
   projectName: z.string(),
-  repos: z.array(CrossCheckJobRepoSchema).min(2).max(CROSS_CHECK_REPOS_MAX),
+  repos: z.array(CrossCheckJobRepoSchema).min(CROSS_CHECK_MIN_REPOS).max(CROSS_CHECK_REPOS_MAX),
   model: z.string(),
   effort: z.string(),
   maxBudgetUsd: z.number().positive(),
@@ -113,6 +133,7 @@ export type CrossCheckCommit = z.infer<typeof CrossCheckCommitSchema>;
 export type CrossCheckRepoName = z.infer<typeof CrossCheckRepoNameSchema>;
 export type CrossCheckResultVerdict = z.infer<typeof CrossCheckResultVerdictSchema>;
 export type SaveCrossCheckResultBody = z.input<typeof SaveCrossCheckResultBodySchema>;
-export type CrossCheckResult = z.infer<typeof SaveCrossCheckResultBodySchema>;
+export type CrossCheckResult = z.infer<typeof CrossCheckResultSchema>;
+export type CrossCheckRun = z.infer<typeof CrossCheckRunSchema>;
 export type CrossCheckResultSaved = z.infer<typeof CrossCheckResultSavedSchema>;
 export type CrossCheckVerdict = z.infer<typeof CrossCheckVerdictSchema>;

@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
+import { runnerOf } from "#/lib/runner-of";
 import { claimCrossCheckSvc } from "#/modules/cross-check/handlers";
 import { claimCrossCheckDoc } from "#/modules/cross-check/openapi";
-import { runnerOf } from "#/modules/runners/lib";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

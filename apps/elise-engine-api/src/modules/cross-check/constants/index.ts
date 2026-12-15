@@ -10,11 +10,22 @@ export const CROSS_CHECK_FINDING_NOT_FOUND = "A Finding the result judges is not
 export const CROSS_CHECK_NO_CLAIMED_JOB = "No Cross-check is running for this Project on this Runner";
 export const CROSS_CHECK_FORBIDDEN = "Forbidden";
 
-export const CROSS_CHECK_MIN_REPOS = 2;
+export const CROSS_CHECK_ALREADY_RUNNING = "A Cross-check of this Project is already waiting or running";
+export const CROSS_CHECK_JOB_EXPIRED = "The Cross-check did not finish in time and was closed";
+export const CROSS_CHECK_JOB_UNREADABLE = "The Cross-check job could not be read";
+export const CROSS_CHECK_ONE_ACTIVE_INDEX = "uq_scan_cross_check_jobs_active_project";
 
-export const CROSS_CHECK_NOTHING_RECORDED: CrossCheckResultSaved = { recorded: false, stored: 0, downgraded: 0 };
+export const CROSS_CHECK_JOB_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+export const CROSS_CHECK_NOTHING_RECORDED: CrossCheckResultSaved = {
+  recorded: false,
+  stored: 0,
+  downgraded: 0,
+  dropped: 0,
+};
 
 export const CROSS_CHECK_NEEDS_TWO_REPOS_CODE = "cross_check_needs_two_repos" satisfies CrossCheckRefusalCodeValue;
 export const CROSS_CHECK_RUNNER_NOT_CONNECTED_CODE =
   "cross_check_runner_not_connected" satisfies CrossCheckRefusalCodeValue;
 export const CROSS_CHECK_RUNNER_TOO_OLD_CODE = "cross_check_runner_too_old" satisfies CrossCheckRefusalCodeValue;
+export const CROSS_CHECK_ALREADY_RUNNING_CODE = "cross_check_already_running" satisfies CrossCheckRefusalCodeValue;

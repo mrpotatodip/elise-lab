@@ -1,2 +1,2 @@
 export { claimCrossCheckAPI, saveCrossCheckResultAPI, startCrossCheckAPI } from "./api";
-export { attachCrossChecksEffect } from "./queries";
+export { attachCrossChecksSvc, attachCrossCheckRunsSvc } from "./handlers";

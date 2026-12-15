@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { ProjectParamSchema, SaveCrossCheckResultBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { runnerOf } from "#/lib/runner-of";
 import { zValidator } from "#/lib/zod-validator";
 import { saveCrossCheckResultSvc } from "#/modules/cross-check/handlers";
 import { saveCrossCheckResultDoc } from "#/modules/cross-check/openapi";
-import { runnerOf } from "#/modules/runners/lib";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();

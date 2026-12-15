@@ -16,6 +16,10 @@ describe("crossCheckRefusal", () => {
       refused("any words", 400, "cross_check_runner_too_old"),
       "Elise on that computer is too old for a cross-check. Update it and try again.",
     ],
+    [
+      refused("any words", 409, "cross_check_already_running"),
+      "A cross-check of this project is already waiting or running.",
+    ],
     [refused("Project not found", 404, "NOT_FOUND"), "This project no longer exists. Reload the page."],
     [refused("Forbidden", 403, "FORBIDDEN"), "Your role can't start scans, so it can't start a cross-check."],
     [

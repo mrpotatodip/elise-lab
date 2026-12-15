@@ -1,6 +1,10 @@
 import type { CrossCheckVerdict } from "@repo/contracts/elise";
 import { Badge } from "#/components/ui/badge";
-import { SCAN_CROSS_CHECK_COPY, SCAN_CROSS_CHECK_LABELS } from "../constants/scan-cross-check-copy";
+import {
+  SCAN_CROSS_CHECK_COPY,
+  SCAN_CROSS_CHECK_LABELS,
+  SCAN_CROSS_CHECK_OUT_OF_DATE,
+} from "../constants/scan-cross-check-copy";
 import { crossCheckRepoLabel } from "../utils/scan-cross-check-repo";
 
 type ScanCrossCheckProps = { crossCheck: CrossCheckVerdict | null | undefined };
@@ -22,7 +26,9 @@ export function ScanCrossCheck({ crossCheck }: ScanCrossCheckProps) {
           {SCAN_CROSS_CHECK_LABELS.heading}
         </h3>
         <Badge variant={copy.tone}>{copy.label}</Badge>
-        {crossCheck.outOfDate && <Badge variant="warning">{SCAN_CROSS_CHECK_LABELS.outOfDate}</Badge>}
+        {crossCheck.outOfDate && (
+          <Badge variant="warning">{SCAN_CROSS_CHECK_OUT_OF_DATE[crossCheck.outOfDateReason ?? "unknown"]}</Badge>
+        )}
       </div>
       <p className="text-sm leading-relaxed">{copy.explain}</p>
       {crossCheck.note && <p className="whitespace-pre-wrap text-sm leading-relaxed">{crossCheck.note}</p>}

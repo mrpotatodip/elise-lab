@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { RUNNER_JOB_STATE_VALUES, type RunnerJobStateValue } from "@repo/contracts/elise";
 import { tenantProjects } from "./tenant-projects";
 import { tenantRunners } from "./tenant-runners";
@@ -22,6 +22,7 @@ export const crossCheckRunnerJobs = pgTable(
       .references(() => tenantRunners.id, { onDelete: "cascade" }),
     state: text("state").$type<RunnerJobStateValue>().notNull().default("queued"),
     payloadJson: text("payload_json").notNull(),
+    reason: text("reason"),
     claimedAt: timestamp("claimed_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -33,6 +34,9 @@ export const crossCheckRunnerJobs = pgTable(
   (t) => ({
     chkState: check("scan_cross_check_jobs_state", sql`${t.state} in (${inList(RUNNER_JOB_STATE_VALUES)})`),
     idxRunnerState: index("idx_scan_cross_check_jobs_runner_state").on(t.runnerId, t.state),
+    uqActivePerProject: uniqueIndex("uq_scan_cross_check_jobs_active_project")
+      .on(t.projectId)
+      .where(sql`${t.state} in ('queued', 'claimed')`),
   }),
 );
 

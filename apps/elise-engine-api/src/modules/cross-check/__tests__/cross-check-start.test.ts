@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { z } from "zod";
 import {
   accessAuditLog,
   authUser,
@@ -26,21 +25,17 @@ import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb }
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import type { PlanState } from "#/modules/billing";
 import { claimPairingEffect, createRunnerEffect } from "#/modules/runners/queries";
+import { API_URL, DASHBOARD, Envelope, fp, LONE_URL, WATCHER, WEB_URL } from "./cross-check-fixtures";
 
 const USER = "cross-check-start-user";
-const WEB_URL = "https://github.com/acme/web";
-const API_URL = "https://github.com/acme/api";
-const LONE_URL = "https://github.com/acme/lone";
 const RUNNER_TOKEN = "cross-check-start-runner-token";
 const NOW = new Date("2026-12-16T09:00:00Z");
 
-const fp = (letter: string) => letter.repeat(64);
 const FP_OPEN = fp("a");
 const FP_DECIDED = fp("b");
 const FP_API = fp("c");
 
-const MEMBER: ReadonlySet<AccessPower> = new Set<AccessPower>(["company:dashboard:read", "company:summary:read"]);
-const WATCHER: ReadonlySet<AccessPower> = new Set<AccessPower>(["company:summary:read"]);
+const MEMBER = DASHBOARD;
 
 const ACTIVE_PLAN: PlanState = {
   planKey: "runner",
@@ -98,8 +93,6 @@ const app = tenantRouteApp(() => test, {
     }),
   runnerIdentity: async (_c, token) => identities.get(token)?.() ?? null,
 });
-
-const Envelope = z.object({ data: z.unknown(), error: z.unknown() });
 
 const pair = async (account: string, label: string, sources: string[]) => {
   counter += 1;
@@ -249,6 +242,43 @@ describe("POST /projects/:projectId/cross-check", () => {
     expect(frontend?.findings[0]).toMatchObject({ title: "Client trusts the user id", file: "src/client.ts" });
     expect(backend?.findings.map((finding) => finding.fingerprint)).toEqual([FP_API]);
     expect((await jobRows())[0]?.state).toBe("claimed");
+  });
+
+  it.each([
+    ["waits", false],
+    ["runs", true],
+  ] as const)("refuses a second Cross-check of a Project whose first one %s", async (_label, claimFirst) => {
+    await start(projectId, { runner_id: runnerId });
+    if (claimFirst) await claim();
+
+    const again = await start(projectId, { runner_id: runnerId });
+
+    expect(again.status).toBe(409);
+    expect(again.body).toMatchObject({ error: { code: "cross_check_already_running" } });
+    expect(await jobRows()).toHaveLength(1);
+  });
+
+  it("starts another once the first one has ended", async () => {
+    await start(projectId, { runner_id: runnerId });
+    await test.raw.update(crossCheckRunnerJobs).set({ state: "succeeded" });
+
+    const again = await start(projectId, { runner_id: runnerId });
+
+    expect(again.status).toBe(201);
+    expect(await jobRows()).toHaveLength(2);
+  });
+
+  it("closes a Cross-check that was claimed and never ended, and starts a new one", async () => {
+    await start(projectId, { runner_id: runnerId });
+    await claim();
+    await test.raw.update(crossCheckRunnerJobs).set({ claimedAt: new Date(Date.now() - 3 * 60 * 60 * 1000) });
+
+    const again = await start(projectId, { runner_id: runnerId });
+
+    expect(again.status).toBe(201);
+    const rows = await jobRows();
+    expect(rows.map((row) => row.state).toSorted()).toEqual(["failed", "queued"]);
+    expect(rows.find((row) => row.state === "failed")?.reason).toContain("did not finish");
   });
 
   it("gives a claim nothing when no job waits", async () => {

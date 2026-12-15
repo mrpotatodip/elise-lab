@@ -40,6 +40,14 @@ describe("the Cross-check verdict in the Finding sheet", () => {
     expect(html).toContain("src/auth/guard.ts:42");
   });
 
+  it.each([
+    ["newer_scan", "a newer scan exists"],
+    ["not_judged_again", "a later cross-check did not judge this finding again"],
+  ] as const)("says why a verdict is out of date: %s", (outOfDateReason, words) => {
+    const html = renderToStaticMarkup(<ScanCrossCheck crossCheck={verdict({ outOfDate: true, outOfDateReason })} />);
+    expect(html).toContain(words);
+  });
+
   it.each([null, undefined])("shows nothing for a Finding with no verdict (%s)", (none) => {
     expect(renderToStaticMarkup(<ScanCrossCheck crossCheck={none} />)).toBe("");
   });

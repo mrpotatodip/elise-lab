@@ -17,6 +17,7 @@ import {
   CROSS_CHECK_VERDICT_VALUES,
   CrossCheckResultSavedSchema,
   CrossCheckVerdictSchema,
+  ProjectSchema,
   type AccessPower,
   type CrossCheckCitation,
   type RunnerIdentity,
@@ -25,22 +26,16 @@ import {
 import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
 import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
+import { API_URL, DASHBOARD, Envelope, fp, LONE_URL, WATCHER, WEB_URL } from "./cross-check-fixtures";
 
 const RUNNER_TOKEN = "cross-check-runner-token";
 const OTHER_RUNNER_TOKEN = "cross-check-other-runner-token";
-const WEB_URL = "https://github.com/acme/web";
-const API_URL = "https://github.com/acme/api";
-const LONE_URL = "https://github.com/acme/lone";
 const WEB_COMMIT = "web-commit-1";
 const API_COMMIT = "api-commit-1";
 const NOTE = "the API checks the user id in src/auth.ts";
 
-const fp = (letter: string) => letter.repeat(64);
 const FP_A = fp("a");
 const FP_B = fp("b");
-
-const DASHBOARD: ReadonlySet<AccessPower> = new Set<AccessPower>(["company:dashboard:read", "company:summary:read"]);
-const WATCHER: ReadonlySet<AccessPower> = new Set<AccessPower>(["company:summary:read"]);
 
 let test: TestDb;
 let tenantId: string;
@@ -85,7 +80,7 @@ const CITATION_CASES = CitationCasesSchema.parse(
   ),
 ).cases;
 
-const Envelope = z.object({ data: z.unknown(), error: z.unknown() });
+const ProjectsOut = z.array(ProjectSchema);
 const FindingsOut = z.object({
   findings: z.array(z.object({ fingerprint: z.string(), crossCheck: CrossCheckVerdictSchema.nullish() })),
 });
@@ -108,6 +103,7 @@ const judged = (
 });
 
 const resultOf = (over: Partial<SaveCrossCheckResultBody> = {}): SaveCrossCheckResultBody => ({
+  jobId: `cc_test_${counter}`,
   outcome: "succeeded",
   repos: commits(),
   verdicts: [judged("mitigated")],
@@ -136,7 +132,7 @@ const claimJob = async (state: "claimed" | "queued" = "claimed") => {
     projectId,
     runnerId: runner.runnerId,
     state,
-    payloadJson: "{}",
+    payloadJson: JSON.stringify({ repos: [{ repoId: web }, { repoId: api }] }),
   });
 };
 
@@ -214,6 +210,8 @@ beforeEach(async () => {
   held = DASHBOARD;
   await test.raw.delete(scanCrossCheckVerdicts);
   await test.raw.delete(crossCheckRunnerJobs);
+  await test.raw.delete(scanFindingTriage);
+  await test.raw.update(scanRepos).set({ projectId, projectRole: "api" }).where(eq(scanRepos.id, api));
   await claimJob();
   await test.raw
     .delete(scans)
@@ -225,7 +223,12 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
     const saved = await post(resultOf());
 
     expect(saved.status).toBe(200);
-    expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toEqual({ recorded: true, stored: 1, downgraded: 0 });
+    expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toEqual({
+      recorded: true,
+      stored: 1,
+      downgraded: 0,
+      dropped: 0,
+    });
     expect(await verdictOf(webScan, FP_A)).toMatchObject({
       verdict: "mitigated",
       citations: [{ repoId: api, file: "src/auth.ts", line: 12 }],
@@ -299,6 +302,13 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
     expect(await rows()).toHaveLength(0);
   });
 
+  it("refuses a result that names another job and writes nothing", async () => {
+    const refused = await post(resultOf({ jobId: "cc_other_job" }));
+
+    expect(refused.status).toBe(409);
+    expect(await rows()).toHaveLength(0);
+  });
+
   it("refuses a second result for a job that already ended", async () => {
     await post(resultOf());
 
@@ -308,6 +318,82 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
     expect((await rows())[0]?.verdict).toBe("mitigated");
   });
 
+  it("lets only one of two results for one claim write", async () => {
+    const [first, second] = await Promise.all([
+      post(resultOf({ verdicts: [judged("mitigated")] })),
+      post(resultOf({ verdicts: [judged("confirmed")] })),
+    ]);
+
+    expect([first.status, second.status].toSorted()).toEqual([200, 409]);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("ignores a Repo that left the Project since the run started, and keeps the rest", async () => {
+    await test.raw.update(scanRepos).set({ projectId: null, projectRole: null }).where(eq(scanRepos.id, api));
+
+    const saved = await post(
+      resultOf({
+        verdicts: [judged("unverified", { citations: [] }), judged("confirmed", { repoId: api, fingerprint: FP_B })],
+      }),
+    );
+
+    expect(saved.status).toBe(200);
+    expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toMatchObject({ stored: 1, dropped: 1 });
+    expect((await rows()).map((row) => [row.repoId, row.fingerprint, row.commitsJson.map((c) => c.repoId)])).toEqual([
+      [web, FP_A, [web]],
+    ]);
+  });
+
+  it("drops a verdict that cites a Repo that left the Project", async () => {
+    await test.raw.update(scanRepos).set({ projectId: null, projectRole: null }).where(eq(scanRepos.id, api));
+
+    const saved = await post(resultOf());
+
+    expect(saved.status).toBe(200);
+    expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toMatchObject({ stored: 0, dropped: 1 });
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("gives no verdict to a Finding that is no longer open, and says it dropped it", async () => {
+    await test.raw.insert(scanFindingTriage).values({
+      tenantId,
+      repoId: web,
+      fingerprint: FP_B,
+      status: "false_positive",
+    });
+
+    const saved = await post(resultOf({ verdicts: [judged("mitigated"), judged("confirmed", { fingerprint: FP_B })] }));
+
+    expect(saved.status).toBe(200);
+    expect(CrossCheckResultSavedSchema.parse(saved.body.data)).toMatchObject({ stored: 1, dropped: 1 });
+    expect((await rows()).map((row) => row.fingerprint)).toEqual([FP_A]);
+  });
+
+  it.each([
+    ["failed", "failed"],
+    ["stopped", "cancelled"],
+  ] as const)("keeps why a %s run ended, sealed, and shows it on the Project", async (outcome, state) => {
+    await post(resultOf({ outcome, reason: "https://github.com/acme/api is not checked out", verdicts: [] }));
+
+    const [job] = await test.raw.select().from(crossCheckRunnerJobs);
+    const listed = ProjectsOut.parse(Envelope.parse(await (await callAs(app, tenantId, "/projects")).json()).data);
+    expect(job?.state).toBe(state);
+    expect(job?.reason?.startsWith("sealed:v1:")).toBe(true);
+    expect(listed.find((project) => project.id === projectId)?.crossCheck).toMatchObject({
+      state,
+      reason: "https://github.com/acme/api is not checked out",
+    });
+  });
+
+  it("hides the last run from a login without the Dashboard Power", async () => {
+    await post(resultOf({ outcome: "failed", reason: "boom", verdicts: [] }));
+    held = WATCHER;
+
+    const listed = ProjectsOut.parse(Envelope.parse(await (await callAs(app, tenantId, "/projects")).json()).data);
+
+    expect(listed.every((project) => project.crossCheck === undefined)).toBe(true);
+  });
+
   it("marks the verdict of a Finding a later successful run did not judge as out of date", async () => {
     await post(resultOf({ verdicts: [judged("mitigated"), judged("confirmed", { fingerprint: FP_B })] }));
     await claimJob();
@@ -315,7 +401,11 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
     await post(resultOf({ verdicts: [judged("confirmed", { note: "again" })] }));
 
     expect(await verdictOf(webScan, FP_A)).toMatchObject({ verdict: "confirmed", outOfDate: false });
-    expect(await verdictOf(webScan, FP_B)).toMatchObject({ verdict: "confirmed", outOfDate: true });
+    expect(await verdictOf(webScan, FP_B)).toMatchObject({
+      verdict: "confirmed",
+      outOfDate: true,
+      outOfDateReason: "not_judged_again",
+    });
   });
 
   it("gives a Finding the result does not mention no verdict row", async () => {
@@ -360,7 +450,12 @@ describe("POST /runners/cross-checks/:projectId/result", () => {
       }),
     );
 
-    expect(CrossCheckResultSavedSchema.parse(ended.body.data)).toEqual({ recorded: false, stored: 0, downgraded: 0 });
+    expect(CrossCheckResultSavedSchema.parse(ended.body.data)).toEqual({
+      recorded: false,
+      stored: 0,
+      downgraded: 0,
+      dropped: 0,
+    });
     expect(await rows()).toEqual(before);
   });
 
@@ -397,7 +492,7 @@ describe("a verdict beside a Finding", () => {
 
     const stale = await verdictOf(webScan, FP_A);
 
-    expect(stale).toMatchObject({ verdict: "mitigated", outOfDate: true });
+    expect(stale).toMatchObject({ verdict: "mitigated", outOfDate: true, outOfDateReason: "newer_scan" });
     expect(await rows()).toHaveLength(1);
   });
 

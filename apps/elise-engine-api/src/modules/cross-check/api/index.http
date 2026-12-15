@@ -23,6 +23,7 @@ Authorization: Bearer <runner-token>
 Content-Type: application/json
 
 {
+  "jobId": "<job id>",
   "outcome": "succeeded",
   "repos": [
     { "repoId": "<web repo id>", "branch": "main", "commit": "abc123" },

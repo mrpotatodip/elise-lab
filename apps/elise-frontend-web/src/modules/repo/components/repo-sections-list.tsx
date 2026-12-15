@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTable } from "@tanstack/react-table";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { CROSS_CHECK_MIN_REPOS } from "@repo/contracts/elise";
 import { DataTable } from "#/components/ui/data-table";
 import { dataTableFeatures } from "#/lib/data-table";
 import type { Project } from "#/modules/project";
@@ -59,7 +60,7 @@ export function RepoSectionsList({ sections, projects, canWrite }: RepoSectionsL
                     Latest scan <ScanTime value={section.lastScanAt} />
                   </span>
                 )}
-                {section.project && section.repos.length >= 2 && (
+                {section.project && section.repos.length >= CROSS_CHECK_MIN_REPOS && (
                   <CrossCheckDialog project={section.project} repoCount={section.repos.length} />
                 )}
                 {canWrite && section.project && (

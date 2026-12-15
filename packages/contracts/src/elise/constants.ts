@@ -116,17 +116,18 @@ export const TEAM_INVITE_GROUP_LIMIT = 20;
 // -----
 export const PROJECT_NAME_MAX = 60;
 export const PROJECT_LIMIT_PER_TENANT = 50;
-// A role is a short free label of a Repo in a Project, as long as a Project name at most.
 export const REPO_ROLE_MAX = PROJECT_NAME_MAX;
 
 // -----
 // Cross-check: what one result may carry (ADR 0038)
 // -----
+export const CROSS_CHECK_MIN_REPOS = 2;
 export const CROSS_CHECK_VERDICTS_MAX = 500;
 export const CROSS_CHECK_CITATIONS_MAX = 10;
 export const CROSS_CHECK_REPOS_MAX = 20;
 export const CROSS_CHECK_NOTE_MAX = 2000;
 export const CROSS_CHECK_FILE_MAX = 1000;
+export const CROSS_CHECK_REASON_MAX = 500;
 
 // -----
 // Cross-check job: the open Findings one Repo hands to the Runner,
@@ -136,10 +137,11 @@ export const CROSS_CHECK_JOB_FINDINGS_PER_REPO = 100;
 export const CROSS_CHECK_DEFAULT_BUDGET_USD = 5;
 
 // -----
-// The same ceiling as a Runner Scan (RUNNER_SPEND_LIMIT_MAX_USD in
-// scan/dto, which cross-check/dto cannot import: scan/dto imports it).
+// The most a Runner run may spend: a Runner Scan's spend limit and
+// a Cross-check's share it.
 // -----
-export const CROSS_CHECK_MAX_BUDGET_USD = 50;
+export const RUNNER_SPEND_LIMIT_MAX_USD = 50;
+export const CROSS_CHECK_MAX_BUDGET_USD = RUNNER_SPEND_LIMIT_MAX_USD;
 
 // -----
 // Verdict: an accepted risk lasts at most this many days;

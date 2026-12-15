@@ -37,6 +37,7 @@ import {
 } from "#/modules/project";
 import { runnersQuery } from "#/modules/runner";
 import { REPO_CROSS_CHECK_COPY, REPO_ROLE_COPY } from "../constants";
+import { crossCheckLastRunNote } from "../utils/repo-cross-check-last-run";
 import { crossCheckRefusal } from "../utils/repo-cross-check-refusal";
 
 const failure = (what: string) => (error: Error) => toast.error(writeProblem(`We couldn't ${what}.`, error));
@@ -404,6 +405,8 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const refresh = useProjectRefresh();
+  const lastRun = crossCheckLastRunNote(project.crossCheck);
   const { data: runners } = useQuery({ ...runnersQuery(), retry: retryRead, enabled: open });
   const connected = (runners ?? []).filter((runner) => runner.state === "connected");
   const runner = connected.find((item) => item.id === picked) ?? connected[0];
@@ -412,6 +415,7 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
     onSuccess: () => {
       setOpen(false);
       toast.success(REPO_CROSS_CHECK_COPY.queued);
+      refresh();
     },
     onError: (error: Error) => setProblem(crossCheckRefusal(error)),
   });
@@ -433,6 +437,7 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
           <DialogDescription>{REPO_CROSS_CHECK_COPY.description(repoCount)}</DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-2">
+          {lastRun !== null && <p className="text-sm leading-relaxed">{lastRun}</p>}
           {runners !== undefined && runner === undefined ? (
             <p className="text-sm text-muted-foreground">{REPO_CROSS_CHECK_COPY.noComputer}</p>
           ) : (

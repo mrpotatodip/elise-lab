@@ -1,21 +1,19 @@
 import { and, eq, gt, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
 import { Effect } from "effect";
-import { CrossCheckCitationSchema, type CrossCheckRepoName, type CrossCheckVerdict } from "@repo/contracts/elise";
+import type { CrossCheckRepoName } from "@repo/contracts/elise";
 import {
   crossCheckRunnerJobs,
   scanCrossCheckVerdicts,
   scanFindings,
+  scanFindingTriage,
   scanRepos,
   scans,
   tenantProjects,
 } from "@repo/db-elise/schema";
-import { z } from "zod";
 import type { AppDbType } from "#/lib/db-connection";
-import { toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
-import type { SealedVerdictRow } from "#/modules/cross-check/types";
-import type { Unsealer } from "#/modules/sealed-data";
-
-export const findingKey = (repoId: string, fingerprint: string) => `${repoId}:${fingerprint}`;
+import { toDbError, type DbError } from "#/lib/effect-query";
+import type { FindingOwner, NewerScan, SealedVerdictRow, StoredVerdict } from "#/modules/cross-check/types";
+import { findingKey } from "#/modules/cross-check/utils";
 
 export const projectRepoIdsEffect = (
   db: AppDbType,
@@ -38,19 +36,31 @@ export const projectRepoIdsEffect = (
     catch: toDbError,
   });
 
-export const heldFindingKeysEffect = (
+export const heldFindingStatesEffect = (
   db: AppDbType,
   tenantId: string,
   pairs: readonly { repoId: string; fingerprint: string }[],
-): Effect.Effect<Set<string>, DbError> =>
+): Effect.Effect<Map<string, boolean>, DbError> =>
   pairs.length === 0
-    ? Effect.succeed(new Set())
+    ? Effect.succeed(new Map())
     : Effect.tryPromise({
         try: () =>
           db
-            .selectDistinct({ repoId: scans.repoId, fingerprint: scanFindings.fingerprint })
+            .selectDistinct({
+              repoId: scans.repoId,
+              fingerprint: scanFindings.fingerprint,
+              decision: scanFindingTriage.status,
+            })
             .from(scanFindings)
             .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+            .leftJoin(
+              scanFindingTriage,
+              and(
+                eq(scanFindingTriage.tenantId, scanFindings.tenantId),
+                eq(scanFindingTriage.repoId, scans.repoId),
+                eq(scanFindingTriage.fingerprint, scanFindings.fingerprint),
+              ),
+            )
             .where(
               and(
                 eq(scanFindings.tenantId, tenantId),
@@ -59,7 +69,17 @@ export const heldFindingKeysEffect = (
               ),
             ),
         catch: toDbError,
-      }).pipe(Effect.map((rows) => new Set(rows.map((row) => findingKey(row.repoId, row.fingerprint)))));
+      }).pipe(
+        Effect.map(
+          (rows) =>
+            new Map(
+              rows.map((row) => [
+                findingKey(row.repoId, row.fingerprint),
+                row.decision === null || row.decision === "open",
+              ]),
+            ),
+        ),
+      );
 
 export const upsertVerdictsEffect = (
   db: AppDbType,
@@ -103,14 +123,12 @@ export const upsertVerdictsEffect = (
         catch: toDbError,
       });
 
-const CitationsSchema = z.array(CrossCheckCitationSchema);
-
-const newerScansEffect = (
+export const newerScansEffect = (
   db: AppDbType,
   tenantId: string,
   repoIds: readonly string[],
   since: Date,
-): Effect.Effect<{ repoId: string; branch: string | null; commitSha: string | null; createdAt: Date }[], DbError> =>
+): Effect.Effect<NewerScan[], DbError> =>
   Effect.tryPromise({
     try: () =>
       db
@@ -128,7 +146,7 @@ const newerScansEffect = (
     catch: toDbError,
   });
 
-const lastRunFinishedEffect = (
+export const lastRunFinishedEffect = (
   db: AppDbType,
   tenantId: string,
   repoIds: readonly string[],
@@ -155,7 +173,7 @@ const lastRunFinishedEffect = (
     ),
   );
 
-const repoNamesEffect = (
+export const repoNamesEffect = (
   db: AppDbType,
   tenantId: string,
   repoIds: readonly string[],
@@ -171,104 +189,38 @@ const repoNamesEffect = (
         catch: toDbError,
       });
 
-export const attachCrossChecksEffect = <Finding extends { id: string; fingerprint: string }>(
+export const findingOwnersEffect = (
   db: AppDbType,
   tenantId: string,
-  findings: readonly Finding[],
-  unsealer: Unsealer,
-): Effect.Effect<(Finding & { crossCheck: CrossCheckVerdict | null })[], DbError | ExternalError> =>
-  Effect.gen(function* () {
-    if (findings.length === 0) return [];
-    const owners = yield* Effect.tryPromise({
-      try: () =>
-        db
-          .select({ id: scanFindings.id, repoId: scans.repoId })
-          .from(scanFindings)
-          .innerJoin(scans, eq(scans.id, scanFindings.scanId))
-          .where(
-            and(
-              eq(scanFindings.tenantId, tenantId),
-              inArray(
-                scanFindings.id,
-                findings.map((finding) => finding.id),
-              ),
-            ),
+  findingIds: readonly string[],
+): Effect.Effect<FindingOwner[], DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ id: scanFindings.id, repoId: scans.repoId })
+        .from(scanFindings)
+        .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+        .where(and(eq(scanFindings.tenantId, tenantId), inArray(scanFindings.id, [...findingIds]))),
+    catch: toDbError,
+  });
+
+export const storedVerdictsEffect = (
+  db: AppDbType,
+  tenantId: string,
+  repoIds: readonly string[],
+  fingerprints: readonly string[],
+): Effect.Effect<StoredVerdict[], DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select()
+        .from(scanCrossCheckVerdicts)
+        .where(
+          and(
+            eq(scanCrossCheckVerdicts.tenantId, tenantId),
+            inArray(scanCrossCheckVerdicts.repoId, [...repoIds]),
+            inArray(scanCrossCheckVerdicts.fingerprint, [...fingerprints]),
           ),
-      catch: toDbError,
-    });
-    const repoOf = new Map(owners.map((owner) => [owner.id, owner.repoId]));
-    const stored = yield* Effect.tryPromise({
-      try: () =>
-        db
-          .select()
-          .from(scanCrossCheckVerdicts)
-          .where(
-            and(
-              eq(scanCrossCheckVerdicts.tenantId, tenantId),
-              inArray(scanCrossCheckVerdicts.repoId, [...new Set(owners.map((owner) => owner.repoId))]),
-              inArray(scanCrossCheckVerdicts.fingerprint, [...new Set(findings.map((finding) => finding.fingerprint))]),
-            ),
-          ),
-      catch: toDbError,
-    });
-    const rowOf = new Map(stored.map((row) => [findingKey(row.repoId, row.fingerprint), row]));
-    const readRepoIds = [...new Set(stored.flatMap((row) => row.commitsJson.map((commit) => commit.repoId)))];
-    const since = stored.reduce<Date | null>(
-      (earliest, row) => (earliest === null || row.judgedAt < earliest ? row.judgedAt : earliest),
-      null,
-    );
-    const newer = since && readRepoIds.length > 0 ? yield* newerScansEffect(db, tenantId, readRepoIds, since) : [];
-    const lastRun =
-      stored.length > 0
-        ? yield* lastRunFinishedEffect(db, tenantId, [...new Set(stored.map((row) => row.repoId))])
-        : new Map<string, Date>();
-    const readable = [];
-    for (const [key, row] of rowOf) {
-      const note = yield* Effect.tryPromise({ try: () => unsealer.textOrNull(row.note), catch: toExternalError });
-      const citationsText = yield* Effect.tryPromise({
-        try: () => unsealer.text(row.citationsJson),
-        catch: toExternalError,
-      });
-      const citations = yield* Effect.try(() => CitationsSchema.parse(JSON.parse(citationsText))).pipe(Effect.orDie);
-      readable.push({ key, row, note, citations });
-    }
-    const named = yield* repoNamesEffect(db, tenantId, [
-      ...new Set(
-        readable.flatMap(({ row, citations }) => [
-          row.repoId,
-          ...row.commitsJson.map((commit) => commit.repoId),
-          ...citations.map((citation) => citation.repoId),
-        ]),
-      ),
-    ]);
-    const opened = new Map<string, CrossCheckVerdict>();
-    for (const { key, row, note, citations } of readable) {
-      const used = new Set([row.repoId, ...row.commitsJson.map((c) => c.repoId), ...citations.map((c) => c.repoId)]);
-      const repos = named.filter((name) => used.has(name.repoId));
-      const lastRunAt = lastRun.get(row.repoId);
-      const outOfDate =
-        (lastRunAt !== undefined && lastRunAt > row.judgedAt) ||
-        row.commitsJson.some((commit) =>
-          newer.some(
-            (scan) =>
-              scan.repoId === commit.repoId &&
-              scan.branch === commit.branch &&
-              scan.commitSha !== commit.commit &&
-              scan.createdAt > row.judgedAt,
-          ),
-        );
-      opened.set(key, {
-        verdict: row.verdict,
-        citations,
-        note,
-        commits: row.commitsJson,
-        repos,
-        outOfDate,
-        judgedAt: row.judgedAt.toISOString(),
-      });
-    }
-    return findings.map((finding) => {
-      const repoId = repoOf.get(finding.id);
-      return { ...finding, crossCheck: (repoId && opened.get(findingKey(repoId, finding.fingerprint))) || null };
-    });
+        ),
+    catch: toDbError,
   });

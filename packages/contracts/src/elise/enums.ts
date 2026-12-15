@@ -247,6 +247,15 @@ export const CROSS_CHECK_REFUSAL_CODE_VALUES = [
   "cross_check_needs_two_repos",
   "cross_check_runner_not_connected",
   "cross_check_runner_too_old",
+  "cross_check_already_running",
 ] as const;
 
 export type CrossCheckRefusalCodeValue = (typeof CROSS_CHECK_REFUSAL_CODE_VALUES)[number];
+
+// -----
+// Why a verdict reads as out of date: a newer Scan of a branch the
+// run read, or a later run that did not judge the Finding again.
+// -----
+export const CROSS_CHECK_OUT_OF_DATE_REASON_VALUES = ["newer_scan", "not_judged_again"] as const;
+
+export type CrossCheckOutOfDateReasonValue = (typeof CROSS_CHECK_OUT_OF_DATE_REASON_VALUES)[number];

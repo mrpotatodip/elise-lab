@@ -22,6 +22,7 @@ const VERDICTS_MAX: usize = 500;
 const CITATIONS_MAX: usize = 10;
 const NOTE_MAX: usize = 2000;
 const FILE_MAX: usize = 1000;
+const REASON_MAX: usize = 500;
 const REPOS_FOLDER: &str = "repos";
 
 const ANSWER_SCHEMA: &str = r#"{"type":"object","properties":{"verdicts":{"type":"array","items":{"type":"object","properties":{"repoId":{"type":"string"},"fingerprint":{"type":"string"},"verdict":{"type":"string","enum":["confirmed","mitigated","unverified"]},"citations":{"type":"array","items":{"type":"object","properties":{"repoId":{"type":"string"},"file":{"type":"string"},"line":{"type":"integer"}},"required":["repoId","file","line"]}},"note":{"type":"string"}},"required":["repoId","fingerprint","verdict"]}}},"required":["verdicts"]}"#;
@@ -71,7 +72,10 @@ pub async fn claim_cross_check(token: &str) -> CrossClaimed {
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct CheckResult {
+    job_id: String,
     outcome: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<String>,
     repos: Vec<Commit>,
     verdicts: Vec<Verdict>,
 }
@@ -130,16 +134,43 @@ fn citations_of(raw: &Value) -> (Vec<Citation>, bool) {
 struct Done {
     repos: Vec<Commit>,
     verdicts: Vec<Verdict>,
+    left_out: Vec<&'static str>,
 }
 
-fn result_of(ended: Result<Done, String>, stop: &Stop) -> (CheckResult, Option<String>) {
+fn result_of(job_id: &str, ended: Result<Done, String>, stop: &Stop) -> (CheckResult, Option<String>) {
+    let job_id = job_id.to_string();
     match ended {
-        Ok(done) => (CheckResult { outcome: "succeeded", repos: done.repos, verdicts: done.verdicts }, None),
+        Ok(done) => (CheckResult { job_id, outcome: "succeeded", reason: None, repos: done.repos, verdicts: done.verdicts }, None),
         Err(error) => {
             let stopped = stop.is_stopped() || error == STOPPED;
-            (CheckResult { outcome: if stopped { "stopped" } else { "failed" }, repos: Vec::new(), verdicts: Vec::new() }, Some(error))
+            let reason = Some(error.chars().take(REASON_MAX).collect());
+            (
+                CheckResult {
+                    job_id,
+                    outcome: if stopped { "stopped" } else { "failed" },
+                    reason,
+                    repos: Vec::new(),
+                    verdicts: Vec::new(),
+                },
+                Some(error),
+            )
         }
     }
+}
+
+fn left_out_note(left_out: &[&'static str]) -> String {
+    if left_out.is_empty() {
+        return String::new();
+    }
+    let mut kinds: Vec<(&str, usize)> = Vec::new();
+    for why in left_out {
+        match kinds.iter_mut().find(|(seen, _)| seen == why) {
+            Some((_, count)) => *count += 1,
+            None => kinds.push((why, 1)),
+        }
+    }
+    let parts: Vec<String> = kinds.iter().map(|(why, count)| format!("{count} {why}")).collect();
+    format!(" {} judgments of the agent were left out: {}.", left_out.len(), parts.join(", "))
 }
 
 fn key_of(address: &str) -> Option<(String, String)> {
@@ -256,7 +287,7 @@ fn note_of(note: Option<String>, extra: &str) -> Option<String> {
     Some(joined.chars().take(NOTE_MAX).collect())
 }
 
-fn judged(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>) -> Result<Vec<Verdict>, String> {
+fn judge(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>) -> Result<(Vec<Verdict>, Vec<&'static str>), String> {
     let answered: Answered =
         serde_json::from_value(answer.clone()).map_err(|e| format!("The agent's answer is not a list of verdicts: {e}"))?;
     let known: HashSet<(&str, &str)> = job
@@ -268,11 +299,18 @@ fn judged(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>)
         .collect();
     let mut seen = HashSet::new();
     let mut verdicts = Vec::new();
+    let mut left_out = Vec::new();
     for raw in answered.verdicts {
-        let Ok(item) = serde_json::from_value::<Judged>(raw) else { continue };
-        if !known.contains(&(item.repo_id.as_str(), item.fingerprint.as_str()))
-            || !seen.insert((item.repo_id.clone(), item.fingerprint.clone()))
-        {
+        let Ok(item) = serde_json::from_value::<Judged>(raw) else {
+            left_out.push("could not be read");
+            continue;
+        };
+        if !known.contains(&(item.repo_id.as_str(), item.fingerprint.as_str())) {
+            left_out.push("named a Finding the job did not hold");
+            continue;
+        }
+        if !seen.insert((item.repo_id.clone(), item.fingerprint.clone())) {
+            left_out.push("repeated a Finding");
             continue;
         }
         let claimed = match item.verdict.as_str() {
@@ -300,7 +338,7 @@ fn judged(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>)
             break;
         }
     }
-    Ok(verdicts)
+    Ok((verdicts, left_out))
 }
 
 async fn execute(job: &CrossCheckJob, checkouts: &[Checkout], agent: &dyn Agent, work: &Path, stop: &Stop) -> Result<Done, String> {
@@ -345,8 +383,8 @@ async fn execute(job: &CrossCheckJob, checkouts: &[Checkout], agent: &dyn Agent,
         End::TimedOut { minutes } => return Err(format!("The agent did not finish within {minutes} minutes.")),
         End::Stopped => return Err(STOPPED.to_string()),
     };
-    let verdicts = judged(job, &answer, &roots)?;
-    Ok(Done { repos: commits, verdicts })
+    let (verdicts, left_out) = judge(job, &answer, &roots)?;
+    Ok(Done { repos: commits, verdicts, left_out })
 }
 
 enum Sent {
@@ -385,13 +423,14 @@ pub async fn run_cross_check(token: &str, job: CrossCheckJob, tools: FindTools<'
     let label = format!("Cross-check of {}", job.project_name);
     on_event(&job.job_id, Event::Claimed { scan_id: job.job_id.clone(), repo: label.clone() });
     let ended = ran(&job, tools, stop).await;
-    let (result, error) = result_of(ended, stop);
+    let left_out = ended.as_ref().map(|done| left_out_note(&done.left_out)).unwrap_or_default();
+    let (result, error) = result_of(&job.job_id, ended, stop);
     let sent = send_result(token, &job.project_id, &result).await;
     let ok = error.is_none() && matches!(sent, Sent::Yes);
     let message = match (&error, &sent) {
         (_, Sent::No) => "The result could not be sent to Elise.".to_string(),
         (Some(error), _) => error.clone(),
-        (None, _) => format!("{} verdicts were sent to Elise.{}", result.verdicts.len(), cut_note(&job)),
+        (None, _) => format!("{} verdicts were sent to Elise.{}{left_out}", result.verdicts.len(), cut_note(&job)),
     };
     on_event(&job.job_id, Event::ResultSent { sent: !matches!(sent, Sent::No) });
     on_event(&job.job_id, Event::Ended { ok, repo: label, message, kept: None });
@@ -430,6 +469,10 @@ mod tests {
     use super::super::fake_agent::FakeAgent;
     use super::*;
     use serde_json::json;
+
+    fn judged(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>) -> Result<Vec<Verdict>, String> {
+        judge(job, answer, roots).map(|(verdicts, _)| verdicts)
+    }
 
     const API: &str = "11111111-1111-4111-8111-111111111111";
     const WEB: &str = "22222222-2222-4222-8222-222222222222";
@@ -511,11 +554,12 @@ mod tests {
             let out = plain_git(Path::new(path)).args(["rev-parse", "HEAD"]).output().unwrap();
             String::from_utf8(out.stdout).unwrap().trim().to_string()
         };
-        let (result, error) = result_of(Ok(held), &Stop::never());
+        let (result, error) = result_of("cc_1", Ok(held), &Stop::never());
         assert_eq!(error, None);
         assert_eq!(
             serde_json::to_value(&result).unwrap(),
             json!({
+                "jobId": "cc_1",
                 "outcome": "succeeded",
                 "repos": [
                     { "repoId": WEB, "branch": "main", "commit": head(&format!("{}/web", base.display())) },
@@ -549,12 +593,18 @@ mod tests {
     #[test]
     fn a_failed_or_stopped_run_sends_no_verdicts() {
         let (stopper, stop) = super::super::control::Stopper::new();
-        let (failed, said) = result_of(Err("Claude Code ended with exit status: 1".to_string()), &stop);
+        let (failed, said) = result_of("cc_1", Err("Claude Code ended with exit status: 1".to_string()), &stop);
         stopper.stop();
-        let (stopped, _) = result_of(Err(STOPPED.to_string()), &stop);
+        let (stopped, _) = result_of("cc_1", Err(STOPPED.to_string()), &stop);
 
-        assert_eq!(serde_json::to_value(&failed).unwrap(), json!({ "outcome": "failed", "repos": [], "verdicts": [] }));
-        assert_eq!(serde_json::to_value(&stopped).unwrap(), json!({ "outcome": "stopped", "repos": [], "verdicts": [] }));
+        assert_eq!(
+            serde_json::to_value(&failed).unwrap(),
+            json!({ "jobId": "cc_1", "outcome": "failed", "reason": "Claude Code ended with exit status: 1", "repos": [], "verdicts": [] })
+        );
+        assert_eq!(
+            serde_json::to_value(&stopped).unwrap(),
+            json!({ "jobId": "cc_1", "outcome": "stopped", "reason": STOPPED, "repos": [], "verdicts": [] })
+        );
         assert!(said.is_some());
     }
 
@@ -565,6 +615,19 @@ mod tests {
         assert!(prompt.contains("only for a Finding that depends on a control in another Repo"), "{prompt}");
         assert!(prompt.contains("cite at least one file and line"), "{prompt}");
         assert!(prompt.contains("fp-web") && prompt.contains("role frontend"), "{prompt}");
+    }
+
+    #[test]
+    fn what_the_run_leaves_out_is_counted_and_told() {
+        let answer = json!({ "verdicts": ["not an object", { "repoId": WEB, "fingerprint": "invented", "verdict": "unverified" }] });
+
+        let (verdicts, left_out) = judge(&job(), &answer, &HashMap::new()).unwrap();
+
+        assert!(verdicts.is_empty());
+        assert_eq!(
+            left_out_note(&left_out),
+            " 2 judgments of the agent were left out: 1 could not be read, 1 named a Finding the job did not hold."
+        );
     }
 
     #[test]

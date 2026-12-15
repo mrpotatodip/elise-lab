@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PROJECT_NAME_MAX, REPO_ROLE_MAX } from "../constants";
+import { CrossCheckRunSchema } from "../cross-check";
 
 export const ProjectIdSchema = z.uuid();
 
@@ -23,6 +24,7 @@ export const ProjectSchema = z.object({
   id: ProjectIdSchema,
   name: z.string(),
   createdAt: z.iso.datetime(),
+  crossCheck: CrossCheckRunSchema.nullable().optional(),
 });
 
 export const ProjectListSchema = z.array(ProjectSchema);

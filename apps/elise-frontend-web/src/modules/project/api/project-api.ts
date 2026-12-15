@@ -71,7 +71,7 @@ export const startCrossCheck = createServerFn({ method: "POST" })
     engineJson(
       CrossCheckStartedSchema,
       `/projects/${data.projectId}/cross-check`,
-      jsonPost(JSON.stringify({ runner_id: data.runner_id })),
+      jsonPost(JSON.stringify({ runner_id: data.runner_id, max_budget_usd: data.max_budget_usd })),
       await engineAuth(),
     ),
   );
