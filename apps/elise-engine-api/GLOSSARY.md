@@ -203,8 +203,12 @@ One source of code an Account scans, kept once per Account (`scan_repos`) howeve
 _Avoid_: target
 
 **Project**:
-A named set of Repos in one Account, kept together so they can be reviewed together. A Repo is in at most one Project, or in none. A Project grants nothing and scans nothing: Powers still come from a Role, and a Scan is still started per Repo. It shows the sum of its Repos' open findings, per severity, and the latest Scan. Names are unique per Account, ignoring case. Deleting a Project leaves its Repos ungrouped and deletes none of them. Not a Group, which is a set of people.
-_Avoid_: Group (people only), folder, workspace
+A named set of Repos in one Account, kept together so they can be reviewed together. A Repo is in at most one Project, or in none. A Project grants nothing and scans nothing: Powers still come from a Role, and a Scan is still started per Repo. It shows the sum of its Repos' open findings, per severity, and the latest Scan. Names are unique per Account, ignoring case. Deleting a Project leaves its Repos ungrouped and deletes none of them. Not a Group, which is a set of people. Each Repo in a Project can carry a role such as `frontend` or `api`, which a Cross-check reads.
+_Avoid_: Group (people only), folder, workspace, link
+
+**Cross-check**:
+A step that reads the open Findings of the Repos in one Project against each other, on a Runner with all those Repos checked out on the person's computer. For each Finding that depends on a control in another Repo, it gives a verdict: `confirmed` (the control is missing), `mitigated` (the control exists) or `unverified`. A verdict other than `unverified` cites a file and a line in the other Repo, and one with no citation is stored as `unverified`. It is a hint, like a Signal: it never changes a Finding, a decision, the Verdict or what a Scan reports, and a person records any decision. Limited to Repos of one Account.
+_Avoid_: Link, merge, second Scan
 
 **Removed Repo**:
 A Repo a person took off the list. Its History stays, but it is not in the Repo list, the findings across Repos, the overview's Repo count and findings tiles, the Verdict or the Signals, and it does not take one of the 200 places. Its Scans still show on the Scans page and in the overview's Scan counts. Only an admin removes one, and not while a Scan of it is queued or running. Adding it again, or a Scan of it, brings it back with its History, if the Account has a free place.
