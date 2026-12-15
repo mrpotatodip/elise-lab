@@ -9,7 +9,7 @@ A Runner Scan runs on one person's computer, with that person's files, git login
 **What follows.**
 
 - The Runner list gains `mine: boolean` (additive, `@repo/contracts/elise`). The dashboard's Runner picker lists only the caller's Runners and shows Start Scan only for an owned Connected Runner. Settings still lists every Runner of the Account for admins.
-- Removing a member revokes the Runners they own in the same transaction, with an audit-trail entry. There is no transfer of ownership.
+- There is no transfer of ownership. The engine has no remove-member route yet. When one is built, it must revoke the Runners the member owns in the same transaction, with an audit-trail entry (#963). Until then a left person's Runner can be revoked by an admin in Settings.
 - Deploy order: engine first, then dashboard (`docs/standards/contracts.md` section 5). Until the dashboard deploys, a teammate's Runner in the old picker gets the refusal message.
 
 **Considered options.**
