@@ -52,6 +52,18 @@ function setKey(file, key, value) {
   fs.renameSync(tmp, abs(file));
 }
 
+// `pnpm worktree:env` links a worktree's env files to the main checkout's. Switching through a link would
+// point every other session at the new database, so a link becomes a private copy first.
+function privatize(files) {
+  for (const file of files) {
+    if (!fs.existsSync(abs(file)) || !fs.lstatSync(abs(file)).isSymbolicLink()) continue;
+    const text = fs.readFileSync(abs(file), "utf8");
+    fs.unlinkSync(abs(file));
+    fs.writeFileSync(abs(file), text, { mode: 0o600 });
+    console.log(`${file}: was a link to the main checkout, now a private copy`);
+  }
+}
+
 function neon(args) {
   const run = spawnSync("npx", ["-y", "neonctl", ...args], { cwd: root, encoding: "utf8" });
   if (run.status !== 0) {
@@ -137,6 +149,7 @@ function point(project, target) {
     console.error(`No Neon branch named "${branch}".`);
     process.exit(1);
   }
+  privatize(Object.values(FILES));
   const owner = connection(project, branch, OWNER_ROLE);
   setKey(FILES.engineVars, "DATABASE_URL", owner);
   setKey(FILES.dbEnv, "DATABASE_URL", owner);

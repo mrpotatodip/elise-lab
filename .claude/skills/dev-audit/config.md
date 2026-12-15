@@ -50,7 +50,9 @@ The operator's own login in the `dev` copy: ask which email. When a check needs 
 1. `NEW_PASSWORD=<throwaway> pnpm --filter @repo/db-elise db:set-password --email <email>`
 2. If it has Two-factor and you lack the key, clear it on `dev` with the SQL in `docs/ops.md` ("A sole `tenant_admin` is locked out of Two-factor"). The dashboard then shows setup: read the key from the page and make the TOTP code in node.
 
-The second sign-in step answers 403 unless the engine's `AUTH_TRUSTED_ORIGINS` holds the dashboard origin (`http://localhost:3100`). Sign-up needs the Turnstile test pair from the two `.env.schema` files. If either is missing, ask the user to add it.
+Two-factor is on for every admin Role whatever `tenants.two_factor_required` says (that flag only reaches non-admins), so a throwaway member with an admin Role also needs Two-factor set up in the browser. A second login (a teammate) is made by: invite from the owner's Team page, accept the mail's link in a fresh `browse` tab, set up Two-factor from the page, then sign in over the API with an `Origin: http://localhost:3100` header on both steps.
+
+The second sign-in step answers 403 unless the engine's `AUTH_TRUSTED_ORIGINS` holds the dashboard origin (`http://localhost:3100`). Start the engine with `--var AUTH_TRUSTED_ORIGINS:http://localhost:3100,http://localhost:8787` instead of editing `.dev.vars`. For the shared service token start it with `--var SCAN_API_TOKEN:<the `@example` in `apps/elise-engine-api/.env.schema`>`, so no check ever reads `.dev.vars`. Sign-up needs the Turnstile test pair from the two `.env.schema` files. If either is missing, ask the user to add it.
 
 ## Observe
 
