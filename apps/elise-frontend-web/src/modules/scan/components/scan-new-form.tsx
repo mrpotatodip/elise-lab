@@ -29,7 +29,7 @@ import {
   useIsFreeAdmin,
 } from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
-import { RUNNER_QUEUE_TIMEOUT_MINUTES, RunnerGitLoginHint, runnerShownState, runnersQuery } from "#/modules/runner";
+import { RunnerGitLoginHint, runnerCanStart, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
   SCAN_DEFAULT_BRANCH,
   SCAN_EFFORT_OPTIONS,
@@ -232,7 +232,7 @@ export function ScanNewForm({
   const isFreeAdmin = useIsFreeAdmin();
   const freeStartBlocked = credit?.free !== undefined && planFreeStartView(credit.free, isFreeAdmin)?.blocked === true;
   const connectedRunners = (runners ?? [])
-    .filter((item) => item.state === "connected" && item.id === (keptRunnerId ?? item.id))
+    .filter((item) => item.mine === true && item.state === "connected" && item.id === (keptRunnerId ?? item.id))
     .toSorted((a, b) => (b.lastSeenAt ?? b.pairedAt ?? "").localeCompare(a.lastSeenAt ?? a.pairedAt ?? ""));
   const now = useNow();
   const [heldRunnerId, setHeldRunnerId] = useState<string>();
@@ -241,7 +241,7 @@ export function ScanNewForm({
   );
   const runner = connectedRunners.find((item) => item.id === values.runnerId) ?? heldRunner ?? connectedRunners[0];
   if (runner !== undefined && runner.id !== heldRunnerId) setHeldRunnerId(runner.id);
-  const runnerAway = runner !== undefined && runnerShownState(runner, now) !== "connected";
+  const runnerAway = runner !== undefined && !runnerCanStart(runner, now);
   const showRunner = connectedRunners.length > 1;
   const noRunner = runners !== undefined && runner === undefined;
   const ref = !hasBranches
@@ -414,11 +414,12 @@ export function ScanNewForm({
               {noRunner && (
                 <Alert>
                   <AlertDescription>
-                    An audit runs on one of your Runners, and none is connected. Add one on the{" "}
-                    <Link to="/settings/providers" className="font-medium underline underline-offset-2">
-                      Runners
+                    An audit runs on your own Runner, and you have none connected. Install the Elise CLI from the{" "}
+                    <Link to="/overview" className="font-medium underline underline-offset-2">
+                      Getting started
                     </Link>{" "}
-                    page.
+                    steps, then run <code className="font-mono">elise login</code> and{" "}
+                    <code className="font-mono">elise run</code>.
                   </AlertDescription>
                 </Alert>
               )}
@@ -595,13 +596,13 @@ export function ScanNewForm({
 
       <DialogFooter className="grid justify-stretch gap-3">
         <p className="text-sm leading-relaxed text-muted-foreground" aria-live="polite">
-          {runner === undefined ? "Connect a Runner to start an audit." : (summary ?? "Nothing chosen yet.")}
+          {runner === undefined ? "Connect your own Runner to start an audit." : (summary ?? "Nothing chosen yet.")}
         </p>
         {runner !== undefined &&
           (runnerAway ? (
             <p className="text-sm leading-relaxed text-status-warning">
-              {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. The scan
-              fails if nothing picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes.
+              Start the Runner. {runner.name} is not running. Run <code className="font-mono">elise run</code> on that
+              computer, then start the audit.
             </p>
           ) : (
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -618,6 +619,7 @@ export function ScanNewForm({
               selected === null ||
               selected.running ||
               noRunner ||
+              runnerAway ||
               credit?.free?.scansLeft === 0 ||
               credit?.free?.paused === true ||
               freeStartBlocked ||
