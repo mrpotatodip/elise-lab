@@ -81,7 +81,7 @@ export const startCrossCheckSvc = (
     const block = onFree ? null : scanBlockOf(plan, true, now);
     if (block) return yield* new RateLimited(block);
 
-    const sources = yield* deps.connectedRunnerSources(db, accountId, body.runner_id);
+    const sources = yield* deps.connectedRunnerSources(db, accountId, body.runner_id, userId);
     if (sources === null)
       return yield* new Invalid({
         message: CROSS_CHECK_RUNNER_NOT_CONNECTED,

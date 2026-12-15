@@ -23,11 +23,13 @@ import {
 import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
 import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
+import { realAppDeps } from "#/lib/app-deps";
 import type { PlanState } from "#/modules/billing";
 import { claimPairingEffect, createRunnerEffect } from "#/modules/runners/queries";
 import { API_URL, DASHBOARD, Envelope, fp, LONE_URL, WATCHER, WEB_URL } from "./cross-check-fixtures";
 
 const USER = "cross-check-start-user";
+const BOB = "cross-check-start-bob";
 const RUNNER_TOKEN = "cross-check-start-runner-token";
 const NOW = new Date("2026-12-16T09:00:00Z");
 
@@ -62,6 +64,7 @@ let api: string;
 let runnerId: string;
 let oldRunnerId: string;
 let otherRunnerId: string;
+let bobRunnerId: string;
 let held: ReadonlySet<AccessPower> = MEMBER;
 let plan: PlanState | null = ACTIVE_PLAN;
 let counter = 0;
@@ -83,23 +86,16 @@ const app = tenantRouteApp(() => test, {
       ownKey: true,
       plan,
     }),
-  connectedRunnerSources: (db, accountId, id) =>
-    Effect.promise(async () => {
-      const [row] = await db
-        .select({ jobSources: tenantRunners.jobSources })
-        .from(tenantRunners)
-        .where(eq(tenantRunners.id, id));
-      return row === undefined || accountId !== tenantId ? null : row.jobSources;
-    }),
+  connectedRunnerSources: realAppDeps.connectedRunnerSources,
   runnerIdentity: async (_c, token) => identities.get(token)?.() ?? null,
 });
 
-const pair = async (account: string, label: string, sources: string[]) => {
+const pair = async (account: string, label: string, sources: string[], owner = USER) => {
   counter += 1;
   const created = await Effect.runPromise(
     createRunnerEffect(test.http, {
       tenantId: account,
-      actorUserId: USER,
+      actorUserId: owner,
       name: `${label}-${counter}`,
       codeHash: `cross-start-code-${counter}`,
       expiresAt: new Date("2026-12-16T10:00:00Z"),
@@ -198,6 +194,11 @@ beforeAll(async () => {
     fingerprint: FP_DECIDED,
     status: "false_positive",
   });
+  const bobParty = (await seedTenant(test, "bob")).partyId;
+  await test.raw
+    .insert(authUser)
+    .values({ id: BOB, name: "Bob", email: "cross-start-bob@example.com", emailVerified: true, partyId: bobParty });
+  bobRunnerId = await pair(tenantId, "bobs", ["git", "cross_check"], BOB);
   runnerId = await pair(tenantId, "laptop", ["git", "cross_check"]);
   oldRunnerId = await pair(tenantId, "old", ["git"]);
   otherRunnerId = await pair(otherTenantId, "stranger", ["git", "cross_check"]);
@@ -313,6 +314,15 @@ describe("POST /projects/:projectId/cross-check", () => {
 
     expect(refused.status).toBe(400);
     expect(refused.body).toMatchObject({ error: { code: "cross_check_runner_not_connected" } });
+    expect(await jobRows()).toEqual([]);
+  });
+
+  it("refuses a Runner another member owns, the same as a Runner of another Account", async () => {
+    const refused = await start(projectId, { runner_id: bobRunnerId });
+    const elsewhere = await start(projectId, { runner_id: otherRunnerId });
+
+    expect(refused).toEqual(elsewhere);
+    expect(refused.status).toBe(400);
     expect(await jobRows()).toEqual([]);
   });
 

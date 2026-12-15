@@ -35,7 +35,7 @@ import {
   startCrossCheck,
   type Project,
 } from "#/modules/project";
-import { runnersQuery } from "#/modules/runner";
+import { runnerPickable, runnersQuery } from "#/modules/runner";
 import { REPO_CROSS_CHECK_COPY, REPO_ROLE_COPY } from "../constants";
 import { crossCheckLastRunNote } from "../utils/repo-cross-check-last-run";
 import { crossCheckRefusal } from "../utils/repo-cross-check-refusal";
@@ -408,7 +408,7 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
   const refresh = useProjectRefresh();
   const lastRun = crossCheckLastRunNote(project.crossCheck);
   const { data: runners } = useQuery({ ...runnersQuery(), retry: retryRead, enabled: open });
-  const connected = (runners ?? []).filter((runner) => runner.state === "connected");
+  const connected = (runners ?? []).filter(runnerPickable);
   const runner = connected.find((item) => item.id === picked) ?? connected[0];
   const start = useMutation({
     mutationFn: (runnerId: string) => startCrossCheck({ data: { projectId: project.id, runner_id: runnerId } }),
