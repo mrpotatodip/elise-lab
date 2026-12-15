@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runnerAddedBy, runnerShownState } from "#/modules/runner/utils";
+import { runnerAddedBy, runnerCanStart, runnerPickable, runnerShownState } from "#/modules/runner/utils";
 import type { Runner } from "#/modules/runner/schemas";
 
 const runner = (createdByName?: string | null): Runner => ({
@@ -32,5 +32,32 @@ describe("who added a Runner", () => {
     { name: undefined, expected: null },
   ])("reads $expected for $name", ({ name, expected }) => {
     expect(runnerAddedBy(runner(name))).toBe(expected);
+  });
+});
+
+describe("which Runners a person may pick to start on", () => {
+  it.each([
+    { mine: true, state: "connected" as const, expected: true },
+    { mine: true, state: "expired" as const, expected: false },
+    { mine: true, state: "waiting" as const, expected: false },
+    { mine: false, state: "connected" as const, expected: false },
+    { mine: undefined, state: "connected" as const, expected: false },
+  ])("reads $expected when mine is $mine and the state is $state", ({ mine, state, expected }) => {
+    expect(runnerPickable({ ...runner(), mine, state })).toBe(expected);
+  });
+});
+
+describe("whether a Runner can start a Scan", () => {
+  const now = Date.parse("2026-11-19T12:00:00.000Z");
+  const recent = "2026-11-19T11:58:00.000Z";
+  const stale = "2026-11-19T11:50:00.000Z";
+
+  it.each([
+    { mine: true, seen: recent, expected: true },
+    { mine: true, seen: stale, expected: false },
+    { mine: false, seen: recent, expected: false },
+    { mine: undefined, seen: recent, expected: false },
+  ])("reads $expected when mine is $mine and last seen $seen", ({ mine, seen, expected }) => {
+    expect(runnerCanStart({ ...runner(), mine, lastSeenAt: seen }, now)).toBe(expected);
   });
 });

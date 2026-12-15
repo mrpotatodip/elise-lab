@@ -28,6 +28,11 @@ export const runnerShownState = (runner: Runner, nowMs: number): keyof typeof RU
   return Number.isNaN(seenMs) || nowMs - seenMs > RUNNER_OFFLINE_AFTER_MS ? "offline" : "connected";
 };
 
+export const runnerPickable = (runner: Runner): boolean => runner.mine === true && runner.state === "connected";
+
+export const runnerCanStart = (runner: Runner, nowMs: number): boolean =>
+  runnerPickable(runner) && runnerShownState(runner, nowMs) === "connected";
+
 // -----
 // Who added the Runner. An older engine sends no name, and a
 // person with no name on record gives null: then the line is

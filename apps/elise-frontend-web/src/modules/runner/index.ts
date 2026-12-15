@@ -6,4 +6,4 @@ export {
   RUNNER_SKILL_INSTALL_COMMAND,
 } from "./constants";
 export * from "./hooks";
-export { runnerShownState, runnerWhen } from "./utils";
+export { runnerCanStart, runnerPickable, runnerShownState, runnerWhen } from "./utils";

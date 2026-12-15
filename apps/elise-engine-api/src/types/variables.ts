@@ -101,6 +101,7 @@ export type AppDeps = {
     db: TenantDbType,
     accountId: string,
     runnerId: string,
+    ownerUserId?: string,
   ) => Effect.Effect<string[] | null, DbError>;
   linkArchive: (db: TenantDbType, accountId: string, link: ScanArchiveLink) => Effect.Effect<void, Invalid | DbError>;
   releaseCredit: (db: TenantDbType, accountId: string, scanId: string) => Effect.Effect<SettleResult, DbError>;

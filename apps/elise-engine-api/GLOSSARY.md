@@ -117,6 +117,10 @@ _Avoid_: Worker (that is the Cloudflare Worker), agent (that is the program it s
 **Paired Runner**:
 A Runner that holds a Runner token for an Account. Says nothing about whether the program runs.
 
+**Runner owner**:
+The person who approved a Runner's login or pairing. Only the owner can start a Scan on that Runner, from the dashboard or the Elise CLI, whatever their Role.
+_Avoid_: creator, admin of a Runner
+
 **Connected Runner**:
 A Paired Runner that is running: it has asked Elise for work in the last 5 minutes. Logging in or pairing alone does not make it Connected. In the code and the contract, `connected` (a Runner's state, the connected Runner list) means Paired, not this.
 
