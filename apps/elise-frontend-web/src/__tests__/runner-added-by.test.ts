@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runnerAddedBy, runnerCanStart, runnerShownState } from "#/modules/runner/utils";
+import { runnerAddedBy, runnerCanStart, runnerPickable, runnerShownState } from "#/modules/runner/utils";
 import type { Runner } from "#/modules/runner/schemas";
 
 const runner = (createdByName?: string | null): Runner => ({
@@ -32,6 +32,18 @@ describe("who added a Runner", () => {
     { name: undefined, expected: null },
   ])("reads $expected for $name", ({ name, expected }) => {
     expect(runnerAddedBy(runner(name))).toBe(expected);
+  });
+});
+
+describe("which Runners a person may pick to start on", () => {
+  it.each([
+    { mine: true, state: "connected" as const, expected: true },
+    { mine: true, state: "expired" as const, expected: false },
+    { mine: true, state: "waiting" as const, expected: false },
+    { mine: false, state: "connected" as const, expected: false },
+    { mine: undefined, state: "connected" as const, expected: false },
+  ])("reads $expected when mine is $mine and the state is $state", ({ mine, state, expected }) => {
+    expect(runnerPickable({ ...runner(), mine, state })).toBe(expected);
   });
 });
 

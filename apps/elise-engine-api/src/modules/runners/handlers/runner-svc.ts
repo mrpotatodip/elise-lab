@@ -106,10 +106,10 @@ export const listRunnersSvc = (
   tenant: TenantEffect<AppDbType>,
   mailboxOf: RunnerMailboxOf,
   accountId: string,
-  callerUserId?: string,
+  ownerUserId?: string,
 ): Effect.Effect<Runners, DbError | ExternalError> =>
   Effect.gen(function* () {
-    const listed = yield* tenant((db) => listRunnersEffect(db, accountId, new Date(), callerUserId));
+    const listed = yield* tenant((db) => listRunnersEffect(db, accountId, new Date(), ownerUserId));
     return yield* Effect.forEach(listed, (entry) => withMailboxLastSeen(mailboxOf, entry), {
       concurrency: "unbounded",
     });

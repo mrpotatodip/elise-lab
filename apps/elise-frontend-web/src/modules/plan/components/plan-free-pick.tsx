@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { retryRead } from "#/lib/engine-timeout";
-import { runnersQuery } from "#/modules/runner";
+import { runnerPickable, runnersQuery } from "#/modules/runner";
 import { planPickReposQuery, usePlanActions } from "../hooks";
 import type { FreeKeep } from "../schemas";
 
@@ -68,9 +68,7 @@ export function PlanFreePick({ keep }: { keep: FreeKeep }) {
           id="free-runner"
           label="Runner to keep using"
           placeholder="Pick a Runner"
-          options={(runners ?? [])
-            .filter((runner) => runner.state === "connected")
-            .map((runner) => ({ value: runner.id, label: runner.name }))}
+          options={(runners ?? []).filter(runnerPickable).map((runner) => ({ value: runner.id, label: runner.name }))}
           value={keep.runnerId}
           disabled={keepFree.isPending}
           onPick={(runnerId) => keepFree.mutate({ runnerId })}

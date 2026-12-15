@@ -65,6 +65,10 @@ const startOn = (runnerId: string, as: { userId?: string; bearer?: string }, ext
 
 const messageOf = async (res: Response) => ErrorSchema.parse(await res.json()).error?.message;
 
+const refused = async (res: Response) => ({ status: res.status, message: await messageOf(res) });
+const NOT_CONNECTED = { status: 400, message: RUNNER_JOB_NOT_CONNECTED };
+const RESUME_GONE = { status: 400, message: RESUME_RUNNER_GONE_MESSAGE };
+
 const seedFailedScan = async (runnerId: string) => {
   counter += 1;
   const scanId = `owner-scan-${counter}`;
@@ -136,14 +140,8 @@ describe("starting a Scan on a Runner", () => {
     const teammate = await startOn(adaRunnerId, { userId: bobId });
     const stranger = await startOn(strangerRunnerId, { userId: bobId });
 
-    expect({ status: teammate.status, message: await messageOf(teammate) }).toEqual({
-      status: 400,
-      message: RUNNER_JOB_NOT_CONNECTED,
-    });
-    expect({ status: stranger.status, message: await messageOf(stranger) }).toEqual({
-      status: 400,
-      message: RUNNER_JOB_NOT_CONNECTED,
-    });
+    expect(await refused(teammate)).toEqual(NOT_CONNECTED);
+    expect(await refused(stranger)).toEqual(NOT_CONNECTED);
   });
 
   it("gives an admin no exception, however many Powers the Role holds", async () => {
@@ -157,54 +155,50 @@ describe("starting a Scan on a Runner", () => {
       userId: adaId,
     });
 
-    expect({ status: res.status, message: await messageOf(res) }).toEqual({
-      status: 400,
-      message: RUNNER_JOB_NOT_CONNECTED,
-    });
+    expect(await refused(res)).toEqual(NOT_CONNECTED);
   });
 
   it("refuses a fix-check Scan on a teammate's Runner", async () => {
     const res = await startOn(adaRunnerId, { userId: bobId }, { fix_check_of: "owner-first-scan" });
 
-    expect({ status: res.status, message: await messageOf(res) }).toEqual({
-      status: 400,
-      message: RUNNER_JOB_NOT_CONNECTED,
-    });
+    expect(await refused(res)).toEqual(NOT_CONNECTED);
   });
 
   it("holds for an elc_ token that names a teammate's Runner, and lets the owner's token through", async () => {
-    const refused = await startOn(adaRunnerId, { bearer: "elc_bob" });
+    const teammateToken = await startOn(adaRunnerId, { bearer: "elc_bob" });
     const allowed = await startOn(adaRunnerId, { bearer: "elc_ada" });
 
-    expect({ status: refused.status, message: await messageOf(refused) }).toEqual({
-      status: 400,
-      message: RUNNER_JOB_NOT_CONNECTED,
-    });
+    expect(await refused(teammateToken)).toEqual(NOT_CONNECTED);
     expect(allowed.status).toBe(201);
   });
 
   it("refuses the shared service token, which carries no person", async () => {
     const res = await startOn(adaRunnerId, {});
 
-    expect({ status: res.status, message: await messageOf(res) }).toEqual({
-      status: 400,
-      message: RUNNER_JOB_NOT_CONNECTED,
-    });
+    expect(await refused(res)).toEqual(NOT_CONNECTED);
   });
 });
 
 describe("resuming a Scan on a Runner", () => {
-  it("lets the Runner owner resume and refuses a teammate, a teammate's elc_ token and the shared token", async () => {
+  const resumeOnAdasRunner = async (as: { userId?: string; bearer?: string }) => {
     const old = await seedFailedScan(adaRunnerId);
-    const resume = (as: { userId?: string; bearer?: string }) =>
-      callAs(app, tenantId, `/scans/${old}/resume`, { method: "POST", ...as });
+    return callAs(app, tenantId, `/scans/${old}/resume`, { method: "POST", ...as });
+  };
 
-    const refusals = await Promise.all([resume({ userId: bobId }), resume({ bearer: "elc_bob" }), resume({})]);
-    const allowed = await resume({ userId: adaId });
+  it("lets the Runner owner resume", async () => {
+    const res = await resumeOnAdasRunner({ userId: adaId });
 
-    expect(refusals.map((res) => res.status)).toEqual([400, 400, 400]);
-    expect(await Promise.all(refusals.map(messageOf))).toEqual(Array(3).fill(RESUME_RUNNER_GONE_MESSAGE));
-    expect(allowed.status).toBe(201);
+    expect(res.status).toBe(201);
+  });
+
+  it.each([
+    { who: "a teammate", as: { userId: bobId } },
+    { who: "a teammate's elc_ token", as: { bearer: "elc_bob" } },
+    { who: "the shared token", as: {} },
+  ])("refuses $who", async ({ as }) => {
+    const res = await resumeOnAdasRunner(as);
+
+    expect(await refused(res)).toEqual(RESUME_GONE);
   });
 });
 

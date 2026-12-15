@@ -173,11 +173,11 @@ export const recordRunnerSourcesEffect = (
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-export const findConnectedRunnerEffect = (
+export const findOwnedConnectedRunnerEffect = (
   db: AppDbType,
   tenantId: string,
   runnerId: string,
-  ownerUserId: string | undefined,
+  ownerUserId?: string,
 ): Effect.Effect<string[] | null, DbError> =>
   ownerUserId === undefined
     ? Effect.succeed(null)
