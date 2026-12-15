@@ -29,14 +29,7 @@ import {
   useIsFreeAdmin,
 } from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
-import {
-  RUNNER_QUEUE_TIMEOUT_MINUTES,
-  RunnerGitLoginHint,
-  runnerCanStart,
-  runnerPickable,
-  runnerShownState,
-  runnersQuery,
-} from "#/modules/runner";
+import { RunnerGitLoginHint, runnerCanStart, runnerPickable, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
   SCAN_DEFAULT_BRANCH,
   SCAN_EFFORT_OPTIONS,
@@ -608,9 +601,8 @@ export function ScanNewForm({
         {runner !== undefined &&
           (runnerAway ? (
             <p className="text-sm leading-relaxed text-status-warning">
-              {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. The scan
-              fails if nothing picks it up within {RUNNER_QUEUE_TIMEOUT_MINUTES} minutes. Start audit stays off until it
-              runs.
+              {runner.name} is not running. Run <code className="font-mono">elise run</code> on that computer. Start
+              audit stays off until it runs.
             </p>
           ) : (
             <p className="text-sm leading-relaxed text-muted-foreground">

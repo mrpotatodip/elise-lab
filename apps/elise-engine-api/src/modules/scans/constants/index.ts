@@ -26,7 +26,7 @@ export const RESUME_POOL_SPENT_MESSAGE =
 export const RESUME_ARCHIVE_MESSAGE =
   "A Scan of an uploaded zip cannot be resumed, because the Runner resumes only a Scan of a git repository. Upload the zip again as a new Scan.";
 export const RESUME_RUNNER_GONE_MESSAGE =
-  "A Scan can only resume on the Runner that ran it, and that Runner was removed. Start a new Scan.";
+  "A Scan can only resume on the Runner that ran it, and only that Runner's owner can start it. That Runner was removed or belongs to someone else. Start a new Scan on your own Runner.";
 
 // -----
 // Listing and limits
