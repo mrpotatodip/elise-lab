@@ -259,7 +259,7 @@ An unresolved problem from the History that the older `lite` Scans were handed (
 A Finding whose fingerprint a succeeded Scan of the Repo that started earlier, on any Branch, already holds: it is stored with `origin` `carried`, the others with `new`, and a Scan's summary and its "new" badges count the two (#699). The dashboard's comparison with the previous Scan stays per Branch. Rows stored before are not corrected. In older `lite` Scans it meant a Prior finding that the agent re-checked and still saw.
 
 **Verdict**:
-The answer to "can this commit ship?": `pass`, `fail` or `cannot_tell`. It belongs to one commit and is computed on each request from the Scans of that commit. `pass` means the Scans found nothing over the limit, never that the commit is safe. `cannot_tell` means the Scans cannot be trusted yet (their Verdict weight is below 1, or a Prior finding was left unchecked). Only `pass` ships.
+The answer to "can this commit ship?": `pass`, `fail`, `needs_review` or `cannot_tell`. It belongs to one commit and is computed on each request from the Scans of that commit. `pass` means the Scans found nothing over the limit, never that the commit is safe. `fail` means proven problems are over the limit. `needs_review` means nothing proven is over the limit, but an open Finding is unproven (`needs_validation`) and a person has to check it. `cannot_tell` means the Scans cannot be trusted yet (their Verdict weight is below 1, or a Prior finding was left unchecked), and it wins over the others. Only `pass` ships.
 _Avoid_: Acceptance rate, score, safe
 
 **Verdict weight**:

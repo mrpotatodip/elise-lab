@@ -35,7 +35,7 @@ export const OPEN_SOURCE = {
     },
     {
       title: "The dashboard and engine",
-      text: "The code that runs eliselab.com is in the repository too. You can see how we work out a pass or a fail, how we store findings and what each page shows. Passwords, keys and customer data are not in it.",
+      text: "The code that runs eliselab.com is in the repository too. You can see how we decide whether a commit can ship, how we store findings and what each page shows. Passwords, keys and customer data are not in it.",
     },
   ],
   pageLink: "More about the open source code",
@@ -244,16 +244,16 @@ export const FACTS = [
   },
   {
     title: "Signals",
-    text: "Signals are optional hints, such as a possible duplicate finding. They come from an outside model provider, which receives a finding's title, description, evidence text and decision notes, and never your source code. A hint never changes a finding or a pass or fail. Signals are off for new accounts, and an account admin can turn them on or off in Account settings.",
+    text: "Signals are optional hints, such as a possible duplicate finding. They come from an outside model provider, which receives a finding's title, description, evidence text and decision notes, and never your source code. A hint never changes a finding or the answer on a commit. Signals are off for new accounts, and an account admin can turn them on or off in Account settings.",
     more: { href: "/privacy", label: "The privacy page names the provider." },
   },
   {
-    title: "What a pass or a fail means",
-    text: 'A commit shows "Clear to ship" when it has at least one finished scan and no open Critical or High finding. It can have up to 3 open Medium findings, and none that still needs validation. Low and Informational findings never block it. Otherwise the commit shows "Blocked" and lists what blocks it. A commit with no finished scan shows "Needs more scans". Treat the answer as advice. An audit can miss a vulnerability.',
+    title: "Can this commit ship?",
+    text: 'A commit shows "Clear to ship" when it has at least one finished scan and no open Critical or High finding. It can have up to 3 open Medium findings, and none that is not proven. Low and Informational findings never block it. If proven findings are over those limits, the commit shows "Blocked". If nothing proven is over them but some findings are not proven, it shows "Needs review": do not ship until you have checked each one. A commit with no finished scan shows "Needs more scans". Treat the answer as advice. An audit can miss a vulnerability.',
   },
   {
     title: "What the severities mean",
-    text: "Critical is the worst rating. An attacker could do serious harm with it. High is nearly as bad. Fix both before shipping. Medium is worth fixing, and a few can ship. Low is minor and does not block shipping. Informational is a note, not a defect. If the audit could not confirm a finding, the report marks it as needing validation. It blocks a pass until a person checks it.",
+    text: 'Critical is the worst rating. An attacker could do serious harm with it. High is nearly as bad. Fix both before shipping. Medium is worth fixing, and a few can ship. Low is minor and does not block shipping. Informational is a note, not a defect. If the audit could not confirm a finding, it is not proven and the report marks it as needing validation. The commit cannot show "Clear to ship" until a person checks it.',
   },
   {
     title: "How Free scans are counted",

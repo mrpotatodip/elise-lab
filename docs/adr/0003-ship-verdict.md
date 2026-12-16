@@ -6,7 +6,7 @@ How `GET /repos/:repoId/verdict?commit=<sha>` decides in `apps/elise-engine-api`
 
 ## What a Verdict claims
 
-- **A gate, not a rate.** A percentage of resolved findings hides one critical problem among many fixed low ones. The answer is `pass`, `fail` or `cannot_tell`, with the counts beside it as evidence.
+- **A gate, not a rate.** A percentage of resolved findings hides one critical problem among many fixed low ones. The answer is `pass`, `fail`, `needs_review` or `cannot_tell`, with the counts beside it as evidence.
 - **Policy, not safety.** A `pass` means the Scans of this commit found nothing over the limit. A Scan cannot prove that no vulnerability exists.
 - **One commit.** "Ship" means one version of the code. A Verdict is stale when the branch moves past its commit.
 - **Computed on each request, never stored.** It cannot disagree with the Scans and decisions it reads. A stored snapshot is added only when someone must prove later what the Verdict was on ship day.
@@ -19,11 +19,18 @@ How `GET /repos/:repoId/verdict?commit=<sha>` decides in `apps/elise-engine-api`
 - **Findings are merged, never averaged.** A problem that any Scan of the commit found is open, at the worst severity any Scan gave it. A second Scan can only make the Verdict stricter. A single `not_found` in the History does not cancel a Finding that another Scan of the same commit saw.
 - **A Scan that could not rate a problem never lowers a rating.** When one Scan says `needs_validation` and another gave a severity, the severity stands.
 - **Every Prior finding was checked, in the window.** In each Scan of the window, `priors_unchecked` is 0 and `priors_given` is below 50. At 50 the agent was asked about only the worst 50, so the Verdict cannot tell. Older Scans are not read: a Scan that ran out of budget must not block a commit that a good Scan has since cleared. No Scan is given Prior findings any more (#178), so a new Scan's counts are empty and the rule reads them as zero. The rule stays for old `lite` rows, whose `priors_*` columns are kept and still read.
-- **Within the limit.** 0 critical, 0 high, at most 3 medium. A problem still `needs_validation` blocks until a person decides it. Low and informational never block. One fixed default for every account; per-account limits wait until someone needs them.
+- **Within the limit.** 0 critical, 0 high, at most 3 medium. A problem still `needs_validation` (unproven) stops a `pass` until a person accepts or dismisses it. Low and informational never block. One fixed default for every account; per-account limits wait until someone needs them.
 - **Every profile Scan counts (checked 2026-11-15).** The Verdict reads the succeeded Scans of the commit whatever their Skill or profile (`verdict-queries.ts` has no filter on the Skill), with their findings and decisions. It does not read the History, which is frozen. A Partial Scan adds no weight, but its findings count as open, so it can never make a commit `pass` on its own.
 - **At most the 20 newest Scans of a commit are read** (`VERDICT_SCAN_FETCH_LIMIT`). An older Scan of the same commit is not read.
 
-`cannot_tell` wins over `fail`: the over-limit reason is still listed, but the Scans are not trusted yet.
+The order, amended 2026-12-17 (#1012, #1006):
+
+1. `cannot_tell` when the Scans are not trusted yet. It wins over the rest.
+2. `fail` when proven problems are over the limit. Unproven ones are listed too.
+3. `needs_review` when any unproven problem is open. It does not ship.
+4. `pass` otherwise.
+
+`needs_review` exists because `fail` claims a problem that is not proven, and `pass` could let a real one ship. The rule is the same for every Account, with no setting. The reason code `over_limit` is listed for `fail` and for `needs_review`, and still beside the others with `cannot_tell`: a new code would need the dashboard deployed first.
 
 ## Decisions by a person
 

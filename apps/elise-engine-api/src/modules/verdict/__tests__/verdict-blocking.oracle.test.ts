@@ -222,13 +222,13 @@ const model = ({ scans, problems }: History): Answer => {
     if (window.some((scan) => (scan.priorsGiven ?? 0) >= PRIORS_TOO_MANY)) reasons.push("too_many_priors");
   }
   const trustworthy = reasons.length === 0;
-  const overLimit =
-    counts.critical > 0 || counts.high > 0 || counts.medium > MEDIUM_LIMIT || counts.needsValidation > 0;
-  if (overLimit) reasons.push("over_limit");
+  const provenOver = counts.critical > 0 || counts.high > 0 || counts.medium > MEDIUM_LIMIT;
+  const unproven = counts.needsValidation > 0;
+  if (provenOver || unproven) reasons.push("over_limit");
 
   return {
     ...limitsAnswer,
-    verdict: !trustworthy ? "cannot_tell" : overLimit ? "fail" : "pass",
+    verdict: !trustworthy ? "cannot_tell" : provenOver ? "fail" : unproven ? "needs_review" : "pass",
     reasons: reasons.toSorted(),
     counted,
     scanIds: readIndexes.map((index) => `s${index}`).toSorted(),
@@ -292,7 +292,7 @@ oracleProperty<History, Answer>({
   id: "verdict-answer",
   law: {
     statement:
-      "Each Scan weighs 1 when it is a lite Scan, or a full Scan that is not Partial, not old and did not miss its profile; any other full Scan weighs 0, but is read when it is Partial or unmet. With no read Scan the Verdict cannot tell (not_scanned); with a weight below 1 it cannot tell (too_few_scans); a newest weighted Scan with unchecked Prior findings, or 50 or more given, makes it cannot tell. Otherwise one open critical, high or unrated problem, or more than 3 open medium ones, fails the commit, and the over-limit reason is listed even when the Verdict cannot tell. Every problem found is in exactly one list: open, accepted (before its end time) or dismissed (a false positive, or a duplicate whose original is found and is not a duplicate). A manual fixed is ignored, an expired acceptance is open with its end time, and each problem has the worst severity any Scan gave it. Each listed problem carries the title, class, file, line, impact, evidence, fix and needs its Findings recorded. The counts are the open list's. Row order changes nothing.",
+      "Each Scan weighs 1 when it is a lite Scan, or a full Scan that is not Partial, not old and did not miss its profile; any other full Scan weighs 0, but is read when it is Partial or unmet. With no read Scan the Verdict cannot tell (not_scanned); with a weight below 1 it cannot tell (too_few_scans); a newest weighted Scan with unchecked Prior findings, or 50 or more given, makes it cannot tell. Otherwise one open critical or high problem, or more than 3 open medium ones, fails the commit; failing that, any open unrated problem makes it need review; and the over-limit reason is listed for either, even when the Verdict cannot tell. An accepted or dismissed unrated problem counts for nothing. Every problem found is in exactly one list: open, accepted (before its end time) or dismissed (a false positive, or a duplicate whose original is found and is not a duplicate). A manual fixed is ignored, an expired acceptance is open with its end time, and each problem has the worst severity any Scan gave it. Each listed problem carries the title, class, file, line, impact, evidence, fix and needs its Findings recorded. The counts are the open list's. Row order changes nothing.",
     authority: "docs/adr/0003-ship-verdict.md: When it passes, Decisions by a person",
     limits:
       "Scan times differ, no ties. Findings only in Scans that recorded them (no findings in old full Scans). Only the 20-Scan fetch limit, the order inside each list, the order of reasons and the message texts are not read. Every Scan words a problem the same way, so which Scan's words win is not checked. Every weight is 1 today, so a lesser Scan weighing less is not tested. The severity list is written out here on purpose: an oracle states its model on its own.",
@@ -308,6 +308,11 @@ oracleProperty<History, Answer>({
       { name: "critical", history: trusting(found("critical")) },
       { name: "high", history: trusting(found("high")) },
       { name: "unrated", history: trusting(found(null)) },
+      { name: "unrated beside a high", history: trusting(found(null), found("high")) },
+      { name: "unrated beside three medium", history: trusting(found(null), found("medium"), found("medium")) },
+      { name: "accepted unrated", history: trusting(found(null, "accepted")) },
+      { name: "unrated false positive", history: trusting(found(null, "false_positive")) },
+      { name: "unrated and untrusted", history: history([{ ...clean, priorsUnchecked: 1 }], found(null)) },
       { name: "low and informational never block", history: trusting(found("low"), found("informational")) },
       { name: "accepted high", history: trusting(found("high", "accepted")) },
       { name: "acceptance ends now", history: trusting(found("high", "expired")) },

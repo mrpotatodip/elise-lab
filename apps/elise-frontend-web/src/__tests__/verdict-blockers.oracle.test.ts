@@ -26,7 +26,9 @@ const blockingUnderAdr0003Limits = (open: Severity[]) =>
 
 const adrVerdict = ({ trusted, open }: History): Verdict["verdict"] => {
   if (!trusted) return "cannot_tell";
-  return blockingUnderAdr0003Limits(open).length > 0 ? "fail" : "pass";
+  const blocking = blockingUnderAdr0003Limits(open);
+  if (blocking.some((id) => open[Number(id.slice(1))] !== null)) return "fail";
+  return blocking.length > 0 ? "needs_review" : "pass";
 };
 
 const countOf = (open: Severity[], level: Severity) => open.filter((severity) => severity === level).length;
@@ -62,10 +64,10 @@ oracleProperty<History, { marked: string[]; agrees: boolean }>({
   id: "dashboard-verdict-blockers",
   law: {
     statement:
-      "An open problem is marked as blocking when it breaks a limit: any critical, any high, any not yet rated, and every medium one once there are more than 3 open. Low and informational ones are never marked. On a trusted commit at least one problem is marked exactly when the Verdict is fail.",
+      "An open problem is marked as blocking when it breaks a limit: any critical, any high, any not yet rated, and every medium one once there are more than 3 open. Low and informational ones are never marked. On a trusted commit at least one problem is marked exactly when the Verdict is fail or needs_review.",
     authority: "docs/adr/0003-ship-verdict.md: When it passes (Within the limit)",
     limits:
-      'Reads only the open list and the counts of a consistent Verdict. Accepted and dismissed lists, reasons and the sentence above the list are not read. On a trusted commit the model builds its own Verdict, so "marked exactly when the Verdict is fail" checks the dashboard against the model, not a real Verdict. The severity list is written out here on purpose: an oracle states its model on its own.',
+      'Reads only the open list and the counts of a consistent Verdict. Accepted and dismissed lists, reasons and the sentence above the list are not read. On a trusted commit the model builds its own Verdict, so "marked exactly when the Verdict is fail or needs_review" checks the dashboard against the model, not a real Verdict. The severity list is written out here on purpose: an oracle states its model on its own.',
   },
   owns: ["src/modules/scan/utils/verdict-blockers.ts#verdictBlockers"],
   histories: {
@@ -91,7 +93,7 @@ oracleProperty<History, { marked: string[]; agrees: boolean }>({
     const marked = [...verdictBlockers(verdict)].toSorted();
     observe("answer", {
       marked,
-      agrees: !history.trusted || marked.length > 0 === (verdict.verdict === "fail"),
+      agrees: !history.trusted || marked.length > 0 === (verdict.verdict !== "pass"),
     });
   },
   check: (_, seen, expected) => differs("answer", "the marks follow the limits", seen[0]?.value, expected) ?? pass,
