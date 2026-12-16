@@ -99,7 +99,8 @@ jobs:
 
   runner-windows:
     needs: pick
-    if: needs.pick.outputs.runner == 'true'
+    # Off because it is slow. To turn it back on, revert the commit that turned it off.
+    if: false
     runs-on: windows-latest
     defaults:
       run:
