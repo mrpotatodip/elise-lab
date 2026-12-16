@@ -120,7 +120,7 @@ const givenIn = (trace: ReadonlyArray<Observation>) => z.array(z.string()).parse
 
 let test: TestDb;
 let runs = 0;
-const app = tenantRouteApp(() => test);
+const app = tenantRouteApp(() => test, { connectedRunnerSources: () => Effect.succeed(["git", "verify_fix"]) });
 const { env, store } = fakeBindings();
 
 beforeAll(async () => {

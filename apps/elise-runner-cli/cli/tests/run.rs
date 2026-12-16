@@ -452,7 +452,7 @@ fn a_claim_reports_that_this_runner_reads_git_archives_and_cross_checks() {
 
     runner.run(&["run", "--once"], "");
 
-    assert_eq!(engine.claims(), [serde_json::json!({ "sources": ["git", "archive", "cross_check"], "ownModel": true })]);
+    assert_eq!(engine.claims(), [serde_json::json!({ "sources": ["git", "archive", "cross_check", "verify_fix"], "ownModel": true })]);
 }
 
 // An upload Scan downloads its zip, unpacks it without its top folder, runs on it with no git at

@@ -28,7 +28,9 @@ let createdBy: string;
 let repoId: string;
 let runnerId: string;
 let tick = 0;
-const app = tenantRouteApp(() => test);
+const VERIFIES = ["git", "verify_fix"];
+let runnerSources = VERIFIES;
+const app = tenantRouteApp(() => test, { connectedRunnerSources: () => Effect.succeed(runnerSources) });
 const { env, store } = fakeBindings();
 
 const EnvelopeSchema = z.object({ data: z.unknown() });
@@ -64,6 +66,7 @@ type StartBody = {
 };
 
 afterEach(async () => {
+  runnerSources = VERIFIES;
   await test.raw
     .update(scans)
     .set({ status: "failed", finishedAt: new Date() })
@@ -256,6 +259,21 @@ describe("a fix check", () => {
     expect({ status: res.status, message: await messageOf(res), started }).toEqual({
       status: 400,
       message: expect.stringContaining(expected),
+      started: [],
+    });
+  });
+
+  it("is refused on a Runner that cannot verify only, which is told to update, and starts nothing", async () => {
+    const first = await branchScan([["a", "high"]]);
+
+    runnerSources = ["git", "archive", "cross_check"];
+
+    const res = await startFixCheck(first, { ref: "old-runner" });
+
+    const started = await test.raw.select({ id: scans.id }).from(scans).where(eq(scans.ref, "old-runner"));
+    expect({ status: res.status, message: await messageOf(res), started }).toEqual({
+      status: 400,
+      message: expect.stringContaining("Update the Runner"),
       started: [],
     });
   });

@@ -49,6 +49,7 @@ mod spend;
 mod tests;
 mod tools;
 mod untrusted;
+mod verify;
 
 pub use claude_code::claude_code_ready;
 pub(crate) use claude_code::{claude_command, lacking_options};
