@@ -80,23 +80,23 @@ describe("POST /scans: every new Scan runs the full path", () => {
     expect(createdFull).toHaveLength(1);
   });
 
-  it("uses quick when the request names no profile", async () => {
+  it("uses standard when the request names no profile", async () => {
     const { env } = fakeBindings();
     const queued = QueuedSchema.parse(await (await post(env, { repo: repoOf("a") })).json()).data;
 
-    expect(queued).toMatchObject({ skill: "full", profile: "quick", maxBudgetUsd: 12 });
+    expect(queued).toMatchObject({ skill: "full", profile: "standard", maxBudgetUsd: 24 });
   });
 
   it("answers a request that still sends skill as if the field were not there: queued, stored full", async () => {
     const { env, createdFull } = fakeBindings();
-    const sent: Body & { skill: string } = { repo: repoOf("a"), profile: "deep", skill: "lite" };
+    const sent: Body & { skill: string } = { repo: repoOf("a"), profile: "standard", skill: "lite" };
     const res = await post(env, sent);
 
     expect(res.status).toBe(201);
     expect(QueuedSchema.parse(await res.json()).data).toMatchObject({
       skill: "full",
-      profile: "deep",
-      maxBudgetUsd: 50,
+      profile: "standard",
+      maxBudgetUsd: 24,
     });
     expect(createdFull).toHaveLength(1);
   });
