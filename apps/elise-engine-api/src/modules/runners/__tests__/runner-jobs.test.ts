@@ -668,7 +668,7 @@ describe("an upload Scan on a Runner", () => {
   };
 
   const download = (scanId: string, by: string, bucket: R2Bucket) =>
-    Effect.runPromise(Effect.either(jobArchiveSvc(test.http, bucket, by, scanId)));
+    Effect.runPromise(Effect.result(jobArchiveSvc(test.http, bucket, by, scanId)));
 
   it("hands the job an archive source with the zip's id, and a git job a git source", async () => {
     const { scanId, archiveId } = await uploadScan();
@@ -726,9 +726,9 @@ describe("an upload Scan on a Runner", () => {
     const mine = await download(scanId, runnerId, bucket);
     const other = await download(scanId, otherRunnerId, bucket);
 
-    expect(unclaimed).toMatchObject({ _tag: "Left", left: { _tag: "NotFound" } });
-    expect(mine).toMatchObject({ _tag: "Right", right: { body: ZIP_BYTES } });
-    expect(other).toMatchObject({ _tag: "Left", left: { _tag: "NotFound" } });
+    expect(unclaimed).toMatchObject({ _tag: "Failure", failure: { _tag: "NotFound" } });
+    expect(mine).toMatchObject({ _tag: "Success", success: { body: ZIP_BYTES } });
+    expect(other).toMatchObject({ _tag: "Failure", failure: { _tag: "NotFound" } });
   });
 
   it("refuses the zip once it is removed, saying so", async () => {
@@ -738,8 +738,8 @@ describe("an upload Scan on a Runner", () => {
     await test.raw.delete(scanUploadArchives).where(eq(scanUploadArchives.id, archiveId));
 
     expect(await download(scanId, runnerId, bucket)).toMatchObject({
-      _tag: "Left",
-      left: { _tag: "NotFound", message: expect.stringContaining("reads was removed") },
+      _tag: "Failure",
+      failure: { _tag: "NotFound", message: expect.stringContaining("reads was removed") },
     });
   });
 
@@ -748,7 +748,7 @@ describe("an upload Scan on a Runner", () => {
     const scanId = await queue(await newScan());
     await run(claimJobSvc(test.http, runnerId, BOTH));
 
-    expect(await download(scanId, runnerId, bucket)).toMatchObject({ _tag: "Left", left: { _tag: "NotFound" } });
+    expect(await download(scanId, runnerId, bucket)).toMatchObject({ _tag: "Failure", failure: { _tag: "NotFound" } });
   });
 });
 

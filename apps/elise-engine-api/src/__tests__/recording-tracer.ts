@@ -9,7 +9,7 @@ export type RecordedSpan = {
 export const recordingTracer = () => {
   const spans: RecordedSpan[] = [];
   const tracer = Tracer.make({
-    span: (name, parent, context, links, startTime, kind) => {
+    span: ({ name, parent, annotations, links, startTime, kind }) => {
       const attributes = new Map<string, unknown>();
       const recorded: RecordedSpan = { name, parent, attributes };
       spans.push(recorded);
@@ -19,7 +19,7 @@ export const recordingTracer = () => {
         spanId: `span-${spans.length}`,
         traceId: Option.isSome(parent) ? parent.value.traceId : "trace-1",
         parent,
-        context,
+        annotations,
         status: { _tag: "Started", startTime },
         attributes,
         links,
@@ -34,7 +34,6 @@ export const recordingTracer = () => {
       };
       return span;
     },
-    context: (f) => f(),
   });
   return { tracer, spans };
 };
