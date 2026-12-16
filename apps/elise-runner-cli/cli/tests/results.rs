@@ -172,6 +172,19 @@ fn report_prints_the_figures_the_scan_page_shows() {
 }
 
 #[test]
+fn report_of_a_second_scan_of_one_commit_says_found_for_the_first_time() {
+    let (engine, runner) = seeded();
+    engine.set_diff(
+        SCAN,
+        json!({ "scanId": SCAN, "previousScanId": OLD, "sameCommit": true, "new": [], "stillOpen": [], "regressed": [], "fixed": [], "notRechecked": [] }),
+    );
+
+    let text = runner.run(&["report", "000000001"], "").stdout;
+
+    assert!(text.contains("2 found for the first time, 1 carried over from earlier Scans and seen again"), "{text}");
+}
+
+#[test]
 fn report_and_scan_show_say_a_scan_is_partial() {
     let (engine, runner) = seeded();
     engine.set_file(SCAN, "REPORT.md", b"PARTIAL: money ran out; 7 units were not covered.\n");
@@ -645,6 +658,31 @@ fn diff_of_a_fix_check_shows_the_three_answers_against_the_first_scan_and_never_
 }
 
 #[test]
+fn diff_of_two_scans_of_one_commit_names_the_differences_between_the_scans() {
+    let (engine, runner) = seeded();
+    let entry = |print: &str, title: &str| json!({ "fingerprint": print, "status": "confirmed", "severity": "high", "title": title, "class": "injection", "file": "src/db.ts", "line": 12 });
+    let plain = json!({
+        "scanId": SCAN, "previousScanId": OLD, "sameCommit": true,
+        "new": [entry("n1", "Missed the first time")], "stillOpen": [], "regressed": [],
+        "fixed": [entry("g1", "Old header")], "notRechecked": [],
+    });
+    let mut checked = plain.clone();
+    checked["fixCheck"] = json!({ "firstScanId": OLD, "foundAgain": [], "notFound": [entry("g1", "Old header")], "notRechecked": [] });
+
+    for (diff, after_disagree) in [(plain, ""), (checked, "Elise still lists them as open.\n")] {
+        engine.set_diff(SCAN, diff);
+
+        let text = runner.run(&["diff", "000000001"], "").stdout;
+
+        assert!(text.contains("Found for the first time (1):\n"), "{text}");
+        assert!(text.contains(&format!("Scans disagree (1):\n  high  Old header  src/db.ts:12\n{after_disagree}")), "{text}");
+        for unwanted in ["New (", "Checked, not found", "Not found ("] {
+            assert!(!text.contains(unwanted), "{unwanted}\n{text}");
+        }
+    }
+}
+
+#[test]
 fn verdict_judges_the_latest_commit_of_the_default_branch() {
     let (engine, runner) = seeded();
 
@@ -681,6 +719,33 @@ fn verdict_takes_a_commit_and_says_when_there_is_none_to_judge() {
     let failed = json_of(&none);
     assert_eq!((none.code, failed["error"]["code"].clone()), (1, json!("no_commit")));
     assert_eq!((short.code, json_of(&short)["error"]["code"].clone()), (2, json!("usage")));
+}
+
+#[test]
+fn needs_review_reaches_json_and_text_as_sent_with_exit_0_as_releases_up_to_0_22_0_do_so_a_check_for_pass_refuses_it() {
+    let (engine, runner) = seeded();
+    engine.set_verdict(WIDGETS, COMMIT, verdict_json(COMMIT, "needs_review"));
+
+    let shown = runner.run(&["verdict", "acme/widgets", "--json"], "");
+    let text = runner.run(&["verdict", "acme/widgets"], "");
+
+    assert_eq!((shown.code, text.code), (0, 0), "{}{}", shown.stderr, text.stderr);
+    assert_eq!(json_of(&shown)["verdict"]["verdict"], "needs_review");
+    assert!(text.stdout.contains("Verdict on main at 0123456: needs_review"), "{}", text.stdout);
+}
+
+#[test]
+fn a_needs_review_verdict_says_what_to_do() {
+    let (engine, runner) = seeded();
+    engine.set_verdict(WIDGETS, COMMIT, verdict_json(COMMIT, "needs_review"));
+
+    for command in ["verdict", "repo"] {
+        let text = runner.run(&[command, "acme/widgets"], "");
+        let help = runner.run(&["help", command], "");
+
+        assert!(text.stdout.contains("Check each unproven problem by hand before you ship."), "{command}: {}", text.stdout);
+        assert!(help.stdout.contains("needs_review"), "{command}: {}", help.stdout);
+    }
 }
 
 #[test]

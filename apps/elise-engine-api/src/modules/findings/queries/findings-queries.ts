@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
+  FINDING_NEEDS_NOTE_CODE,
   WEAK_REASON_SIGNAL_KIND,
   type Finding,
   type FindingsQuery,
@@ -21,12 +22,13 @@ import {
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
+import { UNPROVEN_DISMISSAL_MESSAGE } from "#/modules/findings/constants";
 import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { openAttackPath, openFindingPlain, PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
 
-const severityRank = sql`case ${scanFindings.severity}
+export const severityRank = sql`case ${scanFindings.severity}
   when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'informational' then 4 else 5 end`;
 
 export type DecidedBy = { firstName: string; lastName: string } | null;
@@ -258,6 +260,41 @@ const duplicateRefusal = (
     catch: toDbError,
   });
 
+const isUnproven = (
+  db: Pick<AppDbType, "select">,
+  tenantId: string,
+  repoId: string,
+  fingerprint: string,
+): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ status: scanFindings.status, commit: scans.commitSha, scanId: scans.id })
+        .from(scanFindings)
+        .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+        .where(
+          and(
+            eq(scanFindings.tenantId, tenantId),
+            eq(scans.repoId, repoId),
+            ne(scans.status, "running"),
+            eq(scanFindings.fingerprint, fingerprint),
+          ),
+        )
+        .orderBy(desc(scans.createdAt), desc(scans.id)),
+    catch: toDbError,
+  }).pipe(
+    Effect.map((records) => {
+      const [latest] = records;
+      const newest = records.filter((record) =>
+        latest.commit === null ? record.scanId === latest.scanId : record.commit === latest.commit,
+      );
+      return (
+        newest.some((record) => record.status === "needs_validation") &&
+        !newest.some((record) => record.status === "confirmed")
+      );
+    }),
+  );
+
 export const setTriageEffect = (
   db: TenantDbType,
   tenantId: string,
@@ -272,6 +309,8 @@ export const setTriageEffect = (
     const note = body.note?.trim() ? body.note : null;
     if (accepting && (body.acceptDays === undefined || !note))
       return yield* new Invalid({ message: "An accepted risk needs a reason and a number of days" });
+    if (body.status === "false_positive" && !note && (yield* isUnproven(db, tenantId, repoId, body.fingerprint)))
+      return yield* new Invalid({ message: UNPROVEN_DISMISSAL_MESSAGE, code: FINDING_NEEDS_NOTE_CODE });
     const duplicateOf = body.status === "duplicate" ? (body.duplicateOf ?? null) : null;
     if (body.status === "duplicate" && !duplicateOf)
       return yield* new Invalid({ message: "A duplicate needs the Finding it duplicates" });

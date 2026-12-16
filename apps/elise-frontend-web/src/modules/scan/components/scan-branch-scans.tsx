@@ -9,14 +9,14 @@ import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { retryRead } from "#/lib/engine-timeout";
 import { repoQuery } from "#/lib/repo-reads";
 import type { ScanStatus } from "../schemas";
-import { scanArchiveNote, scanBranchScans, scanFailure, scanNoSummaryText, scanPlural } from "../utils";
+import { scanAddedLabel, scanArchiveNote, scanBranchScans, scanFailure, scanNoSummaryText, scanPlural } from "../utils";
 import { ScanSeverityDots } from "./scan-severity-dots";
 import { ScanStatusBadge } from "./scan-status-badge";
 import { ScanTime } from "./scan-time";
 
 const SHOWN = 5;
 
-type BranchScanRow = ScanStatus & { current: boolean };
+type BranchScanRow = ScanStatus & { current: boolean; added: string };
 
 const column = dataTableColumns<BranchScanRow>();
 
@@ -76,7 +76,7 @@ const columnsOf = (zip: boolean) =>
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-medium tabular-nums">{scanPlural(item.summary.total, "finding", "findings")}</span>
               <ScanSeverityDots counts={item.summary.severity} />
-              {item.summary.new > 0 && <span className="text-xs text-muted-foreground">{item.summary.new} new</span>}
+              {item.summary.new > 0 && <span className="text-xs text-muted-foreground">{item.added}</span>}
             </span>
           );
         }
@@ -134,7 +134,11 @@ export function ScanBranchScans({ scan }: { scan: ScanStatus }) {
   const { scans, more } = scanBranchScans(data.history, scan, SHOWN);
   if (scans.length < 2) return null;
   const branchId = scan.branchId;
-  const rows = scans.map((item) => ({ ...item, current: item.scanId === scan.scanId }));
+  const rows = scans.map((item) => ({
+    ...item,
+    current: item.scanId === scan.scanId,
+    added: scanAddedLabel(item, data.history, item.summary?.new ?? 0),
+  }));
   const zip = Boolean(scan.archive);
   const where = zip ? "app" : "branch";
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
+import type { CommitTotals } from "@repo/contracts/elise";
 import { Button as AgentButton } from "@ui-sdk/react/button";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { Badge } from "#/components/ui/badge";
@@ -12,7 +13,7 @@ import { cn } from "#/lib/utils";
 import { SCAN_FINDING_STATE_COPY } from "../constants";
 import { scanFindingsQuery } from "../hooks";
 import { SEVERITIES, type Finding } from "../schemas";
-import { scanFindingsPrompt, scanFixCopiedText, scanPlural } from "../utils";
+import { scanFindingsPrompt, scanFixCopiedText, scanPlural, scanReportedLabel } from "../utils";
 import { ScanFindingCopy } from "./scan-finding-copy";
 import { ScanFindingLocation } from "./scan-finding-location";
 import { ScanFindingSheet } from "./scan-finding-sheet";
@@ -20,7 +21,7 @@ import { ScanSeverityBadge } from "./scan-severity-badge";
 
 const RANK = new Map<string | null, number>([...SEVERITIES.map((s, i) => [s, i] as const), [null, SEVERITIES.length]]);
 
-type FindingRow = { finding: Finding; selected: boolean; open: () => void };
+type FindingRow = { finding: Finding; reported: string | null; selected: boolean; open: () => void };
 
 const column = dataTableColumns<FindingRow>();
 
@@ -50,16 +51,19 @@ const columns = column.columns([
     header: "Finding",
     meta: { head: "w-[50%]" },
     cell: ({ row }) => {
-      const { finding, open } = row.original;
+      const { finding, reported, open } = row.original;
       if (!finding.detail) return <span className="font-medium">{finding.title}</span>;
       return (
-        <AgentButton
-          aria-haspopup="dialog"
-          onClick={open}
-          className="min-h-6 rounded-sm text-left font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {finding.title}
-        </AgentButton>
+        <span className="grid justify-items-start gap-1">
+          <AgentButton
+            aria-haspopup="dialog"
+            onClick={open}
+            className="min-h-6 rounded-sm text-left font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {finding.title}
+          </AgentButton>
+          {reported && <span className="text-xs text-muted-foreground">{reported}</span>}
+        </span>
       );
     },
   }),
@@ -100,14 +104,23 @@ function ScanFindingDecisionLink({ repoId }: { repoId: string | undefined }) {
   );
 }
 
-type ScanFindingsTableProps = { scanId: string; repoId?: string; repoLabel?: string; commit?: string; live?: boolean };
+type ScanFindingsTableProps = {
+  scanId: string;
+  repoId?: string;
+  repoLabel?: string;
+  commit?: string;
+  commitTotals?: CommitTotals;
+  live?: boolean;
+};
 
-export function ScanFindingsTable({ scanId, repoId, repoLabel, commit, live = false }: ScanFindingsTableProps) {
+export function ScanFindingsTable(props: ScanFindingsTableProps) {
+  const { scanId, repoId, repoLabel, commit, commitTotals, live = false } = props;
   const { data } = useSuspenseQuery(scanFindingsQuery(scanId, live));
   const [selected, setSelected] = useState<string | undefined>();
   const sorted = data.toSorted((a, b) => (RANK.get(a.severity) ?? 0) - (RANK.get(b.severity) ?? 0));
   const rows = sorted.map((finding, index) => ({
     finding,
+    reported: commitTotals && finding.fingerprint ? scanReportedLabel(commitTotals, finding.fingerprint) : null,
     selected: String(index) === selected,
     open: () => setSelected(String(index)),
   }));

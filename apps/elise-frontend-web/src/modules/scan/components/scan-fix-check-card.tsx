@@ -9,7 +9,7 @@ import { ScanModelChangeNote } from "./scan-model-change-note";
 export function ScanFixCheckCard({ scanId }: { scanId: string }) {
   const { data } = useSuspenseQuery(scanDiffQuery(scanId));
   if (!data.fixCheck) return null;
-  const { counts, groups } = scanFixCheckView(data.fixCheck);
+  const { counts, groups } = scanFixCheckView(data.fixCheck, data.sameCommit);
 
   return (
     <Card>

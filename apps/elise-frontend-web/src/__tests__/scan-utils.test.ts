@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scanActivity } from "#/modules/scan/utils/scan-activity";
+import { fromRecorded } from "#/modules/scan/schemas/finding-schemas";
 import { scanArchiveNote } from "#/modules/scan/utils/scan-archive-note";
 import { scanFindingPrompt, scanFindingsPrompt } from "#/modules/scan/utils/scan-finding-prompt";
 import { scanPlanSummary } from "#/modules/scan/utils/scan-plan-summary";
@@ -261,6 +262,36 @@ describe("scanFindingPrompt", () => {
   ])("includes or leaves out a finding that is %s", (_, one, included) => {
     expect(scanFindingPrompt(one, NOW) !== null).toBe(included);
     expect(scanFindingsPrompt([one], {}, NOW)?.copied ?? 0).toBe(included ? 1 : 0);
+  });
+
+  it("keeps a finding the Scans of one commit disagree on until a person decides it", () => {
+    const disagreed = fromRecorded({
+      id: "r1",
+      scanId: "s1",
+      repo: "https://github.com/acme/widgets",
+      findingId: "F-1",
+      fingerprint: "a".repeat(64),
+      status: "confirmed",
+      severity: "high",
+      title: finding.title,
+      class: "injection",
+      file: "src/search.ts",
+      line: 42,
+      actor: null,
+      impact: null,
+      evidence: null,
+      fix: null,
+      needs: null,
+      createdAt: "2026-11-01T00:00:00.000Z",
+      triage: null,
+      state: "open",
+      unchecked: true,
+      checkedNotFound: true,
+      scansDisagree: true,
+    });
+
+    expect(scanFindingsPrompt([disagreed], {}, NOW)).toMatchObject({ copied: 1, skipped: 0 });
+    expect(scanFindingPrompt(disagreed, NOW)).toContain("Scans of this commit disagree");
   });
 
   it("counts as skipped only what being checked and not found alone left out", () => {

@@ -4,19 +4,21 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button as AgentButton } from "@ui-sdk/react/button";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { hasAccessPower } from "@repo/contracts/elise";
-import { isForbidden } from "#/lib/engine-failure";
+import { FINDING_NEEDS_NOTE_CODE, hasAccessPower } from "@repo/contracts/elise";
+import { isForbidden, isRefusedWithCode } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
 import { reportEvent } from "#/lib/reload-rules";
 import { checkAcceptedRisk, setFindingTriage } from "../api";
 import { FINDING_TRIAGE_OPTIONS } from "../constants";
 import type { Finding, FindingTriage, FindingTriageStatus } from "../schemas";
+import { asksWhatWasChecked } from "../utils";
+import { FindingDismissDialog } from "./finding-dismiss-dialog";
 import { FindingDuplicateDialog, type DuplicateCandidate } from "./finding-duplicate-dialog";
 import { FindingRiskDialog, type RiskInput } from "./finding-risk-dialog";
 import { FindingWeakReasonDialog } from "./finding-weak-reason-dialog";
 
 type FindingTriageSelectProps = {
-  finding: Pick<Finding, "repo" | "fingerprint" | "triage" | "title">;
+  finding: Pick<Finding, "repo" | "fingerprint" | "triage" | "title" | "status">;
   repoId: string;
   candidates?: readonly DuplicateCandidate[];
   onSaved?: (fingerprint: string, triage: FindingTriage) => void;
@@ -55,6 +57,7 @@ export function FindingTriageSelect({
   const queryClient = useQueryClient();
   const [accepting, setAccepting] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
 
   const [warning, setWarning] = useState<RiskWarning | null>(null);
 
@@ -75,6 +78,7 @@ export function FindingTriageSelect({
       setAccepting(false);
       setWarning(null);
       setMarking(false);
+      setDismissing(false);
       onSaved?.(finding.fingerprint, saved);
       toast.success(SAVED_COPY[decision.status]);
       void reportEvent(queryClient, {
@@ -84,12 +88,14 @@ export function FindingTriageSelect({
         fingerprint: finding.fingerprint,
       });
     },
-    onError: (error) =>
+    onError: (error) => {
+      if (isRefusedWithCode(error, FINDING_NEEDS_NOTE_CODE)) setDismissing(true);
       toast.error(
         isForbidden(error)
           ? "Only account admins can accept a risk."
           : writeProblem("We couldn't save that decision.", error),
-      ),
+      );
+    },
   });
 
   const check = useMutation({
@@ -123,6 +129,7 @@ export function FindingTriageSelect({
           }
           if (picked.value === (finding.triage?.status ?? "open")) return;
           if (picked.value === "accepted_risk") setAccepting(true);
+          else if (asksWhatWasChecked(finding.status, picked.value)) setDismissing(true);
           else save.mutate({ status: picked.value, note: picked.value === "open" ? null : undefined });
         }}
       >
@@ -177,6 +184,13 @@ export function FindingTriageSelect({
         candidates={candidates.filter((candidate) => candidate.fingerprint !== finding.fingerprint)}
         pending={save.isPending}
         onConfirm={(duplicateOf) => save.mutate({ status: "duplicate", duplicateOf })}
+      />
+      <FindingDismissDialog
+        open={dismissing}
+        onOpenChange={setDismissing}
+        findingTitle={finding.title}
+        pending={save.isPending}
+        onConfirm={(note) => save.mutate({ status: "false_positive", note })}
       />
       <FindingRiskDialog
         open={accepting}

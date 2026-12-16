@@ -505,7 +505,7 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repo acme/widgets", "elise repo . --json", "elise repo \"$REPO\" --json | jq -r '.verdict.verdict'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|cannot_tell, reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|needs_review|cannot_tell (only pass ships), reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "archives-add",
@@ -872,7 +872,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Results",
         summary: "Record a decision on a finding: fixed, a false positive, an accepted risk or a duplicate.",
         usage: "elise triage <finding> --status fixed|false-positive|accepted-risk|duplicate [--of <finding>] [--reason <text>] [--days <n>] [--repo <repo>] [--json]",
-        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A duplicate needs `--of`, the finding that is kept (exit 2 without it, nothing sent), named the same way and in the same repo; Elise refuses, with its message, a finding as a duplicate of itself or of another duplicate, and marking one that others point to. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.",
+        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A false positive on a finding that is not proven (needs_validation) needs `--reason`, saying what you checked (exit 2 without it, nothing sent). A duplicate needs `--of`, the finding that is kept (exit 2 without it, nothing sent), named the same way and in the same repo; Elise refuses, with its message, a finding as a duplicate of itself or of another duplicate, and marking one that others point to. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.",
         flags: &[
             Flag {
                 name: "--status",
@@ -896,7 +896,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("text"),
                 default: "none",
                 cost: "none",
-                about: "Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status.",
+                about: "Why. Required for accepted-risk (up to 2000 characters), and for false-positive on a finding that is not proven; kept as the note of any other status.",
             },
             Flag {
                 name: "--days",
@@ -926,7 +926,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise triage \"$FP\" --status false-positive --reason \"test fixture\" --json   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
+        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing saved), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
     },
     Spec {
         name: "files",
@@ -962,21 +962,21 @@ pub const COMMANDS: &[Spec] = &[
         group: "Results",
         summary: "Show what changed since the Scan before it on the same branch.",
         usage: "elise diff <scan-id> [--json]",
-        about: "The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) is compared with the first Scan it names: each old problem is found again, not found or not re-checked (one it was not given or did not reach). Not found closes nothing.",
+        about: "The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) is compared with the first Scan it names: each old problem is found again, not found or not re-checked (one it was not given or did not reach). Not found closes nothing. When both Scans read the same commit, the new ones are printed as found for the first time and the ones not found as Scans disagree: the code did not change, and each stays open until a person decides it.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise diff latest", "elise diff SCAN_ID --json", "elise diff latest --json | jq '.new | length'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scanId, previousScanId (or null), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, foundAgain, notFound, notRechecked}: the same entries); previousScanId is then the first Scan, and fixed and regressed are empty. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scanId, previousScanId (or null), sameCommit (true when both Scans read the same commit), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, foundAgain, notFound, notRechecked}: the same entries); previousScanId is then the first Scan, and fixed and regressed are empty. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "verdict",
         group: "Results",
         summary: "Say whether a repo is ready to ship: Elise's Verdict for a commit.",
         usage: "elise verdict <repo> [--commit <sha>] [--json]",
-        about: "The ship answer as Elise computes it: pass, fail or cannot_tell, why, how many Scans count, and the open, accepted and dismissed problems. Without --commit it judges the latest succeeded Scan's commit on the default branch (the checkout's branch for `.`). Name the repo as `elise help repos` says.",
+        about: "The ship answer as Elise computes it: pass, fail, needs_review (nothing proven is over the limits, but some problems are not proven; check each by hand) or cannot_tell. Only pass ships. It also says why, how many Scans count, and the open, accepted and dismissed problems. Without --commit it judges the latest succeeded Scan's commit on the default branch (the checkout's branch for `.`). Name the repo as `elise help repos` says.",
         flags: &[
             Flag {
                 name: "--commit",
@@ -998,7 +998,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise verdict \"$REPO\" --json | jq -e '.verdict.verdict == \"pass\"'   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|needs_review|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "usage",

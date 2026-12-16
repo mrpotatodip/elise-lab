@@ -88,6 +88,7 @@ pub struct State {
     reason_checks: Vec<serde_json::Value>,
     weak_reason: bool,
     triage_refusal: Option<(u16, String)>,
+    triage_needs_note: bool,
     usage: usage_stub::UsageState,
 }
 
@@ -383,6 +384,10 @@ impl Engine {
 
     pub fn refuse_triage(&self, status: u16, message: &str) {
         self.state.lock().unwrap().triage_refusal = Some((status, message.to_string()));
+    }
+
+    pub fn require_triage_note(&self) {
+        self.state.lock().unwrap().triage_needs_note = true;
     }
 
     pub fn set_findings_scanned(&self, scanned: bool) {
@@ -1224,6 +1229,10 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
                 return refusal(status, &message);
             }
             let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            if state.triage_needs_note && body["note"].is_null() {
+                let error = serde_json::json!({ "code": "FINDING_NEEDS_NOTE", "message": "Say what you checked" });
+                return (400, serde_json::json!({ "data": null, "error": error }).to_string());
+            }
             if let Some(message) = triage_problems(&body) {
                 return invalid(&message);
             }

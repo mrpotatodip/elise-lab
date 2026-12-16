@@ -51,6 +51,10 @@ pub fn denied(json: bool, why: Denied) -> Exit {
             fail(json, Exit::Error, "not_found", &message, "elise repos")
         }
         Denied::Refused(message) => fail(json, Exit::Error, "refused", &message, "elise status"),
+        Denied::NeedsNote => {
+            let message = "This finding is not proven, so a false positive needs a reason: add `--reason \"what you checked\"`.";
+            fail(json, Exit::Usage, "needs_reason", message, "elise help triage")
+        }
         Denied::Unreadable => fail(
             json,
             Exit::Error,

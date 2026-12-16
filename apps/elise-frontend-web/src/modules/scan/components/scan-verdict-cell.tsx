@@ -19,7 +19,7 @@ import { scansQuery, verdictQuery } from "../hooks";
 import type { Verdict } from "../schemas";
 import { ScanNewDialog } from "./scan-new-dialog";
 import { ScanVerdictRun } from "./scan-verdict-run";
-import { openProblemsSummary, scanPlural, verdictBlockers, verdictScansToRun } from "../utils";
+import { openCheckState, openProblemsSummary, scanPlural, verdictBlockers, verdictScansToRun } from "../utils";
 
 export const VERDICT_COPY = {
   pass: {
@@ -28,6 +28,11 @@ export const VERDICT_COPY = {
     variant: "success",
   },
   fail: { title: "Blocked", note: "This commit does not meet the scan policy.", variant: "destructive" },
+  needs_review: {
+    title: "Needs review",
+    note: "Do not ship yet. Some problems are not proven. Check each one by hand: fix it if it is real, or mark it false positive if it is not.",
+    variant: "info",
+  },
   cannot_tell: {
     title: "Needs more scans",
     note: "This is not a failure. This commit needs more scans before the answer can be yes or no.",
@@ -78,7 +83,7 @@ function verdictChecks(verdict: Verdict): Check[] {
     {
       label: "Nothing open blocks this commit",
       detail: `${over.length > 0 ? `${over.join(", ")}.` : openTotal === 0 ? "Nothing is open." : `${openTotal} open, all within the limits.`} Allowed: ${limits.critical} critical, ${limits.high} high, up to ${limits.medium} medium.`,
-      state: over.length > 0 ? "fail" : "ok",
+      state: openCheckState(verdict),
       problem: over.join(", "),
     },
   ];
@@ -172,10 +177,13 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
   const count = verdict.open.length;
   const older = Math.max(0, branchOpen - count);
   const oneOff = Math.max(0, count - branchOpen);
+  const toCheck = verdict.counts.needsValidation;
+  const blockers = verdictBlockers(verdict);
+  const provenBlocking = verdict.open.filter((f) => f.severity !== null && blockers.has(f.fingerprint)).length;
   const head =
     count === 0
       ? ""
-      : `${scanPlural(count, "open problem", "open problems")} on this commit. ${openProblemsSummary(count, verdictBlockers(verdict).size)} `;
+      : `${scanPlural(count, "open problem", "open problems")} on this commit. ${openProblemsSummary(count - toCheck, provenBlocking, toCheck)} `;
   const olderHint =
     older === 0
       ? ""
@@ -284,7 +292,7 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
         </Badge>
       </p>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Weighs every scan of this commit and your team's decisions.
+        {verdict.verdict === "needs_review" ? copy.note : "Weighs every scan of this commit and your team's decisions."}
       </p>
       <div className="flex items-center gap-2">
         {open > 0 && (

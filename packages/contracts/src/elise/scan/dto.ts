@@ -136,6 +136,13 @@ export const ScanRunnerSchema = z.object({
   name: z.string(),
 });
 
+export const CommitTotalsSchema = z.object({
+  findings: z.number().int().min(0),
+  scans: z.number().int().min(2),
+  unfinished: z.number().int().min(0),
+  reportedBy: z.record(z.string(), z.number().int().min(1)),
+});
+
 export const ScanStatusSchema = ScanOptionsSchema.extend({
   scanId: z.string(),
   accountId: z.string(),
@@ -167,6 +174,7 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   summary: ScanSummarySchema.nullish(),
   runner: ScanRunnerSchema.nullish(),
   archive: ScanArchiveRefSchema.nullish(),
+  commitTotals: CommitTotalsSchema.optional(),
 });
 
 export const ScanListSchema = z.object({
@@ -187,6 +195,7 @@ export type ScanUsage = z.infer<typeof ScanUsageSchema>;
 export type ScanPhaseUsage = z.infer<typeof ScanPhaseUsageSchema>;
 export type ScanState = z.infer<typeof ScanStateSchema>;
 export type ScanRunner = z.infer<typeof ScanRunnerSchema>;
+export type CommitTotals = z.infer<typeof CommitTotalsSchema>;
 export type ScanStatus = z.infer<typeof ScanStatusSchema>;
 export type ScanList = z.infer<typeof ScanListSchema>;
 export type ScanQueued = z.infer<typeof ScanQueuedSchema>;
@@ -489,12 +498,15 @@ export const RepoParamSchema = z.object({ repoId: z.uuid() });
 // latest full Scan (its newest Scan that weighs in a Verdict) did
 // not see it. checkedNotFound is true when, besides that, the
 // latest full Scan's check looked at it again and answered that
-// it is gone; it changes no state and no Verdict.
+// it is gone; it changes no state and no Verdict. scansDisagree
+// is true when that latest full Scan read the same commit as a
+// Scan that saw the problem. Absent from an older engine.
 // -----
 export const RepoFindingSchema = FindingSchema.extend({
   state: z.enum(REPO_FINDING_STATE_VALUES),
   unchecked: z.boolean(),
   checkedNotFound: z.boolean().optional(),
+  scansDisagree: z.boolean().optional(),
   firstSeenScanId: z.string(),
   fixedInScanId: z.string().nullable(),
   possibleDuplicateOf: z.string().nullable(),
@@ -519,6 +531,8 @@ export const RepoFindingListSchema = z.object({
 // scan of the same Skill and branch. fixed are problems the agent
 // checked and found gone (a full scan closes none of them);
 // notRechecked are ones that vanished without that evidence.
+// sameCommit is true when a full scan and the one it is compared
+// with read the same commit. Absent from an older engine.
 // -----
 export const DiffEntrySchema = z.object({
   fingerprint: z.string(),
@@ -540,6 +554,7 @@ export const ScanFixCheckSchema = z.object({
 export const ScanDiffSchema = z.object({
   scanId: z.string(),
   previousScanId: z.string().nullable(),
+  sameCommit: z.boolean().optional(),
   new: z.array(DiffEntrySchema),
   stillOpen: z.array(DiffEntrySchema),
   regressed: z.array(DiffEntrySchema),

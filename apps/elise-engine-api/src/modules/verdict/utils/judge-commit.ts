@@ -4,7 +4,7 @@ import {
   type FindingSeverityValue,
   type SeverityCounts,
   type Verdict,
-  type VerdictReasonCode,
+  type VerdictValue,
 } from "@repo/contracts/elise";
 import { SCAN_RECORDS_PRIOR_LIMIT } from "#/modules/scan-records";
 import { VERDICT_LIMITS } from "#/modules/verdict/constants";
@@ -83,6 +83,11 @@ const trustReasons = (read: JudgedScan[], counted: number, window: JudgedScan[])
   return reasons;
 };
 
+const provenOverLimit = (counts: ReturnType<typeof emptyCounts>): boolean =>
+  counts.critical > VERDICT_LIMITS.critical ||
+  counts.high > VERDICT_LIMITS.high ||
+  counts.medium > VERDICT_LIMITS.medium;
+
 const overLimit = (counts: ReturnType<typeof emptyCounts>): Reason | null => {
   const over: string[] = [];
   if (counts.critical > VERDICT_LIMITS.critical) over.push(`${counts.critical} critical`);
@@ -134,10 +139,15 @@ export const judgeCommit = ({ commit, scans, findings, triage, now }: JudgeInput
   const untrusted = trustReasons(read, counted, window);
   const over = overLimit(counts);
   const reasons: Reason[] = over ? [...untrusted, over] : untrusted;
-  const code: VerdictReasonCode | null = reasons[0]?.code ?? null;
+
+  const judged = (): VerdictValue => {
+    if (untrusted.length > 0) return "cannot_tell";
+    if (provenOverLimit(counts)) return "fail";
+    return counts.needsValidation > 0 ? "needs_review" : "pass";
+  };
 
   return {
-    verdict: untrusted.length > 0 ? "cannot_tell" : code === "over_limit" ? "fail" : "pass",
+    verdict: judged(),
     basis: "ai_audit",
     commit,
     reasons,

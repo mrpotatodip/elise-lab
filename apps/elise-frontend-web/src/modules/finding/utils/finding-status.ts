@@ -1,4 +1,4 @@
-import type { FindingState, FindingTriage } from "../schemas";
+import type { Finding, FindingState, FindingTriage, FindingTriageStatus } from "../schemas";
 
 export type FindingStatusKey =
   | "open"
@@ -11,6 +11,9 @@ export type FindingStatusKey =
 export type FindingGroup = "action" | "decided" | "scan";
 
 const RESOLVED_BY_PERSON: ReadonlySet<string> = new Set(["fixed", "false_positive", "accepted_risk", "duplicate"]);
+
+export const asksWhatWasChecked = (status: Finding["status"], decision: FindingTriageStatus) =>
+  status === "needs_validation" && decision === "false_positive";
 
 export const isResolvedByPerson = (triage: FindingTriage | null) =>
   triage !== null && RESOLVED_BY_PERSON.has(triage.status);

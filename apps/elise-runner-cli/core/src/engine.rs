@@ -45,4 +45,6 @@ pub(crate) struct Refusal {
 #[derive(Deserialize)]
 pub(crate) struct RefusalError {
     pub(crate) message: String,
+    #[serde(default)]
+    pub(crate) code: String,
 }

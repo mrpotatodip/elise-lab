@@ -259,7 +259,7 @@ An unresolved problem from the History that the older `lite` Scans were handed (
 A Finding whose fingerprint a succeeded Scan of the Repo that started earlier, on any Branch, already holds: it is stored with `origin` `carried`, the others with `new`, and a Scan's summary and its "new" badges count the two (#699). The dashboard's comparison with the previous Scan stays per Branch. Rows stored before are not corrected. In older `lite` Scans it meant a Prior finding that the agent re-checked and still saw.
 
 **Verdict**:
-The answer to "can this commit ship?": `pass`, `fail` or `cannot_tell`. It belongs to one commit and is computed on each request from the Scans of that commit. `pass` means the Scans found nothing over the limit, never that the commit is safe. `cannot_tell` means the Scans cannot be trusted yet (their Verdict weight is below 1, or a Prior finding was left unchecked). Only `pass` ships.
+The answer to "can this commit ship?": `pass`, `fail`, `needs_review` or `cannot_tell`. It belongs to one commit and is computed on each request from the Scans of that commit. `pass` means the Scans found nothing over the limit, never that the commit is safe. `fail` means proven problems are over the limit. `needs_review` means nothing proven is over the limit, but an open Finding is unproven (`needs_validation`) and a person has to check it. `cannot_tell` means the Scans cannot be trusted yet (their Verdict weight is below 1, or a Prior finding was left unchecked), and it wins over the others. Only `pass` ships.
 _Avoid_: Acceptance rate, score, safe
 
 **Verdict weight**:
@@ -502,8 +502,16 @@ An admin clearing another member's Two-factor because the Login lost both its Au
 _Avoid_: unlock, disable (for an admin's action)
 
 **Checked, not found**:
-What the Branch shows for an open problem the latest full Scan did not see, when that Scan's check Phase looked at it again and answered `gone`. Without that answer the problem shows as not re-checked. It changes no state and no Verdict.
+What the Branch shows for an open problem the latest full Scan did not see, when that Scan's check Phase looked at it again and answered `gone`. Without that answer the problem shows as not re-checked. It changes no state and no Verdict. When that Scan read the same commit as a Scan that saw the problem, it shows as Scans disagree instead.
 _Avoid_: closed, fixed, resolved
+
+**Scans disagree**:
+Two Scans of one commit answer differently about a problem: one reported it and a later one checked and called it gone. The code did not change, so it stays open until a person decides it. A problem the earlier Scan did not report reads "Found for the first time", not "New". Comparisons across commits keep their own words.
+_Avoid_: fixed, new, regression (for two Scans of one commit)
+
+**Commit total**:
+The problems all succeeded Scans of one commit reported, each counted once, with how many of those Scans reported each ("Reported by X of Y Scans"). Failed and Stopped Scans are left out, and a Partial Scan is counted and noted. It exists from two Scans of a commit on, and changes no severity and no Verdict.
+_Avoid_: confirmed by
 
 **Service token**:
 The secret `SCAN_API_TOKEN`. Only a server holds it, and every `/scans` route needs it as a bearer token.

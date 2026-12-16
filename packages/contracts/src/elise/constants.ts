@@ -160,6 +160,7 @@ export const CROSS_CHECK_MAX_BUDGET_USD = RUNNER_SPEND_LIMIT_MAX_USD;
 // scans are measured.
 // -----
 export const ACCEPTED_RISK_MAX_DAYS = 90;
+export const FINDING_NEEDS_NOTE_CODE = "FINDING_NEEDS_NOTE";
 export const VERDICT_MIN_SCANS = 1;
 export const VERDICT_SCAN_WEIGHTS = { quick: 1, standard: 1, deep: 1, lite: 1 } as const;
 

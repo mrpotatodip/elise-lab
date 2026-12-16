@@ -19,7 +19,7 @@ import {
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
 import { addBranchesTx, classifyBranchFailure } from "#/modules/branches";
-import { triageView } from "#/modules/findings/queries";
+import { severityRank, triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
   displayRepoUrlOf,
@@ -55,6 +55,7 @@ const branchTips = (db: AppDbType, tenantId: string, scope: BranchScope) =>
       branchId: sql<string>`${scans.branchId}`.as("tip_branch_id"),
       scanId: sql<string>`${scans.id}`.as("tip_scan_id"),
       checks: sql`${scans.openProblemChecks}`.as("tip_checks"),
+      commit: sql`${scans.commitSha}`.as("tip_commit"),
     })
     .from(scans)
     .where(and(branchScansWhere(tenantId, scope), weighedScanWhere))
@@ -65,6 +66,10 @@ const latestPerProblem = (db: AppDbType, tenantId: string, scope: BranchScope) =
   const tips = branchTips(db, tenantId, scope);
   const problem = sql`partition by ${scans.branchId}, ${scanFindings.fingerprint}`;
   const notSeenByTip = sql`(${tips.scanId} is not null and not coalesce(bool_or(${scans.id} = ${tips.scanId}) over (${problem}), false))`;
+  const checkedNotFound = sql`(${notSeenByTip} and coalesce(${tips.checks} @> jsonb_build_array(jsonb_build_object('fingerprint', ${scanFindings.fingerprint}, 'answer', 'gone')), false))`;
+  const seenOnTipCommit = sql`coalesce(bool_or(${scans.commitSha} = ${tips.commit}) over (${problem}), false)`;
+  const newestFirst = sql`${problem} order by ${scans.createdAt} desc, ${scans.id} desc`;
+  const ofNewestRead = sql`coalesce(${scans.commitSha} = first_value(${scans.commitSha}) over (${newestFirst}), ${scans.id} = first_value(${scans.id}) over (${newestFirst}))`;
   return db
     .selectDistinctOn([scans.branchId, scanFindings.fingerprint], {
       rowId: sql<string>`${scanFindings.id}`.as("latest_row_id"),
@@ -78,16 +83,22 @@ const latestPerProblem = (db: AppDbType, tenantId: string, scope: BranchScope) =
           "latest_first_seen_scan_id",
         ),
       unchecked: sql<boolean>`${notSeenByTip}`.as("latest_unchecked"),
-      checkedNotFound:
-        sql<boolean>`(${notSeenByTip} and coalesce(${tips.checks} @> jsonb_build_array(jsonb_build_object('fingerprint', ${scanFindings.fingerprint}, 'answer', 'gone')), false))`.as(
-          "latest_checked_not_found",
-        ),
+      checkedNotFound: sql<boolean>`${checkedNotFound}`.as("latest_checked_not_found"),
+      scansDisagree: sql<boolean>`(${checkedNotFound} and ${seenOnTipCommit})`.as("latest_scans_disagree"),
     })
     .from(scanFindings)
     .innerJoin(scans, eq(scans.id, scanFindings.scanId))
     .leftJoin(tips, eq(tips.branchId, scans.branchId))
     .where(branchScansWhere(tenantId, scope))
-    .orderBy(scans.branchId, scanFindings.fingerprint, desc(scans.createdAt), desc(scans.id), asc(scanFindings.id))
+    .orderBy(
+      scans.branchId,
+      scanFindings.fingerprint,
+      desc(ofNewestRead),
+      asc(severityRank),
+      desc(scans.createdAt),
+      desc(scans.id),
+      asc(scanFindings.id),
+    )
     .as("latest");
 };
 
@@ -133,6 +144,7 @@ export const repoFindingsEffect = (
           firstSeenScanId: latest.firstSeenScanId,
           unchecked: latest.unchecked,
           checkedNotFound: latest.checkedNotFound,
+          scansDisagree: latest.scansDisagree,
           history: scanRepoFindings,
           triage: scanFindingTriage,
           person: partyPersons,
@@ -166,6 +178,7 @@ export const repoFindingsEffect = (
           firstSeenScanId,
           unchecked,
           checkedNotFound,
+          scansDisagree,
           history,
           triage,
           person,
@@ -195,6 +208,7 @@ export const repoFindingsEffect = (
           state: branchStateOf(row),
           unchecked,
           checkedNotFound,
+          scansDisagree,
           firstSeenScanId,
           fixedInScanId: history?.fixedInScanId ?? null,
           possibleDuplicateOf: history?.possibleDuplicateOf ?? null,
@@ -519,7 +533,20 @@ export const scanDiffEffect = (
       return yield* new Invalid({ message: "Only a succeeded scan with recorded findings can be compared" });
     }
     const { branchId, fixCheckOf } = scan;
-    if (fixCheckOf !== null) return yield* fixCheckDiffEffect(db, tenantId, { ...scan, fixCheckOf }, unsealer);
+    const readSameCommit = (other: { commitSha: string | null } | undefined) =>
+      full && scan.commitSha !== null && other?.commitSha === scan.commitSha;
+    if (fixCheckOf !== null) {
+      const [first] = yield* Effect.tryPromise({
+        try: () =>
+          db
+            .select({ commitSha: scans.commitSha })
+            .from(scans)
+            .where(and(eq(scans.tenantId, tenantId), eq(scans.id, fixCheckOf))),
+        catch: toDbError,
+      });
+      const compared = yield* fixCheckDiffEffect(db, tenantId, { ...scan, fixCheckOf }, unsealer);
+      return { ...compared, sameCommit: readSameCommit(first) };
+    }
     if (branchId === null)
       return yield* new Invalid({ message: "A scan with no tracked branch has no history to compare with" });
     const earlier = and(
@@ -532,7 +559,12 @@ export const scanDiffEffect = (
     );
     const [previous] = yield* Effect.tryPromise({
       try: () =>
-        db.select({ id: scans.id }).from(scans).where(earlier).orderBy(desc(scans.createdAt), desc(scans.id)).limit(1),
+        db
+          .select({ id: scans.id, commitSha: scans.commitSha })
+          .from(scans)
+          .where(earlier)
+          .orderBy(desc(scans.createdAt), desc(scans.id))
+          .limit(1),
       catch: toDbError,
     });
     const rowsOf = (id: string) => diffRowsEffect(db, eq(scanFindings.scanId, id), unsealer);
@@ -585,6 +617,7 @@ export const scanDiffEffect = (
     const diff: ScanDiff = {
       scanId,
       previousScanId: previous?.id ?? null,
+      sameCommit: readSameCommit(previous),
       new: [],
       stillOpen: [],
       regressed: [],
