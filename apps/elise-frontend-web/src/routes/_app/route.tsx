@@ -7,7 +7,7 @@ import { runnerShownState, runnersQuery } from "#/modules/runner";
 import { ScanNewDialog, scansQuery, scanSidebarItems } from "#/modules/scan";
 import { hasAccessPower, isWatcher } from "@repo/contracts/elise";
 import { ShellFrame } from "#/modules/shell";
-import { groupsQuery, teamQuery } from "#/modules/team";
+import { groupsQuery, teamQuery, TeamOwnershipOffer } from "#/modules/team";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: ({ context, location }) => {
@@ -73,6 +73,7 @@ function AppLayout() {
       onReopenGettingStarted={() => setDismissed(false)}
       actions={showDashboard ? <ScanNewDialog variant={pageHasOwnPrimary ? "outline" : "default"} /> : undefined}
     >
+      <TeamOwnershipOffer />
       <Outlet />
     </ShellFrame>
   );

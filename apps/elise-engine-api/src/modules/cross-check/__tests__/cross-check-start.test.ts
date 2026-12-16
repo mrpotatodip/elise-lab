@@ -11,6 +11,7 @@ import {
   scans,
   tenantProjects,
   tenantRunners,
+  tenants,
 } from "@repo/db-elise/schema";
 import {
   CROSS_CHECK_JOB_FINDINGS_PER_REPO,
@@ -55,6 +56,7 @@ const ACTIVE_PLAN: PlanState = {
 let test: TestDb;
 let tenantId: string;
 let partyId: string;
+let bobParty: string;
 let otherTenantId: string;
 let projectId: string;
 let loneProjectId: string;
@@ -194,7 +196,7 @@ beforeAll(async () => {
     fingerprint: FP_DECIDED,
     status: "false_positive",
   });
-  const bobParty = (await seedTenant(test, "bob")).partyId;
+  bobParty = (await seedTenant(test, "bob")).partyId;
   await test.raw
     .insert(authUser)
     .values({ id: BOB, name: "Bob", email: "cross-start-bob@example.com", emailVerified: true, partyId: bobParty });
@@ -388,6 +390,21 @@ describe("POST /projects/:projectId/cross-check", () => {
     });
 
     expect(res.status).toBe(201);
+  });
+
+  it("refuses a person on Free who is not the Account owner, and queues nothing", async () => {
+    plan = null;
+    const [before] = await test.raw.select().from(tenants).where(eq(tenants.id, tenantId));
+    await test.raw.update(tenants).set({ ownerPartyId: bobParty }).where(eq(tenants.id, tenantId));
+    const res = await callAs(app, tenantId, `/projects/${projectId}/cross-check`, {
+      method: "POST",
+      body: { runner_id: runnerId },
+      env: { FREE_PLAN: "true" },
+    });
+    await test.raw.update(tenants).set({ ownerPartyId: before.ownerPartyId }).where(eq(tenants.id, tenantId));
+
+    expect([res.status, Envelope.parse(await res.json()).error]).toMatchObject([403, { code: "FREE_OWNER_ONLY" }]);
+    expect(await jobRows()).toEqual([]);
   });
 
   it("refuses a login without the Power to start a Scan", async () => {

@@ -33,6 +33,7 @@ export const tenants = pgTable(
     partyId: uuid("party_id")
       .notNull()
       .references(() => parties.id, { onDelete: "restrict" }),
+    ownerPartyId: uuid("owner_party_id").references(() => partyPersons.partyId, { onDelete: "restrict" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     timezone: text("timezone").notNull(),

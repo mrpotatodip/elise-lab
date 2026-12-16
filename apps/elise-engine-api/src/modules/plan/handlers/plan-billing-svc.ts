@@ -7,7 +7,16 @@ import {
   type RecurringBillingIntervalValue,
 } from "@repo/contracts/elise";
 import type { AppDbType, PoolDbType } from "#/lib/db-connection";
-import { Conflict, Invalid, NotFound, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
+import {
+  Conflict,
+  Forbidden,
+  Invalid,
+  NotFound,
+  toExternalError,
+  type DbError,
+  type ExternalError,
+} from "#/lib/effect-query";
+import { requireAccountOwnerEffect } from "#/modules/account-owner";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import {
   PLAN_LIFETIME_HOLDER_MESSAGE,
@@ -75,8 +84,9 @@ export const startPlanCheckoutSvc = (
   interval: BillingIntervalValue,
   lifetimePlacesTaken: number,
   now: Date,
-): Effect.Effect<PlanSessionUrl, DbError | Conflict | Invalid | ExternalError> =>
+): Effect.Effect<PlanSessionUrl, DbError | Conflict | Forbidden | Invalid | ExternalError> =>
   Effect.gen(function* () {
+    yield* requireAccountOwnerEffect(db, accountId, userId);
     const context = yield* billingContextEffect(db, accountId, userId);
     const { subscription } = context;
     yield* noLifetimeEffect(subscription);
@@ -126,7 +136,7 @@ export const checkoutPlanSvc = (
   planKey: string,
   interval: BillingIntervalValue,
   now: Date,
-): Effect.Effect<PlanSessionUrl, DbError | Conflict | Invalid | ExternalError> =>
+): Effect.Effect<PlanSessionUrl, DbError | Conflict | Forbidden | Invalid | ExternalError> =>
   Effect.gen(function* () {
     const taken = interval === "lifetime" ? yield* owner((db) => lifetimePlacesTakenEffect(db, accountId)) : 0;
     return yield* tenant((db) =>
@@ -142,8 +152,9 @@ export const changePlanSvc = (
   planKey: string,
   interval: RecurringBillingIntervalValue | undefined,
   now: Date,
-): Effect.Effect<PlanChangeResult, DbError | Conflict | Invalid | ExternalError> =>
+): Effect.Effect<PlanChangeResult, DbError | Conflict | Forbidden | Invalid | ExternalError> =>
   Effect.gen(function* () {
+    yield* requireAccountOwnerEffect(db, accountId, userId);
     const { subscription } = yield* billingContextEffect(db, accountId, userId);
     yield* noLifetimeEffect(subscription);
     if (subscription?.source !== "stripe" || subscription.status !== "active" || !subscription.stripeSubscriptionId) {
@@ -189,8 +200,9 @@ export const openBillingPortalSvc = (
   dashboardUrl: string,
   accountId: string,
   userId: string,
-): Effect.Effect<PlanSessionUrl, DbError | NotFound | ExternalError> =>
+): Effect.Effect<PlanSessionUrl, DbError | Forbidden | NotFound | ExternalError> =>
   Effect.gen(function* () {
+    yield* requireAccountOwnerEffect(db, accountId, userId);
     const { subscription } = yield* billingContextEffect(db, accountId, userId);
     const customerId = subscription?.stripeCustomerId;
     if (!customerId) return yield* Effect.fail(new NotFound({ message: "This account has no billing record yet" }));

@@ -6,6 +6,7 @@ export * from "./team-invite-dialog";
 export * from "./team-invite-invalid";
 export * from "./team-invite-skeleton";
 export * from "./team-members-card";
+export * from "./team-ownership-offer";
 export * from "./team-page";
 export * from "./team-page-skeleton";
 export * from "./two-factor-requirement-card";

@@ -21,6 +21,9 @@ export const REPO_CROSS_CHECK_LAST_RUN = {
 export const REPO_CROSS_CHECK_NOT_FOUND = "This project no longer exists. Reload the page.";
 export const REPO_CROSS_CHECK_FORBIDDEN = "Your role can't start scans, so it can't start a cross-check.";
 
+export const REPO_CROSS_CHECK_OWNER_ONLY =
+  "On Free only the account owner can start a cross-check. Ask the account owner.";
+
 export const REPO_CROSS_CHECK_COPY = {
   trigger: "Cross-check…",
   start: "Start cross-check",

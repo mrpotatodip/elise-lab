@@ -1,12 +1,13 @@
 import { Alert, AlertDescription } from "#/components/ui/alert";
-import { useCanManagePlan } from "../hooks";
+import { useAccountOwner, useCanManagePlan } from "../hooks";
 import type { PlanDetails } from "../schemas";
 import { planFreeView } from "../utils";
 import { PlanLimitAlert } from "./plan-limit-alert";
 
 export function PlanFreeNotice({ free }: { free: NonNullable<PlanDetails["free"]> }) {
   const view = planFreeView(free, useCanManagePlan());
-  if (view.next !== "none") return <PlanLimitAlert sentence={view.sentence} next={view.next} />;
+  const owner = useAccountOwner();
+  if (view.next !== "none") return <PlanLimitAlert sentence={view.sentence} next={view.next} owner={owner} />;
 
   return (
     <Alert variant="info">

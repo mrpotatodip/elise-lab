@@ -85,9 +85,34 @@ export const TeamInviteSchema = z.object({
   emailStatusAt: z.iso.datetime().nullable().optional(),
 });
 
+export const AccountOwnerSchema = z.object({
+  partyId: TeamPartyIdSchema,
+  name: z.string(),
+  isCaller: z.boolean(),
+});
+
+export const StartOwnerTransferBodySchema = z.object({ partyId: TeamPartyIdSchema });
+
+export const OwnerTransferSchema = z.object({
+  id: z.uuid(),
+  toPartyId: TeamPartyIdSchema,
+  expiresAt: z.coerce.date().transform((d) => d.toISOString()),
+});
+
+export const OwnerTransferEndedSchema = z.object({ id: z.uuid() });
+
+export const WaitingOwnerTransferSchema = OwnerTransferSchema.extend({ forCaller: z.boolean() });
+
+export const OwnerTransferReadSchema = z.object({
+  owner: AccountOwnerSchema.optional(),
+  ownerTransfer: WaitingOwnerTransferSchema.nullable(),
+});
+
 export const TeamListSchema = z.object({
   members: z.array(TeamMemberSchema),
   invites: z.array(TeamInviteSchema),
+  owner: AccountOwnerSchema.optional(),
+  ownerTransfer: WaitingOwnerTransferSchema.optional(),
 });
 
 export const CreatedTeamInviteSchema = z.object({
@@ -122,6 +147,12 @@ export type CreateTeamInviteBody = z.infer<typeof CreateTeamInviteBodySchema>;
 export type AcceptTeamInviteBody = z.infer<typeof AcceptTeamInviteBodySchema>;
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 export type TeamInvite = z.infer<typeof TeamInviteSchema>;
+export type AccountOwner = z.infer<typeof AccountOwnerSchema>;
+export type StartOwnerTransferBody = z.infer<typeof StartOwnerTransferBodySchema>;
+export type OwnerTransfer = z.infer<typeof OwnerTransferSchema>;
+export type OwnerTransferEnded = z.infer<typeof OwnerTransferEndedSchema>;
+export type WaitingOwnerTransfer = z.infer<typeof WaitingOwnerTransferSchema>;
+export type OwnerTransferRead = z.infer<typeof OwnerTransferReadSchema>;
 export type TeamList = z.infer<typeof TeamListSchema>;
 export type CreatedTeamInvite = z.infer<typeof CreatedTeamInviteSchema>;
 export type TeamDeleted = z.infer<typeof TeamDeletedSchema>;

@@ -3,9 +3,9 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { PLAN_LIFETIME_CONDITIONS, PLAN_LIFETIME_REFUND_LINE } from "../constants";
-import { usePlanActions } from "../hooks";
+import { useAccountOwner, usePlanActions } from "../hooks";
 import type { PlanDetails, PlanOffer } from "../schemas";
-import { planLifetimeViews, planMemberCap, type PlanLifetimeView } from "../utils";
+import { planAskOwner, planLifetimeViews, planMemberCap, type PlanLifetimeView } from "../utils";
 import { PlanSupportLine } from "./plan-support-line";
 
 function BuyButton({ offer, blocked }: Pick<PlanLifetimeView, "offer" | "blocked">) {
@@ -39,6 +39,7 @@ type LifetimeOffersProps = {
 };
 
 export function LifetimeOffers({ data, offers, canManage }: LifetimeOffersProps) {
+  const owner = useAccountOwner();
   const views = planLifetimeViews(data, offers);
   if (views.length === 0) return null;
 
@@ -75,7 +76,7 @@ export function LifetimeOffers({ data, offers, canManage }: LifetimeOffersProps)
                 <BuyButton offer={offer} blocked={blocked} />
               ) : (
                 <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-                  Ask an account admin to change the plan.
+                  {planAskOwner(owner, "change the plan")}
                 </p>
               )}
             </CardContent>

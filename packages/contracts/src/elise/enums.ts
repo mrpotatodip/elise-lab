@@ -43,6 +43,10 @@ export const INVITE_EMAIL_STATUS_VALUES = ["not_sent", "sent", "failed"] as cons
 
 export type InviteEmailStatusValue = (typeof INVITE_EMAIL_STATUS_VALUES)[number];
 
+export const OWNER_TRANSFER_RESOLUTION_VALUES = ["accepted", "declined", "cancelled", "replaced", "expired"] as const;
+
+export type OwnerTransferResolutionValue = (typeof OWNER_TRANSFER_RESOLUTION_VALUES)[number];
+
 // -----
 // Scans. Twins of the CHECK constraints on
 // scans, scan_findings and scan_finding_triage in db-elise;

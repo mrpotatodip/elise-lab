@@ -90,23 +90,36 @@ const startScan = (tenantId: string, name: string) =>
 
 const REPO_FULL = { status: 409, code: "FREE_REPO_LIMIT" };
 
-describe("Free holds 1 Repo", () => {
-  it.each([
-    ["a second Repo", (tenantId: string) => addRepo(tenantId, "two")],
-    ["an Upload app beside it", (tenantId: string) => addUploadApp(tenantId, "Billing")],
-    ["a Scan of a new Repo", (tenantId: string) => startScan(tenantId, "three")],
-  ])("refuses %s", async (name, second) => {
-    const tenantId = await account(`repo-${name.replaceAll(" ", "-")}`);
-    await addRepo(tenantId, "one");
+const fillRepos = async (tenantId: string, count: number) => {
+  const added = [];
+  for (let index = 0; index < count; index += 1) added.push(await addRepo(tenantId, `fill-${index}`));
+  return added;
+};
 
-    expect(await second(tenantId)).toMatchObject(REPO_FULL);
+describe("Free holds 10 Repos", () => {
+  it("takes the 10th Repo", async () => {
+    const tenantId = await account("repo-tenth");
+
+    expect((await fillRepos(tenantId, 10)).map((res) => res.status)).toEqual(Array(10).fill(200));
   });
 
-  it("counts an Upload app as the Repo", async () => {
+  it.each([
+    ["an 11th Repo", (tenantId: string) => addRepo(tenantId, "eleven")],
+    ["an Upload app beside them", (tenantId: string) => addUploadApp(tenantId, "Billing")],
+    ["a Scan of a new Repo", (tenantId: string) => startScan(tenantId, "three")],
+  ])("refuses %s", async (name, eleventh) => {
+    const tenantId = await account(`repo-${name.replaceAll(" ", "-")}`);
+    await fillRepos(tenantId, 10);
+
+    expect(await eleventh(tenantId)).toMatchObject(REPO_FULL);
+  });
+
+  it("counts an Upload app as one of the Repos", async () => {
     const tenantId = await account("zip-first");
     await addUploadApp(tenantId, "Billing");
+    await fillRepos(tenantId, 9);
 
-    expect(await addRepo(tenantId, "one")).toMatchObject(REPO_FULL);
+    expect(await addRepo(tenantId, "eleven")).toMatchObject(REPO_FULL);
   });
 
   it("scans the Repo it holds, and lets it be added again", async () => {
@@ -118,19 +131,20 @@ describe("Free holds 1 Repo", () => {
 
   it.each([
     ["restored", (tenantId: string, removed: string) => send(tenantId, `/repos/${removed}/restore`)],
-    ["added again", (tenantId: string) => addRepo(tenantId, "one")],
-    ["scanned", (tenantId: string) => startScan(tenantId, "one")],
+    ["added again", (tenantId: string) => addRepo(tenantId, "fill-0")],
+    ["scanned", (tenantId: string) => startScan(tenantId, "fill-0")],
   ])("frees the place of a removed Repo, which cannot be %s while another holds it", async (name, back) => {
     const tenantId = await account(`removed-${name.replaceAll(" ", "-")}`);
-    const first = await addRepo(tenantId, "one");
+    const [first] = await fillRepos(tenantId, 10);
     await removeRepo(tenantId, first.id);
 
     expect((await addRepo(tenantId, "two")).status).toBe(200);
     expect(await back(tenantId, first.id)).toMatchObject(REPO_FULL);
   });
 
-  it("lets only one of two adds at once take the place", async () => {
+  it("lets only one of two adds at once take the last place", async () => {
     const tenantId = await account("repo-race");
+    await fillRepos(tenantId, 9);
 
     const answers = await Promise.all([addRepo(tenantId, "left"), addRepo(tenantId, "right")]);
 
@@ -171,19 +185,32 @@ const approveLogin = async (tenantId: string, runScans = true) => {
 
 const RUNNER_FULL = { status: 409, code: "FREE_RUNNER_LIMIT" };
 
-describe("Free holds 1 Runner", () => {
-  it.each([
-    ["a second pairing code", (tenantId: string) => addRunner(tenantId)],
-    ["a login from a computer", (tenantId: string) => approveLogin(tenantId)],
-  ])("refuses %s", async (name, second) => {
-    const tenantId = await account(`runner-${name.replaceAll(" ", "-")}`);
-    expect((await addRunner(tenantId)).status).toBe(201);
+const fillRunners = async (tenantId: string, count: number) => {
+  const added = [];
+  for (let index = 0; index < count; index += 1) added.push(await addRunner(tenantId));
+  return added;
+};
 
-    expect(await second(tenantId)).toMatchObject(RUNNER_FULL);
+describe("Free holds 10 Runners", () => {
+  it("takes the 10th Runner", async () => {
+    const tenantId = await account("runner-tenth");
+
+    expect((await fillRunners(tenantId, 10)).map((res) => res.status)).toEqual(Array(10).fill(201));
   });
 
-  it("refuses a pairing code after a computer logged in as the Runner", async () => {
+  it.each([
+    ["an 11th pairing code", (tenantId: string) => addRunner(tenantId)],
+    ["a login from a computer", (tenantId: string) => approveLogin(tenantId)],
+  ])("refuses %s", async (name, eleventh) => {
+    const tenantId = await account(`runner-${name.replaceAll(" ", "-")}`);
+    await fillRunners(tenantId, 10);
+
+    expect(await eleventh(tenantId)).toMatchObject(RUNNER_FULL);
+  });
+
+  it("refuses a pairing code after a computer logged in as the 10th Runner", async () => {
     const tenantId = await account("logged-in");
+    await fillRunners(tenantId, 9);
     expect((await approveLogin(tenantId)).status).toBe(200);
 
     expect(await addRunner(tenantId)).toMatchObject(RUNNER_FULL);
@@ -191,14 +218,14 @@ describe("Free holds 1 Runner", () => {
 
   it("lets a person log the CLI in without a Runner place", async () => {
     const tenantId = await account("cli-only");
-    await addRunner(tenantId);
+    await fillRunners(tenantId, 10);
 
     expect((await approveLogin(tenantId, false)).status).toBe(200);
   });
 
   it("frees the place of a removed Runner", async () => {
     const tenantId = await account("replaced");
-    const first = await addRunner(tenantId);
+    const [first] = await fillRunners(tenantId, 10);
     expect((await removeRunner(tenantId, first.id)).status).toBe(200);
 
     expect((await addRunner(tenantId)).status).toBe(201);
@@ -206,7 +233,7 @@ describe("Free holds 1 Runner", () => {
 
   it("frees the place of a pairing code nobody used in time", async () => {
     const tenantId = await account("expired-code");
-    await addRunner(tenantId);
+    await fillRunners(tenantId, 10);
     await test.raw
       .update(tenantRunners)
       .set({ pairingExpiresAt: new Date(Date.now() - 1000) })
@@ -215,8 +242,9 @@ describe("Free holds 1 Runner", () => {
     expect((await addRunner(tenantId)).status).toBe(201);
   });
 
-  it("lets only one of two adds at once take the place", async () => {
+  it("lets only one of two adds at once take the last place", async () => {
     const tenantId = await account("runner-race");
+    await fillRunners(tenantId, 9);
 
     const answers = await Promise.all([addRunner(tenantId), addRunner(tenantId)]);
 

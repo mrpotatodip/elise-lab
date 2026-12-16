@@ -6,6 +6,12 @@ export type AuditAction =
   | "team.invite.created"
   | "team.invite.revoked"
   | "team.invite.accepted"
+  | "team.owner_transfer.started"
+  | "team.owner_transfer.replaced"
+  | "team.owner_transfer.cancelled"
+  | "team.owner_transfer.declined"
+  | "team.owner_transfer.expired"
+  | "team.owner_transfer.accepted"
   | "team.two_factor.reset"
   | "team.two_factor_requirement.set"
   | "two_factor.enabled"
@@ -42,6 +48,9 @@ export type AuditDetails = {
   email?: string;
   role?: string | null;
   partyId?: string;
+  fromPartyId?: string;
+  toPartyId?: string;
+  roleChanged?: boolean;
   groupIds?: string[];
   projectId?: string | null;
   reason?: "replaced" | "revoked";

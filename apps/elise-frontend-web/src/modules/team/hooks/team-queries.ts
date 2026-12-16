@@ -1,5 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
-import { fetchGroups, fetchTeam, fetchTeamRoles, fetchTwoFactorRequirement, previewTeamInvite } from "../api";
+import {
+  fetchGroups,
+  fetchOwnerTransfer,
+  fetchTeam,
+  fetchTeamRoles,
+  fetchTwoFactorRequirement,
+  previewTeamInvite,
+} from "../api";
 
 export const teamKeys = {
   all: ["team"] as const,
@@ -16,6 +23,9 @@ export const twoFactorRequirementQuery = () =>
     queryKey: [...teamKeys.all, "two-factor-requirement"] as const,
     queryFn: () => fetchTwoFactorRequirement(),
   });
+
+export const ownerTransferQuery = () =>
+  queryOptions({ queryKey: [...teamKeys.all, "owner-transfer"] as const, queryFn: () => fetchOwnerTransfer() });
 
 export const teamRolesQuery = () =>
   queryOptions({ queryKey: teamKeys.roles(), queryFn: () => fetchTeamRoles(), staleTime: Infinity });

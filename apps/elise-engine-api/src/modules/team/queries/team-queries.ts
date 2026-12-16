@@ -34,6 +34,7 @@ import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db
 import { Conflict, DbError, Forbidden, Invalid, NotFound, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import { TRIAL_MAX_MEMBERS } from "#/lib/trial-plan";
+import { waitingOwnerTransferEffect } from "./owner-transfer-queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { readOnFree } from "#/modules/billing";
 import { createPersonLogin } from "#/modules/person-logins";
@@ -114,7 +115,12 @@ export const listAssignableRolesEffect = (db: AppDbType, tenantId: string): Effe
     catch: toDbError,
   });
 
-export const listTeamEffect = (db: AppDbType, tenantId: string, now: Date): Effect.Effect<TeamList, DbError> =>
+export const listTeamEffect = (
+  db: AppDbType,
+  tenantId: string,
+  now: Date,
+  callerUserId?: string,
+): Effect.Effect<TeamList, DbError> =>
   Effect.gen(function* () {
     const members = yield* Effect.tryPromise({
       try: () =>
@@ -174,7 +180,10 @@ export const listTeamEffect = (db: AppDbType, tenantId: string, now: Date): Effe
 
     const groupsOfMember = groupIdsBy(memberGroups);
     const groupsOfInvite = groupIdsBy(inviteGroups);
+    const { owner, ownerTransfer } = yield* waitingOwnerTransferEffect(db, tenantId, callerUserId, now);
     return {
+      owner,
+      ownerTransfer: ownerTransfer ?? undefined,
       members: members.map((member) => ({ ...member, groupIds: groupsOfMember.get(member.partyId) ?? [] })),
       invites: invites.map((invite) => ({
         ...invite,

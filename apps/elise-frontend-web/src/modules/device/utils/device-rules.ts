@@ -31,7 +31,7 @@ export const devicePlans = (accounts: readonly MeAccount[]): DevicePlans => ({
 });
 
 export const deviceLimitNext = (plans: DevicePlans, accountId: string) => {
-  if (!plans.planAdminOf.includes(accountId)) return "askAdmin" as const;
+  if (!plans.planAdminOf.includes(accountId)) return "askOwner" as const;
   return accountId === plans.sessionAccountId ? ("upgrade" as const) : ("none" as const);
 };
 

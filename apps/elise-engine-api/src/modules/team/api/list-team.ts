@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
-import { requirePower } from "#/lib/require-power";
+import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { AccountHeaderSchema } from "#/schemas";
 import { listTeamSvc } from "#/modules/team/handlers";
@@ -16,7 +16,8 @@ app.get(
   zValidator("header", AccountHeaderSchema),
   async (c) => {
     const { "x-account-id": accountId } = c.req.valid("header");
-    const data = await c.get("deps").withTenant(c, accountId, (db) => runEffect(listTeamSvc(db, accountId)));
+    const userId = userIdOf(c);
+    const data = await c.get("deps").withTenant(c, accountId, (db) => runEffect(listTeamSvc(db, accountId, userId)));
     return c.json({ data, error: null });
   },
 );

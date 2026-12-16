@@ -43,6 +43,7 @@ import {
   openFindingsOfRepoEffect,
   projectStartEffect,
 } from "#/modules/cross-check/queries";
+import { requireFreeStarterEffect } from "#/modules/scans/handlers";
 import { sealerEffect } from "#/modules/sealed-data";
 import type { AppDeps, Bindings } from "#/types/variables";
 
@@ -77,6 +78,7 @@ export const startCrossCheckSvc = (
       return yield* new Conflict({ message: CROSS_CHECK_ALREADY_RUNNING, code: CROSS_CHECK_ALREADY_RUNNING_CODE });
 
     const spend = yield* deps.monthSpend(db, accountId);
+    yield* requireFreeStarterEffect(env, db, spend, accountId, userId);
     const { onFree, plan } = effectivePlanOf(env, spend.plan);
     const block = onFree ? null : scanBlockOf(plan, true, now);
     if (block) return yield* new RateLimited(block);

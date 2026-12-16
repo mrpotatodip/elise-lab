@@ -173,15 +173,33 @@ export const planTrialSentence = (view: PlanTrialView) => {
     return "Your first Scan starts a 7-day free trial for one person. No card is needed.";
   const date = planDateLabel(view.endsAt);
   if (view.state === "ended") {
-    return `The free trial ended on ${date}. Subscribe to run new Scans. Reports, Findings and Files stay readable.`;
+    return `The free trial ended on ${date}. The account owner can subscribe to run new Scans. Reports, Findings and Files stay readable.`;
   }
   const days = view.daysLeft === 1 ? "1 day" : `${view.daysLeft} days`;
   return `Free trial: ${days} left, ends ${date}. No card is needed.`;
 };
 
+type PlanOwner = PlanDetails["owner"];
+
+export const planOwnerSentence = (owner: NonNullable<PlanOwner>) =>
+  owner.isCaller
+    ? "You are the account owner. Only you can change the plan and billing."
+    : `${owner.name} is the account owner. Only they can change the plan and billing.`;
+
+export const planAskOwner = (owner: PlanOwner, task: string) =>
+  owner === undefined || owner.isCaller
+    ? `Ask the account owner to ${task}.`
+    : `Ask ${owner.name}, the account owner, to ${task}.`;
+
+export const planMayPay = (hasPower: boolean, plan: Pick<PlanDetails, "owner"> | undefined) =>
+  hasPower && plan !== undefined && plan.owner?.isCaller !== false;
+
 export const planFreeView = (free: NonNullable<PlanDetails["free"]>, canManage: boolean) => {
-  const resets = `The count resets on ${planDateLabel(free.resetsAt)} (UTC).`;
-  const upgrade = canManage ? ("upgrade" as const) : ("askAdmin" as const);
+  const daily = free.period === "day";
+  const resets = daily
+    ? "The count resets at midnight UTC."
+    : `The count resets on ${planDateLabel(free.resetsAt)} (UTC).`;
+  const upgrade = canManage ? ("upgrade" as const) : ("askOwner" as const);
   if (free.paused === true)
     return {
       sentence: "New Free accounts are paused for now. This account needs a paid plan to run its first Scan.",
@@ -189,29 +207,21 @@ export const planFreeView = (free: NonNullable<PlanDetails["free"]>, canManage: 
     };
   if (free.scansLeft > 0)
     return {
-      sentence: `${free.scansLeft} of ${free.scanLimit} Free Scans left this month. ${resets}`,
+      sentence: daily
+        ? `${free.scansLeft} of ${free.scanLimit} free Scans left today. ${resets}`
+        : `${free.scansLeft} of ${free.scanLimit} Free Scans left this month. ${resets}`,
       next: "none" as const,
     };
   return {
-    sentence: `No Free Scans left this month, counting any still running. ${resets} Earlier Reports stay open.`,
+    sentence: `No free Scans left ${daily ? "today" : "this month"}, counting any still running. ${resets} Earlier Reports stay open.`,
     next: upgrade,
   };
 };
 
-export const planFreeStartView = (free: NonNullable<PlanDetails["free"]>, isAdmin: boolean) => {
-  if (!isAdmin)
-    return { sentence: "On Free only an account admin starts Scans. Ask an account admin.", blocked: true, pick: null };
-  const { keep } = free;
-  if (keep === undefined) return null;
-  const blocked = Object.values(keep).includes(null);
-  return {
-    sentence: blocked
-      ? "This account holds more than Free does. Nothing is deleted. Pick what to keep using, then start Scans."
-      : "This account holds more than Free does. Nothing is deleted. Scans run only on what is picked here.",
-    blocked,
-    pick: keep,
-  };
-};
+export const planFreeStartBlock = (free: PlanDetails["free"], owner: PlanOwner) =>
+  free === undefined || owner === undefined || owner.isCaller
+    ? null
+    : `On Free only the account owner starts Scans. ${planAskOwner(owner, "start this one")}`;
 
 export const planUpgradeOffer = (offers: PlanOffer[], seats: PlanDetails["seats"] | undefined) => {
   const used = seats === undefined ? 0 : seats.members + seats.pendingInvites;

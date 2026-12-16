@@ -277,7 +277,7 @@ describe("resuming a Scan", () => {
   it("refuses an Account at its live-Scan limit", async () => {
     const old = await seedScan();
     const filler: string[] = [];
-    for (const index of [1, 2, 3]) {
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const repoId = await seedRepo(test, tenantId, `https://github.com/octocat/live-${index}`);
       const id = `resume-live-${index}`;
       filler.push(id);

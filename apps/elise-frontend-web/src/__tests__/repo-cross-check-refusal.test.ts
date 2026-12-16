@@ -26,6 +26,10 @@ describe("crossCheckRefusal", () => {
       refused("Your plan has no scans left this month", 429, "NO_ACTIVE_PLAN"),
       "Your plan has no scans left this month",
     ],
+    [
+      refused("any words", 403, "FREE_OWNER_ONLY"),
+      "On Free only the account owner can start a cross-check. Ask the account owner.",
+    ],
     [new Error("network down"), "network down"],
   ])("says %s in plain words", (error, plain) => {
     expect(crossCheckRefusal(error)).toBe(plain);

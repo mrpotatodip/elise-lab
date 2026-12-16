@@ -43,6 +43,7 @@ describe("GET /openapi.json", () => {
       "DELETE /runners/me",
       "DELETE /runners/{runnerId}",
       "DELETE /team/invites/{inviteId}",
+      "DELETE /team/owner-transfer",
       "DELETE /usage/anthropic-key",
       "GET /cli-access",
       "GET /files",
@@ -69,6 +70,7 @@ describe("GET /openapi.json", () => {
       "GET /scans/{scanId}/trace",
       "GET /team",
       "GET /team/invites/{token}",
+      "GET /team/owner-transfer",
       "GET /team/roles",
       "GET /team/two-factor-requirement",
       "GET /usage",
@@ -116,6 +118,9 @@ describe("GET /openapi.json", () => {
       "POST /team/invites",
       "POST /team/invites/{token}/accept",
       "POST /team/members/{partyId}/two-factor/reset",
+      "POST /team/owner-transfer",
+      "POST /team/owner-transfer/accept",
+      "POST /team/owner-transfer/decline",
       "POST /usage/plan/change",
       "POST /usage/plan/checkout",
       "POST /usage/plan/portal",
@@ -125,7 +130,6 @@ describe("GET /openapi.json", () => {
       "PUT /repos/{repoId}/project-role",
       "PUT /team/two-factor-requirement",
       "PUT /usage/anthropic-key",
-      "PUT /usage/plan/free-selection",
       "PUT /usage/signals",
     ]);
   });

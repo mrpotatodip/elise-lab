@@ -13,18 +13,23 @@ export const signedInUserId = async (c: Context<AppEnv>): Promise<string> => {
   return userId;
 };
 
-export const assertPower = async (c: Context<AppEnv>, power: AccessPower): Promise<string> => {
-  const deps = c.get("deps");
+export const assertAccount = async (
+  c: Context<AppEnv>,
+  allows: (userId: string, accountId: string) => Promise<boolean>,
+): Promise<string> => {
   const userId = await signedInUserId(c);
 
   const header = AccountHeaderSchema.safeParse({ "x-account-id": c.req.header("x-account-id") });
   if (!header.success) throw new ValidationError("x-account-id: must be the ID of one of your accounts");
-  if (!(await deps.userHasPower(c, userId, header.data["x-account-id"], power))) {
+  if (!(await allows(userId, header.data["x-account-id"]))) {
     throw new ForbiddenError("Your role in this account cannot do this");
   }
   annotateAccount(header.data["x-account-id"]);
   return userId;
 };
+
+export const assertPower = (c: Context<AppEnv>, power: AccessPower): Promise<string> =>
+  assertAccount(c, (userId, accountId) => c.get("deps").userHasPower(c, userId, accountId, power));
 
 export const requirePower = (power: AccessPower) =>
   createMiddleware<AppEnv>(async (c, next) => {
