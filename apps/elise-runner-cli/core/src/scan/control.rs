@@ -9,7 +9,13 @@ pub enum Event {
     RepairStarted,
     ResultSent { sent: bool },
     StoppedFromElise { repo: String, kept: Option<PathBuf> },
-    Ended { ok: bool, repo: String, message: String, kept: Option<PathBuf>, cross_check: Option<CrossCheckTally> },
+    Ended { ok: bool, repo: String, message: String, kept: Option<PathBuf>, job: EndedJob },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EndedJob {
+    Scan,
+    CrossCheck(Option<CrossCheckTally>),
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -17,8 +23,18 @@ pub enum Event {
 pub struct CrossCheckTally {
     pub findings_sent: usize,
     pub findings_judged: usize,
+    pub findings_without_verdict: usize,
     pub verdicts: VerdictCounts,
     pub left_out: Vec<LeftOut>,
+    #[serde(flatten)]
+    pub saved: Option<Saved>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Saved {
+    pub stored: usize,
+    pub downgraded: usize,
+    pub dropped: usize,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]

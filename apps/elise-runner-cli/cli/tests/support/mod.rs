@@ -68,6 +68,7 @@ pub struct State {
     repo_posts: Vec<serde_json::Value>,
     cross_check_posts: Vec<(String, serde_json::Value)>,
     cross_check_jobs: VecDeque<String>,
+    cross_check_result_answer: Option<(u16, String)>,
     status_script: VecDeque<String>,
     reports: BTreeMap<String, String>,
     scan_start_refusal: Option<(u16, String)>,
@@ -823,7 +824,11 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             (200, format!(r#"{{"data":{job},"error":null}}"#))
         }
         ("POST", path) if live && path.starts_with("/runners/cross-checks/") && path.ends_with("/result") => {
-            (200, r#"{"data":{"ok":true},"error":null}"#.to_string())
+            state.cross_check_result_answer.clone().unwrap_or_else(|| {
+                let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+                let stored = body["verdicts"].as_array().map_or(0, Vec::len);
+                data(serde_json::json!({ "recorded": true, "stored": stored, "downgraded": 0, "dropped": 0 }))
+            })
         }
         ("POST", "/runners/claim") if live && state.empty_claims > 0 => {
             state.empty_claims -= 1;
@@ -1680,7 +1685,15 @@ impl Running {
 
 #[cfg(unix)]
 pub fn run_a_cross_check(args: &[&str], answer: serde_json::Value) -> Output {
+    let output = run_a_cross_check_answered(args, answer, None);
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    output
+}
+
+#[cfg(unix)]
+pub fn run_a_cross_check_answered(args: &[&str], answer: serde_json::Value, reply: Option<(u16, &str)>) -> Output {
     let engine = Engine::start();
+    engine.state.lock().unwrap().cross_check_result_answer = reply.map(|(status, body)| (status, body.to_string()));
     let mut runner = Runner::new(&engine);
     let paired = runner.run(&["pair", CODE, "--yes"], "");
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
@@ -1702,9 +1715,7 @@ pub fn run_a_cross_check(args: &[&str], answer: serde_json::Value) -> Output {
         ],
         "model": "m", "effort": "e", "maxBudgetUsd": 3.0
     }));
-    let output = runner.run(args, "");
-    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
-    output
+    runner.run(args, "")
 }
 
 pub fn until(mut done: impl FnMut() -> bool) -> bool {
