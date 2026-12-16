@@ -60,7 +60,7 @@ const openRootSpan = (c: HonoContext<AppEnv>, telemetry: EnabledTelemetry) => {
       startTime: nowNanos(),
       kind: "server",
       root: false,
-      sampled: true,
+      sampled,
     });
     rootSpan.attribute("http.request.method", c.req.method);
     return { tracer, rootSpan, buffer };

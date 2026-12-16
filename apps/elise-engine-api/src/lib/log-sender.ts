@@ -21,7 +21,7 @@ const replayInto = (otlp: Logger.Logger<unknown, void>) =>
     otlp.log({ ...options, date: record.time, logLevel: LEVELS[record.level], message: record.message });
   });
 
-const replay = (record: LogRecord) => Effect.log(record).pipe(Effect.annotateLogs(record.fields));
+const logWithFields = (record: LogRecord) => Effect.log(record).pipe(Effect.annotateLogs(record.fields));
 
 export const otlpLogSender = (
   env: Pick<Bindings, "AXIOM_TOKEN" | "AXIOM_LOGS_URL" | "AXIOM_LOGS_DATASET">,
@@ -48,7 +48,7 @@ export const otlpLogSender = (
     }).pipe(Effect.map(replayInto));
 
     await runEffect(
-      Effect.forEach(records, replay, { discard: true }).pipe(
+      Effect.forEach(records, logWithFields, { discard: true }).pipe(
         Effect.provide(
           Logger.layer([logger], { mergeWithExisting: false }).pipe(
             Layer.provide(

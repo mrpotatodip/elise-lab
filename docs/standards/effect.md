@@ -5,7 +5,7 @@
 **Doesn't cover:** code that doesn't import `effect`. Plain `async` code follows the rules of its own scope.
 
 **Packages:**
-- `effect`: the library. The engine (`apps/elise-engine-api`) runs Effect 4, pinned to an exact version because its log sender uses modules marked `@stability unstable`, which may change in a minor release. Every other project still runs Effect 3 until it moves on its own. The rules hold for both; where a name differs, the example uses the v4 name and gives the v3 one next to it. Names that changed for us: `Effect.catchAll` → `Effect.catch`, `Effect.either` → `Effect.result` (`Left`/`Right` → `Failure`/`Success`), `Cause.failureOption` → `Cause.findErrorOption`, `Cause.isDie` → `Cause.hasDies`, and `Tracer.span` takes one options object. Check the v4 docs (under `/docs/v4/`) before copying a v3 example into the engine.
+- `effect`: the library. The engine (`apps/elise-engine-api`) runs Effect 4, pinned to an exact version because its log sender uses modules marked `@stability unstable`, which may change in a minor release. Every other project still runs Effect 3 until it moves on its own. The rules hold for both; where a name differs, the example uses the v4 name and gives the v3 one next to it. Names that changed for us: `Effect.catchAll` → `Effect.catch`, `Effect.either` → `Effect.result` (`Left`/`Right` → `Failure`/`Success`), `Cause.failureOption` → `Cause.findErrorOption`, `Cause.isDie` → `Cause.hasDies`, `Context.Tag` → `Context.Service`, and `Tracer.span` takes one options object. Check the v4 docs (under `/docs/v4/`) before copying a v3 example into the engine.
 
 | # | Section |
 |---|---|
@@ -186,7 +186,7 @@ expect(error._tag).toBe("NotFound");
 
 **5.2 `[House]` Pass dependencies in, so tests need no module mocking.** Take the database client (or any I/O) as an argument, or provide it as an Effect service when many effects share it ([docs](https://effect.website/docs/requirements-management/services/)). A stub then replaces it directly.
 
-**5.3 `[House]` Cover each failure at least once.** For every tag an effect declares, one test makes it fail that way: a stub that rejects (`DbError`), an empty result (`NotFound`), a constraint error code (`Conflict`). For a defect (2.4), assert the `Exit` is a die with `Cause.isDie`.
+**5.3 `[House]` Cover each failure at least once.** For every tag an effect declares, one test makes it fail that way: a stub that rejects (`DbError`), an empty result (`NotFound`), a constraint error code (`Conflict`). For a defect (2.4), assert the `Exit` is a die with `Cause.hasDies` (Effect 3: `Cause.isDie`).
 
 ---
 
@@ -230,4 +230,4 @@ The three layer rules (6.1, 6.2, 6.4) are on for `handlers/` and `queries/`, and
 
 **6.8 `[House]` Queues, workflow steps and the sandbox's public methods may also run effects.** They are entry points the platform calls, like a route. A workflow step runs one effect, once, and adds no `Effect.retry` of its own: Cloudflare already retries the step (2.8).
 
-**6.9 `[House]` The engine does not use `Layer` or `Context.Tag`.** Pass dependencies as arguments or through the app's dependency object (`AppDeps`), as 5.2 says. The run point (`runEffect`) may provide the tracer once, read from the request's `AsyncLocalStorage` (`requestContext`); modules still declare no requirements. The one other exception is the log sender (`src/lib/log-sender.ts`): Effect's `OtlpLogger` (`effect/observability`, with `FetchHttpClient` from `effect/http`) comes as layers, which that file provides to its own run and to nothing else.
+**6.9 `[House]` The engine does not use `Layer` or `Context.Service` (Effect 3: `Context.Tag`).** Pass dependencies as arguments or through the app's dependency object (`AppDeps`), as 5.2 says. The run point (`runEffect`) may provide the tracer once, read from the request's `AsyncLocalStorage` (`requestContext`); modules still declare no requirements. The one other exception is the log sender (`src/lib/log-sender.ts`): Effect's `OtlpLogger` (`effect/observability`, with `FetchHttpClient` from `effect/http`) comes as layers, which that file provides to its own run and to nothing else.
