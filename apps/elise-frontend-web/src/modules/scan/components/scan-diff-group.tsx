@@ -16,7 +16,9 @@ const RANK = new Map<string | null, number>([...SEVERITIES.map((s, i) => [s, i] 
 
 const bySeverity = (a: DiffEntry, b: DiffEntry) => (RANK.get(a.severity) ?? 0) - (RANK.get(b.severity) ?? 0);
 
-function DiffRow({ entry }: { entry: DiffEntry }) {
+type Entry = DiffEntry & { evidence?: string | null };
+
+function DiffRow({ entry }: { entry: Entry }) {
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-2.5 text-sm sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,40%)]">
       <ScanSeverityBadge severity={entry.severity} />
@@ -25,6 +27,11 @@ function DiffRow({ entry }: { entry: DiffEntry }) {
         <span className="col-start-2 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere] sm:col-start-3 sm:text-right">
           {entry.file}
           {entry.line ? `:${entry.line}` : ""}
+        </span>
+      )}
+      {entry.evidence && (
+        <span className="col-start-2 text-muted-foreground [overflow-wrap:anywhere] sm:col-span-2">
+          {entry.evidence}
         </span>
       )}
     </li>
@@ -44,7 +51,7 @@ export function ScanDiffGroup({
   note: string;
   action?: string | null;
   tone: keyof typeof TONE;
-  entries: readonly DiffEntry[];
+  entries: readonly Entry[];
   openByDefault?: boolean;
   alert?: boolean;
 }) {

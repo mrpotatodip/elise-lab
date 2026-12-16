@@ -148,7 +148,9 @@ function ScanStatusLine({ scan }: { scan: ScanStatus }) {
   const duration = scanDuration(scan.usage?.durationMs ?? wallClockMs);
   const commit = scan.commitSha?.slice(0, 7);
   const coverage =
-    scan.skill === "full" ? SCAN_PROFILE_NAMES.find((option) => option.value === scan.profile)?.label : undefined;
+    scan.skill === "full" && !scan.fixCheckOf
+      ? SCAN_PROFILE_NAMES.find((option) => option.value === scan.profile)?.label
+      : undefined;
 
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
