@@ -66,6 +66,7 @@ import {
   repoMissedCopy,
   repoName,
   repoNotFullScanIds,
+  repoProofSplit,
   repoUntrackedCopy,
   type FindingFilter,
 } from "../utils";
@@ -224,6 +225,11 @@ const titleColumn = findingColumn.display({
       >
         {row.original.finding.title}
       </AgentButton>
+      {row.original.finding.severity === null && (
+        <p className="mt-1 text-sm leading-relaxed">
+          <span className="font-medium">What to check:</span> {whatToCheck(row.original.finding)}
+        </p>
+      )}
       {row.original.finding.unchecked && (
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{repoMissedCopy(row.original.finding).row}</p>
       )}
@@ -290,7 +296,66 @@ const openColumn = findingColumn.display({
   cell: () => <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />,
 });
 
+const notProvenColumn = findingColumn.display({
+  id: "proof",
+  header: "Proof",
+  meta: { head: "whitespace-nowrap" },
+  cell: ({ row }) => {
+    const { finding } = row.original;
+    return (
+      <span className="grid justify-items-start gap-1.5">
+        <Badge variant="outline" className="border-dashed">
+          Not proven
+        </Badge>
+        {findingStatusKey(finding.state, finding.triage) !== "open" && (
+          <FindingStatusBadge state={finding.state} triage={finding.triage} />
+        )}
+      </span>
+    );
+  },
+});
+
 const findingColumns = findingColumn.columns([severityColumn, titleColumn, whereColumn, decisionColumn, openColumn]);
+const toCheckColumns = findingColumn.columns([notProvenColumn, titleColumn, whereColumn, decisionColumn, openColumn]);
+
+const whatToCheck = (finding: RepoFinding) =>
+  finding.plain?.check ?? finding.needs ?? "The scan did not say what to check. Open the row and read the evidence.";
+
+type ProofListProps = {
+  title: string;
+  note: string;
+  empty: string;
+  columns: typeof findingColumns;
+  rows: FindingRow[];
+};
+
+function ProofList({ title, note, empty, columns, rows }: ProofListProps) {
+  const table = useTable({
+    features: dataTableFeatures,
+    columns,
+    data: rows,
+    getRowId: (row) => row.finding.id,
+  });
+
+  return (
+    <section aria-label={title} className="border-t">
+      <div className="grid gap-1 bg-muted px-6 py-3">
+        <h3 className="text-sm font-semibold">
+          {title} <span className="font-normal tabular-nums text-muted-foreground">({rows.length})</span>
+        </h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">{note}</p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-6 py-4 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <DataTable
+          table={table}
+          rowProps={(row) => ({ className: cn("relative", row.original.selected && "bg-accent") })}
+        />
+      )}
+    </section>
+  );
+}
 
 type RecentScanRow = ScanStatus & { oneOff: boolean; notFull: boolean; added: string };
 
@@ -473,17 +538,20 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     query === ""
       ? inGroup
       : inGroup.filter((f) => [f.title, f.file ?? "", f.class].some((text) => text.toLowerCase().includes(query)));
-  const findings = matching.toSorted(
-    (a, b) =>
-      Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)) ||
-      Number(isCoveredElsewhere(b)) - Number(isCoveredElsewhere(a)),
+  const split = repoProofSplit(
+    matching.toSorted(
+      (a, b) =>
+        Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)) ||
+        Number(isCoveredElsewhere(b)) - Number(isCoveredElsewhere(a)),
+    ),
   );
+  const findings = [...split.proven, ...split.toCheck];
   const coveredCount = findings.filter(isCoveredElsewhere).length;
   const selectedFinding = selected === undefined ? undefined : all.find((f) => f.id === selected);
   if (selected !== undefined && selectedFinding === undefined) setSelected(undefined);
   const emptyCopy = repoEmptyCopy(filter, hasNextPage);
   const starts: ScanStarts = new Map(history.map((scan) => [scan.scanId, scan.createdAt]));
-  const rows = findings.map((finding) => ({
+  const rowOf = (finding: RepoFinding) => ({
     finding,
     selected: finding.id === selected,
     open: () => setSelected(finding.id),
@@ -494,13 +562,8 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     candidates,
     onSaved: decided,
     hintOf,
-  }));
-  const table = useTable({
-    features: dataTableFeatures,
-    columns: findingColumns,
-    data: rows,
-    getRowId: (row) => row.finding.id,
   });
+  const emptyList = hasNextPage ? "None in the findings loaded so far." : "Nothing here.";
 
   return (
     <Card
@@ -608,10 +671,22 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
             </EmptyContent>
           </Empty>
         ) : (
-          <DataTable
-            table={table}
-            rowProps={(row) => ({ className: cn("relative", row.original.selected && "bg-accent") })}
-          />
+          <>
+            <ProofList
+              title="Proven problems"
+              note="A scan showed each one in the code."
+              empty={emptyList}
+              columns={findingColumns}
+              rows={split.proven.map(rowOf)}
+            />
+            <ProofList
+              title="To check"
+              note="Not proven. A person has to check each one by hand."
+              empty={emptyList}
+              columns={toCheckColumns}
+              rows={split.toCheck.map(rowOf)}
+            />
+          </>
         )}
         {hasNextPage && (
           <div className="flex justify-center border-t p-3">

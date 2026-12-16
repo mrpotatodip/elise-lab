@@ -16,6 +16,15 @@ function Column({ label, children }: ColumnProps) {
   );
 }
 
+function Count({ label, value }: { label: string; value: number }) {
+  return (
+    <p className="grid gap-1.5">
+      <span className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">{value}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
+    </p>
+  );
+}
+
 function Line({ label, value }: { label: string; value: number }) {
   return (
     <li className="flex items-baseline justify-between gap-4">
@@ -28,8 +37,7 @@ function Line({ label, value }: { label: string; value: number }) {
 type RepoBranchSummaryProps = { open: RepoBranch["open"]; verdict: ReactNode; scans: readonly ScanStatus[] };
 
 export function RepoBranchSummary({ open, verdict, scans }: RepoBranchSummaryProps) {
-  const notRated = open.total - Object.values(open.severity).reduce((sum, count) => sum + count, 0);
-  const confirmed = open.total - open.needsValidation;
+  const proven = open.total - open.needsValidation;
 
   return (
     <section aria-label="Summary of this branch">
@@ -37,28 +45,16 @@ export function RepoBranchSummary({ open, verdict, scans }: RepoBranchSummaryPro
         {verdict}
 
         <Column label="What is open">
-          <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
-            {open.total}
-            <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">
-              {open.total === 1 ? "problem" : "problems"}
-            </span>
-          </p>
+          <div className="grid grid-cols-2 gap-4">
+            <Count label="Proven problems" value={proven} />
+            <Count label="To check" value={open.needsValidation} />
+          </div>
           {open.total === 0 ? (
             <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">Nothing is open on this branch.</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <ScanSeverityDots counts={open.severity} />
-                {notRated > 0 && (
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <span aria-hidden="true" className="size-1.5 rounded-full border border-muted-foreground" />
-                    <span className="tabular-nums">{notRated}</span> not rated
-                  </span>
-                )}
-              </div>
+              <ScanSeverityDots counts={open.severity} />
               <ul className="grid gap-3 text-sm leading-relaxed">
-                <Line label="Confirmed by a scan" value={confirmed} />
-                <Line label="Needs a person to check" value={open.needsValidation} />
                 <Line label="Came back after a fix" value={open.regressed} />
                 <Line label="Not in the latest full scan" value={open.unchecked} />
               </ul>

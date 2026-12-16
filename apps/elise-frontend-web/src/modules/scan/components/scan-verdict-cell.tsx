@@ -19,7 +19,7 @@ import { scansQuery, verdictQuery } from "../hooks";
 import type { Verdict } from "../schemas";
 import { ScanNewDialog } from "./scan-new-dialog";
 import { ScanVerdictRun } from "./scan-verdict-run";
-import { openProblemsSummary, scanPlural, verdictBlockers, verdictScansToRun } from "../utils";
+import { openCheckState, openProblemsSummary, scanPlural, verdictBlockers, verdictScansToRun } from "../utils";
 
 export const VERDICT_COPY = {
   pass: {
@@ -83,7 +83,7 @@ function verdictChecks(verdict: Verdict): Check[] {
     {
       label: "Nothing open blocks this commit",
       detail: `${over.length > 0 ? `${over.join(", ")}.` : openTotal === 0 ? "Nothing is open." : `${openTotal} open, all within the limits.`} Allowed: ${limits.critical} critical, ${limits.high} high, up to ${limits.medium} medium.`,
-      state: over.length === 0 ? "ok" : verdict.verdict === "needs_review" ? "wait" : "fail",
+      state: openCheckState(verdict),
       problem: over.join(", "),
     },
   ];
@@ -177,10 +177,13 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
   const count = verdict.open.length;
   const older = Math.max(0, branchOpen - count);
   const oneOff = Math.max(0, count - branchOpen);
+  const toCheck = verdict.counts.needsValidation;
+  const blockers = verdictBlockers(verdict);
+  const provenBlocking = verdict.open.filter((f) => f.severity !== null && blockers.has(f.fingerprint)).length;
   const head =
     count === 0
       ? ""
-      : `${scanPlural(count, "open problem", "open problems")} on this commit. ${openProblemsSummary(count, verdictBlockers(verdict).size)} `;
+      : `${scanPlural(count, "open problem", "open problems")} on this commit. ${openProblemsSummary(count - toCheck, provenBlocking, toCheck)} `;
   const olderHint =
     older === 0
       ? ""
