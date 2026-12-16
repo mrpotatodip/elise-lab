@@ -66,7 +66,16 @@ describe("runEffect", () => {
 
   it("runs with the request's tracer, under its root span", async () => {
     const recording = recordingTracer();
-    const rootSpan = recording.tracer.span("GET /x", Option.none(), Context.empty(), [], 0n, "server");
+    const rootSpan = recording.tracer.span({
+      name: "GET /x",
+      parent: Option.none(),
+      annotations: Context.empty(),
+      links: [],
+      startTime: 0n,
+      kind: "server",
+      root: false,
+      sampled: true,
+    });
 
     await requestContext.run({ tracer: recording.tracer, rootSpan, accountIdOnSpans: false }, () =>
       runEffect(Effect.void.pipe(Effect.withSpan("child"))),

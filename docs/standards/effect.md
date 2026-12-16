@@ -5,7 +5,7 @@
 **Doesn't cover:** code that doesn't import `effect`. Plain `async` code follows the rules of its own scope.
 
 **Packages:**
-- `effect`: the library. Examples use Effect 3. Effect 4 renames some APIs (for example `Effect.catchAll` → `Effect.catch`, `Effect.either` → `Effect.result`), so check the v4 docs (under `/docs/v4/`) before copying an example into a v4 codebase.
+- `effect`: the library. The engine (`apps/elise-engine-api`) runs Effect 4, pinned to an exact version because its log sender uses modules marked `@stability unstable`, which may change in a minor release. Every other project still runs Effect 3 until it moves on its own. The rules hold for both; where a name differs, the example uses the v4 name and gives the v3 one next to it. Names that changed for us: `Effect.catchAll` → `Effect.catch`, `Effect.either` → `Effect.result` (`Left`/`Right` → `Failure`/`Success`), `Cause.failureOption` → `Cause.findErrorOption`, `Cause.isDie` → `Cause.hasDies`, and `Tracer.span` takes one options object. Check the v4 docs (under `/docs/v4/`) before copying a v3 example into the engine.
 
 | # | Section |
 |---|---|
@@ -131,7 +131,7 @@ export const chargeEffect = (…): Effect.Effect<Receipt, Conflict | DbError> =>
 if (rows.length === 0) return yield* new NotFound({ message: "User not found" });
 ```
 
-**3.5 `[Effect docs]` Handle errors by tag.** Use `Effect.catchTag` / `Effect.catchTags` to recover from specific errors, and `Effect.mapError` to translate them ([expected errors](https://effect.website/docs/error-management/expected-errors/), [error channel operations](https://effect.website/docs/error-management/error-channel-operations/)). Avoid `catchAll` (`catch` in v4) in the middle of a program: it sends every tag down one path, and an error added later is swallowed without a compile error.
+**3.5 `[Effect docs]` Handle errors by tag.** Use `Effect.catchTag` / `Effect.catchTags` to recover from specific errors, and `Effect.mapError` to translate them ([expected errors](https://effect.website/docs/error-management/expected-errors/), [error channel operations](https://effect.website/docs/error-management/error-channel-operations/)). Avoid `catch` (`catchAll` in v3) in the middle of a program: it sends every tag down one path, and an error added later is swallowed without a compile error.
 
 **3.6 `[Effect docs]` Expected errors are typed; bugs are defects.** A failure a caller or user can cause goes in the error channel. A broken invariant (drifted schema, a row that must exist, config that must parse at startup) uses `Effect.orDie`, which removes it from the type and terminates the fiber ([docs](https://effect.website/docs/error-management/two-error-types/)). Never use `orDie` to hide a failure a user can trigger.
 
@@ -159,7 +159,7 @@ export async function runEffect<A>(effect: Effect.Effect<A, AppFailure>): Promis
   const exit = await Effect.runPromiseExit(effect);
   if (Exit.isSuccess(exit)) return exit.value;
 
-  const failure = Cause.failureOption(exit.cause);
+  const failure = Cause.findErrorOption(exit.cause); // Effect 3: Cause.failureOption
   if (Option.isSome(failure)) throw toAppError(failure.value);
 
   log.error("Unexpected failure in an effect", { cause: Cause.pretty(exit.cause) });
@@ -230,4 +230,4 @@ The three layer rules (6.1, 6.2, 6.4) are on for `handlers/` and `queries/`, and
 
 **6.8 `[House]` Queues, workflow steps and the sandbox's public methods may also run effects.** They are entry points the platform calls, like a route. A workflow step runs one effect, once, and adds no `Effect.retry` of its own: Cloudflare already retries the step (2.8).
 
-**6.9 `[House]` The engine does not use `Layer` or `Context.Tag`.** Pass dependencies as arguments or through the app's dependency object (`AppDeps`), as 5.2 says. The run point (`runEffect`) may provide the tracer once, read from the request's `AsyncLocalStorage` (`requestContext`); modules still declare no requirements. The one other exception is the log sender (`src/lib/log-sender.ts`): Effect's `OtlpLogger` comes as layers, which that file provides to its own run and to nothing else.
+**6.9 `[House]` The engine does not use `Layer` or `Context.Tag`.** Pass dependencies as arguments or through the app's dependency object (`AppDeps`), as 5.2 says. The run point (`runEffect`) may provide the tracer once, read from the request's `AsyncLocalStorage` (`requestContext`); modules still declare no requirements. The one other exception is the log sender (`src/lib/log-sender.ts`): Effect's `OtlpLogger` (`effect/observability`, with `FetchHttpClient` from `effect/http`) comes as layers, which that file provides to its own run and to nothing else.

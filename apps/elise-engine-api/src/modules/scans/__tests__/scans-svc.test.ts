@@ -164,7 +164,7 @@ describe("createScanSvc", () => {
     const { env } = fakeBindings({ MODEL: "not-a-model" });
     const exit = await Effect.runPromiseExit(createScanSvc(env, repo, "acme", input, OWN));
 
-    expect(Exit.isFailure(exit) && Cause.isDie(exit.cause)).toBe(true);
+    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
   });
 
   it("refuses a scan that could pass the monthly budget", async () => {

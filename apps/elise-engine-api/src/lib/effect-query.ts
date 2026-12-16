@@ -86,7 +86,7 @@ export const runEffectExit = <A, E>(effect: Effect.Effect<A, E>): Promise<Exit.E
 export async function runEffect<A>(effect: Effect.Effect<A, AppFailure>): Promise<A> {
   const exit = await runEffectExit(effect);
   if (Exit.isSuccess(exit)) return exit.value;
-  const failure = Cause.failureOption(exit.cause);
+  const failure = Cause.findErrorOption(exit.cause);
   if (Option.isSome(failure)) throw toAppError(failure.value);
   log.error("Unexpected failure in an effect", { cause: Cause.pretty(exit.cause) });
   throw new InternalServiceError("Unexpected failure", { cause: Cause.squash(exit.cause) });
@@ -112,7 +112,7 @@ export const effectInCallback = <D, A, E>(
         }),
       catch: (cause): Exit.Exit<A, E | DbError> => failed ?? Exit.fail(toDbError(cause)),
     }).pipe(
-      Effect.merge,
+      Effect.match({ onSuccess: (exit) => exit, onFailure: (exit) => exit }),
       Effect.flatMap((exit) => exit),
     );
   });
