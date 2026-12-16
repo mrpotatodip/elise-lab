@@ -1,6 +1,8 @@
 mod support;
 
 use serde_json::Value;
+#[cfg(unix)]
+use support::run_a_cross_check;
 use support::{job, Engine, Output, Runner, CODE};
 
 fn paired(engine: &Engine) -> Runner {
@@ -167,4 +169,41 @@ fn findings_still_print_when_the_engine_refuses_the_live_upload_with_a_conflict(
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let found = events_of(&output).iter().filter(|event| event["event"] == "finding").count();
     assert_eq!(found, 3, "{}", output.stdout);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_succeeded_cross_check_counts_what_was_sent_judged_and_left_out() {
+    let cite = serde_json::json!([{ "repoId": "api", "file": "src/api.ts", "line": 1 }]);
+    let output = run_a_cross_check(
+        &["run", "--once", "--json"],
+        serde_json::json!({ "verdicts": [
+            { "repoId": "web", "fingerprint": "fp-1", "verdict": "mitigated", "citations": cite },
+            { "repoId": "web", "fingerprint": "fp-2", "verdict": "unverified" },
+            { "repoId": "web", "fingerprint": "invented", "verdict": "unverified" }
+        ] }),
+    );
+
+    let result = events_of(&output).pop().unwrap();
+    assert_eq!(
+        result["crossCheck"],
+        serde_json::json!({
+            "findingsSent": 3,
+            "findingsJudged": 2,
+            "verdicts": { "confirmed": 0, "mitigated": 1, "unverified": 1 },
+            "leftOut": [{ "reason": "named a Finding the job did not hold", "count": 1 }]
+        }),
+        "{result}"
+    );
+    let told = "Findings sent to the agent: 3. Judged: 2 (0 confirmed, 1 mitigated, 1 unverified). Judgments left out: 1 (1 named a Finding the job did not hold).";
+    assert!(output.stderr.contains(told), "{}", output.stderr);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cross_check_that_judged_nothing_says_so_in_plain_output() {
+    let output = run_a_cross_check(&["run", "--once"], serde_json::json!({ "verdicts": [] }));
+
+    assert!(output.stdout.contains("Cross-check succeeded."), "{}", output.stdout);
+    assert!(output.stdout.contains("Warning: the agent judged none of the Findings"), "{}", output.stdout);
 }

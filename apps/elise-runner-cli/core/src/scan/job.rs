@@ -337,6 +337,7 @@ async fn run_traced_job(
             (false, Sent::Whole) => message,
         },
         kept,
+        cross_check: None,
     });
     JobEnd::Ended
 }

@@ -1,5 +1,5 @@
 use super::agent::{Access, Agent, End, NotReady, Readiness, Trace, AGENT_TIMEOUT};
-use super::control::{Event, Stop, STOPPED};
+use super::control::{CrossCheckTally, Event, LeftOut, Stop, VerdictCounts, STOPPED};
 use super::job::{FindTools, JobEnd};
 use super::saved::{only_for_the_person, FolderLock, Places};
 use super::untrusted::strip_untrusted;
@@ -158,19 +158,44 @@ fn result_of(job_id: &str, ended: Result<Done, String>, stop: &Stop) -> (CheckRe
     }
 }
 
-fn left_out_note(left_out: &[&'static str]) -> String {
-    if left_out.is_empty() {
-        return String::new();
-    }
-    let mut kinds: Vec<(&str, usize)> = Vec::new();
-    for why in left_out {
-        match kinds.iter_mut().find(|(seen, _)| seen == why) {
-            Some((_, count)) => *count += 1,
-            None => kinds.push((why, 1)),
+fn tally_of(job: &CrossCheckJob, done: &Done) -> CrossCheckTally {
+    let mut verdicts = VerdictCounts::default();
+    for sent in &done.verdicts {
+        match sent.verdict {
+            "confirmed" => verdicts.confirmed += 1,
+            "mitigated" => verdicts.mitigated += 1,
+            _ => verdicts.unverified += 1,
         }
     }
-    let parts: Vec<String> = kinds.iter().map(|(why, count)| format!("{count} {why}")).collect();
-    format!(" {} judgments of the agent were left out: {}.", left_out.len(), parts.join(", "))
+    let mut left_out: Vec<LeftOut> = Vec::new();
+    for &reason in &done.left_out {
+        match left_out.iter_mut().find(|seen| seen.reason == reason) {
+            Some(seen) => seen.count += 1,
+            None => left_out.push(LeftOut { reason, count: 1 }),
+        }
+    }
+    CrossCheckTally {
+        findings_sent: job.repos.iter().map(|repo| repo.findings.len()).sum(),
+        findings_judged: done.verdicts.len(),
+        verdicts,
+        left_out,
+    }
+}
+
+fn tally_note(tally: &CrossCheckTally) -> String {
+    let VerdictCounts { confirmed, mitigated, unverified } = tally.verdicts;
+    let total: usize = tally.left_out.iter().map(|left| left.count).sum();
+    let reasons: Vec<String> = tally.left_out.iter().map(|left| format!("{} {}", left.count, left.reason)).collect();
+    let reasons = if reasons.is_empty() { String::new() } else { format!(" ({})", reasons.join(", ")) };
+    let warning = if tally.findings_judged == 0 {
+        " Warning: the agent judged none of the Findings, so Elise got no verdicts. The agent skips a Finding that does not depend on another Repo. If you expected verdicts, check that each checkout is up to date and start the Cross-check again."
+    } else {
+        ""
+    };
+    format!(
+        "Findings sent to the agent: {}. Judged: {} ({confirmed} confirmed, {mitigated} mitigated, {unverified} unverified). Judgments left out: {total}{reasons}.{warning}",
+        tally.findings_sent, tally.findings_judged
+    )
 }
 
 fn key_of(address: &str) -> Option<(String, String)> {
@@ -313,6 +338,10 @@ fn judge(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>) 
             left_out.push("repeated a Finding");
             continue;
         }
+        if verdicts.len() == VERDICTS_MAX {
+            left_out.push("were over the limit of verdicts in one Cross-check");
+            continue;
+        }
         let claimed = match item.verdict.as_str() {
             Some("confirmed") => "confirmed",
             Some("mitigated") => "mitigated",
@@ -334,9 +363,6 @@ fn judge(job: &CrossCheckJob, answer: &Value, roots: &HashMap<String, PathBuf>) 
             ),
         };
         verdicts.push(Verdict { repo_id: item.repo_id, fingerprint: item.fingerprint, verdict, citations, note });
-        if verdicts.len() == VERDICTS_MAX {
-            break;
-        }
     }
     Ok((verdicts, left_out))
 }
@@ -423,17 +449,18 @@ pub async fn run_cross_check(token: &str, job: CrossCheckJob, tools: FindTools<'
     let label = format!("Cross-check of {}", job.project_name);
     on_event(&job.job_id, Event::Claimed { scan_id: job.job_id.clone(), repo: label.clone() });
     let ended = ran(&job, tools, stop).await;
-    let left_out = ended.as_ref().map(|done| left_out_note(&done.left_out)).unwrap_or_default();
+    let tally = ended.as_ref().ok().map(|done| tally_of(&job, done));
     let (result, error) = result_of(&job.job_id, ended, stop);
     let sent = send_result(token, &job.project_id, &result).await;
     let ok = error.is_none() && matches!(sent, Sent::Yes);
     let message = match (&error, &sent) {
         (_, Sent::No) => "The result could not be sent to Elise.".to_string(),
         (Some(error), _) => error.clone(),
-        (None, _) => format!("{} verdicts were sent to Elise.{}{left_out}", result.verdicts.len(), cut_note(&job)),
+        (None, _) => format!("{}{}", tally.as_ref().map(tally_note).unwrap_or_default(), cut_note(&job)),
     };
     on_event(&job.job_id, Event::ResultSent { sent: !matches!(sent, Sent::No) });
-    on_event(&job.job_id, Event::Ended { ok, repo: label, message, kept: None });
+    let cross_check = tally.filter(|_| ok);
+    on_event(&job.job_id, Event::Ended { ok, repo: label, message, kept: None, cross_check });
     if matches!(sent, Sent::Removed) {
         JobEnd::Removed
     } else {
@@ -622,12 +649,11 @@ mod tests {
         let answer = json!({ "verdicts": ["not an object", { "repoId": WEB, "fingerprint": "invented", "verdict": "unverified" }] });
 
         let (verdicts, left_out) = judge(&job(), &answer, &HashMap::new()).unwrap();
+        let tally = tally_of(&job(), &Done { repos: Vec::new(), verdicts, left_out });
 
-        assert!(verdicts.is_empty());
-        assert_eq!(
-            left_out_note(&left_out),
-            " 2 judgments of the agent were left out: 1 could not be read, 1 named a Finding the job did not hold."
-        );
+        assert_eq!((tally.findings_sent, tally.findings_judged), (1, 0));
+        let note = tally_note(&tally);
+        assert!(note.contains("left out: 2 (1 could not be read, 1 named a Finding the job did not hold)."), "{note}");
     }
 
     #[test]

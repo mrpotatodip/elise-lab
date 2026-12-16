@@ -918,20 +918,25 @@ impl ScanLog {
                 let kept = kept.map(|path| format!(" Work folder kept: {}", path.display())).unwrap_or_default();
                 format!("Scan stopped from Elise.{kept}")
             }
-            Event::Ended { ok, message, kept, .. } => {
+            Event::Ended { ok, message, kept, cross_check, .. } => {
                 let sent = state.sent.remove(scan_id).unwrap_or(false);
-                let fields = serde_json::json!({
+                let mut fields = serde_json::json!({
                     "state": if ok { "succeeded" } else { "failed" },
                     "sent": sent,
                     "workFolder": kept.as_ref().map(|path| path.display().to_string()),
                 });
+                if let Some(tally) = &cross_check {
+                    fields["crossCheck"] = serde_json::json!(tally);
+                }
                 say("result", fields);
                 state.ended += 1;
                 if !ok {
                     state.failed += 1;
                 }
                 let kept = kept.map(|path| format!(" Work folder kept: {}", path.display())).unwrap_or_default();
-                if ok {
+                if cross_check.is_some() {
+                    format!("Cross-check succeeded. {message}")
+                } else if ok {
                     format!("Scan succeeded.{kept}")
                 } else {
                     format!("Scan failed: {message}{kept}")
