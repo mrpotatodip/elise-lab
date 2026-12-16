@@ -380,7 +380,7 @@ describe("the approval", () => {
     const now = new Date();
 
     const failed = await Effect.runPromise(
-      Effect.either(
+      Effect.result(
         collectLoginEffect(
           test.http,
           deviceCodeHash,
@@ -398,7 +398,7 @@ describe("the approval", () => {
       ),
     );
 
-    expect(failed._tag).toBe("Left");
+    expect(failed._tag).toBe("Failure");
     expect(retried).toMatchObject({ kind: "collected", runner: { name: "laptop" }, cliAccess: { scope: "start" } });
   });
 

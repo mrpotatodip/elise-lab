@@ -24,12 +24,12 @@ const nowNanos = () => BigInt(Date.now()) * 1_000_000n;
 
 const bufferingTracer = (base: Tracer.Tracer, buffer: Tracer.Span[]): Tracer.Tracer =>
   Tracer.make({
-    span: (...args) => {
-      const span = base.span(...args);
+    span: (options) => {
+      const span = base.span(options);
       buffer.push(span);
       return span;
     },
-    context: (f, fiber) => base.context(f, fiber),
+    context: base.context,
   });
 
 type EnabledTelemetry = Extract<Telemetry, { enabled: true }>;
@@ -52,14 +52,16 @@ const openRootSpan = (c: HonoContext<AppEnv>, telemetry: EnabledTelemetry) => {
     if (!sampled) return null;
     const buffer: Tracer.Span[] = [];
     const tracer = bufferingTracer(telemetry.tracer, buffer);
-    const rootSpan = tracer.span(
-      `${c.req.method} ${routePath(c, -1)}`,
-      incoming ? Option.some(incoming) : Option.none(),
-      Context.empty(),
-      [],
-      nowNanos(),
-      "server",
-    );
+    const rootSpan = tracer.span({
+      name: `${c.req.method} ${routePath(c, -1)}`,
+      parent: incoming ? Option.some(incoming) : Option.none(),
+      annotations: Context.empty(),
+      links: [],
+      startTime: nowNanos(),
+      kind: "server",
+      root: false,
+      sampled,
+    });
     rootSpan.attribute("http.request.method", c.req.method);
     return { tracer, rootSpan, buffer };
   } catch (cause) {
