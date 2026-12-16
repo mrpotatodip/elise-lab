@@ -42,14 +42,24 @@ How a Repo tracks more than one branch in `apps/elise-engine-api`. Terms: `apps/
 
 ## Fix check
 
-A person or a Coding agent fixes problems on a new branch and wants Elise to look again. A new branch has no open problems of its own, so an ordinary Scan of it looks for none (#773).
+A person or a Coding agent fixes problems on a new branch and wants Elise to verify the fixes. A new branch has no open problems of its own, so an ordinary Scan of it looks for none (#773).
 
-- **A one-off Scan can look again for a Branch's open problems.** The request names a first Scan (`fix_check_of`, `elise scan --fix-check`). The first Scan must be a succeeded full Scan of a Branch of the same Repo. It runs on a Runner only.
-- **It is a full Scan and always one-off**, whatever it read, also a tracked Branch or the default. It takes no Branch place, adds nothing to a Branch and does not move the default pointer. A resumed fix check is still a fix check.
+A Scan finds problems. A fix check verifies that a fix is there. Until 2026-12-17 a fix check was a full Scan, which spent most of its time looking for problems nobody asked about. The rules below were decided then and **are not built yet**: the code still runs a full Scan.
+
+- **A one-off Scan can verify fixes of a Branch's open problems.** The request names a first Scan (`fix_check_of`, `elise scan --fix-check`). The first Scan must be a succeeded full Scan of a Branch of the same Repo. It runs on a Runner only.
+- **It only verifies, and it is always one-off.** It reads the listed problems and what controls them. It hunts for nothing, so it records no Findings, and the same flaw elsewhere or one the fix introduced is for an ordinary Scan to find. There is no full variant. It is still a Scan: it is in the Scan list and counts against the Free plan's daily Scans. It is one-off whatever it read, also a tracked Branch or the default. It takes no Branch place, adds nothing to a Branch and does not move the default pointer. A resumed fix check is still a fix check.
 - **Naming a one-off Scan is refused.** When the named Scan is itself a fix check, the message names the first Scan, so every later try points to the same one.
-- **What it is given.** The decided and open problems of the first Scan's Branch, as they are when the Runner takes the job. The open ones are capped as for a Branch Scan, worst first. A fix check limited to folders is handed only the open problems whose file is inside them. The engine keeps the whole list, and which of it was handed over (`scans.fix_check_problems`).
-- **Its comparison is with the first Scan.** Each listed problem is found again (this Scan reported it, or answered `still_there`), not found (it was handed over and answered `gone`) or not re-checked (everything else). A problem it was not given or did not reach is never not found, whatever the answer file says.
-- **It decides nothing.** No problem is closed, reopened or decided, and no Branch's list or counts change. A person records `fixed` after the fix is merged. The Verdict of the commit it read counts it like any other Scan.
+- **What it is given.** The open problems of the first Scan's Branch, as they are when the Runner takes the job, or only the ones the request names. They are capped as for a Branch Scan, worst first. The engine keeps the whole list, and which of it was handed over (`scans.fix_check_problems`).
+- **Three answers.** Fix seen (it names the code that stops the problem: deleted code, or a guard at the place or elsewhere; code that only moved is not a fix), Still there, or Can't tell (everything else). A problem it was not given or did not reach is never Fix seen, whatever the answer file says.
+- **It decides nothing.** No problem is closed, reopened or decided, and no Branch's list or counts change. A person records `fixed` after the fix is merged. It counts toward no Verdict: it looked for nothing new, so it cannot say a commit can ship.
+- **One agent run proves Fix seen.** One run for each group of problems, and the Runner checks that the file and line it names exist. No second agent tries to disprove it: the answer closes nothing.
+- **Only Fix seen passes a script.** With `--wait --fail-on`, a problem at that severity or above that is Still there or Can't tell exits 10.
+- **Naming problems narrows it, folders do not.** `--folder` is refused with `--fix-check`.
+- **Out of money or time**, the problems it did not reach are Can't tell, with "not reached" as the reason, and the Scan is partial.
+- **An older Runner is refused** and the person is told to update, because it would run a full Scan.
+- **Earlier fix checks keep their answers** (found again, not found, not re-checked). Nothing is rewritten.
+- **Fix seen shows on the fix check's page and in `elise diff`**, not on the Finding: there it could be read as `fixed` while the fix is still unmerged.
+- **Not part of this:** merging the copies of one problem in a Branch's list. A fix check may group problems by file to spend less.
 
 ## Not built
 

@@ -5,7 +5,7 @@ The words used by the scan service: a Worker that clones a public GitHub repo in
 ## Parts
 
 **Scan**:
-One run that clones a repo, audits it with the agent, and saves a report.
+One run that clones a repo, has the agent read it, and saves a report. An ordinary Scan audits the code to find problems. A Fix check only verifies known ones.
 _Avoid_: Job, task, run (when you mean the whole thing)
 
 **Scan ID**:
@@ -243,11 +243,23 @@ A line of code of a Repo (`scan_repo_branches`). It is known by its exact name, 
 _Avoid_: Ref (a ref can also be a tag or a commit)
 
 **One-off Scan**:
-A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake. A Fix check is always one.
+A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake. A Fix check is always one, but it records no Findings and counts toward no Verdict.
 
 **Fix check**:
-A full one-off Scan that names a first Scan and looks again for the open problems of the Branch that Scan read. Each is answered found again, not found or not re-checked. It closes, reopens and decides nothing: "not found" is never "fixed". ADR 0004 holds the rules.
-_Avoid_: Verify, retest, rescan
+A one-off Scan that names a first Scan and verifies whether open problems of the Branch that Scan read are fixed. It looks for no new problems. Each problem is answered Fix seen, Still there or Can't tell. It closes, reopens and decides nothing: "Fix seen" is not the decision `fixed`. ADR 0004 holds the rules.
+_Avoid_: Retest, rescan
+
+**Fix seen**:
+A Fix check's answer that names the code which now stops the problem: the vulnerable code deleted, or a guard at the place or elsewhere. Code that only moved is not a fix.
+_Avoid_: Fixed (a person's decision), not found
+
+**Still there**:
+A Fix check's answer that the flaw remains.
+_Avoid_: Found again
+
+**Can't tell**:
+A Fix check's answer for everything else, including code it could not find and a problem it did not reach.
+_Avoid_: Not re-checked
 
 **History**:
 What the older `lite` Scans recorded about a Branch's problems (`scan_repo_findings`), one row per fingerprint. The state is `open`, `fixed_by_code` (a Scan checked and it was gone) or `regressed` (it was fixed and came back). It is frozen: no Scan writes it any more and its rows are never changed. It is read for state only: a Branch's finding that has a History row takes its state from it, even when a later Scan saw the problem again. Any other finding is `open`. The Branch's findings, not the History, are what the pages list and count (see Branch). The "not re-checked" flag stored on its rows is no longer read.
