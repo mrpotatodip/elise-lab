@@ -1,7 +1,7 @@
 use crate::access;
 use crate::commands::fail;
 use crate::json;
-use crate::repos::print_table;
+use crate::repos::{print_table, print_verdict_advice};
 use crate::results_args::Request;
 use crate::store::Store;
 use crate::Exit;
@@ -181,6 +181,7 @@ fn print_verdict(branch: Option<&str>, verdict: &Value) {
         Some(branch) => println!("Verdict on {branch} at {}: {}", short(&commit), text_of(verdict, "verdict")),
         None => println!("Verdict at {}: {}", short(&commit), text_of(verdict, "verdict")),
     }
+    print_verdict_advice(&text_of(verdict, "verdict"));
     for reason in list_of(verdict, "reasons") {
         println!("  {}", text_of(reason, "message"));
     }

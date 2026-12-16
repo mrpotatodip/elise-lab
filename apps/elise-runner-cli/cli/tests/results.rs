@@ -684,6 +684,33 @@ fn verdict_takes_a_commit_and_says_when_there_is_none_to_judge() {
 }
 
 #[test]
+fn needs_review_reaches_json_and_text_as_sent_with_exit_0_as_releases_up_to_0_22_0_do_so_a_check_for_pass_refuses_it() {
+    let (engine, runner) = seeded();
+    engine.set_verdict(WIDGETS, COMMIT, verdict_json(COMMIT, "needs_review"));
+
+    let shown = runner.run(&["verdict", "acme/widgets", "--json"], "");
+    let text = runner.run(&["verdict", "acme/widgets"], "");
+
+    assert_eq!((shown.code, text.code), (0, 0), "{}{}", shown.stderr, text.stderr);
+    assert_eq!(json_of(&shown)["verdict"]["verdict"], "needs_review");
+    assert!(text.stdout.contains("Verdict on main at 0123456: needs_review"), "{}", text.stdout);
+}
+
+#[test]
+fn a_needs_review_verdict_says_what_to_do() {
+    let (engine, runner) = seeded();
+    engine.set_verdict(WIDGETS, COMMIT, verdict_json(COMMIT, "needs_review"));
+
+    for command in ["verdict", "repo"] {
+        let text = runner.run(&[command, "acme/widgets"], "");
+        let help = runner.run(&["help", command], "");
+
+        assert!(text.stdout.contains("Check each unproven problem by hand before you ship."), "{command}: {}", text.stdout);
+        assert!(help.stdout.contains("needs_review"), "{command}: {}", help.stdout);
+    }
+}
+
+#[test]
 fn a_name_that_fits_no_repo_or_scan_fails_like_the_other_commands() {
     let (_engine, runner) = seeded();
 

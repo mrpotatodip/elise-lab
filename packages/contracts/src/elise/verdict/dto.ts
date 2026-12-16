@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SeverityCountsSchema } from "../scan/dto";
 
-export const VERDICT_VALUES = ["pass", "fail", "cannot_tell"] as const;
+export const VERDICT_VALUES = ["pass", "fail", "needs_review", "cannot_tell"] as const;
 
 // -----
 // Why a verdict is not a pass. The first four make it

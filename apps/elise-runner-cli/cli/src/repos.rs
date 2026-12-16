@@ -106,6 +106,12 @@ fn verdict_json(branch: &str, verdict: &VerdictRow) -> Value {
     })
 }
 
+pub fn print_verdict_advice(verdict: &str) {
+    if verdict == "needs_review" {
+        println!("  Nothing proven is over the limits. Check each unproven problem by hand before you ship.");
+    }
+}
+
 pub async fn repo(store: &Store, text: &str, json: bool) -> Exit {
     let client = match access::client(store, Scope::Read, json) {
         Ok(client) => client,
@@ -170,6 +176,7 @@ pub async fn repo(store: &Store, text: &str, json: bool) -> Exit {
         Some((branch, verdict)) => {
             let short = verdict.commit.get(..7).unwrap_or(&verdict.commit);
             println!("Verdict on {branch} at {short}: {}", verdict.verdict);
+            print_verdict_advice(&verdict.verdict);
             for reason in &verdict.reasons {
                 println!("  {}", reason.message);
             }
