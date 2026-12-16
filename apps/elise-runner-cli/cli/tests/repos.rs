@@ -70,6 +70,7 @@ fn repos_json_lists_each_repo_with_project_provider_private_branches_and_last_sc
             "host": "github.com",
             "url": "https://github.com/acme/widgets",
             "project": "Core platform",
+            "role": null,
             "private": true,
             "defaultBranch": "main",
             "branches": ["main", "dev"],

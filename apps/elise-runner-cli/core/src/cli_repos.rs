@@ -13,6 +13,7 @@ pub struct RepoRow {
     pub canonical: String,
     pub is_private: Option<bool>,
     pub project_id: Option<String>,
+    pub role: Option<String>,
     pub default_branch: Option<String>,
     pub branch_names: Vec<String>,
     pub last_scan_id: Option<String>,

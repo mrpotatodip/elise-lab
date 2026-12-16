@@ -100,8 +100,43 @@ pub struct FindingRow {
     pub fix: Option<String>,
     pub needs: Option<String>,
     pub triage: Option<Triage>,
+    pub cross_check: Option<CrossCheck>,
     pub open: Option<bool>,
     pub latest_scan: Option<LatestScan>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum CrossCheckVerdict {
+    Confirmed,
+    Mitigated,
+    Unverified,
+    #[serde(other)]
+    Unknown,
+}
+
+impl CrossCheckVerdict {
+    pub fn in_the_closed_set(self) -> Self {
+        match self {
+            Self::Unknown => Self::Unverified,
+            known => known,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossCheck {
+    pub verdict: CrossCheckVerdict,
+    #[serde(default)]
+    pub citations: Vec<Value>,
+    pub note: Option<String>,
+    #[serde(default)]
+    pub commits: Vec<Value>,
+    #[serde(default)]
+    pub repos: Vec<Value>,
+    #[serde(default)]
+    pub out_of_date: bool,
 }
 
 #[derive(Deserialize)]
@@ -254,6 +289,7 @@ fn finding_of_file(scan_id: &str, repo: &str, item: &Value) -> Option<FindingRow
         fix: None,
         needs: None,
         triage: None,
+        cross_check: None,
         open: None,
         latest_scan: None,
     })

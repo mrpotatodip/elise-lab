@@ -1,5 +1,5 @@
 {
-  "id": "fd498a00-214f-4df2-90e9-0606db5d1d02",
+  "id": "9d46812d-34e5-418f-9fdd-ba0104e7ca6d",
   "prevId": "b53881d9-4854-49ca-b280-add54b82b053",
   "version": "7",
   "dialect": "postgresql",
@@ -3985,12 +3985,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "owner_party_id": {
-          "name": "owner_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "name": {
           "name": "name",
           "type": "text",
@@ -4116,19 +4110,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "tenants_owner_party_id_party_persons_party_id_fk": {
-          "name": "tenants_owner_party_id_party_persons_party_id_fk",
-          "tableFrom": "tenants",
-          "tableTo": "party_persons",
-          "columnsFrom": [
-            "owner_party_id"
-          ],
-          "columnsTo": [
-            "party_id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -7359,6 +7340,12 @@
         "project_id": {
           "name": "project_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_role": {
+          "name": "project_role",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

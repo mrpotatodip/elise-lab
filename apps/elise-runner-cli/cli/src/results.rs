@@ -62,6 +62,16 @@ fn finding_json(finding: &FindingRow) -> Value {
         "fix": finding.fix,
         "needs": finding.needs,
         "triage": finding.triage.as_ref().map(|triage| json!({ "status": triage.status, "note": triage.note })),
+        "crossCheck": finding.cross_check.as_ref().map(|check| {
+            json!({
+                "verdict": check.verdict.in_the_closed_set(),
+                "citations": check.citations,
+                "note": check.note,
+                "commits": check.commits,
+                "repos": check.repos,
+                "outOfDate": check.out_of_date,
+            })
+        }),
         "open": finding.open,
         "latestScan": finding.latest_scan,
     })

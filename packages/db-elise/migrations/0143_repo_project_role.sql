@@ -1,0 +1,1 @@
+ALTER TABLE "scan_repos" ADD COLUMN "project_role" text;

@@ -127,6 +127,15 @@ fn every_command_parses_its_plain_form() {
         ),
         (vec!["projects", "delete", "P"], Command::Manage(Manage::ProjectsDelete { project: word("P"), yes: false, json: false })),
         (
+            vec!["projects", "role", "o/n", "api"],
+            Command::Manage(Manage::ProjectsRole { repo: word("o/n"), role: text("api"), json: false }),
+        ),
+        (vec!["projects", "role", "o/n", "--none"], Command::Manage(Manage::ProjectsRole { repo: word("o/n"), role: None, json: false })),
+        (
+            vec!["projects", "crosscheck", "P", "--runner", "Laptop"],
+            Command::Manage(Manage::ProjectsCrosscheck { project: word("P"), runner: text("Laptop"), json: false }),
+        ),
+        (
             vec!["triage", "abcdef12", "--status", "fixed"],
             Command::Triage(Triage {
                 finding: word("abcdef12"),
@@ -552,6 +561,11 @@ fn a_missing_positional_names_what_the_command_needs() {
         (vec!["projects", "create"], "`projects create` needs a name: `elise projects create <name>`"),
         (vec!["projects", "rename", "P"], "`projects rename` needs a Project and a new name: `elise projects rename <project> <name>`"),
         (vec!["projects", "delete"], "`projects delete` needs one Project: `elise projects delete <project>`"),
+        (
+            vec!["projects", "role", "o/n"],
+            "`projects role` needs a repo and a role, or a repo and `--none`: `elise projects role <repo> <role>`",
+        ),
+        (vec!["projects", "crosscheck"], "`projects crosscheck` needs one Project: `elise projects crosscheck <project>`"),
         (vec!["usage", "budget", "set"], "`usage budget set` needs an amount in dollars, or `default`"),
         (vec!["commands", "scan"], "`commands <name>` needs `--json`; `elise <command> --help` prints the page"),
         (vec!["commands", "nope", "--json"], "no command `nope`. Run `elise commands` for the list"),
@@ -610,7 +624,7 @@ fn a_command_that_needs_a_subcommand_lists_them() {
         (vec!["archives", "--json"], "`archives` needs a subcommand: `elise archives add`, `elise archives list`, `elise archives remove` or `elise archives rename`"),
         (vec!["branches"], "`branches` needs a subcommand: `elise branches add <repo> <name>`"),
         (vec!["branches", "nope"], "`branches` needs a subcommand: `elise branches add <repo> <name>`"),
-        (vec!["projects"], "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename` or `elise projects delete`"),
+        (vec!["projects"], "`projects` needs a subcommand: `elise projects list`, `elise projects create`, `elise projects rename`, `elise projects delete`, `elise projects role` or `elise projects crosscheck`"),
         (vec!["work"], "`work` needs a subcommand: `elise work list` or `elise work remove`"),
         (vec!["work", "nope"], "`work` needs a subcommand: `elise work list` or `elise work remove`"),
         (vec!["key"], "`key` needs a subcommand: `elise key status`, `elise key set` or `elise key remove`"),

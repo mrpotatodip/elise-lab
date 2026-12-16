@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
+import { runnerMailboxesOf } from "#/lib/runner-of";
 import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
 import { jobTakenSvc } from "#/modules/runners/handlers";
-import { runnerMailboxesOf } from "#/modules/runners/lib";
 import { settleScanSvc } from "#/modules/scan-settlement";
 import { stopScanSvc } from "#/modules/scans/handlers";
 import { stopScanDoc } from "#/modules/scans/openapi";

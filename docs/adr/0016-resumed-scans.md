@@ -1,5 +1,7 @@
 # A Runner Scan can be resumed as a new Scan
 
+Note, 2026-12, decided and not built yet: ADR 0039 makes one exception. A `quick` or `deep` Scan can't be resumed, because those Profiles are removed.
+
 How a Runner Scan that failed or was stopped carries on without paying for its finished work again. Terms: `apps/elise-engine-api/GLOSSARY.md` (Resumed Scan, Phase, Pool, Stopped Scan). It changes one line of `docs/adr/0006-full-worker-and-phase-budget.md`: a failed Runner Scan's kept work folder is no longer only for reading.
 
 ## The rule

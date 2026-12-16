@@ -1,0 +1,9 @@
+{
+  "cases": [
+    { "name": "confirmed with no citation is unverified", "verdict": "confirmed", "cites": false, "stored": "unverified" },
+    { "name": "mitigated with no citation is unverified", "verdict": "mitigated", "cites": false, "stored": "unverified" },
+    { "name": "unverified with no citation stays unverified", "verdict": "unverified", "cites": false, "stored": "unverified" },
+    { "name": "confirmed with a citation stays confirmed", "verdict": "confirmed", "cites": true, "stored": "confirmed" },
+    { "name": "mitigated with a citation stays mitigated", "verdict": "mitigated", "cites": true, "stored": "mitigated" }
+  ]
+}

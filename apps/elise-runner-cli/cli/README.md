@@ -412,7 +412,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
 
 #### `elise repo`
 
@@ -684,6 +684,46 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), deleted: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
 
+#### `elise projects-role`
+
+Give a repo a role in its Project, or clear it.
+
+```
+elise projects role <repo> (<role> | --none) [--json]
+```
+
+The role is a short label, like frontend or api, that a Cross-check uses to tell the repos of a Project apart. The repo must be in a Project (`elise repos move`). Name the repo as in `elise help repos`. `--none` clears the role. Needs CLI access with scope admin, and a Role that may manage Projects.
+
+Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--none` | off | none | Clear the role instead of naming one. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), role (the new role, or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a bad role, a repo that is in no Project), unreadable, usage
+
+#### `elise projects-crosscheck`
+
+Start a Cross-check of a Project's repos on a Runner.
+
+```
+elise projects crosscheck <project> [--runner <name>] [--json]
+```
+
+A Cross-check reads the open findings of the Project's repos against each other and gives each finding that depends on another repo a verdict: confirmed, mitigated or unverified. It runs on your Runner with every repo of the Project checked out on that computer, on your own Claude. A verdict is a hint: it never changes a finding's status, a decision, the Verdict or `--fail-on`. Read it with `elise findings --json`. The Project needs at least two repos. Name the Project by its name (case ignored) or its ID. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner. Needs CLI access with scope start, and a Role that may start a Scan.
+
+Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
+
+| Flag | Default | Cost | What it does |
+| --- | --- | --- | --- |
+| `--runner` `<name>` | this computer's Runner, else the Account's only Runner | Your own Claude, as a Scan. | The Runner that takes the Cross-check, by name or ID. |
+| `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
+| `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
+
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, jobId, project (id, name), runner (id, name), repos (how many repos the check reads). Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), unknown_runner (with matches: [{id, name}]), runner_needed (with matches), no_runner, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (fewer than two repos, a Runner that is too old or not connected, a plan that has no Scans left), unreadable, usage
+
 ### Results
 
 #### `elise report`
@@ -728,7 +768,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set). Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, crossCheck ({verdict confirmed|mitigated|unverified (a word from a newer Elise reads as unverified), citations: [{repoId, file, line}], note, commits: [{repoId, branch, commit}], repos: [{repoId, repo}] naming each repo the citations and commits point to (empty from an older Elise), outOfDate} or null: a hint from a Cross-check that never changes a finding's status, a decision or --fail-on), open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set). Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
 #### `elise triage`
 

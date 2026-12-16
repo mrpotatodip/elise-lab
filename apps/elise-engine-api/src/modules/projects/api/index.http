@@ -42,3 +42,13 @@ x-account-id: {{account}}
 Content-Type: application/json
 
 { "projectId": "<project id>" }
+
+###
+
+# Give a Repo a role in its Project (60 characters at most), or clear it with null. The Repo must be in a Project. Same Power.
+PUT {{baseUrl}}/repos/<repo id>/project-role
+Authorization: Bearer <session-token>
+x-account-id: {{account}}
+Content-Type: application/json
+
+{ "role": "frontend" }

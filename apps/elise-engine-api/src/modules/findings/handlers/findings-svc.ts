@@ -21,7 +21,10 @@ export const listFindingsSvc = (
     const rows = yield* listFindingsEffect(db, accountId, query, unsealer);
     const hasMore = rows.length > query.limit;
     const offset = query.cursor ? Number(query.cursor) : 0;
-    const page = { findings: rows.slice(0, query.limit), nextCursor: hasMore ? String(offset + query.limit) : null };
+    const page = {
+      findings: rows.slice(0, query.limit),
+      nextCursor: hasMore ? String(offset + query.limit) : null,
+    };
     if (query.scanId) return page;
     const scanned = rows.length > 0 || (yield* defaultBranchScannedEffect(db, accountId, query.repo));
     return { ...page, scanned };

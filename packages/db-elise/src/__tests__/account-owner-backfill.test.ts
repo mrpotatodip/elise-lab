@@ -7,7 +7,7 @@ import { ensureTenantRoles, findTenantRole } from "../tenant-roles";
 import { createTestDb } from "../test-db";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations", import.meta.url));
-const MIGRATION = "0143_account_owner";
+const MIGRATION = "0147_account_owner";
 
 type TestDb = Awaited<ReturnType<typeof createTestDb>>;
 

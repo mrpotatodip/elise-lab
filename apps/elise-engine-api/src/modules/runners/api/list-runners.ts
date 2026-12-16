@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
+import { runnerMailboxesOf } from "#/lib/runner-of";
 import { tenantEffectOf } from "#/lib/tenant-effect";
 import { zValidator } from "#/lib/zod-validator";
 import { listRunnersSvc } from "#/modules/runners/handlers";
-import { requireAccountMember, runnerMailboxesOf } from "#/modules/runners/lib";
+import { requireAccountMember } from "#/modules/runners/lib";
 import { listRunnersDoc } from "#/modules/runners/openapi";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";

@@ -1,6 +1,6 @@
 {
-  "id": "c19550ad-0436-4209-9231-56f617a1a82f",
-  "prevId": "fd498a00-214f-4df2-90e9-0606db5d1d02",
+  "id": "73e80a55-6b98-42fb-afd8-d25ab800639c",
+  "prevId": "9d46812d-34e5-418f-9fdd-ba0104e7ca6d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3985,12 +3985,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "owner_party_id": {
-          "name": "owner_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "name": {
           "name": "name",
           "type": "text",
@@ -4116,19 +4110,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "tenants_owner_party_id_party_persons_party_id_fk": {
-          "name": "tenants_owner_party_id_party_persons_party_id_fk",
-          "tableFrom": "tenants",
-          "tableTo": "party_persons",
-          "columnsFrom": [
-            "owner_party_id"
-          ],
-          "columnsTo": [
-            "party_id"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -5213,146 +5194,6 @@
         "tenant_team_invites_email_status": {
           "name": "tenant_team_invites_email_status",
           "value": "\"tenant_team_invites\".\"email_status\" in ('not_sent', 'sent', 'failed')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.tenant_owner_transfers": {
-      "name": "tenant_owner_transfers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_party_id": {
-          "name": "from_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_party_id": {
-          "name": "to_party_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "resolution": {
-          "name": "resolution",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_tenant_owner_transfers_waiting": {
-          "name": "uq_tenant_owner_transfers_waiting",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"tenant_owner_transfers\".\"resolution\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_tenant_owner_transfers_tenant_id": {
-          "name": "idx_tenant_owner_transfers_tenant_id",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "tenant_owner_transfers_tenant_id_tenants_id_fk": {
-          "name": "tenant_owner_transfers_tenant_id_tenants_id_fk",
-          "tableFrom": "tenant_owner_transfers",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "tenant_owner_transfers_from_party_id_party_persons_party_id_fk": {
-          "name": "tenant_owner_transfers_from_party_id_party_persons_party_id_fk",
-          "tableFrom": "tenant_owner_transfers",
-          "tableTo": "party_persons",
-          "columnsFrom": [
-            "from_party_id"
-          ],
-          "columnsTo": [
-            "party_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "tenant_owner_transfers_to_party_id_party_persons_party_id_fk": {
-          "name": "tenant_owner_transfers_to_party_id_party_persons_party_id_fk",
-          "tableFrom": "tenant_owner_transfers",
-          "tableTo": "party_persons",
-          "columnsFrom": [
-            "to_party_id"
-          ],
-          "columnsTo": [
-            "party_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "tenant_owner_transfers_resolution": {
-          "name": "tenant_owner_transfers_resolution",
-          "value": "\"tenant_owner_transfers\".\"resolution\" is null or \"tenant_owner_transfers\".\"resolution\" in ('accepted', 'declined', 'cancelled', 'replaced', 'expired')"
         }
       },
       "isRLSEnabled": false
@@ -7502,6 +7343,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "project_role": {
+          "name": "project_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8392,6 +8239,144 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.scan_cross_check_verdicts": {
+      "name": "scan_cross_check_verdicts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repo_id": {
+          "name": "repo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "citations_json": {
+          "name": "citations_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commits_json": {
+          "name": "commits_json",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "judged_at": {
+          "name": "judged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_scan_cross_check_verdicts_finding": {
+          "name": "uq_scan_cross_check_verdicts_finding",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "repo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fingerprint",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "scan_cross_check_verdicts_tenant_id_tenants_id_fk": {
+          "name": "scan_cross_check_verdicts_tenant_id_tenants_id_fk",
+          "tableFrom": "scan_cross_check_verdicts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scan_cross_check_verdicts_repo_tenant_fk": {
+          "name": "scan_cross_check_verdicts_repo_tenant_fk",
+          "tableFrom": "scan_cross_check_verdicts",
+          "tableTo": "scan_repos",
+          "columnsFrom": [
+            "repo_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "scan_cross_check_verdicts_verdict": {
+          "name": "scan_cross_check_verdicts_verdict",
+          "value": "\"scan_cross_check_verdicts\".\"verdict\" in ('confirmed', 'mitigated', 'unverified')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.scan_trace_entries": {

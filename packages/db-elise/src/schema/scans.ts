@@ -74,6 +74,7 @@ export const scanRepos = pgTable(
     // Set when a person removes an upload app: its zips are deleted, and the row stays so its Scans keep their History. Adding the app again clears it.
     removedAt: timestamp("removed_at", { withTimezone: true }),
     projectId: uuid("project_id"),
+    projectRole: text("project_role"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

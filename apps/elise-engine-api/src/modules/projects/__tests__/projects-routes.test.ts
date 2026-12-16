@@ -6,7 +6,11 @@ import { PROJECT_LIMIT_PER_TENANT, PROJECT_NAME_MAX, type AccessPower } from "@r
 import { openTestDb, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 
-type CallBody = { name: string } | { projectId: string | null } | { provider: "upload"; repo: string };
+type CallBody =
+  | { name: string }
+  | { projectId: string | null }
+  | { role: string | null }
+  | { provider: "upload"; repo: string };
 
 const USER = "projects-user";
 const REPO_B = "https://github.com/octocat/Spoon-Knife";
@@ -221,6 +225,117 @@ describe("deleting a Project", () => {
     expect(deleted.status).toBe(200);
     expect(await projectIdsOfRepos()).toEqual({ [repoA]: null, [repoB]: null });
     expect(ProjectList(await send("/projects"))).toEqual([]);
+  });
+});
+
+describe("the role of a Repo in a Project", () => {
+  const setRole = (repoId: string, role: string | null, accountId = tenantId) =>
+    send(`/repos/${repoId}/project-role`, "PUT", { role }, accountId);
+  const RolesOut = z.object({
+    repos: z.array(z.object({ id: z.string(), role: z.string().nullable().optional() })),
+  });
+  const rolesOfRepos = async () =>
+    Object.fromEntries(RolesOut.parse((await send("/repos")).data.data).repos.map((repo) => [repo.id, repo.role]));
+  const projectOfRepo = async (repoId: string) =>
+    (await test.raw.select({ projectId: scanRepos.projectId }).from(scanRepos).where(eq(scanRepos.id, repoId)))[0]
+      ?.projectId;
+  const putInProject = async (repoId: string) => {
+    const project = await createProject("Web");
+    await send(`/repos/${repoId}/project`, "PUT", { projectId: project.id });
+    return project;
+  };
+
+  it("sets a role on a Repo in a Project, trims it, lists it, and clears it", async () => {
+    await putInProject(repoA);
+
+    const set = await setRole(repoA, "  frontend ");
+    const listed = await rolesOfRepos();
+    const cleared = await setRole(repoA, null);
+
+    expect(set.status).toBe(200);
+    expect(set.data.data).toEqual({ repoId: repoA, role: "frontend" });
+    expect(listed).toEqual({ [repoA]: "frontend", [repoB]: null });
+    expect([cleared.status, (await rolesOfRepos())[repoA]]).toEqual([200, null]);
+  });
+
+  it("refuses a role on a Repo in no Project with a 409", async () => {
+    expect((await setRole(repoA, "frontend")).status).toBe(409);
+    expect((await rolesOfRepos())[repoA]).toBeNull();
+  });
+
+  it.each([
+    ["a blank role", "   "],
+    ["a role over the limit", "x".repeat(PROJECT_NAME_MAX + 1)],
+  ])("refuses %s with a 400", async (_label, role) => {
+    await putInProject(repoA);
+
+    expect((await setRole(repoA, role)).status).toBe(400);
+  });
+
+  it("accepts a role of exactly the limit", async () => {
+    await putInProject(repoA);
+
+    expect((await setRole(repoA, "x".repeat(PROJECT_NAME_MAX))).status).toBe(200);
+  });
+
+  it("answers 404 to a Repo of another Account", async () => {
+    expect((await setRole(otherRepo, "api")).status).toBe(404);
+  });
+
+  it.each([
+    [
+      "taking the Repo out of its Project",
+      (repoId: string) => send(`/repos/${repoId}/project`, "PUT", { projectId: null }),
+    ],
+    [
+      "moving the Repo to another Project",
+      async (repoId: string) =>
+        send(`/repos/${repoId}/project`, "PUT", { projectId: (await createProject("Other")).id }),
+    ],
+    ["deleting its Project", async (repoId: string) => send(`/projects/${await projectOfRepo(repoId)}`, "DELETE")],
+  ])("clears the role when %s", async (_label, change) => {
+    await putInProject(repoA);
+    await setRole(repoA, "frontend");
+
+    await change(repoA);
+
+    expect((await rolesOfRepos())[repoA]).toBeNull();
+  });
+
+  it("clears the role of an Upload app that is removed", async () => {
+    const web = await createProject("Web");
+    const added = await send("/repos", "POST", { provider: "upload", repo: "Ledger" });
+    const appId = z.object({ id: z.string() }).parse(added.data.data).id;
+    await send(`/repos/${appId}/project`, "PUT", { projectId: web.id });
+    await setRole(appId, "frontend");
+
+    await send(`/repos/${appId}`, "DELETE");
+    const roleAfter = (
+      await test.raw.select({ role: scanRepos.projectRole }).from(scanRepos).where(eq(scanRepos.id, appId))
+    )[0]?.role;
+    await send(`/repos/${appId}`, "DELETE");
+
+    expect(roleAfter).toBeNull();
+  });
+
+  it("records the change in the audit log with the actor", async () => {
+    await putInProject(repoA);
+    const before = (await auditRows()).length;
+    await setRole(repoA, "frontend");
+    await setRole(repoA, null);
+    const rows = (await auditRows()).slice(before);
+
+    expect(rows.map((row) => row.action)).toEqual(["repo.project.role.set", "repo.project.role.cleared"]);
+    expect(new Set(rows.map((row) => row.actor))).toEqual(new Set([partyId]));
+  });
+
+  it("is refused with 403 to a Role without the Repo Power and 401 with no session", async () => {
+    held = MEMBER;
+    const forbidden = (await setRole(repoA, "api")).status;
+    held = ADMIN;
+    signedIn = undefined;
+
+    expect([forbidden, (await setRole(repoA, "api")).status]).toEqual([403, 401]);
   });
 });
 

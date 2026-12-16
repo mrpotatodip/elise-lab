@@ -509,6 +509,29 @@ fn fail_on_ignores_rejected_findings() {
 }
 
 #[test]
+fn fail_on_counts_a_finding_whatever_its_cross_check_verdict() {
+    let (engine, runner) = seeded();
+    engine.script_new_scan(&["succeeded"]);
+    for (title, verdict) in [("Covered", "mitigated"), ("Missing", "confirmed")] {
+        let mut finding = finding_json(NEW_SCAN_ID, "acme/widgets", Some("high"), "confirmed", title);
+        finding["crossCheck"] = json!({
+            "verdict": verdict,
+            "citations": [{ "repoId": "a2222222-2222-4222-8222-222222222222", "file": "src/guard.ts", "line": 7 }],
+            "note": null,
+            "commits": [],
+            "outOfDate": false,
+            "judgedAt": "2026-12-16T10:00:00.000Z",
+        });
+        engine.add_finding(finding);
+    }
+
+    let output = runner.run(&["scan", "acme/widgets", "--yes", "--wait", "--fail-on", "high", "--json"], "");
+
+    assert_eq!(output.code, 10, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["scan"]["failOn"], json!({ "severity": "high", "matching": 2 }));
+}
+
+#[test]
 fn fail_on_exits_10_when_a_finding_is_at_or_above_the_severity() {
     for (found, found_name) in SEVERITIES.iter().enumerate() {
         for (wanted, wanted_name) in SEVERITIES.iter().enumerate() {

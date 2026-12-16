@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { CrossCheckVerdictSchema } from "../cross-check";
 import { FindingPlainSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
@@ -23,7 +24,6 @@ export const SCAN_RECORDED_MODELS = [...SCAN_MODELS, "claude-opus-5-5"] as const
 export const SCAN_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export const SCAN_SKILLS = ["lite", "full"] as const;
 export const SCAN_PROFILES = ["quick", "standard", "deep"] as const;
-export const RUNNER_SPEND_LIMIT_MAX_USD = 50;
 // -----
 // What a Profile check says a Runner Scan met: a profile, or none
 // of them. Stored as text, so it is not a database enum.
@@ -312,6 +312,7 @@ export const FindingSchema = z.object({
   attackPath: z.array(AttackPathStepSchema).optional(),
   createdAt: z.string(),
   triage: FindingTriageSchema.nullable(),
+  crossCheck: CrossCheckVerdictSchema.nullable().optional(),
 });
 
 export const FindingListItemSchema = FindingSchema.extend({
@@ -435,6 +436,7 @@ export const RepoSchema = z.object({
   canonical: z.string(),
   isPrivate: z.boolean().nullable().optional(),
   projectId: z.uuid().nullable().optional(),
+  role: z.string().nullable().optional(),
   defaultBranch: z.string().nullable(),
   branchNames: z.array(z.string()),
   scans: z.number().int().min(0),

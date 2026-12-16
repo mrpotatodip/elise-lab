@@ -381,6 +381,7 @@ export const listReposEffect = (
         canonical: repo.canonical,
         isPrivate: repo.isPrivate,
         projectId: repo.projectId,
+        role: repo.projectRole,
         defaultBranch,
         branchNames,
         scans: totals.find((row) => row.repoId === repo.id)?.total ?? 0,
