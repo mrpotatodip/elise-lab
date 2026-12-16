@@ -258,6 +258,26 @@ impl Findings {
     }
 }
 
+pub(super) async fn check_fixed(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<BTreeMap<String, String>, Halt> {
+    let work = phase.work;
+    let mut found = Findings { ledger: ledger_values(work), ..Findings::default() };
+    let candidates = candidates(work, &found.ledger);
+    for (fingerprint, candidate) in &candidates {
+        link(&mut found.ledger, fingerprint, candidate);
+    }
+    let mut ids = Ids::unused_in(&found.ledger);
+    let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
+    run_checkers(phase, &mut runs, &mut ids, spent, &candidates, &mut found).await?;
+    Ok(candidates
+        .into_keys()
+        .map(|fingerprint| {
+            let verdict = found.records.get(&fingerprint).and_then(|record| record["verdict"].as_str());
+            let status = verdict.unwrap_or("unchecked").to_string();
+            (fingerprint, status)
+        })
+        .collect())
+}
+
 async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let work = phase.work;
     let mut found = Findings { ledger: ledger_values(work), open: OpenProblems::read(work), ..Findings::default() };

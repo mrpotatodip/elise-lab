@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-The Runner: one Cargo workspace with `core` (pairing, login, the token store and the Scan) and `cli` (the `elise` binary). There is one Runner per computer. How it is built: `README.md`. CLI commands, tokens and debug variables: `cli/README.md`.
+The Runner: one Cargo workspace with `core` (pairing, login, the token store and the Scan), `cli` (the `elise` binary) and `bench` (a maintainer's local benchmark, `bench/README.md`). There is one Runner per computer. How it is built: `README.md`. CLI commands, tokens and debug variables: `cli/README.md`.
 
 ## Commands
 

@@ -33,6 +33,9 @@ mod partial;
 mod phases;
 mod recon;
 mod recon_prompt;
+mod replay;
+#[cfg(test)]
+mod replay_tests;
 mod report;
 mod reruns;
 mod resume;
@@ -54,6 +57,7 @@ pub use cross_check::{claim_cross_check, run_cross_check, CrossCheckJob, CrossCl
 pub use job::{claim, claim_scan, run_job, work_loop, Claimed, FindTools, Job, JobEnd, POLL_EVERY};
 pub use model::{own_model, CLAUDE_DEFAULT};
 pub use phases::run_label;
+pub use replay::{replay, saved_candidates, Replay, Replayed};
 pub use resume::{check_kept, refused};
 pub use saved::{kept_folders, remove_kept, work_folder, KeptFolder, NotRemoved, KEPT_DAYS};
 pub(crate) use tools::start_when_free;

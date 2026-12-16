@@ -1,0 +1,19 @@
+[package]
+name = "elise-runner-bench"
+version = "0.1.0"
+description = "A maintainer's local benchmark of Scans: compare and replay"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "elise-bench"
+path = "src/main.rs"
+
+[dependencies]
+elise-runner-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.54.1", features = ["rt"] }
+
+[lints]
+workspace = true
