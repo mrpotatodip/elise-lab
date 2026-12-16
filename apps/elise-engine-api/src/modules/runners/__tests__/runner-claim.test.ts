@@ -80,7 +80,7 @@ const pairedRunner = async () => {
   return { id: row.id, token, tokenHash };
 };
 
-const startScan = async (runnerId: string) => {
+const startScan = async (runnerId: string, options: ScanOptions = OPTIONS) => {
   counter += 1;
   const scanId = `claim-scan-${counter}`;
   await test.raw.insert(scans).values(scanValues(tenantId, repoId, scanId, NOW));
@@ -88,23 +88,23 @@ const startScan = async (runnerId: string) => {
     scanId,
     accountId: tenantId,
     repo: "https://github.com/octocat/Hello-World",
-    options: OPTIONS,
+    options,
     keySource: "account",
     runnerId,
     createdAt: NOW,
   };
   const sandbox = runnerSandbox(test.http, params, runnerId, mailboxOf, undefined, TEST_DATA_MASTER_KEY);
-  const launched = await sandbox.launchAgent(OPTIONS);
+  const launched = await sandbox.launchAgent(options);
   return { scanId, sandbox, params, launched };
 };
 
-const claim = async (token: string, sources: string[] = ["git"], scanId?: string) => {
+const claim = async (token: string, sources: string[] = ["git"], scanId?: string, ownModel?: boolean) => {
   const { env } = fakeBindings();
   const res = await app.fetch(
     new Request("http://localhost/runners/claim", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ sources, scanId }),
+      body: JSON.stringify({ sources, scanId, ownModel }),
     }),
     env,
     testExecutionContext,
@@ -153,6 +153,25 @@ describe("a claim with no note", () => {
 
     const [row] = await test.raw.select().from(tenantRunners).where(eq(tenantRunners.id, runner.id));
     expect(row?.jobSources).toEqual(["git", "archive"]);
+  });
+});
+
+describe("the model of a claimed job", () => {
+  const jobFor = async (options: ScanOptions, ownModel?: boolean) => {
+    const runner = await pairedRunner();
+    const { scanId } = await startScan(runner.id, options);
+    const res = await claim(runner.token, ["git"], scanId, ownModel);
+    return ClaimEnvelope.parse(res.body).data;
+  };
+
+  it.each([
+    ["no model was named, so a Runner that reads the person's model is told none", true, true, undefined],
+    ["no model was named, so an older Runner gets today's default", true, undefined, "claude-sonnet-5-5"],
+    ["a named model goes to a Runner that reads the person's model", undefined, true, "claude-sonnet-5-5"],
+  ])("%s", async (_name, unnamed, reads, model) => {
+    const job = await jobFor({ ...OPTIONS, ownModel: unnamed }, reads);
+
+    expect(job?.model).toBe(model);
   });
 });
 

@@ -1,7 +1,7 @@
 # The Runner's Rust code: the core (`core`) and the program (`cli`).
 [workspace]
 resolver = "2"
-members = ["core", "cli"]
+members = ["core", "cli", "bench"]
 
 [profile.dev]
 debug = "line-tables-only"

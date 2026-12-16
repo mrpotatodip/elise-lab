@@ -4,6 +4,7 @@ import { scanDiffQuery } from "../hooks";
 import { scanFixCheckView } from "../utils";
 import { ScanDiffGroup } from "./scan-diff-group";
 import { ScanFirstLink } from "./scan-first-link";
+import { ScanModelChangeNote } from "./scan-model-change-note";
 
 export function ScanFixCheckCard({ scanId }: { scanId: string }) {
   const { data } = useSuspenseQuery(scanDiffQuery(scanId));
@@ -17,6 +18,7 @@ export function ScanFixCheckCard({ scanId }: { scanId: string }) {
         <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
           <ScanFirstLink scanId={data.fixCheck.firstScanId} />: {counts}.
         </p>
+        <ScanModelChangeNote scanId={scanId} previousScanId={data.fixCheck.firstScanId} />
       </CardHeader>
       {groups.length > 0 && (
         <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4">

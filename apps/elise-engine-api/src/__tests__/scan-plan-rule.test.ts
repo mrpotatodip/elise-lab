@@ -59,37 +59,17 @@ const post = (env: Bindings, body: { repo: string; profile: string }) =>
   );
 const ErrorBodySchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
-describe("POST /scans: a Monthly budget refusal names the profile that fits", () => {
-  it("refuses deep under a $40 Monthly budget, names standard and takes no hold", async () => {
-    spend = { ...NO_SPEND, plan: PRO, budgetOverrideUsd: 40 };
+describe("POST /scans: a Monthly budget refusal", () => {
+  it("says what is left and takes no hold", async () => {
+    spend = { ...NO_SPEND, plan: PRO, budgetOverrideUsd: 20, spentUsd: 8 };
     const { env, createdFull } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile: "deep" });
+    const res = await post(env, { repo: REPO, profile: "standard" });
     const error = ErrorBodySchema.parse(await res.json()).error;
 
     expect(res.status).toBe(429);
     expect(error.code).toBe("MONTHLY_BUDGET_EXCEEDED");
-    expect(error.message).toContain("standard");
-    expect(error.message).not.toContain("quick");
+    expect(error.message).toContain("too low for a Scan: $8.00 is left");
     expect(createdFull).toHaveLength(0);
-  });
-
-  it("names the biggest profile that fits after what the month already spent", async () => {
-    spend = { ...NO_SPEND, plan: PRO, budgetOverrideUsd: 40, spentUsd: 8 };
-    const { env } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile: "deep" });
-
-    expect(ErrorBodySchema.parse(await res.json()).error.message).toContain("quick");
-  });
-
-  it("says no profile fits, and what is left, when even quick is too much", async () => {
-    spend = { ...NO_SPEND, plan: PRO, budgetOverrideUsd: 20, spentUsd: 8 };
-    const { env } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile: "standard" });
-    const error = ErrorBodySchema.parse(await res.json()).error;
-
-    expect(error.code).toBe("MONTHLY_BUDGET_EXCEEDED");
-    expect(error.message).toContain("too low for any profile");
-    expect(error.message).toContain("$8.00");
   });
 });
 
@@ -136,7 +116,7 @@ describe("POST /scans: the Runner plan runs Scans on a Runner only", () => {
   ])("%s", async (_name, account, extra, status, code, started) => {
     spend = account;
     const { env, createdFull } = fakeBindings();
-    const res = await postWith(env, { repo: REPO, profile: "quick", ...extra });
+    const res = await postWith(env, { repo: REPO, profile: "standard", ...extra });
 
     expect(res.status).toBe(status);
     expect(
@@ -148,7 +128,7 @@ describe("POST /scans: the Runner plan runs Scans on a Runner only", () => {
   it("names the Runners page in the hosted refusal", async () => {
     spend = { ...NO_SPEND, plan: RUNNER };
     const { env } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile: "quick" });
+    const res = await post(env, { repo: REPO, profile: "standard" });
 
     expect(ErrorBodySchema.parse(await res.json()).error.message).toContain("Runners");
   });
@@ -178,7 +158,7 @@ describe("POST /scans: the free Trial", () => {
       new Request("http://localhost/scans", {
         method: "POST",
         headers,
-        body: JSON.stringify({ repo: REPO, profile: "quick", ...extra }),
+        body: JSON.stringify({ repo: REPO, profile: "standard", ...extra }),
       }),
       fakeBindings().env,
       testExecutionContext,
@@ -214,7 +194,7 @@ describe("POST /scans: cloud Scans are not offered", () => {
 describe("POST /scans: a full Scan on the platform's key needs a Plan", () => {
   it("refuses an Account with no Plan and no key of its own with NO_ACTIVE_PLAN", async () => {
     const { env, createdFull } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile: "quick" });
+    const res = await post(env, { repo: REPO, profile: "standard" });
 
     expect(res.status).toBe(429);
     expect(ErrorBodySchema.parse(await res.json()).error).toEqual({
@@ -231,7 +211,7 @@ describe("POST /scans: a full Scan on the platform's key needs a Plan", () => {
   ])("starts a full Scan for %s", async (_name, account) => {
     spend = account;
     const { env, createdFull } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile: "quick" });
+    const res = await post(env, { repo: REPO, profile: "standard" });
 
     expect(res.status).toBe(201);
     expect(createdFull).toHaveLength(1);

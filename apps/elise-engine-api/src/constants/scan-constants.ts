@@ -1,14 +1,10 @@
 // -----
 // Scan options
 // -----
-import type { SCAN_PROFILES } from "@repo/contracts/elise";
+export { SCAN_CAP_USD, SCAN_EFFORTS, SCAN_MODELS, SCAN_PROFILES, SCAN_SKILLS } from "@repo/contracts/elise";
 
-export { SCAN_EFFORTS, SCAN_MODELS, SCAN_PROFILES, SCAN_SKILLS } from "@repo/contracts/elise";
-
-export const SCAN_PROFILE_CAPS_USD = { quick: 12, standard: 24, deep: 50 } as const satisfies Record<
-  (typeof SCAN_PROFILES)[number],
-  number
->;
+export const SCAN_PROFILE = "standard";
+export const SCAN_EFFORT = "high";
 
 // -----
 // Saved files

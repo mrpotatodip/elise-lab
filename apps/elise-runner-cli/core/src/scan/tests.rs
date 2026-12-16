@@ -73,27 +73,6 @@ fn the_recon_and_critic_prompts_hold_no_more_to_check_block_and_no_more_attack_c
     }
 }
 
-#[test]
-fn the_recon_prompt_names_the_default_classes_of_its_profile() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../elise-engine-api/skills/security-audit");
-    let work = std::env::temp_dir().join("elise-default-classes-no-such-work-folder");
-    let mut quick = test_job();
-    quick.profile = Some("quick".to_string());
-    let mut standard = test_job();
-    standard.profile = Some("standard".to_string());
-
-    let mut deep = test_job();
-    deep.profile = Some("deep".to_string());
-
-    let build = |job: &Job| recon_prompt(&folder, job, &work, "abc").unwrap();
-    let (quick, standard, deep) = (build(&quick), build(&standard), build(&deep));
-
-    assert!(!quick.contains("USUAL_CLASSES") && !standard.contains("USUAL_CLASSES") && !deep.contains("USUAL_CLASSES"));
-    assert!(quick.contains("leave it out for the usual five"), "{quick}");
-    assert!(standard.contains("leave it out for the usual five"), "{standard}");
-    assert!(deep.contains("leave it out for the usual six, which include Absent and uneven controls"), "{deep}");
-}
-
 pub(super) fn test_job() -> Job {
     Job {
         scan_id: "s1".into(),
@@ -102,9 +81,7 @@ pub(super) fn test_job() -> Job {
         git_ref: None,
         skill: "lite".into(),
         model: "claude-haiku-5-5".into(),
-        effort: "low".into(),
         profile_cap_usd: None,
-        profile: None,
         max_budget_usd: 1.0,
         scope_paths: Vec::new(),
         prompt: "Use the security-audit-lite skill".into(),
@@ -144,12 +121,11 @@ pub(super) fn assert_in_shared_start(start: &str, parts: &[&str]) {
     }
 }
 
-// An old Worker sends neither profile field and a new one sends both: the job must read either way.
 #[test]
-fn a_job_reads_with_or_without_the_profile_fields() {
-    let base = r#""scanId":"s1","repo":"https://github.com/o/n","ref":null,"skill":"full","model":"m","effort":"high","maxBudgetUsd":50,"prompt":"p","priorsJson":"""#;
+fn a_job_reads_with_or_without_the_cap_field() {
+    let base = r#""scanId":"s1","repo":"https://github.com/o/n","ref":null,"skill":"full","maxBudgetUsd":50,"prompt":"p","priorsJson":"""#;
     let old: Job = serde_json::from_str(&format!("{{{base}}}")).unwrap();
-    let new: Job = serde_json::from_str(&format!("{{{base},\"profile\":\"deep\",\"profileCapUsd\":18}}")).unwrap();
+    let new: Job = serde_json::from_str(&format!("{{{base},\"profileCapUsd\":18}}")).unwrap();
 
     assert_eq!(old.profile_cap_usd, None);
     assert_eq!(new.profile_cap_usd, Some(18.0));

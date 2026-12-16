@@ -135,6 +135,31 @@ export const reportRunnerJobEffect = (db: DbConnectType, report: JobReport): Eff
     catch: toDbError,
   }).pipe(Effect.map((rows) => rows.length > 0));
 
+export const saveRunnerJobOptionsEffect = (
+  db: DbConnectType,
+  scanId: string,
+  optionsJson: string,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () => db.update(scanRunnerJobs).set({ optionsJson }).where(eq(scanRunnerJobs.scanId, scanId)),
+    catch: toDbError,
+  }).pipe(Effect.asVoid);
+
+export const saveScanModelEffect = (
+  db: DbConnectType,
+  tenantId: string,
+  scanId: string,
+  model: string,
+): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .update(scans)
+        .set({ model })
+        .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId))),
+    catch: toDbError,
+  }).pipe(Effect.asVoid);
+
 export const readRunnerJobEffect = (db: DbConnectType, scanId: string): Effect.Effect<TScanRunnerJob | null, DbError> =>
   Effect.tryPromise({
     try: () => db.select().from(scanRunnerJobs).where(eq(scanRunnerJobs.scanId, scanId)),

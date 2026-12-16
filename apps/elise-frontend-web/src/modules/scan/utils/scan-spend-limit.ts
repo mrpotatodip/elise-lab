@@ -21,8 +21,3 @@ export function scanSpendLimitShown(storedUsd: number, profileCapUsd: number | u
   if (storedUsd !== RUNNER_SPEND_LIMIT_MAX_USD) return true;
   return profileCapUsd === RUNNER_SPEND_LIMIT_MAX_USD;
 }
-
-export function scanSpendLimitTextAfterProfileChange(text: string | null, previousCapUsd: number | undefined) {
-  if (text === null || previousCapUsd === undefined) return text;
-  return scanSpendLimitOf(text).usd === previousCapUsd ? null : text;
-}

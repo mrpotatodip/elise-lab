@@ -13,7 +13,7 @@ export function buildAgentScript(
 ): string {
   const agent = [
     "claude --print --output-format stream-json --verbose --dangerously-skip-permissions --no-session-persistence --setting-sources user",
-    `--model ${options.model} --effort ${options.effort} --max-budget-usd ${maxBudgetUsd}`,
+    `--model "${options.model}" --effort ${options.effort} --max-budget-usd ${maxBudgetUsd}`,
     `"$(cat ${files.prompt})"`,
   ].join(" ");
   return [

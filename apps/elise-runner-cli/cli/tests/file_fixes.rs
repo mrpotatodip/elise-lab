@@ -66,7 +66,7 @@ fn the_scans_details_carry_the_cloned_commit_the_profile_and_the_scope_and_keep_
         runner.stub_tools(&["claude", "node"]);
         let check = format!("phase=check {details}");
         let mut job: serde_json::Value =
-            serde_json::from_str(&job_with_profile("scan_d", "deep", ["phase=recon", "phase=hunt", &check, "phase=report"])).unwrap();
+            serde_json::from_str(&job_with_profile("scan_d", "standard", ["phase=recon", "phase=hunt", &check, "phase=report"])).unwrap();
         job["scopePaths"] = serde_json::json!(["src"]);
         engine.queue_job(job.to_string());
 
@@ -77,7 +77,7 @@ fn the_scans_details_carry_the_cloned_commit_the_profile_and_the_scope_and_keep_
         let metadata = json_file(result, "run-metadata.json");
         assert_eq!(metadata["source_ref"], TRUE_COMMIT, "{details}");
         assert_eq!(metadata["commit"], TRUE_COMMIT, "{details}");
-        assert_eq!(metadata["profile"], "deep", "{details}");
+        assert_eq!(metadata["profile"], "standard", "{details}");
         assert_eq!(metadata["scope_paths"], serde_json::json!(["src"]), "{details}");
         if details == "details=wrong" {
             assert_eq!(metadata["critic_passes"], serde_json::json!([{"wave": 1, "accepted": 0}]));

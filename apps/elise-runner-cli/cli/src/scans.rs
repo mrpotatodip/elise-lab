@@ -142,7 +142,11 @@ fn print_detail(scan: &ScanDetail) {
     println!("Scan {}  {}", scan.scan_id, scan.status);
     let commit = scan.commit_sha.as_deref().map(|commit| format!("  at {}", commit.get(..7).unwrap_or(commit))).unwrap_or_default();
     println!("Repo: {}  branch {}{commit}", scan.repo, scan.branch.as_deref().unwrap_or("none"));
-    println!("Profile: {}  model {}  effort {}  cap {}", scan.profile, scan.model, scan.effort, money(scan.max_budget_usd));
+    let model = match scan.status.as_str() {
+        "queued" | "running" => "not reported yet",
+        _ => &scan.model,
+    };
+    println!("Profile: {}  model {model}  effort {}  cap {}", scan.profile, scan.effort, money(scan.max_budget_usd));
     if let Some(runner) = &scan.runner {
         println!("Runner: {}", runner.name);
     }

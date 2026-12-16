@@ -109,16 +109,16 @@ describe("envelope", () => {
     expect(res.status).toBe(400);
   });
 
-  it("rejects a model that is not on the list", async () => {
+  it("rejects a model ID of an unsafe shape", async () => {
     const { env } = fakeBindings();
-    const res = await post(env, { repo: REPO, model: "gpt-9" });
+    const res = await post(env, { repo: REPO, model: "gpt 9; true" });
 
     expect(res.status).toBe(400);
   });
 
   it("rejects a budget above the ceiling", async () => {
     const { env } = fakeBindings();
-    const res = await post(env, { repo: REPO, max_budget_usd: 13 });
+    const res = await post(env, { repo: REPO, max_budget_usd: 25 });
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: { code: "VALIDATION_ERROR" } });
@@ -128,7 +128,7 @@ describe("envelope", () => {
 describe("POST /scans", () => {
   it("queues a scan and starts the workflow", async () => {
     const { env, createdFull } = fakeBindings();
-    const res = await post(env, { repo: REPO, model: "claude-haiku-5-5", effort: "low", max_budget_usd: 1 });
+    const res = await post(env, { repo: REPO, model: "claude-haiku-5-5", max_budget_usd: 1 });
     const body = await res.json();
 
     expect(res.status).toBe(201);

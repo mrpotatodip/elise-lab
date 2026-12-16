@@ -45,9 +45,9 @@ describe("createScanSvc", () => {
     expect(queued).toMatchObject({
       status: "queued",
       skill: "full",
-      profile: "quick",
+      profile: "standard",
       model: "claude-sonnet-5-5",
-      maxBudgetUsd: 12,
+      maxBudgetUsd: 24,
     });
     expect(createdFull).toHaveLength(1);
   });
@@ -84,7 +84,7 @@ describe("createScanSvc", () => {
   it("fails with Invalid when the dollar cap is above the profile's cap", async () => {
     const error = await Effect.runPromise(
       Effect.flip(
-        createScanSvc(fakeBindings().env, memoryScanRepo().repo, "acme", { ...input, max_budget_usd: 13 }, OWN),
+        createScanSvc(fakeBindings().env, memoryScanRepo().repo, "acme", { ...input, max_budget_usd: 25 }, OWN),
       ),
     );
 
@@ -160,8 +160,8 @@ describe("createScanSvc", () => {
     });
   });
 
-  it("dies, and does not fail, when the default model in the config is not on the list", async () => {
-    const { env } = fakeBindings({ MODEL: "not-a-model" });
+  it("dies, and does not fail, when the config has no default model", async () => {
+    const { env } = fakeBindings({ MODEL: "" });
     const exit = await Effect.runPromiseExit(createScanSvc(env, repo, "acme", input, OWN));
 
     expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
@@ -263,8 +263,8 @@ describe("createScanSvc: the plan", () => {
 
   it.each([
     ["a platform plan with credit for the hold", onPlan({ creditBalanceUsd: 49 }), "queued"],
-    ["a platform plan with exactly the hold left", onPlan({ creditBalanceUsd: 18 }), "queued"],
-    ["a platform plan a cent short of the hold", onPlan({ creditBalanceUsd: 17.99 }), "INSUFFICIENT_CREDIT"],
+    ["a platform plan with exactly the hold left", onPlan({ creditBalanceUsd: 36 }), "queued"],
+    ["a platform plan a cent short of the hold", onPlan({ creditBalanceUsd: 35.99 }), "INSUFFICIENT_CREDIT"],
     ["a platform plan with no credit", onPlan({ creditBalanceUsd: 0 }), "INSUFFICIENT_CREDIT"],
     ["a platform plan, whatever the month's spend", onPlan({}, { spentUsd: 500, platformSpentUsd: 500 }), "queued"],
     ["an account plan with the account's own key", onPlan(BYOK, { ownKey: true }), "queued"],
@@ -276,7 +276,7 @@ describe("createScanSvc: the plan", () => {
       onPlan({}, { spentUsd: 5, budgetOverrideUsd: 10 }),
       "MONTHLY_BUDGET_EXCEEDED",
     ],
-    ["a budget the admin set, with room in credit", onPlan({}, { spentUsd: 4, budgetOverrideUsd: 25 }), "queued"],
+    ["a budget the admin set, with room in credit", onPlan({}, { spentUsd: 4, budgetOverrideUsd: 45 }), "queued"],
   ])("with %s the scan is %s", async (_name, spend, expected) => {
     expect(await outcome(spend, "true")).toBe(expected);
   });
@@ -362,21 +362,21 @@ const outcomeOf = (spend: MonthSpend, body: CreateScanBody = input) => {
   );
 };
 
-describe("createScanSvc: the cap of a profile and the monthly budget by key", () => {
+describe("createScanSvc: the cap of a Scan and the monthly budget by key", () => {
   it.each([
-    ["the platform's key, above the profile's cap", onPlan({}), 13, "Invalid"],
-    ["the platform's key, at the profile's cap", onPlan({}), 12, "queued"],
-    ["the account's own key, above the profile's cap", OWN, 13, "Invalid"],
-    ["the account's own key, at the profile's cap", OWN, 12, "queued"],
+    ["the platform's key, above the cap", onPlan({}), 25, "Invalid"],
+    ["the platform's key, at the cap", onPlan({}), 24, "queued"],
+    ["the account's own key, above the cap", OWN, 25, "Invalid"],
+    ["the account's own key, at the cap", OWN, 24, "queued"],
   ])("a request for a limit on %s: the scan is %s", async (_name, spend, limit, expected) => {
     expect(await outcomeOf(spend, { ...input, max_budget_usd: limit })).toBe(expected);
   });
 
-  it("defaults the limit of a scan on the account's own key to its profile's cap", async () => {
+  it("defaults the limit of a scan on the account's own key to the cap", async () => {
     const { env, createdFull } = fakeBindings();
     await Effect.runPromise(createScanSvc(env, memoryScanRepo().repo, "acme", input, OWN));
 
-    expect(createdFull[0].params.options.maxBudgetUsd).toBe(12);
+    expect(createdFull[0].params.options.maxBudgetUsd).toBe(24);
   });
 
   it.each([
@@ -450,6 +450,15 @@ describe("createScanSvc: a Runner", () => {
     expect(createdFull).toHaveLength(1);
   });
 
+  it("answers no model ID for a Runner Scan with none named", async () => {
+    const { env } = fakeBindings();
+    const queued = await Effect.runPromise(
+      createScanSvc(env, memoryScanRepo().repo, "acme", onRunner, RUNNER_SPEND(), hold, connected),
+    );
+
+    expect(queued.model).toBe("default");
+  });
+
   it("keeps the folders a Scan is limited to on the Scan the Workflow starts with", async () => {
     const { env, createdFull } = fakeBindings();
     const queued = await Effect.runPromise(
@@ -493,33 +502,18 @@ describe("createScanSvc: a Runner", () => {
     held.length = 0;
     const { env, createdFull } = fakeBindings({ BILLING_ENFORCED: "true" });
     const spend = onPlan({ creditBalanceUsd: 0 }, { spentUsd: 500, budgetOverrideUsd: 10 });
-    await Effect.runPromise(
-      createScanSvc(env, memoryScanRepo().repo, "acme", { ...onRunner, profile: "deep" }, spend, hold, connected),
-    );
+    await Effect.runPromise(createScanSvc(env, memoryScanRepo().repo, "acme", onRunner, spend, hold, connected));
 
     expect(held).toEqual([]);
     expect(createdFull[0].params).toMatchObject({
       runnerId: RUNNER,
       keySource: "account",
-      options: { skill: "full", profile: "deep", maxBudgetUsd: 50 },
+      options: { skill: "full", profile: "standard", maxBudgetUsd: 24 },
     });
   });
 
-  it.each([
-    ["quick", 12],
-    ["standard", 24],
-    ["deep", 50],
-  ] as const)("gives a %s scan on a runner its profile's cap by default, $%s", async (profile, cap) => {
-    const { env, createdFull } = fakeBindings();
-    await Effect.runPromise(
-      createScanSvc(env, memoryScanRepo().repo, "acme", { ...onRunner, profile }, RUNNER_SPEND(), hold, connected),
-    );
-
-    expect(createdFull[0].params.options.maxBudgetUsd).toBe(cap);
-  });
-
   it.each([1, 30, 50])(
-    "lets a scan on a runner ask for a limit of $%s, above its profile's cap or below",
+    "lets a scan on a runner ask for a limit of $%s, above the default cap or below",
     async (limit) => {
       const { env, createdFull } = fakeBindings();
       await Effect.runPromise(
@@ -527,7 +521,7 @@ describe("createScanSvc: a Runner", () => {
           env,
           memoryScanRepo().repo,
           "acme",
-          { ...onRunner, profile: "quick", max_budget_usd: limit },
+          { ...onRunner, max_budget_usd: limit },
           RUNNER_SPEND(),
           hold,
           connected,

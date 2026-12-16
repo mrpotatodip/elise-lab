@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { ACCEPTED_RISK_MAX_DAYS, SCAN_MODEL_ID_MAX } from "../constants";
 import { CrossCheckVerdictSchema } from "../cross-check";
 import { FindingPlainSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
@@ -19,9 +19,13 @@ import {
 import { SCAN_SCOPE_PATHS_MAX } from "./scope-paths";
 
 export const SCAN_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
-// Opus is not offered for new scans, but a stored scan may still carry it.
-export const SCAN_RECORDED_MODELS = [...SCAN_MODELS, "claude-opus-5-5"] as const;
 export const SCAN_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const SCAN_MODEL_ID_REFUSAL = `not a model ID: letters, digits and . _ - : @ / [ ], at most ${SCAN_MODEL_ID_MAX}`;
+export const ScanModelIdSchema = z
+  .string()
+  .max(SCAN_MODEL_ID_MAX, SCAN_MODEL_ID_REFUSAL)
+  .regex(/^[A-Za-z0-9][\w.:@/[\]-]*$/, SCAN_MODEL_ID_REFUSAL);
+export type ScanModelId = z.infer<typeof ScanModelIdSchema>;
 export const SCAN_SKILLS = ["lite", "full"] as const;
 export const SCAN_PROFILES = ["quick", "standard", "deep"] as const;
 // -----
@@ -38,7 +42,7 @@ export const ScanStateSchema = z.enum(SCAN_STATE_VALUES);
 
 export const ScanOptionsSchema = z.object({
   skill: z.enum(SCAN_SKILLS),
-  model: z.enum(SCAN_RECORDED_MODELS),
+  model: z.string().min(1).max(SCAN_MODEL_ID_MAX),
   effort: z.enum(SCAN_EFFORTS),
   profile: z.enum(SCAN_PROFILES),
   maxBudgetUsd: z.number().positive(),

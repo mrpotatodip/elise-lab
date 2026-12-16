@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { authUser, scanArchiveLinks, scanRunnerJobs, scans, scanUploadArchives, tenantRunners } from "@repo/db-elise";
@@ -334,6 +335,67 @@ describe("reporting a job", () => {
     await run(claimRunnerJobEffect(test.http, runnerId, NOW));
     return scanId;
   };
+
+  const queuedWithNoModel = async () => queue(await newScan(), {}, NOW, { ...OPTIONS, ownModel: true });
+  const modelsOf = async (scanId: string) => ({
+    row: (await test.raw.select().from(scans).where(eq(scans.id, scanId)))[0].model,
+    options: z
+      .object({ model: z.string(), ownModel: z.boolean().optional() })
+      .parse(JSON.parse((await jobOf(scanId)).optionsJson)),
+  });
+
+  it("stores the model the Runner reports, on the Scan and for a resume of it", async () => {
+    const scanId = await queuedWithNoModel();
+    await run(claimRunnerJobEffect(test.http, runnerId, NOW));
+    await report(scanId, { state: "succeeded", files: FILES, model: "claude-opus-5-5" });
+
+    expect(await modelsOf(scanId)).toEqual({
+      row: "claude-opus-5-5",
+      options: { model: "claude-opus-5-5", ownModel: false },
+    });
+    expect(await run(neonScanRepo(test.http).get(tenantId, scanId))).toMatchObject({ model: "claude-opus-5-5" });
+  });
+
+  it("stores the reported model of a Scan that was stopped, so a resume keeps it", async () => {
+    const scanId = await queuedWithNoModel();
+    await run(claimRunnerJobEffect(test.http, runnerId, NOW));
+    await test.raw.update(scans).set({ status: "stopped", finishedAt: NOW }).where(eq(scans.id, scanId));
+    await runnerSandbox(test.http, paramsFor(scanId), runnerId, () => NOW).destroy();
+    await report(scanId, { state: "failed", usage: USAGE, model: "claude-opus-5-5" });
+
+    expect(await modelsOf(scanId)).toMatchObject({ row: "claude-opus-5-5", options: { ownModel: false } });
+  });
+
+  it("keeps the report and drops a model ID of an unsafe shape", async () => {
+    const scanId = await queuedWithNoModel();
+    await run(claimRunnerJobEffect(test.http, runnerId, NOW));
+    await report(scanId, { state: "succeeded", files: FILES, model: "x'; rm -rf /" });
+
+    expect((await jobOf(scanId)).state).toBe("succeeded");
+    expect((await modelsOf(scanId)).row).toBe("claude-haiku-5-5");
+  });
+
+  it("settles the default model once an older Runner took the job, so a resume keeps it", async () => {
+    const scanId = await queuedWithNoModel();
+    await run(claimJobSvc(test.http, runnerId));
+
+    expect(await modelsOf(scanId)).toEqual({
+      row: "claude-sonnet-5-5",
+      options: { model: "claude-sonnet-5-5", ownModel: false },
+    });
+  });
+
+  it("records no model for a Runner Scan until its Runner reports one", async () => {
+    const scanId = `unreported-${counter}`;
+    const params = paramsFor(scanId, { options: { ...OPTIONS, ownModel: true }, runnerId });
+
+    const unused = await seedRepo(test, tenantId, "https://github.com/octocat/unreported");
+
+    await run(neonScanRepo(test.http).create(params, unused, NOW.getTime()));
+
+    const [row] = await test.raw.select().from(scans).where(eq(scans.id, scanId));
+    expect(row.model).toBe("default");
+  });
 
   it("keeps the files, and the usage with the agent's own cost estimate", async () => {
     const scanId = await claimed();
@@ -749,15 +811,15 @@ describe("the profile met after a Runner's result", () => {
     return scanId;
   };
 
-  it("keeps what the Scan met on its row and shows it on the Scan, an Exhaustive Scan whose files show Balanced work reading standard", async () => {
+  it("keeps none on the row and on the Scan when the files show less work than was asked", async () => {
     const scanId = await recordedAfterResult(FOCUSED_FILES);
 
     expect(
       (await test.raw.select({ profileMet: scans.profileMet }).from(scans).where(eq(scans.id, scanId)))[0].profileMet,
-    ).toBe("standard");
+    ).toBe("none");
     expect(await run(neonScanRepo(test.http).get(tenantId, scanId))).toMatchObject({
       profile: "deep",
-      profileMet: "standard",
+      profileMet: "none",
     });
   });
 

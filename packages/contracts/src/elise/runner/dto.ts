@@ -128,6 +128,7 @@ export const RunnerClaimBodySchema = z.object({
     .string()
     .regex(/^[\w-]{1,100}$/)
     .optional(),
+  ownModel: z.boolean().optional(),
 });
 
 // -----
@@ -157,7 +158,7 @@ export const RunnerJobSchema = z.object({
   source: RunnerJobSourceSchema.optional(),
   ref: z.string().nullable(),
   skill: z.string(),
-  model: z.string(),
+  model: z.string().optional(),
   effort: z.string(),
   profile: z.enum(SCAN_PROFILES).optional(),
   profileCapUsd: z.number().positive().optional(),
@@ -199,10 +200,11 @@ export const RunnerPhaseAgentRunsSchema = z.object({
 // own final JSON report. usage is what each Agent run spent; the
 // engine reads it before the log, which an older Runner sends
 // alone. A report for an Ended Scan may carry usage, and nothing
-// else of it is kept (ADR 0021).
+// else of it but the model is kept (ADR 0021).
 // -----
 export const RunnerJobResultBodySchema = z.object({
   state: z.enum(["succeeded", "failed"]),
+  model: z.string().optional(),
   error: z.string().max(RUNNER_JOB_ERROR_MAX).nullable().optional(),
   checkout: z
     .object({

@@ -137,6 +137,14 @@ export const CROSS_CHECK_JOB_FINDINGS_PER_REPO = 100;
 export const CROSS_CHECK_DEFAULT_BUDGET_USD = 5;
 
 // -----
+// A Scan: its spend limit when a request sets none, the longest
+// model ID, and the model of a Scan whose Runner reported none
+// -----
+export const SCAN_CAP_USD = 24;
+export const SCAN_MODEL_ID_MAX = 100;
+export const SCAN_MODEL_UNREPORTED = "default";
+
+// -----
 // The most a Runner run may spend: a Runner Scan's spend limit and
 // a Cross-check's share it.
 // -----

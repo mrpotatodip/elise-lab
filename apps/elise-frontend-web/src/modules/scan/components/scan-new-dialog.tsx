@@ -23,7 +23,6 @@ type ScanNewDialogProps = {
   repo?: string;
   startBranch?: string;
   startRef?: string;
-  startOptions?: ComponentProps<typeof ScanNewForm>["startOptions"];
   provider?: ComponentProps<typeof ScanNewForm>["provider"];
   repoId?: string;
 };
@@ -35,7 +34,6 @@ export function ScanNewDialog({
   repo,
   startBranch,
   startRef,
-  startOptions,
   provider,
   repoId,
 }: ScanNewDialogProps) {
@@ -60,14 +58,13 @@ export function ScanNewDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Start a security audit</DialogTitle>
-          <DialogDescription>Pick your code and how deep to check it.</DialogDescription>
+          <DialogDescription>Pick the code to check.</DialogDescription>
         </DialogHeader>
         <Suspense fallback={<Skeleton className="h-72 w-full" />}>
           <ScanNewForm
             repo={repo}
             startBranch={startBranch}
             startRef={startRef}
-            startOptions={startOptions}
             provider={provider}
             repoId={repoId}
             onDone={() => setOpen(false)}

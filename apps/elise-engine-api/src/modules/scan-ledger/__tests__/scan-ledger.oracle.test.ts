@@ -549,8 +549,8 @@ oracleProperty<History, { rows: Row[][]; outcomes: Outcome[]; active: number[][]
         options: {
           skill: "full" as const,
           model: "claude-haiku-5-5" as const,
-          effort: "low" as const,
-          profile: "quick" as const,
+          effort: "high" as const,
+          profile: "standard" as const,
           maxBudgetUsd: 1,
         },
         createdAt: new Date().toISOString(),

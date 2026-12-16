@@ -46,6 +46,7 @@ describe("resuming a Scan of an uploaded zip", () => {
       ref: null,
       fixCheckOf: null,
       maxBudgetUsd: 7,
+      profile: "standard",
       repoUrl: "https://github.com/o/n",
       provider: "github",
       job: { runnerId: "r1", optionsJson: "{}" },

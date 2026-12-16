@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
-import {
-  scanSpendLimitOf,
-  scanSpendLimitShown,
-  scanSpendLimitTextAfterProfileChange,
-} from "#/modules/scan/utils/scan-spend-limit";
+import { scanSpendLimitOf, scanSpendLimitShown } from "#/modules/scan/utils/scan-spend-limit";
 import { scanCreateBodyOf } from "#/modules/scan/utils/scan-create-body";
 
 describe("scanSpendLimitOf", () => {
@@ -49,25 +45,11 @@ describe("scanSpendLimitShown", () => {
   });
 });
 
-describe("scanSpendLimitTextAfterProfileChange", () => {
-  it.each([
-    [null, 12, null],
-    ["12", 12, null],
-    ["12.00", 12, null],
-    ["30", 12, "30"],
-    ["12", undefined, "12"],
-  ])("with %j typed over a previous default of %s the field then holds %j", (text, previousCap, expected) => {
-    expect(scanSpendLimitTextAfterProfileChange(text, previousCap)).toBe(expected);
-  });
-});
-
 describe("scanCreateBodyOf with a limit", () => {
   it("names the limit max_budget_usd, like the engine", () => {
     const body = scanCreateBodyOf({
       repo: "https://github.com/acme/app",
       model: "claude-sonnet-5-5",
-      effort: "high",
-      profile: "standard",
       maxBudgetUsd: 40,
     });
 

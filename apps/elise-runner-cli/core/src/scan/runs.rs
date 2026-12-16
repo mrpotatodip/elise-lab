@@ -335,6 +335,9 @@ impl<'a> AgentRuns<'a> {
                 let why = StoppedBy::LimitReached { resets_at: resets_at.as_deref() };
                 self.ending.get_or_insert_with(|| agent.stop_message(phase, why, &said));
             }
+            FailureKind::UnfitModel => {
+                self.ending.get_or_insert(said);
+            }
             FailureKind::Overloaded => {
                 waiting.outages += 1;
                 if waiting.outages >= OUTAGES_IN_A_ROW {

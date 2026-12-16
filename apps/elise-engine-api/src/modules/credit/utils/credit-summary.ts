@@ -1,14 +1,15 @@
 import type { CreditBalance, ScanProfileCap } from "@repo/contracts/elise";
-import { SCAN_PROFILES, SCAN_PROFILE_CAPS_USD } from "#/constants";
+import { SCAN_CAP_USD, SCAN_PROFILE } from "#/constants";
 import type { PlanState } from "#/modules/billing";
 import { holdOf } from "./credit-utils";
 
-export const profileCapsOf = (plan: PlanState | null): ScanProfileCap[] =>
-  SCAN_PROFILES.map((profile) => ({
-    profile,
-    capUsd: SCAN_PROFILE_CAPS_USD[profile],
-    holdUsd: plan?.keySource === "platform" ? holdOf(SCAN_PROFILE_CAPS_USD[profile], plan.creditMarkup) : null,
-  }));
+export const profileCapsOf = (plan: PlanState | null): ScanProfileCap[] => [
+  {
+    profile: SCAN_PROFILE,
+    capUsd: SCAN_CAP_USD,
+    holdUsd: plan?.keySource === "platform" ? holdOf(SCAN_CAP_USD, plan.creditMarkup) : null,
+  },
+];
 
 export const creditBalanceOf = (spend: { plan: PlanState | null; scans: number }): CreditBalance => {
   const { plan, scans } = spend;

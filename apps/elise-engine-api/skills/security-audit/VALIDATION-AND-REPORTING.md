@@ -99,7 +99,7 @@ In these fields use no file names, no code and no security terms. Do not use any
 
 Launch one fresh `research` verifier per final `confirmed` and `needs_validation` record, within the limit on agents at once in `SKILL.md`. This verifier checks the structured record, not the hunter write-up, and remains inside source/local boundaries.
 
-In a `quick` run, Phase 3 and Phase 5 merge: the Phase 3 verifier also performs these record checks and returns the final schema-shaped record, so each candidate gets one fresh independent reviewer instead of two. Every other profile keeps the two passes separate. Never skip independent review of a `confirmed` record in any profile.
+Keep Phase 3 and Phase 5 as separate passes. Never skip independent review of a `confirmed` record.
 
 For `confirmed`, require it to check:
 
@@ -134,7 +134,7 @@ Only after Phase 5 passes for every record retained in `findings.json`, derive p
 
 Write:
 
-1. Run profile, scope, source ref, sandboxed source-and-local-only execution statement, prior-run use, and explicit deferred and out-of-scope coverage. Name carried same-source confirmations and changed-source revalidations. A `quick`, scoped, or incomplete run states plainly that it is a partial pass. If money ran out, the report starts with the `PARTIAL:` line from `Agents at once, and running out of money` in `SKILL.md`, then lists every deferred unit and every unvalidated fingerprint with its linked unit; do not describe those candidates as findings. If `incomplete_reason` is `verification_unavailable`, state it in one plain sentence, never on a `PARTIAL:` line. If a mandatory critic did not run, state which one and make no clean-coverage claim.
+1. Scope, source ref, sandboxed source-and-local-only execution statement, prior-run use, and explicit deferred and out-of-scope coverage. Name carried same-source confirmations and changed-source revalidations. A scoped or incomplete run states plainly that it is a partial pass. If money ran out, the report starts with the `PARTIAL:` line from `Agents at once, and running out of money` in `SKILL.md`, then lists every deferred unit and every unvalidated fingerprint with its linked unit; do not describe those candidates as findings. If `incomplete_reason` is `verification_unavailable`, state it in one plain sentence, never on a `PARTIAL:` line. If a mandatory critic did not run, state which one and make no clean-coverage claim.
 2. One short security posture summary.
 3. A confirmed-findings table: severity, title, affected boundary, and one-line observed result.
 4. Each confirmed finding: repository source location, lower-trust principal, target-native bounded reproduction, conditions, actual result, impact, priority rationale, and smallest source fix.

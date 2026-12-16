@@ -55,7 +55,7 @@ pub fn too_many(spec: &Spec, positional: &[&str]) -> String {
 pub fn missing_value(spec: &Spec, flag: &str) -> String {
     match TAKES.iter().find(|(name, _)| *name == flag) {
         Some((_, about)) => format!("`{flag}` takes {}", about()),
-        None => match table::flags(spec).find(|known| known.name == flag).and_then(|known| known.value) {
+        None => match table::parsed_flags(spec).find(|known| known.name == flag).and_then(|known| known.value) {
             Some(placeholder) => format!("`{flag}` takes a value: <{placeholder}>"),
             None => format!("`{flag}` takes a value"),
         },
@@ -96,7 +96,7 @@ fn build(spec: &'static Spec) -> Command {
         .disable_help_subcommand(true)
         .args_override_self(true)
         .arg(Arg::new(WORDS).num_args(0..).action(ArgAction::Append));
-    for flag in table::flags(spec) {
+    for flag in table::parsed_flags(spec) {
         let mut arg = Arg::new(flag.name).long(flag.name.trim_start_matches("--"));
         if let Some(short) = flag.short.and_then(|short| short.chars().nth(1)) {
             arg = arg.short(short);
@@ -122,7 +122,7 @@ pub fn parse(spec: &'static Spec, rest: &[String]) -> Result<Line, String> {
     let (amounts, rest) = split_amounts(spec, rest);
     let rest = rest.as_slice();
     let matches = build(spec).try_get_matches_from(rest).map_err(|error| refuse(spec, rest, &error))?;
-    for flag in table::flags(spec).filter(|flag| flag.value.is_some()) {
+    for flag in table::parsed_flags(spec).filter(|flag| flag.value.is_some()) {
         let usable = |value: &String| !value.is_empty() && !value.starts_with("--") && value != "-h";
         if matches.get_many::<String>(flag.name).is_some_and(|mut values| !values.all(usable)) {
             return Err(missing_value(spec, flag.name));

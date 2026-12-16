@@ -463,7 +463,9 @@ fn cut_note(job: &CrossCheckJob) -> String {
 
 pub async fn run_cross_check(token: &str, job: CrossCheckJob, tools: FindTools<'_>, on_event: impl Fn(&str, Event), stop: &Stop) -> JobEnd {
     let label = format!("Cross-check of {}", job.project_name);
-    on_event(&job.job_id, Event::Claimed { scan_id: job.job_id.clone(), repo: label.clone() });
+    let claimed =
+        Event::Claimed { scan_id: job.job_id.clone(), repo: label.clone(), model: job.model.clone(), cap_usd: job.max_budget_usd };
+    on_event(&job.job_id, claimed);
     let ended = ran(&job, tools, stop).await;
     let mut tally = ended.as_ref().ok().map(|done| tally_of(&job, done));
     let (result, error) = result_of(&job.job_id, ended, stop);

@@ -891,9 +891,9 @@ impl ScanLog {
         let mut line_event: Option<serde_json::Value> = None;
         let mut say = |name: &str, fields: serde_json::Value| line_event = Some(json::event(name, scan_id, fields));
         let line = match event {
-            Event::Claimed { repo, .. } => {
-                say("claimed", serde_json::json!({ "repo": repo }));
-                "Scan claimed".to_string()
+            Event::Claimed { repo, model, cap_usd, .. } => {
+                say("claimed", serde_json::json!({ "repo": repo, "model": model, "capUsd": cap_usd }));
+                format!("Scan claimed: model {model}, spend limit {}", dollars(cap_usd))
             }
             Event::PhaseStarted { phase } => {
                 say("phase_started", serde_json::json!({ "phase": phase }));

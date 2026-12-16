@@ -119,6 +119,12 @@ pub(super) fn read_only_args(model: &str, effort: &str, answer_schema: &str, bud
     args
 }
 
+pub(super) fn model_probe_args(model: &str, effort: &str) -> Vec<String> {
+    let mut args = base_args(model, effort, 0.01);
+    args.extend(["--tools".to_string(), READ_ONLY_TOOLS.join(","), "--".to_string(), "/cost".to_string()]);
+    args
+}
+
 fn base_args(model: &str, effort: &str, budget_usd: f64) -> Vec<String> {
     let mut args: Vec<String> = ["--print", "--output-format", "stream-json", "--verbose", "--no-session-persistence"]
         .into_iter()

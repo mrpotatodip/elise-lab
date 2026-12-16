@@ -39,10 +39,22 @@ export type RunnerClaimRequest = {
   mailbox: RunnerMailbox;
   sources: readonly string[] | undefined;
   scanId: string | undefined;
+  ownModel: boolean | undefined;
   identify: () => Promise<RunnerIdentity | null>;
   db: () => DbConnectType;
   previousMaps: PreviousMapStore;
   masterKey: string | undefined;
+};
+
+export type NextJobClaim = {
+  db: DbConnectType;
+  mailbox: RunnerMailbox;
+  runnerId: string;
+  readsArchive: boolean;
+  readsOwnModel: boolean;
+  previousMaps?: PreviousMapStore;
+  masterKey?: string;
+  onlyScanId?: string;
 };
 
 export type RunnerClaim = { known: false } | { known: true; job: RunnerJob | null };

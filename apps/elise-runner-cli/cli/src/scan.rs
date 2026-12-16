@@ -11,6 +11,7 @@ use elise_runner_core::cli_results;
 use elise_runner_core::engine::dashboard_url;
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::repo_name::{self, RepoName};
+use elise_runner_core::scan;
 use elise_runner_core::scan_start::{self, Choice, Progress, RunnerRow};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -172,28 +173,41 @@ pub async fn runners(store: &Store, json: bool) -> Exit {
     Exit::Ok
 }
 
-pub(crate) struct Choices<'a> {
-    pub(crate) profile: &'a str,
+pub(crate) struct Choices {
     pub(crate) budget: Option<f64>,
     pub(crate) settings: scan_start::Settings,
 }
 
-impl Choices<'_> {
-    pub(crate) fn say(&self, json: bool, runner: &str) {
+async fn model_shown(store: &Store, args: &ScanArgs, asked: Option<&str>, runner: &RunnerRow) -> String {
+    if let Some(asked) = asked {
+        return asked.to_string();
+    }
+    let here = args.run || scan_start::this_runner(store.tokens()).await.is_some_and(|here| here.id == runner.id);
+    if !here {
+        return "the one in that computer's Claude Code settings, else Claude Code's default".to_string();
+    }
+    match scan::own_model() {
+        Some(model) => format!("{model} (from your Claude Code settings)"),
+        None => "Claude Code's default".to_string(),
+    }
+}
+
+impl Choices {
+    pub(crate) async fn say(&self, store: &Store, args: &ScanArgs, runner: &RunnerRow) {
+        let json = args.json;
         let folders = match self.settings.folders.as_slice() {
             [] => "all".to_string(),
             chosen => format!("{} (a Partial Scan)", chosen.join(", ")),
         };
-        json::say(json, &format!("Profile: {}", self.profile));
-        json::say(json, &format!("Model:   {}", self.settings.model.unwrap_or("the default")));
-        json::say(json, &format!("Effort:  {}", self.settings.effort.unwrap_or("the default")));
-        json::say(json, &format!("Cap:     {}", self.budget.map(dollars).unwrap_or_else(|| "the profile's default".to_string())));
+        let cap = self.budget.map(dollars).unwrap_or_else(|| format!("{} (the default)", dollars(scan_start::DEFAULT_CAP_USD)));
+        json::say(json, &format!("Model:   {}", model_shown(store, args, self.settings.model.as_deref(), runner).await));
+        json::say(json, &format!("Cap:     {cap}"));
         json::say(json, &format!("Folders: {folders}"));
-        json::say(json, &format!("Runner:  {runner}"));
+        json::say(json, &format!("Runner:  {}", runner.name));
     }
 
     pub(crate) fn add_to(&self, shown: &mut Value) {
-        if let Some(model) = self.settings.model {
+        if let Some(model) = &self.settings.model {
             shown["model"] = json!(model);
         }
         if let Some(effort) = self.settings.effort {
@@ -207,13 +221,12 @@ impl Choices<'_> {
 
 pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     let json = args.json;
-    let profile = match args.profile.as_deref() {
-        None => scan_start::DEFAULT_PROFILE,
-        Some(text) => match scan_start::profile_of(text) {
-            Some(profile) => profile,
-            None => return usage(json, "bad_profile", &format!("`--profile` takes one of: {}", scan_start::profile_names())),
-        },
-    };
+    if args.profile.as_deref().is_some_and(|text| !scan_start::names_the_only_profile(text)) {
+        return usage(json, "bad_profile", "Every Scan does the standard work, so there is no profile to choose: leave out `--profile`.");
+    }
+    if args.effort.as_deref().is_some_and(|text| !scan_start::names_the_only_effort(text)) {
+        return usage(json, "bad_effort", "Every Scan runs at high effort: leave out `--effort`.");
+    }
     let budget = match args.budget.as_deref() {
         None => None,
         Some(text) => match text.parse::<f64>().ok().filter(|budget| budget.is_finite() && *budget > 0.0) {
@@ -225,17 +238,11 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         None => None,
         Some(text) => match scan_start::model_of(text) {
             Some(model) => Some(model),
-            None => return usage(json, "bad_model", &format!("`--model` takes one of: {}", scan_start::model_names())),
+            None => return usage(json, "bad_model", "`--model` takes a model name or ID, such as opus or claude-sonnet-5-5"),
         },
     };
-    let effort = match args.effort.as_deref() {
-        None => None,
-        Some(text) => match scan_start::effort_of(text) {
-            Some(effort) => Some(effort),
-            None => return usage(json, "bad_effort", &format!("`--effort` takes one of: {}", scan_start::effort_names())),
-        },
-    };
-    let choices = Choices { profile, budget, settings: scan_start::Settings { model, effort, folders: args.folders.clone() } };
+    let effort = args.effort.is_some().then_some(scan_start::EFFORT);
+    let choices = Choices { budget, settings: scan_start::Settings { model, effort, folders: args.folders.clone() } };
     let timeout = match args.timeout.as_deref() {
         None => DEFAULT_TIMEOUT_SECS,
         Some(text) => match scan_start::parse_timeout(text) {
@@ -311,7 +318,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     let new_note = if added.is_some() { " (new: it will be added)" } else { "" };
     json::say(json, &format!("Repo:    {shown_repo}{new_note}"));
     json::say(json, &format!("Branch:  {}", shown_branch.as_deref().unwrap_or("the default branch")));
-    choices.say(json, &runner.name);
+    choices.say(store, args, &runner).await;
     if let Some(first) = &fix_check {
         json::say(json, &format!("Check:   look again for the open problems of Scan {first}"));
     }
@@ -327,7 +334,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         provider: &provider,
         url: &url,
         branch: branch.as_deref(),
-        profile,
+        profile: scan_start::PROFILE,
         budget,
         runner_id: &runner.id,
         archive_id: None,
@@ -342,7 +349,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         "id": queued.scan_id,
         "repo": shown_repo,
         "branch": shown_branch,
-        "profile": queued.profile.as_deref().unwrap_or(profile),
+        "profile": queued.profile.as_deref().unwrap_or(scan_start::PROFILE),
         "capUsd": queued.max_budget_usd.or(budget),
         "runner": { "id": runner.id, "name": runner.name },
     });

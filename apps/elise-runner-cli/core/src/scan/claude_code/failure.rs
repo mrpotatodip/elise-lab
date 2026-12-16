@@ -139,6 +139,7 @@ mod tests {
     fn kind(result: Option<Value>, log: &str, errors: &str) -> &'static str {
         match failure_of(result.as_ref(), log, errors) {
             FailureKind::SignedOut => "account",
+            FailureKind::UnfitModel => "model",
             FailureKind::Overloaded => "outage",
             FailureKind::LimitReached { .. } => "limit",
             FailureKind::Other => "crash",

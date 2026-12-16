@@ -16,8 +16,10 @@ import {
   RUNNER_JOB_NOT_CONNECTED,
   RUNNER_PLAN_HOSTED_MESSAGE,
 } from "#/modules/runners/constants";
+import { SCAN_EFFORT, SCAN_PROFILE } from "#/constants";
 import { newScanId } from "#/modules/scan-store";
 import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
+import { recordedModelOf } from "#/modules/scan-ledger/utils";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
 import type { CreateScanEnv, LinkArchive, QueuedScan, RunnerSources, SubmitScanDeps } from "#/modules/scans/types";
 import { budgetCapOf, budgetRefusalHintOf, fixCheckRefusalOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
@@ -83,8 +85,7 @@ export const queueScanSvc = (
 
     const { onFree, plan } = effectivePlanOf(env, spend.plan);
     const ownKeyScan = input.runner_id !== undefined || (plan ? plan.keySource === "account" : spend.ownKey);
-    const profile = input.profile ?? "quick";
-    const cap = budgetCapOf(env, { profile, onRunner: input.runner_id !== undefined });
+    const cap = budgetCapOf(env, { onRunner: input.runner_id !== undefined });
     if (!cap.ok) return yield* new Invalid({ message: cap.message });
     const maxBudgetUsd = input.max_budget_usd ?? cap.defaultUsd;
     if (maxBudgetUsd > cap.ceilingUsd)
@@ -102,8 +103,9 @@ export const queueScanSvc = (
       ScanOptionsSchema.parse({
         skill: "full",
         model: input.model ?? env.MODEL,
-        effort: input.effort ?? env.EFFORT,
-        profile,
+        ownModel: input.model === undefined,
+        effort: SCAN_EFFORT,
+        profile: SCAN_PROFILE,
         maxBudgetUsd,
         scopePaths,
       }),
@@ -171,7 +173,7 @@ export const queueScanSvc = (
       const usedUsd = (spend.spentUsd + reservedUsd + maxBudgetUsd) * markup;
       if (usedUsd > budgetUsd) {
         const leftUsd = budgetUsd - (spend.spentUsd + reservedUsd) * markup;
-        const hint = `. ${budgetRefusalHintOf(profile, leftUsd, markup)}`;
+        const hint = `. ${budgetRefusalHintOf(leftUsd)}`;
         return yield* new RateLimited({
           code: "MONTHLY_BUDGET_EXCEEDED",
           message: `This scan could cost up to $${(maxBudgetUsd * markup).toFixed(2)}, but only $${Math.max(0, leftUsd).toFixed(2)} of the $${budgetUsd} monthly budget is left${hint}`,
@@ -249,6 +251,11 @@ export const abandonScanSvc = (
     { discard: true },
   );
 
+const queuedAnswerOf = (params: ScanParams): ScanQueued => {
+  const { ownModel: _ownModel, ...shown } = params.options;
+  return { scanId: params.scanId, status: "queued", ...shown, model: recordedModelOf(params) };
+};
+
 export const startScanSvc = (
   env: CreateScanEnv,
   queued: QueuedScan,
@@ -259,7 +266,7 @@ export const startScanSvc = (
     catch: toExternalError,
   }).pipe(
     Effect.tapError((error) => abandon(`could not start the workflow: ${String(error.cause)}`)),
-    Effect.as({ scanId: queued.params.scanId, status: "queued" as const, ...queued.params.options }),
+    Effect.as(queuedAnswerOf(queued.params)),
   );
 
 export const createScanSvc = (

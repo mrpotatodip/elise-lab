@@ -345,10 +345,6 @@ export function FixCheckStep() {
                     <span className="sx-wide-only" aria-hidden>
                       ·
                     </span>
-                    <span className="sx-wide-only">Coverage Focused</span>
-                    <span className="sx-wide-only" aria-hidden>
-                      ·
-                    </span>
                     <span className="sx-wide-only">
                       Commit <span className="dt-mono">{FIX_COMMIT}</span>
                     </span>

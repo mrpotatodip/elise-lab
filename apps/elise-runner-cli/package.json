@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "runner:install-local": "node scripts/install-local.mjs",
-    "check": "cargo fmt --check --quiet && cargo clippy --quiet -p elise-runner-core -p elise-runner-cli --all-targets -- -D warnings && node scripts/cargo-test.mjs"
+    "check": "cargo fmt --check --quiet && cargo clippy --quiet -p elise-runner-core -p elise-runner-cli -p elise-runner-bench --all-targets -- -D warnings && node scripts/cargo-test.mjs"
   },
   "externalReads": [
     "apps/elise-engine-api/skills",
@@ -13,7 +13,7 @@
     "packages/contracts/fixtures/chef-import",
     "packages/contracts/fixtures/cross-check-citations",
     "packages/contracts/fixtures/profile-check",
-    "packages/contracts/fixtures/scan-settings",
+    "packages/contracts/fixtures/scan-model-id",
     "packages/contracts/fixtures/trace-classifier",
     "packages/contracts/src/elise/constants.ts"
   ]

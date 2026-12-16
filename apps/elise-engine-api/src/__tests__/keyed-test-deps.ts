@@ -27,7 +27,8 @@ export const claimJobSvc = (
   runnerId: string,
   reported?: readonly string[],
   previousMaps?: Parameters<typeof claimJob>[4],
-) => claimJob(db, mailboxOf(runnerId), runnerId, reported, previousMaps, TEST_DATA_MASTER_KEY);
+  ownModel?: boolean,
+) => claimJob(db, mailboxOf(runnerId), runnerId, reported, previousMaps, TEST_DATA_MASTER_KEY, undefined, ownModel);
 
 export const reportJobSvc = (
   db: DbConnectType,

@@ -36,17 +36,14 @@ const LINK = `https://app.eliselab.com/scans/${SCAN_ID}`;
 // The commands the coding agent runs. The scan command is the one the Elise skill gives it after the
 // person's yes (`elise scan . --branch <b> ... --yes --run --require-pushed`), then `elise findings
 // --scan <id>`.
-export const SCAN_COMMAND = "elise scan . --branch main --profile quick --yes --run --require-pushed";
+export const SCAN_COMMAND = "elise scan . --branch main --yes --run --require-pushed";
 export const FINDINGS_COMMAND = `elise findings --scan ${SCAN_ID}`;
 
 // `elise scan`: the summary (with `--yes` there is no y/N prompt), then the queued Scan.
 export const SCAN_SUMMARY = [
   `Repo:    ${REPO}`,
   "Branch:  main",
-  "Profile: quick",
-  "Model:   the default",
-  "Effort:  the default",
-  "Cap:     the profile's default",
+  "Cap:     $24.00 (the default)",
   "Folders: all",
   `Runner:  ${RUNNER}`,
   `Scan queued: ${SCAN_ID}`,
@@ -54,15 +51,15 @@ export const SCAN_SUMMARY = [
 ];
 
 // `--run` runs the Scan on this computer and prints the Runner's log, each line headed by the repo and
-// the full Scan id. Captured (Runner 0.18.0, 2026-12-10, a quick Scan). Swapped: what each Phase spent
-// and the Pool left after it (a quick Scan's cap is $12.00); the spends add up to COST.
+// the full Scan id. Captured (Runner 0.18.0, 2026-12-10). Swapped: what each Phase spent
+// and the Pool left after it (a Scan's cap is $24.00); the spends add up to COST.
 const RUN = `[${REPO} ${SCAN_ID}]`;
 export const RUN_CLAIMED = `${RUN} Scan claimed`;
 const PHASE_SPENT = [
-  ["$0.2104", "$11.7896"],
-  ["$0.6417", "$11.1479"],
-  ["$1.5652", "$9.5827"],
-  ["$0.00", "$9.5827"],
+  ["$0.2104", "$23.7896"],
+  ["$0.6417", "$23.1479"],
+  ["$1.5652", "$21.5827"],
+  ["$0.00", "$21.5827"],
 ];
 const PHASE_NAMES = ["recon", "hunt", "check", "report"];
 /** The line each Phase starts with, in order: the hero moves the Scan page to that Phase on it. */
