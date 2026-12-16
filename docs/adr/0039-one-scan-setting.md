@@ -1,5 +1,5 @@
 ---
-status: accepted, not built
+status: accepted
 ---
 
 # One Scan setting: standard work, high effort, the person's own model

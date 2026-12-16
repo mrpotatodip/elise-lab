@@ -12,7 +12,7 @@ export const SITE = {
 } as const;
 
 // Every scan runs this skill as published (the engine pins it in skills-lock.json). The lite skill
-// is gone, so there is one audit and the coverage setting (Focused, Balanced, Exhaustive) sets its depth.
+// is gone, so there is one audit and every scan does the same work.
 export const CLOUDFLARE_SKILL_URL = "https://github.com/cloudflare/security-audit-skill";
 
 // The public repository holds the dashboard, the engine, the Runner and this site, under the MIT license
