@@ -51,6 +51,7 @@ export const setFindingTriageDoc = describeRoute({
       "The Worker checks the token or session and the account.",
       "CLI access that may not record decisions gets a 403 with `CLI_NO_DECISIONS`.",
       "The Worker checks that the account has a finding with this repo and fingerprint. If not, the answer is 404.",
+      "Marking an unproven finding (`needs_validation`) as a false positive needs a `note` that says what was checked. Without one the answer is 400.",
       "The Worker saves the decision, with the person who made it when the caller is signed in.",
     ],
     example: [
