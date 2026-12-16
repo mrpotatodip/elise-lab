@@ -48,6 +48,7 @@ import {
   ScanTime,
   ScanVerdictCell,
   fromRecorded,
+  scanAddedLabel,
   scanArchiveNote,
   scanFailure,
   scanNoSummaryText,
@@ -62,6 +63,7 @@ import type { RepoFinding } from "../schemas";
 import {
   repoBranchHistory,
   repoEmptyCopy,
+  repoMissedCopy,
   repoName,
   repoNotFullScanIds,
   repoUntrackedCopy,
@@ -151,17 +153,11 @@ function RepoFindingFacts({
         <SheetFact label="Latest full scan">
           {fullScanId ? (
             <>
-              {finding.checkedNotFound
-                ? "Checked, not found in the latest full scan, "
-                : "Not in the latest full scan, not re-checked, "}
-              <ScanLink scanId={fullScanId} starts={starts} />. It stays open until a person decides it.
+              {repoMissedCopy(finding).lead}, <ScanLink scanId={fullScanId} starts={starts} />. It stays open until a
+              person decides it.
             </>
           ) : (
-            `${
-              finding.checkedNotFound
-                ? "Checked, not found in the latest full scan."
-                : "Not in the latest full scan, not re-checked."
-            } It stays open until a person decides it.`
+            `${repoMissedCopy(finding).lead}. It stays open until a person decides it.`
           )}
         </SheetFact>
       )}
@@ -229,7 +225,7 @@ const titleColumn = findingColumn.display({
         {row.original.finding.title}
       </AgentButton>
       {row.original.finding.unchecked && (
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Not in the latest full scan</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{repoMissedCopy(row.original.finding).row}</p>
       )}
       <p className="relative z-10 mt-1 flex flex-wrap gap-x-3 text-sm leading-relaxed text-muted-foreground">
         {row.original.finding.firstSeenScanId === row.original.finding.scanId ? (
@@ -296,7 +292,7 @@ const openColumn = findingColumn.display({
 
 const findingColumns = findingColumn.columns([severityColumn, titleColumn, whereColumn, decisionColumn, openColumn]);
 
-type RecentScanRow = ScanStatus & { oneOff: boolean; notFull: boolean };
+type RecentScanRow = ScanStatus & { oneOff: boolean; notFull: boolean; added: string };
 
 const NOT_FULL_COPY =
   "It did not run as a full audit, so it does not count toward the commit's answer or decide what is in the latest full scan.";
@@ -367,7 +363,7 @@ const recentScanColumnsOf = (zip: boolean) =>
               {unratedOf(scan.summary) > 0 && (
                 <span className="text-xs text-muted-foreground">{unratedOf(scan.summary)} not rated</span>
               )}
-              {scan.summary.new > 0 && <span className="text-xs text-muted-foreground">{scan.summary.new} new</span>}
+              {scan.summary.new > 0 && <span className="text-xs text-muted-foreground">{scan.added}</span>}
               {scan.notFull && (
                 <Badge variant="outline" title={NOT_FULL_COPY}>
                   Not a full scan
@@ -714,6 +710,7 @@ export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
     ...scan,
     oneOff: Boolean(current && !scan.branchId && scan.commitSha),
     notFull: notFull.has(scan.scanId),
+    added: scanAddedLabel(scan, repo.history, scan.summary?.new ?? 0),
   }));
   // -----
   // An upload app has one hidden branch and no page elsewhere: no branch

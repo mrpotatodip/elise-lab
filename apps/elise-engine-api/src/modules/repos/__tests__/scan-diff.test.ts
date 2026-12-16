@@ -162,6 +162,28 @@ describe("scanDiffEffect", () => {
     expect((await run(scanDiffEffect(test.http, tenantId, "f1"))).previousScanId).toBeNull();
   });
 
+  it.each([
+    ["the previous scan", {}, "one-sha", true],
+    ["the previous scan", {}, "other-sha", false],
+    ["the first scan of a fix check", { fixCheckOf: "same-first", branchId: null }, "one-sha", true],
+    ["the first scan of a fix check", { fixCheckOf: "same-first", branchId: null }, "other-sha", false],
+  ])("says whether a scan and %s read the same commit", async (_against, extra, commitSha, sameCommit) => {
+    const name = `same-${commitSha}-${"fixCheckOf" in extra}`;
+    const [{ id: lineId }] = await test.raw
+      .insert(scanRepoBranches)
+      .values({ tenantId, repoId, name })
+      .returning({ id: scanRepoBranches.id });
+    const firstId = "fixCheckOf" in extra ? "same-first" : `${name}-first`;
+    const fullScan = { skill: "full" as const, partial: false, branch: name, branchId: lineId };
+    await test.raw
+      .insert(scans)
+      .values(scan(firstId, "2026-11-10T00:00:00Z", { ...fullScan, commitSha: "one-sha" }))
+      .onConflictDoNothing();
+    await test.raw.insert(scans).values(scan(name, "2026-11-11T00:00:00Z", { ...fullScan, commitSha, ...extra }));
+
+    expect((await run(scanDiffEffect(test.http, tenantId, name))).sameCommit).toBe(sameCommit);
+  });
+
   it("compares a scan only with the previous scan of its own branch", async () => {
     const [{ id: releaseId }] = await test.raw
       .insert(scanRepoBranches)

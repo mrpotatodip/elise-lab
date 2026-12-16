@@ -502,8 +502,12 @@ An admin clearing another member's Two-factor because the Login lost both its Au
 _Avoid_: unlock, disable (for an admin's action)
 
 **Checked, not found**:
-What the Branch shows for an open problem the latest full Scan did not see, when that Scan's check Phase looked at it again and answered `gone`. Without that answer the problem shows as not re-checked. It changes no state and no Verdict.
+What the Branch shows for an open problem the latest full Scan did not see, when that Scan's check Phase looked at it again and answered `gone`. Without that answer the problem shows as not re-checked. It changes no state and no Verdict. When that Scan read the same commit as a Scan that saw the problem, it shows as Scans disagree instead.
 _Avoid_: closed, fixed, resolved
+
+**Scans disagree**:
+Two Scans of one commit answer differently about a problem: one reported it and a later one checked and called it gone. The code did not change, so it stays open until a person decides it. A problem the earlier Scan did not report reads "Found for the first time", not "New". Comparisons across commits keep their own words.
+_Avoid_: fixed, new, regression (for two Scans of one commit)
 
 **Service token**:
 The secret `SCAN_API_TOKEN`. Only a server holds it, and every `/scans` route needs it as a bearer token.
