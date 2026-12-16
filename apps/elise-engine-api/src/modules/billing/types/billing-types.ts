@@ -21,11 +21,4 @@ export type FreeSwitch = Pick<Bindings, "FREE_PLAN">;
 
 export type FreeUse = { dayScans: number; heldByPause: boolean };
 
-export type FreeHeld = {
-  repoIds: string[];
-  runnerIds: string[];
-  pickedRepoId: string | null;
-  pickedRunnerId: string | null;
-};
-
 export type FreeBlock = { code: "FREE_PLAN_PAUSED" | "FREE_SCAN_LIMIT"; message: string };

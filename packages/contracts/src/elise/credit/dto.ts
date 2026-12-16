@@ -25,25 +25,12 @@ export const ScanProfileCapSchema = z.object({
   holdUsd: z.number().min(0).nullable(),
 });
 
-export const FreeKeepSchema = z.object({
-  repoId: z.string().nullable().optional(),
-  runnerId: z.string().nullable().optional(),
-});
-
-export const FreePickBodySchema = z
-  .object({ repoId: z.uuid().optional(), runnerId: z.uuid().optional() })
-  .refine((body) => body.repoId !== undefined || body.runnerId !== undefined, "Pick a Repo or a Runner");
-
-export type FreeKeep = z.infer<typeof FreeKeepSchema>;
-export type FreePickBody = z.infer<typeof FreePickBodySchema>;
-
 export const FreeScansSchema = z.object({
   scanLimit: z.number().int().min(1),
   scansLeft: z.number().int().min(0),
   resetsAt: z.string(),
   period: z.literal("day").optional(),
   paused: z.boolean().optional(),
-  keep: FreeKeepSchema.optional(),
 });
 
 // -----

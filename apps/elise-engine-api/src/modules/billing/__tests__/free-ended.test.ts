@@ -29,7 +29,7 @@ const asPerson = (person: Person) => ({ FREE_PLAN: "true", SCAN_API_TOKEN: perso
 const AnswerSchema = z.object({
   data: z
     .object({
-      free: z.object({ keep: z.record(z.string(), z.string().nullable()).optional() }).optional(),
+      free: z.looseObject({}).optional(),
     })
     .nullish(),
   error: z.object({ code: z.string() }).nullable(),
@@ -103,11 +103,6 @@ const endedAccount = async (slug: string, repoNames = ["one", "two"], runnerName
 const start = (tenantId: string, repo: string, runnerId: string, person?: Person) =>
   call(tenantId, "/scans", { person, method: "POST", body: { repo: urlOf(repo), runner_id: runnerId } });
 
-const pick = (tenantId: string, body: Record<string, string>, person?: Person) =>
-  call(tenantId, "/usage/plan/free-selection", { person, method: "PUT", body });
-
-const keepOf = async (tenantId: string, path = "/usage/plan") => (await call(tenantId, path)).free?.keep;
-
 const outcome = ({ status, code }: { status: number; code: string | null }) => [status, code];
 
 beforeAll(async () => {
@@ -135,27 +130,19 @@ describe("an Account whose paid plan ended starts Scans with no pick", () => {
     expect(outcome(await start(tenantId, "newcomer", runners[0]))).toEqual([409, "FREE_REPO_LIMIT"]);
   });
 
-  it("still saves a pick, and shows what is over the limit of 10", async () => {
-    const { tenantId, repos, runners } = await endedAccount("picked", names(11), runnerNames(11));
-    expect(await keepOf(tenantId)).toEqual({ repoId: null, runnerId: null });
+  it("names nothing to keep over the limit of 10, and has no pick route", async () => {
+    const { tenantId, repos } = await endedAccount("over", names(11), runnerNames(11));
 
-    expect((await pick(tenantId, { repoId: repos[1], runnerId: runners[1] })).status).toBe(200);
+    const read = await call(tenantId, "/usage/plan");
+    const pick = await callAs(app, tenantId, "/usage/plan/free-selection", {
+      method: "PUT",
+      body: { repoId: repos[0] },
+      env: asPerson("admin"),
+    });
 
-    expect(await keepOf(tenantId)).toEqual({ repoId: repos[1], runnerId: runners[1] });
-    expect(outcome(await start(tenantId, "repo5", runners[5]))).toEqual([201, null]);
-  });
-
-  it("takes no pick of another Account's Repo or Runner", async () => {
-    const mine = await endedAccount("mine");
-    const theirs = await endedAccount("theirs");
-
-    const answers = [
-      await pick(mine.tenantId, { repoId: theirs.repos[0] }),
-      await pick(mine.tenantId, { runnerId: theirs.runners[0] }),
-    ];
-
-    expect(answers.map((res) => res.status)).toEqual([404, 404]);
-    expect(await keepOf(mine.tenantId)).toBeUndefined();
+    expect(read.free).toHaveProperty("scanLimit");
+    expect(read.free).not.toHaveProperty("keep");
+    expect(pick.status).toBe(404);
   });
 });
 
@@ -182,12 +169,6 @@ describe("only the owner starts Scans on Free, in a Team of 4 that stopped payin
 
     expect(outcome(await start(tenantId, "one", runners[0]))).toEqual([201, null]);
   });
-
-  it("a member cannot pick", async () => {
-    const { tenantId, repos } = await endedAccount("member-pick");
-
-    expect((await pick(tenantId, { repoId: repos[0] }, "member")).status).toBe(403);
-  });
 });
 
 type Change = (tenantId: string) => PromiseLike<object>;
@@ -209,7 +190,6 @@ describe("the limits of the paid plan", () => {
     const { tenantId, runners } = await endedAccount(name.replaceAll(" ", "-"));
     await change(tenantId);
 
-    expect(await keepOf(tenantId)).toBeUndefined();
     expect(outcome(await start(tenantId, "two", runners[1], "member"))).toEqual([201, null]);
   });
 

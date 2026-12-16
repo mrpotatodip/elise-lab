@@ -159,17 +159,10 @@ export const FREE_LIMIT_CODES = {
 
 // -----
 // Who starts Scans on Free (ADR 0041). Only the Account owner starts
-// one: another person gets 403 with ownerOnly. The engine no longer
-// returns adminOnly, pickNeeded or notPicked; they stay here until the
-// dashboard stops reading them. FREE_ADMIN_POWER still guards the pick
-// route, which goes away with the pick.
+// one: another person gets 403 with ownerOnly.
 // -----
-export const FREE_ADMIN_POWER = "company:repos:delete";
 export const FREE_START_CODES = {
   ownerOnly: "FREE_OWNER_ONLY",
-  adminOnly: "FREE_ADMIN_ONLY",
-  pickNeeded: "FREE_PICK_NEEDED",
-  notPicked: "FREE_NOT_PICKED",
 } as const;
 
 // -----
