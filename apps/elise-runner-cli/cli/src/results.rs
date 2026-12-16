@@ -337,7 +337,9 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
             summary.needs_validation
         );
         if detail.summary.is_some() {
-            println!("  {} new, {} carried over from earlier Scans and seen again", summary.new, summary.carried);
+            let same = cli_results::scan_diff(&client, &detail.scan_id).await.is_ok_and(|diff| same_commit(&diff));
+            let added = if same { "found for the first time" } else { "new" };
+            println!("  {} {added}, {} carried over from earlier Scans and seen again", summary.new, summary.carried);
         }
     }
     match &verdict {

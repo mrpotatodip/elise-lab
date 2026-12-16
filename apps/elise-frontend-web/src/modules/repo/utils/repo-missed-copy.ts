@@ -1,3 +1,4 @@
+import { SCANS_DISAGREE_TITLE } from "#/modules/scan";
 import type { RepoFinding } from "../schemas";
 
 export const repoMissedCopy = ({
@@ -6,7 +7,7 @@ export const repoMissedCopy = ({
 }: Pick<RepoFinding, "checkedNotFound" | "scansDisagree">) => {
   if (scansDisagree)
     return {
-      row: "Scans disagree",
+      row: SCANS_DISAGREE_TITLE,
       lead: "Scans of this commit disagree: the latest full scan checked and did not find it",
     };
   return {

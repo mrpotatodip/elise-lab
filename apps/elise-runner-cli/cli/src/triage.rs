@@ -147,10 +147,6 @@ pub async fn run(store: &Store, request: Request) -> Exit {
         [one] => *one,
         many => return ambiguous(json, &request.finding, many, "Add `--repo`, or give more of the fingerprint"),
     };
-    if request.status == "false_positive" && finding.status == "needs_validation" && reason.is_none() {
-        let message = "This finding is not proven, so a false positive needs a reason: add `--reason \"what you checked\"`.";
-        return fail(json, Exit::Usage, "needs_reason", message, "elise help triage");
-    }
     let kept = match &request.of {
         None => None,
         Some(of) => match matching(&listed, of, Some(&finding.repo)).as_slice() {

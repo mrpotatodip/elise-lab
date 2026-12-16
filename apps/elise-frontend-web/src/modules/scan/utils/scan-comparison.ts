@@ -1,3 +1,4 @@
+import { SCANS_DISAGREE_TITLE } from "../constants";
 import type { ScanDiff, ScanStatus } from "../schemas";
 import { scanPlural } from "./scan-format";
 
@@ -77,7 +78,7 @@ const GROUPS: readonly Group[] = [
     tone: "success",
     openByDefault: false,
     sameCommit: {
-      title: "Scans disagree",
+      title: SCANS_DISAGREE_TITLE,
       note: "An earlier scan of this commit reported these and this one did not find them. Each stays open until a person decides it.",
       tone: "warning",
       openByDefault: true,

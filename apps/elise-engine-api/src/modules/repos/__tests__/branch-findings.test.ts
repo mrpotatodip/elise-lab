@@ -343,6 +343,20 @@ describe("a Branch's findings are the merge of its Scans", () => {
     expect(await mainBranch()).toMatchObject({ latestScanId: ownId("s2"), fullScanId: ownId("s1") });
   });
 
+  it.each([
+    ["the same commit", "one-sha", "high", 0],
+    ["another commit", "later-sha", null, 1],
+  ] as const)(
+    "rates a problem the latest Scan left unproven by the worst rating of %s",
+    async (_read, commit, severity, needs) => {
+      await recordScan("s1", { findings: [confirmed("a", "problem a")], commit: "one-sha" });
+      await recordScan("s2", { findings: [needsValidation("a", "problem a")], commit });
+
+      expect((await listed()).map((finding) => finding.severity)).toEqual([severity]);
+      expect((await mainBranch())?.open).toMatchObject({ total: 1, needsValidation: needs });
+    },
+  );
+
   it("gives the same open count on the Branch, on the repository list and in the list itself", async () => {
     await recordScan("s1", {
       findings: [
@@ -423,7 +437,7 @@ describe("what the check's answers show on the Branch", () => {
     },
   );
 
-  it("marks each finding of the default branch list open or not,in step with the Repo's open count, and says how the latest Scan saw it", async () => {
+  it("marks each finding of the default branch list open or not, in step with the Repo's open count, and says how the latest Scan saw it", async () => {
     const decided = ["fixed", "false_positive", "accepted_risk", "duplicate"] as const;
     const titles = ["seen", "gone", "silent", ...decided];
     await recordScan("s1", { findings: titles.map((title) => confirmed(title, title)) });

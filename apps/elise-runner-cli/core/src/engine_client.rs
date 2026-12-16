@@ -13,6 +13,7 @@ use std::time::Duration;
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 pub const SCOPE_REFUSED: &str = "This CLI access cannot do this";
 const OTHER_ACCOUNT: &str = "This CLI access belongs to another account";
+const NEEDS_NOTE_CODE: &str = "FINDING_NEEDS_NOTE";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -48,6 +49,7 @@ pub enum Denied {
     Scope { needed: Scope, held: Option<String> },
     NotFound(String),
     Refused(String),
+    NeedsNote,
     Unreadable,
 }
 
@@ -227,7 +229,11 @@ impl<'a> EngineClient<'a> {
         if status.is_success() {
             return Ok(response);
         }
-        let message = response.json::<Refusal>().await.map(|refusal| refusal.error.message).unwrap_or_default();
+        let (code, message) =
+            response.json::<Refusal>().await.map(|refusal| (refusal.error.code, refusal.error.message)).unwrap_or_default();
+        if status == StatusCode::BAD_REQUEST && code == NEEDS_NOTE_CODE {
+            return Err(Denied::NeedsNote);
+        }
         Err(self.denied(status, message, needed))
     }
 

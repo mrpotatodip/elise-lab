@@ -172,6 +172,19 @@ fn report_prints_the_figures_the_scan_page_shows() {
 }
 
 #[test]
+fn report_of_a_second_scan_of_one_commit_says_found_for_the_first_time() {
+    let (engine, runner) = seeded();
+    engine.set_diff(
+        SCAN,
+        json!({ "scanId": SCAN, "previousScanId": OLD, "sameCommit": true, "new": [], "stillOpen": [], "regressed": [], "fixed": [], "notRechecked": [] }),
+    );
+
+    let text = runner.run(&["report", "000000001"], "").stdout;
+
+    assert!(text.contains("2 found for the first time, 1 carried over from earlier Scans and seen again"), "{text}");
+}
+
+#[test]
 fn report_and_scan_show_say_a_scan_is_partial() {
     let (engine, runner) = seeded();
     engine.set_file(SCAN, "REPORT.md", b"PARTIAL: money ran out; 7 units were not covered.\n");

@@ -75,7 +75,7 @@ export type Finding = {
   place: { file: string; line: number | null } | null;
   detail?: FindingDetail;
   fingerprint?: string;
-  branch?: { fixedByScan: boolean; unchecked: boolean; checkedNotFound: boolean };
+  branch?: { fixedByScan: boolean; unchecked: boolean; checkedNotFound: boolean; scansDisagree?: boolean };
 };
 
 export const OverviewSchema = z.object({
@@ -97,7 +97,7 @@ export type Overview = z.infer<typeof OverviewSchema>;
 
 export { FindingListSchema } from "@repo/contracts/elise";
 
-type BranchMarks = Partial<Pick<RepoFinding, "state" | "unchecked" | "checkedNotFound">>;
+type BranchMarks = Partial<Pick<RepoFinding, "state" | "unchecked" | "checkedNotFound" | "scansDisagree">>;
 
 export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
   title: f.title,
@@ -109,6 +109,7 @@ export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
     fixedByScan: f.state === "fixed_by_code",
     unchecked: f.unchecked ?? false,
     checkedNotFound: f.checkedNotFound ?? false,
+    scansDisagree: f.scansDisagree ?? false,
   },
   detail: {
     class: f.class,

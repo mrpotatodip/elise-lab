@@ -1,4 +1,5 @@
 import type { ScanFixCheck } from "@repo/contracts/elise";
+import { SCANS_DISAGREE_TITLE } from "../constants";
 
 const RESULTS = {
   foundAgain: {
@@ -23,7 +24,7 @@ const RESULTS = {
 
 const DISAGREE = {
   word: "where Scans disagree",
-  title: "Scans disagree",
+  title: SCANS_DISAGREE_TITLE,
   note: "The first Scan of this commit reported these and this one did not find them. Elise still lists each as open until a person decides it.",
   tone: "warning",
 } as const;

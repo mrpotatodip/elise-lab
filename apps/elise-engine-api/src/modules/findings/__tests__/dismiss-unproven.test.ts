@@ -54,6 +54,8 @@ beforeAll(async () => {
       { id: "s1", at: "2026-12-01T00:00:00Z", commitSha: OLD },
       { id: "s2", at: "2026-12-02T00:00:00Z", commitSha: NEW },
       { id: "s3", at: "2026-12-03T00:00:00Z", commitSha: NEW },
+      { id: "s4", at: "2026-12-04T00:00:00Z", commitSha: null },
+      { id: "s5", at: "2026-12-05T00:00:00Z", commitSha: null },
     ].map(({ id, at, commitSha }) => scanValues(tenantId, repoId, id, at, { skill: "full", branchId, commitSha })),
   );
   await test.raw
@@ -65,6 +67,8 @@ beforeAll(async () => {
       reported("s3", "c", "needs_validation"),
       reported("s1", "d", "confirmed"),
       reported("s3", "d", "needs_validation"),
+      reported("s4", "e", "confirmed"),
+      reported("s5", "e", "needs_validation"),
     ]);
 });
 
@@ -77,12 +81,14 @@ describe("marking a Finding a false positive", () => {
     ["no note", "a", null],
     ["a blank note", "a", "   "],
     ["no note, and proof only at an older commit", "d", null],
+    ["no note, and proof only from an older Scan with no commit", "e", null],
   ])("is refused for an unproven Finding with %s", async (_case, letter, note) => {
     const refused = await Effect.runPromise(Effect.flip(dismiss(letter, note)));
 
     expect(refused).toMatchObject({
       _tag: "Invalid",
       message: "Say what you checked before marking an unproven Finding a false positive",
+      code: "FINDING_NEEDS_NOTE",
     });
   });
 

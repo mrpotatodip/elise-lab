@@ -505,7 +505,7 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repo acme/widgets", "elise repo . --json", "elise repo \"$REPO\" --json | jq -r '.verdict.verdict'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|needs_review|cannot_tell (only pass ships),reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|needs_review|cannot_tell (only pass ships), reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "archives-add",
@@ -926,7 +926,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise triage \"$FP\" --status false-positive --reason \"test fixture\" --json   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
+        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing saved), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
     },
     Spec {
         name: "files",
@@ -976,7 +976,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Results",
         summary: "Say whether a repo is ready to ship: Elise's Verdict for a commit.",
         usage: "elise verdict <repo> [--commit <sha>] [--json]",
-        about: "The ship answer as Elise computes it: pass, fail, needs_review (nothing proven is over the limits, but some problems are not proven; check each by hand) or cannot_tell. Only pass ships. It also says why,how many Scans count, and the open, accepted and dismissed problems. Without --commit it judges the latest succeeded Scan's commit on the default branch (the checkout's branch for `.`). Name the repo as `elise help repos` says.",
+        about: "The ship answer as Elise computes it: pass, fail, needs_review (nothing proven is over the limits, but some problems are not proven; check each by hand) or cannot_tell. Only pass ships. It also says why, how many Scans count, and the open, accepted and dismissed problems. Without --commit it judges the latest succeeded Scan's commit on the default branch (the checkout's branch for `.`). Name the repo as `elise help repos` says.",
         flags: &[
             Flag {
                 name: "--commit",

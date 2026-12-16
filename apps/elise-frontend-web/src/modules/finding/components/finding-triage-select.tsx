@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button as AgentButton } from "@ui-sdk/react/button";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { hasAccessPower } from "@repo/contracts/elise";
-import { isForbidden } from "#/lib/engine-failure";
+import { FINDING_NEEDS_NOTE_CODE, hasAccessPower } from "@repo/contracts/elise";
+import { isForbidden, isRefusedWithCode } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
 import { reportEvent } from "#/lib/reload-rules";
 import { checkAcceptedRisk, setFindingTriage } from "../api";
@@ -88,12 +88,14 @@ export function FindingTriageSelect({
         fingerprint: finding.fingerprint,
       });
     },
-    onError: (error) =>
+    onError: (error) => {
+      if (isRefusedWithCode(error, FINDING_NEEDS_NOTE_CODE)) setDismissing(true);
       toast.error(
         isForbidden(error)
           ? "Only account admins can accept a risk."
           : writeProblem("We couldn't save that decision.", error),
-      ),
+      );
+    },
   });
 
   const check = useMutation({

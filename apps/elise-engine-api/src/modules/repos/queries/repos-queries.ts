@@ -19,7 +19,7 @@ import {
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
 import { addBranchesTx, classifyBranchFailure } from "#/modules/branches";
-import { triageView } from "#/modules/findings/queries";
+import { severityRank, triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
   displayRepoUrlOf,
@@ -68,6 +68,8 @@ const latestPerProblem = (db: AppDbType, tenantId: string, scope: BranchScope) =
   const notSeenByTip = sql`(${tips.scanId} is not null and not coalesce(bool_or(${scans.id} = ${tips.scanId}) over (${problem}), false))`;
   const checkedNotFound = sql`(${notSeenByTip} and coalesce(${tips.checks} @> jsonb_build_array(jsonb_build_object('fingerprint', ${scanFindings.fingerprint}, 'answer', 'gone')), false))`;
   const seenOnTipCommit = sql`coalesce(bool_or(${scans.commitSha} = ${tips.commit}) over (${problem}), false)`;
+  const newestFirst = sql`${problem} order by ${scans.createdAt} desc, ${scans.id} desc`;
+  const ofNewestRead = sql`coalesce(${scans.commitSha} = first_value(${scans.commitSha}) over (${newestFirst}), ${scans.id} = first_value(${scans.id}) over (${newestFirst}))`;
   return db
     .selectDistinctOn([scans.branchId, scanFindings.fingerprint], {
       rowId: sql<string>`${scanFindings.id}`.as("latest_row_id"),
@@ -88,7 +90,15 @@ const latestPerProblem = (db: AppDbType, tenantId: string, scope: BranchScope) =
     .innerJoin(scans, eq(scans.id, scanFindings.scanId))
     .leftJoin(tips, eq(tips.branchId, scans.branchId))
     .where(branchScansWhere(tenantId, scope))
-    .orderBy(scans.branchId, scanFindings.fingerprint, desc(scans.createdAt), desc(scans.id), asc(scanFindings.id))
+    .orderBy(
+      scans.branchId,
+      scanFindings.fingerprint,
+      desc(ofNewestRead),
+      asc(severityRank),
+      desc(scans.createdAt),
+      desc(scans.id),
+      asc(scanFindings.id),
+    )
     .as("latest");
 };
 
