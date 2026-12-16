@@ -11,7 +11,7 @@ app.route("/", listRepoFindingsAPI);
 app.route("/", addBranchAPI);
 app.route("/", restoreRepoAPI);
 
-export { scanDiffSvc } from "./handlers";
+export { scanDiffSvc, withCommitTotalsSvc } from "./handlers";
 export { scanDiffDoc } from "./openapi";
 
 export default app;

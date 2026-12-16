@@ -4,7 +4,15 @@ import { Card } from "#/components/ui/card";
 import { retryRead } from "#/lib/engine-timeout";
 import { scanDiffQuery } from "../hooks";
 import { SEVERITIES, type ScanStatus } from "../schemas";
-import { hasScanComparison, scanCost, scanDiffView, scanDuration, scanPlural, scanTokens } from "../utils";
+import {
+  hasScanComparison,
+  scanCost,
+  scanDiffView,
+  scanDuration,
+  scanPlural,
+  scanTokens,
+  scanUnfinishedNote,
+} from "../utils";
 import { ScanSeverityDots } from "./scan-severity-dots";
 
 type ColumnProps = { label: string; children: ReactNode };
@@ -32,7 +40,7 @@ function Line({ label, value }: { label: string; value: ReactNode }) {
 // a few plain lines. The cost column is there only when usage was recorded.
 // -----
 export function ScanSummary({ scan }: { scan: ScanStatus }) {
-  const { summary, usage } = scan;
+  const { summary, usage, commitTotals } = scan;
   const comparable = hasScanComparison(scan);
   const { data: diff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable, retry: retryRead });
   if (!summary && !usage) return null;
@@ -53,11 +61,17 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
         {summary && (
           <Column label="What it found">
             <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
-              {summary.total}
+              {commitTotals?.findings ?? summary.total}
               <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">
-                {summary.total === 1 ? "finding" : "findings"}
+                {(commitTotals?.findings ?? summary.total) === 1 ? "finding" : "findings"}
               </span>
             </p>
+            {commitTotals && (
+              <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+                In all {commitTotals.scans} Scans of this commit. {scanUnfinishedNote(commitTotals.unfinished)}{" "}
+                <span className="font-semibold text-foreground tabular-nums">{summary.total}</span> from this scan.
+              </p>
+            )}
             {(hasSeverity || notRated > 0) && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <ScanSeverityDots counts={summary.severity} />

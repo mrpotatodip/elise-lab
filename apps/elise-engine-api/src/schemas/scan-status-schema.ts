@@ -59,6 +59,10 @@ export const ScanStatusSchema = documentFields(ContractScanStatusSchema, {
   files: { example: ["REPORT.md", "findings.json"] },
   step: { example: "auditing", description: "Where a running scan is. Null once it ends." },
   summary: { description: "What a finished lite scan found. Null for any other scan." },
+  commitTotals: {
+    description:
+      "What all succeeded scans of this scan's commit reported together: the number of different problems, the number of scans, how many of those did not finish their coverage, and per fingerprint how many scans reported it. Only on GET /scans/:scanId of a succeeded scan, once the commit has two or more. It changes no severity and no verdict.",
+  },
   runner: {
     description:
       "The Runner the scan ran on, with the name its account gave it. Null for a scan that ran in EliseLAB's cloud. Its cost is the agent's estimate, never billed.",
