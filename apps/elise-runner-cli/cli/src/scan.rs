@@ -262,6 +262,11 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
             return usage(json, "fail_on_needs_wait", "`--fail-on` goes with `--wait`");
         }
     }
+    if args.fix_check.is_some() && !args.folders.is_empty() {
+        let message =
+            "A fix check reads the files of the problems it checks, so it takes no folder: leave out `--folder` or `--fix-check`.";
+        return usage(json, "fix_check_takes_no_folder", message);
+    }
     if let Some(exit) = archives::zip_flags_problem(args) {
         return exit;
     }
@@ -371,6 +376,16 @@ async fn findings_at_or_above(client: &EngineClient<'_>, scan_id: &str, wanted: 
         .count() as u64)
 }
 
+async fn unverified_at_or_above(client: &EngineClient<'_>, scan_id: &str, wanted: &str) -> Result<u64, Denied> {
+    let limit = cli_results::severity_rank(Some(wanted));
+    let diff = cli_results::scan_diff(client, scan_id).await?;
+    let answers = diff["fixCheck"]["answers"].as_array().ok_or(Denied::Unreadable)?;
+    Ok(answers
+        .iter()
+        .filter(|problem| problem["answer"] != "fix_seen" && cli_results::severity_rank(problem["severity"].as_str()) <= limit)
+        .count() as u64)
+}
+
 pub(crate) async fn started(
     store: &Store,
     client: &EngineClient<'_>,
@@ -438,7 +453,12 @@ pub(crate) async fn started(
             let Some(wanted) = args.fail_on.as_deref().map(str::to_ascii_lowercase) else {
                 return end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), "");
             };
-            let matching = match findings_at_or_above(client, &queued.scan_id, &wanted).await {
+            let counted = if done.verify_only {
+                unverified_at_or_above(client, &queued.scan_id, &wanted).await
+            } else {
+                findings_at_or_above(client, &queued.scan_id, &wanted).await
+            };
+            let matching = match counted {
                 Ok(matching) => matching,
                 Err(why) => return access::denied(json, why),
             };
@@ -446,9 +466,17 @@ pub(crate) async fn started(
             if matching == 0 {
                 return end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), "");
             }
-            let noun = if matching == 1 { "finding" } else { "findings" };
-            let message = format!("The Scan found {matching} {noun} at {wanted} or above.{spent} {link}");
-            end(json, Exit::FindingsFound, shown, "findings_at_or_above", &message, &format!("elise findings {}", queued.scan_id))
+            let (message, next) = if done.verify_only {
+                let noun = if matching == 1 { "problem" } else { "problems" };
+                let message =
+                    format!("No fix is seen for {matching} {noun} at {wanted} or above: still there or can't tell.{spent} {link}");
+                (message, format!("elise diff {}", queued.scan_id))
+            } else {
+                let noun = if matching == 1 { "finding" } else { "findings" };
+                let message = format!("The Scan found {matching} {noun} at {wanted} or above.{spent} {link}");
+                (message, format!("elise findings {}", queued.scan_id))
+            };
+            end(json, Exit::FindingsFound, shown, "findings_at_or_above", &message, &next)
         }
         ("succeeded", true) => {
             let why = match args.folders.as_slice() {
