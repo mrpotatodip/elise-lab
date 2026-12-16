@@ -22,7 +22,7 @@ It reads files and calls no model. Each Scan folder holds:
 
 The folder's name is the Scan's name. A Finding is named `<folder>:<fingerprint>`.
 
-The problems file is written by hand, because Findings have no identity yet. Each entry is one problem and lists the Findings that are it. `known` marks a known problem; one that no Scan found has an empty list. A Finding in no entry counts as its own, and the report lists it.
+The problems file is written by hand, because Findings have no identity yet. Each entry is one problem and lists the Findings that are it. `known` marks a known problem; one that no Scan found has an empty list. A Finding in no entry counts as its own, and the report lists it. List a `rejected` record in its problem too: a status is compared over all records, so confirmed in one Scan and rejected in another counts as a change.
 
 ```json
 {

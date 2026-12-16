@@ -6,7 +6,7 @@ import {
   ScanModelIdSchema,
   ScanQueuedSchema as ContractScanQueuedSchema,
 } from "@repo/contracts/elise";
-import { SCANS_GIT_REF, SCANS_PROVIDER } from "#/modules/scans/constants";
+import { SCANS_EFFORT_MESSAGE, SCANS_GIT_REF, SCANS_PROFILE_MESSAGE, SCANS_PROVIDER } from "#/modules/scans/constants";
 import { checkArchiveSource, checkRepoAddress } from "./repo-address-schema";
 
 export const CreateScanBodySchema = z
@@ -18,8 +18,8 @@ export const CreateScanBodySchema = z
         "The repository's https address, read by the provider's own rules. For provider upload, the app's name.",
     }),
     model: ScanModelIdSchema.optional(),
-    effort: z.literal(SCAN_EFFORT, { error: "every Scan runs at high effort. Leave the effort out." }).optional(),
-    profile: z.literal(SCAN_PROFILE, { error: "quick and deep were removed. Leave the profile out." }).optional(),
+    effort: z.literal(SCAN_EFFORT, { error: SCANS_EFFORT_MESSAGE }).optional(),
+    profile: z.literal(SCAN_PROFILE, { error: SCANS_PROFILE_MESSAGE }).optional(),
     max_budget_usd: z.number().positive().optional(),
     runner_id: z.uuid().optional().meta({
       description:
@@ -60,7 +60,7 @@ export const CreateScanBodySchema = z
   });
 
 export const ScanQueuedSchema = documentFields(ContractScanQueuedSchema, {
-  skill: { example: "lite" },
+  skill: { example: "full" },
   effort: { example: "high" },
   profile: { example: "standard" },
   maxBudgetUsd: { example: 1 },

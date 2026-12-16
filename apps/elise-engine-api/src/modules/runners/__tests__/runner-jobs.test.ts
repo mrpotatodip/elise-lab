@@ -379,7 +379,22 @@ describe("reporting a job", () => {
     const scanId = await queuedWithNoModel();
     await run(claimJobSvc(test.http, runnerId));
 
-    expect((await modelsOf(scanId)).options).toEqual({ model: "claude-sonnet-5-5", ownModel: false });
+    expect(await modelsOf(scanId)).toEqual({
+      row: "claude-sonnet-5-5",
+      options: { model: "claude-sonnet-5-5", ownModel: false },
+    });
+  });
+
+  it("records no model for a Runner Scan until its Runner reports one", async () => {
+    const scanId = `unreported-${counter}`;
+    const params = paramsFor(scanId, { options: { ...OPTIONS, ownModel: true }, runnerId });
+
+    const unused = await seedRepo(test, tenantId, "https://github.com/octocat/unreported");
+
+    await run(neonScanRepo(test.http).create(params, unused, NOW.getTime()));
+
+    const [row] = await test.raw.select().from(scans).where(eq(scans.id, scanId));
+    expect(row.model).toBe("default");
   });
 
   it("keeps the files, and the usage with the agent's own cost estimate", async () => {

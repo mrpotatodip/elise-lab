@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { ACCEPTED_RISK_MAX_DAYS, SCAN_MODEL_ID_MAX } from "../constants";
 import { CrossCheckVerdictSchema } from "../cross-check";
 import { FindingPlainSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
@@ -20,14 +20,12 @@ import { SCAN_SCOPE_PATHS_MAX } from "./scope-paths";
 
 export const SCAN_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
 export const SCAN_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-// -----
-// A model ID a new Scan may name, and the only shape the engine
-// stores from a Runner: it reaches a command line, so it starts with
-// a letter or digit and holds no space or quote.
-// -----
+const SCAN_MODEL_ID_REFUSAL = `not a model ID: letters, digits and . _ - : @ / [ ], at most ${SCAN_MODEL_ID_MAX}`;
 export const ScanModelIdSchema = z
   .string()
-  .regex(/^[A-Za-z0-9][\w.:@/[\]-]{0,99}$/, "not a model ID: letters, digits and . _ - : @ / [ ], at most 100");
+  .max(SCAN_MODEL_ID_MAX, SCAN_MODEL_ID_REFUSAL)
+  .regex(/^[A-Za-z0-9][\w.:@/[\]-]*$/, SCAN_MODEL_ID_REFUSAL);
+export type ScanModelId = z.infer<typeof ScanModelIdSchema>;
 export const SCAN_SKILLS = ["lite", "full"] as const;
 export const SCAN_PROFILES = ["quick", "standard", "deep"] as const;
 // -----
@@ -44,10 +42,7 @@ export const ScanStateSchema = z.enum(SCAN_STATE_VALUES);
 
 export const ScanOptionsSchema = z.object({
   skill: z.enum(SCAN_SKILLS),
-  // -----
-  // Any ID: a stored scan carries the model it ran on, listed here or not.
-  // -----
-  model: z.string().min(1).max(100),
+  model: z.string().min(1).max(SCAN_MODEL_ID_MAX),
   effort: z.enum(SCAN_EFFORTS),
   profile: z.enum(SCAN_PROFILES),
   maxBudgetUsd: z.number().positive(),

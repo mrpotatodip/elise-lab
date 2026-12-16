@@ -105,6 +105,17 @@ fn partly_shared_scans_count_what_all_share_what_was_missed_and_what_changed_sta
 }
 
 #[test]
+fn a_candidate_one_scan_confirms_and_another_rejects_changed_status() {
+    let root = folder("rejected");
+    let a = root.scan("a", details(), Some(json!([finding("f1", "confirmed")])));
+    let b = root.scan("b", details(), Some(json!([finding("f1", "rejected")])));
+
+    let got = root.compare(&[a, b], json!([{ "id": "P1", "findings": ["a:f1", "b:f1"] }])).unwrap();
+
+    assert_eq!((got.same_status, got.shared), (share(1, 2), share(0, 1)));
+}
+
+#[test]
 fn a_problem_listed_twice_in_one_scan_is_a_duplicate() {
     let root = folder("duplicated");
     let a = root.scan("a", details(), Some(json!([finding("f1", "confirmed"), finding("f1b", "confirmed")])));

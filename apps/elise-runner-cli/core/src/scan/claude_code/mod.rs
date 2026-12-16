@@ -38,6 +38,16 @@ impl ClaudeCode {
             return run::run(self, AgentRun { model: &kept, ..run }).await;
         }
         let (work, asked) = (run.work, run.model);
+        if model::is_alias(asked) {
+            if let Some(resolved) = run::resolved_model(self, &run).await? {
+                model::keep(work, &resolved);
+                self.set_model(Some(resolved.clone()));
+                if let Err(said) = model::check_high(&resolved) {
+                    return Ok(run::unfit(&run, said));
+                }
+                return run::run(self, AgentRun { model: &resolved, ..run }).await;
+            }
+        }
         let mut outcome = run::run(self, run).await?;
         let log = std::fs::read_to_string(&outcome.log).unwrap_or_default();
         if let Some(reported) = model::to_keep(asked, &log) {

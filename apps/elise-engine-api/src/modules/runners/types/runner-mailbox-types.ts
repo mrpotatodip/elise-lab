@@ -46,4 +46,15 @@ export type RunnerClaimRequest = {
   masterKey: string | undefined;
 };
 
+export type NextJobClaim = {
+  db: DbConnectType;
+  mailbox: RunnerMailbox;
+  runnerId: string;
+  readsArchive: boolean;
+  readsOwnModel: boolean;
+  previousMaps?: PreviousMapStore;
+  masterKey?: string;
+  onlyScanId?: string;
+};
+
 export type RunnerClaim = { known: false } | { known: true; job: RunnerJob | null };

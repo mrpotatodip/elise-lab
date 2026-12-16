@@ -24,6 +24,7 @@ import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modu
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
+  recordedModelOf,
   repoIdentityOf,
   sameRepoIdentity,
   scanRowToStatus,
@@ -271,7 +272,7 @@ const createStatements = (db: AppDbType, params: ScanParams, repoId: string, now
       fixCheckOf: params.fixCheckOf ?? null,
       status: "queued",
       skill: params.options.skill,
-      model: params.options.model,
+      model: recordedModelOf(params),
       effort: params.options.effort,
       profile: params.options.profile,
       maxBudgetUsd: params.options.maxBudgetUsd.toFixed(2),

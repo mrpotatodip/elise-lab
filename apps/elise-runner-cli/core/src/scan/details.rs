@@ -1,5 +1,6 @@
 use super::files::{agent_text, read_trimmed};
 use super::job::Job;
+use crate::scan_start::PROFILE;
 use serde_json::{Map, Value};
 use std::fs;
 use std::path::Path;
@@ -24,7 +25,7 @@ pub(super) fn write_scan_details(job: &Job, work: &Path) {
         details.insert("commit".to_string(), commit.clone().into());
         details.insert("source_ref".to_string(), commit.into());
     }
-    details.insert("profile".to_string(), "standard".into());
+    details.insert("profile".to_string(), PROFILE.into());
     details.insert("scope_paths".to_string(), job.scope_paths.clone().into());
     if details == written {
         return;

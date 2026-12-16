@@ -13,6 +13,7 @@
     "packages/contracts/fixtures/chef-import",
     "packages/contracts/fixtures/cross-check-citations",
     "packages/contracts/fixtures/profile-check",
+    "packages/contracts/fixtures/scan-model-id",
     "packages/contracts/fixtures/trace-classifier",
     "packages/contracts/src/elise/constants.ts"
   ]

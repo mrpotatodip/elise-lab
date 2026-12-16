@@ -1,11 +1,10 @@
 // -----
 // Scan options
 // -----
-export { SCAN_EFFORTS, SCAN_MODELS, SCAN_PROFILES, SCAN_SKILLS } from "@repo/contracts/elise";
+export { SCAN_CAP_USD, SCAN_EFFORTS, SCAN_MODELS, SCAN_PROFILES, SCAN_SKILLS } from "@repo/contracts/elise";
 
 export const SCAN_PROFILE = "standard";
 export const SCAN_EFFORT = "high";
-export const SCAN_CAP_USD = 24;
 
 // -----
 // Saved files

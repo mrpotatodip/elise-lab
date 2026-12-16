@@ -40,7 +40,7 @@ export const createScanDoc = describeRoute({
       ),
       "You get:",
       json(
-        '{ "data": { "scanId": "zd3u73nfd-06ac9c07-b80c-45da-8fc5-ece4768b5b22", "status": "queued", "skill": "lite", "model": "claude-haiku-5-5", "effort": "high", "profile": "standard", "maxBudgetUsd": 24 }, "error": null }',
+        '{ "data": { "scanId": "zd3u73nfd-06ac9c07-b80c-45da-8fc5-ece4768b5b22", "status": "queued", "skill": "full", "model": "claude-haiku-5-5", "effort": "high", "profile": "standard", "maxBudgetUsd": 24 }, "error": null }',
       ),
     ],
   }),

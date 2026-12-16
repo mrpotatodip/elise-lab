@@ -19,6 +19,7 @@ import {
 import { SCAN_EFFORT, SCAN_PROFILE } from "#/constants";
 import { newScanId } from "#/modules/scan-store";
 import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
+import { recordedModelOf } from "#/modules/scan-ledger/utils";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
 import type { CreateScanEnv, LinkArchive, QueuedScan, RunnerSources, SubmitScanDeps } from "#/modules/scans/types";
 import { budgetCapOf, budgetRefusalHintOf, fixCheckRefusalOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
@@ -250,9 +251,9 @@ export const abandonScanSvc = (
     { discard: true },
   );
 
-const queuedAnswerOf = ({ scanId, options }: ScanParams): ScanQueued => {
-  const { ownModel: _ownModel, ...shown } = options;
-  return { scanId, status: "queued", ...shown };
+const queuedAnswerOf = (params: ScanParams): ScanQueued => {
+  const { ownModel: _ownModel, ...shown } = params.options;
+  return { scanId: params.scanId, status: "queued", ...shown, model: recordedModelOf(params) };
 };
 
 export const startScanSvc = (

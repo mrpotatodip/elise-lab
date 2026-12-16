@@ -278,8 +278,21 @@ pub async fn partial_of(client: &EngineClient<'_>, scan_id: &str, recorded: Opti
 
 #[cfg(test)]
 mod tests {
-    use super::{choose, new_repo, parse_timeout, Choice, NewRepo, RunnerRow};
+    use super::{choose, model_of, new_repo, parse_timeout, Choice, NewRepo, RunnerRow};
     use crate::repo_name::RepoName;
+
+    #[test]
+    fn a_model_id_has_the_shape_the_engine_takes() {
+        let text = include_str!("../../../../packages/contracts/fixtures/scan-model-id/cases.json");
+        let cases: std::collections::BTreeMap<String, Vec<String>> = serde_json::from_str(text).unwrap();
+
+        for model in &cases["accepted"] {
+            assert_eq!(model_of(model).as_ref(), Some(model), "{model}");
+        }
+        for model in &cases["refused"] {
+            assert_eq!(model_of(model), None, "{model}");
+        }
+    }
 
     fn runner(id: &str, name: &str, state: &str) -> RunnerRow {
         RunnerRow { id: id.to_string(), name: name.to_string(), state: state.to_string() }

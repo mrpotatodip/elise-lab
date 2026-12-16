@@ -258,7 +258,7 @@ impl Findings {
     }
 }
 
-pub(super) async fn check_fixed(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<BTreeMap<String, String>, Halt> {
+pub(super) async fn check_saved_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<BTreeMap<String, String>, Halt> {
     let work = phase.work;
     let mut found = Findings { ledger: ledger_values(work), ..Findings::default() };
     let candidates = candidates(work, &found.ledger);

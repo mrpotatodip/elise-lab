@@ -40,7 +40,6 @@ export const SCAN_COMMAND = "elise scan . --branch main --yes --run --require-pu
 export const FINDINGS_COMMAND = `elise findings --scan ${SCAN_ID}`;
 
 // `elise scan`: the summary (with `--yes` there is no y/N prompt), then the queued Scan.
-// From the CLI source (`Choices::say`). Left out: the `Model:` line, which can name a coding agent product.
 export const SCAN_SUMMARY = [
   `Repo:    ${REPO}`,
   "Branch:  main",

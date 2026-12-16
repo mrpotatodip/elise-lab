@@ -263,6 +263,12 @@ fn claude(record: &Path, args: &[String]) {
         }
         return;
     }
+    if args.last().is_some_and(|arg| arg == "/cost") {
+        if let Ok(model) = fs::read_to_string(record.join("claude-model")) {
+            println!("{}", serde_json::json!({ "type": "system", "subtype": "init", "model": model }));
+        }
+        return;
+    }
     let one_answer = args.iter().any(|arg| arg == "--json-schema");
     let mut given = String::new();
     if one_answer {

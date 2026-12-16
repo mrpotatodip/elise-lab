@@ -5,7 +5,6 @@ use super::control::{Event, OnEvent, Stop};
 use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
 use super::hunt::hunt_phase;
 use super::job::Job;
-use super::model;
 use super::partial::partial_scan;
 use super::recon::recon_phase;
 use super::report::write_report;
@@ -18,6 +17,7 @@ use crate::hunt_packs::write_hunt_packs;
 use crate::live;
 use crate::repo_index::write_repo_index;
 use crate::routes::write_route_list;
+use crate::scan_start::EFFORT;
 use crate::trace;
 use std::path::Path;
 use std::time::Duration;
@@ -118,7 +118,7 @@ impl<'a> ScanPlace<'a> {
             budget_is_a_limit,
             limit,
             model: &job.model,
-            effort: model::EFFORT,
+            effort: EFFORT,
             work: self.work,
             name,
             trace,

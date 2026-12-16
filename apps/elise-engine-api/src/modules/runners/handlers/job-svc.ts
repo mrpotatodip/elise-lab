@@ -43,7 +43,7 @@ import {
   saveScanModelEffect,
 } from "#/modules/runners/queries";
 import { archiveKeyEffect, scanArchiveOfEffect } from "#/modules/archives/queries";
-import type { RunnerMailbox } from "#/modules/runners/types";
+import type { NextJobClaim, RunnerMailbox } from "#/modules/runners/types";
 import { claimSourcesOf } from "#/modules/runners/utils";
 import { sourceProviderOf } from "#/providers/registry";
 import { jobTakenSvc, tellRunnerSvc } from "./mailbox-svc";
@@ -64,7 +64,16 @@ export const claimJobSvc = (
     const sources = claimSourcesOf(reported);
     yield* recordRunnerSourcesEffect(db, runnerId, sources);
     const readsArchive = sources.includes("archive");
-    return yield* claimNextJob(db, mailbox, runnerId, readsArchive, ownModel, previousMaps, masterKey, onlyScanId);
+    return yield* claimNextJob({
+      db,
+      mailbox,
+      runnerId,
+      readsArchive,
+      readsOwnModel: ownModel,
+      previousMaps,
+      masterKey,
+      onlyScanId,
+    });
   });
 
 const settleJobModel = (
@@ -127,17 +136,9 @@ const failClaimed = (
     });
   });
 
-const claimNextJob = (
-  db: DbConnectType,
-  mailbox: RunnerMailbox,
-  runnerId: string,
-  readsArchive: boolean,
-  readsOwnModel: boolean,
-  previousMaps?: PreviousMapStore,
-  masterKey?: string,
-  onlyScanId?: string,
-): Effect.Effect<RunnerJob | null, DbError | ExternalError> =>
+const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbError | ExternalError> =>
   Effect.gen(function* () {
+    const { db, mailbox, runnerId, readsArchive, readsOwnModel, previousMaps, masterKey, onlyScanId } = claim;
     const now = new Date();
     const claimed = yield* claimRunnerJobEffect(db, runnerId, now, readsArchive, onlyScanId);
     if (claimed === null) return null;
@@ -149,48 +150,23 @@ const claimNextJob = (
     const row = yield* Effect.promise(() => openJobText(unsealer, claimed));
     if (row.prompt === CANNOT_READ || row.priorsJson === CANNOT_READ) {
       yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_JOB_UNREADABLE, now);
-      return yield* claimNextJob(
-        db,
-        mailbox,
-        runnerId,
-        readsArchive,
-        readsOwnModel,
-        previousMaps,
-        masterKey,
-        onlyScanId,
-      );
+      return yield* claimNextJob(claim);
     }
     const options = yield* jobOptionsOf(row.optionsJson);
     if (options._tag === "None") {
       yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_JOB_BAD_OPTIONS, now);
-      return yield* claimNextJob(
-        db,
-        mailbox,
-        runnerId,
-        readsArchive,
-        readsOwnModel,
-        previousMaps,
-        masterKey,
-        onlyScanId,
-      );
+      return yield* claimNextJob(claim);
     }
     const archive = yield* scanArchiveOfEffect(db, row.scanId, unsealer);
     if (archive !== null && archive.id === null) {
       yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_JOB_ARCHIVE_REMOVED, now);
-      return yield* claimNextJob(
-        db,
-        mailbox,
-        runnerId,
-        readsArchive,
-        readsOwnModel,
-        previousMaps,
-        masterKey,
-        onlyScanId,
-      );
+      return yield* claimNextJob(claim);
     }
     const personModel = options.value.ownModel === true && readsOwnModel;
-    if (options.value.ownModel === true && !readsOwnModel)
+    if (options.value.ownModel === true && !readsOwnModel) {
+      yield* saveScanModelEffect(db, row.tenantId, row.scanId, options.value.model);
       yield* settleJobModel(db, sealer, row.scanId, options.value, options.value.model);
+    }
     const handoverFiles = [
       ...(yield* scanHandoverFilesSvc(
         db,

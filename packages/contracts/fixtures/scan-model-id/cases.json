@@ -1,0 +1,22 @@
+{
+  "accepted": [
+    "default",
+    "opus[1m]",
+    "claude-sonnet-5-5",
+    "us.anthropic.claude-opus-4-8",
+    "claude-opus-4-8@20260101",
+    "arn:aws:bedrock:us-east-1:1:inference-profile/model_1",
+    "a123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+  ],
+  "refused": [
+    "",
+    "-model",
+    ".model",
+    "claude opus",
+    "claude';rm",
+    "claude\"opus",
+    "claude$HOME",
+    "modèle",
+    "a1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"
+  ]
+}

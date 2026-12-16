@@ -31,7 +31,7 @@ export function scanProfileNote(
       badge: "Did not run as asked",
       title: `Asked for ${askedName}. Its work did not run.`,
       detail:
-        "This Scan did not do the work of Focused, Balanced or Exhaustive. The findings are kept, but they do not come from a full review. Run the Scan again.",
+        "This Scan did not do the standard work. The findings are kept, but they do not come from a full review. Run the Scan again.",
     };
   }
 

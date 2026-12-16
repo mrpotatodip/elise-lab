@@ -129,17 +129,16 @@ fn the_result_names_the_model_claude_code_reported_and_later_runs_keep_it() {
     assert_eq!((result["state"].clone(), result["model"].clone()), (json!("succeeded"), json!("claude-opus-5-5")), "{result}");
     let runs = scan.stubs.agent_runs();
     let models: Vec<Vec<&str>> = runs.iter().map(|run| given(run, "--model")).collect();
-    assert_eq!(models[0], ["default"]);
-    assert!(models.len() > 1 && models[1..].iter().all(|model| *model == ["claude-opus-5-5"]), "{models:?}");
+    assert!(models.len() > 1 && models.iter().all(|model| *model == ["claude-opus-5-5"]), "{models:?}");
 }
 
 #[test]
-fn a_default_that_turns_out_unable_to_run_at_high_fails_the_scan_after_that_run() {
+fn a_default_that_turns_out_unable_to_run_at_high_stops_the_scan_before_the_first_agent_run() {
     let mut scan = paired();
     scan.claude_resolves_to("claude-sonnet-4-5");
 
     let result = scan.run(None);
 
     assert_eq!((result["state"].clone(), result["model"].clone()), (json!("failed"), json!("claude-sonnet-4-5")), "{result}");
-    assert_eq!(scan.stubs.agent_runs().len(), 1);
+    assert!(scan.stubs.agent_runs().is_empty());
 }

@@ -13,6 +13,8 @@ export const SCANS_SCOPE_RUNNER_ONLY_MESSAGE =
   "scope_paths: a Scan of some folders runs only on a Runner. Pick a connected Runner, or leave the folders out.";
 export const SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE =
   "fix_check_of: a fix check runs only on a Runner. Pick a connected Runner.";
+export const SCANS_EFFORT_MESSAGE = "every Scan runs at high effort. Leave the effort out.";
+export const SCANS_PROFILE_MESSAGE = "quick and deep were removed. Leave the profile out.";
 export const SCANS_GIT_REF = /^[\w][\w./-]{0,99}$/;
 
 export const RESUME_CLOUD_MESSAGE =

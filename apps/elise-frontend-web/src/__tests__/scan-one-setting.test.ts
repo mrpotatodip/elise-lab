@@ -34,6 +34,8 @@ describe("scanModelChange", () => {
     ],
     ["claude-sonnet-5-5", "claude-sonnet-5-5", null],
     ["claude-sonnet-5-5", undefined, null],
+    ["default", "claude-sonnet-5-5", null],
+    ["claude-sonnet-5-5", "default", null],
   ])("says when %s follows %s", (model, previous, said) => {
     expect(scanModelChange(model, previous)).toBe(said);
   });

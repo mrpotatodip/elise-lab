@@ -246,6 +246,18 @@ enum Key {
     Own(String),
 }
 
+fn judged<'a>(scans: &'a [Scan], listed: &BTreeMap<String, usize>) -> BTreeMap<usize, BTreeMap<usize, Vec<&'a Record>>> {
+    let mut judged: BTreeMap<usize, BTreeMap<usize, Vec<&Record>>> = BTreeMap::new();
+    for (at, scan) in scans.iter().enumerate().filter(|(_, scan)| !scan.failed()) {
+        for record in &scan.records {
+            if let Some(problem) = listed.get(&format!("{}:{}", scan.name, record.fingerprint)) {
+                judged.entry(*problem).or_default().entry(at).or_default().push(record);
+            }
+        }
+    }
+    judged
+}
+
 pub fn compare(dirs: &[PathBuf], problems_file: &Path) -> Result<Comparison, String> {
     let scans: Vec<Scan> = dirs.iter().map(|dir| load(dir)).collect::<Result<_, _>>()?;
     let names: BTreeSet<&str> = scans.iter().map(|scan| scan.name.as_str()).collect();
@@ -289,14 +301,10 @@ pub fn compare(dirs: &[PathBuf], problems_file: &Path) -> Result<Comparison, Str
         .collect();
 
     let (mut same, mut repeated) = (0, 0);
-    for by_scan in found.values().filter(|by_scan| by_scan.len() > 1) {
+    for by_scan in judged(&scans, &listed).values().filter(|by_scan| by_scan.len() > 1) {
         let statuses = by_scan.values().map(|records| {
-            let confirmed = records.iter().any(|record| record.verdict == "confirmed");
-            if confirmed {
-                "confirmed"
-            } else {
-                "needs_validation"
-            }
+            let has = |verdict: &str| records.iter().any(|record| record.verdict == verdict);
+            ["confirmed", "needs_validation"].into_iter().find(|verdict| has(verdict)).unwrap_or("rejected")
         });
         same += most_common(statuses).map_or(0, |(_, count)| count);
         repeated += by_scan.len();

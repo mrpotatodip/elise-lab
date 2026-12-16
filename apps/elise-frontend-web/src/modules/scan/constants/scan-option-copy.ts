@@ -1,3 +1,4 @@
+import { SCAN_CAP_USD, SCAN_MODEL_UNREPORTED } from "@repo/contracts/elise";
 import type { CreateScanInput, ScanStatus } from "../schemas";
 
 export type ScanOption<T extends string> = {
@@ -62,7 +63,7 @@ export const SCAN_MODEL_PICK_OPTIONS: readonly ScanOption<NonNullable<CreateScan
 export const SCAN_MODEL_RULE =
   "If you name no model, the audit uses the one set in Claude Code on your Runner. A Runner that can't read it yet uses Claude Sonnet 5.5.";
 
-export const SCAN_SPEND_LIMIT_DEFAULT_USD = 24;
+export const SCAN_SPEND_LIMIT_DEFAULT_USD = SCAN_CAP_USD;
 
 // -----
 // Names for showing a scan's model. A model this build does not list is
@@ -71,4 +72,5 @@ export const SCAN_SPEND_LIMIT_DEFAULT_USD = 24;
 export const SCAN_MODEL_NAMES: readonly { value: string; label: string }[] = [
   ...SCAN_MODEL_OPTIONS,
   { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+  { value: SCAN_MODEL_UNREPORTED, label: "Not reported" },
 ];

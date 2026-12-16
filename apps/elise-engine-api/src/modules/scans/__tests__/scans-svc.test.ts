@@ -450,6 +450,15 @@ describe("createScanSvc: a Runner", () => {
     expect(createdFull).toHaveLength(1);
   });
 
+  it("answers no model ID for a Runner Scan with none named", async () => {
+    const { env } = fakeBindings();
+    const queued = await Effect.runPromise(
+      createScanSvc(env, memoryScanRepo().repo, "acme", onRunner, RUNNER_SPEND(), hold, connected),
+    );
+
+    expect(queued.model).toBe("default");
+  });
+
   it("keeps the folders a Scan is limited to on the Scan the Workflow starts with", async () => {
     const { env, createdFull } = fakeBindings();
     const queued = await Effect.runPromise(

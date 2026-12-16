@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { scans } from "@repo/db-elise/schema";
 import {
+  SCAN_MODEL_UNREPORTED,
   ScanPhaseUsageSchema,
   type FindingOriginValue,
   type FindingSeverityValue,
@@ -10,7 +11,7 @@ import {
   type ScanRunner,
   type ScanSummary,
 } from "@repo/contracts/elise";
-import { ScanStatusSchema, type ScanStatus } from "#/schemas";
+import { ScanStatusSchema, type ScanParams, type ScanStatus } from "#/schemas";
 import { failureCodeOf } from "./failure-code";
 
 type ScanRow = typeof scans.$inferSelect;
@@ -19,6 +20,9 @@ const phasesOf = (stored: ScanRow["phaseUsage"]) => {
   const parsed = z.array(ScanPhaseUsageSchema).safeParse(stored);
   return parsed.success ? parsed.data : null;
 };
+
+export const recordedModelOf = ({ options, runnerId }: Pick<ScanParams, "options" | "runnerId">) =>
+  options.ownModel === true && runnerId !== undefined ? SCAN_MODEL_UNREPORTED : options.model;
 
 const JobOptionsTextSchema = z
   .string()

@@ -1,8 +1,8 @@
+use crate::scan_start::EFFORT;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub(super) const EFFORT: &str = "high";
 pub const CLAUDE_DEFAULT: &str = "default";
 
 const MODEL_FILE: &str = "model.txt";
@@ -42,6 +42,11 @@ fn pin_of(alias: &str) -> Option<&'static str> {
         "fable" => Some("ANTHROPIC_DEFAULT_FABLE_MODEL"),
         _ => None,
     }
+}
+
+pub(super) fn is_alias(model: &str) -> bool {
+    let model = model.to_ascii_lowercase();
+    pin_of(model.strip_suffix(LONG_CONTEXT).unwrap_or(&model)).is_some()
 }
 
 fn runs_at_high_with(model: &str, env: &dyn Fn(&str) -> Option<String>) -> bool {

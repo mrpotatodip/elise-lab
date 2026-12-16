@@ -45,7 +45,6 @@ pub struct Job {
     #[serde(rename = "ref")]
     pub(super) git_ref: Option<String>,
     pub(super) skill: String,
-    // Empty when no model was named: the person's own is used.
     #[serde(default)]
     pub(super) model: String,
     // The cap the server gives the Scan. An older Worker sends none.

@@ -128,11 +128,6 @@ export const RunnerClaimBodySchema = z.object({
     .string()
     .regex(/^[\w-]{1,100}$/)
     .optional(),
-  // -----
-  // True from a Runner that can use the model in the person's own
-  // Claude Code settings: only such a Runner is sent a job with no
-  // model. An older Runner sends nothing and gets a default model.
-  // -----
   ownModel: z.boolean().optional(),
 });
 
@@ -163,10 +158,6 @@ export const RunnerJobSchema = z.object({
   source: RunnerJobSourceSchema.optional(),
   ref: z.string().nullable(),
   skill: z.string(),
-  // -----
-  // Absent: no model was named, so the Runner uses the person's own.
-  // Sent that way only to a claim that said ownModel.
-  // -----
   model: z.string().optional(),
   effort: z.string(),
   profile: z.enum(SCAN_PROFILES).optional(),
@@ -209,9 +200,7 @@ export const RunnerPhaseAgentRunsSchema = z.object({
 // own final JSON report. usage is what each Agent run spent; the
 // engine reads it before the log, which an older Runner sends
 // alone. A report for an Ended Scan may carry usage, and nothing
-// else of it is kept (ADR 0021), but for model: the exact ID Claude
-// Code reported, which a Resumed Scan keeps. The engine drops one
-// that is not a ScanModelIdSchema and keeps the report.
+// else of it but the model is kept (ADR 0021).
 // -----
 export const RunnerJobResultBodySchema = z.object({
   state: z.enum(["succeeded", "failed"]),

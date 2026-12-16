@@ -1,7 +1,7 @@
 use super::agent::{Agent, NotReady, Readiness};
 use super::audit::prepare;
 use super::candidates::candidates;
-use super::check::check_fixed;
+use super::check::check_saved_candidates;
 use super::checks::ledger_values;
 use super::claude_code::ClaudeCode;
 use super::control::Stop;
@@ -87,7 +87,7 @@ async fn check_once(
     let work = std::env::temp_dir().join(format!("elise-replay-{id}"));
     let job: Job = serde_json::from_value(json!({
         "scanId": format!("replay-{round}"), "repo": "replay", "ref": null, "skill": "full", "model": replay.model,
-        "effort": "high", "profile": "standard", "maxBudgetUsd": pool, "prompt": "", "priorsJson": ""
+        "maxBudgetUsd": pool, "prompt": "", "priorsJson": ""
     }))
     .map_err(|e| format!("Could not describe the replay: {e}"))?;
     copy_set(replay.set, &work).map_err(|e| format!("Could not copy the saved set: {e}"))?;
@@ -104,7 +104,7 @@ async fn check_once(
             stop,
             on_event: &|_| {},
         };
-        check_fixed(&phase, spent).await.map_err(|halt| match halt {
+        check_saved_candidates(&phase, spent).await.map_err(|halt| match halt {
             Halt::Failed(why) => why,
             Halt::Limit { message, .. } => message,
         })
