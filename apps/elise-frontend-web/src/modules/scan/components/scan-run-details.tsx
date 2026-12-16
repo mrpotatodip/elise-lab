@@ -45,6 +45,8 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
   ) : null;
   const folders =
     scan.scopePaths && scan.scopePaths.length > 0 ? <Fact label="Folders">{scan.scopePaths.join(", ")}</Fact> : null;
+  const profile = scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_NAMES, scan.profile).toLowerCase()}` : "";
+  const kind = scan.verifyOnly ? "Fix check" : `${labelOf(SCAN_SKILL_OPTIONS, scan.skill)}${profile}`;
   if (scan.status !== "succeeded") {
     const took = scanDuration(
       scan.usage?.durationMs ?? (scan.finishedAt ? Date.parse(scan.finishedAt) - Date.parse(scan.createdAt) : null),
@@ -64,10 +66,7 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
           </Fact>
         </ScanSetupColumn>
         <ScanSetupColumn label="How it was set up">
-          <Fact label="Kind of review">
-            {labelOf(SCAN_SKILL_OPTIONS, scan.skill)}
-            {scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_NAMES, scan.profile).toLowerCase()}` : ""}
-          </Fact>
+          <Fact label="Kind of review">{kind}</Fact>
           <Fact label="Model">{labelOf(SCAN_MODEL_NAMES, scan.model)}</Fact>
           <Fact label="Effort">{labelOf(SCAN_EFFORT_NAMES, scan.effort)}</Fact>
           {spendLimit}
@@ -103,10 +102,7 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
         <CollapsiblePanel>
           <CardContent>
             <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3">
-              <Fact label="Kind of review">
-                {labelOf(SCAN_SKILL_OPTIONS, scan.skill)}
-                {scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_NAMES, scan.profile).toLowerCase()}` : ""}
-              </Fact>
+              <Fact label="Kind of review">{kind}</Fact>
               <Fact label="Model">{labelOf(SCAN_MODEL_NAMES, scan.model)}</Fact>
               <Fact label="Effort">{labelOf(SCAN_EFFORT_NAMES, scan.effort)}</Fact>
               {spendLimit}
