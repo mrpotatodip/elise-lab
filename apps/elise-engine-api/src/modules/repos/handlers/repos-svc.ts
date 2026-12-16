@@ -105,7 +105,7 @@ export const withCommitTotalsSvc = (
   accountId: string,
   scan: ScanStatus,
 ): Effect.Effect<ScanStatus, DbError> =>
-  scan.status === "succeeded"
+  scan.status === "succeeded" && !scan.verifyOnly
     ? commitTotalsEffect(db, accountId, scan).pipe(Effect.map((commitTotals) => ({ ...scan, commitTotals })))
     : Effect.succeed(scan);
 

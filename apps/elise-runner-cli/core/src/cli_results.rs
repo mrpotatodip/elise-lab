@@ -59,6 +59,8 @@ pub struct ScanDetail {
     pub finished_at: Option<String>,
     pub error: Option<String>,
     pub partial: Option<bool>,
+    #[serde(default)]
+    pub verify_only: bool,
     pub files: Option<Vec<String>>,
     pub artifacts: Option<Vec<Artifact>>,
     pub summary: Option<Summary>,

@@ -18,6 +18,7 @@ export const commitTotalsEffect = (
         eq(scans.repoId, repoId),
         eq(scans.commitSha, commitSha),
         eq(scans.status, "succeeded"),
+        eq(scans.verifyOnly, false),
       );
       const [read] = await db
         .select({

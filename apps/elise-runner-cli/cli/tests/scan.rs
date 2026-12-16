@@ -102,6 +102,21 @@ fn scan_with_fix_check_names_the_first_scan_by_a_prefix_of_its_id() {
 }
 
 #[test]
+fn the_end_of_a_waited_verify_only_fix_check_says_it_did_not_look_for_new_problems() {
+    let (engine, runner) = seeded();
+    let first = "0abcdef12-1111-4111-8111-111111111111";
+    engine.add_scan(support::scan_json(first, WIDGETS, "acme/widgets", "succeeded"));
+    engine.script_new_scan(&["succeeded"]);
+    engine.set_report(NEW_SCAN_ID, "# Report\n");
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--yes", "--wait"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains("it did not look for new problems"), "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains(&format!("elise diff {NEW_SCAN_ID}")), "{}", output.stdout);
+}
+
+#[test]
 fn scan_shows_the_model_spend_limit_and_folders_before_start_and_sends_any_model_as_typed() {
     let (engine, mut runner) = seeded();
     asking(&mut runner);

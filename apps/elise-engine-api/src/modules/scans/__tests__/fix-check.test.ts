@@ -351,4 +351,24 @@ describe("a fix check that only verifies", () => {
     expect({ detail, findings }).toEqual({ detail: { verifyOnly: true }, findings: [] });
     expect(JSON.stringify(row)).not.toMatch(/src\/middleware\.ts|the file is gone/);
   });
+
+  it("has no summary and no commit totals, so it never reads as a Scan with zero Findings", async () => {
+    const { scanId } = await verified();
+    await test.raw.update(scans).set({ commitSha: "verified-commit" }).where(eq(scans.id, scanId));
+    await test.raw.insert(scans).values(
+      ["ordinary-1", "ordinary-2"].map((id) =>
+        scanValues(acme, repoId, id, "2026-11-02T00:00:00Z", {
+          skill: "full",
+          partial: false,
+          commitSha: "verified-commit",
+        }),
+      ),
+    );
+
+    const detail = z
+      .object({ summary: z.unknown(), commitTotals: z.unknown().optional() })
+      .parse(await dataOf(await send(`/scans/${scanId}`)));
+
+    expect(detail).toEqual({ summary: null });
+  });
 });

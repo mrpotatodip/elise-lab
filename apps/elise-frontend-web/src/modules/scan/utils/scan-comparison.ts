@@ -2,8 +2,10 @@ import { SCANS_DISAGREE_TITLE } from "../constants";
 import type { ScanDiff, ScanStatus } from "../schemas";
 import { scanPlural } from "./scan-format";
 
-export const hasScanComparison = (scan: Pick<ScanStatus, "status" | "branchId" | "fixCheckOf" | "summary">) =>
-  scan.status === "succeeded" && Boolean(scan.branchId || scan.fixCheckOf) && Boolean(scan.summary);
+export const hasScanComparison = (
+  scan: Pick<ScanStatus, "status" | "branchId" | "fixCheckOf" | "summary" | "verifyOnly">,
+) =>
+  scan.status === "succeeded" && Boolean(scan.branchId || scan.fixCheckOf) && Boolean(scan.summary || scan.verifyOnly);
 
 type Listed = Pick<ScanStatus, "scanId" | "status" | "commitSha" | "createdAt">;
 

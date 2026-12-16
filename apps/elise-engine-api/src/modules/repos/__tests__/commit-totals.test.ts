@@ -43,6 +43,7 @@ beforeAll(async () => {
       scan("stopped", "one", { status: "stopped" }),
       scan("elsewhere", "two"),
       scan("alone", "three"),
+      scan("verify-only", "one", { skill: "full", partial: true, verifyOnly: true }),
     ]);
   await test.raw
     .insert(scanFindings)

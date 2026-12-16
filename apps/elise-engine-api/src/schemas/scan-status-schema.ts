@@ -62,7 +62,9 @@ export const ScanStatusSchema = documentFields(ContractScanStatusSchema, {
   createdAt: { example: "2026-11-07T02:45:14.278Z" },
   files: { example: ["REPORT.md", "findings.json"] },
   step: { example: "auditing", description: "Where a running scan is. Null once it ends." },
-  summary: { description: "What a finished lite scan found. Null for any other scan." },
+  summary: {
+    description: "What a finished lite scan found. Null for any other scan, and always for a verify-only fix check.",
+  },
   commitTotals: {
     description:
       "What all succeeded scans of this scan's commit reported together: the number of different problems, the number of scans, how many of those did not finish their coverage, and per fingerprint how many scans reported it. Only on GET /scans/:scanId of a succeeded scan, once the commit has two or more. It changes no severity and no verdict.",

@@ -70,6 +70,8 @@ pub struct ScanDetail {
     pub failure_code: Option<String>,
     pub files: Option<Vec<String>>,
     pub partial: Option<bool>,
+    #[serde(default)]
+    pub verify_only: bool,
     pub resumes_scan_id: Option<String>,
     pub resumed_by_scan_id: Option<String>,
     pub usage: Option<Spend>,

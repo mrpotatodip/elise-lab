@@ -28,7 +28,8 @@ export const scanTokens = (count: number) => COMPACT.format(count);
 
 export const scanPlural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-export const scanNoSummaryText = (status: string) => {
+export const scanNoSummaryText = (status: string, verifyOnly?: boolean) => {
+  if (status === "succeeded" && verifyOnly) return "Fix check: did not look for new problems";
   if (status === "succeeded") return "Not recorded";
   if (status === "queued" || status === "running") return "Not ready yet";
   return "No report";

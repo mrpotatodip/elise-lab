@@ -192,6 +192,8 @@ pub struct Progress {
     pub usage: Option<Spent>,
     pub summary: Option<Value>,
     pub partial: Option<bool>,
+    #[serde(default)]
+    pub verify_only: bool,
 }
 
 impl Progress {

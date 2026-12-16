@@ -4,6 +4,7 @@ use crate::commands::{self, confirm, dollars, fail};
 use crate::json;
 use crate::local_work;
 use crate::repos;
+use crate::results::VERIFY_ONLY;
 use crate::scan_args::ScanArgs;
 use crate::store::Store;
 use crate::Exit;
@@ -423,7 +424,12 @@ pub(crate) async fn started(
             Err(why) => return access::denied(json, why),
         };
     shown["partial"] = json!(partial);
-    if args.fix_check.is_some() && done.status == "succeeded" {
+    if done.verify_only {
+        shown["verifyOnly"] = json!(true);
+        if done.status == "succeeded" {
+            json::say(json, &format!("{VERIFY_ONLY} See each answer: elise diff {}", queued.scan_id));
+        }
+    } else if args.fix_check.is_some() && done.status == "succeeded" {
         json::say(json, &format!("See what Elise found again: elise diff {}", queued.scan_id));
     }
     let spent = done.usage.as_ref().map(|usage| format!(" Cost {}.", dollars(usage.cost_usd))).unwrap_or_default();

@@ -1174,6 +1174,9 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             if body.get("scope_paths").is_some() {
                 scan["partial"] = true.into();
             }
+            if body.get("fix_check_of").is_some() {
+                scan["verifyOnly"] = true.into();
+            }
             state.scans.push(scan.clone());
             (201, serde_json::json!({ "data": scan, "error": null }).to_string())
         }

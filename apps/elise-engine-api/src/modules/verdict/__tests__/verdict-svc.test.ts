@@ -87,6 +87,22 @@ describe("verdictSvc", () => {
     });
   });
 
+  it("counts no verify-only fix check: a commit with only one cannot tell", async () => {
+    const commit = "f9".repeat(20);
+    await test.raw
+      .insert(scans)
+      .values([
+        scan("verify-only-1", 6, { commitSha: commit, skill: "full", partial: false, verifyOnly: true }),
+        scan("verify-only-2", 7, { commitSha: commit, skill: "full", partial: false, verifyOnly: true }),
+      ]);
+
+    expect(await run(commit)).toMatchObject({
+      verdict: "cannot_tell",
+      reasons: [{ code: "not_scanned" }],
+      scans: { counted: 0, ids: [] },
+    });
+  });
+
   it("merges the findings of every scan and reads the decisions of people", async () => {
     await test.raw
       .insert(scanFindings)

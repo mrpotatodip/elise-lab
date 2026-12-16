@@ -15,6 +15,7 @@ use std::path::PathBuf;
 
 const TOP_FINDINGS: usize = 5;
 const NO_FINDINGS: &str = "No findings recorded. That is not proof the code is safe: it only covers what the review looked at.";
+pub(crate) const VERIFY_ONLY: &str = "Fix check: it did not look for new problems.";
 
 pub async fn run(store: &Store, request: Request) -> Exit {
     match request {
@@ -218,7 +219,8 @@ async fn detail_of(client: &EngineClient<'_>, text: &str, repo: Option<&cli_repo
 }
 
 fn has_findings(detail: &ScanDetail) -> bool {
-    detail.status == "succeeded"
+    !detail.verify_only
+        && detail.status == "succeeded"
         && (detail.summary.is_some() || detail.files.as_ref().is_some_and(|files| files.iter().any(|name| name == "findings.json")))
 }
 
@@ -259,7 +261,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         _ => Partial::No,
     };
     let verdict = match (&detail.commit_sha, detail.status.as_str()) {
-        (Some(commit), "succeeded") => match cli_results::verdict(&client, &detail.repo_id, commit).await {
+        (Some(commit), "succeeded") if !detail.verify_only => match cli_results::verdict(&client, &detail.repo_id, commit).await {
             Ok(verdict) => Some(verdict),
             Err(Denied::NotFound(_)) => None,
             Err(why) => return access::denied(json, why),
@@ -297,6 +299,9 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
             "verdict": verdict,
             "topFindings": top.iter().map(|finding| finding_json(finding)).collect::<Vec<Value>>(),
         });
+        if detail.verify_only {
+            fields["scan"]["verifyOnly"] = json!(true);
+        }
         if let Some(markdown) = markdown {
             fields["reportMarkdown"] = json!(markdown);
         }
@@ -344,6 +349,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
     }
     match &verdict {
         Some(verdict) => print_verdict(None, verdict),
+        None if detail.verify_only => println!("{VERIFY_ONLY} `elise diff {}` shows each answer.", detail.scan_id),
         None if detail.status == "succeeded" => println!("Verdict: none for this commit"),
         None => {}
     }
@@ -380,6 +386,14 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
                 Ok(detail) => detail,
                 Err(exit) => return exit,
             };
+            if detail.verify_only {
+                if json {
+                    let fields = json!({ "scanId": detail.scan_id, "scanned": null, "cut": false, "findings": [], "verifyOnly": true });
+                    return json::emit(Exit::Ok, fields, None);
+                }
+                println!("{VERIFY_ONLY} `elise diff {}` shows each answer.", detail.scan_id);
+                return Exit::Ok;
+            }
             scan_id = Some(detail.scan_id.clone());
             match cli_results::findings_of_scan(&client, &detail).await {
                 Ok(found) => found.into_iter().filter(|finding| filter.keeps(finding)).collect(),

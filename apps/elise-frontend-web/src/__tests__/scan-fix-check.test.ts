@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DiffEntry } from "#/modules/scan/schemas";
 import { hasScanComparison } from "#/modules/scan/utils/scan-comparison";
 import { scanFixCheckView } from "#/modules/scan/utils/scan-fix-check";
+import { scanNoSummaryText } from "#/modules/scan/utils/scan-format";
 
 const FIRST = "1a2b3c4d-0000-4000-8000-000000000000";
 
@@ -36,8 +37,13 @@ describe("a fix check on the Scan page", () => {
     ["a fix check that succeeded", { fixCheckOf: "scan-1" }, true],
     ["a fix check still running", { fixCheckOf: "scan-1", status: "running" as const, summary: null }, false],
     ["another one-off Scan", {}, false],
+    ["a verify-only fix check, which has no summary", { fixCheckOf: "scan-1", verifyOnly: true, summary: null }, true],
   ])("has a comparison to read for %s", (_name, over, expected) => {
     expect(hasScanComparison(scan(over))).toBe(expected);
+  });
+
+  it("says a finished verify-only fix check did not look for new problems", () => {
+    expect(scanNoSummaryText("succeeded", true)).toBe("Fix check: did not look for new problems");
   });
 
   it("sorts each old problem into found again, not found or not re-checked, and counts them", () => {

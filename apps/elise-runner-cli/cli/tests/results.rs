@@ -690,6 +690,30 @@ fn diff_of_a_verify_only_fix_check_shows_fix_seen_still_there_and_cant_tell_with
 }
 
 #[test]
+fn a_verify_only_fix_check_shows_no_findings_count_and_says_it_did_not_look_for_new_problems() {
+    let (engine, runner) = seeded();
+    let id = "000000004-dddd";
+    let mut scan = scan_json(id, WIDGETS, "acme/widgets", "succeeded");
+    scan["commitSha"] = json!(COMMIT);
+    scan["verifyOnly"] = json!(true);
+    scan["summary"] = Value::Null;
+    scan["files"] = json!(["REPORT.md", "findings.json"]);
+    engine.add_scan(scan);
+    engine.set_file(id, "findings.json", b"[]");
+
+    for command in [&["report", "000000004"][..], &["findings", "--scan", "000000004"], &["scan", "show", "000000004"]] {
+        let text = runner.run(command, "");
+        let shown = json_of(&runner.run(&[command, &["--json"][..]].concat(), ""));
+
+        assert!(text.stdout.contains("it did not look for new problems"), "{command:?}: {}{}", text.stdout, text.stderr);
+        for unwanted in ["Findings:", "critical", "No findings", "Verdict"] {
+            assert!(!text.stdout.contains(unwanted), "{command:?} {unwanted}: {}", text.stdout);
+        }
+        assert!(shown["summary"].is_null() && shown["verdict"].is_null(), "{command:?}: {shown}");
+    }
+}
+
+#[test]
 fn diff_of_two_scans_of_one_commit_names_the_differences_between_the_scans() {
     let (engine, runner) = seeded();
     let entry = |print: &str, title: &str| json!({ "fingerprint": print, "status": "confirmed", "severity": "high", "title": title, "class": "injection", "file": "src/db.ts", "line": 12 });
