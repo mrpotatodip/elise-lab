@@ -5,6 +5,11 @@ import { engineAuth } from "#/modules/auth/server/session";
 import {
   AcceptedTeamInviteSchema,
   AcceptInviteInputSchema,
+  AnswerOwnerTransferInputSchema,
+  OwnerTransferEndedSchema,
+  OwnerTransferReadSchema,
+  OwnerTransferSchema,
+  StartOwnerTransferBodySchema,
   CreatedTeamInviteSchema,
   CreateGroupInputSchema,
   CreateInviteInputSchema,
@@ -33,6 +38,26 @@ import {
 export const fetchTeam = createServerFn({ method: "GET" }).handler(async () =>
   engineJson(TeamListSchema, "/team", {}, await engineAuth()),
 );
+
+export const fetchOwnerTransfer = createServerFn({ method: "GET" }).handler(async () =>
+  engineJson(OwnerTransferReadSchema, "/team/owner-transfer", {}, await engineAuth()),
+);
+
+export const startOwnerTransfer = createServerFn({ method: "POST" })
+  .validator(StartOwnerTransferBodySchema)
+  .handler(async ({ data }) =>
+    engineJson(OwnerTransferSchema, "/team/owner-transfer", jsonPost(JSON.stringify(data)), await engineAuth()),
+  );
+
+export const cancelOwnerTransfer = createServerFn({ method: "POST" }).handler(async () =>
+  engineJson(OwnerTransferEndedSchema, "/team/owner-transfer", { method: "DELETE" }, await engineAuth()),
+);
+
+export const answerOwnerTransfer = createServerFn({ method: "POST" })
+  .validator(AnswerOwnerTransferInputSchema)
+  .handler(async ({ data }) =>
+    engineJson(OwnerTransferEndedSchema, `/team/owner-transfer/${data.answer}`, { method: "POST" }, await engineAuth()),
+  );
 
 export const fetchTeamRoles = createServerFn({ method: "GET" }).handler(async () =>
   engineJson(TeamRolesSchema, "/team/roles", {}, await engineAuth()),

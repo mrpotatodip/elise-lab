@@ -201,10 +201,10 @@ export const PRICING = {
       name: "Free",
       price: usd(0),
       priceUnit: "no card needed",
-      summary: "For one person.",
+      summary: "Free for you, on all your computers.",
       points: [
-        "5 successful scans a month, at any coverage level",
-        "1 repository, 1 Runner",
+        "5 successful scans a day, at any coverage level",
+        "Up to 10 repositories and 10 Runners",
         "3 saved zip files, up to 50 MB each",
       ],
     },
@@ -213,8 +213,8 @@ export const PRICING = {
       price: usd(PLAN_USD.team.month),
       yearlyPrice: usd(PLAN_USD.team.year),
       yearlyPerMonth: perMonth(PLAN_USD.team.year),
-      summary: "One price for 1 to 20 people.",
-      points: ["No monthly limit on scans", "Up to 200 repositories", "Up to 20 members"],
+      summary: "Pay when your team joins. One price for up to 20 people.",
+      points: ["No daily or monthly limit on scans", "Up to 200 repositories", "Up to 20 members"],
     },
   ],
 } as const;
@@ -257,7 +257,7 @@ export const FACTS = [
   },
   {
     title: "How Free scans are counted",
-    text: "The count starts again on the 1st, in UTC. A queued or running scan holds one of the 3. A failed or stopped scan does not count. On Free you can start at most 10 scans a day.",
+    text: "You get 5 successful scans a day, and the count starts again at midnight UTC. A queued or running scan holds one of the 5. A failed or stopped scan does not count. On Free, only the account owner starts scans.",
     more: { href: "#pricing", label: "See the plans under Pricing." },
   },
 ] as const;

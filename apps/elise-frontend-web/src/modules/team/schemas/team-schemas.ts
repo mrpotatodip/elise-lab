@@ -15,6 +15,10 @@ import {
 } from "@repo/contracts/elise";
 
 export {
+  OwnerTransferEndedSchema,
+  OwnerTransferReadSchema,
+  OwnerTransferSchema,
+  StartOwnerTransferBodySchema,
   AcceptedTeamInviteSchema,
   CreatedTeamInviteSchema,
   CreateGroupBodySchema,
@@ -42,6 +46,7 @@ export type {
 } from "@repo/contracts/elise";
 
 export const ResetTwoFactorInputSchema = TeamMemberParamSchema;
+export const AnswerOwnerTransferInputSchema = z.object({ answer: z.enum(["accept", "decline"]) });
 export const InviteTokenInputSchema = TeamInviteTokenParamSchema;
 export const CreateInviteInputSchema = CreateTeamInviteBodySchema;
 export const RevokeInviteInputSchema = TeamInviteParamSchema;

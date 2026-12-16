@@ -42,7 +42,7 @@ describe("what each Account lets this login approve", () => {
 describe("what a Free limit refusal offers", () => {
   it.each([
     ["the upgrade for an admin of the dashboard's own Account", "here", "upgrade"],
-    ["to ask an admin where the person cannot manage the plan", "member", "askAdmin"],
+    ["to ask the owner where the person cannot manage the plan", "member", "askOwner"],
     ["nothing for an admin of another Account, which checkout would not reach", "elsewhere", "none"],
   ] as const)("offers %s", (_name, picked, next) => {
     const plans = { sessionAccountId: "here", planAdminOf: ["here", "elsewhere"] };

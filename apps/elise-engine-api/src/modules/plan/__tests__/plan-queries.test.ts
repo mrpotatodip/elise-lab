@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  authUser,
   ensureTenantRoles,
   findTenantRole,
   partyRoles,
@@ -71,6 +72,22 @@ describe("planDetailsEffect", () => {
       scans: 0,
       seats: { members: 1, pendingInvites: 1 },
     });
+  });
+
+  it("names the owner and says whether the caller is the owner", async () => {
+    const { tenantId, partyId } = await seedTenant(test, "owned");
+    const other = await seedTenant(test, "owned-other");
+    await test.raw.insert(authUser).values([
+      { id: "owner-login", name: "Ada Rossi", email: "ada-owner@example.com", emailVerified: true, partyId },
+      { id: "other-login", name: "Bo", email: "bo-owner@example.com", emailVerified: true, partyId: other.partyId },
+    ]);
+    const asCaller = async (userId: string) =>
+      (await Effect.runPromise(planDetailsEffect(test.http, tenantId, NOW, { FREE_PLAN: "false" }, userId))).owner;
+
+    expect([await asCaller("owner-login"), await asCaller("other-login")]).toEqual([
+      { partyId, name: "Ada Rossi", isCaller: true },
+      { partyId, name: "Ada Rossi", isCaller: false },
+    ]);
   });
 
   it("has no plan fields for an account with no plan, but still counts its people", async () => {

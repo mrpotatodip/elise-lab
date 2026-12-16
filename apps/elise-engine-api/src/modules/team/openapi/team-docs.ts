@@ -2,6 +2,9 @@ import { describeRoute } from "hono-openapi";
 import {
   AcceptedTeamInviteSchema,
   CreatedTeamInviteSchema,
+  OwnerTransferEndedSchema,
+  OwnerTransferReadSchema,
+  OwnerTransferSchema,
   TeamInvitePreviewSchema,
   TeamListSchema,
   TeamRolesSchema,
@@ -36,6 +39,7 @@ export const listTeamDoc = describeRoute({
       "The Worker checks the session and that the login's Role in the account named by `x-account-id` holds `company:team:members:read`.",
       "The Worker reads the members with their Role and Groups.",
       "The Worker reads the invites that are not revoked, not accepted and not expired.",
+      "The owner and the named member also get `ownerTransfer` while an ownership transfer waits.",
     ],
     example: ["List the team:", bash(`curl ${EXAMPLE_BASE_URL}/team \\`, SESSION, ACCOUNT)],
   }),
@@ -93,6 +97,124 @@ export const createTeamInviteDoc = describeRoute({
   responses: {
     201: jsonResponse("The invite and its one-time token.", envelope(CreatedTeamInviteSchema)),
     ...errorResponses(400, 401, 403, 409),
+  },
+});
+
+const TRANSFER_EXAMPLE = `{ "id": "${INVITE_ID}", "toPartyId": "0c1f6d3a-7a3f-4a58-9d3e-5f1c0a7b9a10", "expiresAt": "2026-11-15T09:00:00.000Z" }`;
+
+export const readOwnerTransferDoc = describeRoute({
+  tags: ["team"],
+  security: SERVICE_SECURITY,
+  summary: "Read the waiting ownership transfer",
+  description: routeText({
+    context:
+      "Any member asks who owns the account and whether an offer waits for them. A member who is neither the owner nor the named person gets `ownerTransfer: null`.",
+    steps: [
+      "The Worker checks the session and that the caller holds a Role in the account.",
+      "An expired, cancelled or answered transfer is not shown.",
+    ],
+    example: ["Read the offer:", bash(`curl ${EXAMPLE_BASE_URL}/team/owner-transfer \\`, SESSION, ACCOUNT)],
+  }),
+  responses: {
+    200: jsonResponse(
+      "The owner and the waiting transfer, if the caller may see it.",
+      envelope(OwnerTransferReadSchema),
+    ),
+    ...errorResponses(400, 401, 403),
+  },
+});
+
+export const startOwnerTransferDoc = describeRoute({
+  tags: ["team"],
+  security: SERVICE_SECURITY,
+  summary: "Offer the account to a member",
+  description: routeText({
+    context:
+      "The account owner offers ownership to a member. Only the owner pays, so the member becomes the one who pays when they accept. The Stripe customer and Subscription stay as they are.",
+    steps: [
+      "The Worker checks the session and that the caller is the account owner. Anyone else gets 403 `ACCOUNT_OWNER_ONLY`.",
+      "The Worker checks that the named person holds a Role in the account and is not the owner.",
+      "A transfer that was still waiting stops, so only one waits at a time. Each step writes an audit row.",
+      "The Worker saves the transfer for 7 days.",
+    ],
+    example: [
+      "Offer the account to a member:",
+      bash(
+        `curl -X POST ${EXAMPLE_BASE_URL}/team/owner-transfer \\`,
+        SESSION,
+        ACCOUNT + " \\",
+        '  -H "Content-Type: application/json" \\',
+        `  -d '{"partyId":"0c1f6d3a-7a3f-4a58-9d3e-5f1c0a7b9a10"}'`,
+      ),
+      json(`{ "data": ${TRANSFER_EXAMPLE}, "error": null }`),
+    ],
+  }),
+  responses: {
+    201: jsonResponse("The waiting transfer.", envelope(OwnerTransferSchema)),
+    ...errorResponses(400, 401, 403, 404),
+  },
+});
+
+export const cancelOwnerTransferDoc = describeRoute({
+  tags: ["team"],
+  security: SERVICE_SECURITY,
+  summary: "Cancel the waiting ownership transfer",
+  description: routeText({
+    context: "The account owner takes back an offer before the member answers it.",
+    steps: [
+      "The Worker checks the session and that the caller is the account owner.",
+      "The Worker ends the waiting transfer and writes an audit row.",
+      "If none is waiting, or it has expired, the answer is 404.",
+    ],
+    example: ["Cancel the offer:", bash(`curl -X DELETE ${EXAMPLE_BASE_URL}/team/owner-transfer \\`, SESSION, ACCOUNT)],
+  }),
+  responses: {
+    200: jsonResponse("The ID of the cancelled transfer.", envelope(OwnerTransferEndedSchema)),
+    ...errorResponses(401, 403, 404),
+  },
+});
+
+export const acceptOwnerTransferDoc = describeRoute({
+  tags: ["team"],
+  security: SERVICE_SECURITY,
+  summary: "Accept the ownership of the account",
+  description: routeText({
+    context:
+      "The member named in the waiting transfer takes ownership. The Subscription keeps the old owner's card until the new owner replaces it in the Billing portal.",
+    steps: [
+      "The Worker checks the session and that the caller holds a Role in the account.",
+      "The Worker finds the waiting transfer that names the caller. Anyone else, or an expired transfer, gets 404.",
+      "In one transaction the Worker sets the new owner, gives them `tenant_admin` if they hold another Role, leaves the old owner's Role as it is, and writes an audit row.",
+    ],
+    example: [
+      "Accept the offer:",
+      bash(`curl -X POST ${EXAMPLE_BASE_URL}/team/owner-transfer/accept \\`, SESSION, ACCOUNT),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("The ID of the accepted transfer.", envelope(OwnerTransferEndedSchema)),
+    ...errorResponses(401, 403, 404),
+  },
+});
+
+export const declineOwnerTransferDoc = describeRoute({
+  tags: ["team"],
+  security: SERVICE_SECURITY,
+  summary: "Decline the ownership of the account",
+  description: routeText({
+    context: "The member named in the waiting transfer says no. The owner stays as it was.",
+    steps: [
+      "The Worker checks the session and that the caller holds a Role in the account.",
+      "The Worker ends the waiting transfer that names the caller and writes an audit row. Anyone else gets 404.",
+    ],
+    example: [
+      "Decline the offer:",
+      bash(`curl -X POST ${EXAMPLE_BASE_URL}/team/owner-transfer/decline \\`, SESSION, ACCOUNT),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("The ID of the declined transfer.", envelope(OwnerTransferEndedSchema)),
+    ...errorResponses(401, 403, 404),
   },
 });
 

@@ -20,6 +20,7 @@ export const createPlanCheckoutDoc = describeRoute({
       'An admin subscribes the account to a plan: the JSON body `{ "planKey": "runner" }` names it, and a request with no body means `runner` (Team). The answer is the Stripe Checkout URL to send the browser to. Checkout changes nothing here: the Subscription is written only when Stripe\'s webhook arrives. `"interval": "lifetime"` opens one payment instead (ADR 0020), payable for an hour, and is allowed over a monthly or yearly Subscription.',
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
+      "The Worker answers 403 with `ACCOUNT_OWNER_ONLY` unless the login is the account owner.",
       "The Worker answers 409 when the account holds a lifetime purchase, and, for a monthly or yearly checkout, while it has an active or past-due Stripe Subscription.",
       "The Worker answers 400 when the plan is unknown, not offered or has no Stripe price for the interval.",
       "The Worker answers 409 for a lifetime checkout once 100 other accounts hold a lifetime purchase.",
@@ -51,6 +52,7 @@ export const changePlanDoc = describeRoute({
       "An admin moves an account with an active Stripe Subscription to another plan, for example Starter to Team. The answer names the plan asked for. Only Stripe's webhook writes the Subscription, so the account moves to the new plan when the webhook arrives. Stripe prorates the difference on the next invoice.",
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
+      "The Worker answers 403 with `ACCOUNT_OWNER_ONLY` unless the login is the account owner.",
       "The Worker answers 409 unless the account has an active Stripe Subscription (an operator grant and a lifetime purchase are refused), and when the account is already on the plan.",
       "The Worker answers 400 when the plan is unknown, not offered or has no Stripe price.",
       "The Worker answers 409, naming the counts, when the people plus pending invites exceed the plan's member limit.",
@@ -82,6 +84,7 @@ export const createPlanPortalDoc = describeRoute({
       "An admin updates the card, reads invoices or cancels at the end of the paid month. The answer is the Billing portal URL to send the browser to.",
     steps: [
       "The Worker checks the signed-in login and that its role in the account holds the Power `company:plan:manage`.",
+      "The Worker answers 403 with `ACCOUNT_OWNER_ONLY` unless the login is the account owner.",
       "The Worker answers 404 when the account has no Stripe customer yet.",
       "The Worker opens a portal session that returns to the Plan page, and returns its URL.",
     ],

@@ -1,7 +1,7 @@
 import { Effect } from "effect";
-import { FREE_START_CODES, type FreeKeep } from "@repo/contracts/elise";
+import type { AppDbType } from "#/lib/db-connection";
 import {
-  Conflict,
+  type Conflict,
   Forbidden,
   Invalid,
   RateLimited,
@@ -19,23 +19,10 @@ import {
 import { newScanId } from "#/modules/scan-store";
 import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
-import type {
-  CreateScanEnv,
-  LinkArchive,
-  QueuedScan,
-  RunnerSources,
-  StarterIsAdmin,
-  SubmitScanDeps,
-} from "#/modules/scans/types";
+import type { CreateScanEnv, LinkArchive, QueuedScan, RunnerSources, SubmitScanDeps } from "#/modules/scans/types";
 import { budgetCapOf, budgetRefusalHintOf, fixCheckRefusalOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
-import {
-  BILLING_FREE_ADMIN_ONLY_MESSAGE,
-  effectivePlanOf,
-  freeBlockOf,
-  freePickRefusalOf,
-  isOnFree,
-  scanBlockOf,
-} from "#/modules/billing";
+import { accountOwnerEffect } from "#/modules/account-owner";
+import { effectivePlanOf, freeBlockOf, freeOwnerRefusalOf, isOnFree, scanBlockOf } from "#/modules/billing";
 import { holdOf, type HoldCredit, type ReleaseCredit } from "#/modules/credit";
 import { budgetUsdOf, reservedUsdOf, type MonthSpend } from "#/modules/usage";
 import type { TenantEffect } from "#/lib/tenant-effect";
@@ -50,23 +37,20 @@ import type { Bindings } from "#/types/variables";
 
 export const ARCHIVE_NOT_LINKED = "archive_id: this Scan cannot read a zip";
 
-const refusePickEffect = (keptId: string | null | undefined, wantedId: string): Effect.Effect<void, Conflict> => {
-  const refusal = freePickRefusalOf(keptId, wantedId);
-  return refusal ? Effect.fail(new Conflict(refusal)) : Effect.void;
-};
-
 export const requireFreeStarterEffect = (
   env: Pick<Bindings, "FREE_PLAN">,
+  db: AppDbType,
   spend: MonthSpend,
-  isAdmin: StarterIsAdmin | undefined,
-): Effect.Effect<void, Forbidden | ExternalError> => {
-  if (isAdmin === undefined || !isOnFree(env, spend.plan)) return Effect.void;
-  const refusal = new Forbidden({ message: BILLING_FREE_ADMIN_ONLY_MESSAGE, code: FREE_START_CODES.adminOnly });
-  return Effect.filterOrFail(
-    isAdmin,
-    (admin) => admin,
-    () => refusal,
-  ).pipe(Effect.asVoid);
+  accountId: string,
+  userId: string | undefined,
+): Effect.Effect<void, Forbidden | DbError> => {
+  if (userId === undefined || !isOnFree(env, spend.plan)) return Effect.void;
+  return accountOwnerEffect(db, accountId, userId).pipe(
+    Effect.flatMap((owner) => {
+      const refusal = freeOwnerRefusalOf(owner?.isCaller === true);
+      return refusal ? Effect.fail(new Forbidden(refusal)) : Effect.void;
+    }),
+  );
 };
 
 export const queueScanSvc = (
@@ -81,7 +65,6 @@ export const queueScanSvc = (
     | "lockFreePlaces"
     | "activeSince"
     | "freeUse"
-    | "freeKeep"
     | "fixCheckSource"
   >,
   accountId: string,
@@ -141,15 +124,18 @@ export const queueScanSvc = (
     yield* repo.lockActiveScans(accountId);
     const nowMs = Date.now();
     const activeScans = yield* repo.activeSince(accountId, nowMs);
-    const refusal = scanRefusalOf(env, limitPath, activeScans.filter((scan) => limitPathOf(scan) === limitPath).length);
+    const refusal = scanRefusalOf(
+      env,
+      limitPath,
+      activeScans.filter((scan) => limitPathOf(scan) === limitPath).length,
+      onFree,
+    );
     if (refusal) return yield* new RateLimited(refusal);
     const freeBlock = onFree ? freeBlockOf(yield* repo.freeUse(accountId, nowMs)) : null;
     if (freeBlock) return yield* new RateLimited(freeBlock);
 
-    const keep: FreeKeep = onFree ? yield* repo.freeKeep(accountId) : {};
     const runnerId = input.runner_id;
     if (runnerId !== undefined) {
-      yield* refusePickEffect(keep.runnerId, runnerId);
       const sources = runnerSources ? yield* runnerSources(runnerId) : null;
       if (sources === null) return yield* new Invalid({ message: RUNNER_JOB_NOT_CONNECTED });
       if (provider.capabilities.isArchive && !sources.includes("archive"))
@@ -196,7 +182,6 @@ export const queueScanSvc = (
     const places = repoPlacesOf(onFree);
     if (onFree) yield* repo.lockFreePlaces(accountId);
     const record = yield* repo.ensureRepo(accountId, input.repo, input.provider, onFree ? places : undefined);
-    yield* refusePickEffect(keep.repoId, record.id);
     if (fixCheckOf !== undefined) {
       const first = yield* repo.fixCheckSource(accountId, fixCheckOf);
       const refused = fixCheckRefusalOf(fixCheckOf, first, record.id);
@@ -315,13 +300,12 @@ export const submitScanSvc = (
   accountId: string,
   input: CreateScanBody,
   actorUserId?: string,
-  isAdmin?: StarterIsAdmin,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | Forbidden | DbError | ExternalError> =>
   (input.runner_id === undefined && !deps.cloudScansOffered
     ? Effect.fail(new Invalid({ message: SCANS_NO_CLOUD_MESSAGE }))
     : tenant((db) =>
         spendStartingTrialEffect(env, db, deps, accountId, input.runner_id).pipe(
-          Effect.tap((spend) => requireFreeStarterEffect(env, spend, isAdmin)),
+          Effect.tap((spend) => requireFreeStarterEffect(env, db, spend, accountId, actorUserId)),
           Effect.flatMap((spend) =>
             queueScanSvc(
               env,

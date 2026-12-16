@@ -52,6 +52,16 @@ describe("insertAccountEffect", () => {
     expect(await test.raw.select().from(partyRoles).where(eq(partyRoles.partyId, login.partyId))).toHaveLength(1);
   });
 
+  it("makes the person who signs up the owner of the Account", async () => {
+    const result = await Effect.runPromise(
+      insertAccountEffect(test.pool, account({ email: "owner@example.com", slug: "owner-labs" })),
+    );
+
+    const [login] = await test.raw.select().from(authUser).where(eq(authUser.id, result.userId));
+    const [tenant] = await test.raw.select().from(tenants).where(eq(tenants.id, result.tenant.id));
+    expect(tenant.ownerPartyId).toBe(login.partyId);
+  });
+
   it("answers Conflict for a taken email and saves nothing", async () => {
     const before = { users: await count(authUser), tenants: await count(tenants), parties: await count(parties) };
     const error = await Effect.runPromise(Effect.flip(insertAccountEffect(test.pool, account({ slug: "another" }))));

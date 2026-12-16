@@ -17,7 +17,9 @@ import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 const PRICE = "price_runner_test";
 const YEARLY_PRICE = "price_runner_year_test";
 const USER = "checkout-admin";
+const OTHER_ADMIN = "checkout-other-admin";
 const DASHBOARD = "https://dashboard.example.test";
+const ErrorCodeSchema = z.object({ error: z.object({ code: z.string() }).nullable() });
 const UrlBodySchema = z.object({ data: z.object({ url: z.string() }).nullable() });
 
 let test: TestDb;
@@ -26,10 +28,11 @@ let runnerPlanId: string;
 let roleId: string;
 let partyIds: string[] = [];
 let powers: AccessPower[] = ["company:plan:manage"];
+let caller = USER;
 const stripe = fakeStripe();
 const app = tenantRouteApp(() => test, {
   stripe: () => stripe.gateway,
-  sessionUserId: async () => USER,
+  sessionUserId: async () => caller,
   userHasPower: async (_c, _userId, _accountId, power) => powers.includes(power),
 });
 
@@ -78,6 +81,9 @@ beforeAll(async () => {
     .update(platformMasterPlans)
     .set({ stripePriceId: PRICE, stripeYearlyPriceId: YEARLY_PRICE })
     .where(eq(platformMasterPlans.key, "runner"));
+  await test.raw
+    .insert(authUser)
+    .values({ id: OTHER_ADMIN, name: "Other", email: "other@example.com", emailVerified: true, partyId: partyIds[1] });
   [{ id: runnerPlanId }] = await test.raw
     .select({ id: platformMasterPlans.id })
     .from(platformMasterPlans)
@@ -90,6 +96,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   powers = ["company:plan:manage"];
+  caller = USER;
   stripe.customers.length = 0;
   stripe.checkouts.length = 0;
   stripe.portals.length = 0;
@@ -289,5 +296,30 @@ describe("POST /usage/plan/portal", () => {
   it("answers 404 for an Account that has never paid", async () => {
     const { status } = await answer("/usage/plan/portal");
     expect(status).toBe(404);
+  });
+});
+
+describe("who pays", () => {
+  it.each([
+    { name: "checkout", path: "/usage/plan/checkout", body: undefined },
+    { name: "Lifetime checkout", path: "/usage/plan/checkout", body: { planKey: "runner", interval: "lifetime" } },
+    { name: "portal", path: "/usage/plan/portal", body: undefined },
+  ])("refuses an admin who is not the owner on $name with ACCOUNT_OWNER_ONLY", async ({ path, body }) => {
+    await test.raw.insert(tenantSubscriptions).values({
+      tenantId: accountId,
+      planId: runnerPlanId,
+      status: "canceled",
+      source: "stripe",
+      stripeCustomerId: "cus_1",
+      stripeSubscriptionId: "sub_1",
+    });
+    caller = OTHER_ADMIN;
+    const response = await callAs(app, accountId, path, { method: "POST", body, env: { DASHBOARD_URL: DASHBOARD } });
+    expect([
+      response.status,
+      ErrorCodeSchema.parse(await response.json()).error?.code,
+      stripe.checkouts.length,
+      stripe.portals.length,
+    ]).toEqual([403, "ACCOUNT_OWNER_ONLY", 0, 0]);
   });
 });

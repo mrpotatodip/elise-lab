@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { db } from "./client";
 import {
@@ -90,6 +90,10 @@ async function main() {
     .insert(partyRoles)
     .values({ partyId, tenantId, roleId: ownerRole.id, roleScope: ownerRole.scope })
     .onConflictDoNothing();
+  await db
+    .update(tenants)
+    .set({ ownerPartyId: partyId })
+    .where(and(eq(tenants.id, tenantId), isNull(tenants.ownerPartyId)));
   console.log(`seeded ${DEMO.slug} with tenant_admin ${OWNER_EMAIL}`);
 }
 

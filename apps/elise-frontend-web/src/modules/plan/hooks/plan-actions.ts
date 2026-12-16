@@ -1,13 +1,12 @@
 import { useRouteContext } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { FREE_ADMIN_POWER, hasAccessPower, type PlanChangeBody, type PlanCheckoutBody } from "@repo/contracts/elise";
-import { writeProblem } from "#/lib/engine-timeout";
-import { creditKeys } from "#/modules/credit";
-import { changePlan, openBillingPortal, saveFreePick, startPlanCheckout } from "../api";
-import type { FreePickBody } from "../schemas";
+import { hasAccessPower, type PlanChangeBody, type PlanCheckoutBody } from "@repo/contracts/elise";
+import { retryRead, writeProblem } from "#/lib/engine-timeout";
+import { changePlan, openBillingPortal, startPlanCheckout } from "../api";
+import { planMayPay } from "../utils";
 import { rememberCheckoutInterval } from "./plan-checkout-interval";
-import { planKeys } from "./plan-queries";
+import { planQuery } from "./plan-queries";
 
 const redirect = {
   onSuccess: ({ url }: { url: string }) => window.location.assign(url),
@@ -15,8 +14,6 @@ const redirect = {
 };
 
 export const usePlanActions = () => {
-  const queryClient = useQueryClient();
-
   return {
     checkout: useMutation({
       mutationFn: (body: PlanCheckoutBody) => startPlanCheckout({ data: body }),
@@ -27,24 +24,18 @@ export const usePlanActions = () => {
     }),
     portal: useMutation({ mutationFn: () => openBillingPortal(), ...redirect }),
     change: useMutation({ mutationFn: (body: PlanChangeBody) => changePlan({ data: body }) }),
-    keepFree: useMutation({
-      mutationFn: (pick: FreePickBody) => saveFreePick({ data: pick }),
-      onSuccess: () =>
-        Promise.all([
-          queryClient.invalidateQueries({ queryKey: planKeys.all }),
-          queryClient.invalidateQueries({ queryKey: creditKeys.all }),
-        ]),
-      onError: (error) => toast.error(writeProblem("We couldn't save the pick.", error)),
-    }),
   };
 };
 
-export const useCanManagePlan = () => {
+const usePlanRead = () => {
   const { user } = useRouteContext({ from: "/_app" });
-  return hasAccessPower(user?.powers ?? [], "company:plan:manage");
+  const enabled = hasAccessPower(user?.powers ?? [], "company:plan:read");
+  return useQuery({ ...planQuery(), enabled, retry: retryRead }).data;
 };
 
-export const useIsFreeAdmin = () => {
+export const useAccountOwner = () => usePlanRead()?.owner;
+
+export const useCanManagePlan = () => {
   const { user } = useRouteContext({ from: "/_app" });
-  return hasAccessPower(user?.powers ?? [], FREE_ADMIN_POWER);
+  return planMayPay(hasAccessPower(user?.powers ?? [], "company:plan:manage"), usePlanRead());
 };

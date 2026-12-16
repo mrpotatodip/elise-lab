@@ -12,17 +12,20 @@ export const TEAM_ALREADY_MEMBER = "This person is already a member of the accou
 export const TEAM_TOO_MANY_INVITES = "Too many pending invites. Revoke some first.";
 const peopleOf = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 export const teamPlanFullMessage = (maxMembers: number, larger: { label: string; maxMembers: number } | null) =>
-  `This plan holds ${peopleOf(maxMembers)}, counting invites that are still waiting. ${larger ? `${larger.label} holds up to ${peopleOf(larger.maxMembers)}.` : "Change the plan to invite more."}`;
+  `This plan holds ${peopleOf(maxMembers)}, counting invites that are still waiting. ${larger ? `${larger.label} holds up to ${peopleOf(larger.maxMembers)}.` : "The account owner can change the plan to invite more."}`;
 export const teamTrialFullMessage = (maxMembers: number) =>
-  `This account's free trial holds ${peopleOf(maxMembers)}. Ask an account admin to subscribe, then open this invite again.`;
+  `This account's free trial holds ${peopleOf(maxMembers)}. Ask the account owner to subscribe, then open this invite again.`;
 export const TEAM_FREE_INVITE = `Free holds ${peopleOf(FREE_MEMBERS_MAX)}, so you can't invite anyone.`;
-export const TEAM_FREE_JOIN = `This account is on Free, which holds ${peopleOf(FREE_MEMBERS_MAX)}. Ask an account admin to upgrade, then open this invite again.`;
+export const TEAM_FREE_JOIN = `This account is on Free, which holds ${peopleOf(FREE_MEMBERS_MAX)}. Ask the account owner to upgrade, then open this invite again.`;
 export const TEAM_INVITE_RACE = "Another invite for this email was just made. Try again.";
 export const TEAM_INVITE_NOT_FOUND = "Invite not found";
 export const TEAM_EMAIL_TAKEN = "A login with this email already exists";
 export const TEAM_MEMBER_NOT_FOUND = "Member not found";
 export const TEAM_RESET_SELF = "Ask another admin to reset your Two-factor";
 export const TEAM_RESET_ADMIN_FORBIDDEN = "Only an owner can reset another admin's Two-factor";
+export const TEAM_TRANSFER_SELF = "You already own this account";
+export const TEAM_TRANSFER_NOT_FOUND = "No ownership transfer is waiting for you";
+export const TEAM_TRANSFER_NONE_WAITING = "No ownership transfer is waiting";
 export const TEAM_WORKSPACE_ADMIN_ROLE_KEY = "workspace_admin";
 
 export const TEAM_PENDING_EMAIL_CONSTRAINT = "uq_tenant_team_invites_pending_email";

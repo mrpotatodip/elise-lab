@@ -6,6 +6,10 @@ import {
   type AcceptTeamInviteBody,
   type CreatedTeamInvite,
   type CreateTeamInviteBody,
+  type OwnerTransfer,
+  type OwnerTransferEnded,
+  type OwnerTransferRead,
+  type StartOwnerTransferBody,
   type TeamInvite,
   type TeamInvitePreview,
   type TeamList,
@@ -23,6 +27,9 @@ import type { FreeSwitch } from "#/modules/billing";
 import { generateInviteToken, hashInviteToken } from "#/modules/team/lib";
 import {
   acceptInviteEffect,
+  answerOwnerTransferEffect,
+  cancelOwnerTransferEffect,
+  startOwnerTransferEffect,
   createInviteEffect,
   findTwoFactorRequirementEffect,
   inviteEmailContextEffect,
@@ -32,11 +39,18 @@ import {
   resetTwoFactorEffect,
   revokeInviteEffect,
   setTwoFactorRequirementEffect,
+  waitingOwnerTransferEffect,
 } from "#/modules/team/queries";
 import type { InviteMailer, NoticeMailer, TeamFailure } from "#/modules/team/types";
 
-export const listTeamSvc = (db: AppDbType, accountId: string): Effect.Effect<TeamList, DbError> =>
-  listTeamEffect(db, accountId, new Date());
+export const listTeamSvc = (db: AppDbType, accountId: string, userId: string): Effect.Effect<TeamList, DbError> =>
+  listTeamEffect(db, accountId, new Date(), userId);
+
+export const readOwnerTransferSvc = (
+  db: AppDbType,
+  accountId: string,
+  userId: string,
+): Effect.Effect<OwnerTransferRead, DbError> => waitingOwnerTransferEffect(db, accountId, userId, new Date());
 
 export const listTeamRolesSvc = (db: AppDbType, accountId: string): Effect.Effect<TeamRoles, DbError> =>
   listAssignableRolesEffect(db, accountId);
@@ -107,6 +121,37 @@ export const revokeInviteSvc = (
   userId: string,
   inviteId: string,
 ): Effect.Effect<{ id: string }, TeamFailure> => revokeInviteEffect(db, accountId, inviteId, userId, new Date());
+
+export const startOwnerTransferSvc = (
+  db: AppTxDbType,
+  accountId: string,
+  userId: string,
+  body: StartOwnerTransferBody,
+): Effect.Effect<OwnerTransfer, TeamFailure> => {
+  const now = new Date();
+  return startOwnerTransferEffect(db, {
+    tenantId: accountId,
+    actorUserId: userId,
+    toPartyId: body.partyId,
+    now,
+    expiresAt: new Date(now.getTime() + TEAM_INVITE_TTL_MS),
+  });
+};
+
+export const cancelOwnerTransferSvc = (
+  db: AppTxDbType,
+  accountId: string,
+  userId: string,
+): Effect.Effect<OwnerTransferEnded, TeamFailure> =>
+  cancelOwnerTransferEffect(db, { tenantId: accountId, actorUserId: userId, now: new Date() });
+
+export const answerOwnerTransferSvc = (
+  db: AppTxDbType,
+  accountId: string,
+  userId: string,
+  accept: boolean,
+): Effect.Effect<OwnerTransferEnded, TeamFailure> =>
+  answerOwnerTransferEffect(db, { tenantId: accountId, userId, accept, now: new Date() });
 
 const sendNotices = (mailer: NoticeMailer, mails: QueuedEmail[]) =>
   Effect.promise(() => enqueueEmailsQuietly(mailer.enqueue, mails));

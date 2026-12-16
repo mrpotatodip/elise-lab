@@ -4,6 +4,8 @@ status: accepted
 
 # The Free Plan replaces the Trial
 
+Changed 2026-12-16 (spec #991): ADR 0041 replaces the limits of Free. Only the Account owner starts Scans, 5 succeeded a day, with 10 Repos and 10 Runners.
+
 Changed 2026-12-13: Free runs 5 succeeded Scans a month, not 3; its other limits stay. One paid Plan is sold beside it, Team (key `runner`, Business before), at $12 a month or $120 a year for up to 20 members, because two offers are easier to explain than three. Starter (`solo`) is no longer sold, and an Account that holds it keeps it. Scans run on the customer's own computer and AI login, so our cost for a Team Account is a few dollars a month at most. A Free Account costs us mostly its Runner's requests for work, not its Scans. The rest of this record is as agreed 2026-12-04.
 
 Agreed 2026-12-04; not built yet. Nobody pays yet, so finished Scans and word of mouth matter more than early payments. A person who gets busy during a 7-day Trial may never come back. Scans run on the person's own computer and AI login, so a free Account costs us little. An Account that is not paying and has no grant is therefore on Free, which does not expire: 1 member, 1 Repo, 1 Runner and 3 succeeded Scans a month, with every Finding, fix and Report shown.

@@ -21,12 +21,12 @@ import { RUNNER_SPEND_LIMIT_MAX_USD } from "@repo/contracts/elise";
 import { creditKeys, creditQuery } from "#/modules/credit";
 import { freeLimitOf } from "#/lib/engine-failure";
 import {
-  planFreeStartView,
+  planFreeStartBlock,
   PlanFreeNotice,
   PlanFreeStart,
   PlanLimitNotice,
   PlanTrialNotice,
-  useIsFreeAdmin,
+  useAccountOwner,
 } from "#/modules/plan";
 import { useNow } from "#/lib/use-now";
 import { RunnerGitLoginHint, runnerCanStart, runnerPickable, runnerShownState, runnersQuery } from "#/modules/runner";
@@ -228,11 +228,10 @@ export function ScanNewForm({
   // -----
   const { data: runners } = useQuery({ ...runnersQuery(() => true), retry: retryRead });
   const { data: credit } = useQuery({ ...creditQuery(), retry: retryRead });
-  const keptRunnerId = credit?.free?.keep?.runnerId;
-  const isFreeAdmin = useIsFreeAdmin();
-  const freeStartBlocked = credit?.free !== undefined && planFreeStartView(credit.free, isFreeAdmin)?.blocked === true;
+  const owner = useAccountOwner();
+  const freeStartBlocked = planFreeStartBlock(credit?.free, owner) !== null;
   const connectedRunners = (runners ?? [])
-    .filter((item) => runnerPickable(item) && item.id === (keptRunnerId ?? item.id))
+    .filter(runnerPickable)
     .toSorted((a, b) => (b.lastSeenAt ?? b.pairedAt ?? "").localeCompare(a.lastSeenAt ?? a.pairedAt ?? ""));
   const now = useNow();
   const [heldRunnerId, setHeldRunnerId] = useState<string>();

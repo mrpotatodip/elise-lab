@@ -18,6 +18,7 @@ const STARTER_PRICE = "price_starter_test";
 const RUNNER_YEARLY = "price_runner_year_test";
 const STARTER_YEARLY = "price_starter_year_test";
 const USER = "change-admin";
+const OTHER_ADMIN = "change-other-admin";
 
 let test: TestDb;
 let accountId: string;
@@ -26,10 +27,11 @@ let partyIds: string[] = [];
 let runnerPlanId: string;
 let starterPlanId: string;
 let powers: AccessPower[] = ["company:plan:manage"];
+let caller = USER;
 const stripe = fakeStripe();
 const app = tenantRouteApp(() => test, {
   stripe: () => stripe.gateway,
-  sessionUserId: async () => USER,
+  sessionUserId: async () => caller,
   userHasPower: async (_c, _userId, _accountId, power) => powers.includes(power),
 });
 
@@ -97,6 +99,9 @@ beforeAll(async () => {
     .update(platformMasterPlans)
     .set({ stripePriceId: "price_solo_test", stripeYearlyPriceId: "price_solo_year_test", enabled: true })
     .where(eq(platformMasterPlans.key, "solo"));
+  await test.raw
+    .insert(authUser)
+    .values({ id: OTHER_ADMIN, name: "Other", email: "other@example.com", emailVerified: true, partyId: partyIds[1] });
   [{ id: runnerPlanId }] = await test.raw
     .select({ id: platformMasterPlans.id })
     .from(platformMasterPlans)
@@ -113,6 +118,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   powers = ["company:plan:manage"];
+  caller = USER;
   stripe.changes.length = 0;
   await test.raw.delete(tenantSubscriptions);
   await test.raw.delete(tenantTeamInvites);
@@ -131,6 +137,13 @@ describe("POST /usage/plan/change", () => {
       [{ subscriptionId: "sub_1", priceId: STARTER_PRICE, interval: "month" }],
       runnerPlanId,
     ]);
+  });
+
+  it("refuses an admin who is not the owner with ACCOUNT_OWNER_ONLY and changes nothing at Stripe", async () => {
+    await subscribe(runnerPlanId);
+    caller = OTHER_ADMIN;
+    const { status, text } = await planChange("starter");
+    expect([status, JSON.parse(text).error.code, stripe.changes.length]).toEqual([403, "ACCOUNT_OWNER_ONLY", 0]);
   });
 
   it("refuses a login without company:plan:manage", async () => {
