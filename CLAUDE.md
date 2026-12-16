@@ -11,6 +11,7 @@ EliseLAB: a pnpm workspace. A Worker clones a public GitHub repo into a Cloudfla
 - `packages/db-elise` — Drizzle schema, Neon client, migrations. Rules: `packages/db-elise/README.md`
 - `packages/contracts` — Zod schemas shared by API and frontend (`@repo/contracts/elise`)
 - `packages/chat-bot*` — chat-bot runtime, API, React UI and durable stream. Kept on purpose: `docs/adr/0001-keep-chat-bot-packages.md`
+- `docs/adr/` — every ADR, for all apps (no app has its own ADR folder)
 
 ## Commands
 
