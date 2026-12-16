@@ -74,6 +74,7 @@ export type Finding = {
   severity: Severity | null;
   place: { file: string; line: number | null } | null;
   detail?: FindingDetail;
+  fingerprint?: string;
   branch?: { fixedByScan: boolean; unchecked: boolean; checkedNotFound: boolean };
 };
 
@@ -100,6 +101,7 @@ type BranchMarks = Partial<Pick<RepoFinding, "state" | "unchecked" | "checkedNot
 
 export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
   title: f.title,
+  fingerprint: f.fingerprint,
   state: f.status,
   severity: f.severity,
   place: f.file ? { file: f.file, line: f.line } : null,

@@ -136,6 +136,13 @@ export const ScanRunnerSchema = z.object({
   name: z.string(),
 });
 
+export const CommitTotalsSchema = z.object({
+  findings: z.number().int().min(0),
+  scans: z.number().int().min(2),
+  unfinished: z.number().int().min(0),
+  reportedBy: z.record(z.string(), z.number().int().min(1)),
+});
+
 export const ScanStatusSchema = ScanOptionsSchema.extend({
   scanId: z.string(),
   accountId: z.string(),
@@ -167,6 +174,7 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   summary: ScanSummarySchema.nullish(),
   runner: ScanRunnerSchema.nullish(),
   archive: ScanArchiveRefSchema.nullish(),
+  commitTotals: CommitTotalsSchema.optional(),
 });
 
 export const ScanListSchema = z.object({
@@ -187,6 +195,7 @@ export type ScanUsage = z.infer<typeof ScanUsageSchema>;
 export type ScanPhaseUsage = z.infer<typeof ScanPhaseUsageSchema>;
 export type ScanState = z.infer<typeof ScanStateSchema>;
 export type ScanRunner = z.infer<typeof ScanRunnerSchema>;
+export type CommitTotals = z.infer<typeof CommitTotalsSchema>;
 export type ScanStatus = z.infer<typeof ScanStatusSchema>;
 export type ScanList = z.infer<typeof ScanListSchema>;
 export type ScanQueued = z.infer<typeof ScanQueuedSchema>;

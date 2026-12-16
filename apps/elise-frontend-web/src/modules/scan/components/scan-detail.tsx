@@ -290,6 +290,7 @@ export function ScanDetail({ scanId }: { scanId: string }) {
                     repoId={scan.repoId}
                     repoLabel={owner ? `${owner}/${name}` : name}
                     commit={scan.commitSha ?? undefined}
+                    commitTotals={scan.commitTotals}
                   />
                 </Suspense>
               </CardContent>
