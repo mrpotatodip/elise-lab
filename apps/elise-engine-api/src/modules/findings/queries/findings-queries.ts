@@ -258,6 +258,40 @@ const duplicateRefusal = (
     catch: toDbError,
   });
 
+const UNPROVEN_DISMISSAL_MESSAGE = "Say what you checked before marking an unproven Finding a false positive";
+
+const isUnproven = (
+  db: Pick<AppDbType, "select">,
+  tenantId: string,
+  repoId: string,
+  fingerprint: string,
+): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ status: scanFindings.status, commit: scans.commitSha })
+        .from(scanFindings)
+        .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+        .where(
+          and(
+            eq(scanFindings.tenantId, tenantId),
+            eq(scans.repoId, repoId),
+            ne(scans.status, "running"),
+            eq(scanFindings.fingerprint, fingerprint),
+          ),
+        )
+        .orderBy(desc(scans.createdAt), desc(scans.id)),
+    catch: toDbError,
+  }).pipe(
+    Effect.map((records) => {
+      const newest = records.filter((record) => record.commit === records[0]?.commit);
+      return (
+        newest.some((record) => record.status === "needs_validation") &&
+        !newest.some((record) => record.status === "confirmed")
+      );
+    }),
+  );
+
 export const setTriageEffect = (
   db: TenantDbType,
   tenantId: string,
@@ -272,6 +306,8 @@ export const setTriageEffect = (
     const note = body.note?.trim() ? body.note : null;
     if (accepting && (body.acceptDays === undefined || !note))
       return yield* new Invalid({ message: "An accepted risk needs a reason and a number of days" });
+    if (body.status === "false_positive" && !note && (yield* isUnproven(db, tenantId, repoId, body.fingerprint)))
+      return yield* new Invalid({ message: UNPROVEN_DISMISSAL_MESSAGE });
     const duplicateOf = body.status === "duplicate" ? (body.duplicateOf ?? null) : null;
     if (body.status === "duplicate" && !duplicateOf)
       return yield* new Invalid({ message: "A duplicate needs the Finding it duplicates" });

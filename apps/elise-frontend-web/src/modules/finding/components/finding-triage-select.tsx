@@ -11,12 +11,14 @@ import { reportEvent } from "#/lib/reload-rules";
 import { checkAcceptedRisk, setFindingTriage } from "../api";
 import { FINDING_TRIAGE_OPTIONS } from "../constants";
 import type { Finding, FindingTriage, FindingTriageStatus } from "../schemas";
+import { asksWhatWasChecked } from "../utils";
+import { FindingDismissDialog } from "./finding-dismiss-dialog";
 import { FindingDuplicateDialog, type DuplicateCandidate } from "./finding-duplicate-dialog";
 import { FindingRiskDialog, type RiskInput } from "./finding-risk-dialog";
 import { FindingWeakReasonDialog } from "./finding-weak-reason-dialog";
 
 type FindingTriageSelectProps = {
-  finding: Pick<Finding, "repo" | "fingerprint" | "triage" | "title">;
+  finding: Pick<Finding, "repo" | "fingerprint" | "triage" | "title" | "status">;
   repoId: string;
   candidates?: readonly DuplicateCandidate[];
   onSaved?: (fingerprint: string, triage: FindingTriage) => void;
@@ -55,6 +57,7 @@ export function FindingTriageSelect({
   const queryClient = useQueryClient();
   const [accepting, setAccepting] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
 
   const [warning, setWarning] = useState<RiskWarning | null>(null);
 
@@ -75,6 +78,7 @@ export function FindingTriageSelect({
       setAccepting(false);
       setWarning(null);
       setMarking(false);
+      setDismissing(false);
       onSaved?.(finding.fingerprint, saved);
       toast.success(SAVED_COPY[decision.status]);
       void reportEvent(queryClient, {
@@ -123,6 +127,7 @@ export function FindingTriageSelect({
           }
           if (picked.value === (finding.triage?.status ?? "open")) return;
           if (picked.value === "accepted_risk") setAccepting(true);
+          else if (asksWhatWasChecked(finding.status, picked.value)) setDismissing(true);
           else save.mutate({ status: picked.value, note: picked.value === "open" ? null : undefined });
         }}
       >
@@ -177,6 +182,13 @@ export function FindingTriageSelect({
         candidates={candidates.filter((candidate) => candidate.fingerprint !== finding.fingerprint)}
         pending={save.isPending}
         onConfirm={(duplicateOf) => save.mutate({ status: "duplicate", duplicateOf })}
+      />
+      <FindingDismissDialog
+        open={dismissing}
+        onOpenChange={setDismissing}
+        findingTitle={finding.title}
+        pending={save.isPending}
+        onConfirm={(note) => save.mutate({ status: "false_positive", note })}
       />
       <FindingRiskDialog
         open={accepting}
