@@ -102,45 +102,25 @@ const ADMIN: &str = "src/admin.ts#GET /admin";
 const EXPORT: &str = "src/admin.ts#GET /export";
 
 #[test]
-fn quick_runs_one_critic_after_its_one_hunt_and_defers_the_gaps_it_found() {
-    let mut scan = staged("quick", &[recon(0.0), first_hunter(), critic_after(1, found(&[missing(ADMIN)], &[UPLOAD]))]);
-
-    let result = scan.run();
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (1, 1));
-    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 2}]));
-    for surface in [ADMIN, UPLOADS] {
-        let left = unit(&result, surface);
-        assert_eq!(
-            (left["status"].as_str(), left["unresolved"][0].as_str()),
-            (Some("deferred"), Some("quick_profile_final_critic")),
-            "{left}"
-        );
-    }
-    let reopened = unit(&result, UPLOADS);
-    assert_eq!(state(&reopened), ("deferred", 2, None));
-    let attempt = &reopened["attempts"][0];
-    assert_eq!(
-        (attempt["wave"].as_u64(), attempt["agent_id"].as_str(), attempt["status"].as_str()),
-        (Some(1), Some("hunter-1"), Some("covered"))
-    );
-    assert_eq!(attempt["reassignment_reason"], "the size limit was never read");
-    assert_eq!(unit(&result, ADMIN)["canonical_refs"]["subsystem"], "profile/quick/all-in-scope-subsystems");
-    assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
-}
-
-#[test]
 fn a_critic_gap_that_stays_bad_is_named_and_the_good_ones_are_kept() {
     let mut nowhere = missing("src/gone.ts#GET /gone");
     nowhere["starting_paths"] = json!(["src/gone.ts"]);
-    let mut scan = staged("quick", &[recon(0.0), first_hunter(), critic_after(1, found(&[nowhere, missing(ADMIN)], &[]))]);
+    let mut scan = staged(
+        "standard",
+        &[
+            recon(0.0),
+            first_hunter(),
+            critic_after(1, found(&[nowhere, missing(ADMIN)], &[])),
+            later_hunter("hunter-2", &["u1"]),
+            clean_critic(),
+        ],
+    );
 
     let result = scan.run();
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.runs_of(CRITIC).len(), 2, "one retry");
-    assert_eq!(unit(&result, ADMIN)["status"], "deferred");
+    assert_eq!(scan.runs_of(CRITIC).len(), 3, "one retry, then the last critic");
+    assert_eq!(unit(&result, ADMIN)["status"], "covered");
     assert_eq!(json_file(&result, "run-metadata.json")["incomplete_reason"], "area_not_checked");
     assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("missing\\_units\\[0\\]"), "{result}");
 }
@@ -179,79 +159,10 @@ fn standard_hunts_the_critics_gaps_once_and_a_last_critic_defers_what_is_left() 
 }
 
 #[test]
-fn deep_hunts_again_until_a_critic_finds_nothing() {
-    let mut scan = staged(
-        "deep",
-        &[
-            recon(0.0),
-            first_hunter(),
-            critic_after(1, found(&[missing(ADMIN)], &[])),
-            later_hunter("hunter-2", &["u1"]),
-            critic_after(2, found(&[missing(EXPORT)], &[])),
-            later_hunter("hunter-3", &["u1"]),
-            critic_after(3, found(&[], &[])),
-        ],
-    );
-
-    let result = scan.run();
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (3, 3));
-    assert_eq!(
-        passes(&result),
-        json!([
-            {"wave": 1, "accepted": 1, "converged": false},
-            {"wave": 2, "accepted": 1, "converged": true},
-            {"wave": 3, "accepted": 0, "converged": true}
-        ])
-    );
-    assert_eq!(state(&unit(&result, EXPORT)), ("covered", 3, Some("hunter-3")));
-}
-
-#[test]
-fn deep_stops_its_critic_waves_after_two_converged_passes_in_a_row() {
-    let mut scan = staged(
-        "deep",
-        &[
-            recon(0.0),
-            first_hunter(),
-            critic_after(1, found(&[missing(ADMIN)], &[])),
-            later_hunter("hunter-2", &["u1"]),
-            critic_after(2, found(&[missing(EXPORT)], &[])),
-            later_hunter("hunter-3", &["u1"]),
-            critic_after(3, found(&[missing("src/admin.ts#GET /health")], &[])),
-            later_hunter("hunter-4", &["u1"]),
-        ],
-    );
-
-    let result = scan.run();
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (4, 3));
-    assert_eq!(
-        passes(&result),
-        json!([
-            {"wave": 1, "accepted": 1, "converged": false},
-            {"wave": 2, "accepted": 1, "converged": true},
-            {"wave": 3, "accepted": 1, "converged": true}
-        ])
-    );
-}
-
-#[test]
-fn quick_and_standard_critic_passes_carry_no_converged_field() {
-    let mut scan = staged("quick", &[recon(0.0), first_hunter(), critic_after(1, found(&[], &[]))]);
-
-    let result = scan.run();
-
-    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 0}]));
-}
-
-#[test]
-fn deep_stops_when_the_money_for_hunting_is_gone() {
+fn hunting_stops_when_the_money_for_it_is_gone() {
     let mut again = critic_after(1, found(&[], &[UPLOAD]));
     again["cost"] = json!(9);
-    let mut scan = staged("deep", &[recon(0.0), first_hunter(), again]);
+    let mut scan = staged("standard", &[recon(0.0), first_hunter(), again]);
 
     let result = scan.run();
 
@@ -265,24 +176,21 @@ fn deep_stops_when_the_money_for_hunting_is_gone() {
 #[test]
 fn a_critic_that_gives_no_usable_answer_never_counts_as_having_run() {
     let unusable = json!({ "when": [CRITIC], "text": "I looked around." });
-    for profile in ["quick", "standard", "deep"] {
-        let mut scan = staged(profile, &[recon(0.0), first_hunter(), unusable.clone()]);
+    let mut scan = staged("standard", &[recon(0.0), first_hunter(), unusable]);
 
-        let result = scan.run();
+    let result = scan.run();
 
-        assert_eq!(result["state"], "succeeded", "{profile}: {result}");
-        assert_eq!(scan.runs_of(CRITIC).len(), 2, "{profile}: one retry");
-        assert!(passes(&result).is_null(), "{profile}: {result}");
-        let ledger = result["files"]["coverage-ledger.json"].as_str().unwrap();
-        assert!(!ledger.contains("final_critic") && !ledger.contains("last_critic"), "{profile}: {ledger}");
-        let details = json_file(&result, "run-metadata.json");
-        assert_eq!(
-            (details["run_status"].as_str(), details["incomplete_reason"].as_str()),
-            (Some("incomplete"), Some("verification_unavailable")),
-            "{profile}"
-        );
-        assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("makes no claim of clean coverage"), "{profile}: {result}");
-    }
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.runs_of(CRITIC).len(), 2, "one retry");
+    assert!(passes(&result).is_null(), "{result}");
+    let ledger = result["files"]["coverage-ledger.json"].as_str().unwrap();
+    assert!(!ledger.contains("last_critic"), "{ledger}");
+    let details = json_file(&result, "run-metadata.json");
+    assert_eq!(
+        (details["run_status"].as_str(), details["incomplete_reason"].as_str()),
+        (Some("incomplete"), Some("verification_unavailable")),
+    );
+    assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("makes no claim of clean coverage"), "{result}");
 }
 
 #[test]
@@ -319,7 +227,7 @@ fn the_critic_is_given_the_skills_rules_the_ledger_and_what_the_hunters_left_unc
 fn a_scoped_scan_records_a_gap_outside_its_folders_without_hunting_it() {
     let mut outside = missing("elsewhere.ts#main");
     outside["starting_paths"] = json!(["elsewhere.ts"]);
-    let mut scan = staged("deep", &[recon(0.0), first_hunter(), critic_after(1, found(&[outside], &[]))]);
+    let mut scan = staged("standard", &[recon(0.0), first_hunter(), critic_after(1, found(&[outside], &[]))]);
     scan.stubs.repo_file("elsewhere.ts", "export const other = 1;\n");
     scan.job["scopePaths"] = json!(["src"]);
 
@@ -333,7 +241,7 @@ fn a_scoped_scan_records_a_gap_outside_its_folders_without_hunting_it() {
         (Some("out_of_scope"), Some("no unit covers the admin route")),
         "{noted}"
     );
-    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 0, "converged": true}]));
+    assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 0}]));
 }
 
 #[test]
@@ -346,31 +254,16 @@ fn a_candidate_of_a_reopened_unit_stays_on_that_unit_and_is_still_checked() {
         "trace": candidate["trace"].clone(), "evidence": [{"file": "src/upload.ts", "line": 1, "description": "the check"}], "reason": "The type is checked."
     });
     let checker = json!({ "when": [CHECKER], "answer": {"decision": "rejected", "record": rejected} });
-    for profile in ["quick", "standard"] {
-        let rules = [
-            recon(0.0),
-            first.clone(),
-            critic_after(1, found(&[], &[UPLOAD])),
-            later_hunter("hunter-2", &["u1"]),
-            clean_critic(),
-            checker.clone(),
-        ];
-        let mut scan = staged(profile, &rules);
+    let rules = [recon(0.0), first, critic_after(1, found(&[], &[UPLOAD])), later_hunter("hunter-2", &["u1"]), clean_critic(), checker];
+    let mut scan = staged("standard", &rules);
 
-        let result = scan.run();
+    let result = scan.run();
 
-        assert_eq!(result["state"], "succeeded", "{profile}: {result}");
-        assert_eq!(scan.runs_of(CHECKER).len(), 1, "{profile}");
-        let held = unit(&result, UPLOADS);
-        let checkers: Vec<&str> =
-            held["local_checks"].as_array().unwrap().iter().map(|check| check["agent_id"].as_str().unwrap()).collect();
-        let owner = held["agent_id"].as_str().unwrap_or_default();
-        assert_eq!(checkers, [owner, "checker-1"], "{profile}: {held}");
-        let (status, expected_owner, gap) = if profile == "quick" {
-            ("blocked", "hunter-1", Some("coverage_critic_gap (quick_profile_final_critic): the size limit was never read"))
-        } else {
-            ("covered", "hunter-2", None)
-        };
-        assert_eq!((held["status"].as_str(), owner, held["unresolved"][0].as_str()), (Some(status), expected_owner, gap), "{held}");
-    }
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.runs_of(CHECKER).len(), 1);
+    let held = unit(&result, UPLOADS);
+    let checkers: Vec<&str> = held["local_checks"].as_array().unwrap().iter().map(|check| check["agent_id"].as_str().unwrap()).collect();
+    let owner = held["agent_id"].as_str().unwrap_or_default();
+    assert_eq!(checkers, [owner, "checker-1"], "{held}");
+    assert_eq!((held["status"].as_str(), owner, held["unresolved"][0].as_str()), (Some("covered"), "hunter-2", None), "{held}");
 }

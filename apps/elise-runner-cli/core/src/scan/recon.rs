@@ -59,8 +59,6 @@ struct Entry {
     classes: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     companions: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    lifecycles: Option<Vec<String>>,
 }
 
 fn is_reference(text: &str) -> bool {
@@ -98,7 +96,6 @@ fn entry_of(repo: &Path, entry: &Value) -> Result<Value, String> {
         return Err(".classes needs at least one attack class, or leave it out".to_string());
     }
     entry.companions = references("companions", entry.companions)?;
-    entry.lifecycles = references("lifecycles", entry.lifecycles)?;
     serde_json::to_value(entry).map_err(|e| format!(": {e}"))
 }
 

@@ -41,6 +41,7 @@ pub(crate) fn claude_command(claude: Option<&Path>, node: Option<&Path>) -> Resu
         .env_remove("ANTHROPIC_AUTH_TOKEN")
         .env_remove(TOKEN_VARIABLE)
         .env_remove(git_token::VARIABLE)
+        .env_remove("CLAUDE_CODE_EFFORT_LEVEL")
         .env("ENABLE_CLAUDEAI_MCP_SERVERS", "false")
         .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
     Ok(command)

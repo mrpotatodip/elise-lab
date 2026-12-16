@@ -48,10 +48,6 @@ fn checked(fingerprint: &str, record: Value) -> Value {
     json!({"when": [about(fingerprint)], "answer": {"decision": record["verdict"], "record": record}})
 }
 
-fn verified(fingerprint: &str) -> Value {
-    json!({"when": [about(fingerprint), "verify this final record"], "answer": {"decision": "verified", "fingerprint": fingerprint}})
-}
-
 fn with(mut rule: Value, field: &str, value: Value) -> Value {
     rule[field] = value;
     rule
@@ -188,7 +184,7 @@ fn candidates_on_the_same_code_path_are_checked_once_and_the_scan_records_it() {
     let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-3"]), hunted(ACCESS, &["fp-2"])], candidates, &rules);
     scan.merge = judged(&["fp-1", "fp-3"], "no");
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 2, "another proposed verdict is left to the merge run");
@@ -204,7 +200,7 @@ fn a_copy_of_a_decided_problem_takes_its_id() {
     let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], candidates, &[checked("fp-2", confirmed("fp-2", 1))]);
     scan.decided = vec!["fp-2"];
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 1);
@@ -218,7 +214,7 @@ fn a_merge_answer_that_skips_an_overlap_is_asked_again_and_then_only_its_decisio
     let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2", "fp-3"])], candidates, &rules);
     scan.merge = judged(&["fp-1", "fp-2"], "yes");
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     let merges = scan.merge_runs();
@@ -235,7 +231,7 @@ fn the_merge_run_never_folds_a_new_candidate_into_a_decided_problem() {
     scan.merge = judged(&["fp-1", "fp-2"], "yes");
     scan.decided = vec!["fp-1"];
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "confirmed")]));
@@ -257,7 +253,7 @@ fn a_merge_entry_of_the_wrong_shape_or_that_contradicts_another_merges_nothing()
         let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
         scan.merge = merge_rule(entries);
 
-        let result = scan.run("quick");
+        let result = scan.run("standard");
 
         let merges = scan.merge_runs();
         assert!(merges[1].prompt.contains(said), "{said}: {}", merges[1].prompt);
@@ -277,7 +273,7 @@ fn code_does_not_chain_candidates_whose_code_paths_differ() {
     let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2", "fp-3"])], candidates, &rules);
     scan.merge = judged(&["fp-1", "fp-2", "fp-3"], "no");
 
-    scan.run("quick");
+    scan.run("standard");
 
     assert_eq!(scan.checker_runs().len(), 3);
 }
@@ -293,7 +289,7 @@ fn a_decision_names_what_it_compared_and_the_merge_run_sees_every_record_in_a_bo
     let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], json!([candidate("fp-1"), candidate("fp-2"), long]), &rules);
     scan.merge = judged(&["fp-1", "fp-2"], "no");
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     let prompt = &scan.merge_runs()[0].prompt;
     assert!(prompt.contains("Second title of fp-2"), "{prompt}");
@@ -321,7 +317,7 @@ fn exact_copies_are_one_candidate_and_need_no_run_to_say_so() {
     let mut scan =
         staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1"), candidate("fp-1")]), &[checked("fp-1", confirmed("fp-1", 1))]);
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert!(scan.merge_runs().is_empty());
@@ -435,7 +431,7 @@ fn an_open_problem_whose_candidate_got_no_checker_answer_is_not_reached() {
     let mut scan = two_candidates(&[json!({"when": [about("fp-1")], "text": "no"}), checked("fp-2", rejected("fp-2"))]);
     scan.open = vec!["fp-1"];
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert!(scan.open_runs().is_empty());
     assert_eq!(open_answers(&result), pairs(&[("fp-1", "not_reached")]));
@@ -518,7 +514,7 @@ fn a_bad_answer_gets_one_retry_that_says_what_was_wrong() {
         ],
     );
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 2);
@@ -538,7 +534,7 @@ fn an_answer_without_the_plain_fields_is_refused_and_asked_again() {
         ],
     );
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 2, "the first answer is refused and the checker is asked once more");
@@ -550,7 +546,7 @@ fn two_bad_answers_defer_the_area_and_keep_the_other_results_without_a_partial_s
     let bad = [json!({"when": [about("fp-2")], "text": "I could not decide."}), checked("fp-1", confirmed("fp-1", 1))];
     let mut scan = two_candidates(&bad);
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 3, "one retry, then no more");
@@ -563,68 +559,6 @@ fn two_bad_answers_defer_the_area_and_keep_the_other_results_without_a_partial_s
     let report = result["files"]["REPORT.md"].as_str().unwrap();
     assert!(report.starts_with("# Security audit report"), "not a Partial Scan: {report}");
     assert!(report.contains("src/api.ts#POST /users") && report.contains("An Agent run gave no usable answer"), "{report}");
-}
-
-#[test]
-fn deep_gives_each_final_finding_a_second_checker_that_joins_no_unit() {
-    let mut scan = two_candidates(&[verified("fp-1"), checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
-
-    let result = scan.run("deep");
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.checker_runs().len(), 3, "a rejected claim gets no second checker");
-    assert_eq!(json_file(&result, "run-metadata.json")["final_verifiers"], json!([{"fingerprint": "fp-1", "agent_id": "final-checker-1"}]));
-    assert_eq!(checkers(&unit(&result, UPLOAD)), ["hunter-1", "checker-1"]);
-}
-
-#[test]
-fn a_finding_whose_second_checker_never_answers_is_kept_and_named_in_the_report() {
-    let silent = json!({"when": [about("fp-1"), "verify this final record"], "text": "no"});
-    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &[silent, checked("fp-1", confirmed("fp-1", 1))]);
-
-    let result = scan.run("deep");
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
-    assert_eq!(json_file(&result, "run-metadata.json")["incomplete_reason"], "area_not_checked");
-    let report = result["files"]["REPORT.md"].as_str().unwrap();
-    assert!(report.contains("candidate fp-1 got no final verification"), "{report}");
-}
-
-#[test]
-fn a_final_checker_that_changes_the_claim_is_checked_by_another() {
-    let weaker = rejected("fp-1");
-    let replace = json!({"when": [about("fp-1"), "verify this final record"], "answer": {"decision": "replace", "reason": "refuted", "record": weaker}});
-    let agreed = json!({"when": [about("fp-1"), "verify this final record", "tie-checker-1"], "answer": {"decision": "verified", "fingerprint": "fp-1"}});
-    let mut scan =
-        staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &[agreed, replace, checked("fp-1", confirmed("fp-1", 1))]);
-
-    let result = scan.run("deep");
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.checker_runs().len(), 3);
-    assert_eq!(verdicts(&result), [("fp-1".into(), "rejected".into())]);
-    assert_eq!(unit(&result, UPLOAD)["status"], "covered");
-}
-
-#[test]
-fn a_second_material_replacement_goes_to_another_fresh_verifier() {
-    let replace = |by: &str, record: Value| json!({"when": [about("fp-1"), "verify this final record", by], "answer": {"decision": "replace", "reason": "differs", "record": record}});
-    let agreed = json!({"when": [about("fp-1"), "verify this final record", "tie-checker-2"], "answer": {"decision": "verified", "fingerprint": "fp-1"}});
-    let rules = [
-        agreed,
-        replace("tie-checker-1", confirmed("fp-1", 1)),
-        replace("final-checker-1", rejected("fp-1")),
-        checked("fp-1", confirmed("fp-1", 1)),
-    ];
-    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &rules);
-
-    let result = scan.run("deep");
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.checker_runs().len(), 4);
-    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
-    assert_eq!(json_file(&result, "run-metadata.json")["final_verifiers"], json!([{"fingerprint": "fp-1", "agent_id": "tie-checker-2"}]));
 }
 
 #[test]
@@ -683,7 +617,7 @@ fn the_report_tells_a_confirmed_finding_from_a_lead() {
 fn money_that_runs_out_during_the_check_makes_a_partial_scan() {
     let mut scan = two_candidates(&[with(checked("fp-1", rejected("fp-1")), "cost", json!(0.3))]);
 
-    let result = scan.run_spending("quick", 6.0, 5.7);
+    let result = scan.run_spending("standard", 6.0, 5.7);
 
     assert_eq!(result["state"], "succeeded", "{result}");
     let report = result["files"]["REPORT.md"].as_str().unwrap();
@@ -698,7 +632,7 @@ fn a_stuck_checker_is_stopped_and_its_area_deferred() {
     let mut scan = two_candidates(&[with(checked("fp-2", rejected("fp-2")), "wait", json!(true)), checked("fp-1", confirmed("fp-1", 1))]);
     scan.runner.env.push(("ELISE_PHASE_MINUTE_MS", "250".to_string()));
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 3);
@@ -717,7 +651,7 @@ fn the_check_phase_keeps_its_own_time_limit() {
     let mut scan = many_candidates(30, &rules);
     scan.runner.env.push(("ELISE_PHASE_MINUTE_MS", "200".to_string()));
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     let report = result["files"]["REPORT.md"].as_str().unwrap();
@@ -733,7 +667,7 @@ fn the_check_phase_keeps_its_own_time_limit() {
 fn a_checker_that_crashes_twice_leaves_its_candidate_unchecked_and_the_scan_misses_its_profile() {
     let mut scan = two_candidates(&[json!({"when": [about("fp-1")], "crash": "the agent said: boom"}), checked("fp-2", rejected("fp-2"))]);
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(verdicts(&result), [("fp-2".to_string(), "rejected".to_string())]);
@@ -745,7 +679,7 @@ fn a_checker_that_crashes_twice_leaves_its_candidate_unchecked_and_the_scan_miss
 fn stopping_the_scan_stops_every_run_and_keeps_the_answers_that_arrived() {
     let waiting = with(json!({"when": []}), "wait", json!(true));
     let mut scan = many_candidates(4, &[checked("fp-10", rejected("fp-10")), waiting]);
-    scan.queue("quick", 0.0, 0.0);
+    scan.queue("standard", 0.0, 0.0);
     let running = scan.runner.start(&["run", "--once"]);
     let pids = scan.stubs.waiting_agents(3);
     let saved = scan.stubs.work_folder("scan_c").join("answers").join("checker-1.json");
@@ -774,7 +708,7 @@ fn a_claude_without_structured_answers_stops_a_new_flow_scan_before_any_run() {
     let mut scan = two_candidates(&[]);
     scan.stubs.claude_lacks("--json-schema");
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "failed", "{result}");
     assert!(result["error"].as_str().unwrap().contains("--json-schema"), "{result}");
@@ -809,7 +743,7 @@ fn a_candidate_that_no_unit_holds_is_still_named_when_it_cannot_be_checked() {
         &[json!({"when": [about("fp-9")], "text": "no"}), checked("fp-1", confirmed("fp-1", 1))],
     );
 
-    let result = scan.run("quick");
+    let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(json_file(&result, "run-metadata.json")["unchecked_candidates"], json!(["fp-9"]));

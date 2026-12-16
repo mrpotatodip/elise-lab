@@ -10,8 +10,6 @@ const JARGON: &str = "plain-jargon.json";
 
 pub(super) const CHECK_ANSWER: &str = r#"{"type":"object","properties":{"decision":{"type":"string","enum":["confirmed","needs_validation","rejected"]},"record":{"type":"object"}},"required":["decision","record"]}"#;
 
-pub(super) const FINAL_ANSWER: &str = r#"{"type":"object","properties":{"decision":{"type":"string","enum":["verified","replace"]},"fingerprint":{"type":"string"},"reason":{"type":"string"},"record":{"type":"object"}},"required":["decision"]}"#;
-
 fn plain_rules(reporting: &str, folder: &Path) -> Result<String, String> {
     let rules = part(between(reporting, "### Plain words in the record", "### Phase 5:"), "rules for the plain fields")?;
     let words: Vec<String> = serde_json::from_str(&read_file(folder, JARGON)?)
@@ -22,7 +20,6 @@ fn plain_rules(reporting: &str, folder: &Path) -> Result<String, String> {
 pub(super) struct Skill {
     candidate_prompt: String,
     record_checks: String,
-    final_checks: String,
     principles: String,
     schema: String,
     plain_rules: String,
@@ -38,7 +35,6 @@ impl Skill {
                 between(&reporting, "For `confirmed`, require it to check:", "Each verifier returns exactly one JSON object"),
                 "final record checks",
             )?,
-            final_checks: part(between(&reporting, "### Phase 5:", "### Phase 6:"), "final verification rules")?,
             principles: core_principles(&skill)?,
             schema: part(serde_json::from_str::<Value>(&schema).ok().map(|schema| schema.to_string()).as_deref(), "report schema")?,
             plain_rules: plain_rules(&reporting, folder)?,
@@ -146,19 +142,6 @@ impl About<'_> {
         ));
         parts.join("\n\n")
     }
-
-    pub(super) fn final_check(&self, record: &Value) -> String {
-        let mut parts = self.opening("verify this final record with fresh eyes");
-        parts.push(self.skill.final_checks.clone());
-        self.shared_context(&mut parts);
-        self.own_context(&mut parts);
-        parts.push(format!("The record to verify:\n{record}"));
-        parts.push(format!(
-            "Answer with {{\"decision\": \"verified\", \"fingerprint\": \"{0}\"}}, or with {{\"decision\": \"replace\", \"reason\": \"...\", \"record\": {{...}}}} whose fingerprint is {0}.",
-            self.fingerprint
-        ));
-        parts.join("\n\n")
-    }
 }
 
 #[cfg(test)]
@@ -172,7 +155,6 @@ mod tests {
 
         assert!(skill.candidate_prompt.contains("Try to refute it"));
         assert!(skill.record_checks.contains("For `needs_validation`, require it to check"));
-        assert!(skill.final_checks.contains("fresh `research` verifier"));
         assert!(skill.principles.contains("Require a boundary and result"));
         assert!(skill.schema.contains("\"needs_validation\""));
     }
@@ -195,11 +177,8 @@ mod tests {
 
         let (a, b) = (about("agent-AAA", "fp-AAA", &first), about("agent-BBB", "fp-BBB", &second));
         let (check_a, check_b) = (a.check(&[json!({ "title": "ONE" })]), b.check(&[json!({ "title": "TWO" })]));
-        let (final_a, final_b) = (a.final_check(&json!({ "title": "ONE" })), b.final_check(&json!({ "title": "TWO" })));
 
         let check_parts = [&skill.candidate_prompt, &skill.record_checks, &skill.principles, &skill.schema, "ARCH NOTES"];
         assert_in_shared_start(shared_start(&check_a, &check_b), &check_parts);
-        let final_parts = [&skill.final_checks, &skill.principles, &skill.schema, "ARCH NOTES"];
-        assert_in_shared_start(shared_start(&final_a, &final_b), &final_parts);
     }
 }

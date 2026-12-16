@@ -62,7 +62,7 @@ pub(super) async fn apply_phase_files(tools: &Tools, job: &Job, work: &Path, pha
             add_routes_to_list(job, work, stop).await?;
         }
         changed = apply_ledger_file(tools, work, stop, RECON_LIST_FILE, "recon-list.applied.json", "build-coverage-ledger.cjs", |list| {
-            vec![PathBuf::from("build"), list.to_path_buf(), ledger.clone(), PathBuf::from(job.profile.as_deref().unwrap_or("standard"))]
+            vec![PathBuf::from("build"), list.to_path_buf(), ledger.clone()]
         })
         .await?;
     } else if phase == "hunt" || phase == VALIDATED_AFTER {

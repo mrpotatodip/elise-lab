@@ -5,6 +5,7 @@ use super::control::{Event, OnEvent, Stop};
 use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
 use super::hunt::hunt_phase;
 use super::job::Job;
+use super::model;
 use super::partial::partial_scan;
 use super::recon::recon_phase;
 use super::report::write_report;
@@ -117,7 +118,7 @@ impl<'a> ScanPlace<'a> {
             budget_is_a_limit,
             limit,
             model: &job.model,
-            effort: &job.effort,
+            effort: model::EFFORT,
             work: self.work,
             name,
             trace,

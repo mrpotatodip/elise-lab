@@ -1,4 +1,3 @@
-use super::critic::QUICK_FINAL_CRITIC;
 use super::details::write_scan_details;
 use super::files::agent_text;
 use super::files::read_trimmed;
@@ -26,7 +25,6 @@ const NOT_COVERED: [&str; 3] = ["planned", "in_progress", "deferred"];
 pub(super) struct Records {
     repo: String,
     commit: Option<String>,
-    profile: Option<String>,
     scope: Vec<String>,
     findings: Option<Vec<Value>>,
     units: Vec<Value>,
@@ -147,7 +145,6 @@ impl Records {
         Records {
             repo: label_of(&job.repo),
             commit,
-            profile: job.profile.clone(),
             scope: job.scope_paths.clone(),
             findings: array(findings),
             units: array(ledger).unwrap_or_default(),
@@ -246,8 +243,7 @@ impl Records {
     }
 
     fn is_partial_pass(&self) -> bool {
-        self.profile.as_deref() == Some("quick")
-            || !self.scope.is_empty()
+        !self.scope.is_empty()
             || self.metadata["run_status"] == "incomplete"
             || self.with_status(&["planned", "in_progress", "deferred", "blocked"]) > 0
             || self.findings.is_none()
@@ -256,11 +252,9 @@ impl Records {
 
     fn about(&self) -> String {
         let commit = self.commit.as_deref().or_else(|| self.metadata["source_ref"].as_str());
-        let profile = self.profile.as_deref().or_else(|| self.metadata["profile"].as_str());
         let mut lines = vec![
             format!("- Repository: {}", code(&self.repo)),
             format!("- Commit: {}", commit.map(code).unwrap_or_else(|| "not recorded".to_string())),
-            format!("- Profile: {}", profile.map(inline).unwrap_or_else(|| "not recorded".to_string())),
         ];
         if self.scope.is_empty() {
             lines.push("- Scope: the whole repository".to_string());
@@ -406,13 +400,7 @@ impl Records {
                 format!("The last coverage critic pass{wave} still accepted {accepted} items of work, so this Report makes no claim of clean coverage.")
             };
         }
-        let deferred_by_it =
-            self.units.iter().any(|unit| list(&unit["unresolved"]).iter().any(|why| text(why).starts_with(QUICK_FINAL_CRITIC)));
-        if deferred_by_it {
-            "The final coverage critic ran. The gaps it found are listed as deferred.".to_string()
-        } else {
-            "No coverage critic pass is recorded, so this Report makes no claim of clean coverage.".to_string()
-        }
+        "No coverage critic pass is recorded, so this Report makes no claim of clean coverage.".to_string()
     }
 
     fn coverage(&self) -> String {
@@ -627,7 +615,6 @@ mod tests {
         Records {
             repo: "acme/widgets".into(),
             commit: Some("0123abc".into()),
-            profile: Some("standard".into()),
             scope: Vec::new(),
             findings: findings.as_array().cloned(),
             units: ledger.as_array().cloned().unwrap_or_default(),

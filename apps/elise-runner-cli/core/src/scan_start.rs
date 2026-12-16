@@ -5,43 +5,30 @@ use crate::store::TokenStore;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-pub const DEFAULT_PROFILE: &str = "standard";
-const PROFILES: [(&str, &str); 3] = [("quick", "focused"), ("standard", "balanced"), ("deep", "exhaustive")];
+pub const PROFILE: &str = "standard";
+pub const EFFORT: &str = "high";
+pub const DEFAULT_CAP_USD: f64 = 24.0;
 const PARTIAL_LINES: [(&str, &str); 2] = [("PARTIAL: money ran out;", "money"), ("PARTIAL: a phase ran out of time;", "time")];
 
-pub fn profile_of(text: &str) -> Option<&'static str> {
-    let text = text.trim().to_ascii_lowercase();
-    PROFILES.iter().find(|(name, alias)| text == *name || text == *alias).map(|(name, _)| *name)
+pub fn names_the_only_profile(text: &str) -> bool {
+    let text = text.trim();
+    text.eq_ignore_ascii_case(PROFILE) || text.eq_ignore_ascii_case("balanced")
 }
 
-pub fn profile_names() -> String {
-    PROFILES.iter().map(|(name, alias)| format!("{name} ({alias})")).collect::<Vec<_>>().join(", ")
+pub fn names_the_only_effort(text: &str) -> bool {
+    text.trim().eq_ignore_ascii_case(EFFORT)
 }
 
-const MODELS: [(&str, &str); 2] = [("claude-sonnet-5-5", "sonnet"), ("claude-haiku-5-5", "haiku")];
-const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
-
-pub fn model_of(text: &str) -> Option<&'static str> {
-    let text = text.trim().to_ascii_lowercase();
-    MODELS.iter().find(|(id, alias)| text == *id || text == *alias).map(|(id, _)| *id)
-}
-
-pub fn model_names() -> String {
-    MODELS.iter().map(|(id, alias)| format!("{id} ({alias})")).collect::<Vec<_>>().join(", ")
-}
-
-pub fn effort_of(text: &str) -> Option<&'static str> {
-    let text = text.trim().to_ascii_lowercase();
-    EFFORTS.into_iter().find(|effort| text == *effort)
-}
-
-pub fn effort_names() -> String {
-    EFFORTS.join(", ")
+pub fn model_of(text: &str) -> Option<String> {
+    let text = text.trim();
+    let safe = |c: char| c.is_ascii_alphanumeric() || "_.:@/[]-".contains(c);
+    let shaped = text.len() <= 100 && text.starts_with(|c: char| c.is_ascii_alphanumeric()) && text.chars().all(safe);
+    shaped.then(|| text.to_string())
 }
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Settings {
-    pub model: Option<&'static str>,
+    pub model: Option<String>,
     pub effort: Option<&'static str>,
     pub folders: Vec<String>,
 }
@@ -178,7 +165,7 @@ pub async fn start(client: &EngineClient<'_>, request: &Request<'_>) -> Result<Q
     if let Some(first) = request.fix_check_of {
         body["fix_check_of"] = json!(first);
     }
-    if let Some(model) = request.settings.model {
+    if let Some(model) = &request.settings.model {
         body["model"] = json!(model);
     }
     if let Some(effort) = request.settings.effort {
@@ -291,28 +278,11 @@ pub async fn partial_of(client: &EngineClient<'_>, scan_id: &str, recorded: Opti
 
 #[cfg(test)]
 mod tests {
-    use super::{choose, new_repo, parse_timeout, profile_of, Choice, NewRepo, RunnerRow, EFFORTS, MODELS};
+    use super::{choose, new_repo, parse_timeout, Choice, NewRepo, RunnerRow};
     use crate::repo_name::RepoName;
 
     fn runner(id: &str, name: &str, state: &str) -> RunnerRow {
         RunnerRow { id: id.to_string(), name: name.to_string(), state: state.to_string() }
-    }
-
-    #[test]
-    fn a_profile_is_its_name_or_its_alias() {
-        assert_eq!(profile_of("Focused"), Some("quick"));
-        assert_eq!(profile_of("balanced"), Some("standard"));
-        assert_eq!(profile_of("deep"), Some("deep"));
-        assert_eq!(profile_of("fast"), None);
-    }
-
-    #[test]
-    fn the_models_and_efforts_offered_are_the_ones_the_engine_takes() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/scan-settings/settings.json");
-        let shared: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let models: Vec<&str> = MODELS.iter().map(|(id, _)| *id).collect();
-
-        assert_eq!(shared, serde_json::json!({ "models": models, "efforts": EFFORTS }));
     }
 
     #[test]

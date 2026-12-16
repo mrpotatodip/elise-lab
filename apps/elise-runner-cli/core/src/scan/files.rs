@@ -1,5 +1,6 @@
 use super::agent_runs::{agent_runs_by_phase, PhaseRuns};
 use super::candidates::KEPT_FILE;
+use super::model;
 use crate::hunt_packs::HUNT_PACKS_DIR;
 use crate::repo_index::REPO_INDEX_FILE;
 use crate::routes::ROUTE_LIST_FILE;
@@ -31,6 +32,8 @@ pub(super) struct Report {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) usage: Vec<PhaseRuns>,
     pub(super) files: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) model: Option<String>,
 }
 
 pub(super) fn agent_text(path: &Path) -> Option<String> {
@@ -126,6 +129,7 @@ pub(super) fn sent_report(work: &Path, files: BTreeMap<String, String>) -> Repor
         agent_log: read_agent_log(work),
         usage: agent_runs_by_phase(work),
         files,
+        model: model::reported(work),
     }
 }
 

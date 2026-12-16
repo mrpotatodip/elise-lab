@@ -62,7 +62,7 @@ fn no_kind_of_run_is_offered_a_shell_or_the_web() {
 #[test]
 fn the_agent_is_started_with_that_budget() {
     let job = full_job(Some(12.0), 50.0);
-    let args = agent_args(&job.model, &job.effort, ONE_AGENT_TOOLS, &job.prompt, budget_for(&job));
+    let args = agent_args(&job.model, "high", ONE_AGENT_TOOLS, &job.prompt, budget_for(&job));
     let at = args.iter().position(|a| a == "--max-budget-usd").expect("--max-budget-usd must be passed");
 
     assert_eq!(args[at + 1], "12");
@@ -88,7 +88,7 @@ fn the_end_of_the_agent_tells_its_budget_limit_from_a_failure() {
 #[test]
 fn agent_loads_only_the_project_settings_source() {
     let job = test_job();
-    let args = agent_args(&job.model, &job.effort, ONE_AGENT_TOOLS, &job.prompt, 1.0);
+    let args = agent_args(&job.model, "high", ONE_AGENT_TOOLS, &job.prompt, 1.0);
     let at = args.iter().position(|a| a == "--setting-sources").expect("--setting-sources must be passed");
     assert_eq!(args[at + 1], "project");
     assert_eq!(args.iter().filter(|a| *a == "--setting-sources").count(), 1);
@@ -100,7 +100,7 @@ fn agent_loads_only_the_project_settings_source() {
 #[test]
 fn a_run_is_offered_its_own_list_and_nothing_is_approved_in_advance() {
     let job = test_job();
-    let args = agent_args(&job.model, &job.effort, &["Read", "Grep"], &job.prompt, 1.0);
+    let args = agent_args(&job.model, "high", &["Read", "Grep"], &job.prompt, 1.0);
     let at = args.iter().position(|a| a == "--tools").expect("--tools must be passed");
     assert_eq!(args[at + 1], "Read,Grep");
     assert!(!args.iter().any(|a| a == "--allowedTools" || a == "--allowed-tools"));

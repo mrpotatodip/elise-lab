@@ -469,7 +469,7 @@ pub fn job_at(scan_id: &str, repo: &str, phase_prompts: [&str; 4]) -> String {
         "ref": null,
         "skill": "full",
         "profile": "standard",
-        "model": "test-model",
+        "model": "claude-sonnet-5-5",
         "effort": "high",
         "profileCapUsd": 12,
         "maxBudgetUsd": 50,
@@ -1161,7 +1161,7 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             }
             let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
             state.scan_posts.push(body.clone());
-            let profile = body["profile"].as_str().unwrap_or("quick");
+            let profile = body["profile"].as_str().unwrap_or("standard");
             let cap = body["max_budget_usd"].as_f64().unwrap_or(12.0);
             let mut scan = scan_json(NEW_SCAN_ID, "e1111111-1111-4111-8111-111111111111", "acme/widgets", "queued");
             scan["profile"] = profile.into();
@@ -1485,6 +1485,10 @@ impl Runner {
             cwd: None,
             engine: engine.state.clone(),
         }
+    }
+
+    pub fn claude_config(&self) -> PathBuf {
+        self.home.join("claude-config")
     }
 
     pub fn new_flow(&mut self) {

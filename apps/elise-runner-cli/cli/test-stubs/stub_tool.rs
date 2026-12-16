@@ -274,6 +274,9 @@ fn claude(record: &Path, args: &[String]) {
     let short_cache = std::env::var("FORCE_PROMPT_CACHING_5M").unwrap_or_default();
     let run = serde_json::json!({ "args": options, "claudeAiConnectors": connectors, "shortCache": short_cache, "prompt": prompt });
     append(&record.join("claude-runs.jsonl"), &run.to_string());
+    if let Ok(model) = fs::read_to_string(record.join("claude-model")) {
+        println!("{}", serde_json::json!({ "type": "system", "subtype": "init", "model": model }));
+    }
     if one_answer {
         scripted(record, options, prompt);
         return;

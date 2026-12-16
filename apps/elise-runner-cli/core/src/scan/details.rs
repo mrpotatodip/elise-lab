@@ -24,9 +24,7 @@ pub(super) fn write_scan_details(job: &Job, work: &Path) {
         details.insert("commit".to_string(), commit.clone().into());
         details.insert("source_ref".to_string(), commit.into());
     }
-    if let Some(profile) = &job.profile {
-        details.insert("profile".to_string(), profile.clone().into());
-    }
+    details.insert("profile".to_string(), "standard".into());
     details.insert("scope_paths".to_string(), job.scope_paths.clone().into());
     if details == written {
         return;

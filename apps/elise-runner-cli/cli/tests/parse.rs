@@ -869,7 +869,7 @@ fn scan_values_are_checked_when_the_scan_starts_to_keep_their_own_error_codes() 
 #[test]
 fn every_takes_text_names_a_value_flag_of_the_table_and_every_value_flag_has_one() {
     let table_flags: Vec<&str> =
-        table::COMMANDS.iter().flat_map(|spec| spec.flags).filter(|flag| flag.value.is_some()).map(|flag| flag.name).collect();
+        table::COMMANDS.iter().flat_map(table::parsed_flags).filter(|flag| flag.value.is_some()).map(|flag| flag.name).collect();
     for (name, _) in line::TAKES {
         assert!(table_flags.contains(&name), "{name} is described but no command takes it");
     }

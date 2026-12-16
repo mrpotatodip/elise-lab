@@ -1,12 +1,11 @@
 use super::answer::{check_record, places_of, Refused};
 use super::candidates::candidates;
-use super::checker_prompt::{About, Skill, CHECK_ANSWER, FINAL_ANSWER};
+use super::checker_prompt::{About, Skill, CHECK_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
 use super::control::{Event, OnEvent};
 use super::critic::is_critic_gap;
 use super::files::agent_text;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
-use super::job::Profile;
 use super::merge::merge_close;
 use super::open_checks::{look_again, OpenProblems};
 use super::phases::{Halt, VALIDATED_AFTER};
@@ -24,24 +23,6 @@ use std::io::Write;
 use std::path::Path;
 
 const CHECKER_MINUTES: u64 = 8;
-
-#[derive(Clone)]
-enum Stage {
-    Check,
-    Final,
-    Tie { replacement: Value },
-}
-
-struct Asked {
-    fingerprint: String,
-    stage: Stage,
-}
-
-enum Read {
-    Decided(Value),
-    Verified,
-    Replaced(Value),
-}
 
 #[derive(Default)]
 struct Findings {
@@ -123,54 +104,25 @@ fn prior_records(work: &Path, fingerprint: &str) -> Vec<Value> {
     found
 }
 
-fn changes_the_claim(before: &Value, after: &Value) -> bool {
-    let claim = |record: &Value| {
-        let steps: Vec<(Value, Value)> =
-            record["trace"].as_array().into_iter().flatten().map(|step| (step["kind"].clone(), step["file"].clone())).collect();
-        json!([
-            record["verdict"],
-            record["root_cause"],
-            record["claimed_root_cause"],
-            steps,
-            record["execution"]["payloads"],
-            record["execution"]["observed_result"],
-            record["severity"]["impact"]["score"],
-            record["severity"]["overall_severity"],
-        ])
-    };
-    claim(before) != claim(after)
-}
-
-async fn read_answer(phase: &RunnerPhase<'_>, asked: &Asked, reply: &Reply) -> Result<Result<Read, String>, Halt> {
+async fn read_answer(phase: &RunnerPhase<'_>, asked: &str, reply: &Reply) -> Result<Result<Value, String>, Halt> {
     let answer = &reply.answer;
     let decision = answer["decision"].as_str().unwrap_or_default();
-    let replacing = !matches!(asked.stage, Stage::Check);
-    if replacing && decision == "verified" {
-        return Ok(if answer["fingerprint"].as_str() == Some(asked.fingerprint.as_str()) {
-            Ok(Read::Verified)
-        } else {
-            Err(format!("fingerprint must be {}", asked.fingerprint))
-        });
-    }
-    let known = if replacing { decision == "replace" } else { matches!(decision, "confirmed" | "needs_validation" | "rejected") };
-    if !known {
+    if !matches!(decision, "confirmed" | "needs_validation" | "rejected") {
         return Ok(Err(format!("\"{decision}\" is not a decision this run may give")));
     }
     let mut record = answer["record"].clone();
     let Some(fields) = record.as_object_mut() else {
         return Ok(Err("record must be an object".to_string()));
     };
-    if !replacing {
-        let verdict = fields.entry("verdict").or_insert_with(|| json!(decision));
-        if verdict != decision {
-            return Ok(Err("the record's verdict must be the decision".to_string()));
-        }
+    let verdict = fields.entry("verdict").or_insert_with(|| json!(decision));
+    if verdict != decision {
+        return Ok(Err("the record's verdict must be the decision".to_string()));
     }
-    if record["fingerprint"].as_str() != Some(asked.fingerprint.as_str()) {
-        return Ok(Err(format!("the record's fingerprint must be {}", asked.fingerprint)));
+    if record["fingerprint"].as_str() != Some(asked) {
+        return Ok(Err(format!("the record's fingerprint must be {asked}")));
     }
     match check_record(phase.tools, phase.work, phase.stop, reply.key(), &record).await {
-        Ok(()) => Ok(Ok(if replacing { Read::Replaced(record) } else { Read::Decided(record) })),
+        Ok(()) => Ok(Ok(record)),
         Err(Refused::Answer(why)) => Ok(Err(why)),
         Err(Refused::Environment(why)) => Err(Halt::Failed(why)),
     }
@@ -261,13 +213,6 @@ impl Findings {
     fn leave_unchecked(&mut self, work: &Path, fingerprint: &str, gap: &'static str, why: &str) -> Result<(), String> {
         self.unchecked.insert(fingerprint.to_string());
         self.note_gap(work, fingerprint, gap, &format!("candidate {fingerprint} was not checked. {why}"))
-    }
-
-    fn dispute(&mut self, work: &Path, fingerprint: &str, gap: &'static str) -> Result<(), String> {
-        self.records.remove(fingerprint);
-        self.unchecked.insert(fingerprint.to_string());
-        let what = format!("the final verifiers did not agree on candidate {fingerprint}, and no further one settled it.");
-        self.note_gap(work, fingerprint, gap, &what)
     }
 
     fn defer_unchecked(&mut self, work: &Path) -> Result<(), String> {
@@ -365,122 +310,53 @@ async fn run_checkers(
     let commit = read_trimmed(work.join("repo.sha")).unwrap_or_default();
     let architecture = format!("Commit: {commit}\n{architecture}");
     let open: HashMap<&str, Value> = candidates.keys().filter_map(|print| Some((print.as_str(), found.open.get(print)?.clone()))).collect();
-    let prompt = |agent_id: &str, fingerprint: &str, stage: &Stage, record: Option<&Value>| {
+    let mut asked: HashMap<String, String> = HashMap::new();
+    for (fingerprint, candidate) in candidates {
+        let job_of_run = json!({ "kind": "checker", "fingerprint": fingerprint, "judged": candidate });
+        let key = runs.kept_key(&job_of_run).unwrap_or_else(|| ids.take("checker"));
         let units: Vec<Value> = hunted.iter().filter(|unit| holds(unit, fingerprint)).cloned().collect();
         let prior = prior_records(work, fingerprint);
         let about = About {
             skill: &skill,
-            agent_id,
+            agent_id: &key,
             fingerprint,
             units: &units,
             architecture: &architecture,
             prior: &prior,
-            open: open.get(fingerprint),
+            open: open.get(fingerprint.as_str()),
             scope: &job.scope_paths,
         };
-        match (stage, record) {
-            (Stage::Tie { replacement }, _) => about.final_check(replacement),
-            (Stage::Final, Some(record)) => about.final_check(record),
-            _ => about.check(candidates.get(fingerprint).map(Vec::as_slice).unwrap_or_default()),
-        }
-    };
-
-    let mut asked: HashMap<String, Asked> = HashMap::new();
-    let ask = |runs: &mut AgentRuns<'_>,
-               asked: &mut HashMap<String, Asked>,
-               ids: &mut Ids,
-               fingerprint: &str,
-               stage: Stage,
-               record: Option<&Value>| {
-        let (kind, schema) = match stage {
-            Stage::Check => ("checker", CHECK_ANSWER),
-            Stage::Final => ("final-checker", FINAL_ANSWER),
-            Stage::Tie { .. } => ("tie-checker", FINAL_ANSWER),
-        };
-        let judged = match &stage {
-            Stage::Check => json!(candidates.get(fingerprint)),
-            Stage::Final => json!(record),
-            Stage::Tie { replacement } => replacement.clone(),
-        };
-        let job = json!({ "kind": kind, "fingerprint": fingerprint, "judged": judged });
-        let key = runs.kept_key(&job).unwrap_or_else(|| ids.take(kind));
-        runs.ask(Ask { key: key.clone(), job, prompt: prompt(&key, fingerprint, &stage, record), schema });
-        asked.insert(key, Asked { fingerprint: fingerprint.to_string(), stage });
-    };
-    for fingerprint in candidates.keys() {
-        ask(runs, &mut asked, ids, fingerprint, Stage::Check, None);
+        let prompt = about.check(candidate);
+        runs.ask(Ask { key: key.clone(), job: job_of_run, prompt, schema: CHECK_ANSWER });
+        asked.insert(key, fingerprint.clone());
     }
 
     while let Some(turn) = runs.next(spent).await? {
         match turn {
             Turn::Answered(reply) => {
-                let Some(this) = asked.get(reply.key()) else { continue };
-                let read = match read_answer(phase, this, &reply).await? {
-                    Ok(read) => read,
+                let Some(fingerprint) = asked.get(reply.key()) else { continue };
+                let record = match read_answer(phase, fingerprint, &reply).await? {
+                    Ok(record) => record,
                     Err(why) => {
                         runs.refuse(reply, why);
                         continue;
                     }
                 };
                 runs.keep(&reply)?;
-                let (agent_id, fingerprint, stage) = (reply.key().to_string(), this.fingerprint.clone(), this.stage.clone());
-                let verified = |by: &str| json!({ "fingerprint": fingerprint, "agent_id": by });
-                match (stage, read) {
-                    (Stage::Check, Read::Decided(record)) => {
-                        found.add_check(&agent_id, &record);
-                        tell(phase.on_event, &record);
-                        let deep = job.profile() == Profile::Deep;
-                        if is_final(&record) && deep {
-                            ask(runs, &mut asked, ids, &fingerprint, Stage::Final, Some(&record));
-                        } else if is_final(&record) {
-                            found.final_verifiers.push(verified(&agent_id));
-                        }
-                        found.decide(work, record)?;
-                    }
-                    (Stage::Final, Read::Verified) => found.final_verifiers.push(verified(&agent_id)),
-                    (Stage::Final, Read::Replaced(record)) => {
-                        if found.records.get(&fingerprint).is_some_and(|before| changes_the_claim(before, &record)) {
-                            ask(runs, &mut asked, ids, &fingerprint, Stage::Tie { replacement: record }, None);
-                        } else {
-                            found.final_verifiers.push(verified(&agent_id));
-                            found.decide(work, record)?;
-                        }
-                    }
-                    (Stage::Tie { replacement }, Read::Verified) => {
-                        if is_final(&replacement) {
-                            found.final_verifiers.push(verified(&agent_id));
-                        }
-                        tell(phase.on_event, &replacement);
-                        found.decide(work, replacement)?;
-                    }
-                    (Stage::Tie { replacement }, Read::Replaced(record)) => {
-                        if changes_the_claim(&replacement, &record) {
-                            ask(runs, &mut asked, ids, &fingerprint, Stage::Tie { replacement: record }, None);
-                        } else {
-                            if is_final(&record) {
-                                found.final_verifiers.push(verified(&agent_id));
-                            }
-                            tell(phase.on_event, &record);
-                            found.decide(work, record)?;
-                        }
-                    }
-                    _ => found.dispute(work, &fingerprint, NO_INDEPENDENCE)?,
+                found.add_check(reply.key(), &record);
+                tell(phase.on_event, &record);
+                if is_final(&record) {
+                    found.final_verifiers.push(json!({ "fingerprint": fingerprint, "agent_id": reply.key() }));
                 }
+                found.decide(work, record)?;
             }
             Turn::GaveUp { key, why } => {
-                let Some(this) = asked.get(&key) else { continue };
+                let Some(fingerprint) = asked.get(&key) else { continue };
                 let (gap, why) = match why {
                     GaveUp::NoMoney => (MONEY, String::new()),
                     GaveUp::Unusable(why) => (NOT_CHECKED, format!("Two tries gave no usable answer. The last: {why}")),
                 };
-                match this.stage {
-                    Stage::Check => found.leave_unchecked(work, &this.fingerprint, gap, &why)?,
-                    Stage::Final => {
-                        let what = format!("candidate {} got no final verification. {why}", this.fingerprint);
-                        found.note_gap(work, &this.fingerprint, gap, &what)?;
-                    }
-                    Stage::Tie { .. } => found.dispute(work, &this.fingerprint, gap)?,
-                }
+                found.leave_unchecked(work, fingerprint, gap, &why)?;
             }
         }
     }

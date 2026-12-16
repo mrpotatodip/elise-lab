@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
-    Claimed { scan_id: String, repo: String },
+    Claimed { scan_id: String, repo: String, model: String, cap_usd: f64 },
     PhaseStarted { phase: String },
     PhaseEnded { phase: String, cost_usd: Option<f64>, pool_left_usd: f64 },
     Finding { fingerprint: String, verdict: String, severity: Option<String> },

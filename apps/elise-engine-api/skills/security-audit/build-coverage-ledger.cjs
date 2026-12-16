@@ -4,7 +4,7 @@
  * Elise's own script, not part of the upstream skill. The app that runs a Scan on a person's
  * computer runs it; the agent never does.
  * Usage:
- *   node build-coverage-ledger.cjs build <short-list.json> <coverage-ledger.json> <quick|standard|deep>
+ *   node build-coverage-ledger.cjs build <short-list.json> <coverage-ledger.json>
  *   node build-coverage-ledger.cjs merge <coverage-ledger.json> <ledger-updates.json>
  *   node build-coverage-ledger.cjs assign <coverage-ledger.json> <hunter-assignments.json> <group-size> <hunters-at-once>
  * `build` turns the agent's short list into the full coverage ledger (RECONNAISSANCE.md, "Deterministic
@@ -24,7 +24,6 @@ const {
   readFileWithinLimit,
 } = require("./validate-coverage-ledger.cjs");
 
-const QUICK_SUBSYSTEM = "profile/quick/all-in-scope-subsystems";
 const DEFAULT_CLASSES = [
   "Injection",
   "Access control",
@@ -32,7 +31,6 @@ const DEFAULT_CLASSES = [
   "Cryptography and secrets",
   "Business logic",
 ];
-const defaultClasses = (profile) => (profile === "deep" ? [...DEFAULT_CLASSES, "Absent and uneven controls"] : DEFAULT_CLASSES);
 const CLASS_PREFIX = "ATTACK-CLASSES.md#";
 const MAX_ERRORS = 20;
 const REJECTED_FILE = "ledger-updates.rejected.json";
@@ -97,7 +95,7 @@ function stringList(value, location, errors, check) {
   return kept;
 }
 
-function readEntries(list, profile) {
+function readEntries(list) {
   const errors = [];
   const entries = Array.isArray(list) ? list : isObject(list) ? list.entries : undefined;
   if (!Array.isArray(entries) || entries.length === 0) {
@@ -120,14 +118,12 @@ function readEntries(list, profile) {
         if (!isSafeRelativePath(path)) errors.push(`${base}.paths[${pathIndex}]: invalid repository-relative path`);
       });
     }
-    const classes = stringList(entry.classes ?? defaultClasses(profile), `${base}.classes`, errors, isRef).map((name) =>
+    const classes = stringList(entry.classes ?? DEFAULT_CLASSES, `${base}.classes`, errors, isRef).map((name) =>
       name.startsWith(CLASS_PREFIX) ? name.slice(CLASS_PREFIX.length) : name,
     );
     if (classes.length === 0) errors.push(`${base}.classes: needs at least one attack class`);
     const companions = stringList(entry.companions, `${base}.companions`, errors, isRef);
-    const lifecycles =
-      profile === "deep" ? stringList(entry.lifecycles, `${base}.lifecycles`, errors, isRef) : [];
-    return { entry, paths, classes, companions, lifecycles };
+    return { entry, paths, classes, companions };
   });
   return { errors, parsed: parsed.filter((item) => item !== null) };
 }
@@ -158,35 +154,32 @@ function newUnit(refs, lifecycle, paths, block, companions) {
   };
 }
 
-function build(listFile, ledgerFile, profile) {
-  if (!["quick", "standard", "deep"].includes(profile)) return [`the profile ${JSON.stringify(profile)} is not quick, standard or deep`];
+function build(listFile, ledgerFile) {
   let list;
   try {
     list = readJson(listFile, "recon-list.json");
   } catch (error) {
     return [error.message];
   }
-  const { errors, parsed } = readEntries(list, profile);
+  const { errors, parsed } = readEntries(list);
   if (errors.length > 0) return errors.slice(0, MAX_ERRORS).map((error) => `recon-list.json: ${error}`);
 
   const units = new Map();
-  for (const { entry, paths, classes, companions, lifecycles } of parsed) {
+  for (const { entry, paths, classes, companions } of parsed) {
     for (const name of classes) {
-      for (const lifecycle of lifecycles.length > 0 ? lifecycles : [null]) {
-        const refs = {
-          surface: entry.surface,
-          boundary: entry.boundary,
-          subsystem: profile === "quick" ? QUICK_SUBSYSTEM : entry.subsystem,
-          attack_class: `${CLASS_PREFIX}${name}`,
-        };
-        const unit = newUnit(refs, lifecycle, paths, `${CLASS_PREFIX}${name}`, companions);
-        const same = units.get(unit.coverage_id);
-        if (same === undefined) {
-          units.set(unit.coverage_id, unit);
-        } else {
-          same.starting_paths = [...new Set([...same.starting_paths, ...paths])];
-          same.selected_companion_blocks = [...new Set([...same.selected_companion_blocks, ...companions])];
-        }
+      const refs = {
+        surface: entry.surface,
+        boundary: entry.boundary,
+        subsystem: entry.subsystem,
+        attack_class: `${CLASS_PREFIX}${name}`,
+      };
+      const unit = newUnit(refs, null, paths, `${CLASS_PREFIX}${name}`, companions);
+      const same = units.get(unit.coverage_id);
+      if (same === undefined) {
+        units.set(unit.coverage_id, unit);
+      } else {
+        same.starting_paths = [...new Set([...same.starting_paths, ...paths])];
+        same.selected_companion_blocks = [...new Set([...same.selected_companion_blocks, ...companions])];
       }
     }
   }
@@ -364,12 +357,12 @@ function assign(ledgerFile, assignmentsFile, groupSizeText, atOnceText) {
 function run(args) {
   const [command, first, second, third, fourth] = args;
   let errors;
-  if (command === "build" && first && second && third) errors = build(first, second, third);
+  if (command === "build" && first && second) errors = build(first, second);
   else if (command === "merge" && first && second) errors = merge(first, second);
   else if (command === "assign" && first && second && third && fourth) errors = assign(first, second, third, fourth);
   else {
     console.error(
-      "Usage: node build-coverage-ledger.cjs build <list> <ledger> <profile> | merge <ledger> <updates> | assign <ledger> <assignments> <group-size> <hunters-at-once>",
+      "Usage: node build-coverage-ledger.cjs build <list> <ledger> | merge <ledger> <updates> | assign <ledger> <assignments> <group-size> <hunters-at-once>",
     );
     return 1;
   }

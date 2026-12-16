@@ -28,9 +28,10 @@ First see where the code lives, with `git remote -v`. A remote on GitHub or GitL
 6. Branch not tracked yet: say that a Scan that succeeds gives it one of the repo's 25 Branch places, and a place is never freed. Starting the Scan is enough; do not add the branch first.
 
 ## 3. Settle the settings
-1. ASK the coverage: Focused, Balanced (default) or Exhaustive.
-2. In the same message show the rest in one line: model, effort, spend limit, folders. Say the person can change any. Folders make a Partial Scan.
-3. List the Runners: `elise runners`. ASK which one only if there is more than one.
+1. Every Scan does the same work: there is no coverage or effort to ask about.
+2. Pass `--model <model>` when you know which model you are running on. Else leave it out: Elise uses the model in the Claude Code settings of the Runner's computer.
+3. Show in one line: model, spend limit, folders. Say the person can change any. Folders make a Partial Scan.
+4. List the Runners: `elise runners`. ASK which one only if there is more than one.
 
 ## 4. Start
 1. Show repo, branch and settings. ASK "start?". A Scan uses the person's Claude plan.
