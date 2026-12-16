@@ -67,6 +67,8 @@ pub struct State {
     scan_posts: Vec<serde_json::Value>,
     repo_posts: Vec<serde_json::Value>,
     cross_check_posts: Vec<(String, serde_json::Value)>,
+    cross_check_jobs: VecDeque<String>,
+    cross_check_result_answer: Option<(u16, String)>,
     status_script: VecDeque<String>,
     reports: BTreeMap<String, String>,
     scan_start_refusal: Option<(u16, String)>,
@@ -152,6 +154,10 @@ impl Engine {
 
     pub fn queue_job(&self, job: String) {
         self.state.lock().unwrap().jobs.push_back(job);
+    }
+
+    pub fn queue_cross_check(&self, job: serde_json::Value) {
+        self.state.lock().unwrap().cross_check_jobs.push_back(job.to_string());
     }
 
     pub fn answer_no_job_to_claims(&self, count: usize) {
@@ -813,7 +819,17 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             let job_state = if state.cancelled.contains(&scan_id) { "cancelled" } else { "claimed" };
             (200, format!(r#"{{"data":{{"state":"{job_state}"}},"error":null}}"#))
         }
-        ("POST", "/runners/cross-checks/claim") if live => (200, r#"{"data":null,"error":null}"#.to_string()),
+        ("POST", "/runners/cross-checks/claim") if live => {
+            let job = state.cross_check_jobs.pop_front().unwrap_or_else(|| "null".to_string());
+            (200, format!(r#"{{"data":{job},"error":null}}"#))
+        }
+        ("POST", path) if live && path.starts_with("/runners/cross-checks/") && path.ends_with("/result") => {
+            state.cross_check_result_answer.clone().unwrap_or_else(|| {
+                let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+                let stored = body["verdicts"].as_array().map_or(0, Vec::len);
+                data(serde_json::json!({ "recorded": true, "stored": stored, "downgraded": 0, "dropped": 0 }))
+            })
+        }
         ("POST", "/runners/claim") if live && state.empty_claims > 0 => {
             state.empty_claims -= 1;
             (200, r#"{"data":null,"error":null}"#.to_string())
@@ -1665,6 +1681,41 @@ impl Running {
         }
         output
     }
+}
+
+#[cfg(unix)]
+pub fn run_a_cross_check(args: &[&str], answer: serde_json::Value) -> Output {
+    let output = run_a_cross_check_answered(args, answer, None);
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    output
+}
+
+#[cfg(unix)]
+pub fn run_a_cross_check_answered(args: &[&str], answer: serde_json::Value, reply: Option<(u16, &str)>) -> Output {
+    let engine = Engine::start();
+    engine.state.lock().unwrap().cross_check_result_answer = reply.map(|(status, body)| (status, body.to_string()));
+    let mut runner = Runner::new(&engine);
+    let paired = runner.run(&["pair", CODE, "--yes"], "");
+    assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
+    let stubs = runner.stub_tools(&["claude", "node"]);
+    stubs.script_agents(&[serde_json::json!({ "when": [], "answer": answer })]);
+    let home = stubs.tmp.join("home");
+    for name in ["web", "api"] {
+        let git = home.join("code").join(name).join(".git");
+        std::fs::create_dir_all(&git).unwrap();
+        std::fs::write(git.join("config"), format!("[remote \"origin\"]\n\turl = https://github.com/acme/{name}\n")).unwrap();
+    }
+    runner.env.push(("HOME", home.display().to_string()));
+    let findings = ["fp-1", "fp-2", "fp-3"].map(|print| serde_json::json!({ "fingerprint": print }));
+    engine.queue_cross_check(serde_json::json!({
+        "jobId": "cc_1", "projectId": "33333333-3333-4333-8333-333333333333", "projectName": "Shop",
+        "repos": [
+            { "repoId": "web", "repo": "https://github.com/acme/web", "role": "frontend", "findings": findings },
+            { "repoId": "api", "repo": "https://github.com/acme/api", "role": "api", "findings": [] }
+        ],
+        "model": "m", "effort": "e", "maxBudgetUsd": 3.0
+    }));
+    runner.run(args, "")
 }
 
 pub fn until(mut done: impl FnMut() -> bool) -> bool {

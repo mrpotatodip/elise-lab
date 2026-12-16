@@ -2,6 +2,8 @@ mod support;
 
 use serde_json::Value;
 use support::{job, Engine, Output, Runner, CODE};
+#[cfg(unix)]
+use support::{run_a_cross_check, run_a_cross_check_answered};
 
 fn paired(engine: &Engine) -> Runner {
     let runner = Runner::new(engine);
@@ -167,4 +169,107 @@ fn findings_still_print_when_the_engine_refuses_the_live_upload_with_a_conflict(
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     let found = events_of(&output).iter().filter(|event| event["event"] == "finding").count();
     assert_eq!(found, 3, "{}", output.stdout);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_succeeded_cross_check_counts_what_was_sent_judged_and_left_out() {
+    let cite = serde_json::json!([{ "repoId": "api", "file": "src/api.ts", "line": 1 }]);
+    let output = run_a_cross_check(
+        &["run", "--once", "--json"],
+        serde_json::json!({ "verdicts": [
+            { "repoId": "web", "fingerprint": "fp-1", "verdict": "mitigated", "citations": cite },
+            { "repoId": "web", "fingerprint": "fp-2", "verdict": "unverified" },
+            { "repoId": "web", "fingerprint": "invented", "verdict": "unverified" }
+        ] }),
+    );
+
+    let result = events_of(&output).pop().unwrap();
+    assert_eq!(
+        result["crossCheck"],
+        serde_json::json!({
+            "findingsSent": 3,
+            "findingsJudged": 2,
+            "findingsWithoutVerdict": 1,
+            "verdicts": { "confirmed": 0, "mitigated": 1, "unverified": 1 },
+            "leftOut": [{ "reason": "named a Finding the job did not hold", "count": 1 }],
+            "stored": 2,
+            "downgraded": 0,
+            "dropped": 0
+        }),
+        "{result}"
+    );
+    let told = "Findings sent to the agent: 3. Judged: 2 (0 confirmed, 1 mitigated, 1 unverified). No verdict from the agent: 1. Judgments left out: 1 (1 named a Finding the job did not hold). Verdicts stored by Elise: 2. Downgraded to unverified: 0. Dropped: 0.";
+    assert!(output.stderr.contains(told), "{}", output.stderr);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cross_check_that_judged_nothing_says_so_in_plain_output() {
+    let output = run_a_cross_check(&["run", "--once"], serde_json::json!({ "verdicts": [] }));
+
+    assert!(output.stdout.contains("Cross-check succeeded."), "{}", output.stdout);
+    assert!(output.stdout.contains("Warning: the agent judged none of the Findings"), "{}", output.stdout);
+}
+
+#[cfg(unix)]
+fn one_unverified() -> serde_json::Value {
+    serde_json::json!({ "verdicts": [{ "repoId": "web", "fingerprint": "fp-1", "verdict": "unverified" }] })
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cross_check_tells_what_elise_stored_and_warns_when_that_is_nothing() {
+    let reply = r#"{"data":{"recorded":true,"stored":0,"downgraded":0,"dropped":1},"error":null}"#;
+    let output = run_a_cross_check_answered(&["run", "--once", "--json"], one_unverified(), Some((200, reply)));
+
+    let result = events_of(&output).pop().unwrap();
+    let tally = &result["crossCheck"];
+    assert_eq!(
+        (&tally["stored"], &tally["downgraded"], &tally["dropped"], &tally["findingsWithoutVerdict"]),
+        (&Value::from(0), &Value::from(0), &Value::from(1), &Value::from(2)),
+        "{result}"
+    );
+    assert!(output.stderr.contains("No verdict from the agent: 2."), "{}", output.stderr);
+    assert!(output.stderr.contains("Warning: Elise stored none of the verdicts."), "{}", output.stderr);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_reply_that_cannot_be_read_does_not_fail_a_sent_cross_check() {
+    let output = run_a_cross_check_answered(&["run", "--once", "--json"], one_unverified(), Some((200, "not json")));
+
+    let result = events_of(&output).pop().unwrap();
+    assert_eq!((result["state"].as_str(), result["sent"].as_bool()), (Some("succeeded"), Some(true)), "{result}");
+    assert_eq!(result["crossCheck"]["findingsJudged"], 1, "{result}");
+    assert!(result["crossCheck"].get("stored").is_none(), "{result}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cross_check_that_could_not_be_sent_keeps_its_counts() {
+    let output = run_a_cross_check_answered(&["run", "--once", "--json"], one_unverified(), Some((409, "")));
+
+    let result = events_of(&output).pop().unwrap();
+    assert_eq!((result["state"].as_str(), result["crossCheck"]["findingsJudged"].as_u64()), (Some("failed"), Some(1)), "{result}");
+    assert!(output.stderr.contains("Cross-check failed: The result could not be sent to Elise."), "{}", output.stderr);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_cross_check_is_not_called_a_scan() {
+    let output = run_a_cross_check_answered(&["run", "--once"], serde_json::json!({ "verdicts": "none" }), None);
+
+    assert!(output.stdout.contains("Cross-check failed: The agent's answer is not a list"), "{}", output.stdout);
+    assert!(!output.stdout.contains("Scan failed"), "{}", output.stdout);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cross_check_whose_judgments_were_all_rejected_points_to_the_reasons() {
+    let answer = serde_json::json!({ "verdicts": [{ "repoId": "web", "fingerprint": "invented", "verdict": "unverified" }] });
+    let output = run_a_cross_check(&["run", "--once"], answer);
+
+    assert!(output.stdout.contains("judgments were all rejected"), "{}", output.stdout);
+    assert!(!output.stdout.contains("The agent skips"), "{}", output.stdout);
 }

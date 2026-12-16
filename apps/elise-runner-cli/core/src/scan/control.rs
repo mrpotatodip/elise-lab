@@ -9,7 +9,45 @@ pub enum Event {
     RepairStarted,
     ResultSent { sent: bool },
     StoppedFromElise { repo: String, kept: Option<PathBuf> },
-    Ended { ok: bool, repo: String, message: String, kept: Option<PathBuf> },
+    Ended { ok: bool, repo: String, message: String, kept: Option<PathBuf>, job: EndedJob },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EndedJob {
+    Scan,
+    CrossCheck(Option<CrossCheckTally>),
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossCheckTally {
+    pub findings_sent: usize,
+    pub findings_judged: usize,
+    pub findings_without_verdict: usize,
+    pub verdicts: VerdictCounts,
+    pub left_out: Vec<LeftOut>,
+    #[serde(flatten)]
+    pub saved: Option<Saved>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Saved {
+    pub stored: usize,
+    pub downgraded: usize,
+    pub dropped: usize,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct VerdictCounts {
+    pub confirmed: usize,
+    pub mitigated: usize,
+    pub unverified: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct LeftOut {
+    pub reason: &'static str,
+    pub count: usize,
 }
 
 pub type OnEvent<'a> = &'a (dyn Fn(Event) + Send + Sync);

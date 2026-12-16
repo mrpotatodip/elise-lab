@@ -1,7 +1,7 @@
 use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
 use super::claude_code::ClaudeCode;
-use super::control::{Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
+use super::control::{EndedJob, Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
 use super::saved::{remove_expired_now_and_then, FolderLock, Places};
 use super::tools::Tools;
@@ -337,6 +337,7 @@ async fn run_traced_job(
             (false, Sent::Whole) => message,
         },
         kept,
+        job: EndedJob::Scan,
     });
     JobEnd::Ended
 }

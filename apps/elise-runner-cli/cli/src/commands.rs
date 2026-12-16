@@ -10,7 +10,7 @@ use elise_runner_core::git_access;
 use elise_runner_core::login::{self, LoginError, Waited};
 use elise_runner_core::pairing::{self, Replaced, RunnerError, RunnerStatus};
 use elise_runner_core::providers::Settings;
-use elise_runner_core::scan::{self, Claimed, Event, Job, JobEnd, Stop, Stopper};
+use elise_runner_core::scan::{self, Claimed, EndedJob, Event, Job, JobEnd, Stop, Stopper};
 use std::collections::HashMap;
 use std::future::{poll_fn, Future};
 use std::io::{BufRead, Write};
@@ -918,23 +918,27 @@ impl ScanLog {
                 let kept = kept.map(|path| format!(" Work folder kept: {}", path.display())).unwrap_or_default();
                 format!("Scan stopped from Elise.{kept}")
             }
-            Event::Ended { ok, message, kept, .. } => {
+            Event::Ended { ok, message, kept, job, .. } => {
                 let sent = state.sent.remove(scan_id).unwrap_or(false);
-                let fields = serde_json::json!({
+                let mut fields = serde_json::json!({
                     "state": if ok { "succeeded" } else { "failed" },
                     "sent": sent,
                     "workFolder": kept.as_ref().map(|path| path.display().to_string()),
                 });
+                if let EndedJob::CrossCheck(Some(tally)) = &job {
+                    fields["crossCheck"] = serde_json::json!(tally);
+                }
                 say("result", fields);
                 state.ended += 1;
                 if !ok {
                     state.failed += 1;
                 }
                 let kept = kept.map(|path| format!(" Work folder kept: {}", path.display())).unwrap_or_default();
-                if ok {
-                    format!("Scan succeeded.{kept}")
-                } else {
-                    format!("Scan failed: {message}{kept}")
+                match (job, ok) {
+                    (EndedJob::CrossCheck(_), true) => format!("Cross-check succeeded. {message}"),
+                    (EndedJob::CrossCheck(_), false) => format!("Cross-check failed: {message}"),
+                    (EndedJob::Scan, true) => format!("Scan succeeded.{kept}"),
+                    (EndedJob::Scan, false) => format!("Scan failed: {message}{kept}"),
                 }
             }
         };
