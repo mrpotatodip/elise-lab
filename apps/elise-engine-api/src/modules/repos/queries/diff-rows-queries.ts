@@ -1,11 +1,12 @@
 import { and, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
-import type { DiffEntry, ScanDiff, ScanFixCheck } from "@repo/contracts/elise";
-import { scanFindings, scans } from "@repo/db-elise/schema";
+import type { DiffEntry, FixCheckEntry, ScanDiff, ScanFixCheck } from "@repo/contracts/elise";
+import { scanFindings, scans, type FixCheckProblem } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import type { Unsealer } from "#/modules/sealed-data";
+import { fixCheckAnswerOf } from "#/modules/repos/utils";
+import { openFixCheckAnswers, type Unsealer } from "#/modules/sealed-data";
 
 export const entryOf = (row: {
   fingerprint: string;
@@ -55,6 +56,44 @@ export const diffRowsEffect = (
           file: await unsealer.textOrNull(row.file),
         })),
       );
+    },
+    catch: toDbError,
+  });
+
+const verifiedDiffEffect = (
+  scan: typeof scans.$inferSelect & { fixCheckOf: string },
+  problems: readonly FixCheckProblem[],
+  onBranch: ReadonlyMap<string, DiffEntry>,
+  unsealer: Unsealer,
+): Effect.Effect<ScanDiff, DbError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const opened = await openFixCheckAnswers(unsealer, scan.fixCheckAnswers ?? []);
+      const stored = new Map(opened.map((answer) => [answer.fingerprint, answer]));
+      const answers = problems.flatMap((problem) => {
+        const row = onBranch.get(problem.fingerprint);
+        return row === undefined
+          ? []
+          : [{ ...entryOf(row), ...fixCheckAnswerOf(problem, stored.get(problem.fingerprint)) }];
+      });
+      const answered = (answer: FixCheckEntry["answer"]) => answers.filter((one) => one.answer === answer).map(entryOf);
+      const fixCheck: ScanFixCheck = {
+        firstScanId: scan.fixCheckOf,
+        foundAgain: answered("still_there"),
+        notFound: answered("fix_seen"),
+        notRechecked: answered("cant_tell"),
+        answers,
+      };
+      return {
+        scanId: scan.id,
+        previousScanId: scan.fixCheckOf,
+        new: [],
+        stillOpen: [],
+        regressed: [],
+        fixed: [],
+        notRechecked: fixCheck.notRechecked,
+        fixCheck,
+      };
     },
     catch: toDbError,
   });
@@ -122,6 +161,7 @@ export const fixCheckDiffEffect = (
             catch: toDbError,
           });
     const onBranch = new Map(listed.map((row) => [row.fingerprint, row]));
+    if (scan.verifyOnly) return yield* verifiedDiffEffect(scan, problems, onBranch, unsealer);
     const old = new Set([...problems, ...seenEarlier].map((row) => row.fingerprint));
     const here = new Map(current.map((row) => [row.fingerprint, row]));
     const answers = new Map((scan.openProblemChecks ?? []).map((check) => [check.fingerprint, check.answer]));

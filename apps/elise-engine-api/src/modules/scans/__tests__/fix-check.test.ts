@@ -116,7 +116,7 @@ const branchScan = async (letters: [string, "critical" | "high" | "low"][]) => {
 const startFixCheck = (firstScanId: string, over: Partial<StartBody> = {}) =>
   send("/scans", { repo: REPO, ref: "elise-fix/one", runner_id: runnerId, fix_check_of: firstScanId, ...over });
 
-const claim = async (scanId: string, scopePaths?: string[]) => {
+const claim = async (scanId: string, scopePaths?: string[], sources?: string[]) => {
   const [row] = await test.raw.select().from(scans).where(eq(scans.id, scanId));
   const params: ScanParams = {
     scanId,
@@ -136,7 +136,7 @@ const claim = async (scanId: string, scopePaths?: string[]) => {
     createdAt: row.createdAt.toISOString(),
   };
   await runnerSandbox(test.http, params, runnerId).launchAgent(params.options);
-  const job = await Effect.runPromise(claimJobSvc(test.http, runnerId));
+  const job = await Effect.runPromise(claimJobSvc(test.http, runnerId, sources));
   return { params, job };
 };
 
@@ -270,5 +270,85 @@ describe("a fix check", () => {
 
     const detail = z.object({ fixCheckOf: z.string().nullable() }).parse(await dataOf(await send(`/scans/${resumed}`)));
     expect(detail).toEqual({ fixCheckOf: first });
+  });
+});
+
+const AnswersSchema = z.object({
+  fixCheck: z.object({
+    foundAgain: z.array(z.object({ title: z.string() })),
+    notFound: z.array(z.object({ title: z.string() })),
+    notRechecked: z.array(z.object({ title: z.string() })),
+    answers: z.array(
+      z.object({
+        title: z.string(),
+        answer: z.string(),
+        fix: z.object({ file: z.string(), line: z.number() }).optional(),
+        reason: z.string().optional(),
+      }),
+    ),
+  }),
+});
+
+describe("a fix check that only verifies", () => {
+  const LETTERS = [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXY"];
+  const fixAt = { file: "src/middleware.ts", line: 4 };
+
+  const verified = async () => {
+    const first = await branchScan(LETTERS.map((letter) => [letter, letter === "Y" ? "low" : "high"]));
+    const scanId = await queuedBy(await startFixCheck(first));
+    const { params, job } = await claim(scanId, undefined, ["git", "verify_fix"]);
+    store.set(
+      scanKey(params.accountId, scanId, "fix-check-answers.json"),
+      JSON.stringify({
+        answers: [
+          { fingerprint: fp("a"), answer: "fix_seen", ...fixAt },
+          { fingerprint: fp("b"), answer: "still_there" },
+          { fingerprint: fp("c"), answer: "cant_tell", reason: "the file is gone" },
+          { fingerprint: fp("d"), answer: "fix_seen", file: "src/d.ts" },
+          { fingerprint: fp("Y"), answer: "fix_seen", ...fixAt },
+        ],
+      }),
+    );
+    await finish(params, ["z"]);
+    return { scanId, job };
+  };
+
+  it("answers each problem fix seen, still there or can't tell, and never reads silence as a fix", async () => {
+    const { scanId, job } = await verified();
+
+    const { fixCheck } = AnswersSchema.parse(await dataOf(await send(`/scans/${scanId}/diff`)));
+    const answerTo = (letter: string) => fixCheck.answers.find((one) => one.title === `problem ${letter}`);
+
+    expect({
+      told: job?.verifyOnly,
+      count: fixCheck.answers.length,
+      answers: ["a", "b", "c", "d", "e", "Y"].map((letter) => answerTo(letter)),
+      oldLists: [fixCheck.notFound, fixCheck.foundAgain].map((list) => list.map((one) => one.title)),
+      cantTellCount: fixCheck.notRechecked.length,
+    }).toEqual({
+      told: true,
+      count: 51,
+      answers: [
+        { title: "problem a", answer: "fix_seen", fix: fixAt },
+        { title: "problem b", answer: "still_there" },
+        { title: "problem c", answer: "cant_tell", reason: "the file is gone" },
+        { title: "problem d", answer: "cant_tell", reason: "the answer named no file and line" },
+        { title: "problem e", answer: "cant_tell", reason: "not reached" },
+        { title: "problem Y", answer: "cant_tell", reason: "not handed to the Scan" },
+      ],
+      oldLists: [["problem a"], ["problem b"]],
+      cantTellCount: 49,
+    });
+  });
+
+  it("records that it was verify-only, records no Findings and seals what the agent wrote", async () => {
+    const { scanId } = await verified();
+
+    const detail = z.object({ verifyOnly: z.boolean() }).parse(await dataOf(await send(`/scans/${scanId}`)));
+    const [row] = await test.raw.select().from(scans).where(eq(scans.id, scanId));
+    const findings = await test.raw.select().from(scanFindings).where(eq(scanFindings.scanId, scanId));
+
+    expect({ detail, findings }).toEqual({ detail: { verifyOnly: true }, findings: [] });
+    expect(JSON.stringify(row)).not.toMatch(/src\/middleware\.ts|the file is gone/);
   });
 });

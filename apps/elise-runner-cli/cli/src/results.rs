@@ -619,6 +619,10 @@ fn print_fix_check(scan_id: &str, diff: &Value, answers: &Value) {
     let same = same_commit(diff);
     let first = answers.get("firstScanId").and_then(Value::as_str).unwrap_or("-");
     println!("Scan {scan_id} is a fix check of {first}");
+    if answers.get("answers").is_some() {
+        print_verified(list_of(answers, "answers"));
+        return;
+    }
     let found = list_of(answers, "foundAgain");
     let mut shown = print_group("Found again", found);
     let (gone, gone_note) = if same {
@@ -637,6 +641,32 @@ fn print_fix_check(scan_id: &str, diff: &Value, answers: &Value) {
     print_group(new_heading(same), list_of(diff, "new"));
     let among_found = |item: &Value| found.iter().any(|other| other.get("fingerprint") == item.get("fingerprint"));
     print_group("Also reported, seen before on that branch", list_of(diff, "stillOpen").iter().filter(|item| !among_found(item)));
+}
+
+fn print_verified(answers: &[Value]) {
+    println!("It looked for no new problems.");
+    for (answer, heading) in [("fix_seen", "Fix seen"), ("still_there", "Still there"), ("cant_tell", "Can't tell")] {
+        let items: Vec<&Value> = answers.iter().filter(|item| text_of(item, "answer") == answer).collect();
+        if items.is_empty() {
+            continue;
+        }
+        println!("{heading} ({}):", items.len());
+        for item in items {
+            println!("{}", problem_line(item));
+            if let Some(fix) = item.get("fix") {
+                println!("      stopped by {}", place(fix.get("file").and_then(Value::as_str), fix.get("line").and_then(Value::as_i64)));
+            }
+            if let Some(reason) = item.get("reason").and_then(Value::as_str) {
+                println!("      {reason}");
+            }
+        }
+        if answer == "fix_seen" {
+            println!("Elise still lists it as open until you decide it.");
+        }
+    }
+    if answers.is_empty() {
+        println!("The first Scan's branch had no open problems to check.");
+    }
 }
 
 async fn verdict(store: &Store, text: &str, commit: Option<&str>, json: bool) -> Exit {

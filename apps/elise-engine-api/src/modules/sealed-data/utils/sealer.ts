@@ -44,6 +44,18 @@ type FindingText = {
 const sealField = async (sealer: Sealer, value: string | null | undefined) =>
   value === undefined ? undefined : sealer.textOrNull(value);
 
+export const sealFixCheckAnswers = <Answer extends { file?: string; reason?: string }>(
+  sealer: Sealer,
+  answers: readonly Answer[],
+): Promise<Answer[]> =>
+  Promise.all(
+    answers.map(async (answer) => ({
+      ...answer,
+      file: answer.file === undefined ? undefined : await sealer.text(answer.file),
+      reason: answer.reason === undefined ? undefined : await sealer.text(answer.reason),
+    })),
+  );
+
 export const sealFindingText = async <Row extends FindingText>(sealer: Sealer, row: Row): Promise<Row> => ({
   ...row,
   findingId: await sealer.text(row.findingId),

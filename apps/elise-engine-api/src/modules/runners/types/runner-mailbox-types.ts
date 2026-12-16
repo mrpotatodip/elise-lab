@@ -52,6 +52,7 @@ export type NextJobClaim = {
   runnerId: string;
   readsArchive: boolean;
   readsOwnModel: boolean;
+  verifiesFixes: boolean;
   previousMaps?: PreviousMapStore;
   masterKey?: string;
   onlyScanId?: string;

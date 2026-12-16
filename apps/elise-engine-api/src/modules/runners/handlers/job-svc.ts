@@ -34,6 +34,7 @@ import {
 import { CANNOT_READ, openJobText, sealerEffect, unsealerEffect, type Sealer } from "#/modules/sealed-data";
 import {
   claimRunnerJobEffect,
+  markVerifyOnlyEffect,
   earlierScanIdsEffect,
   readRunnerJobEffect,
   recordRunnerSourcesEffect,
@@ -70,6 +71,7 @@ export const claimJobSvc = (
       runnerId,
       readsArchive,
       readsOwnModel: ownModel,
+      verifiesFixes: sources.includes("verify_fix"),
       previousMaps,
       masterKey,
       onlyScanId,
@@ -179,6 +181,7 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
         : yield* previousMapFilesSvc(db, previousMaps, row.tenantId, row.repoUrl, row.ref ?? undefined, masterKey)),
     ];
     const handoverNames = handoverFiles.map((file) => file.name);
+    const verifyOnly = yield* markVerifyOnlyEffect(db, row.tenantId, row.scanId, claim.verifiesFixes);
     const job: RunnerJob = {
       scanId: row.scanId,
       repo: row.repoUrl,
@@ -199,6 +202,7 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
       priorsJson: row.priorsJson,
     };
     if (handoverFiles.length > 0) job.handoverFiles = handoverFiles;
+    if (verifyOnly) job.verifyOnly = true;
     if (row.resumesScanId !== null) {
       job.resume = true;
       job.resumesScanId = row.resumesScanId;

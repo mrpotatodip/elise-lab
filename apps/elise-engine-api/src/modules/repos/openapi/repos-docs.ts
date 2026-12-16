@@ -115,6 +115,7 @@ export const scanDiffDoc = describeRoute({
       "It sorts the problems of this scan: `new`, `stillOpen` (also those an earlier scan saw) and `regressed`.",
       "It sorts the previous scan's missing ones: `fixed` only if the agent checked and found them gone, else `notRechecked`.",
       "A fix check is compared with the first Scan it names instead, and `fixCheck` says of each old problem: found again, not found or not re-checked.",
+      "A fix check that only verified answers in `fixCheck.answers`: `fix_seen` (with the file and line), `still_there` or `cant_tell` (with a reason). The three lists repeat them for an older app.",
       "`sameCommit` is true when both Scans read the same commit. The code did not change then: a difference is between the Scans, and nothing is closed.",
       "Only a succeeded scan with recorded findings and a branch, or a fix check, can be compared; any other is a 400.",
     ],

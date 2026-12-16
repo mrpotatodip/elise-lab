@@ -55,6 +55,7 @@ export const scanRowToStatus = (
     resumesScanId: row.resumesScanId,
     resumedByScanId,
     fixCheckOf: row.fixCheckOf,
+    verifyOnly: row.verifyOnly,
     partial: row.partial,
     scanId: row.id,
     accountId: row.tenantId,

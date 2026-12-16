@@ -658,6 +658,38 @@ fn diff_of_a_fix_check_shows_the_three_answers_against_the_first_scan_and_never_
 }
 
 #[test]
+fn diff_of_a_verify_only_fix_check_shows_fix_seen_still_there_and_cant_tell_with_the_evidence() {
+    let (engine, runner) = seeded();
+    let entry = |print: &str, title: &str, extra: serde_json::Value| {
+        let mut entry = json!({ "fingerprint": print, "status": "confirmed", "severity": "high", "title": title, "class": "injection", "file": "src/db.ts", "line": 12 });
+        entry.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        entry
+    };
+    engine.set_diff(
+        SCAN,
+        json!({
+            "scanId": SCAN, "previousScanId": OLD, "new": [], "stillOpen": [], "regressed": [], "fixed": [], "notRechecked": [],
+            "fixCheck": {
+                "firstScanId": OLD,
+                "foundAgain": [], "notFound": [], "notRechecked": [],
+                "answers": [
+                    entry("c1", "Weak token", json!({ "answer": "cant_tell", "reason": "not reached" })),
+                    entry("a1", "SQL built from input", json!({ "answer": "still_there" })),
+                    entry("b1", "Open redirect", json!({ "answer": "fix_seen", "fix": { "file": "src/guard.ts", "line": 4 } })),
+                ],
+            },
+        }),
+    );
+
+    let text = runner.run(&["diff", "000000001"], "");
+
+    let wanted = format!(
+        "Scan {SCAN} is a fix check of {OLD}\nIt looked for no new problems.\nFix seen (1):\n  high  Open redirect  src/db.ts:12\n      stopped by src/guard.ts:4\nElise still lists it as open until you decide it.\nStill there (1):\n  high  SQL built from input  src/db.ts:12\nCan't tell (1):\n  high  Weak token  src/db.ts:12\n      not reached\n"
+    );
+    assert_eq!(text.stdout, wanted, "{}", text.stderr);
+}
+
+#[test]
 fn diff_of_two_scans_of_one_commit_names_the_differences_between_the_scans() {
     let (engine, runner) = seeded();
     let entry = |print: &str, title: &str| json!({ "fingerprint": print, "status": "confirmed", "severity": "high", "title": title, "class": "injection", "file": "src/db.ts", "line": 12 });

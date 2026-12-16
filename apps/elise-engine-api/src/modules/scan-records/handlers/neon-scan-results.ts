@@ -15,7 +15,7 @@ import {
   writeScanRecordEffect,
 } from "#/modules/scan-records/queries";
 import type { RecordScanEnv, ScanResultsPort, SealedScanResults } from "#/modules/scan-records/types";
-import { sealerEffect } from "#/modules/sealed-data";
+import { sealerEffect, sealFixCheckAnswers } from "#/modules/sealed-data";
 import type { ScanParams, ScanState } from "#/schemas";
 import { readScanResultsSvc, scanRecordOf } from "./build-scan-record-svc";
 import { sealFindingRowsSvc } from "./seal-finding-rows-svc";
@@ -27,10 +27,22 @@ export const sealScanResultsSvc = (
   repoId: string,
   status: ScanState,
   error: string | null,
+  verifyOnly = false,
 ): Effect.Effect<SealedScanResults, DbError | ExternalError | ParseError> =>
   Effect.gen(function* () {
     const sealer = yield* sealerEffect(db, env.DATA_MASTER_KEY, params.accountId);
-    const profile = yield* readScanResultsSvc(env.REPORTS, params, status, sealer.open);
+    const read = yield* readScanResultsSvc(env.REPORTS, params, status, sealer.open, verifyOnly);
+    const answers = read?.fixCheckAnswers;
+    const profile =
+      read && answers
+        ? {
+            ...read,
+            fixCheckAnswers: yield* Effect.tryPromise({
+              try: () => sealFixCheckAnswers(sealer, answers),
+              catch: toExternalError,
+            }),
+          }
+        : read;
     const rows = profile?.findings ?? [];
     const findings = yield* sealFindingRowsSvc(db, sealer, params.accountId, repoId, params.scanId, rows);
     const sealedError = yield* Effect.tryPromise({
@@ -47,7 +59,16 @@ export const neonScanResults = (
   scanOf: (params) => scanRowEffect(db, params.accountId, params.scanId),
   write: (params, target, results, mayWrite) =>
     Effect.gen(function* () {
-      const sealed = yield* sealScanResultsSvc(db, env, params, target.repoId, results.status, results.error);
+      const { verifyOnly } = yield* scanRowEffect(db, params.accountId, params.scanId);
+      const sealed = yield* sealScanResultsSvc(
+        db,
+        env,
+        params,
+        target.repoId,
+        results.status,
+        results.error,
+        verifyOnly,
+      );
       return yield* effectInCallback(
         (callback) => db.transaction(callback),
         (tx: AppTxDbType) =>

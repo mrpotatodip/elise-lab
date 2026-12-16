@@ -6,6 +6,7 @@ import { ScanArchiveRefSchema } from "../upload/dto";
 import {
   ATTACK_PATH_KIND_VALUES,
   FINDING_LATEST_SCAN_VALUES,
+  FIX_CHECK_ANSWER_VALUES,
   FINDING_SEVERITY_VALUES,
   FINDING_STATUS_VALUES,
   FINDING_TRIAGE_STATUS_VALUES,
@@ -158,6 +159,7 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   resumesScanId: z.string().nullish(),
   resumedByScanId: z.string().nullish(),
   fixCheckOf: z.string().nullish(),
+  verifyOnly: z.boolean().optional(),
   profileMet: z.enum(PROFILE_MET_VALUES).nullish(),
   signalPairsSkipped: z.number().int().min(0).nullish(),
   partial: z.boolean().nullish(),
@@ -544,11 +546,18 @@ export const DiffEntrySchema = z.object({
   line: z.number().int().nullable(),
 });
 
+export const FixCheckEntrySchema = DiffEntrySchema.extend({
+  answer: z.enum(FIX_CHECK_ANSWER_VALUES),
+  fix: z.object({ file: z.string(), line: z.number().int().positive() }).optional(),
+  reason: z.string().optional(),
+});
+
 export const ScanFixCheckSchema = z.object({
   firstScanId: z.string(),
   foundAgain: z.array(DiffEntrySchema),
   notFound: z.array(DiffEntrySchema),
   notRechecked: z.array(DiffEntrySchema),
+  answers: z.array(FixCheckEntrySchema).optional(),
 });
 
 export const ScanDiffSchema = z.object({
@@ -583,5 +592,6 @@ export type RepoFinding = z.infer<typeof RepoFindingSchema>;
 export type RepoFindingsQuery = z.infer<typeof RepoFindingsQuerySchema>;
 export type RepoFindingList = z.infer<typeof RepoFindingListSchema>;
 export type DiffEntry = z.infer<typeof DiffEntrySchema>;
+export type FixCheckEntry = z.infer<typeof FixCheckEntrySchema>;
 export type ScanFixCheck = z.infer<typeof ScanFixCheckSchema>;
 export type ScanDiff = z.infer<typeof ScanDiffSchema>;

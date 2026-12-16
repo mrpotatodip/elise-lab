@@ -18,7 +18,13 @@ export const SCAN_REPORT_FILES = [
   "run-metadata.json",
 ] as const;
 export const OPEN_PROBLEM_CHECKS_FILE = "open-problem-checks.json";
-export const SCAN_KEPT_FILES = [...SCAN_REPORT_FILES, "architecture.md", OPEN_PROBLEM_CHECKS_FILE] as const;
+export const FIX_CHECK_ANSWERS_FILE = "fix-check-answers.json";
+export const SCAN_KEPT_FILES = [
+  ...SCAN_REPORT_FILES,
+  "architecture.md",
+  OPEN_PROBLEM_CHECKS_FILE,
+  FIX_CHECK_ANSWERS_FILE,
+] as const;
 
 export const SCAN_SERVABLE_FILES = [...SCAN_REPORT_FILES, "recheck.json", "prior-findings.json"] as const;
 

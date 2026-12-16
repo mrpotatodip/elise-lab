@@ -10,8 +10,10 @@ export {
   openAttackPath,
   openFindingPlain,
   openFindingText,
+  openFixCheckAnswers,
   openJobText,
   sealFindingText,
+  sealFixCheckAnswers,
   sealText,
 } from "./utils";
 export type { DataKey, Sealer, Unsealer } from "./utils";
