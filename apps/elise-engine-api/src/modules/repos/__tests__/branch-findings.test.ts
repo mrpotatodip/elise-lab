@@ -408,7 +408,22 @@ describe("what the check's answers show on the Branch", () => {
     });
   });
 
-  it("marks each finding of the default branch list open or not, in step with the Repo's open count, and says how the latest Scan saw it", async () => {
+  it.each([
+    ["the same commit", "one-sha", true],
+    ["another commit", "later-sha", false],
+  ])(
+    "says Scans disagree only when the Scan that did not find it read %s as one that saw it",
+    async (_read, commit, disagree) => {
+      await recordScan("s1", { findings: [confirmed("a", "problem a")], commit: "one-sha" });
+      await recordScan("s2", { findings: [], checks: await answers(["problem a", "gone"]), commit });
+
+      expect((await listed()).map((finding) => [finding.checkedNotFound, finding.scansDisagree])).toEqual([
+        [true, disagree],
+      ]);
+    },
+  );
+
+  it("marks each finding of the default branch list open or not,in step with the Repo's open count, and says how the latest Scan saw it", async () => {
     const decided = ["fixed", "false_positive", "accepted_risk", "duplicate"] as const;
     const titles = ["seen", "gone", "silent", ...decided];
     await recordScan("s1", { findings: titles.map((title) => confirmed(title, title)) });

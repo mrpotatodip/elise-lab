@@ -66,6 +66,20 @@ describe("a fix check on the Scan page", () => {
     expect(JSON.stringify(view)).not.toMatch(/fixed|verified/i);
   });
 
+  it("says Scans disagree, not found, when both Scans read one commit", () => {
+    const view = scanFixCheckView(
+      { firstScanId: FIRST, foundAgain: [], notFound: [problem("a")], notRechecked: [] },
+      true,
+    );
+    expect(view.counts).toBe("1 where Scans disagree");
+    expect(view.groups.map((group) => [group.title, group.note])).toEqual([
+      [
+        "Scans disagree",
+        "The first Scan of this commit reported these and this one did not find them. Elise still lists each as open until a person decides it.",
+      ],
+    ]);
+  });
+
   it("says there was nothing to look for when the first Scan's Branch had no open problems", () => {
     const view = scanFixCheckView({ firstScanId: FIRST, foundAgain: [], notFound: [], notRechecked: [] });
     expect(view.counts).toBe("no open problems to look for");

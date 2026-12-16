@@ -820,7 +820,7 @@ Show what changed since the Scan before it on the same branch.
 elise diff <scan-id> [--json]
 ```
 
-The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) is compared with the first Scan it names: each old problem is found again, not found or not re-checked (one it was not given or did not reach). Not found closes nothing.
+The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) is compared with the first Scan it names: each old problem is found again, not found or not re-checked (one it was not given or did not reach). Not found closes nothing. When both Scans read the same commit, the new ones are printed as found for the first time and the ones not found as Scans disagree: the code did not change, and each stays open until a person decides it.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 
@@ -829,7 +829,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, previousScanId (or null), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, foundAgain, notFound, notRechecked}: the same entries); previousScanId is then the first Scan, and fixed and regressed are empty. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, previousScanId (or null), sameCommit (true when both Scans read the same commit), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, foundAgain, notFound, notRechecked}: the same entries); previousScanId is then the first Scan, and fixed and regressed are empty. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
 #### `elise verdict`
 

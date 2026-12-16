@@ -564,12 +564,13 @@ async fn diff(store: &Store, text: &str, json: bool) -> Exit {
             return Exit::Ok;
         }
     }
+    let same = same_commit(&diff);
     let mut shown = false;
     for (key, heading) in [
-        ("new", "New"),
+        ("new", new_heading(same)),
         ("regressed", "Regressed"),
         ("stillOpen", "Still open"),
-        ("fixed", "Checked, not found"),
+        ("fixed", if same { "Scans disagree" } else { "Checked, not found" }),
         ("notRechecked", "Not rechecked"),
     ] {
         let items = list_of(&diff, key);
@@ -600,20 +601,38 @@ fn print_group<'a>(heading: &str, items: impl IntoIterator<Item = &'a Value>) ->
     true
 }
 
+fn same_commit(diff: &Value) -> bool {
+    diff.get("sameCommit").and_then(Value::as_bool) == Some(true)
+}
+
+fn new_heading(same_commit: bool) -> &'static str {
+    if same_commit {
+        "Found for the first time"
+    } else {
+        "New"
+    }
+}
+
 fn print_fix_check(scan_id: &str, diff: &Value, answers: &Value) {
+    let same = same_commit(diff);
     let first = answers.get("firstScanId").and_then(Value::as_str).unwrap_or("-");
     println!("Scan {scan_id} is a fix check of {first}");
     let found = list_of(answers, "foundAgain");
     let mut shown = print_group("Found again", found);
-    if print_group("Not found", list_of(answers, "notFound")) {
-        println!("Elise looked again and did not find it. Elise still lists it as open.");
+    let (gone, gone_note) = if same {
+        ("Scans disagree", "Elise still lists them as open.")
+    } else {
+        ("Not found", "Elise looked again and did not find it. Elise still lists it as open.")
+    };
+    if print_group(gone, list_of(answers, "notFound")) {
+        println!("{gone_note}");
         shown = true;
     }
     shown |= print_group("Not re-checked", list_of(answers, "notRechecked"));
     if !shown {
         println!("The first Scan's branch had no open problems to look for.");
     }
-    print_group("New", list_of(diff, "new"));
+    print_group(new_heading(same), list_of(diff, "new"));
     let among_found = |item: &Value| found.iter().any(|other| other.get("fingerprint") == item.get("fingerprint"));
     print_group("Also reported, seen before on that branch", list_of(diff, "stillOpen").iter().filter(|item| !among_found(item)));
 }

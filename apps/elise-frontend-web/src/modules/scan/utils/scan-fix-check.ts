@@ -21,19 +21,29 @@ const RESULTS = {
   },
 } as const;
 
+const DISAGREE = {
+  word: "where Scans disagree",
+  title: "Scans disagree",
+  note: "The first Scan of this commit reported these and this one did not find them. Elise still lists each as open until a person decides it.",
+  tone: "warning",
+} as const;
+
 const GROUP_ORDER = ["foundAgain", "notFound", "notRechecked"] as const;
 const COUNT_ORDER = ["notFound", "foundAgain", "notRechecked"] as const;
 
-export const scanFixCheckView = (check: ScanFixCheck) => ({
-  counts:
-    COUNT_ORDER.filter((key) => check[key].length > 0)
-      .map((key) => `${check[key].length} ${RESULTS[key].word}`)
-      .join(", ") || "no open problems to look for",
-  groups: GROUP_ORDER.filter((key) => check[key].length > 0).map((key) => ({
-    key,
-    title: RESULTS[key].title,
-    note: RESULTS[key].note,
-    tone: RESULTS[key].tone,
-    entries: check[key],
-  })),
-});
+export const scanFixCheckView = (check: ScanFixCheck, sameCommit = false) => {
+  const results = sameCommit ? { ...RESULTS, notFound: DISAGREE } : RESULTS;
+  return {
+    counts:
+      COUNT_ORDER.filter((key) => check[key].length > 0)
+        .map((key) => `${check[key].length} ${results[key].word}`)
+        .join(", ") || "no open problems to look for",
+    groups: GROUP_ORDER.filter((key) => check[key].length > 0).map((key) => ({
+      key,
+      title: results[key].title,
+      note: results[key].note,
+      tone: results[key].tone,
+      entries: check[key],
+    })),
+  };
+};

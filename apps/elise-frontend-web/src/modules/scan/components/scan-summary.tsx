@@ -4,7 +4,7 @@ import { Card } from "#/components/ui/card";
 import { retryRead } from "#/lib/engine-timeout";
 import { scanDiffQuery } from "../hooks";
 import { SEVERITIES, type ScanStatus } from "../schemas";
-import { hasScanComparison, scanCost, scanDuration, scanPlural, scanTokens } from "../utils";
+import { hasScanComparison, scanCost, scanDiffView, scanDuration, scanPlural, scanTokens } from "../utils";
 import { ScanSeverityDots } from "./scan-severity-dots";
 
 type ColumnProps = { label: string; children: ReactNode };
@@ -40,6 +40,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
   const full = scan.skill === "full";
   const added = full ? diff?.new.length : summary?.new;
   const seenAgain = full ? diff?.stillOpen.length : summary?.carried;
+  const view = diff && scanDiffView(diff, full);
 
   const hasSeverity = summary ? SEVERITIES.some((s) => summary.severity[s] > 0) : false;
   const notRated = summary ? summary.total - SEVERITIES.reduce((sum, s) => sum + summary.severity[s], 0) : 0;
@@ -90,7 +91,9 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
               <>
                 <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
                   {diff === undefined ? "-" : added}
-                  <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">new</span>
+                  <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">
+                    {view?.added}
+                  </span>
                 </p>
                 <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
                   {diff === undefined
@@ -99,7 +102,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
                       : "Comparing with the last scan…"
                     : scan.fixCheckOf
                       ? `Already known from that branch: ${seenAgain}.`
-                      : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows what changed.`}
+                      : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows ${diff.sameCommit ? "where the scans differ" : "what changed"}.`}
                 </p>
               </>
             ) : (

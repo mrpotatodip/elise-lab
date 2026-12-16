@@ -645,6 +645,31 @@ fn diff_of_a_fix_check_shows_the_three_answers_against_the_first_scan_and_never_
 }
 
 #[test]
+fn diff_of_two_scans_of_one_commit_names_the_differences_between_the_scans() {
+    let (engine, runner) = seeded();
+    let entry = |print: &str, title: &str| json!({ "fingerprint": print, "status": "confirmed", "severity": "high", "title": title, "class": "injection", "file": "src/db.ts", "line": 12 });
+    let plain = json!({
+        "scanId": SCAN, "previousScanId": OLD, "sameCommit": true,
+        "new": [entry("n1", "Missed the first time")], "stillOpen": [], "regressed": [],
+        "fixed": [entry("g1", "Old header")], "notRechecked": [],
+    });
+    let mut checked = plain.clone();
+    checked["fixCheck"] = json!({ "firstScanId": OLD, "foundAgain": [], "notFound": [entry("g1", "Old header")], "notRechecked": [] });
+
+    for (diff, after_disagree) in [(plain, ""), (checked, "Elise still lists them as open.\n")] {
+        engine.set_diff(SCAN, diff);
+
+        let text = runner.run(&["diff", "000000001"], "").stdout;
+
+        assert!(text.contains("Found for the first time (1):\n"), "{text}");
+        assert!(text.contains(&format!("Scans disagree (1):\n  high  Old header  src/db.ts:12\n{after_disagree}")), "{text}");
+        for unwanted in ["New (", "Checked, not found", "Not found ("] {
+            assert!(!text.contains(unwanted), "{unwanted}\n{text}");
+        }
+    }
+}
+
+#[test]
 fn verdict_judges_the_latest_commit_of_the_default_branch() {
     let (engine, runner) = seeded();
 
