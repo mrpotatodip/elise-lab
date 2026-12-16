@@ -48,14 +48,14 @@ describe("scanScopeSentence", () => {
     const base = {
       repo: "https://github.com/honojs/hono",
       model: "claude-sonnet-5-5",
-      effort: "high",
-      profile: "standard",
     } as const;
 
     expect(scanPlanSummary({ ...base, scopePaths: ["src", "lib"] })).toContain(
-      "with Claude Sonnet 5.5. It reads only src and lib, so it is a partial Scan.",
+      "$24. It reads only src and lib, so it is a partial Scan.",
     );
-    expect(scanPlanSummary(base)).toBe("You're about to run a balanced audit of honojs/hono with Claude Sonnet 5.5.");
+    expect(scanPlanSummary(base)).toBe(
+      "You're about to audit honojs/hono. It uses Claude Sonnet 5.5. It can spend up to $24.",
+    );
   });
 });
 
@@ -80,9 +80,6 @@ describe("a Scan of some folders", () => {
   ])("sends %j as the engine's scope_paths", (scopePaths, expected) => {
     const body = scanCreateBodyOf({
       repo: "https://github.com/acme/app",
-      model: "claude-sonnet-5-5",
-      effort: "high",
-      profile: "quick",
       scopePaths,
     });
 

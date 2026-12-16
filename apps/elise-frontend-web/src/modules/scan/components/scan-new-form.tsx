@@ -11,7 +11,6 @@ import { DialogBody, DialogClose, DialogFooter } from "#/components/ui/dialog";
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { Segmented } from "#/components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Textarea } from "#/components/ui/textarea";
 import { retryRead } from "#/lib/engine-timeout";
@@ -32,11 +31,11 @@ import { useNow } from "#/lib/use-now";
 import { RunnerGitLoginHint, runnerCanStart, runnerPickable, runnerShownState, runnersQuery } from "#/modules/runner";
 import {
   SCAN_DEFAULT_BRANCH,
-  SCAN_EFFORT_OPTIONS,
-  SCAN_MODEL_OPTIONS,
+  SCAN_MODEL_PICK_OPTIONS,
+  SCAN_MODEL_RULE,
   SCAN_OTHER_BRANCH,
   SCAN_PRIVATE_BRANCH_FAILED,
-  SCAN_PROFILE_OPTIONS,
+  SCAN_SPEND_LIMIT_DEFAULT_USD,
   type ScanOption,
 } from "../constants";
 import { createScan } from "../api";
@@ -62,7 +61,6 @@ import {
   SCAN_SCOPE_PATHS_LIMIT,
   scanScopePathsOf,
   scanSpendLimitOf,
-  scanSpendLimitTextAfterProfileChange,
   scanStartProblem,
   type ScanRepoPick,
 } from "../utils";
@@ -70,12 +68,7 @@ import { ScanNewBranch, useScanBranches } from "./scan-new-branch";
 import { ScanNewProvider } from "./scan-new-provider";
 import { ScanNewSearch, ScanRepoIcon } from "./scan-new-search";
 
-const INITIAL: CreateScanInput = {
-  repo: "",
-  model: "claude-sonnet-5-5",
-  effort: "high",
-  profile: "standard",
-};
+const INITIAL: CreateScanInput = { repo: "" };
 
 type OptionSelectProps<T extends string> = {
   id: string;
@@ -133,7 +126,6 @@ type ScanNewFormProps = {
   repo?: string;
   startBranch?: string;
   startRef?: string;
-  startOptions?: Partial<Pick<CreateScanInput, "model" | "effort" | "profile">>;
   provider?: SourceProviderValue;
   repoId?: string;
 };
@@ -157,11 +149,10 @@ export function ScanNewForm({
   repo,
   startBranch,
   startRef,
-  startOptions,
   provider: startProvider,
   repoId: startRepoId,
 }: ScanNewFormProps) {
-  const initial: CreateScanInput = { ...INITIAL, ...startOptions, ref: startRef ?? startBranch };
+  const initial: CreateScanInput = { ...INITIAL, ref: startRef ?? startBranch };
   const form = useForm({
     defaultValues: initial,
     validators: { onSubmit: () => planErrors(plan) },
@@ -250,10 +241,11 @@ export function ScanNewForm({
       : branchPick === SCAN_DEFAULT_BRANCH
         ? undefined
         : branchPick;
-  const profileCapUsd = credit?.profiles?.find((item) => item.profile === values.profile)?.capUsd;
+  const defaultLimitUsd =
+    credit?.profiles?.find((item) => item.profile === "standard")?.capUsd ?? SCAN_SPEND_LIMIT_DEFAULT_USD;
   const [limitText, setLimitText] = useState<string | null>(null);
   const spendLimit = scanSpendLimitOf(limitText);
-  const limitShown = limitText ?? (profileCapUsd === undefined ? "" : String(profileCapUsd));
+  const limitShown = limitText ?? String(defaultLimitUsd);
   const [scopeText, setScopeText] = useState("");
   const scope = scanScopePathsOf(scopeText);
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -304,11 +296,12 @@ export function ScanNewForm({
   });
   const atLimit = freeLimitOf(start.error) !== null;
 
-  const summary = scanPlanSummary(plan, runner?.name, selected?.archive?.label);
+  const limitUsd = spendLimit.usd ?? defaultLimitUsd;
+  const summary = scanPlanSummary(plan, runner?.name, selected?.archive?.label, limitUsd);
   const chips = [
     runner?.name ?? "No Runner connected",
-    labelOf(SCAN_MODEL_OPTIONS, values.model),
-    `${labelOf(SCAN_EFFORT_OPTIONS, values.effort)} effort`,
+    labelOf(SCAN_MODEL_PICK_OPTIONS, values.model ?? "none"),
+    `$${limitUsd} limit`,
   ];
 
   return (
@@ -435,25 +428,6 @@ export function ScanNewForm({
               )}
             </div>
 
-            <div className="grid gap-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-sm font-medium">How much should it cover?</span>
-                <Segmented
-                  label="How much of the codebase should the audit cover?"
-                  value={values.profile}
-                  options={SCAN_PROFILE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
-                  onChange={(next) => {
-                    setLimitText(scanSpendLimitTextAfterProfileChange(limitText, profileCapUsd));
-                    form.setFieldValue("profile", next);
-                  }}
-                  className="w-full sm:w-72"
-                />
-              </div>
-              <p className={HELP_CLASS}>
-                {SCAN_PROFILE_OPTIONS.find((option) => option.value === values.profile)?.description}
-              </p>
-            </div>
-
             <Collapsible open={customizeOpen} onOpenChange={setCustomizeOpen}>
               <CollapsibleTrigger className="group flex min-h-6 w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-md text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="mr-auto inline-flex items-center gap-1 font-medium">
@@ -505,19 +479,12 @@ export function ScanNewForm({
                     <OptionSelect
                       id="model"
                       label="Model"
-                      options={SCAN_MODEL_OPTIONS}
-                      value={values.model}
-                      onPick={(v) => form.setFieldValue("model", v)}
+                      options={SCAN_MODEL_PICK_OPTIONS}
+                      value={values.model ?? "none"}
+                      onPick={(v) => form.setFieldValue("model", v === "none" ? undefined : v)}
+                      help={SCAN_MODEL_RULE}
                     />
                   </div>
-                  <OptionSelect
-                    id="effort"
-                    label="Effort"
-                    options={SCAN_EFFORT_OPTIONS}
-                    value={values.effort}
-                    onPick={(v) => form.setFieldValue("effort", v)}
-                    help="Higher takes longer."
-                  />
                   <div className="grid gap-1.5">
                     <Label htmlFor="spend-limit" className="text-xs text-muted-foreground">
                       Spend limit (USD)
@@ -528,7 +495,7 @@ export function ScanNewForm({
                       inputMode="decimal"
                       autoComplete="off"
                       value={limitShown}
-                      placeholder="Profile default"
+                      placeholder={String(defaultLimitUsd)}
                       onChange={(event) => setLimitText(event.target.value)}
                       {...fieldMessageAria(
                         spendLimit.problem ?? undefined,

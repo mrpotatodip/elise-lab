@@ -19,8 +19,6 @@ import {
 import { SCAN_SCOPE_PATHS_MAX } from "./scope-paths";
 
 export const SCAN_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
-// Opus is not offered for new scans, but a stored scan may still carry it.
-export const SCAN_RECORDED_MODELS = [...SCAN_MODELS, "claude-opus-5-5"] as const;
 export const SCAN_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export const SCAN_SKILLS = ["lite", "full"] as const;
 export const SCAN_PROFILES = ["quick", "standard", "deep"] as const;
@@ -38,7 +36,10 @@ export const ScanStateSchema = z.enum(SCAN_STATE_VALUES);
 
 export const ScanOptionsSchema = z.object({
   skill: z.enum(SCAN_SKILLS),
-  model: z.enum(SCAN_RECORDED_MODELS),
+  // -----
+  // Any ID: a stored scan carries the model it ran on, listed here or not.
+  // -----
+  model: z.string().min(1).max(100),
   effort: z.enum(SCAN_EFFORTS),
   profile: z.enum(SCAN_PROFILES),
   maxBudgetUsd: z.number().positive(),

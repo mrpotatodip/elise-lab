@@ -189,8 +189,8 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
 
 // -----
 // The buttons for the scans a verdict still lacks. One click runs the missing
-// scan with the settings of the last one, and the other opens the options. A
-// verdict with every scan it needs has no button.
+// scan, and the other opens the options. A verdict with every scan it needs
+// has no button.
 // -----
 function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId: string; repoUrl: string }) {
   const { scans } = verdict;
@@ -215,20 +215,13 @@ function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId:
     );
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} commit={verdict.commit} last={last} />}
+      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} commit={verdict.commit} />}
       <ScanNewDialog
         label={last ? "Choose options" : "Run the missing scan"}
         size="sm"
         variant="outline"
         repo={repoUrl}
         startRef={verdict.commit}
-        startOptions={
-          last && {
-            model: last.model === "claude-opus-5-5" ? undefined : last.model,
-            effort: last.effort,
-            profile: last.profile,
-          }
-        }
       />
     </div>
   );

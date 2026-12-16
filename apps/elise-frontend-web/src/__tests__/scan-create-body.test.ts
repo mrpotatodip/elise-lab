@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CreateScanInputSchema, VerdictInputSchema } from "#/modules/scan/schemas";
 import { scanCreateBodyOf, scanStartProblem } from "#/modules/scan/utils/scan-create-body";
 
-const OPTIONS = { model: "claude-sonnet-5-5", effort: "high", profile: "standard" } as const;
+const OPTIONS = { model: "claude-sonnet-5-5" } as const;
+const SENT = { ...OPTIONS, effort: "high", profile: "standard" } as const;
 const RUNNER = "6f1c1f8e-2b7a-4c55-9a0e-6f3d2f6b1a01";
 const ZIP = "0d6f7a1e-9c1b-4f7e-8a43-5b2e9d4c7a10";
 
@@ -11,7 +12,7 @@ describe("scanCreateBodyOf", () => {
     expect(
       scanCreateBodyOf({ ...OPTIONS, provider: "github", repo: "https://github.com/acme/app", ref: "main" }),
     ).toEqual({
-      ...OPTIONS,
+      ...SENT,
       repo: "https://github.com/acme/app",
       ref: "main",
       runner_id: undefined,
@@ -22,7 +23,7 @@ describe("scanCreateBodyOf", () => {
     expect(
       scanCreateBodyOf({ ...OPTIONS, provider: "upload", repo: "Billing API", archiveId: ZIP, runnerId: RUNNER }),
     ).toEqual({
-      ...OPTIONS,
+      ...SENT,
       provider: "upload",
       repo: "Billing API",
       archive_id: ZIP,

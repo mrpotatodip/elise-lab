@@ -9,6 +9,7 @@ export * from "./scan-finding-neighbours";
 export * from "./scan-fix-check";
 export * from "./scan-finding-prompt";
 export * from "./scan-fix-copied";
+export * from "./scan-model-change";
 export * from "./scan-plan-summary";
 export * from "./scan-problem-picture";
 export * from "./scan-profile-note";

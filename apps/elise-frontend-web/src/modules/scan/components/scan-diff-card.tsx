@@ -5,6 +5,7 @@ import { scanDiffQuery } from "../hooks";
 import type { ScanDiff } from "../schemas";
 import { scanPlural } from "../utils";
 import { ScanDiffGroup } from "./scan-diff-group";
+import { ScanModelChangeNote } from "./scan-model-change-note";
 
 type GroupKey = "regressed" | "new" | "notRechecked" | "stillOpen" | "fixed";
 
@@ -92,6 +93,7 @@ export function ScanDiffCard({ scanId, full }: { scanId: string; full: boolean }
               ? "There is no earlier scan to compare with. Later scans will show what is new or still open."
               : summaryLine(data, full)}
           </p>
+          {data.previousScanId !== null && <ScanModelChangeNote scanId={scanId} previousScanId={data.previousScanId} />}
         </div>
         {data.previousScanId !== null && (
           <Link

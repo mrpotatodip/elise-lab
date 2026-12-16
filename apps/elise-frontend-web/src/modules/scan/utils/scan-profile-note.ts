@@ -1,12 +1,12 @@
 import type { ProfileMetValue } from "@repo/contracts/elise";
-import { SCAN_PROFILE_OPTIONS } from "../constants";
+import { SCAN_PROFILE_NAMES } from "../constants";
 import type { ScanStatus } from "../schemas";
 import type { ScanProfileNote } from "../types";
 
 const RANK = { quick: 1, standard: 2, deep: 3 } as const;
 
 const nameOf = (profile: ScanStatus["profile"]) =>
-  SCAN_PROFILE_OPTIONS.find((option) => option.value === profile)?.label ?? profile;
+  SCAN_PROFILE_NAMES.find((option) => option.value === profile)?.label ?? profile;
 
 export function scanPartialNote(scan: Pick<ScanStatus, "partial">) {
   if (scan.partial !== true) return null;

@@ -10,17 +10,17 @@ import { usageQuery } from "#/modules/usage";
 import { createScan } from "../api";
 import { reportEvent } from "#/lib/reload-rules";
 import { isScanActive, scansQuery } from "../hooks";
-import type { CreateScanInput, ScanStatus } from "../schemas";
+import type { CreateScanInput } from "../schemas";
 
-type ScanVerdictRunProps = { repoId: string; repoUrl: string; commit: string; last: ScanStatus };
+type ScanVerdictRunProps = { repoId: string; repoUrl: string; commit: string };
 
 // -----
-// One click starts the scan the verdict is waiting for: this exact commit,
-// with the settings of the scan that was counted last. The engine allows one
-// live scan per repository, so it is one scan at a time; the button is off
-// while one runs, and when the month's budget is used up.
+// One click starts the scan the verdict is waiting for: this exact commit.
+// The engine allows one live scan per repository, so it is one scan at a
+// time; the button is off while one runs, and when the month's budget is
+// used up.
 // -----
-export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRunProps) {
+export function ScanVerdictRun({ repoId, repoUrl, commit }: ScanVerdictRunProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
@@ -50,15 +50,7 @@ export function ScanVerdictRun({ repoId, repoUrl, commit, last }: ScanVerdictRun
         variant="outline"
         size="sm"
         disabled={start.isPending || reason !== null}
-        onClick={() =>
-          start.mutate({
-            repo: repoUrl,
-            ref: commit,
-            model: last.model === "claude-opus-5-5" ? "claude-sonnet-5-5" : last.model,
-            effort: last.effort,
-            profile: last.profile,
-          })
-        }
+        onClick={() => start.mutate({ repo: repoUrl, ref: commit })}
       >
         <Play className="size-3.5" />
         {start.isPending ? "Starting…" : "Run the missing scan"}
