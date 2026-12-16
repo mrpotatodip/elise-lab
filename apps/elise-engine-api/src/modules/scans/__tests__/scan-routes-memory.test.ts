@@ -16,7 +16,7 @@ const OPTIONS: ScanOptions = {
   skill: "full",
   model: "claude-sonnet-5-5",
   effort: "high",
-  profile: "quick",
+  profile: "standard",
   maxBudgetUsd: 2,
 };
 

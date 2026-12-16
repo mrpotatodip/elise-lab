@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 import { repoSiteName } from "#/lib/repo-site-name";
 import { useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
-import { SCAN_PROFILE_OPTIONS } from "../constants";
+import { SCAN_PROFILE_NAMES } from "../constants";
 import type { ScanStatus } from "../schemas";
 import { hasScanComparison, scanArchiveNote, scanDuration } from "../utils";
 import { ScanChain } from "./scan-chain";
@@ -148,7 +148,7 @@ function ScanStatusLine({ scan }: { scan: ScanStatus }) {
   const duration = scanDuration(scan.usage?.durationMs ?? wallClockMs);
   const commit = scan.commitSha?.slice(0, 7);
   const coverage =
-    scan.skill === "full" ? SCAN_PROFILE_OPTIONS.find((option) => option.value === scan.profile)?.label : undefined;
+    scan.skill === "full" ? SCAN_PROFILE_NAMES.find((option) => option.value === scan.profile)?.label : undefined;
 
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">

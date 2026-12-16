@@ -39,6 +39,7 @@ export type RunnerClaimRequest = {
   mailbox: RunnerMailbox;
   sources: readonly string[] | undefined;
   scanId: string | undefined;
+  ownModel: boolean | undefined;
   identify: () => Promise<RunnerIdentity | null>;
   db: () => DbConnectType;
   previousMaps: PreviousMapStore;

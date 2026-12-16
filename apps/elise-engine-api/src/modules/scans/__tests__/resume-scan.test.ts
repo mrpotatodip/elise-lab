@@ -187,6 +187,32 @@ describe("resuming a Scan", () => {
     expect(claimed).toMatchObject({ scanId: params.scanId, resume: true, resumesScanId: old, maxBudgetUsd: 7 });
   });
 
+  it.each(["quick", "deep"])("refuses to resume a %s Scan and says to start a new one", async (profile) => {
+    const old = await seedScan();
+    await test.raw.update(scans).set({ profile }).where(eq(scans.id, old));
+    const { res, bindings } = resume(old);
+    const response = await res;
+
+    expect(response.status).toBe(409);
+    expect(QueuedBodySchema.parse(await response.json()).error?.message).toContain("Start a new Scan.");
+    expect(bindings.createdFull).toEqual([]);
+  });
+
+  it.each([
+    ["keeps the model of the Scan it resumes", { model: "claude-opus-5-5", ownModel: false }],
+    ["takes the person's model when the earlier Scan never learned one", { model: OPTIONS.model, ownModel: true }],
+  ])("%s", async (_name, stored) => {
+    const old = await seedScan();
+    await test.raw
+      .update(scanRunnerJobs)
+      .set({ optionsJson: JSON.stringify({ ...OPTIONS, ...stored }) })
+      .where(eq(scanRunnerJobs.scanId, old));
+    const { res, bindings } = resume(old);
+    await res;
+
+    expect(bindings.createdFull[0].params).toMatchObject({ options: stored });
+  });
+
   it("gives a normal job no resume fields", async () => {
     const counterRepo = await seedRepo(test, tenantId, "https://github.com/octocat/plain-job");
     const scanId = "resume-plain-job";

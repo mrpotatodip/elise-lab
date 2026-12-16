@@ -3,7 +3,7 @@ import { ChevronUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { retryRead } from "#/lib/engine-timeout";
-import { SCAN_EFFORT_OPTIONS, SCAN_MODEL_NAMES, SCAN_PROFILE_OPTIONS, SCAN_SKILL_OPTIONS } from "../constants";
+import { SCAN_EFFORT_NAMES, SCAN_MODEL_NAMES, SCAN_PROFILE_NAMES, SCAN_SKILL_OPTIONS } from "../constants";
 import type { ScanStatus } from "../schemas";
 import { scanDuration } from "../utils";
 import { ScanTime } from "./scan-time";
@@ -66,10 +66,10 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
         <ScanSetupColumn label="How it was set up">
           <Fact label="Kind of review">
             {labelOf(SCAN_SKILL_OPTIONS, scan.skill)}
-            {scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_OPTIONS, scan.profile).toLowerCase()}` : ""}
+            {scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_NAMES, scan.profile).toLowerCase()}` : ""}
           </Fact>
           <Fact label="Model">{labelOf(SCAN_MODEL_NAMES, scan.model)}</Fact>
-          <Fact label="Effort">{labelOf(SCAN_EFFORT_OPTIONS, scan.effort)}</Fact>
+          <Fact label="Effort">{labelOf(SCAN_EFFORT_NAMES, scan.effort)}</Fact>
           {spendLimit}
         </ScanSetupColumn>
         <ScanSetupColumn label="Where it ran">
@@ -105,10 +105,10 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
             <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3">
               <Fact label="Kind of review">
                 {labelOf(SCAN_SKILL_OPTIONS, scan.skill)}
-                {scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_OPTIONS, scan.profile).toLowerCase()}` : ""}
+                {scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_NAMES, scan.profile).toLowerCase()}` : ""}
               </Fact>
               <Fact label="Model">{labelOf(SCAN_MODEL_NAMES, scan.model)}</Fact>
-              <Fact label="Effort">{labelOf(SCAN_EFFORT_OPTIONS, scan.effort)}</Fact>
+              <Fact label="Effort">{labelOf(SCAN_EFFORT_NAMES, scan.effort)}</Fact>
               {spendLimit}
               {folders}
             </dl>

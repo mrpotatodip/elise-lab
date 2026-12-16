@@ -56,9 +56,7 @@ export const submitResumeSvc = (
         {
           repo: source.repoUrl,
           provider: source.provider,
-          model: options.model,
-          effort: options.effort,
-          profile: options.profile,
+          model: options.ownModel ? undefined : options.model,
           max_budget_usd: source.maxBudgetUsd,
           runner_id: runnerId,
           ref: source.ref ?? undefined,

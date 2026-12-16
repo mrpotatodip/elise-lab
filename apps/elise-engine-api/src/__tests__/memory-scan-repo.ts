@@ -181,6 +181,7 @@ export function memoryScanRepo() {
           ref: row.ref ?? null,
           fixCheckOf: row.fixCheckOf ?? null,
           maxBudgetUsd: row.maxBudgetUsd,
+          profile: row.profile,
           repoUrl,
           provider: "github" as const,
           job:

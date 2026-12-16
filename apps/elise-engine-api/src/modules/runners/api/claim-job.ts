@@ -21,6 +21,7 @@ app.post("/claim", claimJobDoc, zValidator("json", RunnerClaimBodySchema), async
       mailbox: await runnerMailboxFor(c),
       sources: c.req.valid("json").sources,
       scanId: c.req.valid("json").scanId,
+      ownModel: c.req.valid("json").ownModel,
       identify: async () => {
         const identity = await deps.runnerIdentity(c, token);
         if (identity) annotateAccount(identity.accountId);

@@ -1,9 +1,7 @@
 import { z } from "zod";
 import {
   RUNNER_SPEND_LIMIT_MAX_USD,
-  SCAN_EFFORTS,
   SCAN_MODELS,
-  SCAN_PROFILES,
   SCAN_SCOPE_PATHS_MAX,
   SourceProviderSchema,
   VerdictQuerySchema,
@@ -11,9 +9,7 @@ import {
 import { DEFAULT_SOURCE_PROVIDER_ID, isGitSourceProvider, sourceProviderOf } from "#/providers/registry";
 
 export {
-  SCAN_EFFORTS,
   SCAN_MODELS,
-  SCAN_PROFILES,
   SCAN_SKILLS,
   RepoDetailSchema,
   RepoListSchema,
@@ -45,9 +41,7 @@ export const CreateScanInputSchema = z
   .object({
     provider: SourceProviderSchema.optional(),
     repo: z.string(),
-    model: z.enum(SCAN_MODELS),
-    effort: z.enum(SCAN_EFFORTS),
-    profile: z.enum(SCAN_PROFILES),
+    model: z.enum(SCAN_MODELS).optional(),
     ref: z.string().optional(),
     runnerId: z.uuid().optional(),
     archiveId: z.uuid().optional(),

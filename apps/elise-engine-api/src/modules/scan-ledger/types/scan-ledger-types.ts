@@ -76,6 +76,7 @@ export type ResumeSource = {
   ref: string | null;
   fixCheckOf: string | null;
   maxBudgetUsd: number;
+  profile: string;
   repoUrl: string;
   provider: SourceProviderId;
   job: { runnerId: string; optionsJson: string } | null;

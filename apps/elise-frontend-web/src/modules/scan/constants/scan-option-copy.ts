@@ -24,26 +24,26 @@ export const SCAN_SKILL_OPTIONS: readonly ScanOption<ScanStatus["skill"]>[] = [
   },
 ];
 
-export const SCAN_PROFILE_OPTIONS: readonly ScanOption<CreateScanInput["profile"]>[] = [
-  {
-    value: "quick",
-    label: "Focused",
-    description: "One bounded pass. Best for small projects, re-runs, or a fast first look.",
-  },
-  {
-    value: "standard",
-    label: "Balanced",
-    description: "Recommended for most repositories. Good coverage without the longest run time.",
-  },
-  {
-    value: "deep",
-    label: "Exhaustive",
-    description: "The widest coverage and the most cross-checking. Slowest and most expensive.",
-  },
+// -----
+// Names for showing a stored scan's profile and effort. Nobody picks
+// either any more.
+// -----
+export const SCAN_PROFILE_NAMES: readonly { value: ScanStatus["profile"]; label: string }[] = [
+  { value: "quick", label: "Focused" },
+  { value: "standard", label: "Balanced" },
+  { value: "deep", label: "Exhaustive" },
 ];
 
-export const SCAN_MODEL_OPTIONS: readonly ScanOption<CreateScanInput["model"]>[] = [
-  { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", description: "Balanced speed and quality. The default." },
+export const SCAN_EFFORT_NAMES: readonly { value: ScanStatus["effort"]; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "xhigh", label: "Extra high" },
+  { value: "max", label: "Maximum" },
+];
+
+export const SCAN_MODEL_OPTIONS: readonly ScanOption<NonNullable<CreateScanInput["model"]>>[] = [
+  { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", description: "Balanced speed and quality." },
   {
     value: "claude-haiku-5-5",
     label: "Claude Haiku 5.5",
@@ -52,19 +52,23 @@ export const SCAN_MODEL_OPTIONS: readonly ScanOption<CreateScanInput["model"]>[]
 ];
 
 // -----
-// Names for showing a scan's model. The form offers only the options above,
-// but older scans can have been run on other models, and a raw model id must
-// not reach the screen as a label.
+// What the form offers. `none` names no model and is not sent.
+// -----
+export const SCAN_MODEL_PICK_OPTIONS: readonly ScanOption<NonNullable<CreateScanInput["model"]> | "none">[] = [
+  { value: "none", label: "No model named", description: "Leaves the choice to your Runner. See the note below." },
+  ...SCAN_MODEL_OPTIONS,
+];
+
+export const SCAN_MODEL_RULE =
+  "If you name no model, the audit uses the one set in Claude Code on your Runner. A Runner that can't read it yet uses Claude Sonnet 5.5.";
+
+export const SCAN_SPEND_LIMIT_DEFAULT_USD = 24;
+
+// -----
+// Names for showing a scan's model. A model this build does not list is
+// shown by its ID.
 // -----
 export const SCAN_MODEL_NAMES: readonly { value: string; label: string }[] = [
   ...SCAN_MODEL_OPTIONS,
   { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
-];
-
-export const SCAN_EFFORT_OPTIONS: readonly ScanOption<CreateScanInput["effort"]>[] = [
-  { value: "low", label: "Low", description: "Quickest, shallowest look." },
-  { value: "medium", label: "Medium", description: "Lighter than the default." },
-  { value: "high", label: "High", description: "Recommended balance of depth and time." },
-  { value: "xhigh", label: "Extra high", description: "Digs deeper and takes noticeably longer." },
-  { value: "max", label: "Maximum", description: "Most thorough. Slowest and most expensive." },
 ];

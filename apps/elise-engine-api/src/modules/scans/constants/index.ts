@@ -22,7 +22,9 @@ export const JOB_OPTIONS_UNREADABLE =
 export const RESUME_ACTIVE_MESSAGE = "This Scan is still active. Stop it or wait for it to end before resuming it.";
 export const RESUME_SUCCEEDED_MESSAGE = "This Scan succeeded, so there is nothing to resume.";
 export const RESUME_POOL_SPENT_MESSAGE =
-  "This Scan spent its whole Budget cap, so there is no money left to resume with. Start a new Scan with a bigger profile.";
+  "This Scan spent its whole Budget cap, so there is no money left to resume with. Start a new Scan with a higher spend limit.";
+export const RESUME_PROFILE_REMOVED_MESSAGE =
+  "The quick and deep profiles were removed, so this Scan cannot be resumed. Start a new Scan.";
 export const RESUME_ARCHIVE_MESSAGE =
   "A Scan of an uploaded zip cannot be resumed, because the Runner resumes only a Scan of a git repository. Upload the zip again as a new Scan.";
 export const RESUME_RUNNER_GONE_MESSAGE =

@@ -141,6 +141,5 @@ export const checkRunnerProfile = (asked: ScanProfile, files: ProfileCheckFiles)
 
 export const profileMetOf = (asked: ScanProfile, check: ProfileCheck | null): ProfileMetValue | null => {
   if (check === null) return null;
-  if (check.result === "met") return asked;
-  return check.result === "lesser" ? check.profile : "none";
+  return check.result === "met" ? asked : "none";
 };

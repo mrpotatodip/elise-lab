@@ -29,7 +29,7 @@ describe("buildAgentScript", () => {
   it("passes the model, the effort and the dollar cap", () => {
     const script = buildAgentScript(options);
 
-    expect(script).toContain("--model claude-haiku-5-5 --effort low --max-budget-usd 1");
+    expect(script).toContain('--model "claude-haiku-5-5" --effort low --max-budget-usd 1');
   });
 
   it("gives a Phase its own prompt, log, exit file and lock, and what the pool still holds as the cap", () => {

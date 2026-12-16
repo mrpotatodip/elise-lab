@@ -162,8 +162,6 @@ describe("scanPlanSummary", () => {
   const base = {
     repo: "https://github.com/honojs/hono",
     model: "claude-sonnet-5-5",
-    effort: "high",
-    profile: "standard",
   } as const;
 
   it("says nothing until the repository link is valid", () => {
@@ -171,11 +169,16 @@ describe("scanPlanSummary", () => {
   });
 
   it.each([
-    ["quick", "focused audit"],
-    ["standard", "balanced audit"],
-    ["deep", "exhaustive audit"],
-  ] as const)("names the %s profile in plain words", (profile, words) => {
-    expect(scanPlanSummary({ ...base, profile })).toContain(`${words} of honojs/hono with Claude Sonnet 5.5`);
+    ["a named model", base, undefined, "It uses Claude Sonnet 5.5. It can spend up to $24."],
+    ["a lowered limit", base, 10, "It can spend up to $10."],
+    [
+      "no named model",
+      { repo: base.repo },
+      undefined,
+      "the one set in Claude Code on your Runner. A Runner that can't read it yet uses Claude Sonnet 5.5. It can spend up to $24.",
+    ],
+  ])("says the model rule and the spend limit before the Scan starts, with %s", (_, plan, limit, said) => {
+    expect(scanPlanSummary(plan, undefined, undefined, limit)).toContain(said);
   });
 
   it("names the upload app and the zip the Scan reads", () => {
@@ -187,13 +190,13 @@ describe("scanPlanSummary", () => {
       runnerId: "6f1c1f8e-2b7a-4c55-9a0e-6f3d2f6b1a01",
     } as const;
     expect(scanPlanSummary(plan, "Studio Mac", "billing-1.3.zip")).toContain(
-      "balanced audit of Billing API (zip billing-1.3.zip) with Claude Sonnet 5.5. It runs on Studio Mac",
+      "audit Billing API (zip billing-1.3.zip). It runs on Studio Mac",
     );
   });
 
   it("reads a repository by the provider the plan names, groups inside groups included", () => {
     expect(scanPlanSummary({ ...base, provider: "gitlab", repo: "https://gitlab.com/acme/platform/api" })).toContain(
-      "of acme/platform/api with",
+      "audit acme/platform/api.",
     );
   });
 

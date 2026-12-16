@@ -2,6 +2,8 @@ import { DEFAULT_SOURCE_PROVIDER } from "@repo/contracts/elise";
 import type { CreateScanInput } from "../schemas";
 
 type ScanCreateBody = Omit<CreateScanInput, "runnerId" | "provider" | "archiveId" | "maxBudgetUsd" | "scopePaths"> & {
+  profile: "standard";
+  effort: "high";
   provider?: CreateScanInput["provider"];
   archive_id?: string;
   max_budget_usd?: number;
@@ -14,11 +16,12 @@ type ScanCreateBody = Omit<CreateScanInput, "runnerId" | "provider" | "archiveId
 // runner_id and archive_id, like max_budget_usd. A github plan
 // sends no provider, which the engine reads as github, so an
 // engine from before providers takes it unchanged. An upload
-// plan names its zip by id.
+// plan names its zip by id. There is one Scan setting (ADR 0039),
+// still named here: an engine that gets no profile runs `quick`.
 // -----
 export function scanCreateBodyOf(input: CreateScanInput): ScanCreateBody {
   const { runnerId, provider, archiveId, maxBudgetUsd, scopePaths, ...scan } = input;
-  const body: ScanCreateBody = { ...scan, runner_id: runnerId };
+  const body: ScanCreateBody = { ...scan, profile: "standard", effort: "high", runner_id: runnerId };
   if (scopePaths !== undefined && scopePaths.length > 0) body.scope_paths = scopePaths;
   if (maxBudgetUsd !== undefined) body.max_budget_usd = maxBudgetUsd;
   if (provider !== undefined && provider !== DEFAULT_SOURCE_PROVIDER) body.provider = provider;
