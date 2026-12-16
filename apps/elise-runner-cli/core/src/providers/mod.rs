@@ -83,7 +83,7 @@ pub fn login_fix(address: &Address) -> String {
 
 // The job sources this Runner reads, sent with every claim: Elise hands an `archive` job (an
 // upload Scan) only to a Runner that lists it.
-pub const JOB_SOURCES: [&str; 3] = ["git", "archive", "cross_check"];
+pub const JOB_SOURCES: [&str; 4] = ["git", "archive", "cross_check", "verify_fix"];
 
 // An `archive` job (`upload`): the zip of the job this Runner claimed, downloaded into the work
 // folder and unpacked as `repo`. The zip itself is removed once unpacked.

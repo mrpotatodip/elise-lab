@@ -61,5 +61,7 @@ export const RUNNER_JOB_NOT_TOLD =
 export const RUNNER_JOB_NO_REPORT = "the audit finished without writing REPORT.md";
 export const RUNNER_JOB_ARCHIVE_REMOVED =
   "The zip this Scan reads was removed before the Runner could download it, so the Scan did not run. Upload the zip again and start a new Scan.";
+export const RUNNER_FIX_CHECK_UNSUPPORTED =
+  "runner_id: this Runner would run a fix check as a full Scan. Update the Runner on that computer and let it connect, then start the fix check again.";
 export const RUNNER_ARCHIVE_UNSUPPORTED =
   "runner_id: this Runner cannot read uploaded zips. Update the Runner on that computer and let it connect, then start the Scan again.";

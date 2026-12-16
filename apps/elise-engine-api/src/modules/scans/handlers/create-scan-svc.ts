@@ -13,6 +13,7 @@ import { ScanOptionsSchema, type ScanParams } from "#/schemas";
 import { normalizeBranchName } from "#/modules/branches";
 import {
   RUNNER_ARCHIVE_UNSUPPORTED,
+  RUNNER_FIX_CHECK_UNSUPPORTED,
   RUNNER_JOB_NOT_CONNECTED,
   RUNNER_PLAN_HOSTED_MESSAGE,
 } from "#/modules/runners/constants";
@@ -142,6 +143,8 @@ export const queueScanSvc = (
       if (sources === null) return yield* new Invalid({ message: RUNNER_JOB_NOT_CONNECTED });
       if (provider.capabilities.isArchive && !sources.includes("archive"))
         return yield* new Invalid({ message: RUNNER_ARCHIVE_UNSUPPORTED });
+      if (fixCheckOf !== undefined && !sources.includes("verify_fix"))
+        return yield* new Invalid({ message: RUNNER_FIX_CHECK_UNSUPPORTED });
     }
     const onRunner = runnerId !== undefined;
 
