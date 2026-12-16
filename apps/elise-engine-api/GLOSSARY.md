@@ -409,7 +409,7 @@ The customer that owns scans. In the database an Account is a Tenant row, and th
 _Avoid_: user, org
 
 **Account owner**:
-Agreed 2026-12-16, not built yet (ADR 0041): the one person of an Account who pays and, on Free, the only one who starts Scans. It is the person who signed up and created the Account, until they transfer ownership to another member, who must accept. The owner stays an admin and cannot leave before transferring. Not the **Owner** of a Coverage unit.
+Agreed 2026-12-16 (ADR 0041), built in spec #991: the one person of an Account who pays and, on Free, the only one who starts Scans. It is the person who signed up and created the Account, until they transfer ownership to another member, who must accept. The owner stays an admin and cannot leave before transferring. Not the **Owner** of a Coverage unit.
 _Avoid_: Owner (alone), payer, account admin
 
 **Tenant**:

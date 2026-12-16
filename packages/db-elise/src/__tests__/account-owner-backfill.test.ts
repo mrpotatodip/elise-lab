@@ -42,7 +42,7 @@ describe(`${MIGRATION}`, () => {
     expect(after.ownerPartyId).toBe(party.id);
   });
 
-  it("gives an Account that belongs to an organization party its earliest member who is a person", async () => {
+  it("gives an organization's Account its earliest admin who is a person, before an earlier member", async () => {
     const person = async (first: string) => {
       const [type] = await test.db.select().from(partyMasterTypes).where(eq(partyMasterTypes.key, "person"));
       const [party] = await test.db.insert(parties).values({ masterTypeId: type.id }).returning();
@@ -57,10 +57,19 @@ describe(`${MIGRATION}`, () => {
       .returning();
     await ensureTenantRoles(test.db, tenant.id);
     const role = await findTenantRole(test.db, tenant.id, "tenant_admin");
+    const memberRole = await findTenantRole(test.db, tenant.id, "workspace_member");
     const first = await person("First");
     const second = await person("Second");
+    const member = await person("Member");
     const at = (iso: string) => new Date(iso);
     await test.db.insert(partyRoles).values([
+      {
+        partyId: member,
+        tenantId: tenant.id,
+        roleId: memberRole!.id,
+        roleScope: "tenant",
+        createdAt: at("2026-10-01T00:00:00Z"),
+      },
       {
         partyId: second,
         tenantId: tenant.id,

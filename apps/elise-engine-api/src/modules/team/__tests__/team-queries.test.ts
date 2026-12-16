@@ -90,18 +90,6 @@ afterAll(async () => {
   await test.close();
 });
 
-describe("listTeamEffect", () => {
-  it("names the owner and says whether the caller is the owner", async () => {
-    const asCaller = async (userId: string | undefined) =>
-      (await run(listTeamEffect(test.http, tenantId, NOW, userId))).owner;
-
-    expect([await asCaller(adminUserId), await asCaller("someone-else")]).toEqual([
-      { partyId: adminPartyId, name: "Ada Rossi", isCaller: true },
-      { partyId: adminPartyId, name: "Ada Rossi", isCaller: false },
-    ]);
-  });
-});
-
 describe("createInviteEffect", () => {
   it("saves a pending invite with its Groups and lists it", async () => {
     const created = await run(

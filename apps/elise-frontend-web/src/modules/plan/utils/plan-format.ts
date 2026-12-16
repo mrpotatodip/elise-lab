@@ -173,7 +173,7 @@ export const planTrialSentence = (view: PlanTrialView) => {
     return "Your first Scan starts a 7-day free trial for one person. No card is needed.";
   const date = planDateLabel(view.endsAt);
   if (view.state === "ended") {
-    return `The free trial ended on ${date}. Subscribe to run new Scans. Reports, Findings and Files stay readable.`;
+    return `The free trial ended on ${date}. The account owner can subscribe to run new Scans. Reports, Findings and Files stay readable.`;
   }
   const days = view.daysLeft === 1 ? "1 day" : `${view.daysLeft} days`;
   return `Free trial: ${days} left, ends ${date}. No card is needed.`;

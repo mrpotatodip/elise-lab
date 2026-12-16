@@ -179,21 +179,18 @@ export const FREE_LIMIT_CODES = {
   runner: "FREE_RUNNER_LIMIT",
   zip: "FREE_ZIP_LIMIT",
   scan: "FREE_SCAN_LIMIT",
-  dailyStart: "FREE_DAILY_START_LIMIT",
   paused: "FREE_PLAN_PAUSED",
 } as const;
 
 // -----
-// Who starts Scans on Free (ADR 0041). Only the Account owner starts
-// one: another person gets 403 with ownerOnly.
+// Who starts Scans on Free
 // -----
 export const FREE_START_CODES = {
   ownerOnly: "FREE_OWNER_ONLY",
 } as const;
 
 // -----
-// Only the Account owner pays (ADR 0041): checkout, the Billing
-// portal and a Plan change refuse anyone else with 403 and this code.
+// Who pays
 // -----
 export const ACCOUNT_OWNER_ONLY_CODE = "ACCOUNT_OWNER_ONLY";
 

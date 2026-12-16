@@ -85,42 +85,24 @@ export const TeamInviteSchema = z.object({
   emailStatusAt: z.iso.datetime().nullable().optional(),
 });
 
-// -----
-// The Account owner (ADR 0041): the person who pays. isCaller says
-// whether the person asking is the owner. Optional on the reads while
-// an older engine does not send it.
-// -----
 export const AccountOwnerSchema = z.object({
   partyId: TeamPartyIdSchema,
   name: z.string(),
   isCaller: z.boolean(),
 });
 
-// -----
-// Handing the Account to a member (ADR 0041): the owner starts a
-// transfer to a member and the member accepts or declines it. One
-// transfer waits per Account and it stops after TEAM_INVITE_TTL_MS.
-// -----
 export const StartOwnerTransferBodySchema = z.object({ partyId: TeamPartyIdSchema });
 
 export const OwnerTransferSchema = z.object({
   id: z.uuid(),
   toPartyId: TeamPartyIdSchema,
-  expiresAt: z.iso.datetime(),
+  expiresAt: z.coerce.date().transform((d) => d.toISOString()),
 });
 
 export const OwnerTransferEndedSchema = z.object({ id: z.uuid() });
 
-// -----
-// The transfer still waiting, as a read shows it. Only the owner and
-// the named member get it; forCaller is true for the named member.
-// -----
 export const WaitingOwnerTransferSchema = OwnerTransferSchema.extend({ forCaller: z.boolean() });
 
-// -----
-// GET /team/owner-transfer: open to any member, because a named member
-// may hold no Power to read the Team.
-// -----
 export const OwnerTransferReadSchema = z.object({
   owner: AccountOwnerSchema.optional(),
   ownerTransfer: WaitingOwnerTransferSchema.nullable(),

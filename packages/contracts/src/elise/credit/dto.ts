@@ -9,7 +9,7 @@ import {
   TRIAL_STATUS_VALUES,
 } from "../enums";
 import { SCAN_PROFILES } from "../scan/dto";
-import { AccountOwnerSchema } from "../team/dto";
+import { AccountOwnerSchema } from "../team";
 import { CREDIT_DEFAULT_PLAN_KEY } from "./constants";
 
 // -----

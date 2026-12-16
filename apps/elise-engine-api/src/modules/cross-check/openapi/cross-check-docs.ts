@@ -52,6 +52,7 @@ export const startCrossCheckDoc = describeRoute({
     steps: [
       "The login needs the Power to start a Scan. A Project of another account is 404.",
       "A Project with fewer than two Repos is refused with 400.",
+      "On Free only the account owner starts one: another person gets a 403 with `FREE_OWNER_ONLY`. It does not count toward the Scans of the day.",
       "An account with no active Plan (and not on Free) is refused with 429, as a Scan is.",
       "The Runner must belong to the account and list `cross_check` in its claim sources, or the request is refused with 400 and the person is told to update the Runner. Nothing is queued.",
       "The job holds the Project's Repos, their roles and their open Findings, sealed at rest. The start is recorded in the Audit trail.",

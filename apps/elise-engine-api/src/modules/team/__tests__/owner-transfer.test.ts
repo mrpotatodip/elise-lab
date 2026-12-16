@@ -1,4 +1,5 @@
 import { and, eq, like } from "drizzle-orm";
+import { Effect } from "effect";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ensureTenantRoles, findTenantRole } from "@repo/db-elise";
@@ -17,6 +18,8 @@ import {
 import { fakeStripe } from "#/__tests__/fake-stripe";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
+import type { AppTxDbType } from "#/lib/db-connection";
+import { cancelOwnerTransferEffect, startOwnerTransferEffect } from "#/modules/team/queries";
 
 const DASHBOARD = "https://dashboard.example.test";
 const ErrorSchema = z.object({ error: z.object({ code: z.string().optional() }).nullable() });
@@ -213,6 +216,52 @@ describe("a transfer that waited too long", () => {
       ].toSorted(),
     );
     expect(await audit()).toContainEqual(["team.owner_transfer.expired", partyOf.ada, partyOf.bob]);
+  });
+});
+
+describe("ownership that moved while a request was on its way", () => {
+  const moveToCy = () => test.raw.update(tenants).set({ ownerPartyId: partyOf.cy }).where(eq(tenants.id, accountId));
+  const afterOwnershipMoved = (): AppTxDbType =>
+    Object.create(test.pool, {
+      transaction: {
+        value: async (run: Parameters<typeof test.pool.transaction>[0]) => {
+          await moveToCy();
+          return test.pool.transaction(run);
+        },
+      },
+    });
+
+  it.each([
+    {
+      step: "start",
+      run: (db: AppTxDbType) =>
+        startOwnerTransferEffect(db, {
+          tenantId: accountId,
+          actorUserId: "ada",
+          toPartyId: partyOf.dee,
+          now: new Date(),
+          expiresAt: new Date(Date.now() + 86_400_000),
+        }),
+    },
+    {
+      step: "cancel",
+      run: (db: AppTxDbType) =>
+        cancelOwnerTransferEffect(db, { tenantId: accountId, actorUserId: "ada", now: new Date() }),
+    },
+  ])("refuses the old owner's $step and leaves the waiting transfer alone", async ({ run }) => {
+    await startTo("ada", "bob");
+    const failure = await Effect.runPromise(Effect.flip(run(afterOwnershipMoved())));
+    expect([failure._tag, (await transfers()).map((row) => [row.toPartyId, row.resolution])]).toEqual([
+      "Forbidden",
+      [[partyOf.bob, null]],
+    ]);
+  });
+
+  it("cannot be taken by accepting a transfer the old owner started", async () => {
+    await startTo("ada", "bob");
+    await moveToCy();
+    const response = await send("bob", "/accept", "POST");
+    expect([response.status, await ownerOf()]).toEqual([404, partyOf.cy]);
   });
 });
 

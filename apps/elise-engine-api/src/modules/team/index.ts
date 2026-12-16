@@ -5,7 +5,11 @@ import {
   createTeamInviteAPI,
   listTeamAPI,
   listTeamRolesAPI,
-  ownerTransferAPI,
+  readOwnerTransferAPI,
+  startOwnerTransferAPI,
+  cancelOwnerTransferAPI,
+  acceptOwnerTransferAPI,
+  declineOwnerTransferAPI,
   previewTeamInviteAPI,
   resetTeamMemberTwoFactorAPI,
   revokeTeamInviteAPI,
@@ -19,7 +23,11 @@ app.route("/", listTeamRolesAPI);
 app.route("/", createTeamInviteAPI);
 app.route("/", revokeTeamInviteAPI);
 app.route("/", resetTeamMemberTwoFactorAPI);
-app.route("/", ownerTransferAPI);
+app.route("/", readOwnerTransferAPI);
+app.route("/", startOwnerTransferAPI);
+app.route("/", cancelOwnerTransferAPI);
+app.route("/", acceptOwnerTransferAPI);
+app.route("/", declineOwnerTransferAPI);
 app.route("/", twoFactorRequirementAPI);
 app.route("/", previewTeamInviteAPI);
 app.route("/", acceptTeamInviteAPI);

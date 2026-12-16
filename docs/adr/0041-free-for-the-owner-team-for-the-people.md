@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Free for the owner, Team for the people
 
-Agreed 2026-12-16; not built yet. It changes the limits of Free in ADR 0030. Nobody pays yet, so a person working alone should be able to use Elise on all their computers for free. A second person who wants to start Scans is the reason to buy Team. Scans run on the customer's own computer and AI login, so a Free Scan costs us under one cent in database time.
+Agreed 2026-12-16; built in spec #991, live once that release is deployed. It changes the limits of Free in ADR 0030. Nobody pays yet, so a person working alone should be able to use Elise on all their computers for free. A second person who wants to start Scans is the reason to buy Team. Scans run on the customer's own computer and AI login, so a Free Scan costs us under one cent in database time.
 
 ## Decision
 

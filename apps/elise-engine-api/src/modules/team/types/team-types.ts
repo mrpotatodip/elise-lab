@@ -1,3 +1,4 @@
+import type { AppTxDbType } from "#/lib/db-connection";
 import type { Conflict, DbError, Forbidden, Invalid, NotFound } from "#/lib/effect-query";
 import type { FreeSwitch } from "#/modules/billing";
 import type { QueuedEmail, TeamInviteEmail } from "#/modules/email";
@@ -36,3 +37,10 @@ export type AcceptInvite = {
   signedInUserId: string | undefined;
   newLogin: { firstName: string; lastName: string; passwordHash: string } | undefined;
 };
+
+// -----
+// Owner transfer
+// -----
+export type TransferTx = Parameters<Parameters<AppTxDbType["transaction"]>[0]>[0];
+export type TransferFailure = NotFound | Invalid | Forbidden;
+export type TransferOutcome<A> = { ok: true; value: A } | { ok: false; failure: TransferFailure };

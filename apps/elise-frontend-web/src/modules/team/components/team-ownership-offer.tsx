@@ -1,23 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
-import { retryRead, writeProblem } from "#/lib/engine-timeout";
+import { retryRead } from "#/lib/engine-timeout";
 import { planDateLabel } from "#/modules/plan";
-import { answerOwnerTransfer } from "../api";
-import { ownerTransferQuery, teamKeys } from "../hooks";
+import { ownerTransferQuery, useTeamActions } from "../hooks";
 
 export function TeamOwnershipOffer() {
-  const queryClient = useQueryClient();
   const { data } = useQuery({ ...ownerTransferQuery(), retry: retryRead });
-  const answer = useMutation({
-    mutationFn: (choice: "accept" | "decline") => answerOwnerTransfer({ data: { answer: choice } }),
-    onSuccess: async (_ended, choice) => {
-      if (choice === "accept") window.location.reload();
-      else await queryClient.invalidateQueries({ queryKey: teamKeys.all });
-    },
-    onError: (error) => toast.error(writeProblem("We couldn't answer the offer.", error)),
-  });
+  const { answerOwnerTransfer: answer } = useTeamActions();
 
   const transfer = data?.ownerTransfer;
   if (!transfer?.forCaller) return null;

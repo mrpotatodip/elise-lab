@@ -42,3 +42,41 @@ POST {{baseUrl}}/team/invites/<token>/accept
 Content-Type: application/json
 
 { "firstName": "Bo", "lastName": "Chen", "password": "correct-horse-battery" }
+
+###
+
+# Any member: who owns the account, and a waiting transfer the caller may see.
+GET {{baseUrl}}/team/owner-transfer
+Authorization: Bearer <session-token>
+x-account-id: {{account}}
+
+###
+
+# The account owner offers ownership to a member.
+POST {{baseUrl}}/team/owner-transfer
+Authorization: Bearer <session-token>
+x-account-id: {{account}}
+Content-Type: application/json
+
+{ "partyId": "0c1f6d3a-7a3f-4a58-9d3e-5f1c0a7b9a10" }
+
+###
+
+# The account owner takes the offer back.
+DELETE {{baseUrl}}/team/owner-transfer
+Authorization: Bearer <session-token>
+x-account-id: {{account}}
+
+###
+
+# The named member accepts.
+POST {{baseUrl}}/team/owner-transfer/accept
+Authorization: Bearer <session-token>
+x-account-id: {{account}}
+
+###
+
+# The named member declines.
+POST {{baseUrl}}/team/owner-transfer/decline
+Authorization: Bearer <session-token>
+x-account-id: {{account}}

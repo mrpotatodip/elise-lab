@@ -1,37 +1,19 @@
 import { useState } from "react";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { writeProblem } from "#/lib/engine-timeout";
 import { planDateLabel } from "#/modules/plan";
-import { cancelOwnerTransfer, startOwnerTransfer } from "../api";
-import { teamKeys, teamQuery } from "../hooks";
+import { teamQuery, useTeamActions } from "../hooks";
 import { TeamConfirmDialog } from "./team-confirm-dialog";
 
 const TEXT = "max-w-copy text-sm leading-relaxed text-muted-foreground";
 
 export function TeamOwnerCard() {
   const { data: team } = useSuspenseQuery(teamQuery());
-  const queryClient = useQueryClient();
   const [picked, setPicked] = useState<string | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: teamKeys.all });
-
-  const start = useMutation({
-    mutationFn: (partyId: string) => startOwnerTransfer({ data: { partyId } }),
-    onSuccess: async () => {
-      setPicked(null);
-      await refresh();
-    },
-    onError: (error) => toast.error(writeProblem("We couldn't start the transfer.", error)),
-  });
-  const cancel = useMutation({
-    mutationFn: () => cancelOwnerTransfer(),
-    onSuccess: refresh,
-    onError: (error) => toast.error(writeProblem("We couldn't cancel the transfer.", error)),
-  });
+  const { startOwnerTransfer: start, cancelOwnerTransfer: cancel } = useTeamActions();
 
   const { owner, ownerTransfer } = team;
   if (owner?.isCaller !== true) return null;
@@ -95,7 +77,7 @@ export function TeamOwnerCard() {
               variant="outline"
               disabled={picked === null || start.isPending}
               onClick={() => {
-                if (picked !== null) start.mutate(picked);
+                if (picked !== null) start.mutate(picked, { onSuccess: () => setPicked(null) });
               }}
             >
               Transfer ownership

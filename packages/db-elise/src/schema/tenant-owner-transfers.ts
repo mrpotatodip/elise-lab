@@ -6,11 +6,6 @@ import { tenants } from "./tenant";
 
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
 
-// -----
-// A transfer of the Account owner (ADR 0041). At most one is waiting
-// for each Tenant: a row with no resolution. Ending it sets the
-// resolution and the time; the rows stay as history.
-// -----
 export const tenantOwnerTransfers = pgTable(
   "tenant_owner_transfers",
   {
