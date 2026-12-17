@@ -363,3 +363,65 @@ fn the_scan_commands_need_a_scan() {
         failure(&runner.run(&args, ""), 2, "usage");
     }
 }
+
+fn scan_ids(value: &Value) -> Vec<String> {
+    value["scans"].as_array().unwrap().iter().map(|scan| scan["id"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn scans_without_the_new_flags_print_the_whole_list_and_no_total() {
+    let (_engine, runner) = seeded("read");
+
+    let shown = json_of(&runner.run(&["scans", "--json"], ""));
+
+    assert_eq!(scan_ids(&shown).len(), 5);
+    assert!(shown.get("total").is_none() && shown.get("truncated").is_none(), "{shown}");
+}
+
+#[test]
+fn scans_limit_keeps_the_newest_and_says_how_many_there_were() {
+    let (_engine, runner) = seeded("read");
+
+    let cut = json_of(&runner.run(&["scans", "--limit", "2", "--json"], ""));
+    let whole = json_of(&runner.run(&["scans", "--limit", "9", "--json"], ""));
+
+    assert_eq!(scan_ids(&cut), [NEWEST, SIBLING]);
+    assert_eq!((&cut["total"], &cut["truncated"]), (&json!(5), &json!(true)));
+    assert_eq!((&whole["total"], &whole["truncated"]), (&json!(5), &json!(false)));
+}
+
+#[test]
+fn scans_fields_short_keeps_exactly_the_five_keys() {
+    let (_engine, runner) = seeded("read");
+
+    let shown = json_of(&runner.run(&["scans", "--fields", "short", "--json"], ""));
+
+    for scan in shown["scans"].as_array().unwrap() {
+        let mut keys: Vec<&str> = scan.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort();
+        assert_eq!(keys, ["branch", "createdAt", "id", "repo", "status"], "{shown}");
+    }
+    assert_eq!((&shown["ok"], &shown["exitCode"]), (&json!(true), &json!(0)));
+}
+
+#[test]
+fn scans_unknown_field_exits_2_and_lists_the_known_names() {
+    let (_engine, runner) = seeded("read");
+
+    let output = runner.run(&["scans", "--fields", "id,colour", "--json"], "");
+
+    let error = failure(&output, 2, "usage")["error"].clone();
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("colour") && message.contains("createdAt") && message.contains("profile"), "{message}");
+}
+
+#[test]
+fn scans_limit_with_a_repo_cuts_after_the_filter_and_fields_need_json() {
+    let (_engine, runner) = seeded("read");
+
+    let cut = json_of(&runner.run(&["scans", "--repo", "acme/gadgets", "--limit", "1", "--json"], ""));
+    let plain = runner.run(&["scans", "--fields", "short"], "");
+
+    assert_eq!((scan_ids(&cut), &cut["total"]), (vec![RUNNING.to_string()], &json!(2)));
+    assert_eq!(plain.code, 2, "{}{}", plain.stdout, plain.stderr);
+}
