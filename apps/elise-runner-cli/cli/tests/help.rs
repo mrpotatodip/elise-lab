@@ -144,10 +144,56 @@ fn the_top_help_groups_commands_one_line_each() {
 
     assert_eq!(help.code, 0);
     for command in table["commands"].as_array().unwrap() {
-        let line = format!("{:<17}{}", command["name"].as_str().unwrap(), command["summary"].as_str().unwrap());
-        assert!(help.stdout.lines().any(|found| found.trim() == line.trim()), "{line}\n{}", help.stdout);
+        let (name, summary) = (command["name"].as_str().unwrap(), command["summary"].as_str().unwrap());
+        let listed = help.stdout.lines().any(|found| found.trim_start().strip_prefix(name).is_some_and(|rest| rest.trim() == summary));
+        assert!(listed, "{name} {summary}\n{}", help.stdout);
     }
     assert!(help.stdout.contains("Run Scans:"), "{}", help.stdout);
+}
+
+#[test]
+fn every_name_in_the_top_help_lists_has_a_space_before_its_summary() {
+    let runner = offline_runner();
+    let table = table(&runner);
+
+    let help = runner.run(&["--help"], "");
+
+    assert_eq!(help.code, 0);
+    let entries = table["commands"].as_array().unwrap().iter().chain(table["topics"].as_array().unwrap());
+    for entry in entries {
+        let (name, summary) = (entry["name"].as_str().unwrap(), entry["summary"].as_str().unwrap());
+        let line = help
+            .stdout
+            .lines()
+            .find(|found| found.trim_start().starts_with(name) && found.contains(summary))
+            .unwrap_or_else(|| panic!("{name} not listed:\n{}", help.stdout));
+        let after_name = line.trim_start().strip_prefix(name).unwrap();
+        assert!(after_name.starts_with(' '), "no space after `{name}`: {line}");
+    }
+}
+
+#[test]
+fn no_help_page_runs_a_sentence_into_the_next() {
+    let runner = offline_runner();
+    let table = table(&runner);
+    let mut pages = vec![("--help".to_string(), runner.run(&["--help"], "").stdout)];
+    for command in table["commands"].as_array().unwrap() {
+        let name = command["name"].as_str().unwrap();
+        pages.push((name.to_string(), runner.run(&[name, "--help"], "").stdout));
+    }
+    for topic in table["topics"].as_array().unwrap() {
+        let name = topic["name"].as_str().unwrap();
+        pages.push((format!("help {name}"), runner.run(&["help", name], "").stdout));
+    }
+
+    for (page, text) in pages {
+        let chars: Vec<char> = text.chars().collect();
+        for at in 1..chars.len().saturating_sub(1) {
+            let glued = chars[at] == '.' && chars[at + 1].is_ascii_uppercase() && chars[at - 1].is_ascii_lowercase();
+            let near: String = chars[at.saturating_sub(15)..(at + 15).min(chars.len())].iter().collect();
+            assert!(!glued, "{page}: sentence run together near `{near}`");
+        }
+    }
 }
 
 #[test]
