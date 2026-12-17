@@ -52,13 +52,19 @@ export const ScanStatusSchema = documentFields(ContractScanStatusSchema, {
   },
   fixCheckOf: {
     description:
-      "The first Scan this fix check looks again for. A fix check is a one-off Scan: its diff says which old problems it found again. Null for any other scan.",
+      "The first Scan whose open problems this fix check verifies. A fix check is a one-off Scan: its diff holds the answers. Null for any other scan.",
+  },
+  verifyOnly: {
+    description:
+      "True for a fix check: it looked for no new problems and records no findings, and its diff answers each problem in `fixCheck.answers`. False for a fix check run before 2026-12-17, which also looked for new problems.",
   },
   status: { example: "succeeded" },
   createdAt: { example: "2026-11-07T02:45:14.278Z" },
   files: { example: ["REPORT.md", "findings.json"] },
   step: { example: "auditing", description: "Where a running scan is. Null once it ends." },
-  summary: { description: "What a finished lite scan found. Null for any other scan." },
+  summary: {
+    description: "What a finished lite scan found. Null for any other scan, and always for a verify-only fix check.",
+  },
   commitTotals: {
     description:
       "What all succeeded scans of this scan's commit reported together: the number of different problems, the number of scans, how many of those did not finish their coverage, and per fingerprint how many scans reported it. Only on GET /scans/:scanId of a succeeded scan, once the commit has two or more. It changes no severity and no verdict.",

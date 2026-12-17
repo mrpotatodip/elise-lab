@@ -134,6 +134,7 @@ pub(crate) async fn scan_zip(
         runner_id: &runner.id,
         archive_id: Some(&sent.archive.id),
         fix_check_of: fix_check,
+        fix_check_findings: &args.findings,
         settings: &choices.settings,
     };
     let queued = match scan_start::start(client, &request).await {

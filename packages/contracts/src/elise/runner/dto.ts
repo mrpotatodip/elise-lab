@@ -185,6 +185,7 @@ export const RunnerJobSchema = z.object({
   // resumesScanId.
   // -----
   earlierScanIds: z.array(z.string()).optional(),
+  verifyOnly: z.boolean().optional(),
 });
 
 export const RunnerPhaseAgentRunsSchema = z.object({

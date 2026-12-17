@@ -2,6 +2,7 @@ use crate::access;
 use crate::commands;
 use crate::json;
 use crate::repos::{day, print_table};
+use crate::results::verify_only_line;
 use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary, TraceEntry};
@@ -114,7 +115,7 @@ fn summary_json(summary: &Summary) -> Value {
 }
 
 fn detail_json(scan: &ScanDetail) -> Value {
-    json!({
+    let mut shown = json!({
         "id": scan.scan_id,
         "repo": scan.repo,
         "repoId": scan.repo_id,
@@ -135,7 +136,11 @@ fn detail_json(scan: &ScanDetail) -> Value {
         "runner": scan.runner.as_ref().map(|runner| json!({ "id": runner.id, "name": runner.name })),
         "resumes": scan.resumes_scan_id,
         "resumedBy": scan.resumed_by_scan_id,
-    })
+    });
+    if scan.verify_only {
+        shown["verifyOnly"] = json!(true);
+    }
+    shown
 }
 
 fn print_detail(scan: &ScanDetail) {
@@ -164,6 +169,9 @@ fn print_detail(scan: &ScanDetail) {
         for phase in spend.phases.iter().flatten() {
             println!("  {}  {}", phase.phase, money(phase.cost_usd));
         }
+    }
+    if scan.verify_only {
+        println!("{}", verify_only_line(&scan.scan_id));
     }
     if let Some(summary) = &scan.summary {
         let severity = &summary.severity;

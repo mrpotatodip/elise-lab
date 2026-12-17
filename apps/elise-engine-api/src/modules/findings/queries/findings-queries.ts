@@ -145,6 +145,20 @@ const listRows = (
     catch: toDbError,
   });
 
+export const verifyOnlyScanEffect = (
+  db: Pick<AppDbType, "select">,
+  tenantId: string,
+  scanId: string,
+): Effect.Effect<boolean, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ verifyOnly: scans.verifyOnly })
+        .from(scans)
+        .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId))),
+    catch: toDbError,
+  }).pipe(Effect.map(([row]) => row?.verifyOnly ?? false));
+
 export const findingRepoIdEffect = (
   db: Pick<AppDbType, "select">,
   tenantId: string,

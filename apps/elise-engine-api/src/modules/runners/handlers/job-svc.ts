@@ -23,6 +23,7 @@ import {
 } from "#/modules/scan-phases";
 import { neonScanRepo } from "#/modules/scan-ledger";
 import {
+  RUNNER_FIX_CHECK_UNSUPPORTED,
   RUNNER_JOB_ARCHIVE_REMOVED,
   RUNNER_JOB_BAD_OPTIONS,
   RUNNER_JOB_NO_REPORT,
@@ -34,6 +35,7 @@ import {
 import { CANNOT_READ, openJobText, sealerEffect, unsealerEffect, type Sealer } from "#/modules/sealed-data";
 import {
   claimRunnerJobEffect,
+  markVerifyOnlyEffect,
   earlierScanIdsEffect,
   readRunnerJobEffect,
   recordRunnerSourcesEffect,
@@ -70,6 +72,7 @@ export const claimJobSvc = (
       runnerId,
       readsArchive,
       readsOwnModel: ownModel,
+      verifiesFixes: sources.includes("verify_fix"),
       previousMaps,
       masterKey,
       onlyScanId,
@@ -162,6 +165,11 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
       yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_JOB_ARCHIVE_REMOVED, now);
       return yield* claimNextJob(claim);
     }
+    const verifyOnly = yield* markVerifyOnlyEffect(db, row.tenantId, row.scanId, claim.verifiesFixes);
+    if (verifyOnly !== null && !verifyOnly) {
+      yield* failClaimed(db, sealer, runnerId, row.scanId, RUNNER_FIX_CHECK_UNSUPPORTED, now);
+      return yield* claimNextJob(claim);
+    }
     const personModel = options.value.ownModel === true && readsOwnModel;
     if (options.value.ownModel === true && !readsOwnModel) {
       yield* saveScanModelEffect(db, row.tenantId, row.scanId, options.value.model);
@@ -171,7 +179,13 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
       ...(yield* scanHandoverFilesSvc(
         db,
         row.tenantId,
-        { scanId: row.scanId, repoUrl: row.repoUrl, ref: row.ref ?? undefined, folders: options.value.scopePaths },
+        {
+          scanId: row.scanId,
+          repoUrl: row.repoUrl,
+          ref: row.ref ?? undefined,
+          folders: options.value.scopePaths,
+          named: options.value.fixCheckFindings,
+        },
         masterKey,
       )),
       ...(previousMaps === undefined
@@ -199,6 +213,7 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
       priorsJson: row.priorsJson,
     };
     if (handoverFiles.length > 0) job.handoverFiles = handoverFiles;
+    if (verifyOnly) job.verifyOnly = true;
     if (row.resumesScanId !== null) {
       job.resume = true;
       job.resumesScanId = row.resumesScanId;

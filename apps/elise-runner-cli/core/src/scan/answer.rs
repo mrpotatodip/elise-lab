@@ -3,10 +3,10 @@ use super::control::Stop;
 use super::tools::Tools;
 use serde_json::Value;
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 const CHECKING_DIR: &str = "answer-check";
-const READ_MAX: u64 = 8_000_000;
 
 pub(super) enum Refused {
     Answer(String),
@@ -89,6 +89,19 @@ pub(super) fn in_repo(repo: &Path, path: &str) -> Option<PathBuf> {
     fs::canonicalize(root.join(path)).ok().filter(|found| relative && found.starts_with(&root))
 }
 
+fn line_count(path: &Path) -> std::io::Result<u64> {
+    let mut reader = BufReader::new(fs::File::open(path)?);
+    let (mut newlines, mut open) = (0, false);
+    loop {
+        let bytes = reader.fill_buf()?;
+        let Some(last) = bytes.last() else { return Ok(newlines + u64::from(open)) };
+        open = *last != b'\n';
+        newlines += bytes.iter().filter(|byte| **byte == b'\n').count() as u64;
+        let read = bytes.len();
+        reader.consume(read);
+    }
+}
+
 pub(super) fn check_places(repo: &Path, record: &Value) -> Result<(), String> {
     for place in places_of(record) {
         let file = place["file"].as_str().unwrap_or_default();
@@ -96,12 +109,7 @@ pub(super) fn check_places(repo: &Path, record: &Value) -> Result<(), String> {
             return Err(format!("{file} is not a file of the repository. Write paths from the repository's root."));
         };
         let line = place["line"].as_u64().unwrap_or(0);
-        if fs::metadata(&found).is_ok_and(|found| found.len() > READ_MAX) {
-            continue;
-        }
-        let bytes = fs::read(&found).map_err(|e| format!("{file} could not be read: {e}"))?;
-        let newlines = bytes.iter().filter(|byte| **byte == b'\n').count() as u64;
-        let lines = newlines + u64::from(bytes.last().is_some_and(|byte| *byte != b'\n'));
+        let lines = line_count(&found).map_err(|e| format!("{file} could not be read: {e}"))?;
         if line == 0 || line > lines {
             return Err(format!("{file} has {lines} lines, so it has no line {line}."));
         }

@@ -89,6 +89,19 @@ fn scan_sends_the_branch_and_budget_and_takes_the_one_profile_by_either_name() {
 }
 
 #[test]
+fn a_fix_check_on_this_computer_tells_elise_it_can_verify_before_it_starts() {
+    let (engine, runner) = seeded();
+    paired(&engine, &runner);
+    engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--runner", RUNNER_ID, "--yes"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let sources = engine.claims().iter().map(|claim| claim["sources"].to_string()).collect::<String>();
+    assert!(sources.contains("verify_fix"), "{sources}");
+}
+
+#[test]
 fn scan_with_fix_check_names_the_first_scan_by_a_prefix_of_its_id() {
     let (engine, runner) = seeded();
     let first = "0abcdef12-1111-4111-8111-111111111111";
@@ -99,6 +112,80 @@ fn scan_with_fix_check_names_the_first_scan_by_a_prefix_of_its_id() {
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     assert_eq!(engine.scan_posts()[0]["fix_check_of"], json!(first));
     assert_eq!(json_of(&output)["scan"]["fixCheckOf"], json!(first));
+}
+
+#[test]
+fn the_end_of_a_waited_verify_only_fix_check_says_it_did_not_look_for_new_problems() {
+    let (engine, runner) = seeded();
+    let first = "0abcdef12-1111-4111-8111-111111111111";
+    engine.add_scan(support::scan_json(first, WIDGETS, "acme/widgets", "succeeded"));
+    engine.script_new_scan(&["succeeded"]);
+    engine.set_report(NEW_SCAN_ID, "# Report\n");
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--yes", "--wait"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains("it did not look for new problems"), "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains("verify the open problems of Scan"), "{}", output.stdout);
+    assert!(output.stdout.contains(&format!("elise diff {NEW_SCAN_ID}")), "{}", output.stdout);
+}
+
+#[test]
+fn fail_on_of_a_fix_check_exits_10_unless_every_problem_at_or_above_the_severity_is_fix_seen() {
+    let first = "0abcdef12-1111-4111-8111-111111111111";
+    let problem = |severity: &str, answer: &str| json!({ "fingerprint": format!("{severity}-{answer}"), "severity": severity, "title": "Old", "answer": answer });
+    for (answers, code, matching) in [
+        (vec![problem("high", "still_there"), problem("medium", "fix_seen")], 10, 1),
+        (vec![problem("critical", "cant_tell"), problem("high", "cant_tell")], 10, 2),
+        (vec![problem("critical", "fix_seen"), problem("medium", "still_there")], 0, 0),
+        (vec![], 0, 0),
+    ] {
+        let (engine, runner) = seeded();
+        engine.add_scan(support::scan_json(first, WIDGETS, "acme/widgets", "succeeded"));
+        engine.script_new_scan(&["succeeded"]);
+        engine.set_report(NEW_SCAN_ID, "# Report\n");
+        engine.set_diff(NEW_SCAN_ID, json!({ "scanId": NEW_SCAN_ID, "fixCheck": { "firstScanId": first, "answers": answers } }));
+
+        let args = ["scan", "acme/widgets", "--fix-check", "0abcdef1", "--yes", "--wait", "--fail-on", "high", "--json"];
+        let output = runner.run(&args, "");
+
+        assert_eq!(output.code, code, "{answers:?}: {}{}", output.stdout, output.stderr);
+        assert_eq!(json_of(&output)["scan"]["failOn"], json!({ "severity": "high", "matching": matching }), "{answers:?}");
+    }
+}
+
+#[test]
+fn a_folder_with_a_fix_check_is_refused_before_anything_starts() {
+    let (engine, runner) = seeded();
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--folder", "apps/api", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "fix_check_takes_no_folder");
+    assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
+}
+
+#[test]
+fn each_finding_of_a_fix_check_is_sent_to_elise_which_checks_only_those() {
+    let (engine, runner) = seeded();
+    engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
+    let args = ["scan", "acme/widgets", "--fix-check", "0abcdef1", "--finding", "aaaaaaaa", "--finding", "bbbbbbbb", "--yes", "--json"];
+
+    let output = runner.run(&args, "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert_eq!(engine.scan_posts()[0]["fix_check_findings"], json!(["aaaaaaaa", "bbbbbbbb"]));
+}
+
+#[test]
+fn a_finding_without_a_fix_check_is_refused_before_anything_starts() {
+    let (engine, runner) = seeded();
+
+    let output = runner.run(&["scan", "acme/widgets", "--finding", "aaaaaaaa", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "finding_needs_fix_check", "{}", output.stdout);
+    assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
 }
 
 #[test]

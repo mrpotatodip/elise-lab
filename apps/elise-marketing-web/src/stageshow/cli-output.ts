@@ -241,18 +241,14 @@ export const SKILL_OUTPUT = [
 
 // Step 3 is the dashboard, not the CLI: the Fix check of the hero's Scan, as the Scan page shows it
 // (scan-fix-check-card.tsx on the dashboard). The findings are the hero's six. Made up: the answer
-// each one gets, the fix branch's commit and its times. The branch is named the way the Elise
-// skill names it (`elise-fix/<short ID of the first Scan>`).
-export type FixAnswer = "foundAgain" | "notFound" | "notRechecked";
+// each one gets, its evidence or reason, the fix branch's commit and its times. The branch is named
+// the way the Elise skill names it (`elise-fix/<short ID of the first Scan>`).
+export type FixAnswer = "still_there" | "cant_tell" | "fix_seen";
 export const FIX_BRANCH = `elise-fix/${SHORT_ID}`;
 export const FIX_COMMIT = "b91d4e0";
 export const FIX_TOOK = "4m 46s";
-/** The answer for each of FINDINGS, in the same order. */
-export const FIX_ANSWERS: FixAnswer[] = [
-  "notFound",
-  "notFound",
-  "foundAgain",
-  "notRechecked",
-  "notRechecked",
-  "notRechecked",
+export const FIX_ANSWERS: { answer: FixAnswer; evidence: string }[] = [
+  { answer: "fix_seen", evidence: "Stopped by the code at server/src/auth.js:12" },
+  { answer: "cant_tell", evidence: "The values now come from a file that is not in the repository" },
+  { answer: "still_there", evidence: "The search text still reaches new Function" },
 ];

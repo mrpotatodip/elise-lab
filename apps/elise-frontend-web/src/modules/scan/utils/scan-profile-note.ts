@@ -8,8 +8,16 @@ const RANK = { quick: 1, standard: 2, deep: 3 } as const;
 const nameOf = (profile: ScanStatus["profile"]) =>
   SCAN_PROFILE_NAMES.find((option) => option.value === profile)?.label ?? profile;
 
-export function scanPartialNote(scan: Pick<ScanStatus, "partial">) {
+export function scanPartialNote(scan: Pick<ScanStatus, "partial" | "verifyOnly">) {
   if (scan.partial !== true) return null;
+  if (scan.verifyOnly) {
+    return {
+      badge: "Partial scan",
+      title: "This fix check is partial.",
+      detail:
+        "It did not reach every problem. Those it did not reach read Can't tell. REPORT.md says what stopped. Run the fix check again to check them.",
+    };
+  }
   return {
     badge: "Partial scan",
     title: "This scan is partial.",

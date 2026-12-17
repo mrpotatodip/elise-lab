@@ -5,11 +5,12 @@ use clap::{Arg, ArgAction, ArgMatches, Command};
 const WORDS: &str = "words";
 type About = fn() -> String;
 
-pub const TAKES: [(&str, About); 24] = [
+pub const TAKES: [(&str, About); 25] = [
     ("--model", || "a model".to_string()),
     ("--effort", || "an effort level".to_string()),
     ("--folder", || "a folder, written from the repo's root".to_string()),
     ("--fix-check", || "the ID of the first Scan".to_string()),
+    ("--finding", || "the fingerprint of an open problem".to_string()),
     ("--fail-on", severities),
     ("--branch", || "a branch name".to_string()),
     ("--profile", || "a profile".to_string()),

@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import type { scanFindings, scans } from "@repo/db-elise/schema";
+import type { scanFindings, scans, StoredFixCheckAnswer } from "@repo/db-elise/schema";
 import type { ProfileMetValue, SCAN_PROFILES, ScanUsage } from "@repo/contracts/elise";
 import type { DbError, ExternalError, ParseError } from "#/lib/effect-query";
 import type { ScanParams, ScanState } from "#/schemas";
@@ -32,6 +32,7 @@ export type ScanResults = {
   partial: boolean;
   profileMet: ProfileMetValue | null;
   openProblemChecks: OpenProblemCheck[] | null;
+  fixCheckAnswers: StoredFixCheckAnswer[] | null;
 };
 export type SealedScanResults = { profile: ScanResults | null; findings: NewFindingRow[]; error: string | null };
 

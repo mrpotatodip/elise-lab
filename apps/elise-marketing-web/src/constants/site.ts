@@ -52,7 +52,7 @@ export const HERO = {
 } as const;
 
 export const LEDE =
-  "Elise is a security audit your coding agent runs from the terminal. One command gives it the instructions, so you never learn the flags. Tell it to scan the repository with Elise. It asks before it starts, runs the audit on your own computer and AI subscription, and reads you the findings. It fixes the ones you pick, then has Elise look again.";
+  "Elise is a security audit your coding agent runs from the terminal. One command gives it the instructions, so you never learn the flags. Tell it to scan the repository with Elise. It asks before it starts, runs the audit on your own computer and AI subscription, and reads you the findings. It fixes the ones you pick, then has Elise check the fixes.";
 
 // Under the hero buttons: where they lead, before anyone clicks.
 export const HERO_HINT =
@@ -65,7 +65,7 @@ export const PICTURE_LABELS = {
     "A terminal. The install command runs. Then elise login opens the browser to approve this computer, and elise skill install writes the instructions the coding agent reads.",
   scan: "A coding agent's terminal. The coding agent names the repository, the branch and the coverage and asks whether to start. After a yes, the scan runs through recon, hunt, check and report.",
   fixCheck:
-    "The Elise dashboard after a fix check. Each open finding from the first scan shows its answer: found again, not found or not re-checked. Every name and number is made up.",
+    "The Elise dashboard after a fix check. Each of three findings from the first scan shows its answer: fix seen, still there or can't tell. Fix seen names the file and line of the code that stops the problem. Every name and number is made up.",
 } as const;
 
 // Each step is a lead sentence and two or three short points, in plain technical English: one idea per
@@ -91,12 +91,12 @@ export const STEPS = [
     ],
   },
   {
-    title: "It fixes, then Elise looks again",
+    title: "It fixes, then Elise checks the fixes",
     text: "Your coding agent reads the findings back with their file, severity and fix, and asks which ones to fix.",
     points: [
       "It fixes them on a branch of its own and asks before it pushes.",
-      "A fix check looks again for every open problem the first scan found. Each one comes back found again, not found or not re-checked.",
-      "Not found is never fixed. You mark a finding fixed in Elise after the merge.",
+      "A fix check verifies the open problems from the first scan and looks for no new ones. Each comes back fix seen, still there or can't tell.",
+      "Fix seen is not fixed. You mark a finding fixed in Elise after the merge. Run an ordinary scan before you ship.",
     ],
   },
 ] as const;

@@ -91,6 +91,7 @@ pub(super) fn test_job() -> Job {
         earlier_scan_ids: Vec::new(),
         handover_files: Vec::new(),
         priors_json: String::new(),
+        verify_only: false,
         new_flow: false,
     }
 }

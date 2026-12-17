@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { Invalid, NotFound, type Conflict, type DbError } from "#/lib/effect-query";
+import { Invalid, NotFound, type Conflict, type DbError, type ExternalError } from "#/lib/effect-query";
 import type {
   RepoBranchList,
   RepoDetail,
@@ -97,7 +97,7 @@ export const scanDiffSvc = (
   accountId: string,
   scanId: string,
   unsealer: Effect.Effect<Unsealer, DbError>,
-): Effect.Effect<ScanDiff, NotFound | Invalid | DbError> =>
+): Effect.Effect<ScanDiff, NotFound | Invalid | DbError | ExternalError> =>
   Effect.flatMap(unsealer, (opened) => scanDiffEffect(db, accountId, scanId, opened));
 
 export const withCommitTotalsSvc = (
@@ -105,7 +105,7 @@ export const withCommitTotalsSvc = (
   accountId: string,
   scan: ScanStatus,
 ): Effect.Effect<ScanStatus, DbError> =>
-  scan.status === "succeeded"
+  scan.status === "succeeded" && !scan.verifyOnly
     ? commitTotalsEffect(db, accountId, scan).pipe(Effect.map((commitTotals) => ({ ...scan, commitTotals })))
     : Effect.succeed(scan);
 

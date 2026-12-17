@@ -55,6 +55,7 @@ export const scanRowToStatus = (
     resumesScanId: row.resumesScanId,
     resumedByScanId,
     fixCheckOf: row.fixCheckOf,
+    verifyOnly: row.verifyOnly,
     partial: row.partial,
     scanId: row.id,
     accountId: row.tenantId,
@@ -109,6 +110,7 @@ type FindingCount = {
 };
 
 export const summaryOf = (row: ScanRow, counts: FindingCount[]): ScanSummary | null => {
+  if (row.verifyOnly) return null;
   const recorded = row.skill === "lite" || (row.skill === "full" && row.partial !== null);
   if (row.status !== "running" && (row.status !== "succeeded" || !recorded)) return null;
   const recheck =

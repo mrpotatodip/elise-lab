@@ -32,7 +32,13 @@ export const handoverFilesSvc = (
 export const scanHandoverFilesSvc = (
   db: AppDbType,
   tenantId: string,
-  scan: { scanId: string; repoUrl: string; ref: string | undefined; folders: readonly string[] | undefined },
+  scan: {
+    scanId: string;
+    repoUrl: string;
+    ref: string | undefined;
+    folders: readonly string[] | undefined;
+    named?: readonly string[];
+  },
   masterKey?: string,
 ): Effect.Effect<HandoverFile[], DbError> =>
   Effect.gen(function* () {
@@ -42,7 +48,9 @@ export const scanHandoverFilesSvc = (
     if (branchId === null) return [];
     const unsealer = yield* unsealerEffect(db, masterKey, tenantId);
     const decided = yield* decidedProblemsEffect(db, tenantId, branchId, undefined, unsealer);
-    const open = yield* openProblemsEffect(db, tenantId, branchId, Number.POSITIVE_INFINITY, unsealer);
+    const everyOpen = yield* openProblemsEffect(db, tenantId, branchId, Number.POSITIVE_INFINITY, unsealer);
+    const { named } = scan;
+    const open = named ? everyOpen.filter(({ fingerprint }) => named.includes(fingerprint)) : everyOpen;
     const handed = open.filter(({ file }) => isInFolders(file, scan.folders)).slice(0, OPEN_PROBLEMS_LIMIT);
     const given = new Set(handed.map(({ fingerprint }) => fingerprint));
     yield* saveFixCheckProblemsEffect(

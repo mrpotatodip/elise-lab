@@ -15,6 +15,11 @@ use std::path::PathBuf;
 
 const TOP_FINDINGS: usize = 5;
 const NO_FINDINGS: &str = "No findings recorded. That is not proof the code is safe: it only covers what the review looked at.";
+pub(crate) const VERIFY_ONLY: &str = "Fix check: it did not look for new problems.";
+
+pub(crate) fn verify_only_line(scan_id: &str) -> String {
+    format!("{VERIFY_ONLY} `elise diff {scan_id}` shows each answer.")
+}
 
 pub async fn run(store: &Store, request: Request) -> Exit {
     match request {
@@ -218,7 +223,8 @@ async fn detail_of(client: &EngineClient<'_>, text: &str, repo: Option<&cli_repo
 }
 
 fn has_findings(detail: &ScanDetail) -> bool {
-    detail.status == "succeeded"
+    !detail.verify_only
+        && detail.status == "succeeded"
         && (detail.summary.is_some() || detail.files.as_ref().is_some_and(|files| files.iter().any(|name| name == "findings.json")))
 }
 
@@ -259,7 +265,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         _ => Partial::No,
     };
     let verdict = match (&detail.commit_sha, detail.status.as_str()) {
-        (Some(commit), "succeeded") => match cli_results::verdict(&client, &detail.repo_id, commit).await {
+        (Some(commit), "succeeded") if !detail.verify_only => match cli_results::verdict(&client, &detail.repo_id, commit).await {
             Ok(verdict) => Some(verdict),
             Err(Denied::NotFound(_)) => None,
             Err(why) => return access::denied(json, why),
@@ -297,6 +303,9 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
             "verdict": verdict,
             "topFindings": top.iter().map(|finding| finding_json(finding)).collect::<Vec<Value>>(),
         });
+        if detail.verify_only {
+            fields["scan"]["verifyOnly"] = json!(true);
+        }
         if let Some(markdown) = markdown {
             fields["reportMarkdown"] = json!(markdown);
         }
@@ -344,6 +353,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
     }
     match &verdict {
         Some(verdict) => print_verdict(None, verdict),
+        None if detail.verify_only => println!("{}", verify_only_line(&detail.scan_id)),
         None if detail.status == "succeeded" => println!("Verdict: none for this commit"),
         None => {}
     }
@@ -380,6 +390,14 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
                 Ok(detail) => detail,
                 Err(exit) => return exit,
             };
+            if detail.verify_only {
+                if json {
+                    let fields = json!({ "scanId": detail.scan_id, "scanned": null, "cut": false, "findings": [], "verifyOnly": true });
+                    return json::emit(Exit::Ok, fields, None);
+                }
+                println!("{}", verify_only_line(&detail.scan_id));
+                return Exit::Ok;
+            }
             scan_id = Some(detail.scan_id.clone());
             match cli_results::findings_of_scan(&client, &detail).await {
                 Ok(found) => found.into_iter().filter(|finding| filter.keeps(finding)).collect(),
@@ -619,6 +637,10 @@ fn print_fix_check(scan_id: &str, diff: &Value, answers: &Value) {
     let same = same_commit(diff);
     let first = answers.get("firstScanId").and_then(Value::as_str).unwrap_or("-");
     println!("Scan {scan_id} is a fix check of {first}");
+    if answers.get("answers").is_some() {
+        print_verified(list_of(answers, "answers"));
+        return;
+    }
     let found = list_of(answers, "foundAgain");
     let mut shown = print_group("Found again", found);
     let (gone, gone_note) = if same {
@@ -637,6 +659,32 @@ fn print_fix_check(scan_id: &str, diff: &Value, answers: &Value) {
     print_group(new_heading(same), list_of(diff, "new"));
     let among_found = |item: &Value| found.iter().any(|other| other.get("fingerprint") == item.get("fingerprint"));
     print_group("Also reported, seen before on that branch", list_of(diff, "stillOpen").iter().filter(|item| !among_found(item)));
+}
+
+fn print_verified(answers: &[Value]) {
+    println!("It looked for no new problems.");
+    for (answer, heading) in [("fix_seen", "Fix seen"), ("still_there", "Still there"), ("cant_tell", "Can't tell")] {
+        let items: Vec<&Value> = answers.iter().filter(|item| text_of(item, "answer") == answer).collect();
+        if items.is_empty() {
+            continue;
+        }
+        println!("{heading} ({}):", items.len());
+        for item in items {
+            println!("{}", problem_line(item));
+            if let Some(fix) = item.get("fix") {
+                println!("      stopped by {}", place(fix.get("file").and_then(Value::as_str), fix.get("line").and_then(Value::as_i64)));
+            }
+            if let Some(reason) = item.get("reason").and_then(Value::as_str) {
+                println!("      {reason}");
+            }
+        }
+        if answer == "fix_seen" {
+            println!("Elise still lists it as open until you decide it.");
+        }
+    }
+    if answers.is_empty() {
+        println!("The first Scan's branch had no open problems to check.");
+    }
 }
 
 async fn verdict(store: &Store, text: &str, commit: Option<&str>, json: bool) -> Exit {

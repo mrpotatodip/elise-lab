@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
-import { OPEN_PROBLEM_CHECKS_FILE } from "#/constants";
+import type { StoredFixCheckAnswer } from "@repo/db-elise/schema";
+import { FIX_CHECK_ANSWERS_FILE, OPEN_PROBLEM_CHECKS_FILE } from "#/constants";
 import { toExternalError, toParseError, type ExternalError, type ParseError } from "#/lib/effect-query";
 import type { ScanParams, ScanState } from "#/schemas";
 import { readScanFileEffect, scanKey } from "#/modules/scan-store";
@@ -13,6 +14,8 @@ import {
 } from "#/modules/scan-records/constants";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import {
+  FixCheckAnswerSchema,
+  FixCheckAnswersSchema,
   FullFindingsSchema,
   OpenProblemChecksSchema,
   type FullFinding,
@@ -52,6 +55,39 @@ export const openProblemChecksOf = (text: string | null): Effect.Effect<OpenProb
         Effect.orElseSucceed(() => null),
       );
 
+export const fixCheckAnswersOf = (text: string | null): Effect.Effect<StoredFixCheckAnswer[]> =>
+  Effect.try({ try: () => FixCheckAnswersSchema.parse(JSON.parse(text ?? "")), catch: toParseError }).pipe(
+    Effect.map(({ answers }) => {
+      const kept = new Map<string, StoredFixCheckAnswer>();
+      for (const entry of answers) {
+        const { data } = FixCheckAnswerSchema.safeParse(entry);
+        if (data && !kept.has(data.fingerprint)) kept.set(data.fingerprint, data);
+      }
+      return [...kept.values()];
+    }),
+    Effect.orElseSucceed(() => []),
+  );
+
+const readVerifyOnlyScan = (
+  reports: R2Bucket,
+  params: ScanParams,
+  unsealer: Unsealer,
+): Effect.Effect<ScanResults, ExternalError> =>
+  Effect.gen(function* () {
+    const report = yield* readText(reports, params, SCAN_RECORDS_REPORT_FILE, unsealer);
+    const fixCheckAnswers = yield* fixCheckAnswersOf(
+      yield* readText(reports, params, FIX_CHECK_ANSWERS_FILE, unsealer),
+    );
+    const scoped = (params.options.scopePaths?.length ?? 0) > 0;
+    return {
+      findings: [],
+      partial: scoped || isPartialScan(report, null, null),
+      profileMet: null,
+      openProblemChecks: null,
+      fixCheckAnswers,
+    };
+  });
+
 const readProfileScan = (
   reports: R2Bucket,
   params: ScanParams,
@@ -86,6 +122,7 @@ const readProfileScan = (
       partial: scoped || isPartialScan(report, ledger, metadata),
       profileMet: profileMetOf(params.options.profile, check),
       openProblemChecks,
+      fixCheckAnswers: null,
     };
   });
 
@@ -94,9 +131,10 @@ export const readScanResultsSvc = (
   params: ScanParams,
   status: ScanState,
   unsealer: Unsealer = PLAIN_ONLY,
+  verifyOnly = false,
 ): Effect.Effect<ScanResults | null, ExternalError | ParseError> =>
   status === "succeeded" && params.options.skill === SCAN_RECORDS_PROFILE_SKILL
-    ? readProfileScan(reports, params, unsealer)
+    ? (verifyOnly ? readVerifyOnlyScan : readProfileScan)(reports, params, unsealer)
     : Effect.succeed(null);
 
 export const buildScanRecordSvc = (
@@ -148,6 +186,7 @@ export const scanRecordOf = (
       costUsd: usage ? usage.costUsd.toFixed(4) : null,
       phaseUsage: usage?.phases ?? null,
       openProblemChecks: profile?.openProblemChecks ?? null,
+      fixCheckAnswers: profile?.fixCheckAnswers ?? null,
       turns: usage?.turns ?? null,
       durationMs: usage?.durationMs ?? null,
       createdAt: new Date(params.createdAt),

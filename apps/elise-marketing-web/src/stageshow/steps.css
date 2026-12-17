@@ -90,6 +90,12 @@
   & .sx-groups-card .dl-card__body[data-pad] {
     padding: 12px;
   }
+  & .sx-groups-card__note {
+    display: block;
+    padding-top: 6px;
+    font-weight: 500;
+    color: var(--foreground);
+  }
 
   /* ScanDiffGroup: a tinted, rounded group per answer, its rows under a hairline. */
   & .sx-group {
@@ -104,6 +110,10 @@
   & .sx-group[data-tone="warning"] {
     border-color: color-mix(in oklch, var(--status-warning) 25%, transparent);
     background: var(--status-warning-soft);
+  }
+  & .sx-group[data-tone="success"] {
+    border-color: color-mix(in oklch, var(--status-success) 25%, transparent);
+    background: var(--status-success-soft);
   }
   & .sx-group__head {
     display: grid;
@@ -168,6 +178,11 @@
       monospace;
     color: var(--muted-foreground);
   }
+  & .sx-row__evidence {
+    grid-column: 2 / -1;
+    margin-top: -12px;
+    color: var(--muted-foreground);
+  }
 }
 
 @keyframes sx-spin {
@@ -209,6 +224,7 @@
   & .sx-firstline,
   & .sx-alert,
   & .sx-group__note,
+  & .sx-groups-card__note,
   & .sx-group__rows {
     display: none;
   }

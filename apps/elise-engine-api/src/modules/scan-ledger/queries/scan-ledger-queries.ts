@@ -32,6 +32,7 @@ import {
 } from "#/modules/scan-ledger/utils";
 import { requireRepoPlace, restoreRemovedRepo } from "./repo-place-queries";
 import { fixCheckSourceEffect } from "./fix-check-queries";
+import { openProblemsEffect } from "#/modules/decided-problems";
 import { resumeSourceEffect } from "./resume-queries";
 import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
@@ -521,6 +522,10 @@ const scanWrites = (
       resumeSourceEffect(db, accountId, scanId, unsealer),
     ),
   fixCheckSource: (accountId, scanId) => fixCheckSourceEffect(db, accountId, scanId),
+  openProblemFingerprints: (accountId, branchId) =>
+    Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
+      openProblemsEffect(db, accountId, branchId, Number.POSITIVE_INFINITY, unsealer),
+    ).pipe(Effect.map((open) => open.map(({ fingerprint }) => fingerprint))),
   unsealer: (accountId) => unsealerEffect(db, masterKey, accountId),
 });
 

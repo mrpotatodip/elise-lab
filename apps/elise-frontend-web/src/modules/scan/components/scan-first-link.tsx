@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { scanFirstLead } from "../utils";
 
-export function ScanFirstLink({ scanId }: { scanId: string }) {
+export function ScanFirstLink({ scanId, verifyOnly }: { scanId: string; verifyOnly?: boolean }) {
   return (
     <>
-      Looks again at Scan{" "}
+      {scanFirstLead(verifyOnly)}{" "}
       <Link
         to="/scans/$scanId"
         params={{ scanId }}

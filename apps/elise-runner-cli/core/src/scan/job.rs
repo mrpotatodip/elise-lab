@@ -68,6 +68,8 @@ pub struct Job {
     #[serde(default)]
     pub(super) handover_files: Vec<HandoverFile>,
     pub(super) priors_json: String,
+    #[serde(default)]
+    pub(super) verify_only: bool,
     #[serde(skip)]
     pub(super) new_flow: bool,
 }
@@ -243,7 +245,7 @@ async fn run_traced_job(
     on_event: OnEvent<'_>,
     stop: &Stop,
 ) -> JobEnd {
-    job.new_flow = runs_new_flow();
+    job.new_flow = job.verify_only || runs_new_flow();
     job.model = model::chosen(&job.model);
     let label = label_of(&job.repo);
     on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone(), model: job.model.clone(), cap_usd: budget_for(&job) });

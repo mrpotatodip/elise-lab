@@ -38,6 +38,7 @@ export const commitEvidenceEffect = (
             eq(scans.repoId, repoId),
             eq(scans.commitSha, commit),
             eq(scans.status, "succeeded"),
+            eq(scans.verifyOnly, false),
           ),
         )
         .orderBy(desc(scans.createdAt))

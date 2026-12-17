@@ -17,7 +17,7 @@ import {
   scans,
 } from "@repo/db-elise/schema";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
-import { Conflict, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
+import { Conflict, Invalid, NotFound, toDbError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { addBranchesTx, classifyBranchFailure } from "#/modules/branches";
 import { severityRank, triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
@@ -517,7 +517,7 @@ export const scanDiffEffect = (
   tenantId: string,
   scanId: string,
   unsealer: Unsealer = PLAIN_ONLY,
-): Effect.Effect<ScanDiff, NotFound | Invalid | DbError> =>
+): Effect.Effect<ScanDiff, NotFound | Invalid | DbError | ExternalError> =>
   Effect.gen(function* () {
     const [scan] = yield* Effect.tryPromise({
       try: () =>
