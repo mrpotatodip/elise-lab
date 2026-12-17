@@ -790,7 +790,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (the same fields as an item of `findings --json`: scanId, repo, fingerprint, status, severity, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status, note} or null (its decision), crossCheck, open, latestScan). Failure codes: not_found (exit 1: no finding has this fingerprint), ambiguous_finding (exit 2, with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (the same fields as an item of `findings --json`: scanId, repo, fingerprint, status, severity, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status, note} or null (its decision), crossCheck, open, latestScan). Failure codes: not_found (exit 1: no finding has this fingerprint), ambiguous_finding (exit 2, with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
 
 #### `elise triage`
 
