@@ -20,6 +20,11 @@ pub enum Request {
         shape: Shape,
         json: bool,
     },
+    Finding {
+        finding: String,
+        repo: Option<String>,
+        json: bool,
+    },
     Files {
         scan: String,
         json: bool,
@@ -45,7 +50,7 @@ pub const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informa
 const COMMIT_LENGTH: usize = 40;
 const UPLOAD_COMMIT_LENGTH: usize = 64;
 const STATUSES: [&str; 2] = ["confirmed", "needs_validation"];
-pub const COMMANDS: [&str; 5] = ["report", "findings", "files", "diff", "verdict"];
+pub const COMMANDS: [&str; 6] = ["report", "findings", "finding", "files", "diff", "verdict"];
 
 fn one_of(line: &Line, flag: &str, allowed: &[&str]) -> Result<Option<String>, String> {
     match line.value(flag) {
@@ -109,6 +114,10 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
                 json,
             })
         }
+        ("finding", [finding]) => Ok(Request::Finding { finding: crate::triage::prefix(finding)?, repo: text("--repo"), json }),
+        ("finding", _) => Err(
+            "`finding` needs one finding: the fingerprint, or a prefix of 8 or more characters (`elise findings --json`)".to_string(),
+        ),
         ("files", ["get", scan, name]) => {
             Ok(Request::FilesGet { scan: scan.to_string(), name: file_name_of(name)?, out: text("--out"), json })
         }
