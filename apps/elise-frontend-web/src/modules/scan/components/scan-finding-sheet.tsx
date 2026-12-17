@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from "#/components/ui/sheet";
+import { cn } from "#/lib/utils";
+import { FULL_SCREEN_DIALOG } from "../constants";
 import type { Finding } from "../schemas";
 import { scanFindingNeighbours } from "../utils/scan-finding-neighbours";
 import { ScanCrossCheck } from "./scan-cross-check";
@@ -58,7 +60,10 @@ export function ScanFindingSheet({
       }}
     >
       <SheetContent
-        className="max-w-[48rem] [transition-property:transform,right] data-[nested-dialog-open]:right-[36rem]"
+        className={cn(
+          "max-w-[48rem] [transition-property:transform,right] data-[nested-dialog-open]:right-[36rem]",
+          FULL_SCREEN_DIALOG.sheetClassName,
+        )}
         aria-keyshortcuts="ArrowLeft ArrowRight"
         onKeyDown={(event) => {
           if (
