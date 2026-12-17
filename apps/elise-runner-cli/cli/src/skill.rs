@@ -41,7 +41,7 @@ fn command_list() -> String {
 }
 
 fn command_section(text: &mut String, spec: &crate::table::Spec) {
-    text.push_str(&format!("\n### elise {}\n\n{}\n\n{}\n\n", spec.name, spec.summary, spec.about));
+    text.push_str(&format!("\n### elise {}\n\n{}\n\n{}\n\n", crate::line::typed(spec), spec.summary, spec.about));
     text.push_str(&format!("Usage: `{}`\n\nNeeds: {}\n\n", spec.usage, spec.needs));
     text.push_str("Flags:\n");
     for flag in flags(spec) {

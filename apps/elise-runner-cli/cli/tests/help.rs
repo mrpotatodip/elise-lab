@@ -144,7 +144,7 @@ fn the_top_help_groups_commands_one_line_each() {
 
     assert_eq!(help.code, 0);
     for command in table["commands"].as_array().unwrap() {
-        let (name, summary) = (command["name"].as_str().unwrap(), command["summary"].as_str().unwrap());
+        let (name, summary) = (command["typed"].as_str().unwrap(), command["summary"].as_str().unwrap());
         let listed = help.stdout.lines().any(|found| found.trim_start().strip_prefix(name).is_some_and(|rest| rest.trim() == summary));
         assert!(listed, "{name} {summary}\n{}", help.stdout);
     }
@@ -161,7 +161,8 @@ fn every_name_in_the_top_help_lists_has_a_space_before_its_summary() {
     assert_eq!(help.code, 0);
     let entries = table["commands"].as_array().unwrap().iter().chain(table["topics"].as_array().unwrap());
     for entry in entries {
-        let (name, summary) = (entry["name"].as_str().unwrap(), entry["summary"].as_str().unwrap());
+        let name = entry["typed"].as_str().or(entry["name"].as_str()).unwrap();
+        let summary = entry["summary"].as_str().unwrap();
         let line = help
             .stdout
             .lines()
@@ -194,6 +195,47 @@ fn no_help_page_runs_a_sentence_into_the_next() {
             assert!(!glued, "{page}: sentence run together near `{near}`");
         }
     }
+}
+
+#[test]
+fn every_command_has_a_typed_form_beside_its_unchanged_name() {
+    let runner = offline_runner();
+    let table = table(&runner);
+
+    let pairs: Vec<(&str, &str)> = table["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|command| (command["name"].as_str().unwrap(), command["typed"].as_str().unwrap_or("")))
+        .collect();
+
+    assert!(pairs.contains(&("scan-show", "scan show")), "{pairs:?}");
+    assert!(pairs.contains(&("projects-crosscheck", "projects crosscheck")), "{pairs:?}");
+    assert!(pairs.contains(&("status", "status")), "{pairs:?}");
+}
+
+#[test]
+fn the_top_help_and_a_command_page_print_the_typed_form_not_the_hyphen_one() {
+    let runner = offline_runner();
+
+    let help = runner.run(&["--help"], "");
+    let page = runner.run(&["scan-show", "--help"], "");
+
+    assert!(help.stdout.lines().any(|line| line.trim_start().starts_with("scan show ")), "{}", help.stdout);
+    assert!(help.stdout.lines().any(|line| line.trim_start().starts_with("projects crosscheck ")), "{}", help.stdout);
+    assert!(!help.stdout.contains("scan-show") && !help.stdout.contains("projects-crosscheck"), "{}", help.stdout);
+    assert!(page.stdout.starts_with("elise scan show: "), "{}", page.stdout);
+}
+
+#[test]
+fn the_hyphen_form_still_runs_and_gives_what_the_typed_form_gives() {
+    let runner = Runner::new(&Engine::start());
+
+    let typed = runner.run(&["scan", "show", "0dddddddd", "--json"], "");
+    let hyphen = runner.run(&["scan-show", "0dddddddd", "--json"], "");
+
+    assert_eq!(hyphen.code, typed.code, "{}", hyphen.stderr);
+    assert_eq!(hyphen.stdout, typed.stdout);
 }
 
 #[test]
