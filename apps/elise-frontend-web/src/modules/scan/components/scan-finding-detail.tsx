@@ -4,13 +4,17 @@ import type { FindingPlain } from "@repo/contracts/elise";
 import { Badge } from "#/components/ui/badge";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { cn } from "#/lib/utils";
-import { DEVELOPER_TITLES, DEVELOPER_TITLES_BESIDE_PLAIN, SCAN_FINDING_STATE_COPY } from "../constants";
+import {
+  DETAIL_HEADINGS,
+  DEVELOPER_TITLES,
+  DEVELOPER_TITLES_BESIDE_PLAIN,
+  SCAN_FINDING_STATE_COPY,
+} from "../constants";
 import type { Finding } from "../schemas";
 import { scanFindingPrompt } from "../utils";
 import { ScanEvidence } from "./scan-evidence";
 import { ScanFindingCopy } from "./scan-finding-copy";
-import { ScanFixPicture } from "./scan-fix-picture";
-import { ScanProblemPicture } from "./scan-problem-picture";
+import { ScanAttackPath } from "./scan-attack-path";
 
 type SectionProps = { title: string; children: string | null | undefined; mono?: boolean };
 
@@ -68,16 +72,15 @@ function PlainSections({ finding, plain }: PlainSectionsProps) {
       <SheetSection title="Who could do it" tone="warning">
         {plain.who}
       </SheetSection>
-      <SheetSection title="What would happen" tone="danger">
+      <SheetSection title={DETAIL_HEADINGS.harm} tone="danger">
         {plain.what_happens}
       </SheetSection>
-      <ScanProblemPicture finding={finding} />
+      <ScanAttackPath finding={finding} />
       {confirmed ? (
         <div className="grid gap-4">
-          <SheetSection title="How to fix it" tone="success">
+          <SheetSection title={DETAIL_HEADINGS.fix} tone="success">
             {plain.fix}
           </SheetSection>
-          <ScanFixPicture finding={finding} />
           {prompt && <ScanFindingCopy text={prompt} />}
         </div>
       ) : (

@@ -1,0 +1,24 @@
+@import "@xyflow/react/dist/style.css";
+
+.scan-attack-path-flow .react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--input);
+  --xy-controls-button-background-color: var(--popover);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: transparent;
+}
+
+.scan-attack-path-flow .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-attack-path-flow .react-flow__edge.animated path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
