@@ -4,7 +4,12 @@ import type { FindingPlain } from "@repo/contracts/elise";
 import { Badge } from "#/components/ui/badge";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { cn } from "#/lib/utils";
-import { DEVELOPER_TITLES, DEVELOPER_TITLES_BESIDE_PLAIN, SCAN_FINDING_STATE_COPY } from "../constants";
+import {
+  DETAIL_HEADINGS,
+  DEVELOPER_TITLES,
+  DEVELOPER_TITLES_BESIDE_PLAIN,
+  SCAN_FINDING_STATE_COPY,
+} from "../constants";
 import type { Finding } from "../schemas";
 import { scanFindingPrompt } from "../utils";
 import { ScanEvidence } from "./scan-evidence";
@@ -67,13 +72,13 @@ function PlainSections({ finding, plain }: PlainSectionsProps) {
       <SheetSection title="Who could do it" tone="warning">
         {plain.who}
       </SheetSection>
-      <SheetSection title="What would happen" tone="danger">
+      <SheetSection title={DETAIL_HEADINGS.harm} tone="danger">
         {plain.what_happens}
       </SheetSection>
       <ScanAttackPath finding={finding} />
       {confirmed ? (
         <div className="grid gap-4">
-          <SheetSection title="How to fix it" tone="success">
+          <SheetSection title={DETAIL_HEADINGS.fix} tone="success">
             {plain.fix}
           </SheetSection>
           {prompt && <ScanFindingCopy text={prompt} />}

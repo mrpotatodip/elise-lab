@@ -12,6 +12,7 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
+import { Button as AgentButton } from "@ui-sdk/react/button";
 import { Info } from "lucide-react";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/components/ui/popover";
 import { cn } from "#/lib/utils";
@@ -40,7 +41,7 @@ function CardDetails({ card }: { card: AttackPathCard }) {
   return (
     <div className="grid gap-3">
       <PopoverTitle className="text-sm font-semibold leading-snug">
-        {card.type === "end" && !card.unproven ? HARM_END_LABEL : card.label}
+        {card.type === "harm" ? HARM_END_LABEL : card.label}
       </PopoverTitle>
       {card.details.map(({ heading, text }) => (
         <div key={heading} className="grid gap-1">
@@ -80,8 +81,7 @@ function CardNodeView({ id, data }: NodeProps<CardNode>) {
       <div aria-hidden="true" className="h-full">
         <ScanAttackPathCard card={card} className={cn("h-full pr-12", selected && "ring-2 ring-ring")} />
       </div>
-      <button
-        type="button"
+      <AgentButton
         aria-pressed={selected}
         aria-label={attackPathCardText(card)}
         className="nodrag nopan absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -94,7 +94,7 @@ function CardNodeView({ id, data }: NodeProps<CardNode>) {
         >
           <Info aria-hidden="true" className="size-4" />
         </PopoverTrigger>
-        <PopoverContent container={container}>
+        <PopoverContent container={container} onClick={(event) => event.stopPropagation()}>
           <CardDetails card={card} />
         </PopoverContent>
       </Popover>
@@ -121,7 +121,9 @@ function ArrowEdgeView({ sourceX, sourceY, targetX, targetY, style, data }: Edge
 const NODE_TYPES = { card: CardNodeView };
 const EDGE_TYPES = { arrow: ArrowEdgeView };
 
-export function ScanAttackPathFlow({ graph }: { graph: AttackPathGraph }) {
+type ScanAttackPathFlowProps = { graph: AttackPathGraph };
+
+export function ScanAttackPathFlow({ graph }: ScanAttackPathFlowProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const frame = useRef<HTMLDivElement>(null);

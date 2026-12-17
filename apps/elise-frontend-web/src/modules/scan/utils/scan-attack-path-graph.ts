@@ -14,12 +14,11 @@ export type AttackPathGraph = { cards: AttackPathCard[]; arrows: AttackPathArrow
 
 export type AttackPathCard = {
   id: string;
-  type: "step" | "fix" | "end";
+  type: "step" | "fix" | "harm" | "unproven";
   number: number | null;
   label: string;
   place: string | null;
   stopped: boolean;
-  unproven: boolean;
   details: { heading: string; text: string }[];
 };
 
@@ -27,8 +26,8 @@ export type AttackPathArrow = { id: string; from: string; to: string };
 
 type Draft = Omit<AttackPathCard, "number" | "stopped">;
 
-export function attackPathCardText({ type, number, label, stopped, unproven }: AttackPathCard) {
-  const name = type === "end" && !unproven ? `${HARM_END_LABEL}: ${label}` : label;
+export function attackPathCardText({ type, number, label, stopped }: AttackPathCard) {
+  const name = type === "harm" ? `${HARM_END_LABEL}: ${label}` : label;
   const marks = [type === "fix" && FIX_BADGE_LABEL, stopped && STOPPED_BADGE_LABEL].filter(Boolean);
   return [number === null ? name : `${number}. ${name}`, ...marks].join(", ");
 }
@@ -49,7 +48,6 @@ export function attackPathGraph({ state, detail }: Finding): AttackPathGraph | n
       type: "step",
       label,
       place,
-      unproven: false,
       details: detailsOf([[DETAIL_HEADINGS.kind, ATTACK_PATH_KIND_LABELS[kind]]]),
     };
     if (index !== fixAt) return [step];
@@ -58,7 +56,6 @@ export function attackPathGraph({ state, detail }: Finding): AttackPathGraph | n
       type: "fix",
       label: FIX_STEP_LABEL,
       place,
-      unproven: false,
       details: detailsOf([
         [DETAIL_HEADINGS.fix, detail.plain?.fix],
         [DETAIL_HEADINGS.fixDetail, detail.fix],
@@ -70,17 +67,16 @@ export function attackPathGraph({ state, detail }: Finding): AttackPathGraph | n
   const harm = detail.plain?.what_happens ?? HARM_FALLBACK_TEXT;
   drafts.push({
     id: "end",
-    type: "end",
+    type: unproven ? "unproven" : "harm",
     label: unproven ? UNPROVEN_END_TEXT : harm,
     place: null,
-    unproven,
     details: detailsOf([[DETAIL_HEADINGS.harm, harm]]),
   });
 
   const fixCard = drafts.findIndex((card) => card.type === "fix");
   const cards = drafts.map((card, index) => ({
     ...card,
-    number: card.type === "end" ? null : index + 1,
+    number: card.id === "end" ? null : index + 1,
     stopped: fixCard >= 0 && index > fixCard,
   }));
   const arrows = cards.slice(1).map(({ id }, index) => ({ id: `to-${id}`, from: cards[index].id, to: id }));

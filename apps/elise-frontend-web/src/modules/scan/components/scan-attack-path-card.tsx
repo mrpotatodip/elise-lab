@@ -3,10 +3,10 @@ import { cn } from "#/lib/utils";
 import { FIX_BADGE_LABEL, HARM_END_LABEL, STOPPED_BADGE_LABEL } from "../constants";
 import type { AttackPathCard } from "../utils";
 
-const toneOf = ({ type, unproven, stopped }: AttackPathCard) => {
+const toneOf = ({ type, stopped }: AttackPathCard) => {
   if (type === "fix") return "border-status-success/25 bg-status-success-soft text-foreground";
-  if (unproven) return "border-dashed border-input bg-muted text-muted-foreground";
-  if (type === "end") return "border-status-danger/25 bg-status-danger-soft text-status-danger";
+  if (type === "unproven") return "border-dashed border-input bg-muted text-muted-foreground";
+  if (type === "harm") return "border-status-danger/25 bg-status-danger-soft text-status-danger";
   if (stopped) return "border-dashed border-border bg-muted text-muted-foreground";
   return "border-border bg-card text-foreground";
 };
@@ -22,10 +22,15 @@ export function ScanAttackPathCard({ card, className }: ScanAttackPathCardProps)
         </span>
       )}
       <div className="grid min-w-0 flex-1 justify-items-start gap-1">
-        {card.type === "end" && !card.unproven && (
-          <span className="text-xs font-medium uppercase tracking-wider">{HARM_END_LABEL}</span>
-        )}
-        <span className="line-clamp-2 min-w-0 break-words font-medium leading-snug">{card.label}</span>
+        {card.type === "harm" && <span className="text-xs font-medium uppercase tracking-wider">{HARM_END_LABEL}</span>}
+        <span
+          className={cn(
+            "min-w-0 break-words font-medium leading-snug",
+            (card.type === "harm" || card.type === "unproven") && "line-clamp-2",
+          )}
+        >
+          {card.label}
+        </span>
         {card.type === "fix" && <Badge variant="success">{FIX_BADGE_LABEL}</Badge>}
         {card.stopped && <Badge variant="neutral">{STOPPED_BADGE_LABEL}</Badge>}
       </div>

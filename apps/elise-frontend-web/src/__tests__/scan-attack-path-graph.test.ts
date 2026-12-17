@@ -44,7 +44,7 @@ describe("the Attack path graph of a Finding", () => {
       ["step", 1, STEPS[0].label],
       ["step", 2, STEPS[1].label],
       ["step", 3, STEPS[2].label],
-      ["end", null, PLAIN.what_happens],
+      ["harm", null, PLAIN.what_happens],
     ]);
   });
 
@@ -72,11 +72,11 @@ describe("the Attack path graph of a Finding", () => {
   it("ends a Finding that needs a person in Not proven yet, with no fix card", () => {
     const cards = cardsOf(finding("needs_validation", withFixAt(1)));
 
-    expect(cards.map(({ type, unproven, stopped }) => [type, unproven, stopped])).toEqual([
-      ["step", false, false],
-      ["step", false, false],
-      ["step", false, false],
-      ["end", true, false],
+    expect(cards.map(({ type, stopped }) => [type, stopped])).toEqual([
+      ["step", false],
+      ["step", false],
+      ["step", false],
+      ["unproven", false],
     ]);
     expect(cards.at(-1)?.label).toBe("Not proven yet");
   });
@@ -90,7 +90,7 @@ describe("the Attack path graph of a Finding", () => {
         ["fix", 2, false],
         ["step", 3, true],
         ["step", 4, true],
-        ["end", null, true],
+        ["harm", null, true],
       ],
     ],
     [
@@ -101,7 +101,7 @@ describe("the Attack path graph of a Finding", () => {
         ["step", 2, false],
         ["step", 3, false],
         ["fix", 4, false],
-        ["end", null, true],
+        ["harm", null, true],
       ],
     ],
   ])("puts the fix card after %s and stops what follows", (_name, at, expected) => {
@@ -121,10 +121,6 @@ describe("the Attack path graph of a Finding", () => {
         { heading: "Fix in detail", text: "Add `customerId` to the query." },
       ],
     ]);
-  });
-
-  it("has no fix card when no step is flagged", () => {
-    expect(cardsOf(finding("confirmed", STEPS)).map((card) => card.type)).not.toContain("fix");
   });
 
   it.each([

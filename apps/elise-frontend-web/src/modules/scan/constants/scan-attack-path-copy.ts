@@ -1,4 +1,5 @@
 import type { AttackPathKindValue } from "@repo/contracts/elise";
+import { DEVELOPER_TITLES_BESIDE_PLAIN } from "./scan-finding-section-copy";
 
 // -----
 // The words in the Attack path graph of a Finding.
@@ -16,7 +17,7 @@ export const DETAILS_BUTTON_LABEL = "Show details";
 export const DETAIL_HEADINGS = {
   kind: "Kind of step",
   fix: "How to fix it",
-  fixDetail: "Fix in detail",
+  fixDetail: DEVELOPER_TITLES_BESIDE_PLAIN.fix,
   harm: "What would happen",
 } as const;
 

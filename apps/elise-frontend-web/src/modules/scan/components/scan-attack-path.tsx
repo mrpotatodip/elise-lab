@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { ArrowDown, Maximize2 } from "lucide-react";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -9,7 +10,7 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { Skeleton } from "#/components/ui/skeleton";
-import { GRAPH_OPEN_LABEL, GRAPH_TITLE } from "../constants";
+import { FULL_SCREEN_DIALOG, GRAPH_OPEN_LABEL, GRAPH_TITLE } from "../constants";
 import type { Finding } from "../schemas";
 import { attackPathCardText, attackPathGraph } from "../utils";
 import { ScanAttackPathCard } from "./scan-attack-path-card";
@@ -54,7 +55,7 @@ export function ScanAttackPath({ finding }: ScanAttackPathProps) {
           />
         </div>
         <DialogContent
-          data-full-screen-dialog=""
+          {...FULL_SCREEN_DIALOG.props}
           className="left-0 top-0 h-svh max-h-none w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0"
           onKeyDown={(event) => {
             if (event.key === "ArrowLeft" || event.key === "ArrowRight") event.stopPropagation();
@@ -64,11 +65,11 @@ export function ScanAttackPath({ finding }: ScanAttackPathProps) {
             <DialogTitle>{GRAPH_TITLE}</DialogTitle>
             <DialogDescription>{finding.title}</DialogDescription>
           </DialogHeader>
-          <div className="relative -mt-4 min-h-0 flex-1 overflow-hidden rounded-t-xl border-t bg-popover">
+          <DialogBody className="overflow-hidden p-0">
             <Suspense fallback={<Skeleton className="m-6 h-40" />}>
               <ScanAttackPathFlow graph={graph} />
             </Suspense>
-          </div>
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </section>
