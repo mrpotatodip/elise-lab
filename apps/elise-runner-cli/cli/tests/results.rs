@@ -1006,3 +1006,77 @@ fn the_open_count_after_a_limit_counts_the_whole_list() {
     assert!(output.stdout.contains("Seen again") && !output.stdout.contains("Not looked at"), "{}", output.stdout);
     assert_eq!(output.stdout.lines().last(), Some("3 open, 2 of them not seen by the latest Scan."), "{}", output.stdout);
 }
+
+fn open_counts(shown: &Value) -> Value {
+    let mut counts = json!({ "critical": 0, "high": 0, "medium": 0, "low": 0, "informational": 0, "unrated": 0 });
+    for finding in shown["findings"].as_array().unwrap() {
+        let key = finding["severity"].as_str().unwrap_or("unrated").to_string();
+        counts[&key] = json!(counts[&key].as_u64().unwrap() + 1);
+    }
+    counts
+}
+
+fn summary_list() -> (Engine, Runner) {
+    let (engine, runner) = branch_list();
+    engine.add_repo(repo_json(GADGETS, "github", None, "acme/gadgets"));
+    let mut unrated = finding_json(SCAN, "acme/gadgets", None, "needs_validation", "Nobody rated this");
+    unrated["open"] = json!(true);
+    unrated["latestScan"] = json!("checked_not_found");
+    engine.add_finding(unrated);
+    (engine, runner)
+}
+
+#[test]
+fn findings_summary_counts_what_open_lists_per_severity_and_not_seen() {
+    let (_engine, runner) = summary_list();
+
+    let listed = json_of(&runner.run(&["findings", "--open", "--json"], ""));
+    let output = runner.run(&["findings", "--summary", "--json"], "");
+
+    let shown = json_of(&output);
+    let not_seen = listed["findings"].as_array().unwrap().iter().filter(|f| f["latestScan"] != "seen").count();
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    assert_eq!(shown["summary"], json!({ "open": open_counts(&listed), "notSeen": not_seen, "repos": 2 }), "{shown}");
+    assert_eq!(shown["summary"]["open"]["unrated"], 1);
+    assert_eq!(shown["summary"]["notSeen"], 3);
+    assert!(shown.get("findings").is_none(), "{shown}");
+}
+
+#[test]
+fn findings_summary_narrows_with_repo_and_severity() {
+    let (_engine, runner) = summary_list();
+
+    let by_repo = json_of(&runner.run(&["findings", "--summary", "--repo", "acme/gadgets", "--json"], ""));
+    let by_severity = json_of(&runner.run(&["findings", "--summary", "--severity", "high", "--json"], ""));
+
+    assert_eq!(by_repo["summary"]["open"]["unrated"], 1, "{by_repo}");
+    assert_eq!((&by_repo["summary"]["open"]["high"], &by_repo["summary"]["repos"]), (&json!(0), &json!(1)), "{by_repo}");
+    assert_eq!(
+        by_severity["summary"]["open"],
+        json!({ "critical": 0, "high": 1, "medium": 0, "low": 0, "informational": 0, "unrated": 0 })
+    );
+    assert_eq!(by_severity["summary"]["notSeen"], 0);
+}
+
+#[test]
+fn findings_summary_prints_a_few_lines_without_json() {
+    let (_engine, runner) = summary_list();
+
+    let output = runner.run(&["findings", "--summary"], "");
+
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    for wanted in ["critical 0", "high 1", "medium 1", "low 1", "unrated 1", "3 of them not seen", "2 repos"] {
+        assert!(output.stdout.contains(wanted), "{wanted}: {}", output.stdout);
+    }
+    assert!(output.stdout.lines().count() <= 4, "{}", output.stdout);
+}
+
+#[test]
+fn findings_summary_does_not_go_with_scan_fields_or_limit() {
+    let (_engine, runner) = summary_list();
+
+    for extra in [["--scan", SCAN], ["--fields", "short"], ["--limit", "1"]] {
+        let output = runner.run(&["findings", "--summary", extra[0], extra[1], "--json"], "");
+        assert_eq!((output.code, json_of(&output)["error"]["code"].clone()), (2, json!("usage")), "{extra:?}");
+    }
+}
