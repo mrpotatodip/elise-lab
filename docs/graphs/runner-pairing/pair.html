@@ -1,0 +1,205 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Spec graph</title>
+<link rel="stylesheet" href="https://esm.sh/@xyflow/react@12.4.4/dist/style.css" />
+<script type="importmap">
+{ "imports": {
+  "react": "https://esm.sh/react@18.3.1",
+  "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+  "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
+  "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react",
+  "@xyflow/react": "https://esm.sh/@xyflow/react@12.4.4?external=react,react-dom",
+  "htm": "https://esm.sh/htm@3.1.1",
+  "marked": "https://esm.sh/marked@12.0.2"
+} }
+</script>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f8; --card:#fff; --line:#d9d9e0; --txt:#18181b; --mut:#63636e; --chip:#ececf0; --step:#f1f1f4; --num:#dcdce2;
+          --green:#16a34a; --blue:#2563eb; --red:#dc2626; --errtxt:#b91c1c; --errnum:#fecaca; --dot:#d4d4dc; --shadow:#0003; --mask:#f6f6f8aa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f0f10; --card:#1b1b1d; --line:#34343a; --txt:#e8e8ea; --mut:#9a9aa3; --chip:#2a2a2e; --step:#242428; --num:#3a3a40;
+            --green:#22c55e; --blue:#3b82f6; --red:#ef4444; --errtxt:#fca5a5; --errnum:#7f1d1d; --dot:#2a2a2e; --shadow:#000a; --mask:#0f0f10aa; }
+  }
+  html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--txt); font: 13px system-ui, sans-serif; }
+  .info { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--chip); color: var(--mut); font: italic 600 12px Georgia, serif; line-height: 1; cursor: pointer; padding: 0; }
+  .info:hover { color: var(--txt); border-color: var(--blue); }
+  .head { padding-right: 24px; }
+  .card { position: relative; width: 260px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .card.new, .card.changed { border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+  .card.sel { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 35%, transparent); }
+  .card.dim { opacity: .25; }
+  .head { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 4px; }
+  .ico { width: 18px; height: 18px; border-radius: 4px; background: var(--chip); display: grid; place-items: center; font-size: 10px; color: var(--mut); }
+  .route { font: 11px ui-monospace, monospace; color: var(--mut); margin-bottom: 4px; }
+  .method { font-weight: 700; margin-right: 6px; } .GET { color: var(--green); } .POST { color: var(--blue); } .PUT,.PATCH { color: #f59e0b; } .DELETE { color: var(--red); }
+  .sum { color: var(--mut); line-height: 16px; margin-bottom: 8px; }
+  .step { display: flex; gap: 8px; align-items: flex-start; background: var(--step); border-radius: 8px; padding: 6px 8px; margin-top: 6px; line-height: 16px; }
+  .step.err { color: var(--errtxt); }
+  .num { flex: none; margin-top: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--num); font-size: 10px; display: grid; place-items: center; }
+  .step.err .num { background: var(--errnum); }
+  .foot { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+  .open { display: block; margin: 8px 0 0; font-size: 12px; color: var(--blue); text-decoration: none; }
+  .badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--chip); color: var(--mut); }
+  .badge.new, .badge.changed { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+  .pop { position: fixed; z-index: 10; width: 340px; box-sizing: border-box; max-height: 70vh; overflow: auto; padding: 16px;
+         background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px var(--shadow); }
+  .pop h2 { margin: 4px 0; font-size: 16px; }
+  .pop h4 { margin: 14px 0 4px; font-size: 11px; text-transform: uppercase; color: var(--mut); }
+  .pop .src { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin-top: 4px; font: 10.5px ui-monospace, monospace; color: var(--mut); background: var(--bg); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+  .pop { font-size: 13px; }
+  .pop li { cursor: pointer; color: #60a5fa; margin: 2px 0; }
+  .pop ol { padding-left: 18px; } .pop ol li { color: var(--txt); cursor: default; margin: 6px 0; }
+  .react-flow__controls-button, .react-flow__minimap { background: var(--card) !important; fill: var(--txt); border-color: var(--line) !important; }
+  .react-flow__minimap-mask { fill: var(--mask); } .react-flow__minimap-node { fill: var(--num); stroke: none; }
+  .lane { width: 260px; text-align: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  @media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none !important; stroke-dasharray: none !important; } }
+  .react-flow__handle { opacity: 0; pointer-events: none; }
+  .react-flow__edge-textbg { fill: var(--bg); } .react-flow__edge-text { fill: var(--mut); font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+import React, { useState, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { ReactFlow, Background, Controls, MiniMap, Handle, Position, MarkerType } from "@xyflow/react";
+import htm from "htm";
+import { marked } from "marked";
+
+const html = htm.bind(React.createElement);
+const DATA = {"title":"Runner 2: Pair with a code","summary":"A person with the power to add Runners makes a pairing code in the dashboard. On the computer, `elise pair \u003ccode>` trades it once for a Runner token, asks before it connects, and saves the token in the keychain.","nodes":[{"id":"add-dialog","kind":"component","label":"Add a Runner dialog","summary":"The Runners card dialog that names a Runner and shows its pairing code.","source":"apps/elise-frontend-web/src/modules/runner/components/runner-add-dialog.tsx:33","steps":[{"n":1,"text":"Person names the Runner; the dialog calls createRunner.","source":"apps/elise-frontend-web/src/modules/runner/components/runner-add-dialog.tsx:39"},{"n":6,"text":"Shows the code, its expiry and \"elise pair\", with a copy button.","source":"apps/elise-frontend-web/src/modules/runner/components/runner-add-dialog.tsx:92"},{"n":7,"text":"On an error, shows \"We couldn't make the code.\"","error":true,"source":"apps/elise-frontend-web/src/modules/runner/components/runner-add-dialog.tsx:44"}]},{"id":"create-ep","kind":"endpoint","label":"Add a Runner","method":"POST","path":"/runners","summary":"Adds a Runner row that waits for its pairing code.","source":"apps/elise-engine-api/src/modules/runners/api/create-runner.ts:14","steps":[{"n":2,"text":"Answers 403 without the company:runners:create power.","error":true,"source":"apps/elise-engine-api/src/modules/runners/api/create-runner.ts:17"},{"n":5,"text":"Tells the account's people a Runner was added; answers 201 with the code.","source":"apps/elise-engine-api/src/modules/runners/lib/notify-runner-change.ts:20"}]},{"id":"create-svc","kind":"service","label":"createRunnerSvc","summary":"Makes a one-time code that lasts 10 minutes and saves only its hash.","source":"apps/elise-engine-api/src/modules/runners/handlers/runner-svc.ts:35","steps":[{"n":3,"text":"On Free, answers 409 when no Runner place is left.","error":true,"source":"apps/elise-engine-api/src/modules/runners/handlers/runner-place-svc.ts:16"},{"n":4,"text":"Saves the Runner with the code's hash and expiry.","source":"apps/elise-engine-api/src/modules/runners/queries/runner-queries.ts:31"}]},{"id":"elise-pair","kind":"page","label":"elise pair \u003ccode>","summary":"The CLI command that connects this computer with a pairing code.","source":"apps/elise-runner-cli/cli/src/commands.rs:44","steps":[{"n":8,"text":"Without a terminal to ask in, refuses unless --yes.","error":true,"source":"apps/elise-runner-cli/cli/src/commands.rs:45"},{"n":9,"text":"Refuses when the token comes from ELISE_RUNNER_TOKEN, unless --print-token.","error":true,"source":"apps/elise-runner-cli/cli/src/commands.rs:56"},{"n":10,"text":"Asks the Engine who this computer is paired as now.","source":"apps/elise-runner-cli/cli/src/commands.rs:138"},{"n":16,"text":"Wrong, used or expired code: \"Make a new one in Elise.\"","error":true,"source":"apps/elise-runner-cli/cli/src/commands.rs:68"},{"n":17,"text":"Shows account and Runner, and asks before it connects.","source":"apps/elise-runner-cli/cli/src/commands.rs:83"},{"n":18,"text":"On \"no\", tells Elise to drop the new token.","error":true,"source":"apps/elise-runner-cli/cli/src/commands.rs:90"},{"n":19,"text":"With --print-token, prints the token instead of saving it.","source":"apps/elise-runner-cli/cli/src/commands.rs:101"},{"n":20,"text":"Saves the token; revokes the old Runner's token.","source":"apps/elise-runner-cli/cli/src/commands.rs:114"},{"n":21,"text":"If the save fails, tells Elise to drop the token.","error":true,"source":"apps/elise-runner-cli/core/src/pairing.rs:102"}]},{"id":"me-ep","kind":"endpoint","label":"Who am I","method":"GET","path":"/runners/me","summary":"Answers the Runner a bearer token belongs to.","source":"apps/elise-engine-api/src/modules/runners/api/runner-me.ts:13","steps":[{"n":11,"text":"Answers the Runner's name and account.","source":"apps/elise-engine-api/src/modules/runners/handlers/runner-svc.ts:153"},{"n":12,"text":"Answers 401 for an unknown token; the CLI forgets it.","error":true,"source":"apps/elise-runner-cli/core/src/pairing.rs:68"}]},{"id":"enroll-ep","kind":"endpoint","label":"Enroll a Runner","method":"POST","path":"/runners/enroll","summary":"Trades a pairing code, once, for a new Runner token.","source":"apps/elise-engine-api/src/modules/runners/api/enroll-runner.ts:13","steps":[{"n":13,"text":"Refuses with 429 past the per-IP or total enroll limit.","error":true,"source":"apps/elise-engine-api/src/modules/runners/lib/require-enroll-limit.ts:7"},{"n":14,"text":"Claims the unexpired, unused code and saves the token's hash.","source":"apps/elise-engine-api/src/modules/runners/queries/runner-queries.ts:74"},{"n":15,"text":"Answers 403 \"This pairing code is invalid or has expired\".","error":true,"source":"apps/elise-engine-api/src/modules/runners/handlers/runner-svc.ts:66"}]},{"id":"disconnect-ep","kind":"endpoint","label":"Drop a token","method":"DELETE","path":"/runners/me","summary":"Revokes the bearer token; used for a declined or replaced pairing.","source":"apps/elise-engine-api/src/modules/runners/api/disconnect-runner.ts:13","steps":[{"n":22,"text":"Answers 401 for an unknown token, which the CLI counts as done.","error":true,"source":"apps/elise-runner-cli/core/src/pairing.rs:96"}]},{"id":"neon","kind":"data","label":"Runners table","summary":"Runner rows with the pairing code hash, then the token hash.","source":"apps/elise-engine-api/src/modules/runners/queries/runner-queries.ts:31"},{"id":"keychain","kind":"data","label":"OS keychain","summary":"Where the CLI keeps the Runner token.","source":"apps/elise-runner-cli/core/src/store.rs:28","details":"Hand-off: **../scan/claim.html** (`elise run`)."}],"edges":[{"id":"add-dialog--create-ep","from":"add-dialog","to":"create-ep","label":"name (server fn createRunner)"},{"id":"create-ep--create-svc","from":"create-ep","to":"create-svc","label":"handled by","style":"link"},{"id":"create-svc--neon","from":"create-svc","to":"neon","label":"code hash, expiry"},{"id":"add-dialog--elise-pair","from":"add-dialog","to":"elise-pair","label":"person copies the code"},{"id":"elise-pair--me-ep","from":"elise-pair","to":"me-ep","label":"old token"},{"id":"elise-pair--enroll-ep","from":"elise-pair","to":"enroll-ep","label":"code"},{"id":"enroll-ep--neon","from":"enroll-ep","to":"neon","label":"claim code, token hash"},{"id":"me-ep--neon","from":"me-ep","to":"neon","label":"token hash"},{"id":"elise-pair--disconnect-ep","from":"elise-pair","to":"disconnect-ep","label":"declined / old token"},{"id":"disconnect-ep--neon","from":"disconnect-ep","to":"neon","label":"revoke"},{"id":"elise-pair--keychain","from":"elise-pair","to":"keychain","label":"save token"}]};
+
+const ICON = { page: "▢", component: "◫", endpoint: "⇄", service: "⚙", data: "▤", external: "↗" };
+const W = 260;
+// Waterfall: a column (lane) per kind, a row per card in step order. Each card starts a little below the one before it, so the page reads top to bottom in the order a request travels.
+const LANES = [["page", "Screens"], ["component", "Components"], ["service", "Services"], ["data", "State"], ["endpoint", "Endpoints"], ["external", "Outside"]];
+const GAP_X = 90, ROW = 90, GAP_Y = 36, TOP = 56;
+// Heights are estimated before the card is drawn (about 28 characters a line in a step, 34 in the summary).
+const lines = (text, per) => Math.max(1, Math.ceil(String(text).length / per));
+const heightOf = n =>
+  24 + 22 + (n.method ? 18 : 0) + lines(n.summary, 34) * 16 + 8 +
+  (n.steps || []).reduce((h, s) => h + 12 + lines(s.text, 28) * 16 + 6, 0) + 26;
+
+function layout(nodes, edges) {
+  const lanes = LANES.filter(([k]) => nodes.some(n => n.kind === k));
+  const lane = n => Math.max(0, lanes.findIndex(([k]) => k === n.kind));
+  // A card sits at its lowest step number; a card with no steps follows its nearest neighbour.
+  const first = {};
+  nodes.forEach(n => { if (n.steps && n.steps.length) first[n.id] = Math.min(...n.steps.map(s => s.n)); });
+  nodes.forEach(n => {
+    if (first[n.id] != null) return;
+    const near = edges.filter(e => e.from === n.id || e.to === n.id).map(e => first[e.from === n.id ? e.to : e.from]).filter(v => v != null);
+    first[n.id] = near.length ? Math.min(...near) + 0.5 : 1e9;
+  });
+  // Fill the window: zoom to fit the width (never above 1), then widen the gaps if the window is still wider.
+  const base = lanes.length * W + (lanes.length - 1) * GAP_X;
+  const zoom = Math.max(0.3, Math.min(1, (innerWidth - 40) / base));
+  const gap = lanes.length > 1 ? Math.max(GAP_X, ((innerWidth - 40) / zoom - lanes.length * W) / (lanes.length - 1)) : GAP_X;
+  const order = [...nodes].sort((a, b) => first[a.id] - first[b.id]);
+  const bottom = lanes.map(() => TOP - GAP_Y);
+  const pos = {};
+  let prev = TOP - ROW;
+  order.forEach(n => {
+    const l = lane(n), y = Math.max(prev + ROW, bottom[l] + GAP_Y);
+    bottom[l] = y + heightOf(n);
+    prev = y;
+    pos[n.id] = { x: l * (W + gap), y, lane: l };
+  });
+  return { pos, lanes, order, gap, viewport: { zoom, x: 20, y: 20 } };
+}
+
+function Card({ data: { n, dim, sel, onInfo } }) {
+  return html`<div class=${`card ${n.status || ""} ${sel ? "sel" : ""} ${dim ? "dim" : ""}`}>
+    <${Handle} id="lt" type="target" position=${Position.Left} /><${Handle} id="ls" type="source" position=${Position.Left} />
+    <${Handle} id="rt" type="target" position=${Position.Right} /><${Handle} id="rs" type="source" position=${Position.Right} />
+    <${Handle} id="tt" type="target" position=${Position.Top} /><${Handle} id="ts" type="source" position=${Position.Top} />
+    <${Handle} id="bt" type="target" position=${Position.Bottom} /><${Handle} id="bs" type="source" position=${Position.Bottom} />
+    <button class="info nodrag nopan" title="Show details" aria-label="Show details" onClick=${onInfo}>i</button>
+    <div class="head"><span class="ico">${ICON[n.kind] || "▢"}</span>${n.method ? "" : n.label}</div>
+    ${n.method && html`<div class="route"><span class=${`method ${n.method}`}>${n.method}</span>${n.path}</div><div class="head">${n.label}</div>`}
+    <div class="sum">${n.summary}</div>
+    ${(n.steps || []).map(s => html`<div key=${s.n} class=${`step ${s.error ? "err" : ""}`}><span class="num">${s.n}</span>${s.text}</div>`)}
+    ${n.href && html`<a class="open nodrag nopan" href=${n.href}>Open graph →</a>`}
+    <div class="foot">${(n.badges || []).map(b => html`<span key=${b} class="badge">${b}</span>`)}
+      ${n.status && n.status !== "unchanged" && html`<span class=${`badge ${n.status}`}>● ${n.status[0].toUpperCase() + n.status.slice(1)}</span>`}</div>
+  </div>`;
+}
+const Lane = ({ data }) => html`<div class="lane">${data.label}</div>`;
+const nodeTypes = { card: Card, lane: Lane };
+
+function App() {
+  const [sel, setSel] = useState(null); // { id, rect }
+
+  const byId = useMemo(() => Object.fromEntries(DATA.nodes.map(n => [n.id, n])), []);
+  const { pos, lanes, gap, viewport } = useMemo(() => layout(DATA.nodes, DATA.edges), []);
+  const links = useMemo(() => {
+    const m = {}; DATA.nodes.forEach(n => m[n.id] = { in: [], out: [] });
+    DATA.edges.forEach(e => { m[e.from].out.push(e); m[e.to].in.push(e); });
+    return m;
+  }, []);
+  const id = sel && sel.id;
+  const lit = useMemo(() => {
+    const s = new Set();
+    if (id) { s.add(id); links[id].in.forEach(e => s.add(e.from)); links[id].out.forEach(e => s.add(e.to)); }
+    return s;
+  }, [id, links]);
+
+  const nodes = [
+    ...lanes.map(([k, label], i) => ({ id: "lane-" + k, type: "lane", position: { x: i * (W + gap), y: 0 }, data: { label },
+      draggable: false, selectable: false, focusable: false })),
+    ...DATA.nodes.map(n => ({ id: n.id, type: "card", position: pos[n.id],
+      data: { n, dim: id && !lit.has(n.id), sel: id === n.id,
+        // only this button opens the popover; a click on the card just lights its connections
+        onInfo: e => { e.stopPropagation(); setSel({ id: n.id, rect: e.currentTarget.closest(".react-flow__node").getBoundingClientRect(), pop: true }); } } })),
+  ];
+
+  const edges = DATA.edges.map(e => {
+    const on = id && (e.from === id || e.to === id);
+    // leave and enter on the sides that face each other, so a line never crosses its own card
+    const a = pos[e.from], b = pos[e.to];
+    const [sh, th] = b.lane > a.lane ? ["rs", "lt"] : b.lane < a.lane ? ["ls", "rt"] : b.y >= a.y ? ["bs", "tt"] : ["ts", "bt"];
+    return { id: e.id, source: e.from, target: e.to, sourceHandle: sh, targetHandle: th, label: e.label, type: "smoothstep", animated: !!on && e.style !== "link", // flow shows direction on the selected card only
+             markerEnd: { type: MarkerType.ArrowClosed, color: on ? "#3b82f6" : "#8b8b96" },
+             style: { stroke: on ? "#3b82f6" : "#8b8b96", strokeDasharray: e.style === "link" ? "4 4" : undefined,
+                      opacity: id ? (on ? 1 : 0.12) : 0.55, strokeWidth: on ? 2 : 1 } };
+  });
+
+  const open = nid => {
+    const el = document.querySelector('.react-flow__node[data-id="' + nid + '"]');
+    if (el) setSel({ id: nid, rect: el.getBoundingClientRect(), pop: true });
+  };
+  const n = id && byId[id];
+  let style = {};
+  if (n && sel.pop) { // beside the card; flip left when it would leave the screen
+    const r = sel.rect, w = 340, left = r.right + 12 + w < innerWidth ? r.right + 12 : Math.max(8, r.left - 12 - w);
+    style = { left, top: Math.max(8, Math.min(r.top, innerHeight - 0.7 * innerHeight - 8)) };
+  }
+
+  return html`<div style=${{ height: "100%" }} onKeyDown=${e => e.key === "Escape" && setSel(null)}>
+    <${ReactFlow} nodes=${nodes} edges=${edges} nodeTypes=${nodeTypes} defaultViewport=${viewport} minZoom=${0.1}
+      nodesConnectable=${false} colorMode="system" onNodeClick=${(e, nd) => setSel({ id: nd.id, rect: e.currentTarget.getBoundingClientRect(), pop: false })}
+      onPaneClick=${() => setSel(null)} onMoveStart=${() => setSel(null)}>
+      <${Background} color="var(--dot)" /><${Controls} /><${MiniMap} pannable zoomable />
+    <//>
+    ${n && sel.pop && html`<div class="pop" style=${style}>
+      <div class="badge">${n.kind}${n.status ? ` · ${n.status}` : ""}</div>
+      <h2>${n.label}</h2>
+      ${n.method && html`<div class="route"><span class=${`method ${n.method}`}>${n.method}</span>${n.path}</div>`}
+      <p>${n.summary}</p>
+      <span class="src">${n.source}</span>
+      ${n.steps && n.steps.length > 0 && html`<h4>Steps</h4><ol>${n.steps.map(s => html`<li key=${s.n} value=${s.n}>${s.text}
+        ${s.details && html`<div dangerouslySetInnerHTML=${{ __html: marked.parse(s.details) }} />`}
+        ${s.source && html`<span class="src">${s.source}</span>`}</li>`)}</ol>`}
+      ${n.details && html`<h4>Details</h4><div dangerouslySetInnerHTML=${{ __html: marked.parse(n.details) }} />`}
+      <h4>Comes from</h4><ul>${links[id].in.map(e => html`<li key=${e.id} onClick=${() => open(e.from)}>${byId[e.from].label}${e.label ? ` (${e.label})` : ""}</li>`)}</ul>
+      <h4>Goes to</h4><ul>${links[id].out.map(e => html`<li key=${e.id} onClick=${() => open(e.to)}>${e.label ? `${e.label} → ` : ""}${byId[e.to].label}</li>`)}</ul>
+    </div>`}
+  </div>`;
+}
+
+createRoot(document.getElementById("root")).render(html`<${App} />`);
+</script>
+</body>
+</html>
