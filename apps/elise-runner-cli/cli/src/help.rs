@@ -4,19 +4,25 @@ use serde_json::{json, Value};
 pub fn overview() -> String {
     let mut text =
         String::from("elise: the Elise CLI. It runs Scans started in Elise on this computer.\n\nUsage: elise <command> [flags]\n");
+    let width = name_width();
     for group in GROUPS {
         text.push_str(&format!("\n{group}:\n"));
         for spec in COMMANDS.iter().filter(|spec| spec.group == *group) {
-            text.push_str(&format!("  {:<17}{}\n", spec.name, spec.summary));
+            text.push_str(&format!("  {:<width$}{}\n", spec.name, spec.summary));
         }
     }
     text.push_str("\nTopics:\n");
     for topic in TOPICS {
-        text.push_str(&format!("  {:<12}{}\n", topic.name, topic.summary));
+        text.push_str(&format!("  {:<width$}{}\n", topic.name, topic.summary));
     }
     text.push_str(&format!("\nExit codes:\n{}", exit_lines(EXIT_CODES.iter().map(|(code, _, _)| *code))));
     text.push_str("\nRun `elise <command> --help` for a command and `elise help <topic>` for a topic.\n");
     text
+}
+
+fn name_width() -> usize {
+    let longest = COMMANDS.iter().map(|spec| spec.name.len()).chain(TOPICS.iter().map(|topic| topic.name.len())).max().unwrap_or(0);
+    longest + 2
 }
 
 fn exit_lines(codes: impl Iterator<Item = i32>) -> String {
@@ -66,7 +72,8 @@ pub fn topic(topic: &Topic) -> String {
 }
 
 pub fn commands_list() -> String {
-    COMMANDS.iter().map(|spec| format!("{:<17}{}\n", spec.name, spec.summary)).collect()
+    let width = name_width();
+    COMMANDS.iter().map(|spec| format!("{:<width$}{}\n", spec.name, spec.summary)).collect()
 }
 
 fn cell(text: &str) -> String {

@@ -556,7 +556,7 @@ Bring a removed repo back with its Scans.
 elise repos restore <repo> [--json]
 ```
 
-Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed.The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
+Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
 
 Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
 
@@ -1003,7 +1003,7 @@ Say whether this Runner is unpaired, connected, revoked or offline, and what CLI
 elise status
 ```
 
-Also says where each credential is kept, the scope of the CLI access and whether it may record decisions, and lists the kept work folders.A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.
+Also says where each credential is kept, the scope of the CLI access and whether it may record decisions, and lists the kept work folders. A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.
 
 Needs: Nothing. It works unpaired.
 
