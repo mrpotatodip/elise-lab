@@ -29,6 +29,7 @@ pub async fn run(store: &Store, request: Request) -> Exit {
             let filter = Filter { repo: None, severity, status };
             findings(store, scan.as_deref(), repo.as_deref(), filter, Mode { open: open || summary, summary }, &shape, json).await
         }
+        Request::Finding { finding, repo, json } => one_finding(store, &finding, repo.as_deref(), json).await,
         Request::Files { scan, json } => files(store, &scan, json).await,
         Request::FilesGet { scan, name, out, json } => files_get(store, &scan, &name, out.as_deref(), json).await,
         Request::Diff { scan, json } => diff(store, &scan, json).await,
@@ -531,6 +532,68 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
         println!("{line}");
     }
     Exit::Ok
+}
+
+async fn one_finding(store: &Store, prefix: &str, repo: Option<&str>, json: bool) -> Exit {
+    let client = match access::client(store, Scope::Read, json) {
+        Ok(client) => client,
+        Err(exit) => return exit,
+    };
+    let target = match repo {
+        Some(text) => match access::repo(&client, text, json).await {
+            Ok(target) => Some(target),
+            Err(exit) => return exit,
+        },
+        None => None,
+    };
+    let filter = Filter { repo: target.map(|target| target.repo.url), ..Filter::default() };
+    let listed = match cli_results::findings_of_branches(&client, &filter).await {
+        Ok(listed) => listed,
+        Err(why) => return access::denied(json, why),
+    };
+    let finding = match crate::triage::matching(&listed, prefix, None).as_slice() {
+        [] => {
+            let message = format!("No finding of this Account has a fingerprint starting `{prefix}`. `elise findings --json` lists them.");
+            return fail(json, Exit::Error, "not_found", &message, "elise findings");
+        }
+        [one] => *one,
+        many => return crate::triage::ambiguous(json, prefix, many, "Add `--repo`, or give more of the fingerprint"),
+    };
+    if json {
+        return json::emit(Exit::Ok, json!({ "finding": finding_json(finding) }), None);
+    }
+    print_finding(finding);
+    Exit::Ok
+}
+
+fn print_finding(finding: &FindingRow) {
+    println!("{}", finding.title);
+    println!(
+        "{}  {}  {}",
+        finding.severity.as_deref().unwrap_or("-"),
+        status_text(&finding.status),
+        place(finding.file.as_deref(), finding.line)
+    );
+    println!("Repo: {}", finding.repo);
+    println!("ID: {}", finding.fingerprint.as_deref().unwrap_or_default());
+    if let Some(triage) = &finding.triage {
+        let note = triage.note.as_deref().map(|note| format!(": {note}")).unwrap_or_default();
+        println!("Decision: {}{note}", status_text(&triage.status));
+    }
+    if let Some(line) = not_seen(finding) {
+        println!("Latest Scan: {line}");
+    }
+    for (heading, text) in [
+        ("Who", &finding.actor),
+        ("Impact", &finding.impact),
+        ("Evidence", &finding.evidence),
+        ("Fix", &finding.fix),
+        ("Needs a person to check", &finding.needs),
+    ] {
+        if let Some(text) = text.as_deref().filter(|text| !text.is_empty()) {
+            println!("\n{heading}:\n{text}");
+        }
+    }
 }
 
 fn open_count_line(found: &[FindingRow]) -> Option<String> {
