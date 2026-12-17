@@ -164,7 +164,7 @@ Exit codes: 0, 1, 2, 3, 4, 5, 6, 7. JSON shape: one event object per line, each 
 List the newest Scans of this Account, newest first.
 
 ```
-elise scans [--repo <repo>] [--json]
+elise scans [--repo <repo>] [--fields <a,b,c>] [--limit <n>] [--json]
 ```
 
 One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).
@@ -174,10 +174,12 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--repo` `<repo>` | every repo | none | Only the Scans of this repo. A name that matches several repos exits 2 and lists them. |
+| `--fields` `<a,b,c>` | all fields | none | Only these top-level fields of each item, comma separated, or `short` for the named small set. The envelope stays. An unknown name exits 2 and lists the known ones. Needs --json (exit 2 without it). |
+| `--limit` `<n>` | no limit | none | Only the first n items, a whole number from 1 up, in the order the command sorts them and after filtering. With --json it adds total (items before the cut) and truncated. |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scans (id: the full Scan ID, repo, repoId, branch or null, status queued|running|succeeded|failed|stopped, profile or null, createdAt, finishedAt or null), newest first. Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scans (id: the full Scan ID, repo, repoId, branch or null, status queued|running|succeeded|failed|stopped, profile or null, createdAt, finishedAt or null), newest first. With --limit it adds total (Scans before the cut) and truncated, absent without it. With --fields each Scan keeps only the named fields (`short`: id, repo, branch, status, createdAt); an unknown name exits 2. Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
 
 #### `elise scan show`
 
@@ -399,7 +401,7 @@ Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (sour
 List the repos of this Account with their last Scan.
 
 ```
-elise repos [--json]
+elise repos [--fields <a,b,c>] [--limit <n>] [--json]
 ```
 
 One line per repo: its Project, provider, whether it is private, its branches and the status of its last Scan. Uses CLI access (scope read is enough).
@@ -408,10 +410,12 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
+| `--fields` `<a,b,c>` | all fields | none | Only these top-level fields of each item, comma separated, or `short` for the named small set. The envelope stays. An unknown name exits 2 and lists the known ones. Needs --json (exit 2 without it). |
+| `--limit` `<n>` | no limit | none | Only the first n items, a whole number from 1 up, in the order the command sorts them and after filtering. With --json it adds total (items before the cut) and truncated. |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
 
 #### `elise repo`
 

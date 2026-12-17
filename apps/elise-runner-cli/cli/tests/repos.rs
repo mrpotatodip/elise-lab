@@ -329,3 +329,54 @@ fn a_stored_cli_access_names_its_account_and_never_probes_me() {
     assert!(calls.iter().any(|call| call == "GET /repos"), "{calls:?}");
     assert!(!calls.iter().any(|call| call == "GET /me"), "{calls:?}");
 }
+
+fn repo_ids(value: &Value) -> Vec<String> {
+    value["repos"].as_array().unwrap().iter().map(|repo| repo["id"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn repos_without_the_new_flags_print_the_whole_list_and_no_total() {
+    let (_engine, runner) = seeded("read");
+
+    let shown = json_of(&runner.run(&["repos", "--json"], ""));
+
+    assert_eq!(repo_ids(&shown).len(), 5);
+    assert!(shown.get("total").is_none() && shown.get("truncated").is_none(), "{shown}");
+}
+
+#[test]
+fn repos_limit_keeps_the_first_in_order_and_says_how_many_there_were() {
+    let (_engine, runner) = seeded("read");
+
+    let cut = json_of(&runner.run(&["repos", "--limit", "2", "--json"], ""));
+
+    assert_eq!(repo_ids(&cut), [WIDGETS, GADGETS]);
+    assert_eq!((&cut["total"], &cut["truncated"]), (&json!(5), &json!(true)));
+}
+
+#[test]
+fn repos_fields_short_keeps_id_url_default_branch_and_last_scan() {
+    let (_engine, runner) = seeded("read");
+
+    let shown = json_of(&runner.run(&["repos", "--fields", "short", "--json"], ""));
+
+    let repos = shown["repos"].as_array().unwrap();
+    for repo in repos {
+        let mut keys: Vec<&str> = repo.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort();
+        assert_eq!(keys, ["defaultBranch", "id", "lastScan", "url"], "{shown}");
+    }
+    assert_eq!(repos[0]["lastScan"]["id"], "000000001-aaaa");
+}
+
+#[test]
+fn repos_unknown_field_exits_2_and_lists_the_known_names() {
+    let (_engine, runner) = seeded("read");
+
+    let output = runner.run(&["repos", "--fields", "name,colour", "--json"], "");
+
+    let shown = json_of(&output);
+    assert_eq!((output.code, &shown["error"]["code"]), (2, &json!("usage")));
+    let message = shown["error"]["message"].as_str().unwrap();
+    assert!(message.contains("colour") && message.contains("defaultBranch") && message.contains("branches"), "{message}");
+}
