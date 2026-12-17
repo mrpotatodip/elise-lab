@@ -1,3 +1,4 @@
+use crate::line::typed;
 use crate::table::{self, Spec, Topic, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use serde_json::{json, Value};
 
@@ -8,7 +9,7 @@ pub fn overview() -> String {
     for group in GROUPS {
         text.push_str(&format!("\n{group}:\n"));
         for spec in COMMANDS.iter().filter(|spec| spec.group == *group) {
-            text.push_str(&format!("  {:<width$}{}\n", spec.name, spec.summary));
+            text.push_str(&format!("  {:<width$}{}\n", typed(spec), spec.summary));
         }
     }
     text.push_str("\nTopics:\n");
@@ -21,7 +22,7 @@ pub fn overview() -> String {
 }
 
 fn name_width() -> usize {
-    let longest = COMMANDS.iter().map(|spec| spec.name.len()).chain(TOPICS.iter().map(|topic| topic.name.len())).max().unwrap_or(0);
+    let longest = COMMANDS.iter().map(|spec| typed(spec).len()).chain(TOPICS.iter().map(|topic| topic.name.len())).max().unwrap_or(0);
     longest + 2
 }
 
@@ -34,7 +35,7 @@ fn exit_lines(codes: impl Iterator<Item = i32>) -> String {
 }
 
 pub fn page(spec: &Spec) -> String {
-    let mut text = format!("elise {}: {}\n\nUsage:\n  {}\n\n{}\n", spec.name, spec.summary, spec.usage, spec.about);
+    let mut text = format!("elise {}: {}\n\nUsage:\n  {}\n\n{}\n", typed(spec), spec.summary, spec.usage, spec.about);
     {
         text.push_str("\nFlags:\n");
         for flag in table::flags(spec) {
@@ -73,7 +74,7 @@ pub fn topic(topic: &Topic) -> String {
 
 pub fn commands_list() -> String {
     let width = name_width();
-    COMMANDS.iter().map(|spec| format!("{:<width$}{}\n", spec.name, spec.summary)).collect()
+    COMMANDS.iter().map(|spec| format!("{:<width$}{}\n", typed(spec), spec.summary)).collect()
 }
 
 fn cell(text: &str) -> String {
@@ -85,7 +86,7 @@ pub fn reference_markdown() -> String {
     for group in GROUPS {
         text.push_str(&format!("### {group}\n\n"));
         for spec in COMMANDS.iter().filter(|spec| spec.group == *group) {
-            text.push_str(&format!("#### `elise {}`\n\n{}\n\n```\n{}\n```\n\n", spec.name, spec.summary, spec.usage));
+            text.push_str(&format!("#### `elise {}`\n\n{}\n\n```\n{}\n```\n\n", typed(spec), spec.summary, spec.usage));
             text.push_str(&format!("{}\n\nNeeds: {}\n\n", spec.about, spec.needs));
             text.push_str("| Flag | Default | Cost | What it does |\n| --- | --- | --- | --- |\n");
             for flag in table::flags(spec) {
@@ -122,7 +123,7 @@ pub fn commands_json(only: Option<&Spec>) -> Value {
                 .collect();
             let env: Vec<Value> = spec.env.iter().map(|(name, about)| json!({ "name": name, "about": about })).collect();
             json!({
-                "name": spec.name, "group": spec.group, "summary": spec.summary, "usage": spec.usage, "about": spec.about,
+                "name": spec.name, "typed": typed(spec), "group": spec.group, "summary": spec.summary, "usage": spec.usage, "about": spec.about,
                 "flags": flags, "needs": spec.needs, "env": env, "examples": spec.examples, "exits": spec.exits, "json": spec.json,
             })
         })

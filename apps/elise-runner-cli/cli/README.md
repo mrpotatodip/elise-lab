@@ -179,7 +179,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scans (id: the full Scan ID, repo, repoId, branch or null, status queued|running|succeeded|failed|stopped, profile or null, createdAt, finishedAt or null), newest first. Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise scan-show`
+#### `elise scan show`
 
 Show one Scan: status, run details and cost.
 
@@ -256,7 +256,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without 
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise work-list`
+#### `elise work list`
 
 List the work this computer saved from unfinished Scans.
 
@@ -275,7 +275,7 @@ Needs: Nothing: no token and no connection.
 
 Exit codes: 0, 2. JSON shape: schemaVersion, ok, exitCode, keptDays, folders (scanId, path, resumable, phases, inUse: a running Scan holds it, daysLeft: days until it is removed). Failure codes: usage
 
-#### `elise work-remove`
+#### `elise work remove`
 
 Delete the saved work of an unfinished Scan.
 
@@ -315,7 +315,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (month: YYYY-MM, budgetApplies: false when a spent budget blocks nothing (may be absent), budgetUsd, allowanceUsd: the most the budget may be (may be absent), spentUsd, reservedUsd: held by running Scans, remainingUsd, scans, tokens: {input, output, cacheRead, cacheWrite}). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
 
-#### `elise usage-budget-set`
+#### `elise usage budget set`
 
 Set the Account's monthly budget in dollars.
 
@@ -334,7 +334,7 @@ Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (as in `usage`, after the change), previousBudgetUsd. Failure codes: budget_out_of_range (exit 2), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage
 
-#### `elise key-status`
+#### `elise key status`
 
 Say whether Scans use the Account's own Anthropic key, and its last four characters.
 
@@ -353,7 +353,7 @@ Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
 
 Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source platform|account, lastFour or null, updatedAt or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
 
-#### `elise key-set`
+#### `elise key set`
 
 Save the Account's own Anthropic key. The key is read from standard input or ELISE_ANTHROPIC_KEY.
 
@@ -372,7 +372,7 @@ Needs: CLI access with scope admin, or ELISE_TOKEN holding it. The key on standa
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt), saved: true. Never the key. Failure codes: needs_key (exit 2: no key on standard input or in ELISE_ANTHROPIC_KEY), bad_key (exit 2: the key has the wrong shape), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused (Anthropic or Elise refused the key), unreadable, usage
 
-#### `elise key-remove`
+#### `elise key remove`
 
 Remove the Account's own Anthropic key; Scans go back to the platform's key.
 
@@ -432,7 +432,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|needs_review|cannot_tell (only pass ships), reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise archives-add`
+#### `elise archives add`
 
 Upload a zip to an upload app, creating the app if it is new.
 
@@ -451,7 +451,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name, created: true when this call made the app), archive (id, label, sizeBytes, contentSha256, uploadedAt). Failure codes: bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (all exit 2 and send nothing), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise archives-list`
+#### `elise archives list`
 
 List the zips of an upload app.
 
@@ -470,7 +470,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archives (id, label, sizeBytes, contentSha256, uploadedAt). Failure codes: app_not_found, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise archives-remove`
+#### `elise archives remove`
 
 Delete one zip of an upload app.
 
@@ -490,7 +490,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archive (id, label), removed: true. Failure codes: app_not_found, archive_not_found, ambiguous_archive (with matches: [{id, label, uploadedAt}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise archives-rename`
+#### `elise archives rename`
 
 Rename an upload app.
 
@@ -509,7 +509,7 @@ Needs: CLI access with scope admin, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name: the new name), previousName, renamed: true. Failure codes: bad_app_name (exit 2, sends nothing), app_not_found, not_an_upload_app, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the name is taken, a Scan is queued or running, or your Role may not), unreadable, usage
 
-#### `elise repos-add`
+#### `elise repos add`
 
 Add a repo to this Account without scanning it.
 
@@ -528,7 +528,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, added (false when the repo was already in the Account), repo (id, name, provider, host, url, project, private, defaultBranch, branches: as in repos). Failure codes: bad_repo_name, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the repo limit, a repo Elise cannot read), unreadable, usage
 
-#### `elise repos-remove`
+#### `elise repos remove`
 
 Remove a repo from the list; its Scans stay.
 
@@ -548,7 +548,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), removed: true. Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a Scan is running, the Role may not remove repos), unreadable, usage
 
-#### `elise repos-restore`
+#### `elise repos restore`
 
 Bring a removed repo back with its Scans.
 
@@ -567,7 +567,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), restored: true. Failure codes: bad_repo_name, repo_not_found (no removed repo has that name), ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the repo limit, the Role may not restore), unreadable, usage
 
-#### `elise repos-move`
+#### `elise repos move`
 
 Move a repo into a Project, or out of its Project.
 
@@ -587,7 +587,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), project ({id, name} or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise branches-add`
+#### `elise branches add`
 
 Track one more branch of a repo.
 
@@ -606,7 +606,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), branch (the name added), branches (every tracked branch name). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the branch limit, a branch Elise cannot find), unreadable, usage
 
-#### `elise projects-list`
+#### `elise projects list`
 
 List the Projects of this Account and how many repos each holds.
 
@@ -625,7 +625,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, projects (id, name, repos: how many repos it holds). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage
 
-#### `elise projects-create`
+#### `elise projects create`
 
 Create a Project.
 
@@ -644,7 +644,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), created: true. Failure codes: no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, refused (a bad or taken name, the Role may not), unreadable, usage
 
-#### `elise projects-rename`
+#### `elise projects rename`
 
 Rename a Project.
 
@@ -663,7 +663,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name: the new name), previousName, renamed: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise projects-delete`
+#### `elise projects delete`
 
 Delete a Project; its repos stay, without a Project.
 
@@ -683,7 +683,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), deleted: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise projects-role`
+#### `elise projects role`
 
 Give a repo a role in its Project, or clear it.
 
@@ -703,7 +703,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), role (the new role, or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a bad role, a repo that is in no Project), unreadable, usage
 
-#### `elise projects-crosscheck`
+#### `elise projects crosscheck`
 
 Start a Cross-check of a Project's repos on a Runner.
 
@@ -895,7 +895,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise comment-edit`
+#### `elise comment edit`
 
 Change the text of your own comment.
 
@@ -915,7 +915,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_comment_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author, or already deleted), unreadable, usage
 
-#### `elise comment-delete`
+#### `elise comment delete`
 
 Delete your own comment.
 
@@ -955,7 +955,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), signals (id, kind duplicate|weak_reason, fingerprint, relatedFingerprint or null, probability, modelVersion, createdAt). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise signals-dismiss`
+#### `elise signals dismiss`
 
 Clear one Signal.
 
@@ -974,7 +974,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, signalId, dismissed: true. Failure codes: bad_signal_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage
 
-#### `elise signals-settings`
+#### `elise signals settings`
 
 Show or change the Account's Signals switch.
 
