@@ -1,5 +1,5 @@
 import type { FixCheckEntry, ScanFixCheck } from "@repo/contracts/elise";
-import { SCANS_DISAGREE_TITLE } from "../constants";
+import { SCAN_SKILL_OPTIONS, SCANS_DISAGREE_TITLE } from "../constants";
 import type { ScanStatus } from "../schemas";
 
 const RESULTS = {
@@ -81,6 +81,11 @@ const answersView = (answers: readonly FixCheckEntry[]) => {
 
 export const scanFirstLead = (verifyOnly: boolean | undefined) =>
   verifyOnly ? "Fix check of Scan" : "Looks again at Scan";
+
+export const scanReviewKind = (scan: Pick<ScanStatus, "skill" | "verifyOnly">) => {
+  if (scan.verifyOnly) return "Fix check";
+  return SCAN_SKILL_OPTIONS.find((option) => option.value === scan.skill)?.label ?? scan.skill;
+};
 
 export const scanShowsCoverage = (scan: Pick<ScanStatus, "skill" | "verifyOnly">) =>
   scan.skill === "full" && !scan.verifyOnly;

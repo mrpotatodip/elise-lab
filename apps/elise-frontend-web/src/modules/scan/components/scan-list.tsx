@@ -11,10 +11,10 @@ import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { ShellFilterBar, ShellListCount, ShellSearchField } from "#/modules/shell";
 import { fetchScans } from "../api";
-import { SCAN_MODEL_NAMES, SCAN_SKILL_OPTIONS } from "../constants";
+import { SCAN_MODEL_NAMES } from "../constants";
 import { scansQuery } from "../hooks";
 import type { ScanState, ScanStatus } from "../schemas";
-import { scanCost, scanNoSummaryText, scanPlural } from "../utils";
+import { scanCost, scanNoSummaryText, scanPlural, scanReviewKind } from "../utils";
 import { ScanListSummary } from "./scan-list-summary";
 import { INLINE_LINK_CLASS } from "#/modules/shared";
 import { ScanNewDialog } from "./scan-new-dialog";
@@ -105,7 +105,7 @@ const columns = column.columns([
     header: "Review",
     cell: ({ row }) => (
       <>
-        <span className="block text-sm">{labelOf(SCAN_SKILL_OPTIONS, row.original.skill)}</span>
+        <span className="block text-sm">{scanReviewKind(row.original)}</span>
         <span className="block text-xs text-muted-foreground">{labelOf(SCAN_MODEL_NAMES, row.original.model)}</span>
       </>
     ),

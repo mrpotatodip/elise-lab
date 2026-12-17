@@ -5,6 +5,7 @@ import {
   scanFindingsPanel,
   scanFirstLead,
   scanFixCheckView,
+  scanReviewKind,
   scanShowsCoverage,
 } from "#/modules/scan/utils/scan-fix-check";
 import { scanNoSummaryText } from "#/modules/scan/utils/scan-format";
@@ -143,6 +144,13 @@ describe("a fix check on the Scan page", () => {
     expect(note?.title).toBe("This fix check is partial.");
     expect(note?.detail).toContain("Can't tell");
     expect(note?.detail).not.toMatch(/finding|full/i);
+  });
+
+  it.each([
+    [{ skill: "full" as const, verifyOnly: true }, "Fix check"],
+    [{ skill: "full" as const, verifyOnly: false }, "Full audit"],
+  ])("names the kind of review of %o", (over, expected) => {
+    expect(scanReviewKind(over)).toBe(expected);
   });
 
   it("says there was nothing to look for when the first Scan's Branch had no open problems", () => {

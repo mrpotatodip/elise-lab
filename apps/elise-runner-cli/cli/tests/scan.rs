@@ -89,6 +89,19 @@ fn scan_sends_the_branch_and_budget_and_takes_the_one_profile_by_either_name() {
 }
 
 #[test]
+fn a_fix_check_on_this_computer_tells_elise_it_can_verify_before_it_starts() {
+    let (engine, runner) = seeded();
+    paired(&engine, &runner);
+    engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--runner", RUNNER_ID, "--yes"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let sources = engine.claims().iter().map(|claim| claim["sources"].to_string()).collect::<String>();
+    assert!(sources.contains("verify_fix"), "{sources}");
+}
+
+#[test]
 fn scan_with_fix_check_names_the_first_scan_by_a_prefix_of_its_id() {
     let (engine, runner) = seeded();
     let first = "0abcdef12-1111-4111-8111-111111111111";

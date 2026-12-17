@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
+const NO_SCAN: &str = "no-scan";
 const DEFAULT_TIMEOUT_SECS: u64 = 3600;
 const AFTER_RUN_SECS: u64 = 30;
 const POLL_EVERY: Duration = Duration::from_secs(5);
@@ -97,7 +98,21 @@ async fn follow(client: &EngineClient<'_>, scan_id: &str, seconds: u64, json: bo
     }
 }
 
+async fn report_job_sources_without_taking_a_job(store: &Store) {
+    if let Some(token) = store.tokens().token() {
+        scan::claim_scan(&token, NO_SCAN).await;
+    }
+}
+
 pub(crate) async fn choose_runner(store: &Store, client: &EngineClient<'_>, args: &ScanArgs) -> Result<RunnerRow, Exit> {
+    let runner = pick_runner(store, client, args).await?;
+    if args.fix_check.is_some() && scan_start::this_runner(store.tokens()).await.is_some_and(|here| here.id == runner.id) {
+        report_job_sources_without_taking_a_job(store).await;
+    }
+    Ok(runner)
+}
+
+async fn pick_runner(store: &Store, client: &EngineClient<'_>, args: &ScanArgs) -> Result<RunnerRow, Exit> {
     let json = args.json;
     let here = scan_start::this_runner(store.tokens()).await;
     if args.run {
