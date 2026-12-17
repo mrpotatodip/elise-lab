@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import {
   platformMasterPlans,
   scanFindings,
+  scanFindingTriage,
   scanRepoBranches,
   scanRepos,
   scans,
@@ -31,7 +32,7 @@ let tick = 0;
 const VERIFIES = ["git", "verify_fix"];
 let runnerSources = VERIFIES;
 const app = tenantRouteApp(() => test, { connectedRunnerSources: () => Effect.succeed(runnerSources) });
-const { env, store } = fakeBindings();
+const { env, store, createdFull } = fakeBindings();
 
 const EnvelopeSchema = z.object({ data: z.unknown() });
 const QueuedSchema = z.object({ scanId: z.string() });
@@ -63,6 +64,8 @@ type StartBody = {
   ref?: string;
   runner_id?: string;
   fix_check_of?: string;
+  fix_check_findings?: string[];
+  scope_paths?: string[];
 };
 
 afterEach(async () => {
@@ -133,6 +136,7 @@ const claim = async (scanId: string, scopePaths?: string[], sources?: string[]) 
       profile: "quick",
       maxBudgetUsd: 2,
       scopePaths,
+      ...createdFull.find((one) => one.id === scanId)?.params.options,
     },
     keySource: "account",
     runnerId,
@@ -388,5 +392,60 @@ describe("a fix check that only verifies", () => {
       .parse(await dataOf(await send(`/scans/${scanId}`)));
 
     expect(detail).toEqual({ summary: null });
+  });
+});
+
+describe("a fix check that names its problems", () => {
+  const named = () =>
+    branchScan([
+      ["a", "low"],
+      ["b", "critical"],
+      ["c", "high"],
+    ]);
+  const startedOn = (ref: string) => test.raw.select({ id: scans.id }).from(scans).where(eq(scans.ref, ref));
+
+  it("hands over and answers only the named problems, by fingerprint or its first characters", async () => {
+    const first = await named();
+    const scanId = await queuedBy(await startFixCheck(first, { fix_check_findings: [fp("a"), "c".repeat(8)] }));
+    const { params, job } = await claim(scanId, undefined, VERIFIES);
+    await finish(params);
+
+    const { fixCheck } = AnswersSchema.parse(await dataOf(await send(`/scans/${scanId}/diff`)));
+
+    expect({ handed: handedOver(job), answered: fixCheck.answers.map((one) => one.title).toSorted() }).toEqual({
+      handed: ["problem c", "problem a"],
+      answered: ["problem a", "problem c"],
+    });
+  });
+
+  it.each([
+    ["an ID no problem has", { fix_check_findings: [fp("a"), "f".repeat(64)] }, "f".repeat(64)],
+    ["a problem a person closed", { fix_check_findings: [fp("b")] }, fp("b")],
+    ["names without a fix check", { fix_check_of: undefined, fix_check_findings: [fp("a")] }, "goes with fix_check_of"],
+    ["folders with a fix check", { scope_paths: ["src"] }, "takes no folders"],
+  ])("refuses %s, and starts nothing", async (_label, over, expected) => {
+    const first = await named();
+    await test.raw
+      .insert(scanFindingTriage)
+      .values({ tenantId: acme, repoId, fingerprint: fp("b"), status: "false_positive" })
+      .onConflictDoNothing();
+
+    const res = await startFixCheck(first, { ref: "not-named", ...over });
+
+    const answer = { status: res.status, message: await messageOf(res), started: await startedOn("not-named") };
+    await test.raw.delete(scanFindingTriage);
+    expect(answer).toEqual({ status: 400, message: expect.stringContaining(expected), started: [] });
+  });
+
+  it("keeps the named problems when it is resumed", async () => {
+    const first = await named();
+    const failed = await queuedBy(await startFixCheck(first, { fix_check_findings: [fp("a")] }));
+    await claim(failed);
+    await test.raw.update(scans).set({ status: "failed", finishedAt: new Date() }).where(eq(scans.id, failed));
+
+    const resumed = await queuedBy(await send(`/scans/${failed}/resume`, {}));
+    const { job } = await claim(resumed);
+
+    expect(handedOver(job)).toEqual(["problem a"]);
   });
 });

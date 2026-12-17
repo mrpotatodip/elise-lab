@@ -10,6 +10,7 @@ export const ScanOptionsSchema = documentFields(ContractScanOptionsSchema, {
   maxBudgetUsd: { example: 1 },
 }).extend({
   ownModel: z.boolean().optional(),
+  fixCheckFindings: z.array(z.string()).optional(),
 });
 
 export type ScanOptions = z.infer<typeof ScanOptionsSchema>;

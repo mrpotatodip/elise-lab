@@ -173,7 +173,13 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
       ...(yield* scanHandoverFilesSvc(
         db,
         row.tenantId,
-        { scanId: row.scanId, repoUrl: row.repoUrl, ref: row.ref ?? undefined, folders: options.value.scopePaths },
+        {
+          scanId: row.scanId,
+          repoUrl: row.repoUrl,
+          ref: row.ref ?? undefined,
+          folders: options.value.scopePaths,
+          named: options.value.fixCheckFindings,
+        },
         masterKey,
       )),
       ...(previousMaps === undefined

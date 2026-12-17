@@ -152,6 +152,29 @@ fn a_folder_with_a_fix_check_is_refused_before_anything_starts() {
 }
 
 #[test]
+fn each_finding_of_a_fix_check_is_sent_to_elise_which_checks_only_those() {
+    let (engine, runner) = seeded();
+    engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
+    let args = ["scan", "acme/widgets", "--fix-check", "0abcdef1", "--finding", "aaaaaaaa", "--finding", "bbbbbbbb", "--yes", "--json"];
+
+    let output = runner.run(&args, "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert_eq!(engine.scan_posts()[0]["fix_check_findings"], json!(["aaaaaaaa", "bbbbbbbb"]));
+}
+
+#[test]
+fn a_finding_without_a_fix_check_is_refused_before_anything_starts() {
+    let (engine, runner) = seeded();
+
+    let output = runner.run(&["scan", "acme/widgets", "--finding", "aaaaaaaa", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "finding_needs_fix_check", "{}", output.stdout);
+    assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
+}
+
+#[test]
 fn scan_shows_the_model_spend_limit_and_folders_before_start_and_sends_any_model_as_typed() {
     let (engine, mut runner) = seeded();
     asking(&mut runner);

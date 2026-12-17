@@ -135,6 +135,7 @@ pub struct Request<'a> {
     pub runner_id: &'a str,
     pub archive_id: Option<&'a str>,
     pub fix_check_of: Option<&'a str>,
+    pub fix_check_findings: &'a [String],
     pub settings: &'a Settings,
 }
 
@@ -164,6 +165,9 @@ pub async fn start(client: &EngineClient<'_>, request: &Request<'_>) -> Result<Q
     }
     if let Some(first) = request.fix_check_of {
         body["fix_check_of"] = json!(first);
+    }
+    if !request.fix_check_findings.is_empty() {
+        body["fix_check_findings"] = json!(request.fix_check_findings);
     }
     if let Some(model) = &request.settings.model {
         body["model"] = json!(model);

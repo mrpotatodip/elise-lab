@@ -267,6 +267,10 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
             "A fix check reads the files of the problems it checks, so it takes no folder: leave out `--folder` or `--fix-check`.";
         return usage(json, "fix_check_takes_no_folder", message);
     }
+    if args.fix_check.is_none() && !args.findings.is_empty() {
+        let message = "`--finding` names a problem for a fix check to verify: add `--fix-check`, or leave out `--finding`.";
+        return usage(json, "finding_needs_fix_check", message);
+    }
     if let Some(exit) = archives::zip_flags_problem(args) {
         return exit;
     }
@@ -326,7 +330,11 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     json::say(json, &format!("Branch:  {}", shown_branch.as_deref().unwrap_or("the default branch")));
     choices.say(store, args, &runner).await;
     if let Some(first) = &fix_check {
-        json::say(json, &format!("Check:   look again for the open problems of Scan {first}"));
+        let which = match args.findings.len() {
+            0 => "the open problems".to_string(),
+            count => format!("the {count} named open problems"),
+        };
+        json::say(json, &format!("Check:   look again for {which} of Scan {first}"));
     }
     if !args.yes && !confirm("Start this Scan?") {
         return fail(json, Exit::Error, "declined", "Nothing was started.", "elise scan");
@@ -345,6 +353,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         runner_id: &runner.id,
         archive_id: None,
         fix_check_of: fix_check.as_deref(),
+        fix_check_findings: &args.findings,
         settings: &choices.settings,
     };
     let queued = match scan_start::start(&client, &request).await {

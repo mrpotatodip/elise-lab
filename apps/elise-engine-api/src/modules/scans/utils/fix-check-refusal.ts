@@ -17,3 +17,16 @@ export const fixCheckRefusalOf = (scanId: string, source: FixCheckSource | null,
     return refused(`Scan ${scanId} is too old to check. Scan its branch again and name that Scan`);
   return null;
 };
+
+export const namedProblemsOf = (asked: readonly string[], open: readonly string[]) => {
+  const fingerprints = new Set<string>();
+  for (const name of asked) {
+    const [match, another] = open.filter((fingerprint) => fingerprint.startsWith(name));
+    if (match === undefined)
+      return { refused: `fix_check_findings: ${name} is not an open problem of that Scan's branch` };
+    if (another !== undefined)
+      return { refused: `fix_check_findings: ${name} fits more than one open problem. Give more of the fingerprint` };
+    fingerprints.add(match);
+  }
+  return { fingerprints: [...fingerprints] };
+};
