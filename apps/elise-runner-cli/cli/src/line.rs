@@ -5,7 +5,9 @@ use clap::{Arg, ArgAction, ArgMatches, Command};
 const WORDS: &str = "words";
 type About = fn() -> String;
 
-pub const TAKES: [(&str, About); 25] = [
+pub const TAKES: [(&str, About); 27] = [
+    ("--fields", || "field names, comma separated, or `short`".to_string()),
+    ("--limit", || "a whole number from 1 up".to_string()),
     ("--model", || "a model".to_string()),
     ("--effort", || "an effort level".to_string()),
     ("--folder", || "a folder, written from the repo's root".to_string()),

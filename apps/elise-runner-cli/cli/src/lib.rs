@@ -19,6 +19,7 @@ pub mod results_args;
 pub mod scan;
 pub mod scan_args;
 pub mod scans;
+pub mod shape;
 pub mod skill;
 pub mod store;
 pub mod table;
