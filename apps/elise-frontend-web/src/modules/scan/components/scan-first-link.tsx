@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 export function ScanFirstLink({ scanId }: { scanId: string }) {
   return (
     <>
-      Looks again at Scan{" "}
+      Fix check of Scan{" "}
       <Link
         to="/scans/$scanId"
         params={{ scanId }}

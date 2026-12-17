@@ -40,7 +40,7 @@ export const CreateScanBodySchema = z
       }),
     fix_check_of: z.string().min(1).optional().meta({
       description:
-        "Make this a fix check of that Scan: look again for the open problems of the Branch it read. The new Scan is a one-off Scan, takes no Branch place and decides nothing. Name a succeeded Scan of a Branch of the same repository. Runs on a Runner only.",
+        "Make this a fix check of that Scan: verify the open problems of the Branch it read. It looks for no new problems and records no findings. The new Scan is a one-off Scan, takes no Branch place, counts toward no Verdict and decides nothing. Name a succeeded Scan of a Branch of the same repository. Runs on a Runner only, and one too old to verify is refused until it is updated.",
     }),
     fix_check_findings: z
       .array(

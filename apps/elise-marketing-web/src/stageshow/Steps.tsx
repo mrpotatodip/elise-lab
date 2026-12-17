@@ -197,33 +197,34 @@ function TermStepView({ lines, title }: { lines: Line[]; title: string }) {
   );
 }
 
-/* ---- 3. It fixes, then Elise looks again ---- */
+/* ---- 3. It fixes, then Elise checks the fixes ---- */
 
 // scan-fix-check.ts on the dashboard: each answer's title, note and tone, and the two orders.
 const RESULTS: Record<FixAnswer, { word: string; title: string; note: string; tone: string }> = {
-  foundAgain: {
-    word: "found again",
-    title: "Found again",
-    note: "Elise looked again and found it. Elise still lists it as open.",
+  still_there: {
+    word: "still there",
+    title: "Still there",
+    note: "The flaw remains. Elise still lists it as open.",
     tone: "danger",
   },
-  notFound: {
-    word: "not found",
-    title: "Not found",
-    note: "Elise looked again and did not find it. Elise still lists it as open.",
-    tone: "neutral",
-  },
-  notRechecked: {
-    word: "not re-checked",
-    title: "Not re-checked",
-    note: "This Scan did not look at it again. Elise still lists it as open.",
+  cant_tell: {
+    word: "can't tell",
+    title: "Can't tell",
+    note: "Elise could not tell whether a fix is there. Treat it as still open.",
     tone: "warning",
   },
+  fix_seen: {
+    word: "fix seen",
+    title: "Fix seen",
+    note: "Code that stops the problem was found. Elise still lists it as open until a person records fixed.",
+    tone: "success",
+  },
 };
-const GROUP_ORDER: FixAnswer[] = ["foundAgain", "notFound", "notRechecked"];
-const COUNT_ORDER: FixAnswer[] = ["notFound", "foundAgain", "notRechecked"];
+const GROUP_ORDER: FixAnswer[] = ["still_there", "cant_tell", "fix_seen"];
+const COUNT_ORDER: FixAnswer[] = ["fix_seen", "still_there", "cant_tell"];
 
-const entriesOf = (answer: FixAnswer) => FINDINGS.filter((_, i) => FIX_ANSWERS[i] === answer);
+const entriesOf = (answer: FixAnswer) =>
+  FIX_ANSWERS.map((given, i) => ({ ...FINDINGS[i], ...given })).filter((entry) => entry.answer === answer);
 const COUNTS = COUNT_ORDER.filter((key) => entriesOf(key).length > 0)
   .map((key) => `${entriesOf(key).length} ${RESULTS[key].word}`)
   .join(", ");
@@ -259,7 +260,7 @@ async function fixScript(a: Act<Fix>) {
 function FirstLink() {
   return (
     <>
-      Looks again at Scan <span className="sx-firstlink">{FIRST_SCAN}</span>
+      Fix check of Scan <span className="sx-firstlink">{FIRST_SCAN}</span>
     </>
   );
 }
@@ -273,7 +274,7 @@ function Group({ answer, open, first }: { answer: FixAnswer; open: boolean; firs
         <div className="sx-group" data-tone={result.tone}>
           <div className="sx-group__head">
             <span className="sx-group__title">
-              {answer === "notRechecked" && <TriangleAlert size={16} strokeWidth={1.5} />}
+              {answer === "cant_tell" && <TriangleAlert size={16} strokeWidth={1.5} />}
               <span>{result.title}</span>
               <Pill tone="outline">{entries.length}</Pill>
               <ChevronUp className="sx-group__chev" size={16} strokeWidth={1.5} />
@@ -292,6 +293,7 @@ function Group({ answer, open, first }: { answer: FixAnswer; open: boolean; firs
                 )}
                 <span className="sx-row__title">{f.title}</span>
                 <span className="sx-row__file">{f.location}</span>
+                <span className="sx-row__evidence">{f.evidence}</span>
               </li>
             ))}
           </ul>
@@ -373,10 +375,14 @@ export function FixCheckStep() {
                   <div className="sx-next">
                     <Card
                       className="sx-groups-card"
-                      title="Old problems, looked at again"
+                      title="Fix check"
                       sub={
                         <>
                           <FirstLink />: {COUNTS}.
+                          <span className="sx-groups-card__note">
+                            This fix check did not look for new problems: run an ordinary Scan before you ship. Record a
+                            problem as fixed yourself, after the merge.
+                          </span>
                         </>
                       }
                     >

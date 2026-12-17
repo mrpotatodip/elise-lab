@@ -44,7 +44,7 @@ How a Repo tracks more than one branch in `apps/elise-engine-api`. Terms: `apps/
 
 A person or a Coding agent fixes problems on a new branch and wants Elise to verify the fixes. A new branch has no open problems of its own, so an ordinary Scan of it looks for none (#773).
 
-A Scan finds problems. A fix check verifies that a fix is there. Until 2026-12-17 a fix check was a full Scan, which spent most of its time looking for problems nobody asked about. The rules below were decided then and **are not built yet**: the code still runs a full Scan.
+A Scan finds problems. A fix check verifies that a fix is there. Until 2026-12-17 a fix check was a full Scan, which spent most of its time looking for problems nobody asked about. The rules below replaced that.
 
 - **A one-off Scan can verify fixes of a Branch's open problems.** The request names a first Scan (`fix_check_of`, `elise scan --fix-check`). The first Scan must be a succeeded full Scan of a Branch of the same Repo. It runs on a Runner only.
 - **It only verifies, and it is always one-off.** It reads the listed problems and what controls them. It hunts for nothing, so it records no Findings, and the same flaw elsewhere or one the fix introduced is for an ordinary Scan to find. There is no full variant. It is still a Scan: it is in the Scan list and counts against the Free plan's daily Scans. It is one-off whatever it read, also a tracked Branch or the default. It takes no Branch place, adds nothing to a Branch and does not move the default pointer. A resumed fix check is still a fix check.

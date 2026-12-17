@@ -52,11 +52,11 @@ export const ScanStatusSchema = documentFields(ContractScanStatusSchema, {
   },
   fixCheckOf: {
     description:
-      "The first Scan this fix check looks again for. A fix check is a one-off Scan: its diff says which old problems it found again. Null for any other scan.",
+      "The first Scan whose open problems this fix check verifies. A fix check is a one-off Scan: its diff holds the answers. Null for any other scan.",
   },
   verifyOnly: {
     description:
-      "True for a fix check that only verified: it looked for no new problems and records no findings, and its diff answers each old problem in `fixCheck.answers`.",
+      "True for a fix check: it looked for no new problems and records no findings, and its diff answers each problem in `fixCheck.answers`. False for a fix check run before 2026-12-17, which also looked for new problems.",
   },
   status: { example: "succeeded" },
   createdAt: { example: "2026-11-07T02:45:14.278Z" },
