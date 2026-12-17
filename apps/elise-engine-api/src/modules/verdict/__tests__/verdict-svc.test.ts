@@ -140,6 +140,22 @@ describe("verdictSvc", () => {
     expect((await run(COMMIT, otherRepoId, otherTenantId)).verdict).toBe("fail");
   });
 
+  it("reads only the 20 newest scans of a commit", async () => {
+    const commit = "d2".repeat(20);
+    const ids = Array.from({ length: 21 }, (_, index) => `limit-${index}`);
+    await test.raw
+      .insert(scans)
+      .values(
+        ids.map((id, index) => scan(id, 1, { commitSha: commit, createdAt: new Date(Date.UTC(2026, 9, index + 1)) })),
+      );
+    await test.raw.insert(scanFindings).values(found("limit-0", "j", "critical"));
+
+    const verdict = await run(commit);
+
+    expect(verdict).toMatchObject({ verdict: "pass", open: [] });
+    expect(verdict.scans.ids).toEqual(ids.slice(1).toReversed());
+  });
+
   it("reads the decisions now, so an accepted risk that ran out blocks again", async () => {
     const later = await Effect.runPromise(
       verdictSvc(test.http, tenantId, repoId, COMMIT, new Date("2026-12-02T00:00:00Z")),
