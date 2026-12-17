@@ -9,8 +9,7 @@ import type { Finding } from "../schemas";
 import { scanFindingPrompt } from "../utils";
 import { ScanEvidence } from "./scan-evidence";
 import { ScanFindingCopy } from "./scan-finding-copy";
-import { ScanFixPicture } from "./scan-fix-picture";
-import { ScanProblemPicture } from "./scan-problem-picture";
+import { ScanAttackPath } from "./scan-attack-path";
 
 type SectionProps = { title: string; children: string | null | undefined; mono?: boolean };
 
@@ -71,13 +70,12 @@ function PlainSections({ finding, plain }: PlainSectionsProps) {
       <SheetSection title="What would happen" tone="danger">
         {plain.what_happens}
       </SheetSection>
-      <ScanProblemPicture finding={finding} />
+      <ScanAttackPath finding={finding} />
       {confirmed ? (
         <div className="grid gap-4">
           <SheetSection title="How to fix it" tone="success">
             {plain.fix}
           </SheetSection>
-          <ScanFixPicture finding={finding} />
           {prompt && <ScanFindingCopy text={prompt} />}
         </div>
       ) : (

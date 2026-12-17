@@ -12,7 +12,7 @@ export * from "./scan-finding-prompt";
 export * from "./scan-fix-copied";
 export * from "./scan-model-change";
 export * from "./scan-plan-summary";
-export * from "./scan-problem-picture";
+export * from "./scan-attack-path-graph";
 export * from "./scan-profile-note";
 export * from "./scan-repo-name";
 export * from "./scan-resume";

@@ -58,7 +58,7 @@ export function ScanFindingSheet({
       }}
     >
       <SheetContent
-        className="max-w-[48rem] [transition-property:transform,right] data-[nested-dialog-open]:right-[36rem]"
+        className="max-w-[48rem] [transition-property:transform,right] data-[nested-dialog-open]:right-[36rem] [:root:has([data-full-screen-dialog])_&]:right-0"
         aria-keyshortcuts="ArrowLeft ArrowRight"
         onKeyDown={(event) => {
           if (
