@@ -1,15 +1,43 @@
 use crate::args::Parsed;
 use crate::line::{self, Line};
+use crate::shape::{self, Shape};
 use crate::table::Spec;
 
 #[derive(Debug, PartialEq)]
 pub enum Request {
-    Report { scan: String, full: bool, json: bool },
-    Findings { scan: Option<String>, repo: Option<String>, severity: Option<String>, status: Option<String>, open: bool, json: bool },
-    Files { scan: String, json: bool },
-    FilesGet { scan: String, name: String, out: Option<String>, json: bool },
-    Diff { scan: String, json: bool },
-    Verdict { repo: String, commit: Option<String>, json: bool },
+    Report {
+        scan: String,
+        full: bool,
+        json: bool,
+    },
+    Findings {
+        scan: Option<String>,
+        repo: Option<String>,
+        severity: Option<String>,
+        status: Option<String>,
+        open: bool,
+        shape: Shape,
+        json: bool,
+    },
+    Files {
+        scan: String,
+        json: bool,
+    },
+    FilesGet {
+        scan: String,
+        name: String,
+        out: Option<String>,
+        json: bool,
+    },
+    Diff {
+        scan: String,
+        json: bool,
+    },
+    Verdict {
+        repo: String,
+        commit: Option<String>,
+        json: bool,
+    },
 }
 
 pub const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
@@ -65,6 +93,7 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
             repo: text("--repo"),
             severity: one_of(line, "--severity", &SEVERITIES)?,
             status: one_of(line, "--status", &STATUSES)?,
+            shape: shape::parse(line, json, &crate::results::FINDING_NAMES)?,
             json,
         }),
         ("files", ["get", scan, name]) => {

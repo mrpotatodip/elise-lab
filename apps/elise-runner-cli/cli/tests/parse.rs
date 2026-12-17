@@ -92,7 +92,15 @@ fn every_command_parses_its_plain_form() {
         (vec!["report", "latest"], Command::Results(Results::Report { scan: word("latest"), full: false, json: false })),
         (
             vec!["findings"],
-            Command::Results(Results::Findings { scan: None, repo: None, severity: None, status: None, open: false, json: false }),
+            Command::Results(Results::Findings {
+                scan: None,
+                repo: None,
+                severity: None,
+                status: None,
+                open: false,
+                shape: Default::default(),
+                json: false,
+            }),
         ),
         (vec!["files", "latest"], Command::Results(Results::Files { scan: word("latest"), json: false })),
         (
@@ -188,6 +196,7 @@ fn every_value_flag_takes_both_forms_and_names_what_it_takes_when_missing() {
             severity: severity.map(word),
             status: status.map(word),
             open: false,
+            shape: Default::default(),
             json: false,
         })
     };
@@ -421,7 +430,15 @@ fn switches_and_the_short_yes() {
         (vec!["report", "latest", "--full"], Command::Results(Results::Report { scan: word("latest"), full: true, json: false })),
         (
             vec!["findings", "--open"],
-            Command::Results(Results::Findings { scan: None, repo: None, severity: None, status: None, open: true, json: false }),
+            Command::Results(Results::Findings {
+                scan: None,
+                repo: None,
+                severity: None,
+                status: None,
+                open: true,
+                shape: Default::default(),
+                json: false,
+            }),
         ),
         (
             vec!["comment", "abcdef12", "-m", "hi"],
@@ -479,7 +496,15 @@ fn the_global_no_input_flag_is_accepted_everywhere_and_changes_nothing() {
         (vec!["repos", "add", "o/n", "--no-input"], Command::Manage(Manage::ReposAdd { url: word("o/n"), json: false })),
         (
             vec!["findings", "--no-input"],
-            Command::Results(Results::Findings { scan: None, repo: None, severity: None, status: None, open: false, json: false }),
+            Command::Results(Results::Findings {
+                scan: None,
+                repo: None,
+                severity: None,
+                status: None,
+                open: false,
+                shape: Default::default(),
+                json: false,
+            }),
         ),
     ] {
         assert_eq!(command(&args), expected, "{args:?}");
@@ -811,7 +836,15 @@ fn the_same_flag_given_twice_is_won_by_the_last_in_every_command() {
     );
     assert_eq!(
         command(&["findings", "--severity", "low", "--severity", "high"]),
-        Command::Results(Results::Findings { scan: None, repo: None, severity: text("high"), status: None, open: false, json: false }),
+        Command::Results(Results::Findings {
+            scan: None,
+            repo: None,
+            severity: text("high"),
+            status: None,
+            open: false,
+            shape: Default::default(),
+            json: false,
+        }),
     );
     assert_eq!(
         command(&["comment", "abcdef12", "--message", "one", "--message", "two"]),
@@ -987,6 +1020,8 @@ fn marker(command: &str, flag: &str) -> Marker {
         (_, "--status") => ("needs_validation", "needs_validation"),
         (_, "--commit") => ("abcdef0123456789abcdef0123456789abcdef01", "abcdef0123456789abcdef0123456789abcdef01"),
         (_, "--of" | "--scan") => ("deadbeefcafe", "deadbeefcafe"),
+        (_, "--fields") => ("title", "title"),
+        (_, "--limit") => ("7", "7"),
         (_, "--timeout") => ("77m", "77m"),
         (_, "--budget") => ("61", "61"),
         _ => ("marker-value", "marker-value"),
@@ -997,7 +1032,7 @@ fn marker(command: &str, flag: &str) -> Marker {
 #[test]
 fn every_value_flag_of_every_table_command_is_read_by_the_parser() {
     let extras: [&[&str]; 5] = [&[], &["install"], &["aaaaaaaa"], &["aaaaaaaa", "bbbbbbbb"], &["get", "aaaaaaaa", "report.md"]];
-    let bases: [&[&str]; 4] = [&[], &["--status", "confirmed"], &["--status", "fixed"], &["--message", "base-text"]];
+    let bases: [&[&str]; 5] = [&[], &["--status", "confirmed"], &["--status", "fixed"], &["--message", "base-text"], &["--json"]];
     for spec in table::COMMANDS {
         let words: Vec<String> = spec.name.split('-').map(str::to_string).collect();
         for flag in table::flags(spec).filter(|flag| flag.value.is_some()) {

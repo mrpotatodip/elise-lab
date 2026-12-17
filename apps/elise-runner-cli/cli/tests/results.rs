@@ -852,3 +852,157 @@ fn no_command_prints_the_token() {
         assert!(!output.stdout.contains(&token) && !output.stderr.contains(&token), "{args:?}");
     }
 }
+
+const SHORT_BYTES_PER_FINDING: usize = 250;
+
+fn keys_of(value: &Value) -> Vec<String> {
+    let mut keys: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    keys
+}
+
+#[test]
+fn findings_json_without_the_new_flags_is_unchanged() {
+    let (_engine, runner) = seeded();
+
+    let shown = json_of(&runner.run(&["findings", "--scan", SCAN, "--severity", "high", "--json"], ""));
+
+    assert_eq!(
+        shown,
+        json!({
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "scanId": SCAN,
+            "scanned": null,
+            "cut": false,
+            "findings": [{
+                "scanId": SCAN,
+                "repo": "acme/widgets",
+                "fingerprint": "ab".repeat(32),
+                "status": "confirmed",
+                "severity": "high",
+                "title": "SQL built from input",
+                "class": "injection",
+                "file": "src/db.ts",
+                "line": 12,
+                "actor": "an anonymous visitor",
+                "impact": "Reads any row",
+                "evidence": "The query joins request text",
+                "fix": "Use a parameter",
+                "needs": null,
+                "triage": null,
+                "crossCheck": null,
+                "open": null,
+                "latestScan": null,
+            }],
+        })
+    );
+}
+
+#[test]
+fn fields_short_keeps_seven_keys_per_finding_and_the_envelope() {
+    let (_engine, runner) = seeded();
+
+    let shown = json_of(&runner.run(&["findings", "--scan", SCAN, "--fields", "short", "--json"], ""));
+
+    let findings = shown["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 3);
+    for finding in findings {
+        assert_eq!(keys_of(finding), ["file", "fingerprint", "line", "open", "severity", "status", "title"], "{shown}");
+    }
+    assert_eq!(
+        (&shown["schemaVersion"], &shown["ok"], &shown["exitCode"], &shown["scanId"]),
+        (&json!(1), &json!(true), &json!(0), &json!(SCAN))
+    );
+    assert_eq!(shown["cut"], false);
+    assert!(shown.get("total").is_none() && shown.get("truncated").is_none());
+}
+
+#[test]
+fn fields_names_any_top_level_fields_of_a_finding() {
+    let (_engine, runner) = seeded();
+
+    let shown = json_of(&runner.run(&["findings", "--scan", SCAN, "--fields", "title,fix", "--json"], ""));
+
+    assert_eq!(keys_of(&shown["findings"][0]), ["fix", "title"]);
+}
+
+#[test]
+fn a_short_finding_stays_under_its_byte_budget() {
+    let (_engine, runner) = seeded();
+
+    let shown = json_of(&runner.run(&["findings", "--scan", SCAN, "--fields", "short", "--json"], ""));
+
+    for finding in shown["findings"].as_array().unwrap() {
+        let bytes = finding.to_string().len();
+        assert!(bytes < SHORT_BYTES_PER_FINDING, "{bytes} bytes: {finding}");
+    }
+}
+
+#[test]
+fn an_unknown_field_exits_2_and_lists_the_known_names() {
+    let (_engine, runner) = seeded();
+
+    let output = runner.run(&["findings", "--scan", SCAN, "--fields", "title,colour", "--json"], "");
+
+    let error = json_of(&output)["error"].clone();
+    assert_eq!((output.code, &error["code"]), (2, &json!("usage")));
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("colour"), "{message}");
+    assert!(["fingerprint", "severity", "impact", "latestScan"].iter().all(|name| message.contains(name)), "{message}");
+}
+
+#[test]
+fn fields_without_json_exits_2() {
+    let (_engine, runner) = seeded();
+
+    let output = runner.run(&["findings", "--scan", SCAN, "--fields", "short"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert!(output.stderr.contains("--fields"), "{}", output.stderr);
+}
+
+#[test]
+fn limit_keeps_the_worst_first_and_says_how_many_there_were() {
+    let (_engine, runner) = seeded();
+
+    let cut = json_of(&runner.run(&["findings", "--scan", SCAN, "--limit", "2", "--json"], ""));
+    let whole = json_of(&runner.run(&["findings", "--scan", SCAN, "--limit", "3", "--json"], ""));
+
+    assert_eq!(titles(&cut, "findings"), ["SQL built from input", "Weak token"]);
+    assert_eq!((&cut["total"], &cut["truncated"]), (&json!(3), &json!(true)));
+    assert_eq!(titles(&whole, "findings").len(), 3);
+    assert_eq!((&whole["total"], &whole["truncated"]), (&json!(3), &json!(false)));
+}
+
+#[test]
+fn limit_counts_after_the_filters_and_leaves_the_exit_code() {
+    let (_engine, runner) = seeded();
+
+    let output = runner.run(&["findings", "--scan", SCAN, "--status", "confirmed", "--limit", "1", "--fields", "short", "--json"], "");
+
+    let shown = json_of(&output);
+    assert_eq!((output.code, &shown["exitCode"], &shown["total"], &shown["truncated"]), (0, &json!(0), &json!(2), &json!(true)));
+    assert_eq!(titles(&shown, "findings"), ["SQL built from input"]);
+}
+
+#[test]
+fn limit_takes_a_whole_number_from_1_up() {
+    let (_engine, runner) = seeded();
+
+    for bad in ["0", "-1", "two", "1.5"] {
+        let output = runner.run(&["findings", "--scan", SCAN, "--limit", bad, "--json"], "");
+        assert_eq!((output.code, json_of(&output)["error"]["code"].clone()), (2, json!("usage")), "--limit {bad}");
+    }
+}
+
+#[test]
+fn the_open_count_after_a_limit_counts_the_whole_list() {
+    let (_engine, runner) = branch_list();
+
+    let output = runner.run(&["findings", "--open", "--limit", "1"], "");
+
+    assert!(output.stdout.contains("Seen again") && !output.stdout.contains("Not looked at"), "{}", output.stdout);
+    assert_eq!(output.stdout.lines().last(), Some("3 open, 2 of them not seen by the latest Scan."), "{}", output.stdout);
+}
