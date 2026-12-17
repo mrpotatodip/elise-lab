@@ -16,6 +16,7 @@ fn command_list() -> String {
     );
     text.push_str("## Rules for an agent\n\n");
     text.push_str("- Add `--json` to a command. It prints one JSON object on standard output with `schemaVersion`, `ok` and `exitCode`; prose goes to standard error. `run --json` prints one object per line (`finding` events arrive per Phase, just before `phase_finished`, not live); if `run` ends without a Scan it prints one failure object.\n");
+    text.push_str("- Read results the cheap way. First `elise findings --summary --json` (counts only). Then `elise findings --json --fields short --limit N` for a short list. Then `elise finding <fingerprint>` for the one or two findings you work on. Use `elise scans --limit N`, not the whole list of Scans.\n");
     text.push_str("- Read the exit code. It equals `exitCode` in the JSON. A failure is `{ ok: false, error: { code, message, next } }`, and `next` is the command to run.\n");
     text.push_str("- Never wait for input. With no terminal on stdin, or with `--no-input`, the program never asks a question; a command that needs an answer exits 2 and names the flag that gives it (`pair` needs `--yes`).\n");
     text.push_str("- No command prints a token, except `pair --print-token`. Never put a token in a log or a message.\n");
