@@ -149,6 +149,46 @@ fn problems_not_reached_for_money_are_cant_tell_and_the_fix_check_is_partial() {
 }
 
 #[test]
+fn problems_not_reached_for_time_are_cant_tell_and_the_fix_check_is_partial() {
+    let mut check = paired();
+    check.runner.env.push(("ELISE_PHASE_MINUTE_MS", "100".to_string()));
+    let mut stuck = answers_about("src/upload.ts", json!([there("fp-b")]));
+    stuck["wait"] = json!(true);
+    let rules = [answers_about("src/api.ts", json!([there("fp-a")])), stuck];
+
+    let result = check.run(verify_only(git_job(), &[problem("fp-a", "src/api.ts"), problem("fp-b", "src/upload.ts")]), &rules);
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(said(&result), pairs(&[("fp-a", "still_there"), ("fp-b", "cant_tell")]));
+    assert_eq!(answers_of(&result)[1]["reason"], "not reached");
+    let report = result["files"]["REPORT.md"].as_str().unwrap();
+    assert!(report.starts_with("PARTIAL: a phase ran out of time;"), "{report}");
+}
+
+#[test]
+fn a_resumed_fix_check_still_only_verifies_and_keeps_the_answers_it_had() {
+    let mut check = paired();
+    let problems = [problem("fp-a", "src/api.ts"), problem("fp-b", "src/upload.ts")];
+    let mut signed_out = answers_about("src/upload.ts", json!([there("fp-b")]));
+    signed_out["fails"] = json!({"api_error_status": 401, "result": "Invalid API key · Please run /login"});
+    let first = check.run(verify_only(git_job(), &problems), &[answers_about("src/api.ts", json!([there("fp-a")])), signed_out]);
+    assert_eq!(first["state"], "failed", "{first}");
+    let before = check.stubs.agent_runs().len();
+    let mut job = verify_only(serde_json::from_str(&job_with_profile("scan_v2", "standard", PHASES)).unwrap(), &problems);
+    job["resume"] = true.into();
+    job["resumesScanId"] = "scan_v1".into();
+
+    let result = check.run(job, &[answers_about("src/upload.ts", json!([seen("fp-b", "src/upload.ts", 3)]))]);
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let runs = check.stubs.agent_runs().split_off(before);
+    assert_eq!(runs.len(), 1);
+    assert!(runs[0].prompt.starts_with(VERIFY), "{}", runs[0].prompt);
+    assert_eq!(said(&result), pairs(&[("fp-a", "still_there"), ("fp-b", "fix_seen")]));
+    assert!(result["files"].get("findings.json").is_none(), "{result}");
+}
+
+#[test]
 fn a_fix_check_of_a_new_zip_verifies_the_same_way() {
     let mut check = paired();
     let lines = numbered_lines();

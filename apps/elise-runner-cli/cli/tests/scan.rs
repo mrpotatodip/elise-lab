@@ -117,6 +117,41 @@ fn the_end_of_a_waited_verify_only_fix_check_says_it_did_not_look_for_new_proble
 }
 
 #[test]
+fn fail_on_of_a_fix_check_exits_10_unless_every_problem_at_or_above_the_severity_is_fix_seen() {
+    let first = "0abcdef12-1111-4111-8111-111111111111";
+    let problem = |severity: &str, answer: &str| json!({ "fingerprint": format!("{severity}-{answer}"), "severity": severity, "title": "Old", "answer": answer });
+    for (answers, code, matching) in [
+        (vec![problem("high", "still_there"), problem("medium", "fix_seen")], 10, 1),
+        (vec![problem("critical", "cant_tell"), problem("high", "cant_tell")], 10, 2),
+        (vec![problem("critical", "fix_seen"), problem("medium", "still_there")], 0, 0),
+        (vec![], 0, 0),
+    ] {
+        let (engine, runner) = seeded();
+        engine.add_scan(support::scan_json(first, WIDGETS, "acme/widgets", "succeeded"));
+        engine.script_new_scan(&["succeeded"]);
+        engine.set_report(NEW_SCAN_ID, "# Report\n");
+        engine.set_diff(NEW_SCAN_ID, json!({ "scanId": NEW_SCAN_ID, "fixCheck": { "firstScanId": first, "answers": answers } }));
+
+        let args = ["scan", "acme/widgets", "--fix-check", "0abcdef1", "--yes", "--wait", "--fail-on", "high", "--json"];
+        let output = runner.run(&args, "");
+
+        assert_eq!(output.code, code, "{answers:?}: {}{}", output.stdout, output.stderr);
+        assert_eq!(json_of(&output)["scan"]["failOn"], json!({ "severity": "high", "matching": matching }), "{answers:?}");
+    }
+}
+
+#[test]
+fn a_folder_with_a_fix_check_is_refused_before_anything_starts() {
+    let (engine, runner) = seeded();
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--folder", "apps/api", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "fix_check_takes_no_folder");
+    assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
+}
+
+#[test]
 fn scan_shows_the_model_spend_limit_and_folders_before_start_and_sends_any_model_as_typed() {
     let (engine, mut runner) = seeded();
     asking(&mut runner);
