@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { eq, inArray } from "drizzle-orm";
 import { Effect } from "effect";
 import {
@@ -18,6 +20,7 @@ import { claimJobSvc, runnerSandbox } from "#/__tests__/keyed-test-deps";
 import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { recordScanTxSvc } from "#/modules/scan-records";
+import { FixCheckAnswerSchema, FixCheckAnswersSchema } from "#/modules/scan-records/schemas";
 import { scanKey } from "#/modules/scan-store";
 import { unsealerEffect } from "#/modules/sealed-data";
 import type { ScanParams } from "#/schemas";
@@ -476,5 +479,14 @@ describe("a fix check that names its problems", () => {
     const { job } = await claim(resumed);
 
     expect(handedOver(job)).toEqual(["problem a"]);
+  });
+});
+
+describe("the fix check answers the Runner writes", () => {
+  it("are read by the engine as written", () => {
+    const path = "../../../../../../packages/contracts/fixtures/fix-check-answers/cases.json";
+    const written: unknown = JSON.parse(readFileSync(resolve(__dirname, path), "utf8"));
+    const { answers } = FixCheckAnswersSchema.parse(written);
+    expect(answers.map((answer) => FixCheckAnswerSchema.parse(answer))).toEqual(answers);
   });
 });
