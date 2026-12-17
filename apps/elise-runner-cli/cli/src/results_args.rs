@@ -52,13 +52,6 @@ const UPLOAD_COMMIT_LENGTH: usize = 64;
 const STATUSES: [&str; 2] = ["confirmed", "needs_validation"];
 pub const COMMANDS: [&str; 6] = ["report", "findings", "finding", "files", "diff", "verdict"];
 
-fn one_of(line: &Line, flag: &str, allowed: &[&str]) -> Result<Option<String>, String> {
-    match line.value(flag) {
-        Some(value) if !allowed.contains(&value) => Err(format!("`{flag}` takes one of: {}", allowed.join(", "))),
-        other => Ok(other.map(str::to_string)),
-    }
-}
-
 pub fn commit_about() -> String {
     format!("a full commit: {COMMIT_LENGTH} hex digits ({UPLOAD_COMMIT_LENGTH} for an upload)")
 }
@@ -108,8 +101,8 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
                 summary,
                 scan: text("--scan"),
                 repo: text("--repo"),
-                severity: one_of(line, "--severity", &SEVERITIES)?,
-                status: one_of(line, "--status", &STATUSES)?,
+                severity: text("--severity"),
+                status: text("--status"),
                 shape,
                 json,
             })
@@ -133,6 +126,13 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
 }
 
 pub fn parse(spec: &Spec, line: &Line) -> Parsed {
+    if spec.name == "findings" {
+        for (flag, allowed) in [("--severity", &SEVERITIES[..]), ("--status", &STATUSES[..])] {
+            if let Err(refusal) = line::one_of(line, flag, allowed) {
+                return refusal.into();
+            }
+        }
+    }
     match build(spec, line) {
         Ok(request) => Parsed::Command(crate::args::Command::Results(request)),
         Err(problem) => Parsed::Usage(problem),

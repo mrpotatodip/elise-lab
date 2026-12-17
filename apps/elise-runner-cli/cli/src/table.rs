@@ -1605,3 +1605,7 @@ pub fn needs_subcommand(group: &str) -> Option<String> {
     };
     Some(format!("`{typed}` needs a subcommand: {list}"))
 }
+
+pub fn json_shape(spec: &Spec) -> String {
+    format!("{}. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced", spec.json)
+}

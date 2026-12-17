@@ -1,5 +1,5 @@
 use crate::json;
-use crate::table::{flags, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
+use crate::table::{flags, json_shape, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use crate::Exit;
 use std::path::{Path, PathBuf};
 
@@ -53,7 +53,7 @@ fn command_section(text: &mut String, spec: &crate::table::Spec) {
         text.push_str(&format!("- environment {name}: {about}\n"));
     }
     let exits: Vec<String> = spec.exits.iter().map(i32::to_string).collect();
-    text.push_str(&format!("\nExit codes: {}\n\nJSON: {}\n\nExamples:\n", exits.join(", "), spec.json));
+    text.push_str(&format!("\nExit codes: {}\n\nJSON: {}\n\nExamples:\n", exits.join(", "), json_shape(spec)));
     for example in spec.examples {
         text.push_str(&format!("    {example}\n"));
     }

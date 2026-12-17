@@ -59,7 +59,7 @@ pub fn page(spec: &Spec) -> String {
         text.push_str(&format!("  {example}\n"));
     }
     text.push_str(&format!("\nExit codes:\n{}", exit_lines(spec.exits.iter().copied())));
-    text.push_str(&format!("\nJSON shape: {}\n", spec.json));
+    text.push_str(&format!("\nJSON shape: {}\n", table::json_shape(spec)));
     text
 }
 
@@ -101,7 +101,7 @@ pub fn reference_markdown() -> String {
                 ));
             }
             let codes: Vec<String> = spec.exits.iter().map(|code| code.to_string()).collect();
-            text.push_str(&format!("\nExit codes: {}. JSON shape: {}\n\n", codes.join(", "), spec.json));
+            text.push_str(&format!("\nExit codes: {}. JSON shape: {}\n\n", codes.join(", "), table::json_shape(spec)));
         }
     }
     text.push_str("### Exit codes\n\n| Code | Meaning |\n| --- | --- |\n");
@@ -124,7 +124,7 @@ pub fn commands_json(only: Option<&Spec>) -> Value {
             let env: Vec<Value> = spec.env.iter().map(|(name, about)| json!({ "name": name, "about": about })).collect();
             json!({
                 "name": spec.name, "typed": typed(spec), "group": spec.group, "summary": spec.summary, "usage": spec.usage, "about": spec.about,
-                "flags": flags, "needs": spec.needs, "env": env, "examples": spec.examples, "exits": spec.exits, "json": spec.json,
+                "flags": flags, "needs": spec.needs, "env": env, "examples": spec.examples, "exits": spec.exits, "json": table::json_shape(spec),
             })
         })
         .collect();

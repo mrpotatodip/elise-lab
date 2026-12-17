@@ -24,7 +24,7 @@ fn describe(parsed: &Parsed) -> String {
         }
         Parsed::Completions(shell) => format!("completions {shell}"),
         Parsed::Version => "version".to_string(),
-        Parsed::Usage(message) => format!("usage: {message}"),
+        Parsed::Usage(message) | Parsed::Mistyped { problem: message, .. } => format!("usage: {message}"),
         Parsed::Chef(_) => "chef".to_string(),
     }
 }
@@ -42,7 +42,7 @@ fn command(args: &[&str]) -> Command {
 
 fn usage(args: &[&str]) -> String {
     match parse(args) {
-        Parsed::Usage(message) => message,
+        Parsed::Usage(message) | Parsed::Mistyped { problem: message, .. } => message,
         other => panic!("{args:?} was not a usage error: {}", describe(&other)),
     }
 }
@@ -461,11 +461,11 @@ fn a_flag_the_command_does_not_take_is_refused() {
         (vec!["status", "-y"], "`status` does not take `-y`"),
         (vec!["status", "--yes"], "`status` does not take `--yes`"),
         (vec!["scan", "--parallel", "2"], "`scan` does not take `--parallel`"),
-        (vec!["scan", "--dir", "x"], "`scan` does not take `--dir`"),
+        (vec!["scan", "--dir", "x"], "`scan` does not take `--dir`. Did you mean `--zip`?"),
         (vec!["pair", "C", "--wait"], "`pair` does not take `--wait`"),
         (vec!["scans", "--branch", "x"], "`scans` does not take `--branch`"),
         (vec!["report", "latest", "--nope"], "`report` does not take `--nope`"),
-        (vec!["findings", "--nope"], "`findings` does not take `--nope`"),
+        (vec!["findings", "--nope"], "`findings` does not take `--nope`. Did you mean `--open`?"),
         (vec!["triage", "abcdef12", "--nope"], "`triage` does not take `--nope`"),
         (vec!["repos", "add", "o/n", "--nope"], "`repos add` does not take `--nope`"),
         (vec!["projects", "list", "-y"], "`projects list` does not take `-y`"),
