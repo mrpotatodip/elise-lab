@@ -25,8 +25,9 @@ pub(crate) fn verify_only_line(scan_id: &str) -> String {
 pub async fn run(store: &Store, request: Request) -> Exit {
     match request {
         Request::Report { scan, full, json } => report(store, &scan, full, json).await,
-        Request::Findings { scan, repo, severity, status, open, shape, json } => {
-            findings(store, scan.as_deref(), repo.as_deref(), Filter { repo: None, severity, status }, open, &shape, json).await
+        Request::Findings { scan, repo, severity, status, open, summary, shape, json } => {
+            let filter = Filter { repo: None, severity, status };
+            findings(store, scan.as_deref(), repo.as_deref(), filter, Mode { open: open || summary, summary }, &shape, json).await
         }
         Request::Files { scan, json } => files(store, &scan, json).await,
         Request::FilesGet { scan, name, out, json } => files_get(store, &scan, &name, out.as_deref(), json).await,
@@ -394,7 +395,44 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
     Exit::Ok
 }
 
-async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter: Filter, open: bool, shape: &Shape, json: bool) -> Exit {
+struct Mode {
+    open: bool,
+    summary: bool,
+}
+
+fn open_summary(found: &[FindingRow], repos: usize) -> Value {
+    let mut open = json!({ "critical": 0, "high": 0, "medium": 0, "low": 0, "informational": 0, "unrated": 0 });
+    for finding in found {
+        let key = finding.severity.as_deref().filter(|severity| open.get(severity).is_some()).unwrap_or("unrated");
+        open[key] = json!(open[key].as_u64().unwrap_or(0) + 1);
+    }
+    let not_seen = found.iter().filter(|finding| not_seen(finding).is_some()).count();
+    json!({ "open": open, "notSeen": not_seen, "repos": repos })
+}
+
+fn print_open_summary(summary: &Value) {
+    let open = &summary["open"];
+    let count = |key: &str| open[key].as_u64().unwrap_or(0);
+    let total: u64 = ["critical", "high", "medium", "low", "informational", "unrated"].iter().map(|key| count(key)).sum();
+    let repos = summary["repos"].as_u64().unwrap_or(0);
+    println!(
+        "{total} open in {repos} {}, {} of them not seen by the latest Scan.",
+        if repos == 1 { "repo" } else { "repos" },
+        summary["notSeen"]
+    );
+    println!(
+        "critical {}, high {}, medium {}, low {}, informational {}, unrated {}",
+        count("critical"),
+        count("high"),
+        count("medium"),
+        count("low"),
+        count("informational"),
+        count("unrated")
+    );
+}
+
+async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter: Filter, mode: Mode, shape: &Shape, json: bool) -> Exit {
+    let Mode { open, summary } = mode;
     let client = match access::client(store, Scope::Read, json) {
         Ok(client) => client,
         Err(exit) => return exit,
@@ -442,6 +480,7 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
             }
         }
     };
+    let repos_listed = found.iter().map(|finding| finding.repo.as_str()).collect::<std::collections::HashSet<_>>().len();
     if open {
         if cut {
             let message = format!(
@@ -455,6 +494,14 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
             return fail(json, Exit::Error, "open_unknown", message, "elise findings");
         }
         found.retain(|finding| finding.open == Some(true));
+    }
+    if summary {
+        let counted = open_summary(&found, repos_listed);
+        if json {
+            return json::emit(Exit::Ok, json!({ "summary": counted }), None);
+        }
+        print_open_summary(&counted);
+        return Exit::Ok;
     }
     cli_results::sort_worst_first(&mut found);
     let open_line = open_count_line(&found);

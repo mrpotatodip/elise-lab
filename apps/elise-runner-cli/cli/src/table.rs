@@ -836,7 +836,7 @@ pub const COMMANDS: &[Spec] = &[
         name: "findings",
         group: "Results",
         summary: "List findings, for one Scan or for each repo's default branch.",
-        usage: "elise findings [--scan <id>] [--repo <repo>] [--severity <level>] [--status <status>] [--open] [--fields <a,b,c>] [--limit <n>] [--json]",
+        usage: "elise findings [--scan <id>] [--repo <repo>] [--severity <level>] [--status <status>] [--open] [--summary] [--fields <a,b,c>] [--limit <n>] [--json]",
         about: "With --scan, every finding of that Scan (an old Scan that kept none in the database shows them through its findings.json). Without it, the findings of each repo's default branch, merged from all its Scans, one for each problem, with any decision on it. When there is no successful Scan of that branch to read, it says so. Worst first. A finding with no severity needs a person to check by hand. `--open` keeps only what the dashboard counts as open, so it leaves out findings decided fixed, false positive, accepted risk or duplicate; without it they are listed. Without --scan, a finding the latest Scan did not see is marked `checked, not found` or `not re-checked` (neither closes it), and the list ends with the open count and how many of those were not seen, counted over the findings listed.",
         flags: &[
             Flag {
@@ -879,6 +879,14 @@ pub const COMMANDS: &[Spec] = &[
                 cost: "none",
                 about: "Only the findings the dashboard counts as open. Not with --scan (exit 2): one Scan's Findings are not the Repo's open count.",
             },
+            Flag {
+                name: "--summary",
+                short: None,
+                value: None,
+                default: "off: findings are listed",
+                cost: "none",
+                about: "Only counts of what --open lists: open findings per severity (unrated: no severity, needs a person), how many the latest Scan did not see, and how many repos. Not with --scan, --fields or --limit (exit 2). Respects --repo and --severity.",
+            },
             FIELDS_FLAG,
             LIMIT_FLAG,
             JSON_FLAG,
@@ -887,13 +895,13 @@ pub const COMMANDS: &[Spec] = &[
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &[
+            "elise findings --summary --json   # is anything bad open?",
             "elise findings --repo acme/widgets --open",
             "elise findings --scan latest --severity high",
-            "elise findings --scan SCAN_ID --json",
             "elise findings --json | jq '.findings | length'   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, crossCheck ({verdict confirmed|mitigated|unverified (a word from a newer Elise reads as unverified), citations: [{repoId, file, line}], note, commits: [{repoId, branch, commit}], repos: [{repoId, repo}] naming each repo the citations and commits point to (empty from an older Elise), outOfDate} or null: a hint from a Cross-check that never changes a finding's status, a decision or --fail-on), open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set); with --limit also total (findings before the cut) and truncated, absent without it. With --fields each finding holds only those fields: `short` is fingerprint, severity, title, file, line, status, open. Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, crossCheck ({verdict confirmed|mitigated|unverified (a word from a newer Elise reads as unverified), citations: [{repoId, file, line}], note, commits: [{repoId, branch, commit}], repos: [{repoId, repo}] naming each repo the citations and commits point to (empty from an older Elise), outOfDate} or null: a hint from a Cross-check that never changes a finding's status, a decision or --fail-on), open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set); with --limit also total (findings before the cut) and truncated, absent without it. With --summary only summary: {open: {critical, high, medium, low, informational, unrated}, notSeen, repos}, no findings. With --fields each finding holds only those fields: `short` is fingerprint, severity, title, file, line, status, open. Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "triage",

@@ -16,6 +16,7 @@ pub enum Request {
         severity: Option<String>,
         status: Option<String>,
         open: bool,
+        summary: bool,
         shape: Shape,
         json: bool,
     },
@@ -87,15 +88,27 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
             "`--open` does not go with `--scan`: open is counted over all Scans of the default branch, and one Scan's Findings are not the Repo's open count"
                 .to_string(),
         ),
-        ("findings", []) => Ok(Request::Findings {
-            open: line.switch("--open"),
-            scan: text("--scan"),
-            repo: text("--repo"),
-            severity: one_of(line, "--severity", &SEVERITIES)?,
-            status: one_of(line, "--status", &STATUSES)?,
-            shape: shape::parse(line, json, &crate::results::FINDING_NAMES)?,
-            json,
-        }),
+        ("findings", []) if line.switch("--summary") && line.value("--scan").is_some() => Err(
+            "`--summary` does not go with `--scan`: it counts what is open over all Scans of the default branch, and one Scan's Findings are not the Repo's open count"
+                .to_string(),
+        ),
+        ("findings", []) => {
+            let shape = shape::parse(line, json, &crate::results::FINDING_NAMES)?;
+            let summary = line.switch("--summary");
+            if summary && shape.is_set() {
+                return Err("`--summary` does not go with `--fields` or `--limit`: it prints counts only".to_string());
+            }
+            Ok(Request::Findings {
+                open: line.switch("--open"),
+                summary,
+                scan: text("--scan"),
+                repo: text("--repo"),
+                severity: one_of(line, "--severity", &SEVERITIES)?,
+                status: one_of(line, "--status", &STATUSES)?,
+                shape,
+                json,
+            })
+        }
         ("files", ["get", scan, name]) => {
             Ok(Request::FilesGet { scan: scan.to_string(), name: file_name_of(name)?, out: text("--out"), json })
         }
