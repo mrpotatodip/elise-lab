@@ -1,3 +1,4 @@
+use crate::args::{self, Parsed};
 use crate::table::{self, Spec, Words};
 use clap::error::{ContextKind, ErrorKind};
 use clap::{Arg, ArgAction, ArgMatches, Command};
@@ -121,14 +122,52 @@ fn split_amounts(spec: &Spec, rest: &[String]) -> (Vec<String>, Vec<String>) {
     }
 }
 
-pub fn parse(spec: &'static Spec, rest: &[String]) -> Result<Line, String> {
+pub struct Refusal {
+    problem: String,
+    fix: Option<(String, String)>,
+}
+
+impl From<String> for Refusal {
+    fn from(problem: String) -> Self {
+        Refusal { problem, fix: None }
+    }
+}
+
+impl From<Refusal> for Parsed {
+    fn from(refusal: Refusal) -> Self {
+        match refusal.fix {
+            Some((wrong, right)) => Parsed::Mistyped { problem: refusal.problem, wrong, right },
+            None => Parsed::Usage(refusal.problem),
+        }
+    }
+}
+
+fn suggesting(problem: String, wrong: &str, nearest: Option<&str>) -> Refusal {
+    match nearest {
+        Some(right) => {
+            Refusal { problem: format!("{problem}. Did you mean `{right}`?"), fix: Some((wrong.to_string(), right.to_string())) }
+        }
+        None => problem.into(),
+    }
+}
+
+pub fn one_of(line: &Line, flag: &str, allowed: &[&str]) -> Result<(), Refusal> {
+    match line.value(flag) {
+        Some(value) if !allowed.contains(&value) => {
+            Err(suggesting(format!("`{flag}` takes one of: {}", allowed.join(", ")), value, args::nearest(value, allowed.iter().copied())))
+        }
+        _ => Ok(()),
+    }
+}
+
+pub fn parse(spec: &'static Spec, rest: &[String]) -> Result<Line, Refusal> {
     let (amounts, rest) = split_amounts(spec, rest);
     let rest = rest.as_slice();
     let matches = build(spec).try_get_matches_from(rest).map_err(|error| refuse(spec, rest, &error))?;
     for flag in table::parsed_flags(spec).filter(|flag| flag.value.is_some()) {
         let usable = |value: &String| !value.is_empty() && !value.starts_with("--") && value != "-h";
         if matches.get_many::<String>(flag.name).is_some_and(|mut values| !values.all(usable)) {
-            return Err(missing_value(spec, flag.name));
+            return Err(missing_value(spec, flag.name).into());
         }
     }
     Ok(Line { matches, amounts })
@@ -143,14 +182,20 @@ fn as_typed<'a>(rest: &'a [String], arg: &'a str) -> &'a str {
     long.or_else(grouped).map_or(arg, String::as_str)
 }
 
-fn refuse(spec: &Spec, rest: &[String], error: &clap::Error) -> String {
+fn refuse(spec: &Spec, rest: &[String], error: &clap::Error) -> Refusal {
     let arg = error.get(ContextKind::InvalidArg).map(ToString::to_string).unwrap_or_default();
     match error.kind() {
-        ErrorKind::InvalidValue | ErrorKind::TooFewValues => missing_value(spec, arg.split_whitespace().next().unwrap_or_default()),
+        ErrorKind::InvalidValue | ErrorKind::TooFewValues => missing_value(spec, arg.split_whitespace().next().unwrap_or_default()).into(),
         _ => {
             let shown = as_typed(rest, &arg);
             let shown = if spec.words == Words::Secret { shown.split('=').next().unwrap_or(shown) } else { shown };
-            format!("`{}` does not take `{shown}`", typed(spec))
+            let problem = format!("`{}` does not take `{shown}`", typed(spec));
+            let flag = arg.split_whitespace().next().unwrap_or_default();
+            if flag.starts_with("--") {
+                suggesting(problem, flag, args::nearest(flag, table::parsed_flags(spec).map(|known| known.name)))
+            } else {
+                problem.into()
+            }
         }
     }
 }

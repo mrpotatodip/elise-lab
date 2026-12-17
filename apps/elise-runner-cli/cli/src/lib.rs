@@ -57,6 +57,20 @@ fn debug_only_parse_only() -> bool {
     false
 }
 
+fn usage_error(args: &[String], problem: &str, retry: Option<String>) -> Exit {
+    eprintln!("elise: {problem}\nRun `elise --help` for the commands.");
+    if args.iter().any(|arg| arg == "--json") {
+        let next = args::help_for_failure(args);
+        let failure = json::Failure { code: "usage", message: problem, next: &next };
+        let mut shown = json::result(Exit::Usage, serde_json::json!({}), Some(failure));
+        if let Some(retry) = retry {
+            shown["error"]["retry"] = serde_json::json!(retry);
+        }
+        println!("{shown}");
+    }
+    Exit::Usage
+}
+
 pub fn main(args: &[String]) -> Exit {
     let command = match args::parse(args) {
         Parsed::Command(command) => {
@@ -110,13 +124,9 @@ pub fn main(args: &[String]) -> Exit {
             println!("elise {}{build}", env!("CARGO_PKG_VERSION"));
             return Exit::Ok;
         }
-        Parsed::Usage(problem) => {
-            eprintln!("elise: {problem}\nRun `elise --help` for the commands.");
-            if args.iter().any(|arg| arg == "--json") {
-                let failure = json::Failure { code: "usage", message: &problem, next: "elise --help" };
-                return json::emit(Exit::Usage, serde_json::json!({}), Some(failure));
-            }
-            return Exit::Usage;
+        Parsed::Usage(problem) => return usage_error(args, &problem, None),
+        Parsed::Mistyped { problem, wrong, right } => {
+            return usage_error(args, &problem, args::retry_line(args, &wrong, &right));
         }
     };
     if !matches!(command, Command::SkillInstall { .. } | Command::Doctor { .. }) {

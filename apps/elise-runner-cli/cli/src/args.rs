@@ -42,6 +42,7 @@ pub enum Parsed {
     Completions(String),
     Version,
     Usage(String),
+    Mistyped { problem: String, wrong: String, right: String },
     Chef(crate::chef::Request),
 }
 
@@ -72,10 +73,59 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
+const CLOSE: usize = 2;
+
+pub fn nearest<'a>(word: &str, names: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let mut gaps: Vec<(usize, &str)> =
+        names.into_iter().map(|name| (distance(word, name), name)).filter(|(gap, _)| (1..=CLOSE).contains(gap)).collect();
+    gaps.sort_unstable();
+    match gaps.as_slice() {
+        [(first, name), rest @ ..] if rest.first().is_none_or(|(next, _)| next > first) => Some(name),
+        _ => None,
+    }
+}
+
+pub fn help_for_failure(args: &[String]) -> String {
+    let joined = joined_command(args);
+    let args = joined.as_deref().unwrap_or(args);
+    match args.iter().find(|arg| !arg.starts_with('-')).and_then(|first| table::command(first)) {
+        Some(spec) => format!("elise {} --help", line::typed(spec)),
+        None => "elise --help".to_string(),
+    }
+}
+
+fn quoted(word: &str) -> String {
+    if !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || "-_=./:@,+".contains(c)) {
+        return word.to_string();
+    }
+    format!("'{}'", word.replace('\'', "'\\''"))
+}
+
+pub fn retry_line(args: &[String], wrong: &str, right: &str) -> Option<String> {
+    let value_tail = format!("={wrong}");
+    let flag_head = format!("{wrong}=");
+    let fixed = |arg: &String| -> Option<String> {
+        if arg == wrong {
+            Some(right.to_string())
+        } else if arg.starts_with(&flag_head) {
+            Some(format!("{right}{}", &arg[wrong.len()..]))
+        } else if arg.starts_with("--") && arg.ends_with(&value_tail) {
+            Some(format!("{}={right}", &arg[..arg.len() - value_tail.len()]))
+        } else {
+            None
+        }
+    };
+    if args.iter().filter(|arg| fixed(arg).is_some()).count() != 1 {
+        return None;
+    }
+    let words: Vec<String> = args.iter().map(|arg| quoted(&fixed(arg).unwrap_or_else(|| arg.clone()))).collect();
+    Some(format!("elise {}", words.join(" ")))
+}
+
 fn unknown_command(command: &str) -> String {
     let closest = table::COMMANDS.iter().map(|spec| (distance(command, spec.name), spec.name)).min();
     match closest {
-        Some((gap, name)) if gap <= 2 => {
+        Some((gap, name)) if gap <= CLOSE => {
             format!("unknown command `{command}`. Did you mean `elise {}`?", name.replace('-', " "))
         }
         _ => format!("unknown command `{command}`"),
@@ -156,7 +206,7 @@ pub fn parse(args: &[String]) -> Parsed {
     };
     let line = match line::parse(spec, rest) {
         Ok(line) => line,
-        Err(problem) => return Parsed::Usage(problem),
+        Err(refusal) => return refusal.into(),
     };
     if let Some((_, parse)) = AREAS.iter().find(|(names, _)| names.contains(&command.as_str())) {
         return parse(spec, &line);
