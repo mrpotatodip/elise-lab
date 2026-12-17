@@ -405,23 +405,48 @@ fn scans_fields_short_keeps_exactly_the_five_keys() {
 }
 
 #[test]
-fn scans_unknown_field_exits_2_and_lists_the_known_names() {
+fn scans_json_without_the_new_flags_is_unchanged() {
     let (_engine, runner) = seeded("read");
 
-    let output = runner.run(&["scans", "--fields", "id,colour", "--json"], "");
+    let shown = json_of(&runner.run(&["scans", "--repo", "acme/gadgets", "--json"], ""));
 
-    let error = failure(&output, 2, "usage")["error"].clone();
-    let message = error["message"].as_str().unwrap();
-    assert!(message.contains("colour") && message.contains("createdAt") && message.contains("profile"), "{message}");
+    assert_eq!(
+        shown,
+        json!({
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "scans": [
+                {
+                    "id": RUNNING,
+                    "repo": "acme/gadgets",
+                    "repoId": GADGETS,
+                    "branch": "main",
+                    "status": "running",
+                    "profile": "standard",
+                    "createdAt": "2026-11-20T10:00:00.000Z",
+                    "finishedAt": null,
+                },
+                {
+                    "id": DONE,
+                    "repo": "acme/gadgets",
+                    "repoId": GADGETS,
+                    "branch": "main",
+                    "status": "succeeded",
+                    "profile": "standard",
+                    "createdAt": "2026-11-20T10:00:00.000Z",
+                    "finishedAt": "2026-11-20T10:05:00.000Z",
+                },
+            ],
+        })
+    );
 }
 
 #[test]
-fn scans_limit_with_a_repo_cuts_after_the_filter_and_fields_need_json() {
+fn scans_limit_with_a_repo_cuts_after_the_filter() {
     let (_engine, runner) = seeded("read");
 
     let cut = json_of(&runner.run(&["scans", "--repo", "acme/gadgets", "--limit", "1", "--json"], ""));
-    let plain = runner.run(&["scans", "--fields", "short"], "");
 
     assert_eq!((scan_ids(&cut), &cut["total"]), (vec![RUNNING.to_string()], &json!(2)));
-    assert_eq!(plain.code, 2, "{}{}", plain.stdout, plain.stderr);
 }

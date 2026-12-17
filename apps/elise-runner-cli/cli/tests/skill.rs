@@ -259,6 +259,22 @@ fn help_agents_and_the_installed_skill_teach_the_cheap_reading_order() {
     in_order(&runner.run(&["help", "agents"], "").stdout, 4);
     let dir = target(&runner);
     install(&runner, &dir);
-    in_order(&std::fs::read_to_string(dir.join("SKILL.md")).unwrap(), 3);
+    in_order(&std::fs::read_to_string(dir.join("SKILL.md")).unwrap(), 4);
     in_order(&std::fs::read_to_string(dir.join("commands.md")).unwrap(), 4);
+}
+
+#[test]
+fn every_rule_of_the_job_file_is_a_bullet_on_its_own_line() {
+    let runner = runner();
+    let dir = target(&runner);
+    install(&runner, &dir);
+    let job = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+
+    let rules: Vec<&str> =
+        job.lines().skip_while(|line| *line != "Rules for the whole job:").skip(1).take_while(|line| !line.is_empty()).collect();
+
+    assert!(rules.len() >= 5, "{job}");
+    for rule in rules {
+        assert!(rule.starts_with("- ") && !rule.contains(".- "), "a rule is joined to another or is not a bullet: {rule}");
+    }
 }

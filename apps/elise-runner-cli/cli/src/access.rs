@@ -68,7 +68,7 @@ pub fn denied(json: bool, why: Denied) -> Exit {
 pub fn refuse_with(json: bool, exit: Exit, code: &str, message: &str, next: &str, matches: Vec<serde_json::Value>) -> Exit {
     eprintln!("{message}");
     if json {
-        return json::emit(exit, json!({ "matches": matches }), Some(json::Failure { code, message, next }));
+        return json::emit(exit, json!({ "matches": matches }), Some(json::Failure { code, message, next, retry: None }));
     }
     exit
 }

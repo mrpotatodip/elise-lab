@@ -2,7 +2,7 @@ use crate::access;
 use crate::commands::fail;
 use crate::json;
 use crate::repos::{print_table, print_verdict_advice};
-use crate::results_args::Request;
+use crate::results_args::{Request, SEVERITIES};
 use crate::shape::{self, Names, Shape};
 use crate::store::Store;
 use crate::Exit;
@@ -10,7 +10,7 @@ use elise_runner_core::cli_repos;
 use elise_runner_core::cli_results::{self, Filter, FindingRow, LatestScan, ScanDetail, SeverityCounts, Summary};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan_start::{self, Partial};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 
@@ -401,35 +401,46 @@ struct Mode {
     summary: bool,
 }
 
-fn open_summary(found: &[FindingRow], repos: usize) -> Value {
-    let mut open = json!({ "critical": 0, "high": 0, "medium": 0, "low": 0, "informational": 0, "unrated": 0 });
-    for finding in found {
-        let key = finding.severity.as_deref().filter(|severity| open.get(severity).is_some()).unwrap_or("unrated");
-        open[key] = json!(open[key].as_u64().unwrap_or(0) + 1);
-    }
-    let not_seen = found.iter().filter(|finding| not_seen(finding).is_some()).count();
-    json!({ "open": open, "notSeen": not_seen, "repos": repos })
+const UNRATED: &str = "unrated";
+
+struct OpenSummary {
+    by_severity: Vec<(&'static str, usize)>,
+    not_seen: usize,
+    repos: usize,
 }
 
-fn print_open_summary(summary: &Value) {
-    let open = &summary["open"];
-    let count = |key: &str| open[key].as_u64().unwrap_or(0);
-    let total: u64 = ["critical", "high", "medium", "low", "informational", "unrated"].iter().map(|key| count(key)).sum();
-    let repos = summary["repos"].as_u64().unwrap_or(0);
-    println!(
-        "{total} open in {repos} {}, {} of them not seen by the latest Scan.",
-        if repos == 1 { "repo" } else { "repos" },
-        summary["notSeen"]
-    );
-    println!(
-        "critical {}, high {}, medium {}, low {}, informational {}, unrated {}",
-        count("critical"),
-        count("high"),
-        count("medium"),
-        count("low"),
-        count("informational"),
-        count("unrated")
-    );
+impl OpenSummary {
+    fn of(open: &[FindingRow]) -> Self {
+        let mut by_severity: Vec<(&'static str, usize)> = SEVERITIES.iter().copied().chain([UNRATED]).map(|name| (name, 0)).collect();
+        for finding in open {
+            let name = finding.severity.as_deref().unwrap_or(UNRATED);
+            let at = by_severity.iter().position(|(known, _)| *known == name).unwrap_or(by_severity.len() - 1);
+            by_severity[at].1 += 1;
+        }
+        let repos = open.iter().map(|finding| finding.repo.as_str()).collect::<std::collections::HashSet<_>>().len();
+        OpenSummary { by_severity, not_seen: not_seen_count(open), repos }
+    }
+
+    fn json(&self) -> Value {
+        let open: Map<String, Value> = self.by_severity.iter().map(|(name, count)| (name.to_string(), json!(count))).collect();
+        json!({ "open": open, "notSeen": self.not_seen, "repos": self.repos })
+    }
+
+    fn print(&self) {
+        let total: usize = self.by_severity.iter().map(|(_, count)| count).sum();
+        let repos = self.repos;
+        println!(
+            "{total} open in {repos} {}, {} of them not seen by the latest Scan.",
+            if repos == 1 { "repo" } else { "repos" },
+            self.not_seen
+        );
+        let counts: Vec<String> = self.by_severity.iter().map(|(name, count)| format!("{name} {count}")).collect();
+        println!("{}", counts.join(", "));
+    }
+}
+
+fn not_seen_count<'a>(found: impl IntoIterator<Item = &'a FindingRow>) -> usize {
+    found.into_iter().filter(|finding| not_seen(finding).is_some()).count()
 }
 
 async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter: Filter, mode: Mode, shape: &Shape, json: bool) -> Exit {
@@ -481,7 +492,6 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
             }
         }
     };
-    let repos_listed = found.iter().map(|finding| finding.repo.as_str()).collect::<std::collections::HashSet<_>>().len();
     if open {
         if cut {
             let message = format!(
@@ -497,11 +507,11 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
         found.retain(|finding| finding.open == Some(true));
     }
     if summary {
-        let counted = open_summary(&found, repos_listed);
+        let counted = OpenSummary::of(&found);
         if json {
-            return json::emit(Exit::Ok, json!({ "summary": counted }), None);
+            return json::emit(Exit::Ok, json!({ "summary": counted.json() }), None);
         }
-        print_open_summary(&counted);
+        counted.print();
         return Exit::Ok;
     }
     cli_results::sort_worst_first(&mut found);
@@ -601,7 +611,7 @@ fn open_count_line(found: &[FindingRow]) -> Option<String> {
         return None;
     }
     let counted: Vec<&FindingRow> = found.iter().filter(|finding| finding.open == Some(true)).collect();
-    let unseen = counted.iter().filter(|finding| not_seen(finding).is_some()).count();
+    let unseen = not_seen_count(counted.iter().copied());
     Some(format!("{} open, {unseen} of them not seen by the latest Scan.", counted.len()))
 }
 

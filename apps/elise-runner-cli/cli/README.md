@@ -41,7 +41,7 @@ Needs: A one-time code from Elise (Add a Runner). Not paired yet.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 5. JSON shape: schemaVersion, ok, exitCode, account, runner, tokenPlace; with --print-token: token instead of tokenPlace. Failure codes: needs_yes, invalid_code, declined, read_only_token, save_failed, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 5. JSON shape: schemaVersion, ok, exitCode, account, runner, tokenPlace; with --print-token: token instead of tokenPlace. Failure codes: needs_yes, invalid_code, declined, read_only_token, save_failed, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise login`
 
@@ -61,7 +61,7 @@ Needs: A person who can approve the login in Elise.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 5. JSON shape: schemaVersion, ok, exitCode, account; runner and tokenPlace when a Runner token was kept; cliAccess (stored, scope, place when stored) when CLI access was given. Never a token. Failure codes: unsupported, read_only_token, no_signals, cancelled, expired, denied, refused, save_failed, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 5. JSON shape: schemaVersion, ok, exitCode, account; runner and tokenPlace when a Runner token was kept; cliAccess (stored, scope, place when stored) when CLI access was given. Never a token. Failure codes: unsupported, read_only_token, no_signals, cancelled, expired, denied, refused, save_failed, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise unpair`
 
@@ -80,7 +80,7 @@ Needs: A paired Runner or stored CLI access.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 5. JSON shape: schemaVersion, ok, exitCode, wasPaired (a Runner token was dropped), cliAccessRemoved (stored CLI access was revoked and removed). Failure codes: read_only_token, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 3, 5. JSON shape: schemaVersion, ok, exitCode, wasPaired (a Runner token was dropped), cliAccessRemoved (stored CLI access was revoked and removed). Failure codes: read_only_token, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 ### Run Scans
 
@@ -116,7 +116,7 @@ Needs: CLI access with scope start, from `elise login` or ELISE_TOKEN, and a con
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5, 7, 8, 9, 10. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile standard, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it, or on a fix check how many checked problems there are not fix seen}), error {code, message, next} unless the Scan succeeded and no finding matched. With --fix-check the scan also holds fixCheckOf (the first Scan's ID), and with --wait or --run also verifyOnly: true. With --model, --effort or --folder the scan also holds model, effort or folders: what you chose. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_model, bad_effort, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, fix_check_takes_no_folder, finding_needs_fix_check, needs_yes, bad_scan_id, scan_not_found, ambiguous_scan (with matches), zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, require_pushed_needs_checkout, work_not_pushed, pushed_check_failed, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5, 7, 8, 9, 10. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile standard, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it, or on a fix check how many checked problems there are not fix seen}), error {code, message, next} unless the Scan succeeded and no finding matched. With --fix-check the scan also holds fixCheckOf (the first Scan's ID), and with --wait or --run also verifyOnly: true. With --model, --effort or --folder the scan also holds model, effort or folders: what you chose. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_model, bad_effort, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, fix_check_takes_no_folder, finding_needs_fix_check, needs_yes, bad_scan_id, scan_not_found, ambiguous_scan (with matches), zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, require_pushed_needs_checkout, work_not_pushed, pushed_check_failed, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise runners`
 
@@ -135,7 +135,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, runners (id, name, state connected|waiting|expired, thisComputer). Failure codes: no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, runners (id, name, state connected|waiting|expired, thisComputer). Failure codes: no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise run`
 
@@ -157,7 +157,7 @@ Needs: A paired Runner, git, and `claude` signed in.
 | `--json` | off | none | Print one JSON event per line on standard output while Scans run. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5, 6, 7. JSON shape: one event object per line, each with schemaVersion, event, scanId and at (UTC time); labels, counts and IDs only, never model text. claimed (repo, model: the one the Scan is started with, capUsd: its spend limit); phase_started (phase); phase_finished (phase, costUsd or null, poolLeftUsd); finding (fingerprint, verdict confirmed|needs_validation, severity or null; the full record goes to Elise; findings arrive per Phase, just before its phase_finished, not live); result (state succeeded|failed, sent, workFolder when kept; for a Cross-check whose agent answered, also when the result could not be sent, crossCheck: {findingsSent, findingsJudged, findingsWithoutVerdict, verdicts: {confirmed, mitigated, unverified}, leftOut: [{reason, count}], stored, downgraded, dropped}; stored, downgraded and dropped are what Elise says it did with the verdicts, and are absent when the result was not sent or the reply could not be read); stopped (workFolder when kept: the Scan was stopped from Elise and sent no result). When run ends without a Scan (not paired, revoked, offline, nothing to claim with --once, no signal handler) it prints one result object instead: schemaVersion, ok false, exitCode, error {code, message, next}. Failure codes: unpaired, revoked, offline, nothing_to_claim, signals_unavailable. The exit code is the one without --json. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5, 6, 7. JSON shape: one event object per line, each with schemaVersion, event, scanId and at (UTC time); labels, counts and IDs only, never model text. claimed (repo, model: the one the Scan is started with, capUsd: its spend limit); phase_started (phase); phase_finished (phase, costUsd or null, poolLeftUsd); finding (fingerprint, verdict confirmed|needs_validation, severity or null; the full record goes to Elise; findings arrive per Phase, just before its phase_finished, not live); result (state succeeded|failed, sent, workFolder when kept; for a Cross-check whose agent answered, also when the result could not be sent, crossCheck: {findingsSent, findingsJudged, findingsWithoutVerdict, verdicts: {confirmed, mitigated, unverified}, leftOut: [{reason, count}], stored, downgraded, dropped}; stored, downgraded and dropped are what Elise says it did with the verdicts, and are absent when the result was not sent or the reply could not be read); stopped (workFolder when kept: the Scan was stopped from Elise and sent no result). When run ends without a Scan (not paired, revoked, offline, nothing to claim with --once, no signal handler) it prints one result object instead: schemaVersion, ok false, exitCode, error {code, message, next}. Failure codes: unpaired, revoked, offline, nothing_to_claim, signals_unavailable. The exit code is the one without --json. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise scans`
 
@@ -179,7 +179,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scans (id: the full Scan ID, repo, repoId, branch or null, status queued|running|succeeded|failed|stopped, profile or null, createdAt, finishedAt or null), newest first. With --limit it adds total (Scans before the cut) and truncated, absent without it. With --fields each Scan keeps only the named fields (`short`: id, repo, branch, status, createdAt); an unknown name exits 2. Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scans (id: the full Scan ID, repo, repoId, branch or null, status queued|running|succeeded|failed|stopped, profile or null, createdAt, finishedAt or null), newest first. With --limit it adds total (Scans before the cut) and truncated, absent without it. With --fields each Scan keeps only the named fields (`short`: id, repo, branch, status, createdAt); an unknown name exits 2. Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise scan show`
 
@@ -198,7 +198,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, commit, status queued|running|succeeded|failed|stopped, step, profile, profileMet, model, effort, budgetUsd, createdAt, updatedAt, finishedAt, error, failureCode: each or null; runner: {id, name} or null; resumes: the Scan this one resumes or null; resumedBy: the Scan that resumed it or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null; workFolder: the Scan's work folder when this computer has it, or null), cost ({costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, turns, durationMs, phases: [{phase, costUsd, durationMs}]} or null when no usage is recorded), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried} or null). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, commit, status queued|running|succeeded|failed|stopped, step, profile, profileMet, model, effort, budgetUsd, createdAt, updatedAt, finishedAt, error, failureCode: each or null; runner: {id, name} or null; resumes: the Scan this one resumes or null; resumedBy: the Scan that resumed it or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null; workFolder: the Scan's work folder when this computer has it, or null), cost ({costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, turns, durationMs, phases: [{phase, costUsd, durationMs}]} or null when no usage is recorded), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried} or null). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise trace`
 
@@ -218,7 +218,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, entries (id, label, phase or null, startedAt, endedAt, count: how many times the label repeated in a row), in display order, candidateFindings (the count so far, or null); with --summary also phases (phase or null, count, startedAt, endedAt, labels: {label: count}). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, entries (id, label, phase or null, startedAt, endedAt, count: how many times the label repeated in a row), in display order, candidateFindings (the count so far, or null); with --summary also phases (phase or null, count, startedAt, endedAt, labels: {label: count}). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise stop`
 
@@ -237,7 +237,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, status (stopped, or the state Elise reports), repo. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, status (stopped, or the state Elise reports), repo. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise resume`
 
@@ -256,7 +256,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without 
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise work list`
 
@@ -275,7 +275,7 @@ Needs: Nothing: no token and no connection.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 2. JSON shape: schemaVersion, ok, exitCode, keptDays, folders (scanId, path, resumable, phases, inUse: a running Scan holds it, daysLeft: days until it is removed). Failure codes: usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 2. JSON shape: schemaVersion, ok, exitCode, keptDays, folders (scanId, path, resumable, phases, inUse: a running Scan holds it, daysLeft: days until it is removed). Failure codes: usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise work remove`
 
@@ -296,7 +296,7 @@ Needs: Nothing: no token and no connection.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, removed ([{scanId, path}]), inUse ([{scanId, path}]: left alone by --all). Failure codes: needs_yes (exit 2, nothing deleted), declined, folder_not_found, ambiguous_folder (exit 2), in_use, remove_failed, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, removed ([{scanId, path}]), inUse ([{scanId, path}]: left alone by --all). Failure codes: needs_yes (exit 2, nothing deleted), declined, folder_not_found, ambiguous_folder (exit 2), in_use, remove_failed, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise usage`
 
@@ -315,7 +315,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (month: YYYY-MM, budgetApplies: false when a spent budget blocks nothing (may be absent), budgetUsd, allowanceUsd: the most the budget may be (may be absent), spentUsd, reservedUsd: held by running Scans, remainingUsd, scans, tokens: {input, output, cacheRead, cacheWrite}). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (month: YYYY-MM, budgetApplies: false when a spent budget blocks nothing (may be absent), budgetUsd, allowanceUsd: the most the budget may be (may be absent), spentUsd, reservedUsd: held by running Scans, remainingUsd, scans, tokens: {input, output, cacheRead, cacheWrite}). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise usage budget set`
 
@@ -334,7 +334,7 @@ Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (as in `usage`, after the change), previousBudgetUsd. Failure codes: budget_out_of_range (exit 2), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, usage (as in `usage`, after the change), previousBudgetUsd. Failure codes: budget_out_of_range (exit 2), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise key status`
 
@@ -353,7 +353,7 @@ Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source platform|account, lastFour or null, updatedAt or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source platform|account, lastFour or null, updatedAt or null). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise key set`
 
@@ -372,7 +372,7 @@ Needs: CLI access with scope admin, or ELISE_TOKEN holding it. The key on standa
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt), saved: true. Never the key. Failure codes: needs_key (exit 2: no key on standard input or in ELISE_ANTHROPIC_KEY), bad_key (exit 2: the key has the wrong shape), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused (Anthropic or Elise refused the key), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt), saved: true. Never the key. Failure codes: needs_key (exit 2: no key on standard input or in ELISE_ANTHROPIC_KEY), bad_key (exit 2: the key has the wrong shape), no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused (Anthropic or Elise refused the key), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise key remove`
 
@@ -392,7 +392,7 @@ Needs: CLI access with scope admin, or ELISE_TOKEN holding it.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt: the state after removal), removed: true. Failure codes: needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, key (source, lastFour, updatedAt: the state after removal), removed: true. Failure codes: needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds a scope below admin), revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 ### Repos
 
@@ -415,7 +415,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise repo`
 
@@ -434,7 +434,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|needs_review|cannot_tell (only pass ships), reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|needs_review|cannot_tell (only pass ships), reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise archives add`
 
@@ -453,7 +453,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name, created: true when this call made the app), archive (id, label, sizeBytes, contentSha256, uploadedAt). Failure codes: bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (all exit 2 and send nothing), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name, created: true when this call made the app), archive (id, label, sizeBytes, contentSha256, uploadedAt). Failure codes: bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (all exit 2 and send nothing), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise archives list`
 
@@ -472,7 +472,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archives (id, label, sizeBytes, contentSha256, uploadedAt). Failure codes: app_not_found, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archives (id, label, sizeBytes, contentSha256, uploadedAt). Failure codes: app_not_found, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise archives remove`
 
@@ -492,7 +492,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archive (id, label), removed: true. Failure codes: app_not_found, archive_not_found, ambiguous_archive (with matches: [{id, label, uploadedAt}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name), archive (id, label), removed: true. Failure codes: app_not_found, archive_not_found, ambiguous_archive (with matches: [{id, label, uploadedAt}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise archives rename`
 
@@ -511,7 +511,7 @@ Needs: CLI access with scope admin, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name: the new name), previousName, renamed: true. Failure codes: bad_app_name (exit 2, sends nothing), app_not_found, not_an_upload_app, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the name is taken, a Scan is queued or running, or your Role may not), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, app (id, name: the new name), previousName, renamed: true. Failure codes: bad_app_name (exit 2, sends nothing), app_not_found, not_an_upload_app, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the name is taken, a Scan is queued or running, or your Role may not), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise repos add`
 
@@ -530,7 +530,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, added (false when the repo was already in the Account), repo (id, name, provider, host, url, project, private, defaultBranch, branches: as in repos). Failure codes: bad_repo_name, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the repo limit, a repo Elise cannot read), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, added (false when the repo was already in the Account), repo (id, name, provider, host, url, project, private, defaultBranch, branches: as in repos). Failure codes: bad_repo_name, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the repo limit, a repo Elise cannot read), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise repos remove`
 
@@ -550,7 +550,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), removed: true. Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a Scan is running, the Role may not remove repos), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), removed: true. Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a Scan is running, the Role may not remove repos), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise repos restore`
 
@@ -569,7 +569,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), restored: true. Failure codes: bad_repo_name, repo_not_found (no removed repo has that name), ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the repo limit, the Role may not restore), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), restored: true. Failure codes: bad_repo_name, repo_not_found (no removed repo has that name), ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (the repo limit, the Role may not restore), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise repos move`
 
@@ -589,7 +589,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), project ({id, name} or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), project ({id, name} or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise branches add`
 
@@ -608,7 +608,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), branch (the name added), branches (every tracked branch name). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the branch limit, a branch Elise cannot find), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), branch (the name added), branches (every tracked branch name). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the branch limit, a branch Elise cannot find), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise projects list`
 
@@ -627,7 +627,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, projects (id, name, repos: how many repos it holds). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, projects (id, name, repos: how many repos it holds). Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise projects create`
 
@@ -646,7 +646,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), created: true. Failure codes: no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, refused (a bad or taken name, the Role may not), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), created: true. Failure codes: no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, refused (a bad or taken name, the Role may not), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise projects rename`
 
@@ -665,7 +665,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name: the new name), previousName, renamed: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name: the new name), previousName, renamed: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise projects delete`
 
@@ -685,7 +685,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), deleted: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, project (id, name), deleted: true. Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), needs_yes, declined, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise projects role`
 
@@ -705,7 +705,7 @@ Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), role (the new role, or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a bad role, a repo that is in no Project), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo (id, name), role (the new role, or null after --none). Failure codes: bad_repo_name, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (a bad role, a repo that is in no Project), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise projects crosscheck`
 
@@ -725,7 +725,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, jobId, project (id, name), runner (id, name), repos (how many repos the check reads). Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), unknown_runner (with matches: [{id, name}]), runner_needed (with matches), no_runner, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (fewer than two repos, a Runner that is too old or not connected, a plan that has no Scans left), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, jobId, project (id, name), runner (id, name), repos (how many repos the check reads). Failure codes: project_not_found, ambiguous_project (with matches: [{id, name}]), unknown_runner (with matches: [{id, name}]), runner_needed (with matches), no_runner, no_cli_access, needs_scope (exit 2: names the scope needed), revoked, offline, not_found, refused (fewer than two repos, a Runner that is too old or not connected, a plan that has no Scans left), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 ### Results
 
@@ -747,7 +747,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, status queued|running|succeeded|failed|stopped, profile, commit, createdAt, finishedAt, costUsd, runner: its name, error: each or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried: null when Elise sent no summary and the counts come from findings.json} or null when the Scan has no findings to show), verdict (Elise's Verdict of the Scan's commit, as `verdict` prints it, or null), topFindings (up to 5, worst first, rejected ones left out; each as in `findings`), reportMarkdown with --full. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_report, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, status queued|running|succeeded|failed|stopped, profile, commit, createdAt, finishedAt, costUsd, runner: its name, error: each or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried: null when Elise sent no summary and the counts come from findings.json} or null when the Scan has no findings to show), verdict (Elise's Verdict of the Scan's commit, as `verdict` prints it, or null), topFindings (up to 5, worst first, rejected ones left out; each as in `findings`), reportMarkdown with --full. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_report, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise findings`
 
@@ -774,7 +774,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, crossCheck ({verdict confirmed|mitigated|unverified (a word from a newer Elise reads as unverified), citations: [{repoId, file, line}], note, commits: [{repoId, branch, commit}], repos: [{repoId, repo}] naming each repo the citations and commits point to (empty from an older Elise), outOfDate} or null: a hint from a Cross-check that never changes a finding's status, a decision or --fail-on), open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set); with --limit also total (findings before the cut) and truncated, absent without it. With --summary only summary: {open: {critical, high, medium, low, informational, unrated}, notSeen, repos}, no findings. With --fields each finding holds only those fields: `short` is fingerprint, severity, title, file, line, status, open. Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, crossCheck ({verdict confirmed|mitigated|unverified (a word from a newer Elise reads as unverified), citations: [{repoId, file, line}], note, commits: [{repoId, branch, commit}], repos: [{repoId, repo}] naming each repo the citations and commits point to (empty from an older Elise), outOfDate} or null: a hint from a Cross-check that never changes a finding's status, a decision or --fail-on), open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set); with --limit also total (findings before the cut) and truncated, absent without it. With --summary only summary: {open: {critical, high, medium, low, informational, unrated}, notSeen, repos: how many repos hold at least one finding counted in open}, no findings. With --fields each finding holds only those fields: `short` is fingerprint, severity, title, file, line, status, open. Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise finding`
 
@@ -794,7 +794,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (the same fields as an item of `findings --json`: scanId, repo, fingerprint, status, severity, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status, note} or null (its decision), crossCheck, open, latestScan). Failure codes: not_found (exit 1: no finding has this fingerprint), ambiguous_finding (exit 2, with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (the same fields as an item of `findings --json`: scanId, repo, fingerprint, status, severity, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status, note} or null (its decision), crossCheck, open, latestScan). Failure codes: not_found (exit 1: no finding has this fingerprint), ambiguous_finding (exit 2, with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise triage`
 
@@ -818,7 +818,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing saved), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing saved), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise files`
 
@@ -838,7 +838,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: files: schemaVersion, ok, exitCode, scanId, files (name, sizeBytes, contentType: sizeBytes and contentType are null when Elise sent only the names). files get: schemaVersion, ok, exitCode, scanId, name, bytes, and path with --out or content (the text) without it. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), file_not_found, binary_to_terminal, binary_needs_out, write_failed, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: files: schemaVersion, ok, exitCode, scanId, files (name, sizeBytes, contentType: sizeBytes and contentType are null when Elise sent only the names). files get: schemaVersion, ok, exitCode, scanId, name, bytes, and path with --out or content (the text) without it. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), file_not_found, binary_to_terminal, binary_needs_out, write_failed, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise diff`
 
@@ -857,7 +857,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, previousScanId (or null), sameCommit (true when both Scans read the same commit), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, answers: the same entries, each with answer fix_seen|still_there|cant_tell, fix {file, line} on fix_seen and reason on the others, when there is one}); previousScanId is then the first Scan, and new, stillOpen, regressed and fixed are empty. fixCheck also repeats the answers as foundAgain, notFound and notRechecked. A fix check run before 2026-12-17 has those three lists and no answers. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, scanId, previousScanId (or null), sameCommit (true when both Scans read the same commit), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, answers: the same entries, each with answer fix_seen|still_there|cant_tell, fix {file, line} on fix_seen and reason on the others, when there is one}); previousScanId is then the first Scan, and new, stillOpen, regressed and fixed are empty. fixCheck also repeats the answers as foundAgain, notFound and notRechecked. A fix check run before 2026-12-17 has those three lists and no answers. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise verdict`
 
@@ -877,7 +877,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|needs_review|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|needs_review|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise comments`
 
@@ -897,7 +897,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), events (oldest first; kind comment: id, authorName or null, body or null once deleted, createdAt, editedAt or null, deletedAt or null; kind decision: id, actorName or null, status, note or null, acceptedUntil or null, createdAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), events (oldest first; kind comment: id, authorName or null, body or null once deleted, createdAt, editedAt or null, deletedAt or null; kind decision: id, actorName or null, status, note or null, acceptedUntil or null, createdAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise comment`
 
@@ -918,7 +918,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, finding ({repo, fingerprint, title}), comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_finding, finding_not_found, ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise comment edit`
 
@@ -938,7 +938,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_comment_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author, or already deleted), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, authorName, body, createdAt, editedAt, deletedAt). Failure codes: bad_comment_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author, or already deleted), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise comment delete`
 
@@ -958,7 +958,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, deletedAt), deleted: true. Failure codes: bad_comment_id, needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author and no delete Power, or already deleted), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, comment (id, deletedAt), deleted: true. Failure codes: bad_comment_id, needs_yes, declined, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (not the author and no delete Power, or already deleted), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise signals`
 
@@ -978,7 +978,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), signals (id, kind duplicate|weak_reason, fingerprint, relatedFingerprint or null, probability, modelVersion, createdAt). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repo ({id, name}), signals (id, kind duplicate|weak_reason, fingerprint, relatedFingerprint or null, probability, modelVersion, createdAt). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise signals dismiss`
 
@@ -997,7 +997,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, signalId, dismissed: true. Failure codes: bad_signal_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, signalId, dismissed: true. Failure codes: bad_signal_id, no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise signals settings`
 
@@ -1018,7 +1018,7 @@ Needs: CLI access with scope admin, from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, enabled (the switch after the command), changed (true when --on or --off was given). Failure codes: no_cli_access, needs_scope (exit 2: the CLI access holds less than scope admin), revoked, offline, not_found, refused (the Role cannot change it), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, enabled (the switch after the command), changed (true when --on or --off was given). Failure codes: no_cli_access, needs_scope (exit 2: the CLI access holds less than scope admin), revoked, offline, not_found, refused (the Role cannot change it), unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 ### Check
 
@@ -1039,7 +1039,7 @@ Needs: Nothing. It works unpaired.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, state (the Runner: connected, unpaired, revoked, offline), runnerTokenHeld, tokenPlace (variable, keychain, file), runner and account when connected, cliAccess (held, state none|valid|revoked|offline, scope read|start|admin or null, place variable|keychain|file or null; with state valid also mayRecordDecisions true, false or null when Elise did not say), folders (scanId, path, resumable, phases). Failure codes: unpaired, revoked, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, state (the Runner: connected, unpaired, revoked, offline), runnerTokenHeld, tokenPlace (variable, keychain, file), runner and account when connected, cliAccess (held, state none|valid|revoked|offline, scope read|start|admin or null, place variable|keychain|file or null; with state valid also mayRecordDecisions true, false or null when Elise did not say), folders (scanId, path, resumable, phases). Failure codes: unpaired, revoked, offline, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise doctor`
 
@@ -1058,7 +1058,7 @@ Needs: Nothing. It works unpaired, and reports that.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, checks (name, status pass|fail|skip, detail: the fix when it failed). Failure codes: check_failed, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, checks (name, status pass|fail|skip, detail: the fix when it failed). Failure codes: check_failed, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 ### Help
 
@@ -1078,7 +1078,7 @@ Needs: Nothing.
 | --- | --- | --- | --- |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 2. JSON shape: none: help is text. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 2. JSON shape: none: help is text
 
 #### `elise completions`
 
@@ -1096,7 +1096,7 @@ Needs: Nothing.
 | --- | --- | --- | --- |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 2. JSON shape: none: the output is a shell script. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 2. JSON shape: none: the output is a shell script
 
 #### `elise commands`
 
@@ -1116,7 +1116,7 @@ Needs: Nothing.
 | `--markdown` | off | none | Print the command reference as Markdown. It is the generated part of the README. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 2. JSON shape: schemaVersion, commands, exitCodes, topics. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 2. JSON shape: schemaVersion, commands, exitCodes, topics. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise skill`
 
@@ -1136,7 +1136,7 @@ Needs: Nothing. It works unpaired.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, path, snippet. Failure codes: write_failed, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced
+Exit codes: 0, 1, 2. JSON shape: schemaVersion, ok, exitCode, path, snippet. Failure codes: write_failed, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 ### Exit codes
 

@@ -1,5 +1,5 @@
-use crate::args::{self, Parsed};
-use crate::table::{self, Spec, Words};
+use crate::suggest::{self, Fix};
+use crate::table::{self, typed, Spec, Words};
 use clap::error::{ContextKind, ErrorKind};
 use clap::{Arg, ArgAction, ArgMatches, Command};
 
@@ -24,7 +24,7 @@ pub const TAKES: [(&str, About); 27] = [
     ("--timeout", || "a time such as 90, 30m or 2h".to_string()),
     ("--repo", || "a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
     ("--dir", || "a folder path".to_string()),
-    ("--parallel", || format!("a number from 1 to {}", crate::args::MAX_PARALLEL)),
+    ("--parallel", || format!("a number from 1 to {}", table::MAX_PARALLEL)),
     ("--out", || "a file path".to_string()),
     ("--severity", severities),
     ("--status", || "a status".to_string()),
@@ -39,14 +39,6 @@ pub const TAKES: [(&str, About); 27] = [
 fn severities() -> String {
     let (last, earlier) = crate::results_args::SEVERITIES.split_last().expect("severities are listed");
     format!("a severity: {} or {last}", earlier.join(", "))
-}
-
-pub fn typed_name(name: &str) -> String {
-    name.replace('-', " ")
-}
-
-pub fn typed(spec: &Spec) -> String {
-    typed_name(spec.name)
 }
 
 pub fn too_many(spec: &Spec, positional: &[&str]) -> String {
@@ -123,8 +115,8 @@ fn split_amounts(spec: &Spec, rest: &[String]) -> (Vec<String>, Vec<String>) {
 }
 
 pub struct Refusal {
-    problem: String,
-    fix: Option<(String, String)>,
+    pub problem: String,
+    pub fix: Option<Fix>,
 }
 
 impl From<String> for Refusal {
@@ -133,31 +125,46 @@ impl From<String> for Refusal {
     }
 }
 
-impl From<Refusal> for Parsed {
-    fn from(refusal: Refusal) -> Self {
-        match refusal.fix {
-            Some((wrong, right)) => Parsed::Mistyped { problem: refusal.problem, wrong, right },
-            None => Parsed::Usage(refusal.problem),
-        }
-    }
-}
-
 fn suggesting(problem: String, wrong: &str, nearest: Option<&str>) -> Refusal {
     match nearest {
-        Some(right) => {
-            Refusal { problem: format!("{problem}. Did you mean `{right}`?"), fix: Some((wrong.to_string(), right.to_string())) }
-        }
+        Some(right) => Refusal { problem: format!("{problem}. Did you mean `{right}`?"), fix: Some(Fix::new(wrong, right)) },
         None => problem.into(),
     }
 }
 
 pub fn one_of(line: &Line, flag: &str, allowed: &[&str]) -> Result<(), Refusal> {
     match line.value(flag) {
-        Some(value) if !allowed.contains(&value) => {
-            Err(suggesting(format!("`{flag}` takes one of: {}", allowed.join(", ")), value, args::nearest(value, allowed.iter().copied())))
-        }
+        Some(value) if !allowed.contains(&value) => Err(suggesting(
+            format!("`{flag}` takes one of: {}", allowed.join(", ")),
+            value,
+            suggest::nearest(value, allowed.iter().copied()),
+        )),
         _ => Ok(()),
     }
+}
+
+fn fixed_values(spec: &Spec, flag: &str) -> Option<&'static [&'static str]> {
+    match (spec.name, flag) {
+        (_, "--fail-on") | ("findings", "--severity") => Some(&crate::results_args::SEVERITIES),
+        ("findings", "--status") => Some(&crate::results_args::STATUSES),
+        ("triage", "--status") => Some(&crate::triage::STATUSES),
+        _ => None,
+    }
+}
+
+fn near_a_fixed_value(spec: &Spec, line: &Line) -> Result<(), Refusal> {
+    for flag in table::parsed_flags(spec) {
+        let Some(allowed) = fixed_values(spec, flag.name) else { continue };
+        let Some(value) = line.value(flag.name) else { continue };
+        if allowed.iter().any(|known| known.eq_ignore_ascii_case(value)) {
+            continue;
+        }
+        if let Some(right) = suggest::nearest(value, allowed.iter().copied()) {
+            let problem = format!("`{}` takes one of: {}. Did you mean `{right}`?", flag.name, allowed.join(", "));
+            return Err(Refusal { problem, fix: Some(Fix::new(value, right)) });
+        }
+    }
+    Ok(())
 }
 
 pub fn parse(spec: &'static Spec, rest: &[String]) -> Result<Line, Refusal> {
@@ -170,7 +177,9 @@ pub fn parse(spec: &'static Spec, rest: &[String]) -> Result<Line, Refusal> {
             return Err(missing_value(spec, flag.name).into());
         }
     }
-    Ok(Line { matches, amounts })
+    let line = Line { matches, amounts };
+    near_a_fixed_value(spec, &line)?;
+    Ok(line)
 }
 
 fn as_typed<'a>(rest: &'a [String], arg: &'a str) -> &'a str {
@@ -192,7 +201,7 @@ fn refuse(spec: &Spec, rest: &[String], error: &clap::Error) -> Refusal {
             let problem = format!("`{}` does not take `{shown}`", typed(spec));
             let flag = arg.split_whitespace().next().unwrap_or_default();
             if flag.starts_with("--") {
-                suggesting(problem, flag, args::nearest(flag, table::parsed_flags(spec).map(|known| known.name)))
+                suggesting(problem, flag, suggest::nearest(flag, table::parsed_flags(spec).map(|known| known.name)))
             } else {
                 problem.into()
             }

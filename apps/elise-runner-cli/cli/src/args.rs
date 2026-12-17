@@ -1,6 +1,7 @@
-use crate::line::{self, Line};
+use crate::line::{self, Line, Refusal};
 use crate::scan_args::ScanArgs;
-use crate::table::{self, Spec, Topic};
+use crate::suggest::{self, Fix};
+use crate::table::{self, Spec, Topic, MAX_PARALLEL};
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
@@ -42,11 +43,18 @@ pub enum Parsed {
     Completions(String),
     Version,
     Usage(String),
-    Mistyped { problem: String, wrong: String, right: String },
+    Fixable { problem: String, fix: Fix },
     Chef(crate::chef::Request),
 }
 
-pub const MAX_PARALLEL: usize = 3;
+impl From<Refusal> for Parsed {
+    fn from(refusal: Refusal) -> Self {
+        match refusal.fix {
+            Some(fix) => Parsed::Fixable { problem: refusal.problem, fix },
+            None => Parsed::Usage(refusal.problem),
+        }
+    }
+}
 
 type Area = (&'static [&'static str], fn(&Spec, &Line) -> Parsed);
 
@@ -58,77 +66,14 @@ const AREAS: [Area; 5] = [
     (&crate::usage_args::COMMANDS, crate::usage_args::parse),
 ];
 
-fn distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, x) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = i + 1;
-        for (j, y) in b.iter().enumerate() {
-            let above = row[j + 1];
-            row[j + 1] = (above + 1).min(row[j] + 1).min(diagonal + usize::from(x != *y));
-            diagonal = above;
-        }
-    }
-    row[b.len()]
-}
-
-const CLOSE: usize = 2;
-
-pub fn nearest<'a>(word: &str, names: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
-    let mut gaps: Vec<(usize, &str)> =
-        names.into_iter().map(|name| (distance(word, name), name)).filter(|(gap, _)| (1..=CLOSE).contains(gap)).collect();
-    gaps.sort_unstable();
-    match gaps.as_slice() {
-        [(first, name), rest @ ..] if rest.first().is_none_or(|(next, _)| next > first) => Some(name),
-        _ => None,
-    }
-}
-
-pub fn help_for_failure(args: &[String]) -> String {
-    let joined = joined_command(args);
-    let args = joined.as_deref().unwrap_or(args);
-    match args.iter().find(|arg| !arg.starts_with('-')).and_then(|first| table::command(first)) {
-        Some(spec) => format!("elise {} --help", line::typed(spec)),
-        None => "elise --help".to_string(),
-    }
-}
-
-fn quoted(word: &str) -> String {
-    if !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || "-_=./:@,+".contains(c)) {
-        return word.to_string();
-    }
-    format!("'{}'", word.replace('\'', "'\\''"))
-}
-
-pub fn retry_line(args: &[String], wrong: &str, right: &str) -> Option<String> {
-    let value_tail = format!("={wrong}");
-    let flag_head = format!("{wrong}=");
-    let fixed = |arg: &String| -> Option<String> {
-        if arg == wrong {
-            Some(right.to_string())
-        } else if arg.starts_with(&flag_head) {
-            Some(format!("{right}{}", &arg[wrong.len()..]))
-        } else if arg.starts_with("--") && arg.ends_with(&value_tail) {
-            Some(format!("{}={right}", &arg[..arg.len() - value_tail.len()]))
-        } else {
-            None
-        }
+fn unknown_command(command: &str) -> Parsed {
+    let Some(name) = suggest::closest_command(command) else {
+        return Parsed::Usage(format!("unknown command `{command}`"));
     };
-    if args.iter().filter(|arg| fixed(arg).is_some()).count() != 1 {
-        return None;
-    }
-    let words: Vec<String> = args.iter().map(|arg| quoted(&fixed(arg).unwrap_or_else(|| arg.clone()))).collect();
-    Some(format!("elise {}", words.join(" ")))
-}
-
-fn unknown_command(command: &str) -> String {
-    let closest = table::COMMANDS.iter().map(|spec| (distance(command, spec.name), spec.name)).min();
-    match closest {
-        Some((gap, name)) if gap <= CLOSE => {
-            format!("unknown command `{command}`. Did you mean `elise {}`?", name.replace('-', " "))
-        }
-        _ => format!("unknown command `{command}`"),
+    let problem = format!("unknown command `{command}`. Did you mean `elise {}`?", table::typed_name(name));
+    match suggest::only_command(command) {
+        Some(only) => Parsed::Fixable { problem, fix: Fix::new(command, only) },
+        None => Parsed::Usage(problem),
     }
 }
 
@@ -142,24 +87,8 @@ fn help_for(wanted: &str) -> Parsed {
     }
 }
 
-fn joined_command(args: &[String]) -> Option<Vec<String>> {
-    (2..=table::longest_command()).rev().find_map(|count| {
-        let words = args.get(..count)?;
-        let name = words.join("-");
-        (words.iter().all(|word| !word.starts_with('-')) && table::command(&name).is_some())
-            .then(|| std::iter::once(name).chain(args[count..].iter().cloned()).collect())
-    })
-}
-
 fn missing_subcommand(args: &[String]) -> Option<String> {
-    let words: Vec<&str> = args.iter().take_while(|arg| !arg.starts_with('-')).map(String::as_str).collect();
-    (1..=words.len().min(table::longest_command())).find_map(|count| {
-        let group = words[..count].join("-");
-        if table::command(&group).is_some() {
-            return None;
-        }
-        table::needs_subcommand(&group)
-    })
+    suggest::group_of(args).and_then(|group| table::needs_subcommand(&group))
 }
 
 fn takes_value(spec: &Spec, argument: &str) -> bool {
@@ -180,7 +109,7 @@ pub fn parse(args: &[String]) -> Parsed {
             return crate::chef::parse(rest).map_or_else(Parsed::Usage, Parsed::Chef);
         }
     }
-    let joined = joined_command(args);
+    let joined = suggest::joined_command(args);
     let args = joined.as_deref().unwrap_or(args);
     let wants_help = wants_help(args);
     if !wants_help {
@@ -202,7 +131,7 @@ pub fn parse(args: &[String]) -> Parsed {
         return Parsed::Usage("no command given".to_string());
     };
     let Some(spec) = table::command(command) else {
-        return Parsed::Usage(unknown_command(command));
+        return unknown_command(command);
     };
     let line = match line::parse(spec, rest) {
         Ok(line) => line,

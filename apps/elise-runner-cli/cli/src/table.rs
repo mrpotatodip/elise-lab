@@ -4,6 +4,7 @@ pub struct Flag {
     pub value: Option<&'static str>,
     pub default: &'static str,
     pub cost: &'static str,
+    pub acts: bool,
     pub about: &'static str,
 }
 
@@ -59,6 +60,7 @@ const JSON_FLAG: Flag = Flag {
     value: None,
     default: "off",
     cost: "none",
+    acts: false,
     about: "Print one JSON object on standard output. Prose goes to standard error.",
 };
 
@@ -67,7 +69,7 @@ const FIELDS_FLAG: Flag = Flag {
     short: None,
     value: Some("a,b,c"),
     default: "all fields",
-    cost: "none",
+    cost: "none", acts: false,
     about: "Only these top-level fields of each item, comma separated, or `short` for the named small set. The envelope stays. An unknown name exits 2 and lists the known ones. Needs --json (exit 2 without it).",
 };
 
@@ -76,7 +78,7 @@ const LIMIT_FLAG: Flag = Flag {
     short: None,
     value: Some("n"),
     default: "no limit",
-    cost: "none",
+    cost: "none", acts: false,
     about: "Only the first n items, a whole number from 1 up, in the order the command sorts them and after filtering. With --json it adds total (items before the cut) and truncated.",
 };
 
@@ -90,13 +92,13 @@ pub const COMMANDS: &[Spec] = &[
         usage: "elise pair <code> [--yes] [--print-token]",
         about: "Shows the account and the Runner name the code belongs to, and asks to confirm. For CI and for a computer with no browser.",
         flags: &[
-            Flag { name: "--yes", short: Some("-y"), value: None, default: "off", cost: "none", about: "Accept without asking." },
+            Flag { name: "--yes", short: Some("-y"), value: None, default: "off", cost: "none", acts: true, about: "Accept without asking." },
             Flag {
                 name: "--print-token",
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Print the token once on standard output and save nothing. The token is a credential: treat it as a password.",
             },
             JSON_FLAG,
@@ -124,7 +126,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only print the link and the code.",
             },
             JSON_FLAG,
@@ -168,7 +170,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("name"),
                 default: "the checkout's branch for `.`, else the repo's default branch",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Scan this branch, tag or commit.",
             },
             Flag {
@@ -176,7 +178,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off: warn and start",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "With `.`, start nothing when commits are not pushed or tracked files have changes.",
             },
             Flag {
@@ -184,7 +186,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("file"),
                 default: "none: scan a git repo",
-                cost: "Uploads the zip to Elise, which deletes it 30 days after upload unless a Scan reads it.",
+                cost: "Uploads the zip to Elise, which deletes it 30 days after upload unless a Scan reads it.", acts: true,
                 about: "Scan this .zip file instead of a git repo. Needs --app.",
             },
             Flag {
@@ -192,7 +194,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("name"),
                 default: "none",
-                cost: "A name that is new makes an upload app.",
+                cost: "A name that is new makes an upload app.", acts: false,
                 about: "The upload app the zip goes under, by name or ID. Needs --zip.",
             },
             Flag {
@@ -200,7 +202,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("USD"),
                 default: "$24",
-                cost: "The most this Scan may spend, in dollars.",
+                cost: "The most this Scan may spend, in dollars.", acts: false,
                 about: "Set the Scan's cap.",
             },
             Flag {
@@ -208,7 +210,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("model"),
                 default: "the model in your Claude Code settings, else Claude Code's default",
-                cost: "The model changes how much of your Claude plan the Scan uses.",
+                cost: "The model changes how much of your Claude plan the Scan uses.", acts: false,
                 about: "The model that reads the code: a name Claude Code knows, such as opus or sonnet, or a model ID.",
             },
             Flag {
@@ -216,7 +218,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("path"),
                 default: "all folders",
-                cost: "none beyond the Scan",
+                cost: "none beyond the Scan", acts: false,
                 about: "Scan only this folder, written from the repo's root (apps/api). Repeat it for up to 10 folders. The Scan is a Partial Scan, and with --wait or --run it exits 9.",
             },
             Flag {
@@ -224,7 +226,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("name"),
                 default: "this computer's Runner, else the Account's only Runner",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "The Runner that takes the Scan, by name or ID.",
             },
             Flag {
@@ -232,7 +234,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("scan-id"),
                 default: "off: an ordinary Scan",
-                cost: "none beyond the Scan",
+                cost: "none beyond the Scan", acts: false,
                 about: "Verify the open problems of the branch this Scan read, and look for no new ones. Name the Scan by its full ID, a prefix of 8 or more characters, or `latest`.",
             },
             Flag {
@@ -240,7 +242,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("fingerprint"),
                 default: "every open problem",
-                cost: "none; fewer problems cost less",
+                cost: "none; fewer problems cost less", acts: false,
                 about: "With `--fix-check`, check only this open problem: its fingerprint or a prefix of 8 or more characters (`elise findings` shows it). Repeat it for more. Elise starts nothing for one that is not an open problem of that branch.",
             },
             Flag {
@@ -248,7 +250,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "The Scan runs on this computer and uses your Claude plan.",
+                cost: "The Scan runs on this computer and uses your Claude plan.", acts: true,
                 about: "Run the Scan on this computer, with this computer's Runner, and follow it to the end. Only this Scan is run. When another process of this Runner (such as `elise run`) takes it first, follow it there. With --json the run's events come first, one per line, then the result object.",
             },
             Flag {
@@ -256,7 +258,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: true,
                 about: "Follow the Scan and exit with its result.",
             },
             Flag {
@@ -264,7 +266,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("time"),
                 default: "1h",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "With --wait, or with --run when another process takes the Scan: stop waiting after this long (90, 30m or 2h). The Scan keeps running.",
             },
             Flag {
@@ -272,7 +274,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-y"),
                 value: None,
                 default: "off",
-                cost: "Starts the Scan without asking.",
+                cost: "Starts the Scan without asking.", acts: true,
                 about: "Do not ask. Needed when there is no terminal.",
             },
             Flag {
@@ -280,7 +282,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("severity"),
                 default: "off: findings do not change the exit code",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "With --wait or --run: exit 10 when a succeeded Scan holds a finding at this severity or above (critical, high, medium, low, informational). With --fix-check: exit 10 when a problem at this severity or above is not fix seen.",
             },
             JSON_FLAG,
@@ -326,7 +328,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "A Scan that is queued runs and uses your Claude plan.",
+                cost: "A Scan that is queued runs and uses your Claude plan.", acts: true,
                 about: "Claim the Scans that are queued, run them and exit.",
             },
             Flag {
@@ -334,7 +336,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("N"),
                 default: "1",
-                cost: "N Scans at once use N times the CPU, memory and Claude usage.",
+                cost: "N Scans at once use N times the CPU, memory and Claude usage.", acts: false,
                 about: "Run up to N Scans at once, from 1 to 3.",
             },
             Flag {
@@ -342,7 +344,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "A larger log file per Scan.",
+                cost: "A larger log file per Scan.", acts: false,
                 about: "Record more detail in the Scan's local log file (also the Scan's check for a stop from Elise). Every Scan writes one under the `logs` folder of Elise's data folder; the last 10 are kept. Nothing is sent over the network.",
             },
             Flag {
@@ -350,7 +352,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Print one JSON event per line on standard output while Scans run. Prose goes to standard error.",
             },
         ],
@@ -381,7 +383,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("repo"),
                 default: "every repo",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only the Scans of this repo. A name that matches several repos exits 2 and lists them.",
             },
             FIELDS_FLAG,
@@ -421,7 +423,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "One row per Phase: its total count, first start, last end and the count of each label.",
             },
             JSON_FLAG,
@@ -487,7 +489,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "No saved Scan can be resumed afterwards.",
+                cost: "No saved Scan can be resumed afterwards.", acts: true,
                 about: "Delete the saved work of every Scan that is not running.",
             },
             Flag {
@@ -495,7 +497,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-y"),
                 value: None,
                 default: "off",
-                cost: "Deletes without asking.",
+                cost: "Deletes without asking.", acts: true,
                 about: "Do not ask. Needed when there is no terminal.",
             },
             JSON_FLAG,
@@ -575,7 +577,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-y"),
                 value: None,
                 default: "off",
-                cost: "Deletes the zip without asking.",
+                cost: "Deletes the zip without asking.", acts: true,
                 about: "Do not ask. Needed when there is no terminal.",
             },
             JSON_FLAG,
@@ -627,7 +629,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-y"),
                 value: None,
                 default: "off",
-                cost: "Removes the repo without asking.",
+                cost: "Removes the repo without asking.", acts: true,
                 about: "Do not ask. Needed when there is no terminal.",
             },
             JSON_FLAG,
@@ -665,7 +667,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Take the repo out of its Project instead of naming a Project.",
             },
             JSON_FLAG,
@@ -745,7 +747,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-y"),
                 value: None,
                 default: "off",
-                cost: "Deletes the Project without asking.",
+                cost: "Deletes the Project without asking.", acts: true,
                 about: "Do not ask. Needed when there is no terminal.",
             },
             JSON_FLAG,
@@ -769,7 +771,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Clear the role instead of naming one.",
             },
             JSON_FLAG,
@@ -793,7 +795,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("name"),
                 default: "this computer's Runner, else the Account's only Runner",
-                cost: "Your own Claude, as a Scan.",
+                cost: "Your own Claude, as a Scan.", acts: false,
                 about: "The Runner that takes the Cross-check, by name or ID.",
             },
             JSON_FLAG,
@@ -817,7 +819,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Print the whole REPORT.md the Scan wrote, and nothing else. With --json it is the field reportMarkdown.",
             },
             JSON_FLAG,
@@ -846,7 +848,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("id"),
                 default: "none",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only the findings of this Scan: a full ID, a prefix of 8 or more characters, or `latest`.",
             },
             Flag {
@@ -854,7 +856,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("repo"),
                 default: "all repos",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means.",
             },
             Flag {
@@ -862,7 +864,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("level"),
                 default: "all",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only critical, high, medium, low or informational.",
             },
             Flag {
@@ -870,7 +872,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("status"),
                 default: "all",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only confirmed or needs_validation.",
             },
             Flag {
@@ -878,7 +880,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off: decided findings are listed too",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only the findings the dashboard counts as open. Not with --scan (exit 2): one Scan's Findings are not the Repo's open count.",
             },
             Flag {
@@ -886,7 +888,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off: findings are listed",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only counts of what --open lists: open findings per severity (unrated: no severity, needs a person), how many the latest Scan did not see, and how many repos. Not with --scan, --fields or --limit (exit 2). Respects --repo and --severity.",
             },
             FIELDS_FLAG,
@@ -903,7 +905,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise findings --json | jq '.findings | length'   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, crossCheck ({verdict confirmed|mitigated|unverified (a word from a newer Elise reads as unverified), citations: [{repoId, file, line}], note, commits: [{repoId, branch, commit}], repos: [{repoId, repo}] naming each repo the citations and commits point to (empty from an older Elise), outOfDate} or null: a hint from a Cross-check that never changes a finding's status, a decision or --fail-on), open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set); with --limit also total (findings before the cut) and truncated, absent without it. With --summary only summary: {open: {critical, high, medium, low, informational, unrated}, notSeen, repos}, no findings. With --fields each finding holds only those fields: `short` is fingerprint, severity, title, file, line, status, open. Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scanId (the Scan asked for or null), scanned (false when there is no successful Scan of a default branch to read; null with --scan or when Elise did not say), findings (scanId, repo, fingerprint, status confirmed|needs_validation|rejected, severity or null, title, class, file, line, actor, impact, evidence, fix, needs, triage: {status open|fixed|false_positive|accepted_risk|duplicate, note} or null, crossCheck ({verdict confirmed|mitigated|unverified (a word from a newer Elise reads as unverified), citations: [{repoId, file, line}], note, commits: [{repoId, branch, commit}], repos: [{repoId, repo}] naming each repo the citations and commits point to (empty from an older Elise), outOfDate} or null: a hint from a Cross-check that never changes a finding's status, a decision or --fail-on), open (true when the dashboard counts it as open), latestScan seen|checked_not_found|not_rechecked: each or null; open and latestScan are null with --scan and from an Elise that does not send them; from an old findings.json only scanId, repo, status, severity, title, file and line are set); with --limit also total (findings before the cut) and truncated, absent without it. With --summary only summary: {open: {critical, high, medium, low, informational, unrated}, notSeen, repos: how many repos hold at least one finding counted in open}, no findings. With --fields each finding holds only those fields: `short` is fingerprint, severity, title, file, line, status, open. Failure codes: open_unknown (--open against an Elise that does not say what is open), bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "finding",
@@ -917,7 +919,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("repo"),
                 default: "all repos",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
@@ -945,7 +947,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("status"),
                 default: "required",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "fixed, false-positive, accepted-risk or duplicate.",
             },
             Flag {
@@ -953,7 +955,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("finding"),
                 default: "none",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "The finding a duplicate repeats: its fingerprint or a prefix of 8 or more characters, in the same repo. Required for duplicate, refused for any other status (exit 2).",
             },
             Flag {
@@ -961,7 +963,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("text"),
                 default: "none",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Why. Required for accepted-risk (up to 2000 characters), and for false-positive on a finding that is not proven; kept as the note of any other status.",
             },
             Flag {
@@ -969,7 +971,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("n"),
                 default: "none",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "How long an accepted risk lasts, in whole days from 1 to 90 (the dashboard offers 7, 14, 30, 60 and 90). Required for accepted-risk, refused for any other status (exit 2).",
             },
             Flag {
@@ -977,7 +979,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("repo"),
                 default: "all repos",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
@@ -1006,7 +1008,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("path"),
                 default: "standard output",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "`files get`: write the file here. An existing file is replaced. A folder gets the file under its own name.",
             },
             JSON_FLAG,
@@ -1049,7 +1051,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("sha"),
                 default: "the branch's latest commit",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Judge this commit: 40 hex digits (64 for an upload).",
             },
             JSON_FLAG,
@@ -1137,7 +1139,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-y"),
                 value: None,
                 default: "off",
-                cost: "Removes the key without asking.",
+                cost: "Removes the key without asking.", acts: true,
                 about: "Do not ask. Needed when there is no terminal.",
             },
             JSON_FLAG,
@@ -1161,7 +1163,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("repo"),
                 default: "all repos",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
@@ -1190,7 +1192,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-m"),
                 value: Some("text"),
                 default: "none: required",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "The comment, 1 to 4000 characters. Visible to everyone in the Account.",
             },
             Flag {
@@ -1198,7 +1200,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("repo"),
                 default: "all repos",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
@@ -1226,7 +1228,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-m"),
                 value: Some("text"),
                 default: "none: required",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "The new text, 1 to 4000 characters.",
             },
             JSON_FLAG,
@@ -1250,7 +1252,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: Some("-y"),
                 value: None,
                 default: "off",
-                cost: "Deletes the comment without asking.",
+                cost: "Deletes the comment without asking.", acts: true,
                 about: "Do not ask. Needed when there is no terminal.",
             },
             JSON_FLAG,
@@ -1274,7 +1276,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("repo"),
                 default: ". (this checkout)",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "The repo to list (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
@@ -1312,7 +1314,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off: only show",
-                cost: "Signals ask an outside model about findings and notes.",
+                cost: "Signals ask an outside model about findings and notes.", acts: false,
                 about: "Switch Signals on for the Account.",
             },
             Flag {
@@ -1320,7 +1322,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off: only show",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Switch Signals off for the Account.",
             },
             JSON_FLAG,
@@ -1403,7 +1405,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Print the whole table as one JSON object. Without it, print one line per command.",
             },
             Flag {
@@ -1411,7 +1413,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: None,
                 default: "off",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Print the command reference as Markdown. It is the generated part of the README.",
             },
         ],
@@ -1434,7 +1436,7 @@ pub const COMMANDS: &[Spec] = &[
                 short: None,
                 value: Some("path"),
                 default: "skills/elise in the Claude Code folder",
-                cost: "none",
+                cost: "none", acts: false,
                 about: "Write both files into this folder instead, for an agent tool other than Claude Code.",
             },
             JSON_FLAG,
@@ -1576,6 +1578,7 @@ pub const GLOBAL_FLAGS: &[Flag] = &[Flag {
     value: None,
     default: "off; on when stdin is not a terminal",
     cost: "none",
+    acts: false,
     about: "Never ask a question. A command that needs an answer exits 2 and names the flag that gives it.",
 }];
 
@@ -1584,7 +1587,7 @@ pub fn flags(spec: &Spec) -> impl Iterator<Item = &'static Flag> {
 }
 
 const fn retired(name: &'static str, value: &'static str) -> Flag {
-    Flag { name, short: None, value: Some(value), default: "", cost: "", about: "" }
+    Flag { name, short: None, value: Some(value), default: "", cost: "", acts: false, about: "" }
 }
 
 const RETIRED_SCAN_FLAGS: &[Flag] = &[retired("--profile", "profile"), retired("--effort", "level")];
@@ -1613,5 +1616,25 @@ pub fn needs_subcommand(group: &str) -> Option<String> {
 }
 
 pub fn json_shape(spec: &Spec) -> String {
-    format!("{}. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced", spec.json)
+    if spec.json.starts_with("none") {
+        return spec.json.to_string();
+    }
+    format!(
+        "{}. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts",
+        spec.json
+    )
+}
+
+pub fn acts(flag: &str) -> bool {
+    COMMANDS.iter().flat_map(|spec| spec.flags).any(|known| known.name == flag && known.acts)
+}
+
+pub const MAX_PARALLEL: usize = 3;
+
+pub fn typed_name(name: &str) -> String {
+    name.replace('-', " ")
+}
+
+pub fn typed(spec: &Spec) -> String {
+    typed_name(spec.name)
 }

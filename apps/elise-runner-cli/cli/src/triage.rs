@@ -13,7 +13,7 @@ use elise_runner_core::engine_client::Scope;
 use serde_json::{json, Value};
 
 pub const COMMANDS: [&str; 1] = ["triage"];
-const STATUSES: [&str; 4] = ["fixed", "false-positive", "accepted-risk", "duplicate"];
+pub const STATUSES: [&str; 4] = ["fixed", "false-positive", "accepted-risk", "duplicate"];
 const MIN_PREFIX: usize = 8;
 pub const MAX_DAYS: u32 = 90;
 const WEAK: &str = "This reason may be too thin: a Signal suggests the note does not say why the risk is acceptable for this finding. It is only a hint, and the decision is saved with it recorded.";

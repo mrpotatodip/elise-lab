@@ -1,4 +1,4 @@
-use crate::line::typed;
+use crate::table::typed;
 use crate::table::{self, Spec, Topic, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use serde_json::{json, Value};
 

@@ -97,7 +97,7 @@ fn the_parser_accepts_exactly_the_flags_the_table_lists() {
             }
             let args: Vec<String> = args.into_iter().map(String::from).collect();
             let problem = match args::parse(&args) {
-                Parsed::Usage(problem) | Parsed::Mistyped { problem, .. } => problem,
+                Parsed::Usage(problem) | Parsed::Fixable { problem, .. } => problem,
                 _ => String::new(),
             };
             let refused = problem.contains("does not take");

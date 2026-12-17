@@ -24,7 +24,7 @@ fn describe(parsed: &Parsed) -> String {
         }
         Parsed::Completions(shell) => format!("completions {shell}"),
         Parsed::Version => "version".to_string(),
-        Parsed::Usage(message) | Parsed::Mistyped { problem: message, .. } => format!("usage: {message}"),
+        Parsed::Usage(message) | Parsed::Fixable { problem: message, .. } => format!("usage: {message}"),
         Parsed::Chef(_) => "chef".to_string(),
     }
 }
@@ -42,7 +42,7 @@ fn command(args: &[&str]) -> Command {
 
 fn usage(args: &[&str]) -> String {
     match parse(args) {
-        Parsed::Usage(message) | Parsed::Mistyped { problem: message, .. } => message,
+        Parsed::Usage(message) | Parsed::Fixable { problem: message, .. } => message,
         other => panic!("{args:?} was not a usage error: {}", describe(&other)),
     }
 }

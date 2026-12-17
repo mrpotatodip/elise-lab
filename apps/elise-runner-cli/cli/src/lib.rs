@@ -22,6 +22,7 @@ pub mod scans;
 pub mod shape;
 pub mod skill;
 pub mod store;
+pub mod suggest;
 pub mod table;
 pub mod tools;
 pub mod triage;
@@ -60,13 +61,9 @@ fn debug_only_parse_only() -> bool {
 fn usage_error(args: &[String], problem: &str, retry: Option<String>) -> Exit {
     eprintln!("elise: {problem}\nRun `elise --help` for the commands.");
     if args.iter().any(|arg| arg == "--json") {
-        let next = args::help_for_failure(args);
-        let failure = json::Failure { code: "usage", message: problem, next: &next };
-        let mut shown = json::result(Exit::Usage, serde_json::json!({}), Some(failure));
-        if let Some(retry) = retry {
-            shown["error"]["retry"] = serde_json::json!(retry);
-        }
-        println!("{shown}");
+        let next = suggest::help_for_failure(args);
+        let failure = json::Failure { code: "usage", message: problem, next: &next, retry: retry.as_deref() };
+        println!("{}", json::result(Exit::Usage, serde_json::json!({}), Some(failure)));
     }
     Exit::Usage
 }
@@ -125,8 +122,8 @@ pub fn main(args: &[String]) -> Exit {
             return Exit::Ok;
         }
         Parsed::Usage(problem) => return usage_error(args, &problem, None),
-        Parsed::Mistyped { problem, wrong, right } => {
-            return usage_error(args, &problem, args::retry_line(args, &wrong, &right));
+        Parsed::Fixable { problem, fix } => {
+            return usage_error(args, &problem, suggest::retry_line(args, &fix));
         }
     };
     if !matches!(command, Command::SkillInstall { .. } | Command::Doctor { .. }) {

@@ -54,10 +54,6 @@ fn fields_of(text: &str, names: &Names) -> Result<Vec<String>, String> {
 }
 
 impl Shape {
-    pub fn is_set(&self) -> bool {
-        self.fields.is_some() || self.limit.is_some()
-    }
-
     pub fn cut<T>(&self, items: &mut Vec<T>) -> Option<Cut> {
         let limit = self.limit?;
         let total = items.len();

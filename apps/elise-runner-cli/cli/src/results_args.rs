@@ -49,7 +49,7 @@ pub enum Request {
 pub const SEVERITIES: [&str; 5] = ["critical", "high", "medium", "low", "informational"];
 const COMMIT_LENGTH: usize = 40;
 const UPLOAD_COMMIT_LENGTH: usize = 64;
-const STATUSES: [&str; 2] = ["confirmed", "needs_validation"];
+pub const STATUSES: [&str; 2] = ["confirmed", "needs_validation"];
 pub const COMMANDS: [&str; 6] = ["report", "findings", "finding", "files", "diff", "verdict"];
 
 pub fn commit_about() -> String {
@@ -91,11 +91,11 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
                 .to_string(),
         ),
         ("findings", []) => {
-            let shape = shape::parse(line, json, &crate::results::FINDING_NAMES)?;
             let summary = line.switch("--summary");
-            if summary && shape.is_set() {
+            if summary && (line.value("--fields").is_some() || line.value("--limit").is_some()) {
                 return Err("`--summary` does not go with `--fields` or `--limit`: it prints counts only".to_string());
             }
+            let shape = shape::parse(line, json, &crate::results::FINDING_NAMES)?;
             Ok(Request::Findings {
                 open: line.switch("--open"),
                 summary,

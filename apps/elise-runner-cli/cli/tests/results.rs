@@ -941,29 +941,6 @@ fn a_short_finding_stays_under_its_byte_budget() {
 }
 
 #[test]
-fn an_unknown_field_exits_2_and_lists_the_known_names() {
-    let (_engine, runner) = seeded();
-
-    let output = runner.run(&["findings", "--scan", SCAN, "--fields", "title,colour", "--json"], "");
-
-    let error = json_of(&output)["error"].clone();
-    assert_eq!((output.code, &error["code"]), (2, &json!("usage")));
-    let message = error["message"].as_str().unwrap();
-    assert!(message.contains("colour"), "{message}");
-    assert!(["fingerprint", "severity", "impact", "latestScan"].iter().all(|name| message.contains(name)), "{message}");
-}
-
-#[test]
-fn fields_without_json_exits_2() {
-    let (_engine, runner) = seeded();
-
-    let output = runner.run(&["findings", "--scan", SCAN, "--fields", "short"], "");
-
-    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
-    assert!(output.stderr.contains("--fields"), "{}", output.stderr);
-}
-
-#[test]
 fn limit_keeps_the_worst_first_and_says_how_many_there_were() {
     let (_engine, runner) = seeded();
 
@@ -985,16 +962,6 @@ fn limit_counts_after_the_filters_and_leaves_the_exit_code() {
     let shown = json_of(&output);
     assert_eq!((output.code, &shown["exitCode"], &shown["total"], &shown["truncated"]), (0, &json!(0), &json!(2), &json!(true)));
     assert_eq!(titles(&shown, "findings"), ["SQL built from input"]);
-}
-
-#[test]
-fn limit_takes_a_whole_number_from_1_up() {
-    let (_engine, runner) = seeded();
-
-    for bad in ["0", "-1", "two", "1.5"] {
-        let output = runner.run(&["findings", "--scan", SCAN, "--limit", bad, "--json"], "");
-        assert_eq!((output.code, json_of(&output)["error"]["code"].clone()), (2, json!("usage")), "--limit {bad}");
-    }
 }
 
 #[test]
@@ -1040,6 +1007,22 @@ fn findings_summary_counts_what_open_lists_per_severity_and_not_seen() {
     assert_eq!(shown["summary"]["open"]["unrated"], 1);
     assert_eq!(shown["summary"]["notSeen"], 3);
     assert!(shown.get("findings").is_none(), "{shown}");
+}
+
+#[test]
+fn findings_summary_counts_only_repos_that_have_an_open_finding() {
+    let (engine, runner) = summary_list();
+    let mut decided = finding_json(SCAN, "acme/gizmos", Some("high"), "confirmed", "Decided long ago");
+    decided["open"] = json!(false);
+    decided["latestScan"] = json!("seen");
+    decided["triage"] = json!({ "status": "false_positive", "note": null });
+    engine.add_finding(decided);
+
+    let shown = json_of(&runner.run(&["findings", "--summary", "--json"], ""));
+    let text = runner.run(&["findings", "--summary"], "");
+
+    assert_eq!(shown["summary"]["repos"], 2, "{shown}");
+    assert!(text.stdout.contains("in 2 repos"), "{}", text.stdout);
 }
 
 #[test]

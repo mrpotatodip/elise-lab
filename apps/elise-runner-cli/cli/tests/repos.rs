@@ -345,6 +345,40 @@ fn repos_without_the_new_flags_print_the_whole_list_and_no_total() {
 }
 
 #[test]
+fn repos_json_without_the_new_flags_is_unchanged() {
+    let (_engine, runner) = seeded("read");
+
+    let shown = json_of(&runner.run(&["repos", "--json"], ""));
+
+    let repo =
+        |id: &str, name: &str, provider: &str, host: &str, url: &str, project: Value, last_scan: Value, branches: Value, private: bool| {
+            json!({
+                "id": id, "name": name, "provider": provider, "host": host, "url": url, "private": private, "defaultBranch": "main",
+                "branches": branches, "project": project, "role": null, "lastScan": last_scan,
+            })
+        };
+    let main = json!(["main"]);
+    assert_eq!(
+        shown,
+        json!({
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "repos": [
+                repo(
+                    WIDGETS, "acme/widgets", "github", "github.com", "https://github.com/acme/widgets", json!("Core platform"),
+                    json!({ "id": "000000001-aaaa", "status": "succeeded", "at": "2026-11-20T10:00:00.000Z" }), json!(["main", "dev"]), true,
+                ),
+                repo(GADGETS, "acme/gadgets", "github", "github.com", "https://github.com/acme/gadgets", Value::Null, Value::Null, main.clone(), false),
+                repo(CLOUD, "gitlab:grp/cloud", "gitlab", "gitlab.com", "https://gitlab.com/grp/cloud", Value::Null, Value::Null, main.clone(), false),
+                repo(SHARED_COM, "gitlab:shared/app", "gitlab", "gitlab.com", "https://gitlab.com/shared/app", Value::Null, Value::Null, main.clone(), false),
+                repo(SHARED_SH, "gitlab:shared/app", "gitlab-sh", "git.example.com", "https://git.example.com/shared/app", Value::Null, Value::Null, main, false),
+            ],
+        })
+    );
+}
+
+#[test]
 fn repos_limit_keeps_the_first_in_order_and_says_how_many_there_were() {
     let (_engine, runner) = seeded("read");
 
@@ -367,16 +401,4 @@ fn repos_fields_short_keeps_id_url_default_branch_and_last_scan() {
         assert_eq!(keys, ["defaultBranch", "id", "lastScan", "url"], "{shown}");
     }
     assert_eq!(repos[0]["lastScan"]["id"], "000000001-aaaa");
-}
-
-#[test]
-fn repos_unknown_field_exits_2_and_lists_the_known_names() {
-    let (_engine, runner) = seeded("read");
-
-    let output = runner.run(&["repos", "--fields", "name,colour", "--json"], "");
-
-    let shown = json_of(&output);
-    assert_eq!((output.code, &shown["error"]["code"]), (2, &json!("usage")));
-    let message = shown["error"]["message"].as_str().unwrap();
-    assert!(message.contains("colour") && message.contains("defaultBranch") && message.contains("branches"), "{message}");
 }
