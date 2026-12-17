@@ -2,7 +2,7 @@ use crate::access;
 use crate::commands;
 use crate::json;
 use crate::repos::{day, print_table};
-use crate::results::VERIFY_ONLY;
+use crate::results::verify_only_line;
 use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary, TraceEntry};
@@ -171,7 +171,7 @@ fn print_detail(scan: &ScanDetail) {
         }
     }
     if scan.verify_only {
-        println!("{VERIFY_ONLY} `elise diff {}` shows each answer.", scan.scan_id);
+        println!("{}", verify_only_line(&scan.scan_id));
     }
     if let Some(summary) = &scan.summary {
         let severity = &summary.severity;

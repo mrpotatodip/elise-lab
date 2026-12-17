@@ -6,7 +6,7 @@ import { useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
 import { SCAN_PROFILE_NAMES } from "../constants";
 import type { ScanStatus } from "../schemas";
-import { hasScanComparison, scanArchiveNote, scanDuration } from "../utils";
+import { hasScanComparison, scanArchiveNote, scanDuration, scanShowsCoverage } from "../utils";
 import { ScanChain } from "./scan-chain";
 import { ScanFirstLink } from "./scan-first-link";
 import { ScanStatusBadge } from "./scan-status-badge";
@@ -147,10 +147,9 @@ function ScanStatusLine({ scan }: { scan: ScanStatus }) {
   const wallClockMs = scan.finishedAt ? Date.parse(scan.finishedAt) - Date.parse(scan.createdAt) : null;
   const duration = scanDuration(scan.usage?.durationMs ?? wallClockMs);
   const commit = scan.commitSha?.slice(0, 7);
-  const coverage =
-    scan.skill === "full" && !scan.fixCheckOf
-      ? SCAN_PROFILE_NAMES.find((option) => option.value === scan.profile)?.label
-      : undefined;
+  const coverage = scanShowsCoverage(scan)
+    ? SCAN_PROFILE_NAMES.find((option) => option.value === scan.profile)?.label
+    : undefined;
 
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
@@ -207,7 +206,7 @@ export function ScanHeaderMeta({ scan }: { scan: ScanStatus }) {
       <ScanChain scan={scan} />
       {scan.fixCheckOf && !hasScanComparison(scan) && (
         <p className="text-sm text-muted-foreground">
-          <ScanFirstLink scanId={scan.fixCheckOf} />
+          <ScanFirstLink scanId={scan.fixCheckOf} verifyOnly={scan.verifyOnly} />
         </p>
       )}
     </div>

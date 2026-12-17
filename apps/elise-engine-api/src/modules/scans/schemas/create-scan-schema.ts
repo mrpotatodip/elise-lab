@@ -6,7 +6,14 @@ import {
   ScanModelIdSchema,
   ScanQueuedSchema as ContractScanQueuedSchema,
 } from "@repo/contracts/elise";
-import { SCANS_EFFORT_MESSAGE, SCANS_GIT_REF, SCANS_PROFILE_MESSAGE, SCANS_PROVIDER } from "#/modules/scans/constants";
+import {
+  SCANS_EFFORT_MESSAGE,
+  SCANS_FIX_CHECK_FINGERPRINT,
+  SCANS_FIX_CHECK_FINGERPRINT_MESSAGE,
+  SCANS_GIT_REF,
+  SCANS_PROFILE_MESSAGE,
+  SCANS_PROVIDER,
+} from "#/modules/scans/constants";
 import { checkArchiveSource, checkRepoAddress } from "./repo-address-schema";
 
 export const CreateScanBodySchema = z
@@ -43,12 +50,7 @@ export const CreateScanBodySchema = z
         "Make this a fix check of that Scan: verify the open problems of the Branch it read. It looks for no new problems and records no findings. The new Scan is a one-off Scan, takes no Branch place, counts toward no Verdict and decides nothing. Name a succeeded Scan of a Branch of the same repository. Runs on a Runner only, and one too old to verify is refused until it is updated.",
     }),
     fix_check_findings: z
-      .array(
-        z
-          .string()
-          .toLowerCase()
-          .regex(/^[0-9a-f]{8,64}$/, "a finding is named by its fingerprint: 8 to 64 hex characters"),
-      )
+      .array(z.string().toLowerCase().regex(SCANS_FIX_CHECK_FINGERPRINT, SCANS_FIX_CHECK_FINGERPRINT_MESSAGE))
       .min(1)
       .optional()
       .meta({

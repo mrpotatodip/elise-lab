@@ -334,7 +334,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
             0 => "the open problems".to_string(),
             count => format!("the {count} named open problems"),
         };
-        json::say(json, &format!("Check:   look again for {which} of Scan {first}"));
+        json::say(json, &format!("Check:   verify {which} of Scan {first}"));
     }
     if !args.yes && !confirm("Start this Scan?") {
         return fail(json, Exit::Error, "declined", "Nothing was started.", "elise scan");

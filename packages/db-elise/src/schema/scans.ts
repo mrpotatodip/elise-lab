@@ -172,9 +172,7 @@ export const scans = pgTable(
     resumesScanId: text("resumes_scan_id"),
     fixCheckOf: text("fix_check_of"),
     fixCheckProblems: jsonb("fix_check_problems").$type<FixCheckProblem[]>(),
-    // True on a fix check handed to a Runner that only verifies (ADR 0004): it looked for nothing new and records no Findings. False on every other Scan, earlier fix checks included.
     verifyOnly: boolean("verify_only").notNull().default(false),
-    // What a verify-only fix check's agent wrote of each problem. file and reason are sealed (ADR 0018). Read through the handed list in fix_check_problems: a problem with no entry here is can't tell.
     fixCheckAnswers: jsonb("fix_check_answers").$type<StoredFixCheckAnswer[]>(),
     status: text("status").$type<ScanStateValue>().notNull(),
     step: text("step").$type<ScanStepValue>(),

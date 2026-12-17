@@ -1,9 +1,9 @@
 import { and, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import type { DiffEntry, FixCheckEntry, ScanDiff, ScanFixCheck } from "@repo/contracts/elise";
-import { scanFindings, scans, type FixCheckProblem } from "@repo/db-elise/schema";
+import { scanFindings, scans, type FixCheckProblem, type StoredFixCheckAnswer } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
-import { toDbError, type DbError } from "#/lib/effect-query";
+import { toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
 import { fixCheckAnswerOf } from "#/modules/repos/utils";
 import { openFixCheckAnswers, type Unsealer } from "#/modules/sealed-data";
@@ -65,45 +65,51 @@ const verifiedDiffEffect = (
   problems: readonly FixCheckProblem[],
   onBranch: ReadonlyMap<string, DiffEntry>,
   unsealer: Unsealer,
-): Effect.Effect<ScanDiff, DbError> =>
+): Effect.Effect<ScanDiff, ExternalError> =>
   Effect.tryPromise({
-    try: async () => {
-      const opened = await openFixCheckAnswers(unsealer, scan.fixCheckAnswers ?? []);
-      const stored = new Map(opened.map((answer) => [answer.fingerprint, answer]));
-      const answers = problems.flatMap((problem) => {
-        const row = onBranch.get(problem.fingerprint);
-        return row === undefined
-          ? []
-          : [{ ...entryOf(row), ...fixCheckAnswerOf(problem, stored.get(problem.fingerprint)) }];
-      });
-      const answered = (answer: FixCheckEntry["answer"]) => answers.filter((one) => one.answer === answer).map(entryOf);
-      const fixCheck: ScanFixCheck = {
-        firstScanId: scan.fixCheckOf,
-        foundAgain: answered("still_there"),
-        notFound: answered("fix_seen"),
-        notRechecked: answered("cant_tell"),
-        answers,
-      };
-      return {
-        scanId: scan.id,
-        previousScanId: scan.fixCheckOf,
-        new: [],
-        stillOpen: [],
-        regressed: [],
-        fixed: [],
-        notRechecked: fixCheck.notRechecked,
-        fixCheck,
-      };
-    },
-    catch: toDbError,
+    try: () => openFixCheckAnswers(unsealer, scan.fixCheckAnswers ?? []),
+    catch: toExternalError,
+  }).pipe(Effect.map((opened) => verifiedDiffOf(scan, problems, onBranch, opened)));
+
+const verifiedDiffOf = (
+  scan: typeof scans.$inferSelect & { fixCheckOf: string },
+  problems: readonly FixCheckProblem[],
+  onBranch: ReadonlyMap<string, DiffEntry>,
+  opened: readonly StoredFixCheckAnswer[],
+): ScanDiff => {
+  const stored = new Map(opened.map((answer) => [answer.fingerprint, answer]));
+  const answers = problems.flatMap((problem) => {
+    const row = onBranch.get(problem.fingerprint);
+    return row === undefined
+      ? []
+      : [{ ...entryOf(row), ...fixCheckAnswerOf(problem, stored.get(problem.fingerprint)) }];
   });
+  const answered = (answer: FixCheckEntry["answer"]) => answers.filter((one) => one.answer === answer).map(entryOf);
+  const fixCheck: ScanFixCheck = {
+    firstScanId: scan.fixCheckOf,
+    foundAgain: answered("still_there"),
+    notFound: answered("fix_seen"),
+    notRechecked: answered("cant_tell"),
+    answers,
+  };
+  return {
+    scanId: scan.id,
+    previousScanId: scan.fixCheckOf,
+    new: [],
+    stillOpen: [],
+    regressed: [],
+    fixed: [],
+    notRechecked: fixCheck.notRechecked,
+    fixCheck,
+  };
+};
 
 export const fixCheckDiffEffect = (
   db: AppDbType,
   tenantId: string,
   scan: typeof scans.$inferSelect & { fixCheckOf: string },
   unsealer: Unsealer,
-): Effect.Effect<ScanDiff, DbError> =>
+): Effect.Effect<ScanDiff, DbError | ExternalError> =>
   Effect.gen(function* () {
     const [first] = yield* Effect.tryPromise({
       try: () =>

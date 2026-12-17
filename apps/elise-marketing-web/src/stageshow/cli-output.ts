@@ -247,10 +247,6 @@ export type FixAnswer = "still_there" | "cant_tell" | "fix_seen";
 export const FIX_BRANCH = `elise-fix/${SHORT_ID}`;
 export const FIX_COMMIT = "b91d4e0";
 export const FIX_TOOK = "4m 46s";
-/**
- * The answers for the first FINDINGS, in the same order, with the line the card puts under each title.
- * The fix check names those three (`--finding`), so the card stays inside the window.
- */
 export const FIX_ANSWERS: { answer: FixAnswer; evidence: string }[] = [
   { answer: "fix_seen", evidence: "Stopped by the code at server/src/auth.js:12" },
   { answer: "cant_tell", evidence: "The values now come from a file that is not in the repository" },

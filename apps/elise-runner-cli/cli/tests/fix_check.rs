@@ -203,11 +203,60 @@ fn a_fix_check_of_a_new_zip_verifies_the_same_way() {
 }
 
 #[test]
-fn the_runner_tells_elise_it_can_verify_only() {
-    let check = paired();
+fn the_answers_it_sends_are_the_shape_elise_reads() {
+    let mut check = paired();
+    let shared: Value = serde_json::from_str(include_str!("../../../../packages/contracts/fixtures/fix-check-answers/cases.json")).unwrap();
+    let answers = shared["answers"].as_array().unwrap();
+    let rules = [answers_about("src/api.ts", json!([answers[0], answers[1]])), answers_about("src/upload.ts", json!([answers[2]]))];
 
-    check.runner.run(&["run", "--once"], "");
+    let result = check.run(verify_only(git_job(), &two_files()), &rules);
 
-    let sources = check.engine.claims()[0]["sources"].clone();
-    assert!(sources.as_array().unwrap().contains(&json!("verify_fix")), "{sources}");
+    assert_eq!(&answers_of(&result), answers);
+}
+
+#[test]
+fn an_answer_with_an_unknown_field_or_a_wrong_shape_is_not_taken() {
+    let mut check = paired();
+    let problems = [problem("fp-a", "src/api.ts"), problem("fp-b", "src/api.ts"), problem("fp-c", "src/api.ts")];
+    let mut extra = there("fp-a");
+    extra["confidence"] = json!("high");
+    let rule = answers_about("src/api.ts", json!([extra, { "fingerprint": "fp-b", "answer": "still_there", "reason": 4 }, there("fp-c")]));
+
+    let result = check.run(verify_only(git_job(), &problems), &[rule]);
+
+    assert_eq!(said(&result), pairs(&[("fp-a", "cant_tell"), ("fp-b", "cant_tell"), ("fp-c", "still_there")]));
+}
+
+#[test]
+fn fix_seen_in_a_very_large_file_still_needs_a_line_the_file_has() {
+    let mut check = paired();
+    check.stubs.repo_file("src/bundle.js", &"var a = 1;\n".repeat(800_000));
+    let problems = [problem("fp-a", "src/api.ts"), problem("fp-b", "src/api.ts")];
+    let rule = answers_about("src/api.ts", json!([seen("fp-a", "src/bundle.js", 900_000), seen("fp-b", "src/bundle.js", 800_000)]));
+
+    let result = check.run(verify_only(git_job(), &problems), &[rule]);
+
+    assert_eq!(said(&result), pairs(&[("fp-a", "cant_tell"), ("fp-b", "fix_seen")]));
+}
+
+#[test]
+fn a_resumed_earlier_fix_check_sends_none_of_the_files_of_its_full_scan() {
+    let mut check = paired();
+    let problems = [problem("fp-a", "src/api.ts")];
+    let mut signed_out = answers_about("src/api.ts", json!([there("fp-a")]));
+    signed_out["fails"] = json!({"api_error_status": 401, "result": "Invalid API key · Please run /login"});
+    let first = check.run(verify_only(git_job(), &problems), &[signed_out]);
+    assert_eq!(first["state"], "failed", "{first}");
+    let out = check.stubs.work_folder("scan_v1").join("out");
+    std::fs::write(out.join("findings.json"), "[]").unwrap();
+    std::fs::write(out.join("coverage-ledger.json"), "[]").unwrap();
+    let mut job = verify_only(serde_json::from_str(&job_with_profile("scan_v2", "standard", PHASES)).unwrap(), &problems);
+    job["resume"] = true.into();
+    job["resumesScanId"] = "scan_v1".into();
+
+    let result = check.run(job, &[answers_about("src/api.ts", json!([there("fp-a")]))]);
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let sent: Vec<&String> = result["files"].as_object().unwrap().keys().collect();
+    assert!(!sent.iter().any(|name| *name == "findings.json" || *name == "coverage-ledger.json"), "{sent:?}");
 }

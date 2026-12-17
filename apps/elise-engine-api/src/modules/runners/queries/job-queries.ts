@@ -165,7 +165,7 @@ export const markVerifyOnlyEffect = (
   tenantId: string,
   scanId: string,
   verifiesFixes: boolean,
-): Effect.Effect<boolean, DbError> =>
+): Effect.Effect<boolean | null, DbError> =>
   Effect.tryPromise({
     try: () =>
       db
@@ -174,7 +174,7 @@ export const markVerifyOnlyEffect = (
         .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId), isNotNull(scans.fixCheckOf)))
         .returning({ verifyOnly: scans.verifyOnly }),
     catch: toDbError,
-  }).pipe(Effect.map(([row]) => row?.verifyOnly ?? false));
+  }).pipe(Effect.map(([row]) => row?.verifyOnly ?? null));
 
 export const readRunnerJobEffect = (db: DbConnectType, scanId: string): Effect.Effect<TScanRunnerJob | null, DbError> =>
   Effect.tryPromise({

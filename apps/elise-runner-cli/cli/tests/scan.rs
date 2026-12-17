@@ -113,6 +113,7 @@ fn the_end_of_a_waited_verify_only_fix_check_says_it_did_not_look_for_new_proble
 
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
     assert!(output.stdout.contains("it did not look for new problems"), "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains("verify the open problems of Scan"), "{}", output.stdout);
     assert!(output.stdout.contains(&format!("elise diff {NEW_SCAN_ID}")), "{}", output.stdout);
 }
 

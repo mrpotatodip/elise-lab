@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { DiffEntry } from "#/modules/scan/schemas";
 import { hasScanComparison } from "#/modules/scan/utils/scan-comparison";
-import { scanFindingsPanel, scanFixCheckView } from "#/modules/scan/utils/scan-fix-check";
+import {
+  scanFindingsPanel,
+  scanFirstLead,
+  scanFixCheckView,
+  scanShowsCoverage,
+} from "#/modules/scan/utils/scan-fix-check";
 import { scanNoSummaryText } from "#/modules/scan/utils/scan-format";
 import { scanPartialNote } from "#/modules/scan/utils/scan-profile-note";
 
@@ -41,6 +46,16 @@ describe("a fix check on the Scan page", () => {
     ["a verify-only fix check, which has no summary", { fixCheckOf: "scan-1", verifyOnly: true, summary: null }, true],
   ])("has a comparison to read for %s", (_name, over, expected) => {
     expect(hasScanComparison(scan(over))).toBe(expected);
+  });
+
+  it.each([
+    ["an earlier fix check, as before", false, "Looks again at Scan", true],
+    ["a verify-only fix check", true, "Fix check of Scan", false],
+  ])("words %s", (_name, verifyOnly, lead, coverage) => {
+    expect({ lead: scanFirstLead(verifyOnly), coverage: scanShowsCoverage({ skill: "full", verifyOnly }) }).toEqual({
+      lead,
+      coverage,
+    });
   });
 
   it("says a finished verify-only fix check did not look for new problems", () => {

@@ -79,6 +79,12 @@ const answersView = (answers: readonly FixCheckEntry[]) => {
   };
 };
 
+export const scanFirstLead = (verifyOnly: boolean | undefined) =>
+  verifyOnly ? "Fix check of Scan" : "Looks again at Scan";
+
+export const scanShowsCoverage = (scan: Pick<ScanStatus, "skill" | "verifyOnly">) =>
+  scan.skill === "full" && !scan.verifyOnly;
+
 export const scanFindingsPanel = (
   scan: Pick<ScanStatus, "status" | "summary" | "files" | "fixCheckOf" | "verifyOnly">,
 ): "live" | "report" | null => {

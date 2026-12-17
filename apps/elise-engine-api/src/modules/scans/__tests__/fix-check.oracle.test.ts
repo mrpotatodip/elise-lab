@@ -303,7 +303,7 @@ const runFixCheck = async (history: History, observe: Observe) => {
     createdAt: queued.createdAt.toISOString(),
   };
   await runnerSandbox(test.http, params, runnerId).launchAgent(params.options);
-  const job = await Effect.runPromise(claimJobSvc(test.http, runnerId));
+  const job = await Effect.runPromise(claimJobSvc(test.http, runnerId, ["git", "verify_fix"]));
   const handover = job?.handoverFiles?.find(({ name }) => name === "open-problems.json");
   const { problems: handed } = z
     .object({ problems: z.array(z.object({ title: z.string() })) })
@@ -327,7 +327,7 @@ const runFixCheck = async (history: History, observe: Observe) => {
         .map(({ title, answer }) => ({ fingerprint: fingerprintOf(title), answer })),
     }),
   );
-  await test.raw.update(scans).set({ branch: params.ref }).where(eq(scans.id, scanId));
+  await test.raw.update(scans).set({ branch: params.ref, verifyOnly: false }).where(eq(scans.id, scanId));
   await Effect.runPromise(
     recordScanTxSvc(
       test.pool,

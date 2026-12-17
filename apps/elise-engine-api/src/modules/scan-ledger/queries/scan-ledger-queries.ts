@@ -32,7 +32,7 @@ import {
 } from "#/modules/scan-ledger/utils";
 import { requireRepoPlace, restoreRemovedRepo } from "./repo-place-queries";
 import { fixCheckSourceEffect } from "./fix-check-queries";
-import { openProblemsEffect } from "#/modules/decided-problems/queries";
+import { openProblemsEffect } from "#/modules/decided-problems";
 import { resumeSourceEffect } from "./resume-queries";
 import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 

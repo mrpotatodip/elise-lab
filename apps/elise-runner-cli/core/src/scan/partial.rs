@@ -11,6 +11,8 @@ use std::fs;
 use std::path::Path;
 
 const PARTIAL_LISTED: usize = 40;
+pub(super) const PARTIAL_MONEY: &str = "PARTIAL: money ran out;";
+pub(super) const PARTIAL_TIME: &str = "PARTIAL: a phase ran out of time;";
 
 async fn file_passes(tools: &Tools, work: &Path, stop: &Stop, script: &str, file: &str) -> bool {
     let path = work.join("out").join(file);
@@ -112,8 +114,8 @@ pub(super) async fn partial_scan(tools: &Tools, job: &Job, work: &Path, limit: L
     let open = |unit: &&serde_json::Value| matches!(unit["status"].as_str(), Some("planned" | "in_progress"));
     let missed: Vec<&str> = ledger.iter().filter(open).filter_map(|unit| unit["coverage_id"].as_str()).collect();
     let (first, why) = match limit {
-        Limit::Budget { cap } => ("PARTIAL: money ran out;", format!("the Budget cap of ${cap} was reached")),
-        Limit::Time { minutes } => ("PARTIAL: a phase ran out of time;", format!("it ran longer than its {minutes} minutes")),
+        Limit::Budget { cap } => (PARTIAL_MONEY, format!("the Budget cap of ${cap} was reached")),
+        Limit::Time { minutes } => (PARTIAL_TIME, format!("it ran longer than its {minutes} minutes")),
     };
     let listed: String = missed.iter().take(PARTIAL_LISTED).map(|id| format!("- `{id}`\n")).collect();
     let more = missed.len().saturating_sub(PARTIAL_LISTED);

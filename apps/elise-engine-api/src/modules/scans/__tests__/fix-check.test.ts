@@ -6,6 +6,7 @@ import {
   scanFindingTriage,
   scanRepoBranches,
   scanRepos,
+  scanRunnerJobs,
   scans,
   tenantRunners,
   tenantSubscriptions,
@@ -18,6 +19,7 @@ import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb }
 import { tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { recordScanTxSvc } from "#/modules/scan-records";
 import { scanKey } from "#/modules/scan-store";
+import { unsealerEffect } from "#/modules/sealed-data";
 import type { ScanParams } from "#/schemas";
 
 const REPO = "https://github.com/octocat/Hello-World";
@@ -143,7 +145,8 @@ const claim = async (scanId: string, scopePaths?: string[], sources?: string[]) 
     createdAt: row.createdAt.toISOString(),
   };
   await runnerSandbox(test.http, params, runnerId).launchAgent(params.options);
-  const job = await Effect.runPromise(claimJobSvc(test.http, runnerId, sources));
+  const job = await Effect.runPromise(claimJobSvc(test.http, runnerId, sources ?? VERIFIES));
+  if (sources === undefined) await test.raw.update(scans).set({ verifyOnly: false }).where(eq(scans.id, scanId));
   return { params, job };
 };
 
@@ -360,6 +363,32 @@ describe("a fix check that only verifies", () => {
       ],
       oldLists: [["problem a"], ["problem b"]],
       cantTellCount: 49,
+    });
+  });
+
+  it("is failed with the update message when the Runner that claims it can no longer verify only", async () => {
+    const first = await branchScan([["a", "high"]]);
+    const scanId = await queuedBy(await startFixCheck(first));
+
+    const { job } = await claim(scanId, undefined, ["git", "archive", "cross_check"]);
+
+    const [row] = await test.raw.select().from(scanRunnerJobs).where(eq(scanRunnerJobs.scanId, scanId));
+    const unsealer = await Effect.runPromise(unsealerEffect(test.http, TEST_DATA_MASTER_KEY, acme));
+    expect({ job, state: row.state, error: await unsealer.textOrNull(row.error) }).toEqual({
+      job: null,
+      state: "failed",
+      error: expect.stringContaining("Update the Runner"),
+    });
+  });
+
+  it("refuses to list its Findings, so an older app that counts them never passes", async () => {
+    const { scanId } = await verified();
+
+    const res = await send(`/findings?scanId=${scanId}`);
+
+    expect({ status: res.status, message: await messageOf(res) }).toEqual({
+      status: 400,
+      message: expect.stringContaining(`elise diff ${scanId}`),
     });
   });
 

@@ -16,7 +16,7 @@ export function ScanFixCheckCard({ scanId }: { scanId: string }) {
       <CardHeader className="gap-1.5">
         <CardTitle>{verifyOnly ? "Fix check" : "Old problems, looked at again"}</CardTitle>
         <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-          <ScanFirstLink scanId={data.fixCheck.firstScanId} />: {counts}.
+          <ScanFirstLink scanId={data.fixCheck.firstScanId} verifyOnly={verifyOnly} />: {counts}.
         </p>
         {verifyOnly && (
           <p className="max-w-copy text-sm font-medium leading-relaxed">

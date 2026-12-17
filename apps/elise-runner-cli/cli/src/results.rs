@@ -17,6 +17,10 @@ const TOP_FINDINGS: usize = 5;
 const NO_FINDINGS: &str = "No findings recorded. That is not proof the code is safe: it only covers what the review looked at.";
 pub(crate) const VERIFY_ONLY: &str = "Fix check: it did not look for new problems.";
 
+pub(crate) fn verify_only_line(scan_id: &str) -> String {
+    format!("{VERIFY_ONLY} `elise diff {scan_id}` shows each answer.")
+}
+
 pub async fn run(store: &Store, request: Request) -> Exit {
     match request {
         Request::Report { scan, full, json } => report(store, &scan, full, json).await,
@@ -349,7 +353,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
     }
     match &verdict {
         Some(verdict) => print_verdict(None, verdict),
-        None if detail.verify_only => println!("{VERIFY_ONLY} `elise diff {}` shows each answer.", detail.scan_id),
+        None if detail.verify_only => println!("{}", verify_only_line(&detail.scan_id)),
         None if detail.status == "succeeded" => println!("Verdict: none for this commit"),
         None => {}
     }
@@ -391,7 +395,7 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
                     let fields = json!({ "scanId": detail.scan_id, "scanned": null, "cut": false, "findings": [], "verifyOnly": true });
                     return json::emit(Exit::Ok, fields, None);
                 }
-                println!("{VERIFY_ONLY} `elise diff {}` shows each answer.", detail.scan_id);
+                println!("{}", verify_only_line(&detail.scan_id));
                 return Exit::Ok;
             }
             scan_id = Some(detail.scan_id.clone());
