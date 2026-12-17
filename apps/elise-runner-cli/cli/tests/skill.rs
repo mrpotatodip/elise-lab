@@ -241,3 +241,24 @@ fn skill_without_install_or_with_a_missing_dir_value_exits_2() {
     assert_eq!(missing.code, 2);
     assert!(missing.stderr.contains("--dir"), "{}", missing.stderr);
 }
+
+const READING_ORDER: [&str; 4] =
+    ["findings --summary --json", "findings --json --fields short --limit", "elise finding <fingerprint>", "scans --limit"];
+
+fn in_order(text: &str, steps: usize) {
+    let mut from = 0;
+    for step in &READING_ORDER[..steps] {
+        let at = text[from..].find(step).unwrap_or_else(|| panic!("`{step}` missing or out of order in:\n{text}"));
+        from += at + step.len();
+    }
+}
+
+#[test]
+fn help_agents_and_the_installed_skill_teach_the_cheap_reading_order() {
+    let runner = runner();
+    in_order(&runner.run(&["help", "agents"], "").stdout, 4);
+    let dir = target(&runner);
+    install(&runner, &dir);
+    in_order(&std::fs::read_to_string(dir.join("SKILL.md")).unwrap(), 3);
+    in_order(&std::fs::read_to_string(dir.join("commands.md")).unwrap(), 4);
+}

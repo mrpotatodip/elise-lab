@@ -1551,6 +1551,10 @@ A repo has an id too, and a name: see `elise help repos`.
 Run `elise commands` for the list, then `elise commands <name> --json` for one command's flags,
 exit codes and JSON shape. `elise commands --json` prints all of them, which is long.
 Use `--json` and read the exit code. Never rely on prose.
+Read results in this cheap order: `elise findings --summary --json` first (counts only);
+then `elise findings --json --fields short --limit N` for a short list; then
+`elise finding <fingerprint>` for the one or two findings you work on. Use `elise scans --limit N`
+in place of the whole list of Scans.
 Use `--yes` for `pair`, because an agent cannot answer a question.
 With no terminal on stdin, or with `--no-input`, the program never asks. `pair` without `--yes`
 then exits 2 and names `--yes`.
