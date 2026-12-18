@@ -6,7 +6,7 @@ import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import HeroScene from "../stageshow/HeroScene";
 import { FixCheckStep, InstallStep, ScanStep } from "../stageshow/Steps";
-import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO_PICTURE_NOTE, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO_PICTURE_NOTE, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SCHEDULE, SITE, SOURCE_URL, STEPS, STEPS_NOTE, TRUST_LINE } from "../constants/site";
 ---
 
 <Base>
@@ -42,6 +42,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO
             <p class="hint">{HERO_HINT}</p>
           </div>
         </div>
+        <p class="hint">{TRUST_LINE.text} <a href={TRUST_LINE.href}>{TRUST_LINE.linkLabel}</a>.</p>
         <p class="hint">{OPEN_SOURCE.heroLine} <a href={SOURCE_URL} rel="noopener">{OPEN_SOURCE.heroLink}</a>.</p>
       </div>
 
@@ -134,6 +135,32 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO
             <Command label={RUNNER.agentPromptLabel} text={RUNNER.agentPrompt} wrap />
           </li>
         </ol>
+      </section>
+
+      <section id="schedule" aria-labelledby="schedule-heading">
+        <h2 id="schedule-heading">{SCHEDULE.title}</h2>
+        <p class="section-note"><Inline text={SCHEDULE.note} /></p>
+        <div class="facts">
+          <div>
+            <h3>{SCHEDULE.scanTitle}</h3>
+            <p><Inline text={SCHEDULE.scanText} /></p>
+            <Command label={SCHEDULE.scanCommandLabel} text={SCHEDULE.scanCommand} />
+          </div>
+          <div>
+            <h3>{SCHEDULE.exitTitle}</h3>
+            <ul>{SCHEDULE.exitCodes.map((line) => <li><Inline text={line} /></li>)}</ul>
+          </div>
+          <div>
+            <h3>{SCHEDULE.verdictTitle}</h3>
+            <p><Inline text={SCHEDULE.verdictText} /></p>
+            <Command label={SCHEDULE.verdictCommandLabel} text={SCHEDULE.verdictCommand} wrap />
+          </div>
+          <div>
+            <h3>{SCHEDULE.classesTitle}</h3>
+            <p>{SCHEDULE.classesText} <a href={CLOUDFLARE_SKILL_URL} rel="noopener">{SCHEDULE.classesLink}</a>.</p>
+            <ul>{SCHEDULE.classes.map((line) => <li>{line}</li>)}</ul>
+          </div>
+        </div>
       </section>
 
       <section id="pricing" aria-labelledby="pricing-heading">
@@ -229,7 +256,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO
         <div class="facts">
           {
             FACTS.map((fact) => (
-              <div>
+              <div id={"id" in fact ? fact.id : undefined}>
                 <h3>{fact.title}</h3>
                 <p>
                   <Inline text={fact.text} />
@@ -255,6 +282,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO
       <span>© {new Date().getFullYear()} {SITE.name}</span>
       <nav class="footer-links" aria-label="Footer">
         <a href="#how-it-works">How it works</a>
+        <a href="#schedule">Run on a schedule</a>
         <a href="#pricing">Pricing</a>
         <a href="#what-to-know">What to know</a>
         <a href="/open-source">Open source</a>
