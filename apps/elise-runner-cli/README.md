@@ -57,6 +57,30 @@ Pushing a tag `elise-runner-v<version>` (the version in `cli/Cargo.toml`) runs `
 
 You need a Rust toolchain for `check`. `pnpm check:apps` and the pre-commit check run `check` for this folder, so a commit that touches it runs the Rust tests.
 
+## Run Elise on a schedule
+
+Elise has no scheduler of its own. Any computer with the Runner installed and `elise login` done once can start a Scan from cron, a release script or a git hook. A self-hosted machine that stays signed in works too. There is no hosted CI job, because a hosted job cannot sign in on its own. The Scan uses the AI login on that computer and counts toward your plan's Scans.
+
+This crontab line scans the repository's current branch every weekday at 3 am. A Scan reads what is on origin, so push first. `--fail-on` takes `critical`, `high`, `medium`, `low` or `informational`, and `--yes` skips the question a terminal would ask.
+
+```bash
+0 3 * * 1-5 cd ~/code/my-app && elise scan . --run --wait --fail-on high --yes
+```
+
+What the exit code tells your script:
+
+- `0`: the Scan succeeded and nothing sits at or above the severity.
+- `10`: it succeeded and holds a finding at or above the severity.
+- `1`: the Scan failed. `7`: it was stopped from Elise. `9`: it ended as a Partial Scan.
+- `8`: `--timeout` ran out. The Scan keeps running.
+- `2`: bad usage. `3`: a computer that is not signed in. `4`: a sign-in Elise rejected. `5`: an Elise that could not be reached.
+
+`elise verdict` gives a commit one answer: `pass`, `fail`, `needs_review` or `cannot_tell`. Only `pass` ships. Its exit codes report errors such as a missing sign-in, never the answer, so a script reads the answer from the JSON. This line stops a release unless the commit passes:
+
+```bash
+elise verdict . --commit "$(git rev-parse HEAD)" --json | jq -e '.verdict.verdict == "pass"'
+```
+
 ## Comparing two builds
 
 `scripts/cli-compare.mjs <old-elise> <new-elise>` runs every help page, topic, `commands` format and completions script, for the commands and topics of both binaries, and prints one line per invocation whose output or exit code differs, then `same: N differing: M` (exit 1 when any differ). `--inputs FILE` also runs the invocations in FILE and prints each side's exit code and first output line, to review bad input by eye: one per line, split on spaces, or a JSON array of arguments when the line starts with `[` (`["skill","install","--dir",""]`); blank lines and lines starting with `#` are skipped.
