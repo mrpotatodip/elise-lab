@@ -101,16 +101,28 @@ export const TWO_FACTOR_LOCK_MINUTES = 15;
 // The panel beside the form on wide screens: what Elise does, in plain words.
 // -----
 export const AUTH_BRAND_COPY = {
-  headline: "Security audits for your code, in plain words.",
+  headline: "Track every security finding until it is closed.",
   points: [
     {
-      title: "Audits your repositories",
-      text: "Connect GitHub and an AI model reads your code for security problems, private repositories included.",
+      title: "Runs on your computer",
+      text: "Scans use your coding agent and your own AI login. For a git repository, your code is not uploaded.",
     },
-    { title: "Explains every finding", text: "Each problem comes with what it means and how to fix it." },
-    { title: "Checks a commit before you ship", text: "A pass, a fail, or not enough scans yet, for each commit." },
+    {
+      title: "Remembers every finding",
+      text: "Findings are kept and triaged across Scans, and shared with your team.",
+    },
+    {
+      title: "One answer for each commit",
+      text: "Clear to ship, Blocked, Needs review or Needs more scans.",
+    },
   ],
 } as const;
+
+// -----
+// The marketing site's home page, linked from the sign-in page.
+// -----
+export const MARKETING_HOME_URL = "https://eliselab.com";
+export const MARKETING_LINK_LABEL = "What is Elise?";
 
 // -----
 // What a field says when it is wrong: what to type, never the rule that failed.

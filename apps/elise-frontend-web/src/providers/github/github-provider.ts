@@ -32,7 +32,7 @@ export const githubProvider = {
     linkOf: githubLinkOf,
     nameOf: (address: string) => address.replace(GITHUB_PREFIX, "").replace(GIT_SUFFIX, ""),
     searchPlaceholder: "Search your repositories or paste a GitHub link",
-    emptyNote: "Paste the link to a public GitHub repository to scan it.",
+    emptyNote: "Paste the link to a GitHub repository to scan it.",
     linkNote: "Public repository, from the link",
     repoNote: "Public repository",
   },
