@@ -14,7 +14,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; user
       { title: "Elise" },
       {
         name: "description",
-        content: "Elise runs an AI security review on a public GitHub repository and saves the report.",
+        content:
+          "Elise is a security audit your coding agent runs on your own computer. It keeps findings across Scans so your team can track and close them.",
       },
       { name: "theme-color", content: "#f1f2f4" },
     ],
