@@ -231,10 +231,59 @@ export const LIFETIME_OFFERS = LIFETIME_ON_SALE
     }
   : null;
 
+// One line under the hero (#1064). It links to the "Where your code goes" entry of FACTS.
+export const TRUST_LINE = {
+  text: "The audit runs on your computer. For a git repository, your code is not uploaded.",
+  linkLabel: "Where your code goes",
+  href: "#where-your-code-goes",
+} as const;
+
+// "Run it on a schedule or before you ship" (#1064). The flags are those of `elise help scan` and
+// `elise help verdict`; the exit codes are EXIT_CODES in apps/elise-runner-cli/cli/src/table.rs.
+// The attack classes are the headings of ATTACK-CLASSES.md in the pinned skill
+// (apps/elise-engine-api/skills/security-audit). No hosted CI job is promised: the Runner has no
+// login token for one.
+export const SCHEDULE = {
+  title: "Run it on a schedule or before you ship",
+  note: "Elise has no scheduler of its own. Any computer where the Runner is installed and `elise login` was done once can start a Scan from cron, a release script or a git hook. A self-hosted machine that stays signed in works too. We offer no hosted CI job, because a hosted job has no way to sign in on its own. The Scan uses the AI login on that computer and counts toward your plan's Scans.",
+  scanTitle: "Scan on a timer and fail on a severity",
+  scanText:
+    "This crontab line scans the repository's current branch every weekday at 3 am. A Scan reads what is on origin, so push first. `--fail-on` takes critical, high, medium, low or informational, and `--yes` skips the question a terminal would ask.",
+  scanCommandLabel: "Crontab line",
+  scanCommand: "0 3 * * 1-5 cd ~/code/my-app && elise scan . --run --wait --fail-on high --yes",
+  exitTitle: "What the exit code tells your script",
+  exitCodes: [
+    "`0` means the Scan succeeded and nothing sits at or above the severity.",
+    "`10` means it succeeded and holds a finding at or above the severity.",
+    "`1` means the Scan failed, `7` that it was stopped from Elise and `9` that it ended as a Partial Scan.",
+    "`8` means `--timeout` ran out. The Scan keeps running.",
+    "`2` is bad usage, `3` a computer that is not signed in, `4` a sign-in Elise rejected and `5` an Elise that could not be reached.",
+  ],
+  verdictTitle: "Read a commit's answer before you ship",
+  verdictText:
+    "`elise verdict` gives a commit one answer, `pass`, `fail`, `needs_review` or `cannot_tell`, and only `pass` ships. Its exit codes report errors such as a missing sign-in, never the answer, so a script reads the answer from the JSON. This line stops a release unless the commit passes.",
+  verdictCommandLabel: "Release or pre-push script",
+  verdictCommand: `elise verdict . --commit "$(git rev-parse HEAD)" --json | jq -e '.verdict.verdict == "pass"'`,
+  classesTitle: "What the audit looks for",
+  classesText:
+    "Every Scan runs the same open audit method. These are some of its attack classes. The method holds the full list, plus more for each kind of app.",
+  classes: [
+    "Injection, where input from outside reaches a database query, a shell command or a page.",
+    "Access control, where someone does what their role should not allow.",
+    "File handling, such as paths that escape their folder and fetches an attacker can aim.",
+    "Keys and secrets, such as weak randomness, hardcoded secrets and misused cryptography.",
+    "Business logic, such as skipped steps, double spends and numbers that go negative.",
+    "Features used the wrong way, such as an export or a search that leaks data.",
+    "Missing checks, where one route has a check that its sibling lacks.",
+  ],
+  classesLink: "Read the audit method",
+} as const;
+
 // Each line is stated on the dashboard's own screens (Runners, the Ready to ship? card, the
 // New scan dialog). Nothing here promises more than the product says.
 export const FACTS = [
   {
+    id: "where-your-code-goes",
     title: "Where your code goes",
     text: "A scan runs in the Runner on your own computer or server, with your own AI login. The Runner sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on the Runner's computer can read them. We never hold that login.",
   },
