@@ -69,11 +69,16 @@ This crontab line scans the repository's current branch every weekday at 3 am. A
 
 What the exit code tells your script:
 
-- `0`: the Scan succeeded and nothing sits at or above the severity.
-- `10`: it succeeded and holds a finding at or above the severity.
-- `1`: the Scan failed. `7`: it was stopped from Elise. `9`: it ended as a Partial Scan.
-- `8`: `--timeout` ran out. The Scan keeps running.
-- `2`: bad usage. `3`: a computer that is not signed in. `4`: a sign-in Elise rejected. `5`: an Elise that could not be reached.
+- `0` means the Scan succeeded and nothing is at or above the severity.
+- `10` means the Scan succeeded and found something at or above the severity.
+- `1` means the Scan failed.
+- `7` means someone stopped the Scan from Elise.
+- `9` means the Scan ended as a Partial Scan.
+- `8` means `--timeout` ran out. The Scan keeps running.
+- `2` means bad usage.
+- `3` means this computer is not signed in.
+- `4` means Elise rejected the sign-in.
+- `5` means Elise could not be reached.
 
 `elise verdict` gives a commit one answer: `pass`, `fail`, `needs_review` or `cannot_tell`. Only `pass` ships. Its exit codes report errors such as a missing sign-in, never the answer, so a script reads the answer from the JSON. This line stops a release unless the commit passes:
 

@@ -3,6 +3,7 @@ import { ChevronRight, CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { refreshProblem } from "#/lib/engine-failure";
 import { retryRead } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
+import { VERDICT_TITLES } from "#/modules/shared";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import {
@@ -23,18 +24,18 @@ import { openCheckState, openProblemsSummary, scanPlural, verdictBlockers, verdi
 
 export const VERDICT_COPY = {
   pass: {
-    title: "Clear to ship",
+    title: VERDICT_TITLES.pass,
     note: "Scanned enough times and nothing open is over the limits. An AI audit can miss problems, so this is advice and not proof that the commit is safe.",
     variant: "success",
   },
-  fail: { title: "Blocked", note: "This commit does not meet the scan policy.", variant: "destructive" },
+  fail: { title: VERDICT_TITLES.fail, note: "This commit does not meet the scan policy.", variant: "destructive" },
   needs_review: {
-    title: "Needs review",
+    title: VERDICT_TITLES.needsReview,
     note: "Do not ship yet. Some problems are not proven. Check each one by hand: fix it if it is real, or mark it false positive if it is not.",
     variant: "info",
   },
   cannot_tell: {
-    title: "Needs more scans",
+    title: VERDICT_TITLES.cannotTell,
     note: "This is not a failure. This commit needs more scans before the answer can be yes or no.",
     variant: "warning",
   },

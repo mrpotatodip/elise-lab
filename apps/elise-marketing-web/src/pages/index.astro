@@ -157,7 +157,7 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO
           </div>
           <div>
             <h3>{SCHEDULE.classesTitle}</h3>
-            <p>{SCHEDULE.classesText} <a href={CLOUDFLARE_SKILL_URL} rel="noopener">{SCHEDULE.classesLink}</a>.</p>
+            <p>{SCHEDULE.classesText} <a href={SCHEDULE.classesHref} rel="noopener">{SCHEDULE.classesLink}</a>.</p>
             <ul>{SCHEDULE.classes.map((line) => <li>{line}</li>)}</ul>
           </div>
         </div>
@@ -256,11 +256,11 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO
         <div class="facts">
           {
             FACTS.map((fact) => (
-              <div id={"id" in fact ? fact.id : undefined}>
+              <div id={fact.id}>
                 <h3>{fact.title}</h3>
                 <p>
                   <Inline text={fact.text} />
-                  {"more" in fact && <> <a href={fact.more.href}>{fact.more.label}</a></>}
+                  {fact.more && <> <a href={fact.more.href}>{fact.more.label}</a></>}
                 </p>
               </div>
             ))

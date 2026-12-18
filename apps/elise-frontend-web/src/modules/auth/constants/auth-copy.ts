@@ -1,3 +1,5 @@
+import { VERDICT_TITLES } from "#/modules/shared";
+
 // -----
 // The code the engine's sign-in answers with for a Login that is not verified.
 // -----
@@ -109,11 +111,11 @@ export const AUTH_BRAND_COPY = {
     },
     {
       title: "Remembers every finding",
-      text: "Findings are kept and triaged across Scans, and shared with your team.",
+      text: "Elise keeps findings across Scans, with every decision and comment. On Team, your whole team triages them.",
     },
     {
       title: "One answer for each commit",
-      text: "Clear to ship, Blocked, Needs review or Needs more scans.",
+      text: `${VERDICT_TITLES.pass}, ${VERDICT_TITLES.fail}, ${VERDICT_TITLES.needsReview} or ${VERDICT_TITLES.cannotTell}.`,
     },
   ],
 } as const;

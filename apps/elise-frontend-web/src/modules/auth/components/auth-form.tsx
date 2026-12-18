@@ -33,6 +33,9 @@ import { TwoFactorSecondStepFields } from "./two-factor-second-step-fields";
 import { TwoFactorSetupFields } from "./two-factor-setup-fields";
 import { AuthSignOutButton } from "./auth-signout-button";
 
+const FOOTER_LINK_CLASS =
+  "inline-flex min-h-6 items-center justify-self-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 // -----
 // The sign-in page shows the notice once when the dashboard cleared a rejected
 // session cookie: read the flag cookie on mount, then delete it.
@@ -364,18 +367,12 @@ export function AuthForm({
             </TooltipProvider>
           </div>
         ) : (
-          <Link
-            to={AUTH_COPY[mode].to}
-            className="inline-flex min-h-6 items-center justify-self-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <Link to={AUTH_COPY[mode].to} className={FOOTER_LINK_CLASS}>
             {AUTH_COPY[mode].swap}
           </Link>
         )}
         {mode === "signin" ? (
-          <a
-            href={MARKETING_HOME_URL}
-            className="inline-flex min-h-6 items-center justify-self-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <a href={MARKETING_HOME_URL} className={FOOTER_LINK_CLASS}>
             {MARKETING_LINK_LABEL}
           </a>
         ) : null}
