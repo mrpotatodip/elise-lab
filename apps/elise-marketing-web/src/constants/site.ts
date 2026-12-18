@@ -239,6 +239,10 @@ export const FACTS = [
     text: "A scan runs in the Runner on your own computer or server, with your own AI login. The Runner sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on the Runner's computer can read them. We never hold that login.",
   },
   {
+    title: "Why not just ask my coding agent?",
+    text: "You can. One run of the open audit skill finds problems, and Elise runs a pinned copy of that skill. Elise adds the record around the run. Every scan uses the same audit method and the same four phases, so one run compares with the next. Each scan is compared with the one before it on its branch: new findings, ones still open, ones the check did not find. A decision on a finding, such as a false positive or an accepted risk, stays with it on later scans, and so do its comments. Each commit gets one answer on whether it can ship. A fix check tests your coding agent's fixes against the problems of the first scan. The dashboard shows all of it to your team. An audit can miss a vulnerability, and Succeeded does not mean safe.",
+  },
+  {
     title: "What your coding agent can do with Elise",
     text: "Elise's instructions tell your coding agent to ask you before it starts a scan, commits or pushes. The CLI starts no scan without a yes. You type it in a terminal, or your coding agent passes `--yes`, which the instructions allow only after you say yes. Your coding agent cannot record decisions about risk unless you turn that on. You mark a finding fixed.",
   },
@@ -263,7 +267,7 @@ export const FACTS = [
 ] as const;
 
 export const FACTS_NOTE =
-  "Where your code goes, what your coding agent can do, what the results mean and how scans are counted.";
+  "Where your code goes, what Elise adds to a one-off audit, what your coding agent can do, what the results mean and how scans are counted.";
 
 // Under "How it works": the terminals show Elise's real output with made-up names.
 // Under the hero picture: it shows a made-up scan.
