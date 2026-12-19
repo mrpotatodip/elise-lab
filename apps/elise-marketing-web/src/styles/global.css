@@ -705,7 +705,7 @@ main :not(pre) > code {
   margin-bottom: 1.5rem;
 }
 
-/* The home body (spec #1066): three values side by side, the three steps, the trust lines. */
+/* The home body: three values side by side, the three steps, the trust lines. */
 .values {
   display: grid;
   gap: 2rem;

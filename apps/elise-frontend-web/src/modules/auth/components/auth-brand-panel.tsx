@@ -42,6 +42,7 @@ export function AuthBrandPanel() {
             alt={AUTH_BRAND_COPY.pictureAlt}
             width={1362}
             height={704}
+            loading="lazy"
             className="auth-scene-light w-[1040px] max-w-none rounded-xl shadow-raised"
           />
           <img
@@ -49,6 +50,7 @@ export function AuthBrandPanel() {
             alt={AUTH_BRAND_COPY.pictureAlt}
             width={1362}
             height={704}
+            loading="lazy"
             className="auth-scene-dark w-[1040px] max-w-none rounded-xl shadow-raised"
           />
         </figure>

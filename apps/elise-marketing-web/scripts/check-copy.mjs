@@ -18,7 +18,7 @@ css.forEach((line, index) => {
   }
 });
 
-// The words rule (spec #857): "agent" is only ever "coding agent", the person's own tool. The one
+// The words rule: "agent" is only ever "coding agent", the person's own tool. The one
 // inside a Scan is "the audit" or "the scan". No model vendor and no Coding agent product is named.
 const BARE_AGENT = /(?<!coding )\bagents?\b/i;
 const VENDORS =
@@ -116,7 +116,7 @@ for (const file of ["src/constants/site.ts", "src/pages/index.astro", "src/pages
   if (fs.readFileSync(file, "utf8").includes("#get-the-runner"))
     failures.push(`${file}: link to #get-the-runner (the full setup is on /install).`);
 
-// The home page rules (spec #1066, ticket #1076). The copy is read from the evaluated constants the
+// The home page rules. The copy is read from the evaluated constants the
 // page imports, so computed values (the tagline in a template, the prices) are checked as people see them.
 const site = await import("../src/constants/site.ts");
 const SITE_FILE = "src/constants/site.ts";
@@ -174,7 +174,7 @@ const locate = (item) => {
   return `${SITE_FILE}:${lineAt(siteSource, item.text.slice(0, 30), exportLine) || exportLine || 1}`;
 };
 
-// Rule 1: one tagline. The page title, the first sentence of the meta description, the link preview's
+// One tagline: the page title, the first sentence of the meta description, the link preview's
 // alt text and the home page's h1 carry the same headline.
 {
   const tagline = site.TAGLINE;
@@ -200,7 +200,7 @@ const locate = (item) => {
     );
 }
 
-// Rule 2: the home page's copy is 600 words or fewer. Commands (`backtick` spans and the install
+// The home page's copy is 600 words or fewer. Commands (`backtick` spans and the install
 // command), picture contents and screen reader labels do not count. The nav and footer are shared
 // on every page and not counted.
 const HOME_WORD_BUDGET = 600;
@@ -220,7 +220,7 @@ const HOME_WORD_BUDGET = 600;
     );
 }
 
-// Rule 3: no internal word on the home page. /install and /faq may use them.
+// No internal word on the home page. /install and /faq may use them.
 const INTERNAL_WORDS = /\b(pool|cap|recon|hunt|coverage|proven|runner)\b/i;
 for (const item of [...homeConstantCopy, ...homeLiteralCopy, ...pictureLabels]) {
   const word = item.text.replace(/`[^`]*`/g, " ").match(INTERNAL_WORDS);
@@ -230,7 +230,7 @@ for (const item of [...homeConstantCopy, ...homeLiteralCopy, ...pictureLabels]) 
     );
 }
 
-// Rule 4: no link to the audit skill's repository from the home page or its copy. /open-source may link it.
+// No link to the audit skill's repository from the home page or its copy. /open-source may link it.
 {
   const SKILL_REPO = /cloudflare\/security-audit-skill/i;
   for (const name of new Set([...homeImports, "NAV", "FOOTER"]))

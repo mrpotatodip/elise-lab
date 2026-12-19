@@ -1,6 +1,9 @@
-// The one tagline (spec #1066): the hero headline, the page title, the first sentence of the meta
+// The one tagline: the hero headline, the page title, the first sentence of the meta
 // description and the link preview's alt text all start from it.
 export const TAGLINE = "Security findings that stay fixed.";
+
+// What Elise does, in one sentence, reused by the hero, the meta description and the link preview.
+const PROMISE = "Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.";
 
 export const SITE = {
   name: "EliseLAB",
@@ -8,16 +11,15 @@ export const SITE = {
   logoName: "Elise",
   title: `${TAGLINE} · EliseLAB`,
   // The meta description: short, and plain text.
-  description: `${TAGLINE} Your coding agent runs the audit on your computer. Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.`,
-  // The link preview's alt text. The picture itself (public/og.jpg) still shows the old tagline.
-  ogImageAlt: `${TAGLINE} Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.`,
+  description: `${TAGLINE} Your coding agent runs the audit on your computer. ${PROMISE}`,
+  // The link preview's alt text.
+  ogImageAlt: `${TAGLINE} ${PROMISE}`,
   appUrl: "https://app.eliselab.com",
   // The app's own sign-up page (route /signup). appUrl lands on the sign-in page.
   signUpUrl: "https://app.eliselab.com/signup",
 } as const;
 
-// Every scan runs this skill as published (the engine pins it in skills-lock.json). The lite skill
-// is gone, so there is one audit and every scan does the same work.
+// Every scan runs this skill as published (the engine pins it in skills-lock.json).
 export const CLOUDFLARE_SKILL_URL = "https://github.com/cloudflare/security-audit-skill";
 
 // The public repository holds the dashboard, the engine, the Runner and this site, under the MIT license
@@ -44,7 +46,7 @@ export const OPEN_SOURCE = {
   licenseLabel: "MIT license",
 } as const;
 
-// The nav and footer on every page (spec #1066, ticket #1074). Sections of the home page are
+// The nav and footer on every page. Sections of the home page are
 // linked as "/#id", so the same link works on every page. Sign in and Start free are the app's URLs.
 export const NAV = {
   links: [
@@ -69,13 +71,12 @@ export const FOOTER = {
   ],
 } as const;
 
-// The hero (spec #1066, ticket #1072): the tagline, one subline, two buttons and one trust line.
+// The hero: the tagline, one subline, two buttons and one trust line.
 // "Start free" goes to sign-up, "See how it works" to the How it works section. The trust line
 // links to "Where your code goes" on /faq.
 export const HERO = {
   title: TAGLINE,
-  subline:
-    "Your coding agent runs the audit. Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.",
+  subline: `Your coding agent runs the audit. ${PROMISE}`,
   startLabel: "Start free",
   howLabel: "See how it works",
   trust:
@@ -90,15 +91,9 @@ export const PICTURE_LABELS = {
   overview:
     "The Overview page of the Elise dashboard, with example data. Seven findings are open and nothing that was fixed has come back. Below are the repositories to look at first and the latest scans.",
   ship: "The Ready to ship? card of the Elise dashboard, with example data. The answer for one commit on main is Clear to ship, and nothing open blocks it.",
-  // The three pictures below belong to the step animations, which the home page no longer mounts.
-  install:
-    "A terminal. The install command runs. Then elise login opens the browser to approve this computer, and elise skill install writes the instructions the coding agent reads.",
-  scan: "A coding agent's terminal. The coding agent names the repository, the branch and the coverage and asks whether to start. After a yes, the scan runs through recon, hunt, check and report.",
-  fixCheck:
-    "The Elise dashboard after a fix check. Each of three findings from the first scan shows its answer: fix seen, still there or can't tell. Fix seen names the file and line of the code that stops the problem. Every name and number is made up.",
 } as const;
 
-// The home page body (spec #1066, ticket #1075): the problem, three values, three steps, three trust
+// The home page body: the problem, three values, three steps, three trust
 // lines and the closing. One idea per sentence, the dashboard's own words, nothing the product does
 // not do. A `backtick` span is set in the mono font. The detail lives on /install and /faq.
 export const PROBLEM = {
@@ -164,14 +159,6 @@ export const CLOSING = {
 const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";
 const runnerFile = (asset: string) => `${RUNNER_RELEASES}/latest/download/${asset}`;
 
-// The home page's short setup section: the one install command and a link to the full page.
-export const SETUP = {
-  title: "Set up your coding agent",
-  note: "Install the Elise CLI, then sign it in to your account.",
-  link: "Full setup for macOS, Linux and Windows",
-  href: "/install",
-} as const;
-
 // The /install page. Its copy is the setup copy the home page held, with the program called the Elise CLI.
 export const INSTALL_PAGE = {
   title: "Install the Elise CLI",
@@ -180,7 +167,6 @@ export const INSTALL_PAGE = {
 } as const;
 
 export const RUNNER = {
-  title: "Set up your coding agent",
   note: "Install the Elise CLI, sign it in to your account, then give your coding agent its instructions. The audit runs on your own computer.",
   installTitle: "Install",
   signInTitle: "Sign in and check",
@@ -310,7 +296,7 @@ export const PRICING = {
       name: "Free",
       price: usd(0),
       priceUnit: "no card needed",
-      summary: "Everything Elise does, for one person.",
+      summary: "Every Elise feature, for one person, within daily limits.",
       points: [
         "Elise keeps every finding, with its history across scans",
         "A fix check on each fix you make",
@@ -363,7 +349,7 @@ export const FACTS: readonly Fact[] = [
   {
     id: "where-your-code-goes",
     title: "Where your code goes",
-    text: "A scan runs in the Runner on your own computer or server, with your own AI login. The Runner sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on the Runner's computer can read them. We never hold that login.",
+    text: "A scan runs in the Elise CLI on your own computer or server, with your own AI login. The Elise CLI sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on that computer can read them. We never hold that login.",
   },
   {
     id: "coding-assistant-actions",
