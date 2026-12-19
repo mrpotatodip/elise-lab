@@ -231,85 +231,12 @@ export const LIFETIME_OFFERS = LIFETIME_ON_SALE
     }
   : null;
 
-const WHERE_CODE_GOES_ID = "where-your-code-goes";
-
-// -----
-// One line under the hero. It links to the "Where your code goes" entry of FACTS.
-// -----
-export const TRUST_LINE = {
-  text: "The audit runs on your computer. For a git repository, your code is not uploaded.",
-  linkLabel: "Where your code goes",
-  href: `#${WHERE_CODE_GOES_ID}`,
-} as const;
-
-// -----
-// The attack classes file of the skill the engine pins, in the public repository.
-// -----
-const ATTACK_CLASSES_URL = `${SOURCE_URL}/blob/main/apps/elise-engine-api/skills/security-audit/ATTACK-CLASSES.md`;
-
-// -----
-// "Run it on a schedule or before you ship". The flags are those of `elise help scan` and
-// `elise help verdict`; the exit codes are EXIT_CODES in apps/elise-runner-cli/cli/src/table.rs.
-// The attack classes are the headings of ATTACK-CLASSES.md in the pinned skill
-// (apps/elise-engine-api/skills/security-audit). No hosted CI job is promised: the Runner has no
-// login token for one.
-// -----
-export const SCHEDULE = {
-  title: "Run it on a schedule or before you ship",
-  note: "Elise has no scheduler of its own. Any computer where the Runner is installed and `elise login` was done once can start a scan from cron, a release script or a git hook. A self-hosted machine that stays signed in works too. We offer no hosted CI job, because a hosted job has no way to sign in on its own. The scan uses the AI login on that computer and counts toward your plan's scans.",
-  scanTitle: "Scan on a timer and fail on a severity",
-  scanText:
-    "This crontab line scans the repository's current branch every weekday at 3 am. A scan reads what is on origin, so push first. `--fail-on` takes critical, high, medium, low or informational, and `--yes` skips the question a terminal would ask.",
-  scanCommandLabel: "Crontab line",
-  scanCommand: "0 3 * * 1-5 cd ~/code/my-app && elise scan . --run --wait --fail-on high --yes",
-  exitTitle: "What the exit code tells your script",
-  exitCodes: [
-    "`0` means the scan succeeded and nothing is at or above the severity.",
-    "`10` means the scan succeeded and found something at or above the severity.",
-    "`1` means the scan failed.",
-    "`7` means someone stopped the scan from Elise.",
-    "`9` means the scan ended as a partial scan.",
-    "`8` means `--timeout` ran out. The scan keeps running.",
-    "`2` means bad usage.",
-    "`3` means this computer is not signed in.",
-    "`4` means Elise rejected the sign-in.",
-    "`5` means Elise could not be reached.",
-  ],
-  verdictTitle: "Read a commit's answer before you ship",
-  verdictText:
-    "`elise verdict` gives a commit one answer, `pass`, `fail`, `needs_review` or `cannot_tell`, and only `pass` ships. Its exit codes report errors such as a missing sign-in, never the answer, so a script reads the answer from the JSON. This line stops a release unless the commit passes.",
-  verdictCommandLabel: "Release or pre-push script",
-  verdictCommand: `elise verdict . --commit "$(git rev-parse HEAD)" --json | jq -e '.verdict.verdict == "pass"'`,
-  classesTitle: "What the audit looks for",
-  classesText:
-    "Every scan runs the same open audit method. These are some of its attack classes. Our copy of the method lists them all, plus more for each kind of app.",
-  classes: [
-    "Injection, where input from outside reaches a database query, a shell command or a page.",
-    "Access control, where someone does what their role should not allow.",
-    "File handling, such as paths that escape their folder and fetches an attacker can aim.",
-    "Keys and secrets, such as weak randomness, hardcoded secrets and misused cryptography.",
-    "Business logic, such as skipped steps, double spends and numbers that go negative.",
-    "Features used the wrong way, such as an export or a search that leaks data.",
-    "Sign-in and identity, such as a login header that follows a redirect to another host, or one name spelled two ways.",
-    "Missing checks, where one route has a check that its sibling lacks.",
-  ],
-  classesLink: "Read the attack classes in our copy",
-  classesHref: ATTACK_CLASSES_URL,
-} as const;
-
 // Each line is stated on the dashboard's own screens (Runners, the Ready to ship? card, the
 // New scan dialog). Nothing here promises more than the product says.
-type Fact = { id?: string; title: string; text: string; more?: { href: string; label: string } };
-
-export const FACTS: readonly Fact[] = [
+export const FACTS = [
   {
-    id: WHERE_CODE_GOES_ID,
     title: "Where your code goes",
     text: "A scan runs in the Runner on your own computer or server, with your own AI login. The Runner sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on the Runner's computer can read them. We never hold that login.",
-  },
-  {
-    title: "Why not just ask my coding agent?",
-    text: "You can. Elise runs a pinned copy of the same open audit skill, and keeps what one run forgets. It compares each scan with the one before it on its branch. A decision on a finding, such as a false positive or an accepted risk, stays with it on later scans, and so do its comments. Each commit gets one answer on whether it can ship. A fix check tests your coding agent's fixes against the first scan's problems. On Team, your whole team triages in the dashboard.",
   },
   {
     title: "What your coding agent can do with Elise",
@@ -336,7 +263,7 @@ export const FACTS: readonly Fact[] = [
 ] as const;
 
 export const FACTS_NOTE =
-  "Where your code goes, what Elise adds to a one-off audit, what your coding agent can do, what the results mean and how scans are counted.";
+  "Where your code goes, what your coding agent can do, what the results mean and how scans are counted.";
 
 // Under "How it works": the terminals show Elise's real output with made-up names.
 // Under the hero picture: it shows a made-up scan.
