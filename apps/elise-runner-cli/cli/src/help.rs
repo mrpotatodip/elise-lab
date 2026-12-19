@@ -1,18 +1,30 @@
 use crate::table::{self, Spec, Topic, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use serde_json::{json, Value};
 
+const NAME_GAP: usize = 2;
+
+fn command_column() -> usize {
+    COMMANDS.iter().map(|spec| spec.name.len()).max().unwrap_or(0) + NAME_GAP
+}
+
+fn topic_column() -> usize {
+    TOPICS.iter().map(|topic| topic.name.len()).max().unwrap_or(0) + NAME_GAP
+}
+
 pub fn overview() -> String {
+    let command_width = command_column();
+    let topic_width = topic_column();
     let mut text =
         String::from("elise: the Elise CLI. It runs Scans started in Elise on this computer.\n\nUsage: elise <command> [flags]\n");
     for group in GROUPS {
         text.push_str(&format!("\n{group}:\n"));
         for spec in COMMANDS.iter().filter(|spec| spec.group == *group) {
-            text.push_str(&format!("  {:<17}{}\n", spec.name, spec.summary));
+            text.push_str(&format!("  {:<command_width$}{}\n", spec.name, spec.summary));
         }
     }
     text.push_str("\nTopics:\n");
     for topic in TOPICS {
-        text.push_str(&format!("  {:<12}{}\n", topic.name, topic.summary));
+        text.push_str(&format!("  {:<topic_width$}{}\n", topic.name, topic.summary));
     }
     text.push_str(&format!("\nExit codes:\n{}", exit_lines(EXIT_CODES.iter().map(|(code, _, _)| *code))));
     text.push_str("\nRun `elise <command> --help` for a command and `elise help <topic>` for a topic.\n");
@@ -66,7 +78,8 @@ pub fn topic(topic: &Topic) -> String {
 }
 
 pub fn commands_list() -> String {
-    COMMANDS.iter().map(|spec| format!("{:<17}{}\n", spec.name, spec.summary)).collect()
+    let width = command_column();
+    COMMANDS.iter().map(|spec| format!("{:<width$}{}\n", spec.name, spec.summary)).collect()
 }
 
 fn cell(text: &str) -> String {

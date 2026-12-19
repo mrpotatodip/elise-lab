@@ -144,10 +144,54 @@ fn the_top_help_groups_commands_one_line_each() {
 
     assert_eq!(help.code, 0);
     for command in table["commands"].as_array().unwrap() {
-        let line = format!("{:<17}{}", command["name"].as_str().unwrap(), command["summary"].as_str().unwrap());
-        assert!(help.stdout.lines().any(|found| found.trim() == line.trim()), "{line}\n{}", help.stdout);
+        let (name, summary) = (command["name"].as_str().unwrap(), command["summary"].as_str().unwrap());
+        assert!(
+            help.stdout.lines().any(|found| found.trim().strip_prefix(name).is_some_and(|rest| rest.trim_start() == summary)),
+            "{name}\n{}",
+            help.stdout
+        );
     }
     assert!(help.stdout.contains("Run Scans:"), "{}", help.stdout);
+}
+
+#[test]
+fn a_command_or_topic_name_never_runs_into_its_summary() {
+    let runner = offline_runner();
+    let table = table(&runner);
+
+    let help = runner.run(&["--help"], "");
+
+    assert_eq!(help.code, 0);
+    for (key, label) in [("commands", "command"), ("topics", "topic")] {
+        for item in table[key].as_array().unwrap() {
+            let (name, summary) = (item["name"].as_str().unwrap(), item["summary"].as_str().unwrap());
+            let line = help.stdout.lines().find(|found| found.trim_start().starts_with(name) && found.contains(summary));
+            let line = line.unwrap_or_else(|| panic!("{label} {name} has no line\n{}", help.stdout));
+            let after_name = &line.trim_start()[name.len()..];
+            assert!(after_name.starts_with(' '), "{label} {name} meets its summary with no space: {line}");
+        }
+    }
+}
+
+#[test]
+fn no_help_page_or_topic_ends_a_sentence_without_a_space() {
+    let runner = offline_runner();
+    let table = table(&runner);
+    let mut pages = vec![runner.run(&["--help"], "").stdout];
+    for command in table["commands"].as_array().unwrap() {
+        pages.push(runner.run(&["commands", command["name"].as_str().unwrap()], "").stdout);
+        pages.push(command["about"].as_str().unwrap_or_default().to_string());
+    }
+    for topic in table["topics"].as_array().unwrap() {
+        pages.push(runner.run(&["help", topic["name"].as_str().unwrap()], "").stdout);
+    }
+
+    for page in pages {
+        let chars: Vec<char> = page.chars().collect();
+        for window in chars.windows(2) {
+            assert!(!(window[0] == '.' && window[1].is_ascii_uppercase()), "sentence runs on: {page}");
+        }
+    }
 }
 
 #[test]
