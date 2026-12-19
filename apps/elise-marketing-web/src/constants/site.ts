@@ -41,8 +41,6 @@ export const OPEN_SOURCE = {
       text: "The code that runs eliselab.com is in the repository too. You can see how we decide whether a commit can ship, how we store findings and what each page shows. Passwords, keys and customer data are not in it.",
     },
   ],
-  pageLink: "More about the open source code",
-  repoLabel: "Source code on GitHub",
   licenseLabel: "MIT license",
 } as const;
 
