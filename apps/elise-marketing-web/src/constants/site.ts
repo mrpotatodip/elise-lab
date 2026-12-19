@@ -63,6 +63,8 @@ export const HERO = {
 export const PICTURE_LABELS = {
   overview:
     "The Overview page of the Elise dashboard, with example data. Seven findings are open and nothing that was fixed has come back. Below are the repositories to look at first and the latest scans.",
+  ship: "The Ready to ship? card of the Elise dashboard, with example data. The answer for one commit on main is Clear to ship, and nothing open blocks it.",
+  // The three pictures below belong to the step animations, which the home page no longer mounts.
   install:
     "A terminal. The install command runs. Then elise login opens the browser to approve this computer, and elise skill install writes the instructions the coding agent reads.",
   scan: "A coding agent's terminal. The coding agent names the repository, the branch and the coverage and asks whether to start. After a yes, the scan runs through recon, hunt, check and report.",
@@ -70,38 +72,63 @@ export const PICTURE_LABELS = {
     "The Elise dashboard after a fix check. Each of three findings from the first scan shows its answer: fix seen, still there or can't tell. Fix seen names the file and line of the code that stops the problem. Every name and number is made up.",
 } as const;
 
-// Each step is a lead sentence and two or three short points, in plain technical English: one idea per
-// sentence, the dashboard's own words (scan, finding, report), nothing the product does not do.
-// The text is the one resolved in #830, where a bare "agent" became "coding agent". A `backtick` span
-// is set in the mono font.
-export const STEPS = [
-  {
-    title: "Install Elise and sign in",
-    text: "Run the install command, then `elise login`, and approve this computer in your browser.",
-    points: [
-      "`elise skill install` writes the instructions your coding agent reads before it runs a command.",
-      "The CLI can start and read scans. Recording a decision about a finding stays off unless you turn it on.",
-      "The Runner clones the code with the git login already on that computer. We store no git token.",
-    ],
-  },
-  {
-    title: "Tell your coding agent to scan",
-    text: 'Say "scan this repository with Elise". Your coding agent names the repository, branch and coverage, then waits for your yes.',
-    points: [
-      "The scan runs on your computer with your own AI login. For a git repository, your code is not uploaded to us.",
-      "It runs in four phases: recon, hunt, check and report. Succeeded means the scan finished. It does not mean the code is safe.",
-    ],
-  },
-  {
-    title: "It fixes, then Elise checks the fixes",
-    text: "Your coding agent reads the findings back with their file, severity and fix, and asks which ones to fix.",
-    points: [
-      "It fixes them on a branch of its own and asks before it pushes.",
-      "A fix check verifies the open problems from the first scan and looks for no new ones. Each comes back fix seen, still there or can't tell.",
-      "Fix seen is not fixed. You mark a finding fixed in Elise after the merge. Run an ordinary scan before you ship.",
-    ],
-  },
-] as const;
+// The home page body (spec #1066, ticket #1075): the problem, three values, three steps, three trust
+// lines and the closing. One idea per sentence, the dashboard's own words, nothing the product does
+// not do. A `backtick` span is set in the mono font. The detail lives on /install and /faq.
+export const PROBLEM = {
+  title: "Why not just ask your coding agent?",
+  text: "You can. But one audit gives you a report, and a week later you can't tell what's new, what you fixed or what came back. Elise keeps that record, with your decisions and comments on each finding.",
+} as const;
+
+export const VALUES = {
+  title: "What Elise adds",
+  items: [
+    {
+      title: "Remembers",
+      text: "Every finding shows as new, fixed or returned. Elise compares each scan with the one before it.",
+    },
+    {
+      title: "Re-checks fixes",
+      text: "Each fix is checked against the problem it was meant to close.",
+    },
+    {
+      title: "Answers per commit",
+      text: 'Each commit gets one answer to "Ready to ship?"',
+    },
+  ],
+  pictureLabel: "Example data",
+} as const;
+
+export const STEPS = {
+  title: "How it works",
+  items: [
+    "Install the Elise CLI and run `elise login`.",
+    "Tell your coding agent to scan this repository with Elise.",
+    "Fix what it found and let Elise check the fix.",
+  ],
+  link: "Full setup",
+  href: "/install",
+} as const;
+
+export const TRUST = {
+  title: "Trust",
+  lines: [
+    "For a git repository, your code stays on your computer.",
+    "Your coding agent is told to ask before it starts a scan, commits or pushes.",
+    "Open source under the MIT license.",
+  ],
+  links: [
+    { label: "Install", href: "/install" },
+    { label: "FAQ", href: "/faq" },
+    { label: "Open source", href: "/open-source" },
+  ],
+} as const;
+
+export const CLOSING = {
+  title: "Try it on one repository",
+  button: "Start free",
+  commandLabel: "Install the Elise CLI",
+} as const;
 
 // Under "Get the Runner". The command and the releases page are the ones the dashboard's Getting
 // started guide shows (GETTING_STARTED_INSTALL_COMMAND and GETTING_STARTED_DESKTOP_URL), so keep them equal.
@@ -376,16 +403,3 @@ export const FACTS: readonly Fact[] = [
 
 export const FACTS_NOTE =
   "Where your code goes, what your coding agent can do, what the audit looks for, what the results mean, how scans are counted and what Elise can't promise.";
-
-// Under "How it works": the terminals show Elise's real output with made-up names.
-export const STEPS_NOTE =
-  "The lines Elise prints in the terminals are real output from a scan. We made up the names, ids and costs, and the dashboard pictures. Your coding agent's lines are our example, and yours will word them differently. Elise calls one run of the audit a scan.";
-
-export const CLOSING = {
-  title: "Ask your coding agent for its first audit",
-  signUp: "Create an account",
-  text: " in Elise, install the CLI and run `elise login`. Then tell your coding agent to scan a repository.",
-  link: "See the plans under Pricing.",
-  button: "Open the dashboard",
-  hint: "The button opens the dashboard's sign-in page.",
-} as const;

@@ -5,8 +5,7 @@ import Inline from "../layouts/Inline.astro";
 import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import ScansCard from "../stageshow/ScansCard";
-import { FixCheckStep, InstallStep, ScanStep } from "../stageshow/Steps";
-import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, RUNNER, SETUP, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, PROBLEM, RUNNER, SETUP, SITE, SOURCE_URL, STEPS, TRUST, VALUES } from "../constants/site";
 ---
 
 <Base>
@@ -50,43 +49,30 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
         <figcaption class="hint">{HERO.pictureLabel}</figcaption>
       </figure>
 
-      <section id="how-it-works" aria-labelledby="how-heading">
-        <h2 id="how-heading">How it works</h2>
-        <p class="section-note">{STEPS_NOTE}</p>
-        <ol class="steps">
-          <li>
-            <div class="step-text">
-              <h3>{STEPS[0].title}</h3>
-              <p><Inline text={STEPS[0].text} /></p>
-              <ul>{STEPS[0].points.map((point) => <li><Inline text={point} /></li>)}</ul>
-              <p class="step-link"><a href={SETUP.href}>{SETUP.title}</a></p>
-            </div>
-            <div class="step-fig frame frame--install" role="img" aria-label={PICTURE_LABELS.install}><div aria-hidden="true"><InstallStep client:visible /></div></div>
-          </li>
-          <li>
-            <div class="step-text">
-              <h3>{STEPS[1].title}</h3>
-              <p><Inline text={STEPS[1].text} /></p>
-              <ul>{STEPS[1].points.map((point) => <li>{point}</li>)}</ul>
-            </div>
-            <div class="step-fig frame frame--scan" role="img" aria-label={PICTURE_LABELS.scan}><div aria-hidden="true"><ScanStep client:visible /></div></div>
-          </li>
-          <li>
-            <div class="step-text">
-              <h3>{STEPS[2].title}</h3>
-              <p><Inline text={STEPS[2].text} /></p>
-              <ul>{STEPS[2].points.map((point) => <li>{point}</li>)}</ul>
-            </div>
-            <div class="step-fig frame frame--fixcheck" role="img" aria-label={PICTURE_LABELS.fixCheck}><div aria-hidden="true"><FixCheckStep client:visible /></div></div>
-          </li>
-        </ol>
+      <section id="problem" aria-labelledby="problem-heading">
+        <h2 id="problem-heading">{PROBLEM.title}</h2>
+        <p class="section-note">{PROBLEM.text}</p>
       </section>
 
-      <section id="set-up" aria-labelledby="set-up-heading">
-        <h2 id="set-up-heading">{SETUP.title}</h2>
-        <p class="section-note">{SETUP.note}</p>
-        <Command label={RUNNER.commandLabel} text={RUNNER.command} />
-        <p class="runner-note"><a href={SETUP.href}>{SETUP.link}</a></p>
+      <section id="values" aria-labelledby="values-heading">
+        <h2 id="values-heading">{VALUES.title}</h2>
+        <ul class="values">
+          {VALUES.items.map((item) => <li><h3>{item.title}</h3><p>{item.text}</p></li>)}
+        </ul>
+        <figure class="showcase showcase--ship">
+          <div class="frame frame--tour" role="img" aria-label={PICTURE_LABELS.ship}>
+            <div aria-hidden="true"><ScansCard still="ship" client:load /></div>
+          </div>
+          <figcaption class="hint">{VALUES.pictureLabel}</figcaption>
+        </figure>
+      </section>
+
+      <section id="how-it-works" aria-labelledby="how-heading">
+        <h2 id="how-heading">{STEPS.title}</h2>
+        <ol class="quick-steps">
+          {STEPS.items.map((item) => <li><Inline text={item} /></li>)}
+        </ol>
+        <p class="runner-note"><a href={STEPS.href}>{STEPS.link}</a></p>
       </section>
 
       <section id="pricing" aria-labelledby="pricing-heading">
@@ -157,11 +143,18 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
         </div>
       </section>
 
+      <section id="trust" aria-labelledby="trust-heading">
+        <h2 id="trust-heading">{TRUST.title}</h2>
+        <ul class="trust-lines">{TRUST.lines.map((line) => <li>{line}</li>)}</ul>
+        <nav class="trust-links" aria-label="More on trust">
+          {TRUST.links.map((link) => <a href={link.href}>{link.label}</a>)}
+        </nav>
+      </section>
+
       <section class="closing" aria-labelledby="cta-heading">
         <h2 id="cta-heading">{CLOSING.title}</h2>
-        <p><a href={SITE.signUpUrl}>{CLOSING.signUp}</a><Inline text={CLOSING.text} /> <a href="#pricing">{CLOSING.link}</a></p>
-        <a class="button lg" href={SITE.appUrl}>{CLOSING.button}</a>
-        <p class="hint">{CLOSING.hint}</p>
+        <a class="button lg" href={SITE.signUpUrl}>{CLOSING.button}</a>
+        <Command label={CLOSING.commandLabel} text={RUNNER.command} />
       </section>
     </main>
   </div>
