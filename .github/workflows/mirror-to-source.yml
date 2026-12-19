@@ -33,4 +33,5 @@ jobs:
           echo "::add-mask::$SOURCE_MIRROR_TOKEN"
           git remote add source "https://token:${SOURCE_MIRROR_TOKEN}@source.tanstack.com/@mrpotato/elise-lab.git"
           git push source refs/remotes/origin/main:refs/heads/main
-          git push source --tags
+          # Forced: deploys move the live/* tags, and this copy only follows GitHub.
+          git push source --tags --force
