@@ -12,7 +12,13 @@ import { TooltipProvider } from "#/components/ui/tooltip";
 import { Label } from "#/components/ui/label";
 import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { signIn, signUp } from "../api";
-import { AUTH_COPY, SIGNED_OUT_COOKIE, SIGNED_OUT_NOTICE } from "../constants";
+import {
+  AUTH_COPY,
+  MARKETING_HOME_URL,
+  MARKETING_LINK_LABEL,
+  SIGNED_OUT_COOKIE,
+  SIGNED_OUT_NOTICE,
+} from "../constants";
 import { AuthBrandPanel } from "./auth-brand-panel";
 import { ForgotPasswordFields } from "./forgot-password-fields";
 import { ResetPasswordFields } from "./reset-password-fields";
@@ -26,6 +32,9 @@ import { screenAfterSignIn } from "../utils";
 import { TwoFactorSecondStepFields } from "./two-factor-second-step-fields";
 import { TwoFactorSetupFields } from "./two-factor-setup-fields";
 import { AuthSignOutButton } from "./auth-signout-button";
+
+const FOOTER_LINK_CLASS =
+  "inline-flex min-h-6 items-center justify-self-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 // -----
 // The sign-in page shows the notice once when the dashboard cleared a rejected
@@ -328,7 +337,7 @@ export function AuthForm({
     <main className="mx-auto grid min-h-svh w-full max-w-6xl lg:grid-cols-2">
       <ShellPublicThemeSwitch />
       <AuthBrandPanel />
-      <div className="mx-auto grid w-full max-w-lg content-center gap-8 p-6 lg:p-12">
+      <div className="mx-auto grid w-full max-w-lg content-center gap-8 p-6 lg:content-start lg:px-12 lg:pb-12 lg:pt-32">
         <div className="grid lg:hidden">
           <ShellPublicBrand />
         </div>
@@ -358,13 +367,15 @@ export function AuthForm({
             </TooltipProvider>
           </div>
         ) : (
-          <Link
-            to={AUTH_COPY[mode].to}
-            className="inline-flex min-h-6 items-center justify-self-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <Link to={AUTH_COPY[mode].to} className={FOOTER_LINK_CLASS}>
             {AUTH_COPY[mode].swap}
           </Link>
         )}
+        {mode === "signin" ? (
+          <a href={MARKETING_HOME_URL} className={FOOTER_LINK_CLASS}>
+            {MARKETING_LINK_LABEL}
+          </a>
+        ) : null}
       </div>
     </main>
   );
