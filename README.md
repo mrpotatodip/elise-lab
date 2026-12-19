@@ -1,6 +1,14 @@
 # EliseLAB
 
-EliseLAB is a security audit your coding agent runs from the terminal. The audit runs on your own computer with your own Claude Code login, and the findings and report go to a dashboard at [eliselab.com](https://eliselab.com).
+**Security findings that stay fixed.**
+
+Your coding agent runs the audit. EliseLAB remembers every finding, re-checks each fix and tells you whether a commit can ship. Your team sees it all in one dashboard at [eliselab.com](https://eliselab.com).
+
+- **Remembers.** Each scan shows what is new, what you fixed and what came back. A false positive you decided on once stays decided.
+- **Re-checks fixes.** Each fix is checked against the problem it was meant to close.
+- **One answer per commit.** Clear to ship, Blocked or Needs review. The answer is advice, not proof that the code is safe.
+
+The audit runs on your own computer with your own Claude Code login. For a git repository, your code stays on your computer.
 
 It scans GitHub, GitLab and self-hosted GitLab repositories, or an uploaded zip. Private repositories work when the Git login on that computer can read them; we store no Git token.
 
@@ -35,10 +43,12 @@ The computer needs Git, Node.js and Claude Code, installed and signed in. The [C
 
 ## How a scan runs
 
-1. The dashboard or the CLI asks the engine to start a scan on one of your Runners (a computer you connected).
-2. The Runner clones the repository, or takes the uploaded zip, and runs `claude` on it in four phases: recon, hunt, check and report. The audit method is a modified copy of [Cloudflare's security-audit skill](https://github.com/cloudflare/security-audit-skill).
-3. The Runner sends the report and findings back. It does not upload the repository. An uploaded zip is the one case where the code is stored.
+1. Your coding agent, the dashboard or the Elise CLI asks the engine to start a scan on a computer you connected (a Runner).
+2. The Elise CLI on that computer clones the repository, or takes the uploaded zip, and runs `claude` on it in four phases: recon, hunt, check and report. The audit method is a modified copy of [Cloudflare's security-audit skill](https://github.com/cloudflare/security-audit-skill).
+3. It sends the report and findings back. It does not upload the repository. An uploaded zip is the one case where the code is stored.
 4. Findings go to Neon and report files to R2.
+
+What Elise adds is what happens after the audit. Each finding is kept between scans, so the next scan shows what is new, fixed or back. A fix check looks at the problem each fix was meant to close. Each commit gets one answer: Clear to ship, Blocked or Needs review. Decisions your team makes on a finding stay made.
 
 A finished scan does not mean the code is safe. An audit can miss a vulnerability.
 
