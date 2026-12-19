@@ -1097,6 +1097,10 @@ main :not(pre) > code {
   margin-top: 2rem;
 }
 
+.legal section {
+  padding-block: 0;
+}
+
 .legal h3 {
   margin: 0 0 0.375rem;
   font-size: 1.125rem;

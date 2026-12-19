@@ -18,7 +18,7 @@ export const SIGNED_OUT_NOTICE = "You were signed out. This login may be open in
 export const AUTH_COPY = {
   signin: {
     title: "Sign in",
-    hint: "Sign in to see your repositories and security audits.",
+    hint: "Sign in to see your findings and what changed since the last scan.",
     submit: "Sign in",
     swap: "New here? Create an account",
     to: "/signup",
