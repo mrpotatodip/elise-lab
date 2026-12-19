@@ -1,3 +1,5 @@
+import { VERDICT_TITLES } from "#/modules/shared";
+
 // -----
 // The code the engine's sign-in answers with for a Login that is not verified.
 // -----
@@ -16,7 +18,7 @@ export const SIGNED_OUT_NOTICE = "You were signed out. This login may be open in
 export const AUTH_COPY = {
   signin: {
     title: "Sign in",
-    hint: "Sign in to see your repositories and security audits.",
+    hint: "Sign in to see your findings and what changed since the last scan.",
     submit: "Sign in",
     swap: "New here? Create an account",
     to: "/signup",
@@ -99,18 +101,39 @@ export const TWO_FACTOR_LOCK_MINUTES = 15;
 
 // -----
 // The panel beside the form on wide screens: what Elise does, in plain words.
+// It says what the marketing site's home page says, so a visitor reads one
+// message on both: the same tagline as the headline, the site's three values
+// in its order and with its titles, and the trust line under them as it sits
+// under the site's hero.
 // -----
 export const AUTH_BRAND_COPY = {
-  headline: "Security audits for your code, in plain words.",
+  pictureLabel: "Example data",
+  pictureAlt:
+    "The Elise Overview page with example data: open findings, repositories to look at first and the latest scans.",
+  headline: "Security findings that stay fixed.",
   points: [
     {
-      title: "Audits your repositories",
-      text: "Connect GitHub and an AI model reads your code for security problems, private repositories included.",
+      title: "Remembers",
+      text: "Every finding shows as new, fixed or returned, with its decisions and comments. On Team, your whole team triages them.",
     },
-    { title: "Explains every finding", text: "Each problem comes with what it means and how to fix it." },
-    { title: "Checks a commit before you ship", text: "A pass, a fail, or not enough scans yet, for each commit." },
+    {
+      title: "Re-checks fixes",
+      text: "Elise checks each fix against the problem it was meant to close.",
+    },
+    {
+      title: "One answer per commit",
+      text: `${VERDICT_TITLES.pass}, ${VERDICT_TITLES.fail}, ${VERDICT_TITLES.needsReview} or ${VERDICT_TITLES.cannotTell}.`,
+    },
   ],
+  trust:
+    "The audit runs on your computer with your coding agent and your own AI login. For a git repository, your code stays on your computer.",
 } as const;
+
+// -----
+// The marketing site's home page, linked from the sign-in page.
+// -----
+export const MARKETING_HOME_URL = "https://eliselab.com";
+export const MARKETING_LINK_LABEL = "What is Elise?";
 
 // -----
 // What a field says when it is wrong: what to type, never the rule that failed.

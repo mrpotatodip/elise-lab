@@ -1,0 +1,37 @@
+name: mirror-to-source
+
+# GitHub is the home of the code. This copies main and the tags to the
+# TanStack Source repo so it stays current. It never pulls back.
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+  workflow_dispatch:
+
+concurrency:
+  group: mirror-to-source
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push to TanStack Source
+        env:
+          SOURCE_MIRROR_TOKEN: ${{ secrets.SOURCE_MIRROR_TOKEN }}
+        run: |
+          if [ -z "$SOURCE_MIRROR_TOKEN" ]; then
+            echo "SOURCE_MIRROR_TOKEN is not set"
+            exit 1
+          fi
+          echo "::add-mask::$SOURCE_MIRROR_TOKEN"
+          git remote add source "https://token:${SOURCE_MIRROR_TOKEN}@source.tanstack.com/@mrpotato/elise-lab.git"
+          git push source refs/remotes/origin/main:refs/heads/main
+          # Forced: deploys move the live/* tags, and this copy only follows GitHub.
+          git push source --tags --force
