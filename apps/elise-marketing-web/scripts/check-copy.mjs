@@ -99,7 +99,12 @@ const checkCopy = (file, source) => {
   return found;
 };
 
-for (const file of ["src/constants/site.ts", "src/pages/index.astro", "src/pages/open-source.astro"])
+for (const file of [
+  "src/constants/site.ts",
+  "src/pages/index.astro",
+  "src/pages/faq.astro",
+  "src/pages/open-source.astro",
+])
   failures.push(...checkCopy(file, fs.readFileSync(file, "utf8")));
 
 if (failures.length > 0) {

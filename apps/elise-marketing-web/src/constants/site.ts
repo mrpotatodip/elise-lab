@@ -186,6 +186,13 @@ export const LIFETIME_ON_SALE: boolean = false;
 
 export const LIFETIME_USD = { team: 699 } as const;
 
+// The plan limits. The pricing cards and the FAQ both read these, so the two cannot drift.
+// They match the engine's plan limits.
+export const PLAN_LIMITS = {
+  free: { scansPerDay: 5, repositories: 10, runners: 10, zipFiles: 3, zipMegabytes: 50 },
+  team: { repositories: 200, members: 20 },
+} as const;
+
 const usd = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
 const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
@@ -203,9 +210,9 @@ export const PRICING = {
       priceUnit: "no card needed",
       summary: "Free for you, on all your computers.",
       points: [
-        "5 successful scans a day, at any coverage level",
-        "Up to 10 repositories and 10 Runners",
-        "3 saved zip files, up to 50 MB each",
+        `${PLAN_LIMITS.free.scansPerDay} successful scans a day, at any coverage level`,
+        `Up to ${PLAN_LIMITS.free.repositories} repositories and ${PLAN_LIMITS.free.runners} Runners`,
+        `${PLAN_LIMITS.free.zipFiles} saved zip files, up to ${PLAN_LIMITS.free.zipMegabytes} MB each`,
       ],
     },
     {
@@ -213,8 +220,12 @@ export const PRICING = {
       price: usd(PLAN_USD.team.month),
       yearlyPrice: usd(PLAN_USD.team.year),
       yearlyPerMonth: perMonth(PLAN_USD.team.year),
-      summary: "Pay when your team joins. One price for up to 20 people.",
-      points: ["No daily or monthly limit on scans", "Up to 200 repositories", "Up to 20 members"],
+      summary: `Pay when your team joins. One price for up to ${PLAN_LIMITS.team.members} people.`,
+      points: [
+        "No daily or monthly limit on scans",
+        `Up to ${PLAN_LIMITS.team.repositories} repositories`,
+        `Up to ${PLAN_LIMITS.team.members} members`,
+      ],
     },
   ],
 } as const;
@@ -233,37 +244,59 @@ export const LIFETIME_OFFERS = LIFETIME_ON_SALE
 
 // Each line is stated on the dashboard's own screens (Runners, the Ready to ship? card, the
 // New scan dialog). Nothing here promises more than the product says.
-export const FACTS = [
+// Each entry has an id, the anchor on /faq that other pages link to.
+type Fact = { id: string; title: string; text: string; more?: { href: string; label: string } };
+
+// The hero trust line links here.
+export const WHERE_CODE_GOES_HREF = "/faq#where-your-code-goes";
+
+export const FACTS: readonly Fact[] = [
   {
+    id: "where-your-code-goes",
     title: "Where your code goes",
     text: "A scan runs in the Runner on your own computer or server, with your own AI login. The Runner sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on the Runner's computer can read them. We never hold that login.",
   },
   {
+    id: "coding-assistant-actions",
     title: "What your coding agent can do with Elise",
     text: "Elise's instructions tell your coding agent to ask you before it starts a scan, commits or pushes. The CLI starts no scan without a yes. You type it in a terminal, or your coding agent passes `--yes`, which the instructions allow only after you say yes. Your coding agent cannot record decisions about risk unless you turn that on. You mark a finding fixed.",
   },
   {
+    id: "signals",
     title: "Signals",
     text: "Signals are optional hints, such as a possible duplicate finding. They come from an outside model provider, which receives a finding's title, description, evidence text and decision notes, and never your source code. A hint never changes a finding or the answer on a commit. Signals are off for new accounts, and an account admin can turn them on or off in Account settings.",
     more: { href: "/privacy", label: "The privacy page names the provider." },
   },
   {
+    id: "can-this-commit-ship",
     title: "Can this commit ship?",
     text: 'A commit shows "Clear to ship" when it has at least one finished scan and no open Critical or High finding. It can have up to 3 open Medium findings, and none that is not proven. Low and Informational findings never block it. If proven findings are over those limits, the commit shows "Blocked". If nothing proven is over them but some findings are not proven, it shows "Needs review": do not ship until you have checked each one. A commit with no finished scan shows "Needs more scans". Treat the answer as advice. An audit can miss a vulnerability.',
   },
   {
+    id: "severities",
     title: "What the severities mean",
     text: 'Critical is the worst rating. An attacker could do serious harm with it. High is nearly as bad. Fix both before shipping. Medium is worth fixing, and a few can ship. Low is minor and does not block shipping. Informational is a note, not a defect. If the audit could not confirm a finding, it is not proven and the report marks it as needing validation. The commit cannot show "Clear to ship" until a person checks it.',
   },
   {
-    title: "How Free scans are counted",
-    text: "You get 5 successful scans a day, and the count starts again at midnight UTC. A queued or running scan holds one of the 5. A failed or stopped scan does not count. On Free, only the account owner starts scans.",
-    more: { href: "#pricing", label: "See the plans under Pricing." },
+    id: "plan-limits",
+    title: "How Free scans are counted, and the plan limits",
+    text: `You get ${PLAN_LIMITS.free.scansPerDay} successful scans a day, and the count starts again at midnight UTC. A queued or running scan holds one of the ${PLAN_LIMITS.free.scansPerDay}. A failed or stopped scan does not count. On Free, only the account owner starts scans. Free also allows up to ${PLAN_LIMITS.free.repositories} repositories and ${PLAN_LIMITS.free.runners} Runners, and ${PLAN_LIMITS.free.zipFiles} saved zip files of up to ${PLAN_LIMITS.free.zipMegabytes} MB each. Team has no daily or monthly limit on scans. It allows up to ${PLAN_LIMITS.team.repositories} repositories and ${PLAN_LIMITS.team.members} members.`,
+    more: { href: "/#pricing", label: "See the plans under Pricing." },
+  },
+  {
+    id: "fix-check",
+    title: "What a fix check answers",
+    text: "A fix check verifies the open problems from the first scan and looks for no new ones. Each comes back fix seen, still there or can't tell. Fix seen is not fixed. You mark a finding fixed in Elise after the merge. Run an ordinary scan before you ship.",
+  },
+  {
+    id: "limits",
+    title: "What Elise can't promise",
+    text: "An audit can miss a vulnerability. Succeeded means the scan finished. It does not mean the code is safe.",
   },
 ] as const;
 
 export const FACTS_NOTE =
-  "Where your code goes, what your coding agent can do, what the results mean and how scans are counted.";
+  "Where your code goes, what your coding agent can do, what the results mean, how scans are counted and what Elise can't promise.";
 
 // Under "How it works": the terminals show Elise's real output with made-up names.
 // Under the hero picture: it shows a made-up scan.
