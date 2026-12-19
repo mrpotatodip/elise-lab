@@ -15,7 +15,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient; user
       {
         name: "description",
         content:
-          "Elise is a security audit your coding agent runs on your own computer. It keeps findings across Scans so your team can track and close them.",
+          "Security findings that stay fixed. Your coding agent runs the audit on your computer. Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.",
       },
       { name: "theme-color", content: "#f1f2f4" },
     ],

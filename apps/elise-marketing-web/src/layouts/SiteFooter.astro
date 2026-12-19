@@ -1,0 +1,14 @@
+---
+import ThemeSelect from "./ThemeSelect.astro";
+import { FOOTER, SITE } from "../constants/site";
+---
+
+<footer>
+  <div class="wrap footer-row">
+    <span>© {new Date().getFullYear()} {SITE.name}</span>
+    <nav class="footer-links" aria-label="Footer">
+      {FOOTER.links.map((link) => <a href={link.href} rel={link.href.startsWith("http") ? "noopener" : undefined}>{link.label}</a>)}
+    </nav>
+    <ThemeSelect />
+  </div>
+</footer>

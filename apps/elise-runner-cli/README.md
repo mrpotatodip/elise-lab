@@ -70,7 +70,7 @@ This crontab line scans the repository's current branch every weekday at 3 am. A
 What the exit code tells your script:
 
 - `0` means the Scan succeeded and nothing is at or above the severity.
-- `10` means the Scan succeeded and found something at or above the severity.
+- `10` means the Scan succeeded and found something at or above the severity. Rejected findings do not count.
 - `1` means the Scan failed.
 - `7` means someone stopped the Scan from Elise.
 - `9` means the Scan ended as a Partial Scan.
