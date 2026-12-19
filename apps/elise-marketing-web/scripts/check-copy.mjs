@@ -99,8 +99,18 @@ const checkCopy = (file, source) => {
   return found;
 };
 
-for (const file of ["src/constants/site.ts", "src/pages/index.astro", "src/pages/open-source.astro"])
+for (const file of [
+  "src/constants/site.ts",
+  "src/pages/index.astro",
+  "src/pages/install.astro",
+  "src/pages/open-source.astro",
+])
   failures.push(...checkCopy(file, fs.readFileSync(file, "utf8")));
+
+// No link may point at the old setup anchor: the full setup is on /install.
+for (const file of ["src/constants/site.ts", "src/pages/index.astro", "src/pages/install.astro"])
+  if (fs.readFileSync(file, "utf8").includes("#get-the-runner"))
+    failures.push(`${file}: link to #get-the-runner (the full setup is on /install).`);
 
 if (failures.length > 0) {
   console.error(failures.join("\n"));
