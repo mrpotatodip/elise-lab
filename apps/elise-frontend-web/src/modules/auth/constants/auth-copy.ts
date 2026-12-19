@@ -103,6 +103,9 @@ export const TWO_FACTOR_LOCK_MINUTES = 15;
 // The panel beside the form on wide screens: what Elise does, in plain words.
 // -----
 export const AUTH_BRAND_COPY = {
+  pictureLabel: "Example data",
+  pictureAlt:
+    "The Elise Overview page with example data: open findings, repositories to look at first and the latest scans.",
   headline: "Track every security finding until it is closed.",
   points: [
     {

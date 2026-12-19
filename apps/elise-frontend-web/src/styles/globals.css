@@ -346,6 +346,26 @@
 :root[data-theme="moonlight"] .text-muted-foreground[data-slot="page-header"] {
   color: oklch(0.9 0.008 258);
 }
+/* Sign-in split: the right side lays the page colour over the sky at 80%
+   (Default and Midnight have no sky: the page colour shows through). */
+.auth-veil {
+  background-color: color-mix(in srgb, var(--background) 80%, transparent);
+}
+:root[data-theme="daylight"] .auth-veil,
+:root[data-theme="greenfields"] .auth-veil,
+:root[data-theme="moonlight"] .auth-veil {
+  background-color: color-mix(in srgb, var(--bg-color) 80%, transparent);
+}
+/* The sign-in picture follows the theme: dark in Midnight and Moonlight. */
+.auth-scene-dark,
+:root[data-theme="midnight"] .auth-scene-light,
+:root[data-theme="moonlight"] .auth-scene-light {
+  display: none;
+}
+:root[data-theme="midnight"] .auth-scene-dark,
+:root[data-theme="moonlight"] .auth-scene-dark {
+  display: block;
+}
 /* A card body sits inside its card, and two translucent layers would stack
    into a near-opaque one. In both glass themes the inner one is clear, so
    the whole card is one pane of glass. */
