@@ -61,6 +61,7 @@ export default defineWorkflow("check", {
     ],
   })
   .job("scripts", {
+    size: "large",
     checkout: { depth: 0 },
     egress: [...NPM, "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"],
     steps: [
@@ -103,6 +104,7 @@ rm gitleaks.tar.gz
     if: (ctx) => picked(ctx).length > 0,
     matrix: { project: PROJECTS },
     failFast: false,
+    size: "large",
     checkout: { depth: 0 },
     egress: NPM,
     steps: [
@@ -123,14 +125,16 @@ rm gitleaks.tar.gz
   .job("runner", {
     needs: ["pick"],
     if: (ctx) => picked(ctx).includes(RUNNER),
-    image: "rust:1-bookworm",
+    size: "large",
     checkout: { depth: 0 },
     egress: [
       ...NPM,
+      "sh.rustup.rs",
       "static.rust-lang.org",
       "index.crates.io",
       "static.crates.io",
       "crates.io",
+      "get.nexte.st",
       "github.com",
       "objects.githubusercontent.com",
       "release-assets.githubusercontent.com",
@@ -140,7 +144,16 @@ rm gitleaks.tar.gz
     steps: [
       {
         name: "Install the system packages",
-        run: "sed -i 's|http://|https://|' /etc/apt/sources.list.d/* 2>/dev/null; apt-get update && apt-get install -y libdbus-1-dev pkg-config",
+        run: "apt-get update && apt-get install -y libdbus-1-dev pkg-config",
+      },
+      {
+        name: "Install Rust and cargo-nextest",
+        do: async (ctx) => {
+          await ctx.sh`curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none`;
+          const home = (await ctx.sh`echo $HOME`).stdout.trim();
+          ctx.addPath(`${home}/.cargo/bin`);
+          await ctx.sh`curl -LsSf https://get.nexte.st/latest/linux | tar zxf - -C ${home}/.cargo/bin`;
+        },
       },
       setup.pnpm(),
       setup.node(),
@@ -156,7 +169,6 @@ rm gitleaks.tar.gz
           }).do(ctx);
         },
       },
-      { name: "Install cargo-nextest", run: "cargo install cargo-nextest --locked || true" },
       install,
       {
         name: "Check the Runner",
@@ -174,8 +186,12 @@ rm gitleaks.tar.gz
     steps: [
       {
         name: "Read the results",
-        do: (ctx) =>
-          ctx.sh`PICK=${ctx.needs.pick.result} PROJECTS=${ctx.needs.pick.outputs.projects ?? ""} SCRIPTS=${ctx.needs.scripts.result} UBUNTU=${ctx.needs.ubuntu.result} WINDOWS=skipped RUNNER=${ctx.needs.pick.outputs.runner ?? ""} bash -ec ${"node scripts/ci-result.mjs"}`,
+        do: (ctx) => {
+          // The Rust project has its own job here, so its failure counts as an ubuntu failure.
+          const rustBad = ["failure", "cancelled"].includes(ctx.needs.runner.result);
+          const ubuntu = rustBad ? "failure" : ctx.needs.ubuntu.result;
+          return ctx.sh`PICK=${ctx.needs.pick.result} PROJECTS=${ctx.needs.pick.outputs.projects ?? ""} SCRIPTS=${ctx.needs.scripts.result} UBUNTU=${ubuntu} WINDOWS=skipped RUNNER=${ctx.needs.pick.outputs.runner ?? ""} bash -ec ${"node scripts/ci-result.mjs"}`;
+        },
       },
     ],
   });
