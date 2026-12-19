@@ -44,6 +44,31 @@ export const OPEN_SOURCE = {
   licenseLabel: "MIT license",
 } as const;
 
+// The nav and footer on every page (spec #1066, ticket #1074). Sections of the home page are
+// linked as "/#id", so the same link works on every page. Sign in and Start free are the app's URLs.
+export const NAV = {
+  links: [
+    { label: "How it works", href: "/#how-it-works" },
+    { label: "Pricing", href: "/#pricing" },
+    { label: "Install", href: "/install" },
+    { label: "FAQ", href: "/faq" },
+  ],
+  signIn: "Sign in",
+  start: "Start free",
+} as const;
+
+export const FOOTER = {
+  links: [
+    { label: "Install", href: "/install" },
+    { label: "FAQ", href: "/faq" },
+    { label: "Open source", href: "/open-source" },
+    { label: "GitHub", href: SOURCE_URL },
+    { label: "Privacy", href: "/privacy" },
+    { label: "Terms", href: "/terms" },
+    { label: "Sign in", href: SITE.appUrl },
+  ],
+} as const;
+
 // The hero (spec #1066, ticket #1072): the tagline, one subline, two buttons and one trust line.
 // "Start free" goes to sign-up, "See how it works" to the How it works section. The trust line
 // links to "Where your code goes" on /faq.

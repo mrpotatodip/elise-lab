@@ -1,0 +1,18 @@
+---
+import Logo from "./Logo.astro";
+import { NAV, SITE } from "../constants/site";
+---
+
+<header class="nav">
+  <a class="brand" href="/">
+    <Logo class="brand-mark" />
+    {SITE.logoName}
+  </a>
+  <nav class="nav-links" aria-label="Main">
+    {NAV.links.map((link) => <a href={link.href}>{link.label}</a>)}
+  </nav>
+  <div class="nav-actions">
+    <a class="button outline" href={SITE.appUrl}>{NAV.signIn}</a>
+    <a class="button" href={SITE.signUpUrl}>{NAV.start}</a>
+  </div>
+</header>
