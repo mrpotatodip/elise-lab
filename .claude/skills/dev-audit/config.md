@@ -76,6 +76,14 @@ Build `cargo build -p elise-runner-cli` in `apps/elise-runner-cli`; the binary i
 
 A release build ignores those variables and runs every command against the live Account. For a change to how commands are read or printed, set `ELISE_ENGINE_URL=http://127.0.0.1:9` so nothing can reach an engine, and compare a debug build of `origin/main` (in a detached worktree) with the one under test: `node apps/elise-runner-cli/scripts/cli-compare.mjs <before> <after>` (`--inputs FILE` adds bad inputs). The steps for the test database, servers and logins apply only when the change also touches the engine or the dashboard.
 
+For checks against `dev` data, skip `elise login`, the dashboard and Two-factor with a CLI access row made on `dev`:
+
+1. Run the guard: `db:target` must read `dev`.
+2. Make a token in node, without printing it: `"elc_" + crypto.randomBytes(32).toString("base64url")`. Save it to a file in the scratchpad, and its `sha256` hex to a second file.
+3. Insert the row with `db:exec`: `tenant_cli_access` with `tenant_id`, `person_id` (the owner's party id), `name` (`dev-audit`), `scope` `read`, `may_record_decisions` false, `token_hash` the hex, `approved_at` now(). Use `start` or `admin`, or set `may_record_decisions` true, only when the check needs it.
+4. Run each command with `ELISE_TOKEN="$(cat <token file>)"` and the variables above.
+5. After the checks, set `revoked_at` to now() with `db:exec` (guard first), and delete both files. Report the row id under the writes.
+
 ### Marketing site
 
 `pnpm --filter elise-marketing-web dev`, port 3200. No database. Do not follow its links to the app.
