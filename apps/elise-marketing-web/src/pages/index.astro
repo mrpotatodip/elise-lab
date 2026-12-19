@@ -6,7 +6,7 @@ import Logo from "../layouts/Logo.astro";
 import ThemeSelect from "../layouts/ThemeSelect.astro";
 import ScansCard from "../stageshow/ScansCard";
 import { FixCheckStep, InstallStep, ScanStep } from "../stageshow/Steps";
-import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, RUNNER, SETUP, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
 ---
 
 <Base>
@@ -19,7 +19,7 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
       </a>
       <nav class="nav-links" aria-label="On this page">
         <a href="#how-it-works">How it works</a>
-        <a href="#get-the-runner">{RUNNER.title}</a>
+        <a href={SETUP.href}>{SETUP.title}</a>
         <a href="#pricing">Pricing</a>
         <a href="/faq">FAQ</a>
       </nav>
@@ -59,7 +59,7 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
               <h3>{STEPS[0].title}</h3>
               <p><Inline text={STEPS[0].text} /></p>
               <ul>{STEPS[0].points.map((point) => <li><Inline text={point} /></li>)}</ul>
-              <p class="step-link"><a href="#get-the-runner">{RUNNER.title}</a></p>
+              <p class="step-link"><a href={SETUP.href}>{SETUP.title}</a></p>
             </div>
             <div class="step-fig frame frame--install" role="img" aria-label={PICTURE_LABELS.install}><div aria-hidden="true"><InstallStep client:visible /></div></div>
           </li>
@@ -82,56 +82,11 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
         </ol>
       </section>
 
-      <section id="get-the-runner" aria-labelledby="runner-heading">
-        <div>
-          <h2 id="runner-heading">{RUNNER.title}</h2>
-          <p class="section-note">{RUNNER.note}</p>
-        </div>
-        <ol class="runner-steps">
-          <li>
-            <h3>{RUNNER.installTitle}</h3>
-            <div class="os">
-              <input class="sr-only" type="radio" name="os" id="os-unix" value="unix" checked />
-              <input class="sr-only" type="radio" name="os" id="os-windows" value="windows" />
-              <div class="os-toggle" role="group" aria-label={RUNNER.systemsLabel}>
-                <label for="os-unix">{RUNNER.unixTab}</label>
-                <label for="os-windows">{RUNNER.windowsTab}</label>
-              </div>
-              <div class="when-unix">
-                <Command label={RUNNER.commandLabel} text={RUNNER.command} />
-                <p class="runner-note">{RUNNER.installedTo.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
-              </div>
-              <div class="when-windows">
-                <Command label={RUNNER.windowsCommandLabel} text={RUNNER.windowsCommand} />
-                <p class="runner-note">{RUNNER.windowsInstalledTo} {RUNNER.windowsNote}</p>
-              </div>
-            </div>
-            <details class="runner-manual">
-              <summary>{RUNNER.downloadSummary}</summary>
-              <p class="runner-label" id="runner-downloads-label">{RUNNER.downloadsLabel}</p>
-              <div class="runner-downloads" role="group" aria-labelledby="runner-downloads-label">
-                {RUNNER.downloads.map((file) => <a class="button outline" href={file.href} rel="noopener">{file.label}</a>)}
-              </div>
-              <p class="runner-note">{RUNNER.downloadNote.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
-              <p class="runner-note"><a href={RUNNER.releasesUrl} rel="noopener">{RUNNER.releasesLabel}</a></p>
-            </details>
-          </li>
-          <li>
-            <h3>{RUNNER.signInTitle}</h3>
-            {RUNNER.signInCommands.map((command) => <Command text={command} />)}
-            <p class="runner-note">{RUNNER.needs}</p>
-          </li>
-          <li>
-            <h3>{RUNNER.skillTitle}</h3>
-            <Command text={RUNNER.skillCommand} />
-            <p class="runner-note"><Inline text={RUNNER.skillNote} /></p>
-          </li>
-          <li>
-            <h3>{RUNNER.agentTitle}</h3>
-            <p class="runner-note">{RUNNER.agentNote}</p>
-            <Command label={RUNNER.agentPromptLabel} text={RUNNER.agentPrompt} wrap />
-          </li>
-        </ol>
+      <section id="set-up" aria-labelledby="set-up-heading">
+        <h2 id="set-up-heading">{SETUP.title}</h2>
+        <p class="section-note">{SETUP.note}</p>
+        <Command label={RUNNER.commandLabel} text={RUNNER.command} />
+        <p class="runner-note"><a href={SETUP.href}>{SETUP.link}</a></p>
       </section>
 
       <section id="pricing" aria-labelledby="pricing-heading">

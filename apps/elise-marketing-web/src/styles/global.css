@@ -473,22 +473,8 @@ h2 {
   text-shadow: var(--halo);
 }
 
-/* Get the Runner: the heading beside three numbered steps, on the same columns as How it works.
-   A command scrolls sideways rather than wrapping, so it stays one line; the agent prompt is
-   sentences, so it wraps. */
-#get-the-runner {
-  display: grid;
-  align-items: start;
-  gap: 0 3rem;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 56rem) {
-  #get-the-runner {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
-  }
-}
-
+/* The /install steps: four numbered steps under the page heading. A command scrolls sideways
+   rather than wrapping, so it stays one line; the agent prompt is sentences, so it wraps. */
 .runner-steps {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
