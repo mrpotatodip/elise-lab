@@ -701,6 +701,59 @@ h2 {
   margin: 0.75rem auto 0;
 }
 
+.closing .button {
+  margin-bottom: 1.5rem;
+}
+
+/* The home body (spec #1066): three values side by side, the three steps, the trust lines. */
+.values {
+  display: grid;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .values {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.values h3 {
+  margin: 0 0 0.375rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.values p {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--lede);
+  text-shadow: var(--halo);
+}
+
+.showcase--ship {
+  margin: 3rem 0 0;
+}
+
+.quick-steps,
+.trust-lines {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 52ch;
+  margin: 0 0 1.25rem;
+  padding-left: 1.5rem;
+  color: var(--lede);
+  text-shadow: var(--halo);
+}
+
+.trust-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
 /* Anchor links in the nav: a second row under the brand on a phone, beside it where there is room. */
 .nav-links {
   display: flex;
