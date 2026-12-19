@@ -102,6 +102,7 @@ const checkCopy = (file, source) => {
 for (const file of [
   "src/constants/site.ts",
   "src/pages/index.astro",
+  "src/pages/faq.astro",
   "src/pages/install.astro",
   "src/pages/open-source.astro",
 ])
