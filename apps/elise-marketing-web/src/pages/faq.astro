@@ -14,8 +14,21 @@ import { FACTS, FACTS_NOTE } from "../constants/site";
         <h2 id={`${fact.id}-heading`}>{fact.title}</h2>
         <p>
           <Inline text={fact.text} />
-          {fact.more && <> <a href={fact.more.href}>{fact.more.label}</a></>}
+          {!fact.list && fact.more && <> <a href={fact.more.href}>{fact.more.label}</a></>}
         </p>
+        {fact.list && (
+          <ul>
+            {fact.list.map((item) => (
+              <li>{item}</li>
+            ))}
+          </ul>
+        )}
+        {fact.list && fact.after && (
+          <p>
+            <Inline text={fact.after} />
+            {fact.more && <> <a href={fact.more.href}>{fact.more.label}</a></>}
+          </p>
+        )}
       </section>
     ))
   }

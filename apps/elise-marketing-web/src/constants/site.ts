@@ -293,7 +293,14 @@ export const LIFETIME_OFFERS = LIFETIME_ON_SALE
 // Each line is stated on the dashboard's own screens (Runners, the Ready to ship? card, the
 // New scan dialog). Nothing here promises more than the product says.
 // Each entry has an id, the anchor on /faq that other pages link to.
-type Fact = { id: string; title: string; text: string; more?: { href: string; label: string } };
+type Fact = {
+  id: string;
+  title: string;
+  text: string;
+  list?: readonly string[];
+  after?: string;
+  more?: { href: string; label: string };
+};
 
 // The hero trust line links here.
 export const WHERE_CODE_GOES_HREF = "/faq#where-your-code-goes";
@@ -337,6 +344,30 @@ export const FACTS: readonly Fact[] = [
     text: "A fix check verifies the open problems from the first scan and looks for no new ones. Each comes back fix seen, still there or can't tell. Fix seen is not fixed. You mark a finding fixed in Elise after the merge. Run an ordinary scan before you ship.",
   },
   {
+    id: "attack-classes",
+    title: "What the audit looks for",
+    // The list is the first eight headings of ATTACK-CLASSES.md in the skill the engine pins
+    // (apps/elise-engine-api/skills/security-audit), in plain words: Injection, Access control,
+    // Resource and file handling, Cryptography and secrets, Business logic, Feature abuse and data
+    // leakage, Chained vulnerabilities and trust boundaries, Absent and uneven controls. `after`
+    // names some of the "More to check" blocks and companion files for kinds of app. No count: the
+    // file states none.
+    text: "Every scan runs the same open audit method. Its main attack classes, in plain words:",
+    list: [
+      "Injection, where input from outside reaches a database query, a shell command, a page or a file path.",
+      "Access control, where someone does what their role does not allow, or a second route to the same action checks less.",
+      "Files and fetches, such as paths that escape their folder, links the server can be made to fetch and unsafe archive extraction.",
+      "Keys and secrets, such as weak randomness, hardcoded secrets and misused cryptography.",
+      "Business logic, such as skipped steps, double spends, negative numbers and plan limits that nothing enforces.",
+      "Features used the wrong way, such as an export, a search or a preview that leaks data.",
+      "Chained weaknesses, where small gaps combine, or the code trusts a value that a neighbor set.",
+      "Missing checks, where one route has a check that its sibling lacks.",
+    ],
+    after:
+      "The method adds more checks for the kind of app, such as sign-in and identity, browser code, cloud setup, the supply chain and AI features. Like any audit, it can miss a vulnerability.",
+    more: { href: "/open-source", label: "The method and its source are on the Open source page." },
+  },
+  {
     id: "limits",
     title: "What Elise can't promise",
     text: "An audit can miss a vulnerability. Succeeded means the scan finished. It does not mean the code is safe.",
@@ -344,7 +375,7 @@ export const FACTS: readonly Fact[] = [
 ] as const;
 
 export const FACTS_NOTE =
-  "Where your code goes, what your coding agent can do, what the results mean, how scans are counted and what Elise can't promise.";
+  "Where your code goes, what your coding agent can do, what the audit looks for, what the results mean, how scans are counted and what Elise can't promise.";
 
 // Under "How it works": the terminals show Elise's real output with made-up names.
 export const STEPS_NOTE =
