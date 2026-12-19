@@ -401,7 +401,7 @@ export function ShellSidebar({
             <Sparkles className="size-4 text-primary-ink" strokeWidth={1.5} />
             Run your first audit
           </span>
-          <span className="text-xs text-muted-foreground">Paste a public GitHub repository to get a report.</span>
+          <span className="text-xs text-muted-foreground">Paste a GitHub repository link to get a report.</span>
         </Link>
       )}
 

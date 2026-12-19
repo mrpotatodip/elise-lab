@@ -2,143 +2,68 @@
 import Base from "../layouts/Base.astro";
 import Command from "../layouts/Command.astro";
 import Inline from "../layouts/Inline.astro";
-import Logo from "../layouts/Logo.astro";
-import ThemeSelect from "../layouts/ThemeSelect.astro";
-import HeroScene from "../stageshow/HeroScene";
-import { FixCheckStep, InstallStep, ScanStep } from "../stageshow/Steps";
-import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO_PICTURE_NOTE, LEDE, LIFETIME_OFFERS, OPEN_SOURCE, PICTURE_LABELS, PRICING, RUNNER, SITE, SOURCE_URL, STEPS, STEPS_NOTE } from "../constants/site";
+import SiteFooter from "../layouts/SiteFooter.astro";
+import SiteHeader from "../layouts/SiteHeader.astro";
+import ScansCard from "../stageshow/ScansCard";
+import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, PROBLEM, RUNNER, SITE, STEPS, TRUST, VALUES } from "../constants/site";
 ---
 
 <Base>
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="wrap">
-    <header class="nav">
-      <a class="brand" href="/">
-        <Logo class="brand-mark" />
-        {SITE.logoName}
-      </a>
-      <nav class="nav-links" aria-label="On this page">
-        <a href="#how-it-works">How it works</a>
-        <a href="#get-the-runner">{RUNNER.title}</a>
-        <a href="#pricing">Pricing</a>
-        <a href="#open-source">Open source</a>
-        <a href="#what-to-know">What to know</a>
-      </nav>
-      <div class="nav-actions">
-        <a class="button outline" href={SITE.appUrl}>Sign in</a>
-      </div>
-    </header>
+    <SiteHeader />
 
     <main id="main">
       <div class="hero">
         <h1>{HERO.title}</h1>
         <div class="hero-row">
-          <p class="lede">{LEDE}</p>
+          <p class="lede">{HERO.subline}</p>
           <div class="hero-cta">
             <div class="actions">
-              <a class="button lg" href="#get-the-runner">{HERO.setUpLabel}</a>
-              <a class="button lg outline" href={SITE.appUrl}>{HERO.dashboardLabel}</a>
+              <a class="button lg" href={SITE.signUpUrl}>{HERO.startLabel}</a>
+              <a class="button lg outline" href="#how-it-works">{HERO.howLabel}</a>
             </div>
-            <p class="hint">{HERO_HINT}</p>
           </div>
         </div>
-        <p class="hint">{OPEN_SOURCE.heroLine} <a href={SOURCE_URL} rel="noopener">{OPEN_SOURCE.heroLink}</a>.</p>
+        <p class="hint">{HERO.trust} <a href={WHERE_CODE_GOES_HREF}>{HERO.trustLink}</a></p>
       </div>
 
       <figure class="showcase">
-        <div class="frame frame--tour" role="img" aria-label={PICTURE_LABELS.tour}>
-          <div aria-hidden="true"><HeroScene client:idle /></div>
+        <div class="frame frame--tour" role="img" aria-label={PICTURE_LABELS.overview}>
+          <div aria-hidden="true"><ScansCard still="overview" client:load /></div>
         </div>
-        <figcaption class="hint">{HERO_PICTURE_NOTE}</figcaption>
+        <figcaption class="hint">{HERO.pictureLabel}</figcaption>
       </figure>
 
-      <section id="how-it-works" aria-labelledby="how-heading">
-        <h2 id="how-heading">How it works</h2>
-        <p class="section-note">{STEPS_NOTE}</p>
-        <ol class="steps">
-          <li>
-            <div class="step-text">
-              <h3>{STEPS[0].title}</h3>
-              <p><Inline text={STEPS[0].text} /></p>
-              <ul>{STEPS[0].points.map((point) => <li><Inline text={point} /></li>)}</ul>
-              <p class="step-link"><a href="#get-the-runner">{RUNNER.title}</a></p>
-            </div>
-            <div class="step-fig frame frame--install" role="img" aria-label={PICTURE_LABELS.install}><div aria-hidden="true"><InstallStep client:visible /></div></div>
-          </li>
-          <li>
-            <div class="step-text">
-              <h3>{STEPS[1].title}</h3>
-              <p><Inline text={STEPS[1].text} /></p>
-              <ul>{STEPS[1].points.map((point) => <li>{point}</li>)}</ul>
-            </div>
-            <div class="step-fig frame frame--scan" role="img" aria-label={PICTURE_LABELS.scan}><div aria-hidden="true"><ScanStep client:visible /></div></div>
-          </li>
-          <li>
-            <div class="step-text">
-              <h3>{STEPS[2].title}</h3>
-              <p><Inline text={STEPS[2].text} /></p>
-              <ul>{STEPS[2].points.map((point) => <li>{point}</li>)}</ul>
-            </div>
-            <div class="step-fig frame frame--fixcheck" role="img" aria-label={PICTURE_LABELS.fixCheck}><div aria-hidden="true"><FixCheckStep client:visible /></div></div>
-          </li>
-        </ol>
+      <section id="problem" aria-labelledby="problem-heading">
+        <h2 id="problem-heading">{PROBLEM.title}</h2>
+        <p class="section-note">{PROBLEM.text}</p>
       </section>
 
-      <section id="get-the-runner" aria-labelledby="runner-heading">
-        <div>
-          <h2 id="runner-heading">{RUNNER.title}</h2>
-          <p class="section-note">{RUNNER.note}</p>
-        </div>
-        <ol class="runner-steps">
-          <li>
-            <h3>{RUNNER.installTitle}</h3>
-            <div class="os">
-              <input class="sr-only" type="radio" name="os" id="os-unix" value="unix" checked />
-              <input class="sr-only" type="radio" name="os" id="os-windows" value="windows" />
-              <div class="os-toggle" role="group" aria-label={RUNNER.systemsLabel}>
-                <label for="os-unix">{RUNNER.unixTab}</label>
-                <label for="os-windows">{RUNNER.windowsTab}</label>
-              </div>
-              <div class="when-unix">
-                <Command label={RUNNER.commandLabel} text={RUNNER.command} />
-                <p class="runner-note">{RUNNER.installedTo.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
-              </div>
-              <div class="when-windows">
-                <Command label={RUNNER.windowsCommandLabel} text={RUNNER.windowsCommand} />
-                <p class="runner-note">{RUNNER.windowsInstalledTo} {RUNNER.windowsNote}</p>
-              </div>
-            </div>
-            <details class="runner-manual">
-              <summary>{RUNNER.downloadSummary}</summary>
-              <p class="runner-label" id="runner-downloads-label">{RUNNER.downloadsLabel}</p>
-              <div class="runner-downloads" role="group" aria-labelledby="runner-downloads-label">
-                {RUNNER.downloads.map((file) => <a class="button outline" href={file.href} rel="noopener">{file.label}</a>)}
-              </div>
-              <p class="runner-note">{RUNNER.downloadNote.map((part) => (typeof part === "string" ? part : <code>{part.code}</code>))}</p>
-              <p class="runner-note"><a href={RUNNER.releasesUrl} rel="noopener">{RUNNER.releasesLabel}</a></p>
-            </details>
-          </li>
-          <li>
-            <h3>{RUNNER.signInTitle}</h3>
-            {RUNNER.signInCommands.map((command) => <Command text={command} />)}
-            <p class="runner-note">{RUNNER.needs}</p>
-          </li>
-          <li>
-            <h3>{RUNNER.skillTitle}</h3>
-            <Command text={RUNNER.skillCommand} />
-            <p class="runner-note"><Inline text={RUNNER.skillNote} /></p>
-          </li>
-          <li>
-            <h3>{RUNNER.agentTitle}</h3>
-            <p class="runner-note">{RUNNER.agentNote}</p>
-            <Command label={RUNNER.agentPromptLabel} text={RUNNER.agentPrompt} wrap />
-          </li>
+      <section id="values" aria-labelledby="values-heading">
+        <h2 id="values-heading">{VALUES.title}</h2>
+        <ul class="values">
+          {VALUES.items.map((item) => <li><h3>{item.title}</h3><p>{item.text}</p></li>)}
+        </ul>
+        <figure class="showcase showcase--ship">
+          <div class="frame frame--tour" role="img" aria-label={PICTURE_LABELS.ship}>
+            <div aria-hidden="true"><ScansCard still="ship" client:load /></div>
+          </div>
+          <figcaption class="hint">{VALUES.pictureLabel}</figcaption>
+        </figure>
+      </section>
+
+      <section id="how-it-works" aria-labelledby="how-heading">
+        <h2 id="how-heading">{STEPS.title}</h2>
+        <ol class="quick-steps">
+          {STEPS.items.map((item) => <li><Inline text={item} /></li>)}
         </ol>
+        <p class="runner-note"><a href={STEPS.href}>{STEPS.link}</a></p>
       </section>
 
       <section id="pricing" aria-labelledby="pricing-heading">
         <h2 id="pricing-heading">Pricing</h2>
-        <p class="section-note">{PRICING.note}</p>
+        <p class="section-note">{PRICING.note} <a href={PRICING.limits.href}>{PRICING.limits.label}</a></p>
         <div class="billing">
           <input class="sr-only" type="radio" name="billing" id="billing-month" value="month" checked />
           <input class="sr-only" type="radio" name="billing" id="billing-year" value="year" />
@@ -200,73 +125,26 @@ import { CLOSING, CLOUDFLARE_SKILL_URL, FACTS, FACTS_NOTE, HERO, HERO_HINT, HERO
         }
         <div class="plans-action">
           <a class="button outline" href={SITE.signUpUrl}>{PRICING.action}</a>
-          <p class="hint">{PRICING.actionHint}</p>
         </div>
       </section>
 
-      <section id="open-source" aria-labelledby="open-source-heading">
-        <h2 id="open-source-heading">{OPEN_SOURCE.title}</h2>
-        <p class="section-note">{OPEN_SOURCE.note}</p>
-        <div class="facts facts--three">
-          {
-            OPEN_SOURCE.points.map((point) => (
-              <div>
-                <h3>{point.title}</h3>
-                <p>{point.text}</p>
-              </div>
-            ))
-          }
-        </div>
-        <div class="plans-action">
-          <a class="button outline" href={SOURCE_URL} rel="noopener">{OPEN_SOURCE.repoLabel}</a>
-          <p class="hint"><a href="/open-source">{OPEN_SOURCE.pageLink}</a></p>
-        </div>
-      </section>
-
-      <section id="what-to-know" aria-labelledby="know-heading">
-        <h2 id="know-heading">What to know</h2>
-        <p class="section-note">{FACTS_NOTE}</p>
-        <div class="facts">
-          {
-            FACTS.map((fact) => (
-              <div>
-                <h3>{fact.title}</h3>
-                <p>
-                  <Inline text={fact.text} />
-                  {"more" in fact && <> <a href={fact.more.href}>{fact.more.label}</a></>}
-                </p>
-              </div>
-            ))
-          }
-        </div>
+      <section id="trust" aria-labelledby="trust-heading">
+        <h2 id="trust-heading">{TRUST.title}</h2>
+        <ul class="trust-lines">{TRUST.lines.map((line) => <li>{line}</li>)}</ul>
+        <nav class="trust-links" aria-label="More on trust">
+          {TRUST.links.map((link) => <a href={link.href}>{link.label}</a>)}
+        </nav>
       </section>
 
       <section class="closing" aria-labelledby="cta-heading">
         <h2 id="cta-heading">{CLOSING.title}</h2>
-        <p><a href={SITE.signUpUrl}>{CLOSING.signUp}</a><Inline text={CLOSING.text} /> <a href="#pricing">{CLOSING.link}</a></p>
-        <a class="button lg" href={SITE.appUrl}>{CLOSING.button}</a>
-        <p class="hint">{CLOSING.hint}</p>
+        <a class="button lg" href={SITE.signUpUrl}>{CLOSING.button}</a>
+        <Command label={CLOSING.commandLabel} text={RUNNER.command} />
       </section>
     </main>
   </div>
 
-  <footer>
-    <div class="wrap footer-row">
-      <span>© {new Date().getFullYear()} {SITE.name}</span>
-      <nav class="footer-links" aria-label="Footer">
-        <a href="#how-it-works">How it works</a>
-        <a href="#pricing">Pricing</a>
-        <a href="#what-to-know">What to know</a>
-        <a href="/open-source">Open source</a>
-        <a href={SOURCE_URL} rel="noopener">GitHub</a>
-        <a href={CLOUDFLARE_SKILL_URL} rel="noopener">Cloudflare's open-source security-audit method</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/terms">Terms</a>
-        <a href={SITE.appUrl}>Sign in</a>
-      </nav>
-      <ThemeSelect />
-    </div>
-  </footer>
+  <SiteFooter />
 
   <script>
     // A picture of the app stays invisible until its island has hydrated and two frames have passed,
