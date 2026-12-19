@@ -143,11 +143,39 @@ fn the_top_help_groups_commands_one_line_each() {
     let help = runner.run(&["--help"], "");
 
     assert_eq!(help.code, 0);
-    for command in table["commands"].as_array().unwrap() {
-        let line = format!("{:<17}{}", command["name"].as_str().unwrap(), command["summary"].as_str().unwrap());
-        assert!(help.stdout.lines().any(|found| found.trim() == line.trim()), "{line}\n{}", help.stdout);
+    for (key, label) in [("commands", "command"), ("topics", "topic")] {
+        for item in table[key].as_array().unwrap() {
+            let (name, summary) = (item["name"].as_str().unwrap(), item["summary"].as_str().unwrap());
+            let gap = help.stdout.lines().find_map(|found| found.trim().strip_prefix(name)?.strip_suffix(summary));
+            let gap = gap.unwrap_or_else(|| panic!("{label} {name} has no line of its own\n{}", help.stdout));
+            assert!(!gap.is_empty() && gap.trim().is_empty(), "{label} {name} meets its summary with no space: {gap:?}");
+        }
     }
     assert!(help.stdout.contains("Run Scans:"), "{}", help.stdout);
+}
+
+#[test]
+fn no_help_page_or_topic_ends_a_sentence_without_a_space() {
+    let runner = offline_runner();
+    let table = table(&runner);
+    let mut pages = vec![runner.run(&["--help"], "")];
+    for command in table["commands"].as_array().unwrap() {
+        pages.push(runner.run(&[command["name"].as_str().unwrap(), "--help"], ""));
+    }
+    for topic in table["topics"].as_array().unwrap() {
+        pages.push(runner.run(&["help", topic["name"].as_str().unwrap()], ""));
+    }
+
+    for page in pages {
+        assert_eq!(page.code, 0, "{}", page.stderr);
+        assert!(!page.stdout.trim().is_empty(), "a help page printed nothing");
+        let chars: Vec<char> = page.stdout.chars().collect();
+        for (at, window) in chars.windows(2).enumerate() {
+            let run_on = window[0] == '.' && window[1].is_ascii_uppercase();
+            let around: String = chars[at.saturating_sub(40)..(at + 40).min(chars.len())].iter().collect();
+            assert!(!run_on, "a sentence runs on near: {around}");
+        }
+    }
 }
 
 #[test]
