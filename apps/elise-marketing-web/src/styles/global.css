@@ -171,12 +171,6 @@ a {
   }
 }
 
-/* The hint is as wide as the two buttons above it, balanced so no word is left alone. */
-.hero-cta .hint {
-  max-width: 34ch;
-  text-wrap: balance;
-}
-
 h1 {
   margin: 0;
   font-size: clamp(2.2rem, 5.5vw, 3.75rem);
@@ -1149,7 +1143,6 @@ footer {
    spacing"). Last in the file, so it wins over the desktop caps. */
 @media (max-width: 63.99rem) {
   .lede,
-  .hero-cta .hint,
   .hint,
   .section-note,
   .steps p,

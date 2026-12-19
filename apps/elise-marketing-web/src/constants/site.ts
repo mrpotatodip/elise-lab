@@ -1,11 +1,16 @@
+// The one tagline (spec #1066): the hero headline, the page title, the first sentence of the meta
+// description and the link preview's alt text all start from it.
+export const TAGLINE = "Security findings that stay fixed.";
+
 export const SITE = {
   name: "EliseLAB",
   // The wordmark next to the logo in the nav and the link preview: the product's own short name, as in the dashboard.
   logoName: "Elise",
-  title: "A security audit your coding agent runs · EliseLAB",
+  title: `${TAGLINE} · EliseLAB`,
   // The meta description: short, and plain text.
-  description:
-    "Ask your coding agent to scan a repository with Elise. The audit runs on your computer with your own AI subscription, and your coding agent fixes what you pick.",
+  description: `${TAGLINE} Your coding agent runs the audit on your computer. Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.`,
+  // The link preview's alt text. The picture itself (public/og.jpg) still shows the old tagline.
+  ogImageAlt: `${TAGLINE} Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.`,
   appUrl: "https://app.eliselab.com",
   // The app's own sign-up page (route /signup). appUrl lands on the sign-in page.
   signUpUrl: "https://app.eliselab.com/signup",
@@ -21,8 +26,6 @@ export const SOURCE_URL = "https://github.com/mrpotatodip/elise-lab";
 
 export const OPEN_SOURCE = {
   title: "Open source",
-  heroLine: "The code is open source under the MIT license, so you can read what runs on your computer.",
-  heroLink: "Read it on GitHub",
   note: "Everything in EliseLAB is in one public repository under the MIT license: the Runner that audits your code, the dashboard, the engine behind it and this site. You can read it, run it and copy it.",
   points: [
     {
@@ -43,24 +46,25 @@ export const OPEN_SOURCE = {
   licenseLabel: "MIT license",
 } as const;
 
-// The hero, as resolved in #830: the headline, the lede, the two buttons and the hint under them.
-// The first button leads to the setup section, the second to the dashboard.
+// The hero (spec #1066, ticket #1072): the tagline, one subline, two buttons and one trust line.
+// "Start free" goes to sign-up, "See how it works" to the How it works section. The trust line
+// links to "Where your code goes" on /faq.
 export const HERO = {
-  title: "Ask your coding agent for a security audit. It runs Elise.",
-  setUpLabel: "Set up your coding agent",
-  dashboardLabel: "Open the dashboard",
+  title: TAGLINE,
+  subline:
+    "Your coding agent runs the audit. Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.",
+  startLabel: "Start free",
+  howLabel: "See how it works",
+  trust: "The audit runs on your computer with your own AI. For a git repository, your code never reaches us.",
+  trustLink: "Where your code goes",
+  // The one label under the hero picture.
+  pictureLabel: "Example data",
 } as const;
-
-export const LEDE =
-  "Elise is a security audit your coding agent runs from the terminal. One command gives it the instructions, so you never learn the flags. Tell it to scan the repository with Elise. It asks before it starts, runs the audit on your own computer and AI subscription, and reads you the findings. It fixes the ones you pick, then has Elise check the fixes.";
-
-// Under the hero buttons: where they lead, before anyone clicks.
-export const HERO_HINT =
-  "The first button goes to the install steps. The dashboard is where you read every scan and record decisions.";
 
 // What a screen reader gets for each picture. The pictures themselves are hidden from it.
 export const PICTURE_LABELS = {
-  tour: "A terminal over the scan page of the Elise dashboard. The person asks their coding agent to scan the repository with Elise. The coding agent asks whether to start. The scan runs through its four phases while findings fill the page. Then the coding agent reads the findings back. Every name and number is made up.",
+  overview:
+    "The Overview page of the Elise dashboard, with example data. Seven findings are open and nothing that was fixed has come back. Below are the repositories to look at first and the latest scans.",
   install:
     "A terminal. The install command runs. Then elise login opens the browser to approve this computer, and elise skill install writes the instructions the coding agent reads.",
   scan: "A coding agent's terminal. The coding agent names the repository, the branch and the coverage and asks whether to start. After a yes, the scan runs through recon, hunt, check and report.",
@@ -299,9 +303,6 @@ export const FACTS_NOTE =
   "Where your code goes, what your coding agent can do, what the results mean, how scans are counted and what Elise can't promise.";
 
 // Under "How it works": the terminals show Elise's real output with made-up names.
-// Under the hero picture: it shows a made-up scan.
-export const HERO_PICTURE_NOTE = "An example scan. We made up its names, ids and costs.";
-
 export const STEPS_NOTE =
   "The lines Elise prints in the terminals are real output from a scan. We made up the names, ids and costs, and the dashboard pictures. Your coding agent's lines are our example, and yours will word them differently. Elise calls one run of the audit a scan.";
 
