@@ -77,7 +77,7 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
 
       <section id="pricing" aria-labelledby="pricing-heading">
         <h2 id="pricing-heading">Pricing</h2>
-        <p class="section-note">{PRICING.note}</p>
+        <p class="section-note">{PRICING.note} <a href={PRICING.limits.href}>{PRICING.limits.label}</a></p>
         <div class="billing">
           <input class="sr-only" type="radio" name="billing" id="billing-month" value="month" checked />
           <input class="sr-only" type="radio" name="billing" id="billing-year" value="year" />
@@ -139,7 +139,6 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
         }
         <div class="plans-action">
           <a class="button outline" href={SITE.signUpUrl}>{PRICING.action}</a>
-          <p class="hint">{PRICING.actionHint}</p>
         </div>
       </section>
 
