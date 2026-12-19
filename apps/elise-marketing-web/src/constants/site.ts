@@ -211,6 +211,37 @@ export const RUNNER = {
   agentCopyFailed: "Select the text and copy it",
 } as const;
 
+// The schedule section of /install. Flags and exit codes follow `elise help scan` and `elise help verdict`
+// (apps/elise-runner-cli/cli/src/table.rs); the Runner README's "Run Elise on a schedule" says the same.
+// No hosted CI job is promised: the CLI has no sign-in token a hosted job could hold.
+export const SCHEDULE = {
+  title: "Run it on a schedule or before you ship",
+  note: "Elise has no scheduler of its own. Any computer with the Elise CLI installed and `elise login` done once can start a scan from cron, a release script or a git hook. A self-hosted machine that stays signed in works too. There is no hosted CI job, because a hosted job cannot sign in on its own. The scan uses the AI login on that computer and counts toward your plan's scans.",
+  scanTitle: "Scan on a timer and fail on a severity",
+  scanText:
+    "This crontab line scans the repository's current branch every weekday at 3 am. A scan reads what is on origin, so push first. `--fail-on` takes `critical`, `high`, `medium`, `low` or `informational`, and `--yes` skips the question a terminal would ask.",
+  scanCommandLabel: "Crontab line",
+  scanCommand: "0 3 * * 1-5 cd ~/code/my-app && elise scan . --run --wait --fail-on high --yes",
+  exitTitle: "What the exit code tells your script",
+  exitCodes: [
+    "`0` means the scan succeeded and nothing is at or above the severity.",
+    "`10` means the scan succeeded and found something at or above the severity. Rejected findings do not count.",
+    "`1` means the scan failed.",
+    "`7` means someone stopped the scan from Elise.",
+    "`9` means the scan ended as a partial scan.",
+    "`8` means `--timeout` ran out. The scan keeps running.",
+    "`2` means bad usage.",
+    "`3` means this computer is not signed in.",
+    "`4` means Elise rejected the sign-in.",
+    "`5` means Elise could not be reached.",
+  ],
+  verdictTitle: "Read a commit's answer before you ship",
+  verdictText:
+    "`elise verdict` gives a commit one answer: `pass`, `fail`, `needs_review` or `cannot_tell`. Only `pass` ships. Its exit codes report errors such as a missing sign-in, never the answer, so a script reads the answer from the JSON. This line stops a release unless the commit passes.",
+  verdictCommandLabel: "Release or pre-push script",
+  verdictCommand: `elise verdict . --commit "$(git rev-parse HEAD)" --json | jq -e '.verdict.verdict == "pass"'`,
+} as const;
+
 // -----
 // The prices below must match the engine's plan rows (platform_master_plans: monthly and
 // yearly price). The per-month figures and the "months free" badge are worked out from them.

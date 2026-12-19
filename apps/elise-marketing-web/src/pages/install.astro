@@ -2,7 +2,7 @@
 import Command from "../layouts/Command.astro";
 import Inline from "../layouts/Inline.astro";
 import Legal from "../layouts/Legal.astro";
-import { INSTALL_PAGE, RUNNER } from "../constants/site";
+import { INSTALL_PAGE, RUNNER, SCHEDULE } from "../constants/site";
 ---
 
 <Legal title={INSTALL_PAGE.title} description={INSTALL_PAGE.description}>
@@ -54,4 +54,22 @@ import { INSTALL_PAGE, RUNNER } from "../constants/site";
       <Command label={RUNNER.agentPromptLabel} text={RUNNER.agentPrompt} wrap />
     </li>
   </ol>
+
+  <section id="schedule" aria-labelledby="schedule-title">
+    <h2 id="schedule-title">{SCHEDULE.title}</h2>
+    <p class="runner-note"><Inline text={SCHEDULE.note} /></p>
+
+    <h3>{SCHEDULE.scanTitle}</h3>
+    <p class="runner-note"><Inline text={SCHEDULE.scanText} /></p>
+    <Command label={SCHEDULE.scanCommandLabel} text={SCHEDULE.scanCommand} wrap />
+
+    <h3>{SCHEDULE.exitTitle}</h3>
+    <ul class="exit-codes">
+      {SCHEDULE.exitCodes.map((line) => <li><Inline text={line} /></li>)}
+    </ul>
+
+    <h3>{SCHEDULE.verdictTitle}</h3>
+    <p class="runner-note"><Inline text={SCHEDULE.verdictText} /></p>
+    <Command label={SCHEDULE.verdictCommandLabel} text={SCHEDULE.verdictCommand} wrap />
+  </section>
 </Legal>
