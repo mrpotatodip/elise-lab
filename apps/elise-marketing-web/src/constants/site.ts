@@ -79,8 +79,7 @@ export const HERO = {
   subline: `Your coding agent runs the audit. ${PROMISE}`,
   startLabel: "Start free",
   howLabel: "See how it works",
-  trust:
-    "The audit runs on your computer with your own AI. For a git repository, we get the findings, not your repository.",
+  trust: "The audit runs on your computer with your own AI. For a git repository, your code stays on your computer.",
   trustLink: "Where your code goes",
   // The one label under the hero picture.
   pictureLabel: "Example data",
@@ -113,7 +112,7 @@ export const VALUES = {
       text: "Elise checks each fix against the problem it was meant to close.",
     },
     {
-      title: "Answers per commit",
+      title: "One answer per commit",
       text: 'Each commit gets one answer to "Ready to ship?"',
     },
   ],
@@ -134,7 +133,7 @@ export const STEPS = {
 export const TRUST = {
   title: "Trust",
   lines: [
-    "For a git repository, the repository stays on your computer.",
+    "For a git repository, your code stays on your computer.",
     "Elise tells your coding agent to ask before it starts a scan, commits or pushes.",
     "Open source under the MIT license.",
   ],

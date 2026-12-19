@@ -2,7 +2,7 @@ import { ListChecks, ScanSearch, ShieldCheck } from "lucide-react";
 import { ShellLogo } from "#/modules/shell";
 import { AUTH_BRAND_COPY } from "../constants";
 
-const POINT_ICONS = [ScanSearch, ListChecks, ShieldCheck];
+const POINT_ICONS = [ListChecks, ScanSearch, ShieldCheck];
 
 // -----
 // The left side of the split on wide screens, hidden below that where the form
@@ -35,6 +35,7 @@ export function AuthBrandPanel() {
             );
           })}
         </ul>
+        <p className="-mt-3 max-w-[640px] text-sm leading-relaxed text-muted-foreground">{AUTH_BRAND_COPY.trust}</p>
         <figure className="grid gap-2">
           <figcaption className="text-xs text-muted-foreground">{AUTH_BRAND_COPY.pictureLabel}</figcaption>
           <img

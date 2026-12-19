@@ -101,26 +101,32 @@ export const TWO_FACTOR_LOCK_MINUTES = 15;
 
 // -----
 // The panel beside the form on wide screens: what Elise does, in plain words.
+// It says what the marketing site's home page says, so a visitor reads one
+// message on both: the same tagline as the headline, the site's three values
+// in its order and with its titles, and the trust line under them as it sits
+// under the site's hero.
 // -----
 export const AUTH_BRAND_COPY = {
   pictureLabel: "Example data",
   pictureAlt:
     "The Elise Overview page with example data: open findings, repositories to look at first and the latest scans.",
-  headline: "Track every security finding until it is closed.",
+  headline: "Security findings that stay fixed.",
   points: [
     {
-      title: "Runs on your computer",
-      text: "Scans use your coding agent and your own AI login. For a git repository, your code is not uploaded.",
+      title: "Remembers",
+      text: "Every finding shows as new, fixed or returned, with its decisions and comments. On Team, your whole team triages them.",
     },
     {
-      title: "Remembers every finding",
-      text: "Elise keeps findings across Scans, with every decision and comment. On Team, your whole team triages them.",
+      title: "Re-checks fixes",
+      text: "Elise checks each fix against the problem it was meant to close.",
     },
     {
-      title: "One answer for each commit",
+      title: "One answer per commit",
       text: `${VERDICT_TITLES.pass}, ${VERDICT_TITLES.fail}, ${VERDICT_TITLES.needsReview} or ${VERDICT_TITLES.cannotTell}.`,
     },
   ],
+  trust:
+    "The audit runs on your computer with your coding agent and your own AI login. For a git repository, your code stays on your computer.",
 } as const;
 
 // -----
