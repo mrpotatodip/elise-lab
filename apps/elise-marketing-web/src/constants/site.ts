@@ -113,6 +113,21 @@ export const STEPS = [
 const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";
 const runnerFile = (asset: string) => `${RUNNER_RELEASES}/latest/download/${asset}`;
 
+// The home page's short setup section: the one install command and a link to the full page.
+export const SETUP = {
+  title: "Set up your coding agent",
+  note: "Install the Elise CLI, then sign it in to your account.",
+  link: "Full setup for macOS, Linux and Windows",
+  href: "/install",
+} as const;
+
+// The /install page. Its copy is the setup copy the home page held, with the program called the Elise CLI.
+export const INSTALL_PAGE = {
+  title: "Install the Elise CLI",
+  description:
+    "Install the Elise CLI on macOS, Linux or Windows, sign in, and give your coding agent its instructions.",
+} as const;
+
 export const RUNNER = {
   title: "Set up your coding agent",
   note: "Install the Elise CLI, sign it in to your account, then give your coding agent its instructions. The audit runs on your own computer.",
@@ -122,7 +137,7 @@ export const RUNNER = {
   unixTab: "macOS and Linux",
   windowsTab: "Windows",
   downloadSummary: "Or download the file for your system",
-  downloadsLabel: "Download the latest Runner",
+  downloadsLabel: "Download the latest Elise CLI",
   // A browser cannot tell Apple silicon from Intel, so every build gets its own button.
   downloads: [
     { label: "macOS, Apple silicon", href: runnerFile("elise-runner-darwin-arm64") },
@@ -154,9 +169,9 @@ export const RUNNER = {
   signInCommands: ["elise login", "elise doctor"],
   copy: "Copy",
   windowsNote:
-    "The Windows Runner is new. If something fails, tell us. It needs Git for Windows and runs on 64-bit Windows. Windows on ARM runs it under emulation. We don't sign the file yet, so Windows may show a SmartScreen warning. Choose More info, then Run anyway.",
+    "The Windows Elise CLI is new. If something fails, tell us. It needs Git for Windows and runs on 64-bit Windows. Windows on ARM runs it under emulation. We don't sign the file yet, so Windows may show a SmartScreen warning. Choose More info, then Run anyway.",
   releasesUrl: RUNNER_RELEASES,
-  releasesLabel: "All Runner releases on GitHub",
+  releasesLabel: "All Elise CLI releases on GitHub",
   needs: "The computer also needs your own AI tool installed and signed in, because the scan runs on that login.",
   skillTitle: "Give your coding agent its instructions",
   skillCommand: "elise skill install",
