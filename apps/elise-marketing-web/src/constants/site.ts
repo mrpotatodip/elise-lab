@@ -273,21 +273,22 @@ const perMonth = (yearly: number) => usd(Math.round((yearly / 12) * 100) / 100);
 const MONTHS_FREE = Math.floor(Math.min(...Object.values(PLAN_USD).map((plan) => 12 - plan.year / plan.month)));
 
 export const PRICING = {
-  note: `Every plan shows every finding, fix and report. Scans run on your own Runner and AI subscription, which you pay for directly. We add no charge per scan. Team is billed monthly or yearly by card through Stripe.${LIFETIME_ON_SALE ? " You can also buy Team once, as lifetime." : ""}`,
+  note: "We charge nothing per scan. You pay your AI provider directly.",
+  // The exact limits (zip files, repositories, Runners, scans a day) live on this FAQ entry.
+  limits: { href: "/faq#plan-limits", label: "See the exact limits for each plan." },
   intervals: { month: "Monthly", year: "Yearly" },
   yearlyBadge: `${MONTHS_FREE} months free`,
-  action: "Create an account",
-  actionHint: "The button opens the sign-up page.",
+  action: "Start free",
   plans: [
     {
       name: "Free",
       price: usd(0),
       priceUnit: "no card needed",
-      summary: "Free for you, on all your computers.",
+      summary: "Everything Elise does, for you.",
       points: [
-        `${PLAN_LIMITS.free.scansPerDay} successful scans a day, at any coverage level`,
-        `Up to ${PLAN_LIMITS.free.repositories} repositories and ${PLAN_LIMITS.free.runners} Runners`,
-        `${PLAN_LIMITS.free.zipFiles} saved zip files, up to ${PLAN_LIMITS.free.zipMegabytes} MB each`,
+        "Every finding is kept, with its history across scans",
+        "A fix check on each fix you make",
+        "One answer on whether a commit can ship",
       ],
     },
     {
@@ -295,11 +296,11 @@ export const PRICING = {
       price: usd(PLAN_USD.team.month),
       yearlyPrice: usd(PLAN_USD.team.year),
       yearlyPerMonth: perMonth(PLAN_USD.team.year),
-      summary: `Pay when your team joins. One price for up to ${PLAN_LIMITS.team.members} people.`,
+      summary: `Your team on one view, with shared decisions. Up to ${PLAN_LIMITS.team.members} people.`,
       points: [
-        "No daily or monthly limit on scans",
-        `Up to ${PLAN_LIMITS.team.repositories} repositories`,
-        `Up to ${PLAN_LIMITS.team.members} members`,
+        "Everyone sees the same findings and the same answer",
+        "Triage once, and the whole team sees the decision",
+        "Comments stay with the finding they are about",
       ],
     },
   ],
