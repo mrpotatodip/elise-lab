@@ -46,7 +46,7 @@ const ACCOUNT: { label: string; icon: typeof Plug; page?: Page; target?: string 
 
 const CRUMBS: Record<Page, string[]> = {
   scans: ["Scans"],
-  ship: ["Repositories", "acme/example-app", "main"],
+  ship: ["Repositories", "acme/billing-api", "main"],
   overview: ["Overview"],
   files: ["Files"],
   runners: ["Runners"],

@@ -79,7 +79,7 @@ export const HERO = {
   subline: `Your coding agent runs the audit. ${PROMISE}`,
   startLabel: "Start free",
   howLabel: "See how it works",
-  trust: "The audit runs on your computer with your own AI. For a git repository, your code stays on your computer.",
+  trust: "The audit runs on your computer with your own AI.",
   trustLink: "Where your code goes",
   // The one label under the hero picture.
   pictureLabel: "Example data",
@@ -374,7 +374,7 @@ export const FACTS: readonly Fact[] = [
   {
     id: "plan-limits",
     title: "How Free scans are counted, and the plan limits",
-    text: `You get ${PLAN_LIMITS.free.scansPerDay} successful scans a day, and the count starts again at midnight UTC. A queued or running scan holds one of the ${PLAN_LIMITS.free.scansPerDay}. A failed or stopped scan does not count. On Free, only the account owner starts scans. Free also allows up to ${PLAN_LIMITS.free.repositories} repositories and ${PLAN_LIMITS.free.runners} Runners, and ${PLAN_LIMITS.free.zipFiles} saved zip files of up to ${PLAN_LIMITS.free.zipMegabytes} MB each. Team has no daily or monthly limit on scans. It allows up to ${PLAN_LIMITS.team.repositories} repositories and ${PLAN_LIMITS.team.members} members.`,
+    text: `You get ${PLAN_LIMITS.free.scansPerDay} successful scans a day, and the count starts again at midnight UTC. A queued or running scan holds one of the ${PLAN_LIMITS.free.scansPerDay}. A failed or stopped scan does not count. On Free, only the account owner starts scans. Free also allows up to ${PLAN_LIMITS.free.repositories} repositories and ${PLAN_LIMITS.free.runners} computers running the Elise CLI, and ${PLAN_LIMITS.free.zipFiles} saved zip files of up to ${PLAN_LIMITS.free.zipMegabytes} MB each. Team has no daily or monthly limit on scans. It allows up to ${PLAN_LIMITS.team.repositories} repositories and ${PLAN_LIMITS.team.members} members.`,
     more: { href: "/#pricing", label: "See the plans under Pricing." },
   },
   {
