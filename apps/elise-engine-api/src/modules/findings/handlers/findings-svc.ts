@@ -8,15 +8,19 @@ import {
   findingRepoIdEffect,
   listFindingsEffect,
   setTriageEffect,
+  verifyOnlyScanEffect,
 } from "#/modules/findings/queries";
+import { FINDINGS_VERIFY_ONLY_MESSAGE } from "#/modules/findings/constants";
 
 export const listFindingsSvc = (
   db: AppDbType,
   accountId: string,
   query: FindingsQuery,
   masterKey: string | undefined,
-): Effect.Effect<FindingList, DbError> =>
+): Effect.Effect<FindingList, Invalid | DbError> =>
   Effect.gen(function* () {
+    if (query.scanId && (yield* verifyOnlyScanEffect(db, accountId, query.scanId)))
+      return yield* new Invalid({ message: FINDINGS_VERIFY_ONLY_MESSAGE(query.scanId) });
     const unsealer = yield* unsealerEffect(db, masterKey, accountId);
     const rows = yield* listFindingsEffect(db, accountId, query, unsealer);
     const hasMore = rows.length > query.limit;

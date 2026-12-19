@@ -213,11 +213,11 @@ describe("the profile met on a Runner scan's row", () => {
       "quick",
     ],
     [
-      "lesser: an Exhaustive Scan whose files show Balanced work stores standard",
+      "unmet: a Scan whose files show less work than was asked stores none, never a smaller profile",
       "pm-lesser",
       "deep",
       FOCUSED_OLD_SKILL,
-      "standard",
+      "none",
     ],
     ["unmet: a Focused Scan with no critic pass stores none", "pm-unmet", "quick", NO_CRITIC, "none"],
     ["unmet: a result with no ledger stores none", "pm-no-ledger", "quick", NO_LEDGER, "none"],

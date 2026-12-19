@@ -17,11 +17,21 @@ export function verdictBlockers(verdict: Verdict): Set<string> {
   return new Set(verdict.open.filter((finding) => blocks(finding.severity)).map((finding) => finding.fingerprint));
 }
 
+export function openCheckState({ counts, limits }: Verdict): "ok" | "wait" | "fail" {
+  const over = (["critical", "high", "medium"] as const).some((level) => counts[level] > limits[level]);
+  if (over) return "fail";
+  return counts.needsValidation > 0 ? "wait" : "ok";
+}
+
 // -----
 // One sentence on how many of the open problems block the commit, so the
 // count above the list and the marks on its rows say the same thing.
 // -----
-export function openProblemsSummary(open: number, blocking: number): string {
+export function openProblemsSummary(open: number, blocking: number, toCheck = 0): string {
+  if (toCheck > 0) {
+    const counts = `${open} proven, ${toCheck} to check.`;
+    return blocking === 0 ? counts : `${counts} Proven problems that block shipping are marked in the list below.`;
+  }
   if (open > 0 && blocking === open) return open === 1 ? "It blocks shipping." : "All of them block shipping.";
   if (blocking === 0)
     return open === 1 ? "It does not block shipping on its own." : "None of them blocks shipping on its own.";

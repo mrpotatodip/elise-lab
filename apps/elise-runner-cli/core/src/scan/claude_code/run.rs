@@ -1,9 +1,10 @@
-use super::super::agent::{Access, AgentOutcome, AgentRun, End, Trace};
+use super::super::agent::{Access, AgentOutcome, AgentRun, End, FailureKind, Trace};
 use super::super::control::STOPPED;
 use super::super::files::{append_to_log, tail};
+use super::super::model;
 use super::super::tools::{agent_path, start_when_free};
 use super::failure::{exited, failure_of, said_of};
-use super::limits::{agent_args, read_only_args, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
+use super::limits::{agent_args, model_probe_args, read_only_args, ONE_AGENT_TOOLS, SUB_AGENT_TOOLS};
 use super::stream::{agent_end, agent_words, answer_of, last_result, the_model_answered, usage_of, AgentEnd, BUDGET_END, NO_ANSWER_ENDS};
 use super::ClaudeCode;
 use crate::git_token;
@@ -41,6 +42,7 @@ pub(crate) fn claude_command(claude: Option<&Path>, node: Option<&Path>) -> Resu
         .env_remove("ANTHROPIC_AUTH_TOKEN")
         .env_remove(TOKEN_VARIABLE)
         .env_remove(git_token::VARIABLE)
+        .env_remove("CLAUDE_CODE_EFFORT_LEVEL")
         .env("ENABLE_CLAUDEAI_MCP_SERVERS", "false")
         .env("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1");
     Ok(command)
@@ -53,6 +55,41 @@ fn args_of(run: &AgentRun<'_>) -> Vec<String> {
             agent_args(run.model, run.effort, offered, run.prompt, run.budget_usd)
         }
         Access::ReadOnly { answer_schema } => read_only_args(run.model, run.effort, answer_schema, run.budget_usd),
+    }
+}
+
+const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
+
+pub(super) async fn resolved_model(claude: &ClaudeCode, run: &AgentRun<'_>) -> Result<Option<String>, String> {
+    if run.stop.is_stopped() {
+        return Err(STOPPED.to_string());
+    }
+    let mut command = claude_command(claude.tools.claude.as_deref(), claude.tools.node.as_deref())?;
+    command
+        .args(model_probe_args(run.model, run.effort))
+        .current_dir(run.work)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let child = start_when_free(|| command.spawn()).await.map_err(|e| format!("Could not start Claude Code: {e}"))?;
+    let answered = tokio::select! {
+        answered = timeout(PROBE_TIMEOUT, child.wait_with_output()) => answered,
+        _ = run.stop.stopped() => return Err(STOPPED.to_string()),
+    };
+    let Ok(Ok(output)) = answered else {
+        return Ok(None);
+    };
+    Ok(model::to_keep(run.model, &String::from_utf8_lossy(&output.stdout)))
+}
+
+pub(super) fn unfit(run: &AgentRun<'_>, said: String) -> AgentOutcome {
+    AgentOutcome {
+        end: End::Failed { kind: FailureKind::UnfitModel, said },
+        answer: None,
+        usage: None,
+        may_have_spent: false,
+        log: run.work.join(format!("{}.log", run.name)),
     }
 }
 

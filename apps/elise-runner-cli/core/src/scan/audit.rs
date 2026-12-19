@@ -12,6 +12,7 @@ use super::saved::{only_for_the_person, Places};
 use super::spend::{budget_for, cap_reached_message, timed_out_message};
 use super::tools::Tools;
 use super::untrusted::strip_untrusted;
+use super::verify::verify_fixes;
 use crate::git_access;
 use crate::git_token;
 use crate::providers::clone_address;
@@ -116,6 +117,9 @@ pub(super) async fn audit_prepared(
     on_event: OnEvent<'_>,
 ) -> Result<Report, String> {
     let ScanPlace { tools, job, work, stop, .. } = place;
+    if job.verify_only {
+        return verify_fixes(place, resume.as_ref(), minute, on_event).await;
+    }
     let phased = job.skill == "full" && !job.phase_prompts.is_empty();
     if phased {
         return run_phases(place, resume.as_ref(), minute, on_event).await;

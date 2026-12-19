@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { SeverityCountsSchema } from "../scan/dto";
 
-export const VERDICT_VALUES = ["pass", "fail", "cannot_tell"] as const;
+export const VERDICT_VALUES = ["pass", "fail", "needs_review", "cannot_tell"] as const;
 
 // -----
 // Why a verdict is not a pass. The first four make it
 // cannot_tell (the scans cannot be trusted yet). over_limit
-// makes it fail when the scans can be trusted, and is listed
+// makes it fail, or needs_review when nothing proven is over
+// the limits, when the scans can be trusted, and is listed
 // beside the others when they cannot.
 // -----
 export const VERDICT_REASON_VALUES = [

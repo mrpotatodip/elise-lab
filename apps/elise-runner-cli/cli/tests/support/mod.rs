@@ -88,6 +88,7 @@ pub struct State {
     reason_checks: Vec<serde_json::Value>,
     weak_reason: bool,
     triage_refusal: Option<(u16, String)>,
+    triage_needs_note: bool,
     usage: usage_stub::UsageState,
 }
 
@@ -385,6 +386,10 @@ impl Engine {
         self.state.lock().unwrap().triage_refusal = Some((status, message.to_string()));
     }
 
+    pub fn require_triage_note(&self) {
+        self.state.lock().unwrap().triage_needs_note = true;
+    }
+
     pub fn set_findings_scanned(&self, scanned: bool) {
         self.state.lock().unwrap().findings_scanned = Some(scanned);
     }
@@ -469,7 +474,7 @@ pub fn job_at(scan_id: &str, repo: &str, phase_prompts: [&str; 4]) -> String {
         "ref": null,
         "skill": "full",
         "profile": "standard",
-        "model": "test-model",
+        "model": "claude-sonnet-5-5",
         "effort": "high",
         "profileCapUsd": 12,
         "maxBudgetUsd": 50,
@@ -1161,13 +1166,16 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
             }
             let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
             state.scan_posts.push(body.clone());
-            let profile = body["profile"].as_str().unwrap_or("quick");
+            let profile = body["profile"].as_str().unwrap_or("standard");
             let cap = body["max_budget_usd"].as_f64().unwrap_or(12.0);
             let mut scan = scan_json(NEW_SCAN_ID, "e1111111-1111-4111-8111-111111111111", "acme/widgets", "queued");
             scan["profile"] = profile.into();
             scan["maxBudgetUsd"] = cap.into();
             if body.get("scope_paths").is_some() {
                 scan["partial"] = true.into();
+            }
+            if body.get("fix_check_of").is_some() {
+                scan["verifyOnly"] = true.into();
             }
             state.scans.push(scan.clone());
             (201, serde_json::json!({ "data": scan, "error": null }).to_string())
@@ -1224,6 +1232,10 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
                 return refusal(status, &message);
             }
             let body: serde_json::Value = serde_json::from_str(&request.body).unwrap_or_default();
+            if state.triage_needs_note && body["note"].is_null() {
+                let error = serde_json::json!({ "code": "FINDING_NEEDS_NOTE", "message": "Say what you checked" });
+                return (400, serde_json::json!({ "data": null, "error": error }).to_string());
+            }
             if let Some(message) = triage_problems(&body) {
                 return invalid(&message);
             }
@@ -1485,6 +1497,10 @@ impl Runner {
             cwd: None,
             engine: engine.state.clone(),
         }
+    }
+
+    pub fn claude_config(&self) -> PathBuf {
+        self.home.join("claude-config")
     }
 
     pub fn new_flow(&mut self) {

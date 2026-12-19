@@ -43,3 +43,11 @@ if (!slug.test(description)) {
     `Invalid description: ${description}\nLowercase letters, digits and single hyphens only: no dots, so release-0-14-0, not release-0.14.0.`,
   );
 }
+
+// The main checkout stays on main: a feature branch left there catches the
+// next session's unrelated edits (ADRs for #966 landed on the Axiom branch).
+if (!process.env.BRANCH && git(["rev-parse", "--git-dir"]) === git(["rev-parse", "--git-common-dir"])) {
+  console.error(
+    `warning: the main checkout is on ${name}. Feature work goes in a worktree: pnpm worktree:new <branch>`,
+  );
+}

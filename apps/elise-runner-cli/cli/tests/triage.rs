@@ -125,6 +125,42 @@ fn an_accepted_risk_without_a_reason_exits_2_and_sends_nothing() {
 }
 
 #[test]
+fn a_false_positive_elise_wants_a_note_for_asks_for_a_reason() {
+    let (engine, runner) = seeded("start");
+    engine.require_triage_note();
+
+    let without = runner.run(&["triage", "abababab", "--status", "false-positive", "--json"], "");
+
+    assert_eq!((without.code, json_of(&without)["error"]["code"].clone()), (2, json!("needs_reason")), "{}", without.stderr);
+    assert!(without.stderr.contains("--reason"), "{}", without.stderr);
+    assert!(engine.triage_puts().is_empty());
+    let with = runner.run(&["triage", "abababab", "--status", "false-positive", "--reason", "the gateway drops it", "--json"], "");
+    assert_eq!(with.code, 0, "{}", with.stderr);
+    assert_eq!(engine.triage_puts()[0]["note"], "the gateway drops it");
+}
+
+#[test]
+fn a_finding_listed_unproven_is_left_to_elise_to_accept_or_refuse() {
+    let (engine, runner) = seeded("start");
+    let mut unproven = finding_json(SCAN, "acme/widgets", None, "needs_validation", "Header may be trusted");
+    unproven["fingerprint"] = json!("cd".repeat(32));
+    engine.add_finding(unproven);
+
+    let output = runner.run(&["triage", "cdcdcdcd", "--status", "false-positive", "--json"], "");
+
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    assert_eq!(engine.triage_puts().len(), 1);
+}
+
+#[test]
+fn the_note_code_is_the_contracts() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/src/elise/constants.ts");
+    let contract = std::fs::read_to_string(path).unwrap();
+
+    assert!(contract.contains("FINDING_NEEDS_NOTE_CODE = \"FINDING_NEEDS_NOTE\";"), "update NEEDS_NOTE_CODE in core/src/engine_client.rs");
+}
+
+#[test]
 fn a_weak_reason_shows_the_warning_and_is_saved_over_it() {
     let (engine, runner) = seeded("start");
     engine.flag_weak_reasons();

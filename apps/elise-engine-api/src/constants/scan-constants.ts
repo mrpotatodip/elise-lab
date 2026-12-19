@@ -1,14 +1,10 @@
 // -----
 // Scan options
 // -----
-import type { SCAN_PROFILES } from "@repo/contracts/elise";
+export { SCAN_CAP_USD, SCAN_EFFORTS, SCAN_MODELS, SCAN_PROFILES, SCAN_SKILLS } from "@repo/contracts/elise";
 
-export { SCAN_EFFORTS, SCAN_MODELS, SCAN_PROFILES, SCAN_SKILLS } from "@repo/contracts/elise";
-
-export const SCAN_PROFILE_CAPS_USD = { quick: 12, standard: 24, deep: 50 } as const satisfies Record<
-  (typeof SCAN_PROFILES)[number],
-  number
->;
+export const SCAN_PROFILE = "standard";
+export const SCAN_EFFORT = "high";
 
 // -----
 // Saved files
@@ -22,7 +18,13 @@ export const SCAN_REPORT_FILES = [
   "run-metadata.json",
 ] as const;
 export const OPEN_PROBLEM_CHECKS_FILE = "open-problem-checks.json";
-export const SCAN_KEPT_FILES = [...SCAN_REPORT_FILES, "architecture.md", OPEN_PROBLEM_CHECKS_FILE] as const;
+export const FIX_CHECK_ANSWERS_FILE = "fix-check-answers.json";
+export const SCAN_KEPT_FILES = [
+  ...SCAN_REPORT_FILES,
+  "architecture.md",
+  OPEN_PROBLEM_CHECKS_FILE,
+  FIX_CHECK_ANSWERS_FILE,
+] as const;
 
 export const SCAN_SERVABLE_FILES = [...SCAN_REPORT_FILES, "recheck.json", "prior-findings.json"] as const;
 

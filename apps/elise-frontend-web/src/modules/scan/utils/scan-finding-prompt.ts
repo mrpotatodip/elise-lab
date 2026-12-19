@@ -18,7 +18,17 @@ function isSettled({ state, detail, branch }: Finding, now: Date) {
   return triage.acceptedUntil !== null && new Date(triage.acceptedUntil) > now;
 }
 
-const needsWork = (finding: Finding, now: Date) => !isSettled(finding, now) && !finding.branch?.checkedNotFound;
+const isGone = ({ branch }: Finding) => Boolean(branch?.checkedNotFound && !branch.scansDisagree);
+
+const needsWork = (finding: Finding, now: Date) => !isSettled(finding, now) && !isGone(finding);
+
+function latestScanLine({ branch }: Finding) {
+  if (branch?.scansDisagree)
+    return "Status: Scans of this commit disagree: the latest full scan did not find this. Check the code first.";
+  return branch?.unchecked
+    ? "Status: the latest full scan did not re-check this. It may be out of date, so check the code first."
+    : null;
+}
 
 function locationOf({ place }: Finding) {
   if (!place) return "No file was recorded; locate it from the evidence.";
@@ -26,15 +36,13 @@ function locationOf({ place }: Finding) {
 }
 
 function findingLines(finding: Finding, level: "#" | "##", headingLevel: "##" | "###") {
-  const { detail, severity, branch } = finding;
+  const { detail, severity } = finding;
   return [
     `${level} ${finding.title}`,
     "",
     `Severity: ${severity ?? "not rated"}`,
     finding.state === "needs_validation" ? "Status: not confirmed yet. Verify it is real before changing code." : null,
-    branch?.unchecked
-      ? "Status: the latest full scan did not re-check this. It may be out of date, so check the code first."
-      : null,
+    latestScanLine(finding),
     detail?.class ? `Type: ${detail.class}` : null,
     `Location: ${locationOf(finding)}`,
     "",
@@ -83,7 +91,7 @@ export function scanFindingsPrompt(
   const order = todo.length === 1 ? "" : ", most severe first";
   return {
     copied: todo.length,
-    skipped: findings.filter((finding) => finding.branch?.checkedNotFound && !isSettled(finding, now)).length,
+    skipped: findings.filter((finding) => isGone(finding) && !isSettled(finding, now)).length,
     text: joined([
       `Fix ${these} from an Elise audit${targetOf(context)}${order}.`,
       DATA_NOT_INSTRUCTIONS,

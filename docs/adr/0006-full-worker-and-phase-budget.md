@@ -1,6 +1,6 @@
 # Full worker, profiles and one budget pool
 
-Note, 2026-12, decided and not built yet: ADR 0039 removes the `quick` and `deep` Profiles. Every new Scan does the `standard` work, with a $24 cap. The rules below on the Pool, Partial Scans and lowering or raising the limit still hold.
+Note, 2026-12: ADR 0039 removed the `quick` and `deep` Profiles. Every new Scan does the `standard` work, with a $24 cap. The rules below on the Pool, Partial Scans and lowering or raising the limit still hold. What the Runner Scans sections say about `quick`, `deep`, Focused and Exhaustive is history.
 
 How `apps/elise-engine-api` runs a Scan with the `full` Skill, how a Scan's Budget cap is set from its Profile and spent, and who may run one. Terms: `apps/elise-engine-api/GLOSSARY.md` (Full worker, Profile, Phase, Runner, Partial Scan, Budget cap, Pool, Verdict weight, Outbound handler). A Step is still cloning, auditing or saving; a Phase is a part of the audit and is never called a Step.
 
@@ -11,13 +11,12 @@ How `apps/elise-engine-api` runs a Scan with the `full` Skill, how a Scan's Budg
 - **It stays one Worker.** Two Workers would mean two deploys, two sets of secrets and two copies of the `Outbound` code that holds the Anthropic key. Separate classes give the isolation we need without that.
 - **Limits are separate too.** A full Scan has a time limit for each Phase (10, 45, 25 and 10 minutes, 90 in all; a slow Phase cannot take the time of the ones after it, and #142 measures the slots) and counts as live while its Workflow's heartbeat comes, with a stall window of 30 minutes (ADR 0021). Each path has its own count of live Scans for each Account (`MAX_ACTIVE_FULL_SCANS`, 1). There is no count over all Accounts: one Account's Scan never refuses another's. A new Scan over its Account's limit is refused with `TOO_MANY_ACTIVE_SCANS` and no queue. We do not queue because a queue hides a wait that the person cannot see and cannot cancel.
 
-## The Budget cap comes from the Profile
+## The Budget cap
 
-- **Three profiles.** `quick`, `standard` and `deep` (the dashboard says Focused, Balanced and Exhaustive). No profile means `quick`. The dashboard form starts on `standard`.
-- **The caps are a table, and they are guesses.** `SCAN_PROFILE_CAPS_USD` (`src/constants/scan-constants.ts`) gives $12, $24 and $50. They stay provisional until the first real Scans (#142) are measured. They were $6, $12 and $18 until #414: a real Focused Scan of this repository on a Runner spent $1.70 on `recon` and $4.04 on `hunt`, and ended with "the budget cap of $6 was reached during the check phase" a minute into `check`. Exhaustive's $50 is the Runner's own ceiling (`RUNNER_MAX_BUDGET_USD`), so no Runner release is needed. The cloud's credit hold (cap times the markup) rises with the table; nobody runs the cloud path today, and #142 revisits it.
-- **A request may lower the cap, never raise it.** `MAX_BUDGET_FULL_USD` ($50 today, so Exhaustive's cap fits) is the ceiling that guards the table: a profile whose cap is above it refuses its Scans, so a wrong table never starts one. `MAX_BUDGET_USD`, `MAX_BUDGET_OWN_KEY_USD` and `MAX_GLOBAL_LITE_SCANS` went with the lite path. A Runner Scan keeps `RUNNER_MAX_BUDGET_USD` as its own ceiling.
-- **A Runner Scan's request may raise the limit, up to the Runner ceiling (#415).** The Scan's limit is the request's `max_budget_usd`, else its Profile's cap, and a request above `RUNNER_MAX_BUDGET_USD` ($50, held in the contracts as `RUNNER_SPEND_LIMIT_MAX_USD`) is refused. The stored `maxBudgetUsd` is that limit, and the claimed job sends it as both `maxBudgetUsd` and `profileCapUsd`, so an older Runner, which takes the lower of the two, also honors a raised limit and needs no release. Why: the Scan runs on the person's own Claude and takes no credit, so a higher limit changes nothing Elise charges, and a person who sees a large repo reach its cap should be able to give it more. Cloud Scans keep the rule above. A Runner Scan queued before this change holds $50 as its `maxBudgetUsd` and now runs under $50, not its Profile's cap; the ceiling is the same one it always had. `RUNNER_SPEND_LIMIT_MAX_USD` (contracts) and the Runner app's `BUDGET_CAP_USD` are two copies of that $50, so raising one means raising both, and the Runner release goes first.
-- **Credit.** A new Scan on the platform's key holds the cap it was given times the Plan's markup (1.5). The Account is charged only what the meter counted, times the markup. `GET /usage/credit` returns each profile's cap and hold.
+- **One cap.** `SCAN_CAP_USD` (`src/constants/scan-constants.ts`) is $24 for every new Scan, whatever the model (ADR 0039). Until then a table gave each Profile its own cap.
+- **A request may lower the cap, never raise it.** `MAX_BUDGET_FULL_USD` ($50 today) is the ceiling that guards the cap of a cloud Scan: a cap above it refuses the Scan. `MAX_BUDGET_USD`, `MAX_BUDGET_OWN_KEY_USD` and `MAX_GLOBAL_LITE_SCANS` went with the lite path. A Runner Scan keeps `RUNNER_MAX_BUDGET_USD` as its own ceiling.
+- **A Runner Scan's request may raise the limit, up to the Runner ceiling (#415).** The Scan's limit is the request's `max_budget_usd`, else the cap, and a request above `RUNNER_MAX_BUDGET_USD` ($50, held in the contracts as `RUNNER_SPEND_LIMIT_MAX_USD`) is refused. The stored `maxBudgetUsd` is that limit, and the claimed job sends it as both `maxBudgetUsd` and `profileCapUsd`, so an older Runner, which takes the lower of the two, also honors a raised limit and needs no release. Why: the Scan runs on the person's own Claude and takes no credit, so a higher limit changes nothing Elise charges, and a person who sees a large repo reach its cap should be able to give it more. Cloud Scans keep the rule above. A Runner Scan queued before this change holds $50 as its `maxBudgetUsd` and now runs under $50, not its Profile's cap; the ceiling is the same one it always had. `RUNNER_SPEND_LIMIT_MAX_USD` (contracts) and the Runner app's `BUDGET_CAP_USD` are two copies of that $50, so raising one means raising both, and the Runner release goes first.
+- **Credit.** A new Scan on the platform's key holds the cap it was given times the Plan's markup (1.5). The Account is charged only what the meter counted, times the markup. `GET /usage/credit` returns the `standard` cap and hold.
 
 ## The Budget cap is one pool
 
@@ -33,7 +32,7 @@ A Scan that runs out of money while the Skill can still write its files ends wit
 ## Who may run a Scan
 
 - **A Scan on the platform's key needs a Plan.** An Account with no Plan and no key of its own is refused with `NO_ACTIVE_PLAN`. `BILLING_ENFORCED` keeps its own, wider rule (it also covers own-key and Runner Scans) and is `false` today. An Account with no Plan that has its own key runs on that key, as before. Own-key Scans and Runner Scans are not refused for lack of a Plan. This ships before profile Scans open on the platform's key (#135 before #134), so no Scan runs on the platform's key without a credit hold.
-- **The Monthly budget still applies once an admin sets one on a Plan.** A Scan whose hold would pass it is refused, and the message names the biggest smaller profile that would fit, or says the budget is too low for any profile.
+- **The Monthly budget still applies once an admin sets one on a Plan.** A Scan whose hold would pass it is refused, and the message says how much is left.
 - **Tenant isolation is checked before profile Scans reach the platform's key.** Row-level security on the remaining tenant tables and the two-Account isolation test (#60) must pass before #134 is deployed. Full Scans keep more of a customer's code in one place for longer, so a leak between Accounts costs more.
 
 ## Reversal: measurement no longer comes first
@@ -127,6 +126,6 @@ The hand-over files are written to the output directory before the first Phase, 
 
 ## Not built here
 
-- The numbers: the profile caps, `MAX_BUDGET_FULL_USD` and the Verdict weights are guesses until #142 measures real Scans.
+- The numbers: the cap, `MAX_BUDGET_FULL_USD` and the Verdict weights are guesses until #142 measures real Scans.
 - Per-Account caps (a later layer above the defaults) and a Report reserve.
 - Phase costs and a Partial badge in the dashboard (#67).

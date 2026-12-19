@@ -12,7 +12,13 @@ import { TooltipProvider } from "#/components/ui/tooltip";
 import { Label } from "#/components/ui/label";
 import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { signIn, signUp } from "../api";
-import { AUTH_COPY, SIGNED_OUT_COOKIE, SIGNED_OUT_NOTICE } from "../constants";
+import {
+  AUTH_COPY,
+  MARKETING_HOME_URL,
+  MARKETING_LINK_LABEL,
+  SIGNED_OUT_COOKIE,
+  SIGNED_OUT_NOTICE,
+} from "../constants";
 import { AuthBrandPanel } from "./auth-brand-panel";
 import { ForgotPasswordFields } from "./forgot-password-fields";
 import { ResetPasswordFields } from "./reset-password-fields";
@@ -26,6 +32,9 @@ import { screenAfterSignIn } from "../utils";
 import { TwoFactorSecondStepFields } from "./two-factor-second-step-fields";
 import { TwoFactorSetupFields } from "./two-factor-setup-fields";
 import { AuthSignOutButton } from "./auth-signout-button";
+
+const FOOTER_LINK_CLASS =
+  "inline-flex min-h-6 items-center justify-self-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 // -----
 // The sign-in page shows the notice once when the dashboard cleared a rejected
@@ -325,46 +334,50 @@ export function AuthForm({
   const copy = AUTH_COPY[mode];
 
   return (
-    <main className="mx-auto grid min-h-svh w-full max-w-6xl lg:grid-cols-2">
+    <main className="grid min-h-svh w-full lg:grid-cols-[55.5fr_44.5fr]">
       <ShellPublicThemeSwitch />
       <AuthBrandPanel />
-      <div className="mx-auto grid w-full max-w-lg content-center gap-8 p-6 lg:p-12">
-        <div className="grid lg:hidden">
-          <ShellPublicBrand />
-        </div>
-        <Card className="shadow-raised">
-          <CardHeader className="gap-1.5 px-8 pb-9 pt-8">
-            <h1 className="text-xl font-semibold leading-none tracking-tight">{copy.title}</h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">{copy.hint}</p>
-            {mode === "signin" ? (
-              <output ref={showSignedOutNotice} className="text-sm leading-relaxed text-foreground empty:hidden" />
-            ) : null}
-          </CardHeader>
-          <CardContent className="p-8">
-            <AuthFields
-              mode={mode}
-              token={token}
-              email={email}
-              redirectTo={redirectTo}
-              turnstileSiteKey={turnstileSiteKey}
-            />
-          </CardContent>
-        </Card>
-        {mode === "setup" ? (
-          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            {AUTH_COPY.setup.swap}
-            <TooltipProvider>
-              <AuthSignOutButton />
-            </TooltipProvider>
+      <div className="auth-veil grid place-content-center p-6 lg:p-12">
+        <div className="grid w-full max-w-lg gap-8">
+          <div className="grid lg:hidden">
+            <ShellPublicBrand />
           </div>
-        ) : (
-          <Link
-            to={AUTH_COPY[mode].to}
-            className="inline-flex min-h-6 items-center justify-self-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {AUTH_COPY[mode].swap}
-          </Link>
-        )}
+          <Card className="shadow-raised">
+            <CardHeader className="gap-1.5 px-8 pb-9 pt-8">
+              <h1 className="text-xl font-semibold leading-none tracking-tight">{copy.title}</h1>
+              <p className="text-sm leading-relaxed text-muted-foreground">{copy.hint}</p>
+              {mode === "signin" ? (
+                <output ref={showSignedOutNotice} className="text-sm leading-relaxed text-foreground empty:hidden" />
+              ) : null}
+            </CardHeader>
+            <CardContent className="p-8">
+              <AuthFields
+                mode={mode}
+                token={token}
+                email={email}
+                redirectTo={redirectTo}
+                turnstileSiteKey={turnstileSiteKey}
+              />
+            </CardContent>
+          </Card>
+          {mode === "setup" ? (
+            <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              {AUTH_COPY.setup.swap}
+              <TooltipProvider>
+                <AuthSignOutButton />
+              </TooltipProvider>
+            </div>
+          ) : (
+            <Link to={AUTH_COPY[mode].to} className={FOOTER_LINK_CLASS}>
+              {AUTH_COPY[mode].swap}
+            </Link>
+          )}
+          {mode === "signin" ? (
+            <a href={MARKETING_HOME_URL} className={FOOTER_LINK_CLASS}>
+              {MARKETING_LINK_LABEL}
+            </a>
+          ) : null}
+        </div>
       </div>
     </main>
   );

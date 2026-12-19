@@ -24,6 +24,7 @@ import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modu
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
+  recordedModelOf,
   repoIdentityOf,
   sameRepoIdentity,
   scanRowToStatus,
@@ -31,6 +32,7 @@ import {
 } from "#/modules/scan-ledger/utils";
 import { requireRepoPlace, restoreRemovedRepo } from "./repo-place-queries";
 import { fixCheckSourceEffect } from "./fix-check-queries";
+import { openProblemsEffect } from "#/modules/decided-problems";
 import { resumeSourceEffect } from "./resume-queries";
 import { endedScanStateSql, liveScanStateSql, liveScansSql, stalledScansSql } from "#/modules/scan-lifecycle";
 
@@ -271,7 +273,7 @@ const createStatements = (db: AppDbType, params: ScanParams, repoId: string, now
       fixCheckOf: params.fixCheckOf ?? null,
       status: "queued",
       skill: params.options.skill,
-      model: params.options.model,
+      model: recordedModelOf(params),
       effort: params.options.effort,
       profile: params.options.profile,
       maxBudgetUsd: params.options.maxBudgetUsd.toFixed(2),
@@ -520,6 +522,10 @@ const scanWrites = (
       resumeSourceEffect(db, accountId, scanId, unsealer),
     ),
   fixCheckSource: (accountId, scanId) => fixCheckSourceEffect(db, accountId, scanId),
+  openProblemFingerprints: (accountId, branchId) =>
+    Effect.flatMap(unsealerEffect(db, masterKey, accountId), (unsealer) =>
+      openProblemsEffect(db, accountId, branchId, Number.POSITIVE_INFINITY, unsealer),
+    ).pipe(Effect.map((open) => open.map(({ fingerprint }) => fingerprint))),
   unsealer: (accountId) => unsealerEffect(db, masterKey, accountId),
 });
 

@@ -85,6 +85,18 @@ export const openFindingText = async <Row extends FindingText>(unsealer: Unseale
   actor: await unsealer.textOrNull(row.actor),
 });
 
+export const openFixCheckAnswers = <Answer extends { file?: string; reason?: string }>(
+  unsealer: Unsealer,
+  answers: readonly Answer[],
+): Promise<Answer[]> =>
+  Promise.all(
+    answers.map(async (answer) => ({
+      ...answer,
+      file: answer.file === undefined ? undefined : await unsealer.text(answer.file),
+      reason: answer.reason === undefined ? undefined : await unsealer.text(answer.reason),
+    })),
+  );
+
 type JobText = {
   prompt: string;
   optionsJson: string;

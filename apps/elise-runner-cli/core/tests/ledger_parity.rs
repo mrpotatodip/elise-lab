@@ -33,7 +33,6 @@ fn built_ledger_of(dir: &Path, text: &str) -> Value {
         .args(["build"])
         .arg(&list)
         .arg(&ledger)
-        .arg("standard")
         .output()
         .unwrap()
         .status
@@ -136,7 +135,7 @@ fn the_typed_reader_and_the_skills_validator_agree_on_every_ledger_in_the_set() 
 }
 
 #[test]
-fn an_entry_without_classes_gets_five_default_classes_in_quick_and_standard_and_six_in_deep() {
+fn an_entry_without_classes_gets_the_five_default_classes() {
     let dir = std::env::temp_dir().join(format!("eliselab-default-classes-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let list = dir.join("list.json");
@@ -145,30 +144,15 @@ fn an_entry_without_classes_gets_five_default_classes_in_quick_and_standard_and_
         r#"{"entries":[{"surface":"src/a.ts#GET /a","boundary":"src/a.ts#guard","subsystem":"packages/api","paths":["src/a.ts"]}]}"#,
     )
     .unwrap();
-    let classes_in = |profile: &str| -> Vec<String> {
-        let ledger = dir.join(format!("{profile}.json"));
-        let built = Command::new("node")
-            .arg(skill().join("build-coverage-ledger.cjs"))
-            .arg("build")
-            .arg(&list)
-            .arg(&ledger)
-            .arg(profile)
-            .output()
-            .unwrap();
-        assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
-        let units: Value = serde_json::from_str(&std::fs::read_to_string(ledger).unwrap()).unwrap();
-        units.as_array().unwrap().iter().map(|unit| unit["attack_class"].as_str().unwrap().to_string()).collect()
-    };
-
-    let (quick, standard, deep) = (classes_in("quick"), classes_in("standard"), classes_in("deep"));
+    let ledger = dir.join("built.json");
+    let built = Command::new("node").arg(skill().join("build-coverage-ledger.cjs")).arg("build").arg(&list).arg(&ledger).output().unwrap();
+    assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+    let units: Value = serde_json::from_str(&std::fs::read_to_string(ledger).unwrap()).unwrap();
+    let classes: Vec<&str> = units.as_array().unwrap().iter().map(|unit| unit["attack_class"].as_str().unwrap()).collect();
     let _ = std::fs::remove_dir_all(dir);
 
-    assert_eq!(quick.len(), 5, "{quick:?}");
-    assert_eq!(standard.len(), 5, "{standard:?}");
-    assert_eq!(deep.len(), 6, "{deep:?}");
-    assert!(!quick.iter().any(|class| class.contains("Absent and uneven controls")), "{quick:?}");
-    assert!(!standard.iter().any(|class| class.contains("Absent and uneven controls")), "{standard:?}");
-    assert!(deep.iter().any(|class| class.contains("Absent and uneven controls")), "{deep:?}");
+    assert_eq!(classes.len(), 5, "{classes:?}");
+    assert!(!classes.iter().any(|class| class.contains("Absent and uneven controls")), "{classes:?}");
 }
 
 #[test]

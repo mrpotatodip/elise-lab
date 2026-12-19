@@ -21,6 +21,7 @@ export const listFindingsDoc = describeRoute({
     steps: [
       "The Worker checks the token or session and the account.",
       "The Worker picks the merged findings of each repo's default branch, one for each problem, or those of one scan when `scanId` is set.",
+      "A `scanId` of a fix check gets 400: it records no findings, and `GET /scans/:scanId/diff` holds its answers.",
       "The Worker filters by `repo`, `severity`, `status` and `triage`. A finding with no decision counts as `open`.",
       "Without `scanId`, each finding says `open` (counted in the repo's open count) and `latestScan`: `seen`, `checked_not_found` or `not_rechecked`.",
       "The Worker returns up to `limit` findings (50 by default) with a `nextCursor`.",
@@ -51,6 +52,7 @@ export const setFindingTriageDoc = describeRoute({
       "The Worker checks the token or session and the account.",
       "CLI access that may not record decisions gets a 403 with `CLI_NO_DECISIONS`.",
       "The Worker checks that the account has a finding with this repo and fingerprint. If not, the answer is 404.",
+      "Marking an unproven finding (`needs_validation`) as a false positive needs a `note` that says what was checked. Without one the answer is 400.",
       "The Worker saves the decision, with the person who made it when the caller is signed in.",
     ],
     example: [

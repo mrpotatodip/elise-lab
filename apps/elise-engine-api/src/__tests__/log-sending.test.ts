@@ -64,7 +64,7 @@ describe("sending a batch over OTLP", () => {
     expect(posted[0]?.url).toBe(AXIOM.AXIOM_LOGS_URL);
     expect(posted[0]?.headers.get("authorization")).toBe("Bearer ingest-only");
     expect(posted[0]?.headers.get("x-axiom-dataset")).toBe("elise-test-logs");
-    expect(posted[0]?.body).toContain('"severityText":"WARN"');
+    expect(posted[0]?.body).toContain('"severityNumber":13,"severityText":"Warn"');
     expect(posted[0]?.body).toContain(`"timeUnixNano":"${record.time.getTime()}000000"`);
     expect(posted[0]?.body).toContain(`"key":"scanId","value":{"stringValue":"${SCAN}"}`);
   });

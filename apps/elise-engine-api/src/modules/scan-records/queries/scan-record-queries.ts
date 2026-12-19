@@ -12,6 +12,7 @@ export type ScanRowOf = {
   branch: string | null;
   ref: string | null;
   fixCheckOf: string | null;
+  verifyOnly: boolean;
 };
 
 const scanRowQuery = (db: AppDbType, tenantId: string, scanId: string) =>
@@ -22,6 +23,7 @@ const scanRowQuery = (db: AppDbType, tenantId: string, scanId: string) =>
       branch: scans.branch,
       ref: scans.ref,
       fixCheckOf: scans.fixCheckOf,
+      verifyOnly: scans.verifyOnly,
     })
     .from(scans)
     .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId)));
@@ -86,6 +88,7 @@ export const writeScanRecordEffect = (db: AppTxDbType, record: ScanRecord): Effe
               costUsd: scan.costUsd,
               phaseUsage: scan.phaseUsage,
               openProblemChecks: scan.openProblemChecks,
+              fixCheckAnswers: scan.fixCheckAnswers,
               turns: scan.turns,
               durationMs: scan.durationMs,
               recordedAt: new Date(),

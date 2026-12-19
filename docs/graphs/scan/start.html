@@ -1,0 +1,205 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Spec graph</title>
+<link rel="stylesheet" href="https://esm.sh/@xyflow/react@12.4.4/dist/style.css" />
+<script type="importmap">
+{ "imports": {
+  "react": "https://esm.sh/react@18.3.1",
+  "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+  "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
+  "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react",
+  "@xyflow/react": "https://esm.sh/@xyflow/react@12.4.4?external=react,react-dom",
+  "htm": "https://esm.sh/htm@3.1.1",
+  "marked": "https://esm.sh/marked@12.0.2"
+} }
+</script>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f8; --card:#fff; --line:#d9d9e0; --txt:#18181b; --mut:#63636e; --chip:#ececf0; --step:#f1f1f4; --num:#dcdce2;
+          --green:#16a34a; --blue:#2563eb; --red:#dc2626; --errtxt:#b91c1c; --errnum:#fecaca; --dot:#d4d4dc; --shadow:#0003; --mask:#f6f6f8aa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f0f10; --card:#1b1b1d; --line:#34343a; --txt:#e8e8ea; --mut:#9a9aa3; --chip:#2a2a2e; --step:#242428; --num:#3a3a40;
+            --green:#22c55e; --blue:#3b82f6; --red:#ef4444; --errtxt:#fca5a5; --errnum:#7f1d1d; --dot:#2a2a2e; --shadow:#000a; --mask:#0f0f10aa; }
+  }
+  html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--txt); font: 13px system-ui, sans-serif; }
+  .info { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--chip); color: var(--mut); font: italic 600 12px Georgia, serif; line-height: 1; cursor: pointer; padding: 0; }
+  .info:hover { color: var(--txt); border-color: var(--blue); }
+  .head { padding-right: 24px; }
+  .card { position: relative; width: 260px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .card.new, .card.changed { border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+  .card.sel { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 35%, transparent); }
+  .card.dim { opacity: .25; }
+  .head { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 4px; }
+  .ico { width: 18px; height: 18px; border-radius: 4px; background: var(--chip); display: grid; place-items: center; font-size: 10px; color: var(--mut); }
+  .route { font: 11px ui-monospace, monospace; color: var(--mut); margin-bottom: 4px; }
+  .method { font-weight: 700; margin-right: 6px; } .GET { color: var(--green); } .POST { color: var(--blue); } .PUT,.PATCH { color: #f59e0b; } .DELETE { color: var(--red); }
+  .sum { color: var(--mut); line-height: 16px; margin-bottom: 8px; }
+  .step { display: flex; gap: 8px; align-items: flex-start; background: var(--step); border-radius: 8px; padding: 6px 8px; margin-top: 6px; line-height: 16px; }
+  .step.err { color: var(--errtxt); }
+  .num { flex: none; margin-top: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--num); font-size: 10px; display: grid; place-items: center; }
+  .step.err .num { background: var(--errnum); }
+  .foot { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+  .open { display: block; margin: 8px 0 0; font-size: 12px; color: var(--blue); text-decoration: none; }
+  .badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--chip); color: var(--mut); }
+  .badge.new, .badge.changed { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+  .pop { position: fixed; z-index: 10; width: 340px; box-sizing: border-box; max-height: 70vh; overflow: auto; padding: 16px;
+         background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px var(--shadow); }
+  .pop h2 { margin: 4px 0; font-size: 16px; }
+  .pop h4 { margin: 14px 0 4px; font-size: 11px; text-transform: uppercase; color: var(--mut); }
+  .pop .src { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin-top: 4px; font: 10.5px ui-monospace, monospace; color: var(--mut); background: var(--bg); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+  .pop { font-size: 13px; }
+  .pop li { cursor: pointer; color: #60a5fa; margin: 2px 0; }
+  .pop ol { padding-left: 18px; } .pop ol li { color: var(--txt); cursor: default; margin: 6px 0; }
+  .react-flow__controls-button, .react-flow__minimap { background: var(--card) !important; fill: var(--txt); border-color: var(--line) !important; }
+  .react-flow__minimap-mask { fill: var(--mask); } .react-flow__minimap-node { fill: var(--num); stroke: none; }
+  .lane { width: 260px; text-align: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  @media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none !important; stroke-dasharray: none !important; } }
+  .react-flow__handle { opacity: 0; pointer-events: none; }
+  .react-flow__edge-textbg { fill: var(--bg); } .react-flow__edge-text { fill: var(--mut); font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+import React, { useState, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { ReactFlow, Background, Controls, MiniMap, Handle, Position, MarkerType } from "@xyflow/react";
+import htm from "htm";
+import { marked } from "marked";
+
+const html = htm.bind(React.createElement);
+const DATA = {"title":"Scan 1: Start a Scan","summary":"A person starts a Scan from the dashboard or with `elise scan`. The Engine checks plan, limits and the Runner, writes a queued Scan, starts the Workflow, and leaves a job note for the Runner.","nodes":[{"id":"scan-form","kind":"page","label":"New Scan form","summary":"The dashboard dialog where a person picks a repo, a branch and a connected Runner.","source":"apps/elise-frontend-web/src/modules/scan/components/scan-new-form.tsx:279","steps":[{"n":1,"text":"Person picks a repo, a branch and a connected Runner.","source":"apps/elise-frontend-web/src/modules/scan/components/scan-new-form.tsx:224"},{"n":2,"text":"Form refuses to send when no Runner is connected or the plan has errors.","error":true,"source":"apps/elise-frontend-web/src/modules/scan/components/scan-new-form.tsx:158"},{"n":3,"text":"Form sends the plan to createScan.","source":"apps/elise-frontend-web/src/modules/scan/components/scan-new-form.tsx:280"},{"n":22,"text":"On success, form shows \"Audit started\" and opens /scans/$scanId.","source":"apps/elise-frontend-web/src/modules/scan/components/scan-new-form.tsx:283","details":"Hand-off: **watch.html**."},{"n":23,"text":"On failure, form shows \"We couldn't start the audit.\" with the Engine's message.","error":true,"source":"apps/elise-frontend-web/src/modules/scan/components/scan-new-form.tsx:294"}]},{"id":"create-fn","kind":"service","label":"createScan server fn","summary":"The dashboard server function that posts the form's plan to the Engine with the session.","source":"apps/elise-frontend-web/src/modules/scan/server/scans.ts:80","steps":[{"n":4,"text":"Turns the plan into the request body and calls POST /scans.","source":"apps/elise-frontend-web/src/modules/scan/utils/scan-create-body.ts"}]},{"id":"cli-scan","kind":"page","label":"elise scan","summary":"The CLI command that starts a Scan from a terminal.","source":"apps/elise-runner-cli/cli/src/scan.rs:238","steps":[{"n":5,"text":"Picks the Runner: the named one, then this computer, then the only one.","source":"apps/elise-runner-cli/core/src/scan_start.rs:62"},{"n":6,"text":"Stops when no Runner fits, and lists the Runners.","error":true,"source":"apps/elise-runner-cli/cli/src/scan.rs:38"},{"n":7,"text":"Adds the repo first when the account does not have it yet.","source":"apps/elise-runner-cli/core/src/scan_start.rs:125"},{"n":8,"text":"Calls POST /scans with repo, ref, runner_id, budget and folders.","source":"apps/elise-runner-cli/core/src/scan_start.rs:150"},{"n":24,"text":"Prints the Scan id, then follows it (or runs it here with --run).","source":"apps/elise-runner-cli/cli/src/scan.rs:413","details":"Hand-off: **watch.html**, and **claim.html** with `--run`."}]},{"id":"post-scans","kind":"endpoint","label":"Create a Scan","method":"POST","path":"/scans","summary":"The Engine route that validates the request and queues the Scan.","source":"apps/elise-engine-api/src/modules/scans/api/create-scan.ts:13","steps":[{"n":9,"text":"Validates the x-account-id header and the body.","source":"apps/elise-engine-api/src/modules/scans/api/create-scan.ts:16"},{"n":10,"text":"Answers 400 when the header or the body is not valid.","error":true},{"n":21,"text":"Answers 201 with scanId and status \"queued\".","source":"apps/elise-engine-api/src/modules/scans/api/create-scan.ts:24"}]},{"id":"submit-scan","kind":"service","label":"submitScanSvc","summary":"Loads the month's spend and the plan, then queues and starts the Scan.","source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:328","steps":[{"n":11,"text":"Refuses a Scan without runner_id, because cloud Scans are not offered.","error":true,"source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:336"},{"n":12,"text":"Loads the month's spend and starts a trial when the account has no plan.","source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:311"},{"n":13,"text":"On Free, refuses (403) when the caller is not the account owner.","error":true,"source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:53"}]},{"id":"queue-scan","kind":"service","label":"queueScanSvc","summary":"Applies every rule that can refuse a Scan, then writes the queued Scan.","source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:65","details":"Refusals:\n- 400 `max_budget_usd` over the ceiling\n- 400 folders or fix check without a Runner\n- 429 plan block, active-Scan limit, Free daily use\n- 400 Runner not connected, cannot read zips, cannot verify fixes\n- 409 Free repo places full","steps":[{"n":14,"text":"Checks the budget cap, the folders and the fix check options.","error":true,"source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:99"},{"n":15,"text":"Locks the active Scans and refuses when a plan or Free limit is reached.","error":true,"source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:133"},{"n":16,"text":"Refuses when the Runner is not connected or cannot do this kind of Scan.","error":true,"source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:158"},{"n":17,"text":"Adds the repo when needed and writes the Scan as queued.","source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:230"}]},{"id":"start-wf","kind":"service","label":"startScanSvc","summary":"Starts the Cloudflare Workflow that drives the Scan, with the Scan id as its id.","source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:284","steps":[{"n":18,"text":"Creates the FullScanWorkflow instance with the Scan's params.","source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:290"},{"n":19,"text":"If the Workflow does not start, marks the Scan failed and releases held credit.","error":true,"source":"apps/elise-engine-api/src/modules/scans/handlers/create-scan-svc.ts:259"}]},{"id":"workflow","kind":"service","label":"FullScanWorkflow","summary":"The durable Workflow that takes the Scan from queued to an end.","source":"apps/elise-engine-api/src/modules/scan-workflow/lib/full-scan-workflow.ts:24","steps":[{"n":20,"text":"Marks the Scan running, at step \"cloning\".","source":"apps/elise-engine-api/src/modules/scan-workflow/lib/run-scan.ts:135"},{"n":25,"text":"Marks step \"auditing\" and asks the Runner sandbox to launch the agent.","source":"apps/elise-engine-api/src/modules/scan-workflow/lib/run-scan.ts:147"}]},{"id":"runner-sandbox","kind":"service","label":"runnerSandbox","summary":"The Workflow's port to a Runner: it writes the job instead of starting a cloud sandbox.","source":"apps/elise-engine-api/src/modules/runners/lib/runner-sandbox.ts:23","steps":[{"n":26,"text":"Seals the prompt and options with the account key and inserts the job row.","source":"apps/elise-engine-api/src/modules/runners/lib/runner-sandbox.ts:41"},{"n":27,"text":"Puts a note in the Runner's mailbox, with retries.","source":"apps/elise-engine-api/src/modules/runners/handlers/mailbox-svc.ts:23"},{"n":28,"text":"If no note can be added, marks the queued job failed.","error":true,"source":"apps/elise-engine-api/src/modules/runners/handlers/mailbox-svc.ts:30"}]},{"id":"neon-scans","kind":"data","label":"scans table","summary":"The Neon rows for Scans and repos.","source":"packages/db-elise"},{"id":"neon-jobs","kind":"data","label":"Runner jobs table","summary":"One sealed row per Runner job: prompt, options, state.","source":"apps/elise-engine-api/src/modules/runners/queries","details":"Hand-off: **claim.html**."},{"id":"mailbox","kind":"data","label":"Runner mailbox","summary":"A Durable Object per Runner token that holds the waiting-job note.","source":"apps/elise-engine-api/src/modules/runners/lib/runner-mailbox-object.ts:7","details":"Hand-off: **claim.html**."}],"edges":[{"id":"scan-form--create-fn","from":"scan-form","to":"create-fn","label":"plan"},{"id":"create-fn--post-scans","from":"create-fn","to":"post-scans","label":"session + JSON"},{"id":"cli-scan--post-scans","from":"cli-scan","to":"post-scans","label":"CLI sign-in + JSON"},{"id":"post-scans--submit-scan","from":"post-scans","to":"submit-scan","label":"handled by","style":"link"},{"id":"submit-scan--queue-scan","from":"submit-scan","to":"queue-scan","label":"spend + plan"},{"id":"queue-scan--neon-scans","from":"queue-scan","to":"neon-scans","label":"insert queued Scan"},{"id":"submit-scan--start-wf","from":"submit-scan","to":"start-wf","label":"QueuedScan"},{"id":"start-wf--workflow","from":"start-wf","to":"workflow","label":"create(id = scanId)"},{"id":"start-wf--neon-scans","from":"start-wf","to":"neon-scans","label":"on error: failed"},{"id":"workflow--neon-scans","from":"workflow","to":"neon-scans","label":"running / auditing"},{"id":"workflow--runner-sandbox","from":"workflow","to":"runner-sandbox","label":"launchAgent"},{"id":"runner-sandbox--neon-jobs","from":"runner-sandbox","to":"neon-jobs","label":"insert job"},{"id":"runner-sandbox--mailbox","from":"runner-sandbox","to":"mailbox","label":"putNote(scanId)"}]};
+
+const ICON = { page: "▢", component: "◫", endpoint: "⇄", service: "⚙", data: "▤", external: "↗" };
+const W = 260;
+// Waterfall: a column (lane) per kind, a row per card in step order. Each card starts a little below the one before it, so the page reads top to bottom in the order a request travels.
+const LANES = [["page", "Screens"], ["component", "Components"], ["service", "Services"], ["data", "State"], ["endpoint", "Endpoints"], ["external", "Outside"]];
+const GAP_X = 90, ROW = 90, GAP_Y = 36, TOP = 56;
+// Heights are estimated before the card is drawn (about 28 characters a line in a step, 34 in the summary).
+const lines = (text, per) => Math.max(1, Math.ceil(String(text).length / per));
+const heightOf = n =>
+  24 + 22 + (n.method ? 18 : 0) + lines(n.summary, 34) * 16 + 8 +
+  (n.steps || []).reduce((h, s) => h + 12 + lines(s.text, 28) * 16 + 6, 0) + 26;
+
+function layout(nodes, edges) {
+  const lanes = LANES.filter(([k]) => nodes.some(n => n.kind === k));
+  const lane = n => Math.max(0, lanes.findIndex(([k]) => k === n.kind));
+  // A card sits at its lowest step number; a card with no steps follows its nearest neighbour.
+  const first = {};
+  nodes.forEach(n => { if (n.steps && n.steps.length) first[n.id] = Math.min(...n.steps.map(s => s.n)); });
+  nodes.forEach(n => {
+    if (first[n.id] != null) return;
+    const near = edges.filter(e => e.from === n.id || e.to === n.id).map(e => first[e.from === n.id ? e.to : e.from]).filter(v => v != null);
+    first[n.id] = near.length ? Math.min(...near) + 0.5 : 1e9;
+  });
+  // Fill the window: zoom to fit the width (never above 1), then widen the gaps if the window is still wider.
+  const base = lanes.length * W + (lanes.length - 1) * GAP_X;
+  const zoom = Math.max(0.3, Math.min(1, (innerWidth - 40) / base));
+  const gap = lanes.length > 1 ? Math.max(GAP_X, ((innerWidth - 40) / zoom - lanes.length * W) / (lanes.length - 1)) : GAP_X;
+  const order = [...nodes].sort((a, b) => first[a.id] - first[b.id]);
+  const bottom = lanes.map(() => TOP - GAP_Y);
+  const pos = {};
+  let prev = TOP - ROW;
+  order.forEach(n => {
+    const l = lane(n), y = Math.max(prev + ROW, bottom[l] + GAP_Y);
+    bottom[l] = y + heightOf(n);
+    prev = y;
+    pos[n.id] = { x: l * (W + gap), y, lane: l };
+  });
+  return { pos, lanes, order, gap, viewport: { zoom, x: 20, y: 20 } };
+}
+
+function Card({ data: { n, dim, sel, onInfo } }) {
+  return html`<div class=${`card ${n.status || ""} ${sel ? "sel" : ""} ${dim ? "dim" : ""}`}>
+    <${Handle} id="lt" type="target" position=${Position.Left} /><${Handle} id="ls" type="source" position=${Position.Left} />
+    <${Handle} id="rt" type="target" position=${Position.Right} /><${Handle} id="rs" type="source" position=${Position.Right} />
+    <${Handle} id="tt" type="target" position=${Position.Top} /><${Handle} id="ts" type="source" position=${Position.Top} />
+    <${Handle} id="bt" type="target" position=${Position.Bottom} /><${Handle} id="bs" type="source" position=${Position.Bottom} />
+    <button class="info nodrag nopan" title="Show details" aria-label="Show details" onClick=${onInfo}>i</button>
+    <div class="head"><span class="ico">${ICON[n.kind] || "▢"}</span>${n.method ? "" : n.label}</div>
+    ${n.method && html`<div class="route"><span class=${`method ${n.method}`}>${n.method}</span>${n.path}</div><div class="head">${n.label}</div>`}
+    <div class="sum">${n.summary}</div>
+    ${(n.steps || []).map(s => html`<div key=${s.n} class=${`step ${s.error ? "err" : ""}`}><span class="num">${s.n}</span>${s.text}</div>`)}
+    ${n.href && html`<a class="open nodrag nopan" href=${n.href}>Open graph →</a>`}
+    <div class="foot">${(n.badges || []).map(b => html`<span key=${b} class="badge">${b}</span>`)}
+      ${n.status && n.status !== "unchanged" && html`<span class=${`badge ${n.status}`}>● ${n.status[0].toUpperCase() + n.status.slice(1)}</span>`}</div>
+  </div>`;
+}
+const Lane = ({ data }) => html`<div class="lane">${data.label}</div>`;
+const nodeTypes = { card: Card, lane: Lane };
+
+function App() {
+  const [sel, setSel] = useState(null); // { id, rect }
+
+  const byId = useMemo(() => Object.fromEntries(DATA.nodes.map(n => [n.id, n])), []);
+  const { pos, lanes, gap, viewport } = useMemo(() => layout(DATA.nodes, DATA.edges), []);
+  const links = useMemo(() => {
+    const m = {}; DATA.nodes.forEach(n => m[n.id] = { in: [], out: [] });
+    DATA.edges.forEach(e => { m[e.from].out.push(e); m[e.to].in.push(e); });
+    return m;
+  }, []);
+  const id = sel && sel.id;
+  const lit = useMemo(() => {
+    const s = new Set();
+    if (id) { s.add(id); links[id].in.forEach(e => s.add(e.from)); links[id].out.forEach(e => s.add(e.to)); }
+    return s;
+  }, [id, links]);
+
+  const nodes = [
+    ...lanes.map(([k, label], i) => ({ id: "lane-" + k, type: "lane", position: { x: i * (W + gap), y: 0 }, data: { label },
+      draggable: false, selectable: false, focusable: false })),
+    ...DATA.nodes.map(n => ({ id: n.id, type: "card", position: pos[n.id],
+      data: { n, dim: id && !lit.has(n.id), sel: id === n.id,
+        // only this button opens the popover; a click on the card just lights its connections
+        onInfo: e => { e.stopPropagation(); setSel({ id: n.id, rect: e.currentTarget.closest(".react-flow__node").getBoundingClientRect(), pop: true }); } } })),
+  ];
+
+  const edges = DATA.edges.map(e => {
+    const on = id && (e.from === id || e.to === id);
+    // leave and enter on the sides that face each other, so a line never crosses its own card
+    const a = pos[e.from], b = pos[e.to];
+    const [sh, th] = b.lane > a.lane ? ["rs", "lt"] : b.lane < a.lane ? ["ls", "rt"] : b.y >= a.y ? ["bs", "tt"] : ["ts", "bt"];
+    return { id: e.id, source: e.from, target: e.to, sourceHandle: sh, targetHandle: th, label: e.label, type: "smoothstep", animated: !!on && e.style !== "link", // flow shows direction on the selected card only
+             markerEnd: { type: MarkerType.ArrowClosed, color: on ? "#3b82f6" : "#8b8b96" },
+             style: { stroke: on ? "#3b82f6" : "#8b8b96", strokeDasharray: e.style === "link" ? "4 4" : undefined,
+                      opacity: id ? (on ? 1 : 0.12) : 0.55, strokeWidth: on ? 2 : 1 } };
+  });
+
+  const open = nid => {
+    const el = document.querySelector('.react-flow__node[data-id="' + nid + '"]');
+    if (el) setSel({ id: nid, rect: el.getBoundingClientRect(), pop: true });
+  };
+  const n = id && byId[id];
+  let style = {};
+  if (n && sel.pop) { // beside the card; flip left when it would leave the screen
+    const r = sel.rect, w = 340, left = r.right + 12 + w < innerWidth ? r.right + 12 : Math.max(8, r.left - 12 - w);
+    style = { left, top: Math.max(8, Math.min(r.top, innerHeight - 0.7 * innerHeight - 8)) };
+  }
+
+  return html`<div style=${{ height: "100%" }} onKeyDown=${e => e.key === "Escape" && setSel(null)}>
+    <${ReactFlow} nodes=${nodes} edges=${edges} nodeTypes=${nodeTypes} defaultViewport=${viewport} minZoom=${0.1}
+      nodesConnectable=${false} colorMode="system" onNodeClick=${(e, nd) => setSel({ id: nd.id, rect: e.currentTarget.getBoundingClientRect(), pop: false })}
+      onPaneClick=${() => setSel(null)} onMoveStart=${() => setSel(null)}>
+      <${Background} color="var(--dot)" /><${Controls} /><${MiniMap} pannable zoomable />
+    <//>
+    ${n && sel.pop && html`<div class="pop" style=${style}>
+      <div class="badge">${n.kind}${n.status ? ` · ${n.status}` : ""}</div>
+      <h2>${n.label}</h2>
+      ${n.method && html`<div class="route"><span class=${`method ${n.method}`}>${n.method}</span>${n.path}</div>`}
+      <p>${n.summary}</p>
+      <span class="src">${n.source}</span>
+      ${n.steps && n.steps.length > 0 && html`<h4>Steps</h4><ol>${n.steps.map(s => html`<li key=${s.n} value=${s.n}>${s.text}
+        ${s.details && html`<div dangerouslySetInnerHTML=${{ __html: marked.parse(s.details) }} />`}
+        ${s.source && html`<span class="src">${s.source}</span>`}</li>`)}</ol>`}
+      ${n.details && html`<h4>Details</h4><div dangerouslySetInnerHTML=${{ __html: marked.parse(n.details) }} />`}
+      <h4>Comes from</h4><ul>${links[id].in.map(e => html`<li key=${e.id} onClick=${() => open(e.from)}>${byId[e.from].label}${e.label ? ` (${e.label})` : ""}</li>`)}</ul>
+      <h4>Goes to</h4><ul>${links[id].out.map(e => html`<li key=${e.id} onClick=${() => open(e.to)}>${e.label ? `${e.label} → ` : ""}${byId[e.to].label}</li>`)}</ul>
+    </div>`}
+  </div>`;
+}
+
+createRoot(document.getElementById("root")).render(html`<${App} />`);
+</script>
+</body>
+</html>

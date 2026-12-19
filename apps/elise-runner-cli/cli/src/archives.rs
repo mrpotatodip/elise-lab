@@ -93,7 +93,7 @@ pub(crate) async fn scan_zip(
     store: &Store,
     client: &EngineClient<'_>,
     args: &ScanArgs,
-    choices: &scan::Choices<'_>,
+    choices: &scan::Choices,
     timeout: u64,
     fix_check: Option<&str>,
 ) -> Exit {
@@ -117,7 +117,7 @@ pub(crate) async fn scan_zip(
     let new_note = if target.existing.is_none() { " (new: it will be added)" } else { "" };
     json::say(json, &format!("App:     {}{new_note}", target.name));
     json::say(json, &format!("Zip:     {} ({})", cli_archives::label_of(file), megabytes(size)));
-    choices.say(json, &runner.name);
+    choices.say(store, args, &runner).await;
     if !args.yes && !confirm("Upload this zip and start this Scan?") {
         return fail(json, Exit::Error, "declined", "Nothing was uploaded or started.", "elise scan");
     }
@@ -129,11 +129,12 @@ pub(crate) async fn scan_zip(
         provider: "upload",
         url: &target.name,
         branch: None,
-        profile: choices.profile,
+        profile: scan_start::PROFILE,
         budget: choices.budget,
         runner_id: &runner.id,
         archive_id: Some(&sent.archive.id),
         fix_check_of: fix_check,
+        fix_check_findings: &args.findings,
         settings: &choices.settings,
     };
     let queued = match scan_start::start(client, &request).await {
@@ -144,7 +145,7 @@ pub(crate) async fn scan_zip(
         "id": queued.scan_id,
         "repo": target.name,
         "branch": null,
-        "profile": queued.profile.as_deref().unwrap_or(choices.profile),
+        "profile": queued.profile.as_deref().unwrap_or(scan_start::PROFILE),
         "capUsd": queued.max_budget_usd.or(choices.budget),
         "runner": { "id": runner.id, "name": runner.name },
         "app": { "id": sent.app_id, "created": sent.created },

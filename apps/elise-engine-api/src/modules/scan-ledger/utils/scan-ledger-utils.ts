@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { scans } from "@repo/db-elise/schema";
 import {
+  SCAN_MODEL_UNREPORTED,
   ScanPhaseUsageSchema,
   type FindingOriginValue,
   type FindingSeverityValue,
@@ -10,7 +11,7 @@ import {
   type ScanRunner,
   type ScanSummary,
 } from "@repo/contracts/elise";
-import { ScanStatusSchema, type ScanStatus } from "#/schemas";
+import { ScanStatusSchema, type ScanParams, type ScanStatus } from "#/schemas";
 import { failureCodeOf } from "./failure-code";
 
 type ScanRow = typeof scans.$inferSelect;
@@ -19,6 +20,9 @@ const phasesOf = (stored: ScanRow["phaseUsage"]) => {
   const parsed = z.array(ScanPhaseUsageSchema).safeParse(stored);
   return parsed.success ? parsed.data : null;
 };
+
+export const recordedModelOf = ({ options, runnerId }: Pick<ScanParams, "options" | "runnerId">) =>
+  options.ownModel === true && runnerId !== undefined ? SCAN_MODEL_UNREPORTED : options.model;
 
 const JobOptionsTextSchema = z
   .string()
@@ -51,6 +55,7 @@ export const scanRowToStatus = (
     resumesScanId: row.resumesScanId,
     resumedByScanId,
     fixCheckOf: row.fixCheckOf,
+    verifyOnly: row.verifyOnly,
     partial: row.partial,
     scanId: row.id,
     accountId: row.tenantId,
@@ -105,6 +110,7 @@ type FindingCount = {
 };
 
 export const summaryOf = (row: ScanRow, counts: FindingCount[]): ScanSummary | null => {
+  if (row.verifyOnly) return null;
   const recorded = row.skill === "lite" || (row.skill === "full" && row.partial !== null);
   if (row.status !== "running" && (row.status !== "succeeded" || !recorded)) return null;
   const recheck =

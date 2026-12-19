@@ -72,18 +72,14 @@ const post = (env: Bindings, body: Body) =>
 const ScanBodySchema = z.object({ data: z.object({ maxBudgetUsd: z.number(), profile: z.string() }) });
 const ErrorBodySchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
-describe("POST /scans: the cap of a profile", () => {
-  it.each([
-    ["quick", 12, 18],
-    ["standard", 24, 36],
-    ["deep", 50, 75],
-  ])("gives a full %s scan with no cap in the request $%s and holds $%s", async (profile, cap, hold) => {
+describe("POST /scans: the cap of a Scan", () => {
+  it("gives a full scan with no cap in the request $24 and holds $36", async () => {
     const { env } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile });
+    const res = await post(env, { repo: REPO });
 
     expect(res.status).toBe(201);
-    expect(ScanBodySchema.parse(await res.json()).data).toMatchObject({ profile, maxBudgetUsd: cap });
-    expect(held).toEqual([hold]);
+    expect(ScanBodySchema.parse(await res.json()).data).toMatchObject({ profile: "standard", maxBudgetUsd: 24 });
+    expect(held).toEqual([36]);
   });
 
   it("uses a request cap below the profile's cap", async () => {
@@ -102,16 +98,14 @@ describe("POST /scans: the cap of a profile", () => {
     expect(held).toEqual([]);
   });
 
-  it("refuses a profile whose cap is above the ceiling for full scans before any hold, and still starts a profile under it", async () => {
+  it("refuses a Scan whose cap is above the ceiling for full scans before any hold", async () => {
     const { env, createdFull } = fakeBindings({ MAX_BUDGET_FULL_USD: "20" });
-    const refused = await post(env, { repo: REPO, profile: "deep", max_budget_usd: 4 });
-    const started = await post(env, { repo: `${REPO}-2`, profile: "quick" });
+    const refused = await post(env, { repo: REPO, max_budget_usd: 4 });
 
-    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect(refused.status).toBe(400);
     expect(ErrorBodySchema.parse(await refused.json()).error.message).toContain("ceiling");
-    expect(started.status).toBe(201);
-    expect(held).toEqual([18]);
-    expect(createdFull).toHaveLength(1);
+    expect(held).toEqual([]);
+    expect(createdFull).toHaveLength(0);
   });
 
   it("refuses with INSUFFICIENT_CREDIT when the balance is below the hold", async () => {
@@ -124,17 +118,17 @@ describe("POST /scans: the cap of a profile", () => {
     expect(held).toEqual([]);
   });
 
-  it("gives a full scan on the account's own key the same table, not the own-key ceiling of lite", async () => {
+  it("gives a full scan on the account's own key the same cap, not the own-key ceiling of lite", async () => {
     spend = { ...NO_SPEND, ownKey: true };
     const { env } = fakeBindings();
-    const res = await post(env, { repo: REPO, profile: "deep" });
+    const res = await post(env, { repo: REPO });
 
-    expect(ScanBodySchema.parse(await res.json()).data.maxBudgetUsd).toBe(50);
+    expect(ScanBodySchema.parse(await res.json()).data.maxBudgetUsd).toBe(24);
     expect(held).toEqual([]);
   });
 });
 
-describe("GET /usage/credit: the cap and hold of each profile", () => {
+describe("GET /usage/credit: the cap and hold of a Scan", () => {
   const ProfilesSchema = z.object({
     data: z.object({
       profiles: z.array(z.object({ profile: z.string(), capUsd: z.number(), holdUsd: z.number().nullable() })),
@@ -162,16 +156,14 @@ describe("GET /usage/credit: the cap and hold of each profile", () => {
   });
 
   it.each([
-    ["a platform plan", "pro", [18, 36, 75]],
-    ["an account plan on its own key", "byok", [null, null, null]],
-    ["no plan", "none", [null, null, null]],
-  ])("lists the caps 12, 24 and 50 dollars with the holds of %s", async (_name, planKey, holds) => {
+    ["a platform plan", "pro", 36],
+    ["an account plan on its own key", "byok", null],
+    ["no plan", "none", null],
+  ])("lists only the standard cap of 24 dollars with the hold of %s", async (_name, planKey, holdUsd) => {
     const res = await callAs(creditApp, accountOf.get(planKey) ?? "", "/usage/credit");
 
     expect(ProfilesSchema.parse(await res.json()).data.profiles).toEqual([
-      { profile: "quick", capUsd: 12, holdUsd: holds[0] },
-      { profile: "standard", capUsd: 24, holdUsd: holds[1] },
-      { profile: "deep", capUsd: 50, holdUsd: holds[2] },
+      { profile: "standard", capUsd: 24, holdUsd },
     ]);
   });
 });

@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { ACCEPTED_RISK_MAX_DAYS } from "../constants";
+import { ACCEPTED_RISK_MAX_DAYS, SCAN_MODEL_ID_MAX } from "../constants";
 import { CrossCheckVerdictSchema } from "../cross-check";
 import { FindingPlainSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
   ATTACK_PATH_KIND_VALUES,
   FINDING_LATEST_SCAN_VALUES,
+  FIX_CHECK_ANSWER_VALUES,
   FINDING_SEVERITY_VALUES,
   FINDING_STATUS_VALUES,
   FINDING_TRIAGE_STATUS_VALUES,
@@ -19,9 +20,13 @@ import {
 import { SCAN_SCOPE_PATHS_MAX } from "./scope-paths";
 
 export const SCAN_MODELS = ["claude-sonnet-5-5", "claude-haiku-5-5"] as const;
-// Opus is not offered for new scans, but a stored scan may still carry it.
-export const SCAN_RECORDED_MODELS = [...SCAN_MODELS, "claude-opus-5-5"] as const;
 export const SCAN_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const SCAN_MODEL_ID_REFUSAL = `not a model ID: letters, digits and . _ - : @ / [ ], at most ${SCAN_MODEL_ID_MAX}`;
+export const ScanModelIdSchema = z
+  .string()
+  .max(SCAN_MODEL_ID_MAX, SCAN_MODEL_ID_REFUSAL)
+  .regex(/^[A-Za-z0-9][\w.:@/[\]-]*$/, SCAN_MODEL_ID_REFUSAL);
+export type ScanModelId = z.infer<typeof ScanModelIdSchema>;
 export const SCAN_SKILLS = ["lite", "full"] as const;
 export const SCAN_PROFILES = ["quick", "standard", "deep"] as const;
 // -----
@@ -38,7 +43,7 @@ export const ScanStateSchema = z.enum(SCAN_STATE_VALUES);
 
 export const ScanOptionsSchema = z.object({
   skill: z.enum(SCAN_SKILLS),
-  model: z.enum(SCAN_RECORDED_MODELS),
+  model: z.string().min(1).max(SCAN_MODEL_ID_MAX),
   effort: z.enum(SCAN_EFFORTS),
   profile: z.enum(SCAN_PROFILES),
   maxBudgetUsd: z.number().positive(),
@@ -132,6 +137,13 @@ export const ScanRunnerSchema = z.object({
   name: z.string(),
 });
 
+export const CommitTotalsSchema = z.object({
+  findings: z.number().int().min(0),
+  scans: z.number().int().min(2),
+  unfinished: z.number().int().min(0),
+  reportedBy: z.record(z.string(), z.number().int().min(1)),
+});
+
 export const ScanStatusSchema = ScanOptionsSchema.extend({
   scanId: z.string(),
   accountId: z.string(),
@@ -147,6 +159,7 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   resumesScanId: z.string().nullish(),
   resumedByScanId: z.string().nullish(),
   fixCheckOf: z.string().nullish(),
+  verifyOnly: z.boolean().optional(),
   profileMet: z.enum(PROFILE_MET_VALUES).nullish(),
   signalPairsSkipped: z.number().int().min(0).nullish(),
   partial: z.boolean().nullish(),
@@ -163,6 +176,7 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   summary: ScanSummarySchema.nullish(),
   runner: ScanRunnerSchema.nullish(),
   archive: ScanArchiveRefSchema.nullish(),
+  commitTotals: CommitTotalsSchema.optional(),
 });
 
 export const ScanListSchema = z.object({
@@ -183,6 +197,7 @@ export type ScanUsage = z.infer<typeof ScanUsageSchema>;
 export type ScanPhaseUsage = z.infer<typeof ScanPhaseUsageSchema>;
 export type ScanState = z.infer<typeof ScanStateSchema>;
 export type ScanRunner = z.infer<typeof ScanRunnerSchema>;
+export type CommitTotals = z.infer<typeof CommitTotalsSchema>;
 export type ScanStatus = z.infer<typeof ScanStatusSchema>;
 export type ScanList = z.infer<typeof ScanListSchema>;
 export type ScanQueued = z.infer<typeof ScanQueuedSchema>;
@@ -485,12 +500,15 @@ export const RepoParamSchema = z.object({ repoId: z.uuid() });
 // latest full Scan (its newest Scan that weighs in a Verdict) did
 // not see it. checkedNotFound is true when, besides that, the
 // latest full Scan's check looked at it again and answered that
-// it is gone; it changes no state and no Verdict.
+// it is gone; it changes no state and no Verdict. scansDisagree
+// is true when that latest full Scan read the same commit as a
+// Scan that saw the problem. Absent from an older engine.
 // -----
 export const RepoFindingSchema = FindingSchema.extend({
   state: z.enum(REPO_FINDING_STATE_VALUES),
   unchecked: z.boolean(),
   checkedNotFound: z.boolean().optional(),
+  scansDisagree: z.boolean().optional(),
   firstSeenScanId: z.string(),
   fixedInScanId: z.string().nullable(),
   possibleDuplicateOf: z.string().nullable(),
@@ -515,6 +533,8 @@ export const RepoFindingListSchema = z.object({
 // scan of the same Skill and branch. fixed are problems the agent
 // checked and found gone (a full scan closes none of them);
 // notRechecked are ones that vanished without that evidence.
+// sameCommit is true when a full scan and the one it is compared
+// with read the same commit. Absent from an older engine.
 // -----
 export const DiffEntrySchema = z.object({
   fingerprint: z.string(),
@@ -526,16 +546,24 @@ export const DiffEntrySchema = z.object({
   line: z.number().int().nullable(),
 });
 
+export const FixCheckEntrySchema = DiffEntrySchema.extend({
+  answer: z.enum(FIX_CHECK_ANSWER_VALUES),
+  fix: z.object({ file: z.string(), line: z.number().int().positive() }).optional(),
+  reason: z.string().optional(),
+});
+
 export const ScanFixCheckSchema = z.object({
   firstScanId: z.string(),
   foundAgain: z.array(DiffEntrySchema),
   notFound: z.array(DiffEntrySchema),
   notRechecked: z.array(DiffEntrySchema),
+  answers: z.array(FixCheckEntrySchema).optional(),
 });
 
 export const ScanDiffSchema = z.object({
   scanId: z.string(),
   previousScanId: z.string().nullable(),
+  sameCommit: z.boolean().optional(),
   new: z.array(DiffEntrySchema),
   stillOpen: z.array(DiffEntrySchema),
   regressed: z.array(DiffEntrySchema),
@@ -564,5 +592,6 @@ export type RepoFinding = z.infer<typeof RepoFindingSchema>;
 export type RepoFindingsQuery = z.infer<typeof RepoFindingsQuerySchema>;
 export type RepoFindingList = z.infer<typeof RepoFindingListSchema>;
 export type DiffEntry = z.infer<typeof DiffEntrySchema>;
+export type FixCheckEntry = z.infer<typeof FixCheckEntrySchema>;
 export type ScanFixCheck = z.infer<typeof ScanFixCheckSchema>;
 export type ScanDiff = z.infer<typeof ScanDiffSchema>;

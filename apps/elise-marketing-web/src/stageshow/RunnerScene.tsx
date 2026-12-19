@@ -44,7 +44,7 @@ import "./runner.css";
 // `[repo scan_id] line` for each event, and the lines are the ones it builds (`Scan claimed`,
 // `the recon phase started`, `... ended: spent $X, $Y left of the Pool`, `result sent to Elise`,
 // `Scan succeeded.`). The scan id has the engine's shape (`newScanId`: nine base-36 characters, a
-// dash, a UUID) and is cut after the first part for the picture. The repository, the id, the costs and the Pool (the Focused profile's $6 cap)
+// dash, a UUID) and is cut after the first part for the picture. The repository, the id, the costs and the Pool (a Scan's $24 cap)
 // are made up, and the page says so. The terminal prints plain text, as the Runner does: no colour.
 
 const COMMAND = "elise run";
@@ -53,17 +53,17 @@ const COMMAND = "elise run";
 // an ellipsis so each line fits the small terminal.
 const PREFIX = "[acme/example-app 0k3f9z2qd...] ";
 
-// What the Runner prints for one Scan, in order. The Phases spent $3.24 of the $6 Pool.
+// What the Runner prints for one Scan, in order. The Phases spent $3.24 of the $24 Pool.
 const LOG = [
   "Scan claimed",
   "the recon phase started",
-  "the recon phase ended: spent $0.31, $5.69 left of the Pool",
+  "the recon phase ended: spent $0.31, $23.69 left of the Pool",
   "the hunt phase started",
-  "the hunt phase ended: spent $1.62, $4.07 left of the Pool",
+  "the hunt phase ended: spent $1.62, $22.07 left of the Pool",
   "the check phase started",
-  "the check phase ended: spent $0.94, $3.13 left of the Pool",
+  "the check phase ended: spent $0.94, $21.13 left of the Pool",
   "the report phase started",
-  "the report phase ended: spent $0.37, $2.76 left of the Pool",
+  "the report phase ended: spent $0.37, $20.76 left of the Pool",
   "result sent to Elise",
   "Scan succeeded.",
 ];
@@ -575,8 +575,6 @@ export default function RunnerScene() {
                                 <span>
                                   <Swap id={done ? "took" : "for"}>{done ? "Took 3m 12s" : "Running for 2m 05s"}</Swap>
                                 </span>
-                                <span aria-hidden>·</span>
-                                <span>Coverage {FRESH.review}</span>
                                 <span aria-hidden>·</span>
                                 <span>
                                   Commit <span className="dt-mono">4f2a9c1</span>

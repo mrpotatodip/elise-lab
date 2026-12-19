@@ -73,6 +73,7 @@ pub(super) enum FailureKind {
     LimitReached { resets_at: Option<String> },
     Overloaded,
     SignedOut,
+    UnfitModel,
     Other,
 }
 

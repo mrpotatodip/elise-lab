@@ -110,11 +110,11 @@ file separately:
 
 For a reproduced check, record the command, exact test input, sandbox limits, and only the allowlisted environment variable names plus safe non-secret values needed to reproduce it. Never capture or copy the ambient environment, inherited variables, credential values, authentication state, or unrelated host paths. Launch from an empty environment rather than trying to redact one after execution.
 
-Before delegation, the parent writes `run-metadata.json` with at least `run_id`, `repo`, `target`, `source_ref`, `profile`, `scope_paths`, `execution_policy: "sandboxed-source-and-local-only"`, selected companion files, prior-run paths, shared-file owners, and `run_status: "in_progress"`. Update metadata only when those facts change; candidate state belongs in the coverage ledger and `findings.json`. Two lists in `run-metadata.json` record work no other file shows: after every coverage-critic pass append `{"wave": <hunter wave it followed>, "accepted": <accepted missing units plus legitimate reassignments>}` to `critic_passes`, and after every Phase 5 verifier append `{"fingerprint": "<record>", "agent_id": "<verifier>"}` to `final_verifiers`.
+Before delegation, the parent writes `run-metadata.json` with at least `run_id`, `repo`, `target`, `source_ref`, `scope_paths`, `execution_policy: "sandboxed-source-and-local-only"`, selected companion files, prior-run paths, shared-file owners, and `run_status: "in_progress"`. Update metadata only when those facts change; candidate state belongs in the coverage ledger and `findings.json`. Two lists in `run-metadata.json` record work no other file shows: after every coverage-critic pass append `{"wave": <hunter wave it followed>, "accepted": <accepted missing units plus legitimate reassignments>}` to `critic_passes`, and after every Phase 5 verifier append `{"fingerprint": "<record>", "agent_id": "<verifier>"}` to `final_verifiers`.
 
 ## Full audit planning
 
-The coverage, prior-run, and profile requirements in this section apply only in full audit mode.
+The coverage, prior-run, and scope requirements in this section apply only in full audit mode.
 
 ### Coverage and prior runs
 
@@ -127,21 +127,13 @@ If prior runs exist, read every compatible `coverage-ledger.json` and `findings.
 3. When relevant source for a prior `confirmed` record changed, create a current planned revalidation unit. Do not put that record on the hunter exclusion list. It remains confirmed only if current independent validation establishes the current path and result.
 4. Make prior `needs_validation`, `deferred`, `blocked`, `out_of_scope`, and any changed-source unit current work. A still-external `needs_validation` record may be carried only after the current source trace is checked and linked by fingerprint to a current `planned` unit whose verifier re-check supplies its owner and evidence; the record keeps the unresolved blocker. These prior states never suppress a current unit.
 5. A prior same-source covered unit may inform priority, but it remains visible in the current ledger. A prior `rejected` record suppresses only the unchanged failed claim, not coverage of its unit; changed evidence creates current work.
-6. Read the prior profile and scope. A prior `quick` or scoped ledger contributes only its recorded evidence and gaps, never an implied "rest is fine."
+6. Read the prior scope. A scoped or incomplete ledger contributes only its recorded evidence and gaps, never an implied "rest is fine."
 
 If no prior ledger exists, say so in the final coverage statement. Never imply that one run exhausts the target.
 
-### Run profiles and scope
+### Scope
 
-During full audit setup, pick a profile from the user's request or propose one from the target's size and stakes. Record it in `run-metadata.json` (`profile`, `scope_paths`) and state it in the report. The default is `standard`.
-
-- **`quick`** — a bounded pass for small targets, re-runs, or a fast first look. Coarsen ledger units to surface × boundary × attack class (subsystem uses the fixed canonical `profile/quick/all-in-scope-subsystems` identifier), run exactly one hunter wave followed by exactly one final coverage-critic pass, and use one fresh verifier per candidate for both candidate validation and final record verification. Do not launch a follow-up hunter wave: record the critic's accepted discoveries and reassignments as `deferred`.
-- **`standard`** — the workflow as written.
-- **`deep`** — for high-stakes or large targets. Split ledger units per subsystem and lifecycle mode, run critic waves to a clean pass or to critic convergence ([HUNTING.md](HUNTING.md)), keep candidate validation and final record verification as separate fresh agents, and give `prior_covered_same_source` units an independent second pass.
-
-A **scoped run** audits a subset: named paths, one subsystem, one companion domain, or the diff between two source refs. Seed ledger units only for in-scope surfaces and record everything else as `out_of_scope` — never as `covered`. A scoped or `quick` run must present itself as partial coverage.
-
-Profiles change breadth and redundancy, never the evidence bar. Do not scale away the candidate gate, the source/local execution boundary, `needs_validation` discipline, schema validation, or independent verification of `confirmed` records.
+A **scoped run** audits a subset: named paths, one subsystem, one companion domain, or the diff between two source refs. Record it in `run-metadata.json` (`scope_paths`) and state it in the report. Seed ledger units only for in-scope surfaces and record everything else as `out_of_scope` — never as `covered`. A scoped run must present itself as partial coverage.
 
 #### Agents at once, and running out of money
 

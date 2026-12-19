@@ -87,6 +87,22 @@ describe("verdictSvc", () => {
     });
   });
 
+  it("counts no verify-only fix check: a commit with only one cannot tell", async () => {
+    const commit = "f9".repeat(20);
+    await test.raw
+      .insert(scans)
+      .values([
+        scan("verify-only-1", 6, { commitSha: commit, skill: "full", partial: false, verifyOnly: true }),
+        scan("verify-only-2", 7, { commitSha: commit, skill: "full", partial: false, verifyOnly: true }),
+      ]);
+
+    expect(await run(commit)).toMatchObject({
+      verdict: "cannot_tell",
+      reasons: [{ code: "not_scanned" }],
+      scans: { counted: 0, ids: [] },
+    });
+  });
+
   it("merges the findings of every scan and reads the decisions of people", async () => {
     await test.raw
       .insert(scanFindings)
@@ -122,6 +138,22 @@ describe("verdictSvc", () => {
 
     expect((await run()).open.map((item) => item.title)).toEqual(["problem b"]);
     expect((await run(COMMIT, otherRepoId, otherTenantId)).verdict).toBe("fail");
+  });
+
+  it("reads only the 20 newest scans of a commit", async () => {
+    const commit = "d2".repeat(20);
+    const ids = Array.from({ length: 21 }, (_, index) => `limit-${index}`);
+    await test.raw
+      .insert(scans)
+      .values(
+        ids.map((id, index) => scan(id, 1, { commitSha: commit, createdAt: new Date(Date.UTC(2026, 9, index + 1)) })),
+      );
+    await test.raw.insert(scanFindings).values(found("limit-0", "j", "critical"));
+
+    const verdict = await run(commit);
+
+    expect(verdict).toMatchObject({ verdict: "pass", open: [] });
+    expect(verdict.scans.ids).toEqual(ids.slice(1).toReversed());
   });
 
   it("reads the decisions now, so an accepted risk that ran out blocks again", async () => {

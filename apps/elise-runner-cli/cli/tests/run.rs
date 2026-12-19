@@ -82,7 +82,7 @@ fn run_once_runs_a_claimed_scan_sends_its_report_logs_each_step_and_removes_the_
     assert_eq!(
         log,
         [
-            "[acme/widgets scan_1] Scan claimed",
+            "[acme/widgets scan_1] Scan claimed: model claude-sonnet-5-5, spend limit $12.00",
             "[acme/widgets scan_1] the recon phase started",
             "[acme/widgets scan_1] the recon phase ended: spent $1.50, $10.50 left of the Pool",
             "[acme/widgets scan_1] the hunt phase started",
@@ -452,7 +452,7 @@ fn a_claim_reports_that_this_runner_reads_git_archives_and_cross_checks() {
 
     runner.run(&["run", "--once"], "");
 
-    assert_eq!(engine.claims(), [serde_json::json!({ "sources": ["git", "archive", "cross_check"] })]);
+    assert_eq!(engine.claims(), [serde_json::json!({ "sources": ["git", "archive", "cross_check", "verify_fix"], "ownModel": true })]);
 }
 
 // An upload Scan downloads its zip, unpacks it without its top folder, runs on it with no git at
@@ -920,7 +920,7 @@ fn a_resumed_scan_carries_on_from_the_kept_folder_and_status_and_resume_tell_wha
     assert_eq!(
         log,
         [
-            "[acme/widgets scan_31] Scan claimed",
+            "[acme/widgets scan_31] Scan claimed: model claude-sonnet-5-5, spend limit $12.00",
             "[acme/widgets scan_31] the hunt phase started",
             "[acme/widgets scan_31] the hunt phase ended: spent $4.00, $6.50 left of the Pool",
             "[acme/widgets scan_31] the check phase started",

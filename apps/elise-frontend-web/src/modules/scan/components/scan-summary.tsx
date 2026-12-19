@@ -4,7 +4,15 @@ import { Card } from "#/components/ui/card";
 import { retryRead } from "#/lib/engine-timeout";
 import { scanDiffQuery } from "../hooks";
 import { SEVERITIES, type ScanStatus } from "../schemas";
-import { hasScanComparison, scanCost, scanDuration, scanPlural, scanTokens } from "../utils";
+import {
+  hasScanComparison,
+  scanCost,
+  scanDiffView,
+  scanDuration,
+  scanPlural,
+  scanTokens,
+  scanUnfinishedNote,
+} from "../utils";
 import { ScanSeverityDots } from "./scan-severity-dots";
 
 type ColumnProps = { label: string; children: ReactNode };
@@ -32,7 +40,7 @@ function Line({ label, value }: { label: string; value: ReactNode }) {
 // a few plain lines. The cost column is there only when usage was recorded.
 // -----
 export function ScanSummary({ scan }: { scan: ScanStatus }) {
-  const { summary, usage } = scan;
+  const { summary, usage, commitTotals } = scan;
   const comparable = hasScanComparison(scan);
   const { data: diff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable, retry: retryRead });
   if (!summary && !usage) return null;
@@ -40,6 +48,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
   const full = scan.skill === "full";
   const added = full ? diff?.new.length : summary?.new;
   const seenAgain = full ? diff?.stillOpen.length : summary?.carried;
+  const view = diff && scanDiffView(diff, full);
 
   const hasSeverity = summary ? SEVERITIES.some((s) => summary.severity[s] > 0) : false;
   const notRated = summary ? summary.total - SEVERITIES.reduce((sum, s) => sum + summary.severity[s], 0) : 0;
@@ -52,11 +61,17 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
         {summary && (
           <Column label="What it found">
             <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
-              {summary.total}
+              {commitTotals?.findings ?? summary.total}
               <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">
-                {summary.total === 1 ? "finding" : "findings"}
+                {(commitTotals?.findings ?? summary.total) === 1 ? "finding" : "findings"}
               </span>
             </p>
+            {commitTotals && (
+              <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+                In all {commitTotals.scans} Scans of this commit. {scanUnfinishedNote(commitTotals.unfinished)}{" "}
+                <span className="font-semibold text-foreground tabular-nums">{summary.total}</span> from this scan.
+              </p>
+            )}
             {(hasSeverity || notRated > 0) && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <ScanSeverityDots counts={summary.severity} />
@@ -90,7 +105,9 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
               <>
                 <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
                   {diff === undefined ? "-" : added}
-                  <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">new</span>
+                  <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">
+                    {view?.added}
+                  </span>
                 </p>
                 <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
                   {diff === undefined
@@ -99,7 +116,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
                       : "Comparing with the last scan…"
                     : scan.fixCheckOf
                       ? `Already known from that branch: ${seenAgain}.`
-                      : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows what changed.`}
+                      : `${seenAgain} carried over from earlier scans and seen again. The rest of this page shows ${diff.sameCommit ? "where the scans differ" : "what changed"}.`}
                 </p>
               </>
             ) : (

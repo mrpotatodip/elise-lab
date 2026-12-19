@@ -11,7 +11,6 @@ const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=re
 const RECON: &str = "You are the reconnaissance run";
 const HUNTER: &str = "You are one hunter";
 const CHECKER: &str = "You are one checker";
-const FINAL: &str = "verify this final record";
 const LOOK_AGAIN: &str = "You look again at one open problem";
 
 struct Scan {
@@ -103,8 +102,6 @@ fn what(prompt: &str) -> String {
         "merge".to_string()
     } else if prompt.starts_with(LOOK_AGAIN) {
         format!("look {}", after("Open problem fingerprint: "))
-    } else if prompt.contains(FINAL) {
-        format!("final {}", after("Candidate fingerprint: "))
     } else if prompt.starts_with(CHECKER) {
         format!("check {}", after("Candidate fingerprint: "))
     } else {
@@ -133,29 +130,6 @@ fn rejected(fingerprint: &str) -> Value {
         "evidence": [{"file": "src/upload.ts", "line": 1, "description": "the check"}], "reason": "The type is checked."
     });
     json!({ "when": [format!("Candidate fingerprint: {fingerprint}\n")], "answer": {"decision": "rejected", "record": record} })
-}
-
-fn confirmed(fingerprint: &str) -> Value {
-    let record = json!({
-        "verdict": "confirmed", "fingerprint": fingerprint, "title": "Upload accepts any type", "description": "Any file is stored.",
-        "root_cause": "No type check.", "intended_behavior": "Only images are stored.",
-        "plain": {
-            "summary": "Anyone can upload any kind of file.", "who": "Any signed-in user",
-            "what_happens": "A user could store files that are not pictures.", "fix": "Only accept picture files."
-        },
-        "fix_at": 0,
-        "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
-        "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no check"}], "conditions": [],
-        "execution": {"attacker_perspective": "a signed-in user", "payloads": ["a text file"], "instructions": ["Upload the file."], "observed_result": "The source writes the file with no type check. Read, not run."},
-        "remediation": {"strategy": "Check the type before the write."},
-        "severity": {"likelihood": {"score": "high", "reason": "any user"}, "impact": {"score": "high", "reason": "stored content"}, "overall_severity": "high"},
-        "confidence": {"score": "medium", "reason": "source only"}
-    });
-    json!({ "when": [format!("Candidate fingerprint: {fingerprint}\n")], "answer": {"decision": "confirmed", "record": record} })
-}
-
-fn verified(fingerprint: &str) -> Value {
-    json!({ "when": [format!("Candidate fingerprint: {fingerprint}\n"), FINAL], "answer": {"decision": "verified", "fingerprint": fingerprint} })
 }
 
 const LIMIT_WORDS: &str = "You've hit your 5-hour limit · resets 5:40pm (Pacific/Auckland)";
@@ -354,30 +328,6 @@ fn a_resume_repeats_neither_the_merge_run_nor_a_short_check_that_answered() {
             json!({"checks": [{"fingerprint": "fp-old", "answer": "gone"}, {"fingerprint": "fp-older", "answer": "still_there"}]})
         );
     }
-}
-
-#[test]
-fn a_resume_in_deep_keeps_the_checks_and_runs_only_the_missing_final_verification() {
-    let mut scan = paired("deep");
-    let first = scan.run(&[
-        recon(0.0),
-        two_candidates(0.0),
-        clean_critic(),
-        verified("fp-1"),
-        at_the_usage_limit(verified("fp-2")),
-        confirmed("fp-1"),
-        confirmed("fp-2"),
-    ]);
-    assert_eq!(first["state"], "failed", "{first}");
-
-    let result = scan.run(&[verified("fp-2")]);
-
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started(), ["final fp-2"]);
-    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-2", "confirmed")]));
-    let pushed: Vec<Value> = scan.engine.finding_batches().into_iter().flatten().collect();
-    assert!(pushed.iter().filter(|finding| finding["fingerprint"] == "fp-1").count() >= 2, "the new Scan gets it too: {pushed:?}");
-    assert_eq!(json_file(&result, "run-metadata.json")["final_verifiers"].as_array().unwrap().len(), 2);
 }
 
 #[cfg(unix)]

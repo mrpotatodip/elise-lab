@@ -18,29 +18,22 @@ fn ledger_of(result: &serde_json::Value) -> Vec<serde_json::Value> {
 }
 
 #[test]
-fn a_short_list_becomes_a_ledger_the_real_validator_accepts_for_each_profile() {
-    for (profile, units, subsystem, lifecycle) in [
-        ("quick", 3, "profile/quick/all-in-scope-subsystems", false),
-        ("standard", 3, "packages/api", false),
-        ("deep", 5, "packages/api", true),
-    ] {
-        let engine = Engine::start();
-        let mut runner = paired(&engine);
-        runner.stub_tools(&["claude", "real-node"]);
-        engine.queue_job(job_with_profile("scan_l", profile, ["phase=recon list=ok", "phase=hunt", "phase=check real=1", "phase=report"]));
+fn a_short_list_becomes_a_ledger_the_real_validator_accepts() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    runner.stub_tools(&["claude", "real-node"]);
+    engine.queue_job(job_with_profile("scan_l", "standard", ["phase=recon list=ok", "phase=hunt", "phase=check real=1", "phase=report"]));
 
-        let output = runner.run(&["run", "--once"], "");
+    let output = runner.run(&["run", "--once"], "");
 
-        assert_eq!(output.code, 0, "{profile}: {}{}", output.stdout, output.stderr);
-        let (_, result) = &engine.results()[0];
-        assert_eq!(result["state"], "succeeded", "{profile}: {result}");
-        let ledger = ledger_of(result);
-        assert_eq!(ledger.len(), units, "{profile}");
-        assert!(ledger.iter().all(|unit| unit["subsystem"] == subsystem), "{profile}");
-        assert_eq!(ledger.iter().any(|unit| unit.get("lifecycle").is_some()), lifecycle, "{profile}");
-        let paths = ledger.iter().flat_map(|unit| unit["starting_paths"].as_array().unwrap().clone());
-        assert!(paths.into_iter().all(|path| !path.as_str().unwrap().ends_with('/')), "{profile}");
-    }
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let ledger = ledger_of(result);
+    assert_eq!(ledger.len(), 3);
+    assert!(ledger.iter().all(|unit| unit["subsystem"] == "packages/api" && unit.get("lifecycle").is_none()), "{ledger:?}");
+    let paths = ledger.iter().flat_map(|unit| unit["starting_paths"].as_array().unwrap().clone());
+    assert!(paths.into_iter().all(|path| !path.as_str().unwrap().ends_with('/')), "{ledger:?}");
 }
 
 #[test]

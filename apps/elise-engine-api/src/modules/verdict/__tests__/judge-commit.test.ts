@@ -125,10 +125,19 @@ describe("judgeCommit: the limits", () => {
     });
   });
 
-  it("fails on a problem that still needs validation", () => {
+  it("needs review when the only open problem is unproven", () => {
     expect(judge({ findings: [finding("s2", "a", null)] })).toMatchObject({
-      verdict: "fail",
+      verdict: "needs_review",
+      reasons: [{ code: "over_limit", message: "Open: 1 not yet validated" }],
       counts: { needsValidation: 1 },
+    });
+  });
+
+  it("fails on a proven problem over the limit and still lists the unproven one", () => {
+    expect(judge({ findings: [finding("s2", "a", "high"), finding("s2", "b", null)] })).toMatchObject({
+      verdict: "fail",
+      counts: { high: 1, needsValidation: 1 },
+      open: [{ title: "problem a" }, { title: "problem b" }],
     });
   });
 

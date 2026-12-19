@@ -20,7 +20,7 @@ export const createScanDoc = describeRoute({
     context:
       "A dashboard needs a security report for a public GitHub repo. This route starts a scan and returns at once. The scan runs in the background.",
     steps: [
-      "The Worker checks the token, the account, and the options.",
+      "The Worker checks the token, the account, and the options. Every Scan is `standard` at `high` effort: leave `profile` and `effort` out. `quick`, `deep` and any other effort answer 400. `model` takes any model ID; with none named, a Runner that can read the person's Claude Code model uses it, and an older one gets the default.",
       "The Worker finds or makes the repo's record for the account. `Octocat/Hello-World.git` and `octocat/hello-world` are one repo.",
       "The Worker refuses the request if the account already has too many active scans, or if this repo already has an active scan (409, naming the running scan).",
       "An account on Free answers 429 with `FREE_SCAN_LIMIT` when today's 5 Scans (UTC day: succeeded, queued or running) are used. While new Free Accounts are paused, one that has never finished a Scan answers 429 with `FREE_PLAN_PAUSED`.",
@@ -36,11 +36,11 @@ export const createScanDoc = describeRoute({
         '  -H "authorization: Bearer $SCAN_API_TOKEN" \\',
         `  -H "x-account-id: ${EXAMPLE_ACCOUNT_ID}" \\`,
         '  -H "content-type: application/json" \\',
-        '  -d \'{ "repo": "https://github.com/octocat/Hello-World", "model": "claude-haiku-5-5", "effort": "low" }\'',
+        '  -d \'{ "repo": "https://github.com/octocat/Hello-World", "model": "claude-haiku-5-5" }\'',
       ),
       "You get:",
       json(
-        '{ "data": { "scanId": "zd3u73nfd-06ac9c07-b80c-45da-8fc5-ece4768b5b22", "status": "queued", "skill": "lite", "model": "claude-haiku-5-5", "effort": "low", "profile": "quick", "maxBudgetUsd": 2 }, "error": null }',
+        '{ "data": { "scanId": "zd3u73nfd-06ac9c07-b80c-45da-8fc5-ece4768b5b22", "status": "queued", "skill": "full", "model": "claude-haiku-5-5", "effort": "high", "profile": "standard", "maxBudgetUsd": 24 }, "error": null }',
       ),
     ],
   }),

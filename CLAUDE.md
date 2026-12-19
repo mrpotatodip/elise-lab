@@ -11,6 +11,7 @@ EliseLAB: a pnpm workspace. A Worker clones a public GitHub repo into a Cloudfla
 - `packages/db-elise` — Drizzle schema, Neon client, migrations. Rules: `packages/db-elise/README.md`
 - `packages/contracts` — Zod schemas shared by API and frontend (`@repo/contracts/elise`)
 - `packages/chat-bot*` — chat-bot runtime, API, React UI and durable stream. Kept on purpose: `docs/adr/0001-keep-chat-bot-packages.md`
+- `docs/adr/` — every ADR, for all apps (no app has its own ADR folder)
 
 ## Commands
 
@@ -50,7 +51,7 @@ NEW_PASSWORD=... pnpm --filter @repo/db-elise db:set-password --email x   # live
 - `zod` is pinned to `4.4.3` in the root pnpm overrides, so every package shares one copy.
 - `#/*` maps to `./src/*` inside an app.
 - A project that reads a file in another project (or under `docs/`) without a workspace dependency lists it in `externalReads` in its `package.json`, as a path from the repo root; CI picks the projects to check from those lists, and the pre-commit check fails on an unlisted or missing path.
-- CI (`.github/workflows/check.yml`): `pick` chooses the projects, `ubuntu` checks them, `runner-windows` runs only when the Runner is picked, and `check`, the job `main` requires, fails unless the others passed.
+- CI (`.github/workflows/check.yml`): `pick` chooses the projects, `ubuntu` checks them, `runner-windows` is off for now (it is slow; no CI run tests the Runner on Windows), and `check`, the job `main` requires, fails unless the others passed.
 - Branch names start with the project folder: `elise-engine-api/feat/...`; the hook checks them.
 - A PR from a worktree under `.claude/worktrees/`: push the branch, `gh pr create --head <branch>` from that folder, then link it. T3's `pull_request_create` pushes the thread's own checkout and fails with "No commits between main and main".
 

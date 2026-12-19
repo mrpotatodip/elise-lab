@@ -1,0 +1,7 @@
+{
+  "answers": [
+    { "fingerprint": "fp-a", "answer": "fix_seen", "file": "src/api.ts", "line": 7 },
+    { "fingerprint": "fp-c", "answer": "still_there", "reason": "no guard" },
+    { "fingerprint": "fp-b", "answer": "cant_tell", "reason": "the value comes from outside the repository" }
+  ]
+}

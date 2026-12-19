@@ -15,7 +15,7 @@ Issues live on GitHub: `origin` is `mrpotatodip/elise-lab` (renamed from `ts-mrp
 Use the `gh` CLI:
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`
-- **Read an issue**: `gh issue view <number> --comments`
+- **Read an issue**: `gh issue view <number> --json title,body,comments --jq '.title, .body, (.comments[] | "--- " + .author.login + ": " + .body)'` (outside a terminal, `--comments` prints the comments only, so an issue without comments prints nothing)
 - **List issues**: `gh issue list --state open`
 - **Comment**: `gh issue comment <number> --body "..."`
 - **Labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
@@ -29,4 +29,4 @@ File it with `gh` as described above. Only if `gh` is unavailable, write it unde
 
 ## When a skill says "fetch the relevant ticket"
 
-`gh issue view <number> --comments`, and the spec it hangs off.
+Read it as in **Read an issue** above, and the spec it hangs off.

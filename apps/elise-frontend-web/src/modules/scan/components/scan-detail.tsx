@@ -20,6 +20,7 @@ import {
   scanBytes,
   scanCost,
   scanFailure,
+  scanFindingsPanel,
   scanPartialNote,
   scanPlural,
   scanProfileNote,
@@ -181,9 +182,7 @@ export function ScanDetail({ scanId }: { scanId: string }) {
   const file = files.includes(picked) ? picked : (files[0] ?? DEFAULT_FILE);
   const { owner, name } = scanRepoName(scan.repo, scan.scanId);
   const sizes = new Map((scan.artifacts ?? []).map((artifact) => [artifact.name, artifact.sizeBytes]));
-  const showFindings =
-    scan.status === "succeeded" &&
-    (scan.summary !== null && scan.summary !== undefined ? true : files.includes("findings.json"));
+  const findingsPanel = scanFindingsPanel(scan);
   const succeeded = scan.status === "succeeded";
 
   return (
@@ -227,25 +226,27 @@ export function ScanDetail({ scanId }: { scanId: string }) {
 
       {isScanActive(scan.status) && (
         <>
-          <Card>
-            <CardHeader className="gap-1.5">
-              <CardTitle>Findings so far</CardTitle>
-              <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-                Found so far, still being checked. They can change before the Report.
-              </p>
-            </CardHeader>
-            <CardContent className="overflow-hidden p-0">
-              <Suspense fallback={<ScanFindingsTableSkeleton />}>
-                <ScanFindingsTable
-                  scanId={scanId}
-                  repoId={scan.repoId}
-                  repoLabel={owner ? `${owner}/${name}` : name}
-                  commit={scan.commitSha ?? undefined}
-                  live
-                />
-              </Suspense>
-            </CardContent>
-          </Card>
+          {findingsPanel === "live" && (
+            <Card>
+              <CardHeader className="gap-1.5">
+                <CardTitle>Findings so far</CardTitle>
+                <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
+                  Found so far, still being checked. They can change before the Report.
+                </p>
+              </CardHeader>
+              <CardContent className="overflow-hidden p-0">
+                <Suspense fallback={<ScanFindingsTableSkeleton />}>
+                  <ScanFindingsTable
+                    scanId={scanId}
+                    repoId={scan.repoId}
+                    repoLabel={owner ? `${owner}/${name}` : name}
+                    commit={scan.commitSha ?? undefined}
+                    live
+                  />
+                </Suspense>
+              </CardContent>
+            </Card>
+          )}
           <ScanTrace scan={scan} />
         </>
       )}
@@ -277,7 +278,7 @@ export function ScanDetail({ scanId }: { scanId: string }) {
               </CardHeader>
             </Card>
           )}
-          {showFindings && (
+          {findingsPanel === "report" && (
             <Card>
               <CardHeader className="gap-1.5">
                 <CardTitle>Findings</CardTitle>
@@ -290,6 +291,7 @@ export function ScanDetail({ scanId }: { scanId: string }) {
                     repoId={scan.repoId}
                     repoLabel={owner ? `${owner}/${name}` : name}
                     commit={scan.commitSha ?? undefined}
+                    commitTotals={scan.commitTotals}
                   />
                 </Suspense>
               </CardContent>
@@ -308,7 +310,9 @@ export function ScanDetail({ scanId }: { scanId: string }) {
               <div className="grid gap-1.5">
                 <CardTitle>Files</CardTitle>
                 <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
-                  What the scan saved. REPORT.md is the written summary; findings.json is the same findings as data.
+                  {scan.verifyOnly
+                    ? "What the fix check saved. REPORT.md is the written summary."
+                    : "What the scan saved. REPORT.md is the written summary; findings.json is the same findings as data."}
                 </p>
               </div>
               <TabsList aria-label="Report files">

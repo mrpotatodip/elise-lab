@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { Invalid, NotFound, type Conflict, type DbError } from "#/lib/effect-query";
+import { Invalid, NotFound, type Conflict, type DbError, type ExternalError } from "#/lib/effect-query";
 import type {
   RepoBranchList,
   RepoDetail,
@@ -7,6 +7,7 @@ import type {
   RepoFindingsQuery,
   RepoList,
   ScanDiff,
+  ScanStatus,
 } from "@repo/contracts/elise";
 import type { AppDbType, AppTxDbType, TenantDbType } from "#/lib/db-connection";
 import { holdFreePlacesEffect, type FreeSwitch } from "#/modules/billing";
@@ -15,6 +16,7 @@ import { REPOS_HISTORY_LIMIT } from "#/modules/repos/constants";
 import { addBranchesEffect, isCommitId, listBranchesEffect, normalizeBranchName } from "#/modules/branches";
 import {
   addRepoEffect,
+  commitTotalsEffect,
   getRepoEffect,
   listRepoBranchesEffect,
   listReposEffect,
@@ -95,8 +97,17 @@ export const scanDiffSvc = (
   accountId: string,
   scanId: string,
   unsealer: Effect.Effect<Unsealer, DbError>,
-): Effect.Effect<ScanDiff, NotFound | Invalid | DbError> =>
+): Effect.Effect<ScanDiff, NotFound | Invalid | DbError | ExternalError> =>
   Effect.flatMap(unsealer, (opened) => scanDiffEffect(db, accountId, scanId, opened));
+
+export const withCommitTotalsSvc = (
+  db: AppDbType,
+  accountId: string,
+  scan: ScanStatus,
+): Effect.Effect<ScanStatus, DbError> =>
+  scan.status === "succeeded" && !scan.verifyOnly
+    ? commitTotalsEffect(db, accountId, scan).pipe(Effect.map((commitTotals) => ({ ...scan, commitTotals })))
+    : Effect.succeed(scan);
 
 const branchNamesOf = (names: string[]): Effect.Effect<string[], Invalid> =>
   Effect.forEach(names, (name) => {

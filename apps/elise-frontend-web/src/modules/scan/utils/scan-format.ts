@@ -28,7 +28,8 @@ export const scanTokens = (count: number) => COMPACT.format(count);
 
 export const scanPlural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-export const scanNoSummaryText = (status: string) => {
+export const scanNoSummaryText = (status: string, verifyOnly?: boolean) => {
+  if (status === "succeeded" && verifyOnly) return "Fix check: did not look for new problems";
   if (status === "succeeded") return "Not recorded";
   if (status === "queued" || status === "running") return "Not ready yet";
   return "No report";
@@ -45,7 +46,7 @@ export const verdictScansToRun = (missingWeight: number) => Math.ceil(missingWei
 const FAILURE_CAUSES = {
   out_of_memory: {
     title: "The agent ran out of memory while it read the repository.",
-    advice: "Start a new scan with Claude Haiku 5.5 and low effort, or scan a smaller repository.",
+    advice: "Start a new scan and name Claude Haiku 5.5 as the model, or scan a smaller repository.",
   },
   plan_usage_limit: {
     title: "Your Claude plan is out of usage.",
@@ -75,7 +76,8 @@ const FAILURE_CAUSES = {
   },
   budget_spent: {
     title: "The scan reached its spend limit before it finished.",
-    advice: "Start a new scan with a lower effort, or check the monthly budget on the Overview page.",
+    advice:
+      "Start a new scan with a higher spend limit or fewer folders, or check the monthly budget on the Overview page.",
   },
   timed_out: {
     title: "The scan took too long and was stopped.",

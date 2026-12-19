@@ -93,8 +93,7 @@ Groups (default: all except key and scan):
   budget     set the monthly budget one dollar higher, then put the exact
              original back (needs --write)
   key        key set from stdin, key status, key remove (--with-key)
-  scan       elise scan --wait --fail-on critical at the quick profile
-             (--with-scan --yes)
+  scan       elise scan --wait --fail-on critical (--with-scan --yes)
 
 Exit: 0 when no check failed, 1 when one failed, 2 on a usage error.
 EOF
@@ -640,7 +639,7 @@ group_scan() {
     skip "scan" "needs --with-scan --yes: it spends real money"
     return
   fi
-  cli "$ELISE_ADMIN_TOKEN" scan "$ELISE_REPO" --profile quick --wait --fail-on critical --yes
+  cli "$ELISE_ADMIN_TOKEN" scan "$ELISE_REPO" --wait --fail-on critical --yes
   local code=$CODE
   if [ "$code" != 0 ] && [ "$code" != 10 ]; then
     fail "scan --wait --fail-on critical exits 0 or 10"
@@ -731,7 +730,7 @@ validate_groups
 command -v jq >/dev/null 2>&1 || die "jq is required"
 command -v "$ELISE_BIN" >/dev/null 2>&1 || die "ELISE_BIN is not an executable: $ELISE_BIN"
 if [ "$WITH_SCAN" = 1 ] && wanted scan && [ "$YES" != 1 ]; then
-  printf 'The scan group starts a real Scan of %s at the quick profile and spends real money\n' "$ELISE_REPO" >&2
+  printf 'The scan group starts a real Scan of %s and spends real money\n' "$ELISE_REPO" >&2
   printf 'from the Account budget and the Claude plan of its Runner. Add --yes to run it.\n' >&2
   exit 2
 fi

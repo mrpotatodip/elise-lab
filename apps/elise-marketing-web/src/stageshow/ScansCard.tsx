@@ -46,7 +46,7 @@ const ACCOUNT: { label: string; icon: typeof Plug; page?: Page; target?: string 
 
 const CRUMBS: Record<Page, string[]> = {
   scans: ["Scans"],
-  ship: ["Repositories", "acme/example-app", "main"],
+  ship: ["Repositories", "acme/billing-api", "main"],
   overview: ["Overview"],
   files: ["Files"],
   runners: ["Runners"],
@@ -75,7 +75,7 @@ export const FRESH: Scan = {
   sha: "4f2a9c1",
   status: "succeeded",
   found: { total: 4, severity: { high: 1, medium: 2, low: 1 }, byHand: 1 },
-  review: "Focused",
+  review: "Full audit",
   cost: "$0.42",
   started: "Nov 12, 10:12 AM",
 };
@@ -88,7 +88,7 @@ export const OLDER: Scan[] = [
     sha: "b81d03e",
     status: "succeeded",
     found: { total: 1, severity: { low: 1 } },
-    review: "Focused",
+    review: "Full audit",
     cost: "$0.31",
     started: "Nov 11, 4:40 PM",
   },
@@ -99,7 +99,7 @@ export const OLDER: Scan[] = [
     sha: "9c0e5a2",
     status: "succeeded",
     found: { total: 0, severity: {} },
-    review: "Focused",
+    review: "Full audit",
     cost: "$0.12",
     started: "Nov 11, 11:05 AM",
   },
@@ -111,7 +111,7 @@ export const OLDER: Scan[] = [
     sha: "e47b1f8",
     status: "failed",
     found: null,
-    review: "Balanced",
+    review: "Full audit",
     cost: "-",
     started: "Nov 10, 6:48 PM",
   },
@@ -123,7 +123,7 @@ export const OLDER: Scan[] = [
     sha: "21ad7c4",
     status: "succeeded",
     found: { total: 1, severity: { medium: 1 } },
-    review: "Focused",
+    review: "Full audit",
     cost: "$0.28",
     started: "Nov 10, 9:03 AM",
   },
@@ -134,7 +134,7 @@ export const OLDER: Scan[] = [
     sha: "03fe8b6",
     status: "succeeded",
     found: { total: 2, severity: { low: 2 } },
-    review: "Balanced",
+    review: "Full audit",
     cost: "$1.84",
     started: "Nov 9, 6:21 PM",
   },
@@ -279,7 +279,7 @@ export default function ScansCard({ still }: { still?: Page }) {
       script={fixed ? undefined : script}
       play="once"
       tokens={DASHBOARD_LOOK}
-      cursor={{ at: { wide: { x: 1000, y: 330 }, compact: { x: 250, y: 120 } }, style: "arrow" }}
+      cursor={fixed ? undefined : { at: { wide: { x: 1000, y: 330 }, compact: { x: 250, y: 120 } }, style: "arrow" }}
       className="dl ed-card"
     >
       {(s, _rect, layout) => {
@@ -400,7 +400,7 @@ export default function ScansCard({ still }: { still?: Page }) {
                             <div className="dt-cell dt-cell--repo">Repository</div>
                             <div className="dt-cell dt-cell--status">Status</div>
                             <div className="dt-cell dt-cell--found">Findings</div>
-                            <div className="dt-cell dt-cell--review">Coverage</div>
+                            <div className="dt-cell dt-cell--review">Review</div>
                             <div className="dt-cell dt-cell--cost">Cost</div>
                             <div className="dt-cell dt-cell--time">Started</div>
                             <div className="dt-cell dt-cell--open" />

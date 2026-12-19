@@ -5,7 +5,7 @@ The words used by the scan service: a Worker that clones a public GitHub repo in
 ## Parts
 
 **Scan**:
-One run that clones a repo, audits it with the agent, and saves a report.
+One run that clones a repo, has the agent read it, and saves a report. An ordinary Scan audits the code to find problems. A Fix check only verifies known ones.
 _Avoid_: Job, task, run (when you mean the whole thing)
 
 **Scan ID**:
@@ -51,12 +51,16 @@ An AI program a person works in on their own code, which drives the Elise CLI fo
 _Avoid_: Agent (that is the one inside a Scan), bot, assistant
 
 **Skill**:
-A folder of written instructions the agent follows. We have one, `full`. Every new Scan runs it, a Runner Scan included, whatever the request sent; the Profile sets how much it covers, not the Skill. `lite` was the first Skill and is gone from the code (#141, #178); it stays only as a value, with its display name, in old rows. Nothing starts, records or writes the History for a Scan of it.
+A folder of written instructions the agent follows. We have one, `full`. Every new Scan runs it, a Runner Scan included, whatever the request sent, and does the same work of it (see Profile). `lite` was the first Skill and is gone from the code (#141, #178); it stays only as a value, with its display name, in old rows. Nothing starts, records or writes the History for a Scan of it.
 _Avoid_: Prompt, plugin
 
 **Profile**:
-How much audit a Scan is asked for: `quick`, `standard` or `deep` (the dashboard says Focused, Balanced and Exhaustive). It sets the Scan's Budget cap (`SCAN_PROFILE_CAPS_USD`) and its Verdict weight. No Profile means `quick`. ADR 0006 holds the caps.
+The amount of work a Scan was asked for. Every new Scan is `standard`. `quick` and `deep` exist only as labels on old Scans. People never choose one: a request that names `quick` or `deep` is refused, and one that names `standard`, as released CLIs do, is accepted (ADR 0039).
 _Avoid_: Tier, level, Effort (how hard the agent thinks), Skill
+
+**Effort**:
+How hard the Agent thinks. Every new Scan uses `high`, and a request that names another is refused. An old Scan keeps the one it ran with. A Runner refuses a model that cannot run at `high` before the first Agent run.
+_Avoid_: Profile (how much work), quality, depth
 
 **Step**:
 Where a running Scan is: `cloning`, `auditing` or `saving`. It is null when the Scan has not started or has ended. A full Scan is in the `auditing` Step through all four of its Phases: a Phase is a part of the audit, never a Step.
@@ -157,15 +161,15 @@ A queued or running Scan that has shown no sign of life for the stall window. It
 _Avoid_: Expired Scan, dead Scan, timed-out Scan
 
 **Resumed Scan**:
-A new Runner Scan that carries on from the kept work folder of an earlier Runner Scan that failed, was stopped by the Runner, or was a Stopped Scan, instead of starting from the clone. It is its own Scan with its own Scan ID, and it points at the Scan it resumes; the earlier Scan stays as it ended. It runs on the same Runner that ran the earlier one, on the same commit, and spends from the Pool left after what the earlier Scan already spent. A Scan that ended because the Pool was spent cannot be resumed.
+A new Runner Scan that carries on from the kept work folder of an earlier Runner Scan that failed, was stopped by the Runner, or was a Stopped Scan, instead of starting from the clone. It is its own Scan with its own Scan ID, and it points at the Scan it resumes; the earlier Scan stays as it ended. It runs on the same Runner that ran the earlier one, on the same commit, and spends from the Pool left after what the earlier Scan already spent. A Scan that ended because the Pool was spent cannot be resumed, and neither can a `quick` or `deep` Scan: the person starts a new one.
 _Avoid_: Retry (that starts over), restart, continued Scan
 
 **Partial Scan**:
-A profile Scan (any Profile) that ran out of money while the Skill could still write its files, so it ended with a Report that starts `PARTIAL: money ran out;` and a findings file, both naming the units it did not cover. A Runner Scan whose Phase the Budget cap or its time slot stopped is partial too: the Runner sends the earlier Phases' files with a Report that starts `PARTIAL: money ran out;` or `PARTIAL: a phase ran out of time;`. Money and time set the flag: a Scan is partial when the Report's first line is one of those two lines, a ledger unit holds `money_exhausted`, or `run-metadata.json` says `incomplete_reason: "money_exhausted"`. A Scan stopped on time counts the same way in the Verdict as one stopped on money: weight 0, findings still open. Any other first line that starts with `PARTIAL:` (the agent could not verify something, say) does not make a Partial Scan, on a Runner or in the cloud. It is charged only what was metered. It is not a failed Scan. It weighs 0 in a Verdict (whatever its Profile), and its findings still count as open. It is not given a Profile check, so it stores no `profile_met` (null), apart from the `partial` flag, which says that money ran out or a Phase ran out of time. A Scan that spends its whole Budget cap with no Report fails instead.
+A Scan that ran out of money while the Skill could still write its files, so it ended with a Report that starts `PARTIAL: money ran out;` and a findings file, both naming the units it did not cover. A Runner Scan whose Phase the Budget cap or its time slot stopped is partial too: the Runner sends the earlier Phases' files with a Report that starts `PARTIAL: money ran out;` or `PARTIAL: a phase ran out of time;`. Money and time set the flag: a Scan is partial when the Report's first line is one of those two lines, a ledger unit holds `money_exhausted`, or `run-metadata.json` says `incomplete_reason: "money_exhausted"`. A Scan stopped on time counts the same way in the Verdict as one stopped on money: weight 0, findings still open. Any other first line that starts with `PARTIAL:` (the agent could not verify something, say) does not make a Partial Scan, on a Runner or in the cloud. It is charged only what was metered. It is not a failed Scan. It weighs 0 in a Verdict (whatever its Profile), and its findings still count as open. It is not given a Profile check, so it stores no `profile_met` (null), apart from the `partial` flag, which says that money ran out or a Phase ran out of time. A Scan that spends its whole Budget cap with no Report fails instead.
 _Avoid_: Incomplete, failed Scan
 
 **Profile check**:
-What the engine says a succeeded Runner Scan did, against the Profile it asked for: `met` (it did that Profile's work), `lesser` (it did the work of a smaller Profile, which is named) or `unmet` (it did the work of none). It is a pure function of the files the agent wrote (`coverage-ledger.json`, `run-metadata.json`, `findings.json`), `checkRunnerProfile`, and reads the one table in the `scan-records` constants (`SCAN_RECORDS_PROFILE_CHECK_ROWS`: each row names its requirement, file and field). A Profile requires its rows and those of every smaller Profile, so a result is never raised above what the files show. The files are the agent's own account: the check measures what the agent says it did, and no file proves a sub-agent was fresh. A ledger the agent could not have written honestly (a verifier recorded on a unit with no wave or no owner, an attempt out of order, a critic pass after a wave that never ran) is `unmet`. A Partial Scan (money ran out) is not checked, and a cloud Scan is not checked. The result is stored as `profile_met` on the Scan row, set with the findings of a succeeded Runner Scan (a Scan whose params carry a `runnerId`): `met` stores the profile asked for, `lesser` stores the smaller profile, `unmet` stores `none`, and a Scan that was not checked (a cloud Scan, a Partial Scan, a Scan that did not succeed, an old row) stores null, which reads as today. It is plain text, not a database enum, and the Scan's response carries it as `profileMet`. A unit a Focused run defers on purpose (`quick_profile_final_critic`) never counts against Focused, and counts as proof that its critic pass ran. A `deep` run's critic waves count as finished when one pass accepted nothing, or when two passes in a row accepted only units that repeat a covered unit's attack class and boundary (the Runner marks those passes converged). A verification shortfall is `run_status: "incomplete"` with `incomplete_reason: "verification_unavailable"`, which fails the Profile check (never `money_exhausted`, never a `PARTIAL:` line). Rows that need a fact only the edited Skill records (`critic_passes` and `final_verifiers` in `run-metadata.json`) are not shown by a Scan from an app built before that change, which therefore reads `lesser` or `unmet` for that reason, until the Runner is rebuilt. Left out of the table, because no file shows them: that each of the Skill's six phases ran, an independent second pass over units covered in a prior run (a Runner Scan has no prior run), and that a sub-agent was a fresh one. "Coverage" is not the word for this check: the dashboard's Coverage control picks the Profile, and the coverage ledger is a list of units.
+What the engine says a succeeded Runner Scan did: `met` (the `standard` work) or `unmet` (less than that). `lesser` (the work of a smaller Profile, which is named) exists only on old rows. It is a pure function of the files the agent wrote (`coverage-ledger.json`, `run-metadata.json`, `findings.json`), `checkRunnerProfile`, and reads the one table in the `scan-records` constants (`SCAN_RECORDS_PROFILE_CHECK_ROWS`: each row names its requirement, file and field). Each row is tagged with a Profile, and `standard` requires its own rows and the `quick` ones. The files are the agent's own account: the check measures what the agent says it did, and no file proves a sub-agent was fresh. A ledger the agent could not have written honestly (a verifier recorded on a unit with no wave or no owner, an attempt out of order, a critic pass after a wave that never ran) is `unmet`. A Partial Scan (money ran out) is not checked, and a cloud Scan is not checked. The result is stored as `profile_met` on the Scan row, set with the findings of a succeeded Runner Scan (a Scan whose params carry a `runnerId`): `met` stores `standard`, `unmet` stores `none`, and a Scan that was not checked (a cloud Scan, a Partial Scan, a Scan that did not succeed, an old row) stores null, which reads as today. It is plain text, not a database enum, and the Scan's response carries it as `profileMet`. A verification shortfall is `run_status: "incomplete"` with `incomplete_reason: "verification_unavailable"`, which fails the Profile check (never `money_exhausted`, never a `PARTIAL:` line). Rows that need a fact only the edited Skill records (`critic_passes` and `final_verifiers` in `run-metadata.json`) are not shown by a Scan from an app built before that change, which therefore reads `unmet` for that reason, until the Runner is rebuilt. Left out of the table, because no file shows them: that each of the Skill's six phases ran, an independent second pass over units covered in a prior run (a Runner Scan has no prior run), and that a sub-agent was a fresh one. "Coverage" is not the word for this check: on a Scan's page it labels the Profile, and the coverage ledger is a list of units.
 _Avoid_: Coverage check, coverage
 
 **Coverage unit**:
@@ -239,11 +243,23 @@ A line of code of a Repo (`scan_repo_branches`). It is known by its exact name, 
 _Avoid_: Ref (a ref can also be a tag or a commit)
 
 **One-off Scan**:
-A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake. A Fix check is always one.
+A Scan that ends with no Branch: its `ref` is a tag or a commit that is not the latest of exactly one tracked Branch, the clone was on a detached HEAD, or the Repo has no free slot. It records its Findings and can count toward a Verdict, but it adds nothing to any Branch's findings, and it saves the reason (`untracked_reason`). A `ref` is fetched as a branch first (`refs/heads/NAME`), so a tag with the same name as a branch is never read by mistake. A Fix check is always one, but it records no Findings and counts toward no Verdict.
 
 **Fix check**:
-A full one-off Scan that names a first Scan and looks again for the open problems of the Branch that Scan read. Each is answered found again, not found or not re-checked. It closes, reopens and decides nothing: "not found" is never "fixed". ADR 0004 holds the rules.
-_Avoid_: Verify, retest, rescan
+A one-off Scan that names a first Scan and verifies whether open problems of the Branch that Scan read are fixed. It looks for no new problems. Each problem is answered Fix seen, Still there or Can't tell. It closes, reopens and decides nothing: "Fix seen" is not the decision `fixed`. ADR 0004 holds the rules.
+_Avoid_: Retest, rescan
+
+**Fix seen**:
+A Fix check's answer that names the code which now stops the problem: the vulnerable code deleted, or a guard at the place or elsewhere. Code that only moved is not a fix.
+_Avoid_: Fixed (a person's decision), not found
+
+**Still there**:
+A Fix check's answer that the flaw remains.
+_Avoid_: Found again
+
+**Can't tell**:
+A Fix check's answer for everything else, including code it could not find and a problem it did not reach.
+_Avoid_: Not re-checked
 
 **History**:
 What the older `lite` Scans recorded about a Branch's problems (`scan_repo_findings`), one row per fingerprint. The state is `open`, `fixed_by_code` (a Scan checked and it was gone) or `regressed` (it was fixed and came back). It is frozen: no Scan writes it any more and its rows are never changed. It is read for state only: a Branch's finding that has a History row takes its state from it, even when a later Scan saw the problem again. Any other finding is `open`. The Branch's findings, not the History, are what the pages list and count (see Branch). The "not re-checked" flag stored on its rows is no longer read.
@@ -255,11 +271,11 @@ An unresolved problem from the History that the older `lite` Scans were handed (
 A Finding whose fingerprint a succeeded Scan of the Repo that started earlier, on any Branch, already holds: it is stored with `origin` `carried`, the others with `new`, and a Scan's summary and its "new" badges count the two (#699). The dashboard's comparison with the previous Scan stays per Branch. Rows stored before are not corrected. In older `lite` Scans it meant a Prior finding that the agent re-checked and still saw.
 
 **Verdict**:
-The answer to "can this commit ship?": `pass`, `fail` or `cannot_tell`. It belongs to one commit and is computed on each request from the Scans of that commit. `pass` means the Scans found nothing over the limit, never that the commit is safe. `cannot_tell` means the Scans cannot be trusted yet (their Verdict weight is below 1, or a Prior finding was left unchecked). Only `pass` ships.
+The answer to "can this commit ship?": `pass`, `fail`, `needs_review` or `cannot_tell`. It belongs to one commit and is computed on each request from the Scans of that commit. `pass` means the Scans found nothing over the limit, never that the commit is safe. `fail` means proven problems are over the limit. `needs_review` means nothing proven is over the limit, but an open Finding is unproven (`needs_validation`) and a person has to check it. `cannot_tell` means the Scans cannot be trusted yet (their Verdict weight is below 1, or a Prior finding was left unchecked), and it wins over the others. Only `pass` ships.
 _Avoid_: Acceptance rate, score, safe
 
 **Verdict weight**:
-How much one succeeded Scan adds to the Verdict of its commit: `quick` 1, `standard` 1, `deep` 1, and an old `lite` Scan 1 (`VERDICT_SCAN_WEIGHTS`). The weight is read from the Skill first, so a `lite` Scan weighs 1 whatever its Profile. A Scan with a `profile_met` weighs the profile it MET, not the one it asked for (a lesser Scan weighs what the smaller profile weighs), and a Scan that met `none` weighs 0. A Scan with no `profile_met` (a cloud Scan, an old row) weighs the profile it asked for. A Partial Scan weighs 0 (checked before `profile_met`), and so does an older full Scan whose findings were never recorded. With every profile at 1, `profile_met` changes only one thing today: `none` weighs 0. A Scan that met `none` is still read: it is listed in the Verdict's `scans.ids` and its findings count as open, so alone it gives `cannot_tell` with the reason `too_few_scans`, not `not_scanned`. A commit has a Verdict when its Scans weigh 1 or more (`VERDICT_MIN_SCANS`).
+How much one succeeded Scan adds to the Verdict of its commit: 1 for a Scan that met the standard work, 0 for one that didn't. Old Scans keep theirs (`VERDICT_SCAN_WEIGHTS`: `quick`, `deep` and `lite` also weigh 1). The weight is read from the Skill first, so a `lite` Scan weighs 1 whatever its Profile. A Scan with a `profile_met` weighs the profile it MET (an old `lesser` row weighs what the smaller profile weighs), and a Scan that met `none` weighs 0. A Scan with no `profile_met` (a cloud Scan, an old row) weighs the profile it asked for. A Partial Scan weighs 0 (checked before `profile_met`), and so does an older full Scan whose findings were never recorded. A Scan that met `none` is still read: it is listed in the Verdict's `scans.ids` and its findings count as open, so alone it gives `cannot_tell` with the reason `too_few_scans`, not `not_scanned`. A commit has a Verdict when its Scans weigh 1 or more (`VERDICT_MIN_SCANS`).
 _Avoid_: Points, score
 
 **Accepted risk**:
@@ -271,7 +287,7 @@ One security problem a Scan's verifier decided, with a status of `confirmed` or 
 _Avoid_: Bug, issue, vulnerability (until a person checks it)
 
 **Attack path**:
-The ordered steps through the code that lead from an entry point to the harm, kept with a Finding (`trace` in the record, `attackPath` in the response). Each step has a kind, a short label, a file and a line. The confirmed Finding marks the step where the fix goes. The finding sheet draws it as the problem picture and the fix picture. It is never called a Trace, and it is not the Scan's Trace.
+The ordered steps through the code that lead from an entry point to the harm, kept with a Finding (`trace` in the record, `attackPath` in the response). Each step has a kind, a short label, a file and a line. The confirmed Finding marks the step where the fix goes. The finding sheet draws it as the Attack path graph: one graph that shows the steps, the harm and, for a confirmed Finding, where the fix goes. It is never called a Trace, and it is not the Scan's Trace.
 _Avoid_: Trace (that is the Scan's list of Trace entries), call chain, data flow
 
 **Plain words**:
@@ -325,7 +341,7 @@ A value stored in the Worker, not in git, such as `ANTHROPIC_API_KEY` or `SCAN_A
 _Avoid_: Env var (an env var is not always secret)
 
 **Budget cap**:
-The most dollars the agent may spend in one Scan (`--max-budget-usd`), and the one pool that all its Phases spend from. A new Scan's cap is its Profile's cap (`SCAN_PROFILE_CAPS_USD`: $12, $24 and $50, provisional). A request may lower it, never raise it, except a Runner Scan's, which may raise it up to `RUNNER_MAX_BUDGET_USD` ($50, its own ceiling). `MAX_BUDGET_FULL_USD` ($50) is the ceiling that guards that table for full Scans. ADR 0006 holds the rules.
+The most dollars the agent may spend in one Scan (`--max-budget-usd`), and the one pool that all its Phases spend from. The cap is $24 for every new Scan (`SCAN_CAP_USD`), whatever the model. A request may lower it, never raise it, except a Runner Scan's, which may raise it up to `RUNNER_MAX_BUDGET_USD` ($50, its own ceiling). `MAX_BUDGET_FULL_USD` ($50) is the ceiling that guards that cap for cloud Scans. ADR 0006 holds the rules.
 _Avoid_: Limit, quota
 
 **Pool**:
@@ -333,7 +349,7 @@ The Budget cap shared by all the Phases of one Scan: no Phase has a share of its
 _Avoid_: Budget (a Budget cap is the whole Pool), share, slice
 
 **Monthly budget**:
-An optional guard on the dollars an Account may spend on scans in a UTC calendar month: `tenants.monthly_scan_budget_usd`. On a Plan it applies only once an admin with the Power `company:usage:budget:update` sets it, and it counts in credit dollars (cost times the Plan's markup). A new scan is refused with `MONTHLY_BUDGET_EXCEEDED` when spent plus the cap of running scans plus its own cap would pass it. For a full Scan the refusal names the biggest smaller profile whose cap would fit, or says the budget is too low for any profile and what is left. The default monthly budget (`MONTHLY_BUDGET_USD`) no longer applies to a new Scan: a Plan Account has only the admin's override, and an Account with no Plan and no key of its own is refused before the budget is read.
+An optional guard on the dollars an Account may spend on scans in a UTC calendar month: `tenants.monthly_scan_budget_usd`. On a Plan it applies only once an admin with the Power `company:usage:budget:update` sets it, and it counts in credit dollars (cost times the Plan's markup). A new scan is refused with `MONTHLY_BUDGET_EXCEEDED` when spent plus the cap of running scans plus its own cap would pass it. The refusal says how much of the budget is left. The default monthly budget (`MONTHLY_BUDGET_USD`) no longer applies to a new Scan: a Plan Account has only the admin's override, and an Account with no Plan and no key of its own is refused before the budget is read.
 _Avoid_: Quota
 
 **Budget allowance**:
@@ -498,8 +514,16 @@ An admin clearing another member's Two-factor because the Login lost both its Au
 _Avoid_: unlock, disable (for an admin's action)
 
 **Checked, not found**:
-What the Branch shows for an open problem the latest full Scan did not see, when that Scan's check Phase looked at it again and answered `gone`. Without that answer the problem shows as not re-checked. It changes no state and no Verdict.
+What the Branch shows for an open problem the latest full Scan did not see, when that Scan's check Phase looked at it again and answered `gone`. Without that answer the problem shows as not re-checked. It changes no state and no Verdict. When that Scan read the same commit as a Scan that saw the problem, it shows as Scans disagree instead.
 _Avoid_: closed, fixed, resolved
+
+**Scans disagree**:
+Two Scans of one commit answer differently about a problem: one reported it and a later one checked and called it gone. The code did not change, so it stays open until a person decides it. A problem the earlier Scan did not report reads "Found for the first time", not "New". Comparisons across commits keep their own words.
+_Avoid_: fixed, new, regression (for two Scans of one commit)
+
+**Commit total**:
+The problems all succeeded Scans of one commit reported, each counted once, with how many of those Scans reported each ("Reported by X of Y Scans"). Failed and Stopped Scans are left out, and a Partial Scan is counted and noted. It exists from two Scans of a commit on, and changes no severity and no Verdict.
+_Avoid_: confirmed by
 
 **Service token**:
 The secret `SCAN_API_TOKEN`. Only a server holds it, and every `/scans` route needs it as a bearer token.

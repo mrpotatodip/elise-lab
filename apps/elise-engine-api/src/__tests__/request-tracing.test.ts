@@ -148,7 +148,6 @@ describe("request tracing", () => {
       span: () => {
         throw new Error("tracer down");
       },
-      context: (f) => f(),
     });
     const failing = await callWith({ telemetry: { tracer: broken } });
 

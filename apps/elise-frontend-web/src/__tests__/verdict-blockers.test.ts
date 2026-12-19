@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Verdict } from "#/modules/scan";
-import { openProblemsSummary, verdictBlockers } from "#/modules/scan/utils/verdict-blockers";
+import { openCheckState, openProblemsSummary, verdictBlockers } from "#/modules/scan/utils/verdict-blockers";
 
 const open = (fingerprint: string, severity: Verdict["open"][number]["severity"]): Verdict["open"][number] => ({
   fingerprint,
@@ -71,5 +71,29 @@ describe("openProblemsSummary", () => {
     },
   ])("says $text for $blocking of $open", ({ open: total, blocking, text }) => {
     expect(openProblemsSummary(total, blocking)).toBe(text);
+  });
+});
+
+describe("openProblemsSummary with findings to check", () => {
+  it.each([
+    { proven: 0, blocking: 0, toCheck: 1, text: "0 proven, 1 to check." },
+    {
+      proven: 2,
+      blocking: 1,
+      toCheck: 3,
+      text: "2 proven, 3 to check. Proven problems that block shipping are marked in the list below.",
+    },
+  ])("counts the two apart: $proven proven, $toCheck to check", ({ proven, blocking, toCheck, text }) => {
+    expect(openProblemsSummary(proven, blocking, toCheck)).toBe(text);
+  });
+});
+
+describe("openCheckState", () => {
+  it.each([
+    { name: "only unproven findings and too few scans", counts: { needsValidation: 1 }, state: "wait" },
+    { name: "a proven problem over the limit too", counts: { needsValidation: 1, high: 1 }, state: "fail" },
+    { name: "medium problems within the limit", counts: { medium: 3 }, state: "ok" },
+  ])("is $state with $name", ({ counts, state }) => {
+    expect(openCheckState({ ...verdict([], counts), verdict: "cannot_tell" })).toBe(state);
   });
 });

@@ -73,14 +73,32 @@ fn scan_text_prints_the_id_and_link() {
 }
 
 #[test]
-fn scan_sends_the_branch_budget_and_profile_whatever_name_the_profile_goes_by() {
-    let (engine, runner) = seeded();
+fn scan_sends_the_branch_and_budget_and_takes_the_one_profile_by_either_name() {
+    for profile in ["standard", "Balanced"] {
+        let (engine, runner) = seeded();
 
-    let output = runner.run(&["scan", "acme/widgets", "--branch", "dev", "--profile", "exhaustive", "--budget=7.5", "--yes"], "");
+        let output = runner.run(&["scan", "acme/widgets", "--branch", "dev", "--profile", profile, "--budget=7.5", "--yes"], "");
+
+        assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+        let sent = &engine.scan_posts()[0];
+        assert_eq!(
+            (sent["ref"].clone(), sent["profile"].clone(), sent["max_budget_usd"].clone()),
+            (json!("dev"), json!("standard"), json!(7.5))
+        );
+    }
+}
+
+#[test]
+fn a_fix_check_on_this_computer_tells_elise_it_can_verify_before_it_starts() {
+    let (engine, runner) = seeded();
+    paired(&engine, &runner);
+    engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--runner", RUNNER_ID, "--yes"], "");
 
     assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
-    let sent = &engine.scan_posts()[0];
-    assert_eq!((sent["ref"].clone(), sent["profile"].clone(), sent["max_budget_usd"].clone()), (json!("dev"), json!("deep"), json!(7.5)));
+    let sources = engine.claims().iter().map(|claim| claim["sources"].to_string()).collect::<String>();
+    assert!(sources.contains("verify_fix"), "{sources}");
 }
 
 #[test]
@@ -97,48 +115,118 @@ fn scan_with_fix_check_names_the_first_scan_by_a_prefix_of_its_id() {
 }
 
 #[test]
-fn scan_shows_the_chosen_model_effort_and_folders_before_start_and_sends_them() {
+fn the_end_of_a_waited_verify_only_fix_check_says_it_did_not_look_for_new_problems() {
+    let (engine, runner) = seeded();
+    let first = "0abcdef12-1111-4111-8111-111111111111";
+    engine.add_scan(support::scan_json(first, WIDGETS, "acme/widgets", "succeeded"));
+    engine.script_new_scan(&["succeeded"]);
+    engine.set_report(NEW_SCAN_ID, "# Report\n");
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--yes", "--wait"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains("it did not look for new problems"), "{}{}", output.stdout, output.stderr);
+    assert!(output.stdout.contains("verify the open problems of Scan"), "{}", output.stdout);
+    assert!(output.stdout.contains(&format!("elise diff {NEW_SCAN_ID}")), "{}", output.stdout);
+}
+
+#[test]
+fn fail_on_of_a_fix_check_exits_10_unless_every_problem_at_or_above_the_severity_is_fix_seen() {
+    let first = "0abcdef12-1111-4111-8111-111111111111";
+    let problem = |severity: &str, answer: &str| json!({ "fingerprint": format!("{severity}-{answer}"), "severity": severity, "title": "Old", "answer": answer });
+    for (answers, code, matching) in [
+        (vec![problem("high", "still_there"), problem("medium", "fix_seen")], 10, 1),
+        (vec![problem("critical", "cant_tell"), problem("high", "cant_tell")], 10, 2),
+        (vec![problem("critical", "fix_seen"), problem("medium", "still_there")], 0, 0),
+        (vec![], 0, 0),
+    ] {
+        let (engine, runner) = seeded();
+        engine.add_scan(support::scan_json(first, WIDGETS, "acme/widgets", "succeeded"));
+        engine.script_new_scan(&["succeeded"]);
+        engine.set_report(NEW_SCAN_ID, "# Report\n");
+        engine.set_diff(NEW_SCAN_ID, json!({ "scanId": NEW_SCAN_ID, "fixCheck": { "firstScanId": first, "answers": answers } }));
+
+        let args = ["scan", "acme/widgets", "--fix-check", "0abcdef1", "--yes", "--wait", "--fail-on", "high", "--json"];
+        let output = runner.run(&args, "");
+
+        assert_eq!(output.code, code, "{answers:?}: {}{}", output.stdout, output.stderr);
+        assert_eq!(json_of(&output)["scan"]["failOn"], json!({ "severity": "high", "matching": matching }), "{answers:?}");
+    }
+}
+
+#[test]
+fn a_folder_with_a_fix_check_is_refused_before_anything_starts() {
+    let (engine, runner) = seeded();
+
+    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--folder", "apps/api", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "fix_check_takes_no_folder");
+    assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
+}
+
+#[test]
+fn each_finding_of_a_fix_check_is_sent_to_elise_which_checks_only_those() {
+    let (engine, runner) = seeded();
+    engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
+    let args = ["scan", "acme/widgets", "--fix-check", "0abcdef1", "--finding", "aaaaaaaa", "--finding", "bbbbbbbb", "--yes", "--json"];
+
+    let output = runner.run(&args, "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    assert_eq!(engine.scan_posts()[0]["fix_check_findings"], json!(["aaaaaaaa", "bbbbbbbb"]));
+}
+
+#[test]
+fn a_finding_without_a_fix_check_is_refused_before_anything_starts() {
+    let (engine, runner) = seeded();
+
+    let output = runner.run(&["scan", "acme/widgets", "--finding", "aaaaaaaa", "--yes", "--json"], "");
+
+    assert_eq!(output.code, 2, "{}{}", output.stdout, output.stderr);
+    assert_eq!(json_of(&output)["error"]["code"], "finding_needs_fix_check", "{}", output.stdout);
+    assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
+}
+
+#[test]
+fn scan_shows_the_model_spend_limit_and_folders_before_start_and_sends_any_model_as_typed() {
     let (engine, mut runner) = seeded();
     asking(&mut runner);
-    let chosen = ["scan", "acme/widgets", "--model", "haiku", "--effort", "Max", "--folder", "apps/api", "--folder=packages/db"];
+    let chosen = ["scan", "acme/widgets", "--model", "opus[1m]", "--folder", "apps/api", "--folder=packages/db"];
 
     let declined = runner.run(&chosen, "n\n");
     let plain = runner.run(&["scan", "acme/widgets"], "n\n");
     let started = runner.run(&[&chosen[..], &["--yes", "--json"]].concat(), "");
 
     assert_eq!((declined.code, plain.code, started.code), (1, 1, 0), "{}{}", started.stdout, started.stderr);
-    for line in ["Model:   claude-haiku-5-5", "Effort:  max", "Folders: apps/api, packages/db (a Partial Scan)"] {
+    for line in ["Model:   opus[1m]", "Cap:     $24.00 (the default)", "Folders: apps/api, packages/db (a Partial Scan)"] {
         assert!(declined.stdout.contains(line), "{line}: {}", declined.stdout);
     }
-    for line in ["Model:   the default", "Effort:  the default", "Folders: all"] {
+    for line in ["Model:   the one in that computer's Claude Code settings, else Claude Code's default", "Folders: all"] {
         assert!(plain.stdout.contains(line), "{line}: {}", plain.stdout);
     }
     let sent = &engine.scan_posts()[0];
-    assert_eq!(
-        (&sent["model"], &sent["effort"], &sent["scope_paths"]),
-        (&json!("claude-haiku-5-5"), &json!("max"), &json!(["apps/api", "packages/db"]))
-    );
-    let shown = &json_of(&started)["scan"];
-    assert_eq!(
-        (&shown["model"], &shown["effort"], &shown["folders"]),
-        (&json!("claude-haiku-5-5"), &json!("max"), &json!(["apps/api", "packages/db"]))
-    );
+    assert_eq!((&sent["model"], &sent["scope_paths"]), (&json!("opus[1m]"), &json!(["apps/api", "packages/db"])));
+    assert!(sent.get("effort").is_none(), "{sent}");
+    assert_eq!(json_of(&started)["scan"]["model"], json!("opus[1m]"));
 }
 
 #[test]
-fn a_model_or_effort_that_is_not_offered_exits_2_naming_the_ones_that_are() {
+fn a_profile_or_effort_that_was_removed_or_a_broken_model_exits_2_and_says_what_to_do() {
     let (engine, runner) = seeded();
 
-    for (flag, code, allowed) in [
-        ("--model=opus", "bad_model", "claude-sonnet-5-5 (sonnet), claude-haiku-5-5 (haiku)"),
-        ("--effort=extreme", "bad_effort", "low, medium, high, xhigh, max"),
+    for (flag, code, said) in [
+        ("--profile=quick", "bad_profile", "leave out `--profile`"),
+        ("--profile=deep", "bad_profile", "leave out `--profile`"),
+        ("--effort=max", "bad_effort", "leave out `--effort`"),
+        ("--model=two words", "bad_model", "model"),
     ] {
         let output = runner.run(&["scan", "acme/widgets", flag, "--yes", "--json"], "");
 
         assert_eq!(output.code, 2, "{}", output.stdout);
         let failed = json_of(&output);
         assert_eq!(failed["error"]["code"], code);
-        assert!(failed["error"]["message"].as_str().unwrap().contains(allowed), "{}", output.stdout);
+        assert!(failed["error"]["message"].as_str().unwrap().contains(said), "{}", output.stdout);
     }
 
     assert!(engine.scan_posts().is_empty() && engine.access_requests().is_empty());
@@ -197,13 +285,13 @@ fn scan_in_a_terminal_shows_a_summary_and_starts_only_after_a_yes() {
     let (engine, mut runner) = seeded();
     asking(&mut runner);
 
-    let declined = runner.run(&["scan", "acme/widgets", "--profile", "quick", "--budget", "4"], "n\n");
+    let declined = runner.run(&["scan", "acme/widgets", "--budget", "4"], "n\n");
     let none = runner.run(&["scan", "acme/widgets"], "\n");
-    let accepted = runner.run(&["scan", "acme/widgets", "--profile", "quick", "--budget", "4"], "y\n");
+    let accepted = runner.run(&["scan", "acme/widgets", "--budget", "4"], "y\n");
 
     assert_eq!((declined.code, none.code, accepted.code), (1, 1, 0), "{}{}", accepted.stdout, accepted.stderr);
     assert_eq!(engine.scan_posts().len(), 1);
-    for line in ["Repo:    acme/widgets", "Branch:  main", "Profile: quick", "Cap:     $4.00", "Runner:  build-box"] {
+    for line in ["Repo:    acme/widgets", "Branch:  main", "Cap:     $4.00", "Runner:  build-box"] {
         assert!(declined.stdout.contains(line), "{line}: {}", declined.stdout);
     }
     assert!(declined.stderr.contains("Nothing was started"), "{}", declined.stderr);

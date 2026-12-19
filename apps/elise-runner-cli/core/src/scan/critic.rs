@@ -1,8 +1,7 @@
 use super::answer::{distinct, from_the_root, in_repo, Refusals};
 use super::candidates::candidates;
 use super::files::agent_text;
-use super::job::{Job, Profile};
-use super::runner_phase::MONEY;
+use super::job::Job;
 use super::runner_phase::{listed, short};
 use super::skill_text::{between, companion_list, core_principles, more_block_names, part, read_file, without_more_blocks, RUNNER_RULES};
 use serde_json::{json, Map, Value};
@@ -11,10 +10,8 @@ use std::path::{Path, PathBuf};
 
 pub(super) const CRITIC_ANSWER: &str = r#"{"type":"object","properties":{"missing_units":{"type":"array","items":{"type":"object"}},"reassign_ids":{"type":"array","items":{"type":"string"}},"reassign_reasons":{"type":"object"},"resolved_prior_leads":{"type":"array","items":{"type":"string"}},"stop":{"type":"boolean"}},"required":["missing_units","reassign_ids"]}"#;
 
-pub(super) const QUICK_FINAL_CRITIC: &str = "quick_profile_final_critic";
-const STANDARD_LAST_CRITIC: &str = "standard_profile_last_critic";
+const LAST_CRITIC: &str = "standard_profile_last_critic";
 const CRITIC_GAP: &str = "coverage_critic_gap";
-const QUICK_SUBSYSTEM: &str = "profile/quick/all-in-scope-subsystems";
 const CLASS_PREFIX: &str = "ATTACK-CLASSES.md#";
 const REOPENABLE: [&str; 3] = ["blocked", "covered", "candidate"];
 
@@ -40,12 +37,8 @@ pub(super) fn is_critic_gap(unresolved: &str) -> bool {
     unresolved.starts_with(CRITIC_GAP)
 }
 
-pub(super) fn deferral(profile: Profile, earlier_passes: usize) -> Option<&'static str> {
-    match profile {
-        Profile::Quick => Some(QUICK_FINAL_CRITIC),
-        Profile::Deep => None,
-        Profile::Standard => (earlier_passes > 0).then_some(STANDARD_LAST_CRITIC),
-    }
+pub(super) fn deferral(earlier_passes: usize) -> Option<&'static str> {
+    (earlier_passes > 0).then_some(LAST_CRITIC)
 }
 
 pub(super) struct CriticSkill {
@@ -104,10 +97,9 @@ fn lines(values: impl Iterator<Item = String>) -> String {
 impl Critic<'_> {
     pub(super) fn prompt(&self) -> String {
         let (skill, out) = (self.skill, self.work.join("out"));
-        let profile = self.job.profile().name();
-        let mut parts = vec![format!(
-            "You are the coverage critic of a security audit.\nProfile: {profile}\nYou are a fresh agent: you neither mapped nor hunted this repository. You propose coverage, not findings."
-        )];
+        let mut parts = vec![
+            "You are the coverage critic of a security audit.\nYou are a fresh agent: you neither mapped nor hunted this repository. You propose coverage, not findings.".to_string(),
+        ];
         parts.push(RUNNER_RULES.to_string());
         if !self.job.scope_paths.is_empty() {
             parts.push(format!(
@@ -150,7 +142,6 @@ impl Critic<'_> {
 pub(super) struct Reviewed {
     pub(super) ledger: Vec<Value>,
     pub(super) accepted: usize,
-    pub(super) converged: bool,
     pub(super) queued: HashMap<String, String>,
     pub(super) refused: Vec<String>,
 }
@@ -182,8 +173,7 @@ fn inside(path: &str, folders: &[String]) -> bool {
 
 impl Review<'_> {
     pub(super) fn read(&self, ledger: &[Value], answer: &Value, mut refusals: Refusals) -> Result<Reviewed, String> {
-        let converged = self.deferral != Some(MONEY);
-        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, converged, queued: HashMap::new(), refused: Vec::new() };
+        let mut reviewed = Reviewed { ledger: ledger.to_vec(), accepted: 0, queued: HashMap::new(), refused: Vec::new() };
         let reassigned = answer["reassign_ids"].as_array().ok_or("reassign_ids must be a list, empty when there is none")?;
         let missing = answer["missing_units"].as_array().ok_or("missing_units must be a list, empty when there is none")?;
         let mut ids = Vec::new();
@@ -217,7 +207,6 @@ impl Review<'_> {
             return;
         };
         reviewed.accepted += 1;
-        reviewed.converged = false;
         let held_for_its_candidate = self.deferral.filter(|_| status == "candidate");
         if let Some(deferral) = held_for_its_candidate {
             let mut unresolved: Vec<String> = listed(unit, "unresolved").map(str::to_string).collect();
@@ -260,10 +249,7 @@ impl Review<'_> {
                 .ok_or_else(|| format!("{field} must be text"))
         };
         let (surface, boundary, why) = (said("surface")?, said("boundary")?, said("reason")?);
-        let subsystem = match self.job.profile() {
-            Profile::Quick => QUICK_SUBSYSTEM.to_string(),
-            _ => said("subsystem")?,
-        };
+        let subsystem = said("subsystem")?;
         let mut class = said("attack_class")?;
         if !class.contains(".md#") {
             class = format!("{CLASS_PREFIX}{class}");
@@ -296,14 +282,8 @@ impl Review<'_> {
                 excluded.push(json!({ "block": block, "reason": reason }));
             }
         }
-        let mut refs = json!({ "surface": surface, "boundary": boundary, "subsystem": subsystem, "attack_class": class });
-        let mut order = vec![&surface, &boundary, &subsystem, &class];
-        let deep = self.job.profile() == Profile::Deep;
-        let lifecycle = Some(short(proposed["lifecycle"].as_str().unwrap_or_default())).filter(|text| deep && !text.is_empty());
-        if let Some(lifecycle) = &lifecycle {
-            refs["lifecycle"] = json!(lifecycle);
-            order.push(lifecycle);
-        }
+        let refs = json!({ "surface": surface, "boundary": boundary, "subsystem": subsystem, "attack_class": class });
+        let order = [&surface, &boundary, &subsystem, &class];
         let id = order.iter().map(|reference| encoded(reference)).collect::<Vec<_>>().join("::");
         if reviewed.ledger.iter().any(|unit| unit["coverage_id"] == id.as_str()) {
             return Ok(());
@@ -314,24 +294,16 @@ impl Review<'_> {
             (false, Some(deferral)) => ("deferred", json!([deferral, why])),
             (false, None) => ("planned", json!([])),
         };
-        let mut unit = json!({
+        let unit = json!({
             "coverage_id": id, "canonical_refs": refs, "surface": surface, "boundary": boundary, "subsystem": subsystem,
             "attack_class": class, "starting_paths": paths, "ordinary_attack_class_block": ordinary,
             "selected_companion_blocks": companions, "excluded_blocks": excluded, "prior_status": "none", "attempts": [],
             "wave": self.wave + 1, "status": status, "agent_id": null, "reviewed_paths": [], "local_checks": [],
             "result_fingerprints": [], "unresolved": unresolved
         });
-        if let Some(lifecycle) = lifecycle {
-            unit["lifecycle"] = json!(lifecycle);
-        }
-        let repeats = reviewed
-            .ledger
-            .iter()
-            .any(|known| known["status"] == "covered" && known["attack_class"] == class.as_str() && known["boundary"] == boundary.as_str());
         reviewed.ledger.push(unit);
         if !outside {
             reviewed.accepted += 1;
-            reviewed.converged &= repeats;
             if self.deferral.is_none() {
                 reviewed.queued.insert(id, why);
             }
@@ -366,23 +338,10 @@ mod tests {
         assert_in_shared_start(shared_start(&a, &b), &[&skill.rules, &skill.classes, &skill.principles, "ARCH NOTES"]);
     }
 
-    fn deep_review(deferral: Option<&'static str>) -> Reviewed {
-        let skill = CriticSkill::read(&bundled_skill_folder()).unwrap();
-        let job = Job { profile: Some("deep".to_string()), ..full_job(None, 50.0) };
-        let review = Review { skill: &skill, job: &job, repo: Path::new("."), wave: 1, deferral };
-        review.read(&[], &json!({ "missing_units": [], "reassign_ids": [] }), Refusals::new(false)).unwrap()
-    }
-
-    #[test]
-    fn an_empty_critic_pass_converges_unless_money_deferred_it() {
-        assert!(deep_review(None).converged);
-        assert!(!deep_review(Some(MONEY)).converged);
-    }
-
     #[test]
     fn a_missing_unit_named_after_a_more_block_is_refused() {
         let skill = CriticSkill::read(&bundled_skill_folder()).unwrap();
-        let job = Job { profile: Some("deep".to_string()), ..full_job(None, 50.0) };
+        let job = full_job(None, 50.0);
         let review = Review { skill: &skill, job: &job, repo: Path::new("."), wave: 1, deferral: None };
         let unit = |class: &str| json!({ "surface": "s", "boundary": "b", "subsystem": "x", "reason": "r", "attack_class": class, "starting_paths": ["Cargo.toml"] });
         let answer = json!({

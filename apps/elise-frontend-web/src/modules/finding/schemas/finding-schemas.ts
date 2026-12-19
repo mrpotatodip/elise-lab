@@ -12,6 +12,10 @@ export const RiskDetailsSchema = z.object({
   days: z.string(),
 });
 
+export const DismissalDetailsSchema = z.object({
+  note: z.string().trim().min(1, "Write what you checked, so the next person can see why this is not a problem."),
+});
+
 export {
   AcceptedRiskCheckSchema,
   CheckAcceptedRiskBodySchema,

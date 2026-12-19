@@ -3,7 +3,9 @@ use super::audit::execute;
 use super::claude_code::ClaudeCode;
 use super::control::{EndedJob, Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
+use super::model;
 use super::saved::{remove_expired_now_and_then, FolderLock, Places};
+use super::spend::budget_for;
 use super::tools::Tools;
 use crate::engine::client;
 use crate::engine::engine_url;
@@ -43,14 +45,11 @@ pub struct Job {
     #[serde(rename = "ref")]
     pub(super) git_ref: Option<String>,
     pub(super) skill: String,
+    #[serde(default)]
     pub(super) model: String,
-    pub(super) effort: String,
-    // The cap the server gives the Scan's profile. An older Worker sends none.
+    // The cap the server gives the Scan. An older Worker sends none.
     #[serde(default)]
     pub(super) profile_cap_usd: Option<f64>,
-    // The profile's name (quick, standard or deep): it sets the granularity of the ledger this app builds.
-    #[serde(default)]
-    pub(super) profile: Option<String>,
     pub(super) max_budget_usd: f64,
     // The folders of the repository the Scan is limited to, empty for a Scan of everything. An older engine sends none.
     #[serde(default)]
@@ -69,6 +68,8 @@ pub struct Job {
     #[serde(default)]
     pub(super) handover_files: Vec<HandoverFile>,
     pub(super) priors_json: String,
+    #[serde(default)]
+    pub(super) verify_only: bool,
     #[serde(skip)]
     pub(super) new_flow: bool,
 }
@@ -81,33 +82,6 @@ pub(super) fn runs_new_flow() -> bool {
 pub(super) struct HandoverFile {
     pub(super) name: String,
     pub(super) content: String,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Profile {
-    Quick,
-    Standard,
-    Deep,
-}
-
-impl Profile {
-    pub(super) fn name(self) -> &'static str {
-        match self {
-            Profile::Quick => "quick",
-            Profile::Standard => "standard",
-            Profile::Deep => "deep",
-        }
-    }
-}
-
-impl Job {
-    pub(super) fn profile(&self) -> Profile {
-        match self.profile.as_deref() {
-            Some("quick") => Profile::Quick,
-            Some("deep") => Profile::Deep,
-            _ => Profile::Standard,
-        }
-    }
 }
 
 pub(super) fn safe_handover_name(name: &str) -> bool {
@@ -172,11 +146,11 @@ pub async fn work_loop(store: &dyn TokenStore, tools: FindTools<'_>, settings_fi
 pub type FindTools<'a> = &'a (dyn Fn() -> Result<Tools, String> + Send + Sync);
 
 pub async fn claim(token: &str) -> Claimed {
-    ask_for_a_job(token, serde_json::json!({ "sources": JOB_SOURCES })).await
+    ask_for_a_job(token, serde_json::json!({ "sources": JOB_SOURCES, "ownModel": true })).await
 }
 
 pub async fn claim_scan(token: &str, scan_id: &str) -> Claimed {
-    ask_for_a_job(token, serde_json::json!({ "sources": JOB_SOURCES, "scanId": scan_id })).await
+    ask_for_a_job(token, serde_json::json!({ "sources": JOB_SOURCES, "ownModel": true, "scanId": scan_id })).await
 }
 
 async fn ask_for_a_job(token: &str, wanted: serde_json::Value) -> Claimed {
@@ -271,9 +245,10 @@ async fn run_traced_job(
     on_event: OnEvent<'_>,
     stop: &Stop,
 ) -> JobEnd {
-    job.new_flow = runs_new_flow();
+    job.new_flow = job.verify_only || runs_new_flow();
+    job.model = model::chosen(&job.model);
     let label = label_of(&job.repo);
-    on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone() });
+    on_event(Event::Claimed { scan_id: job.scan_id.clone(), repo: label.clone(), model: job.model.clone(), cap_usd: budget_for(&job) });
 
     let places = Places::of_this_computer();
     let private = places.make_private();
@@ -283,7 +258,7 @@ async fn run_traced_job(
     let unwanted = std::sync::Mutex::new(None);
     let ended = {
         let running = async {
-            match private.and_then(|()| tools()) {
+            match private.and_then(|()| model::check_high(&job.model)).and_then(|()| tools()) {
                 Ok(tools) => execute(token, &tools, &ClaudeCode::new(&tools), &job, settings, &places, on_event, &job_stop).await,
                 Err(error) => Err(error),
             }
@@ -360,6 +335,7 @@ pub(super) fn failed_report(work: &Path, error: String) -> Report {
         agent_log: read_agent_log(work),
         usage: agent_runs_by_phase(work),
         files: BTreeMap::new(),
+        model: model::reported(work),
     }
 }
 
@@ -368,7 +344,15 @@ async fn send_spent(token: &str, scan_id: &str, work: &Path) {
     if usage.is_empty() {
         return;
     }
-    let spent = Report { state: "failed", error: None, checkout: None, agent_log: None, usage, files: BTreeMap::new() };
+    let spent = Report {
+        state: "failed",
+        error: None,
+        checkout: None,
+        agent_log: None,
+        usage,
+        files: BTreeMap::new(),
+        model: model::reported(work),
+    };
     send_report(token, scan_id, &spent).await;
 }
 

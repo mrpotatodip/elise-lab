@@ -17,6 +17,7 @@ use crate::hunt_packs::write_hunt_packs;
 use crate::live;
 use crate::repo_index::write_repo_index;
 use crate::routes::write_route_list;
+use crate::scan_start::EFFORT;
 use crate::trace;
 use std::path::Path;
 use std::time::Duration;
@@ -117,7 +118,7 @@ impl<'a> ScanPlace<'a> {
             budget_is_a_limit,
             limit,
             model: &job.model,
-            effort: &job.effort,
+            effort: EFFORT,
             work: self.work,
             name,
             trace,

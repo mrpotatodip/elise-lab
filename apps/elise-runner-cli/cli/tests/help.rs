@@ -143,11 +143,39 @@ fn the_top_help_groups_commands_one_line_each() {
     let help = runner.run(&["--help"], "");
 
     assert_eq!(help.code, 0);
-    for command in table["commands"].as_array().unwrap() {
-        let line = format!("{:<17}{}", command["name"].as_str().unwrap(), command["summary"].as_str().unwrap());
-        assert!(help.stdout.lines().any(|found| found.trim() == line.trim()), "{line}\n{}", help.stdout);
+    for (key, label) in [("commands", "command"), ("topics", "topic")] {
+        for item in table[key].as_array().unwrap() {
+            let (name, summary) = (item["name"].as_str().unwrap(), item["summary"].as_str().unwrap());
+            let gap = help.stdout.lines().find_map(|found| found.trim().strip_prefix(name)?.strip_suffix(summary));
+            let gap = gap.unwrap_or_else(|| panic!("{label} {name} has no line of its own\n{}", help.stdout));
+            assert!(!gap.is_empty() && gap.trim().is_empty(), "{label} {name} meets its summary with no space: {gap:?}");
+        }
     }
     assert!(help.stdout.contains("Run Scans:"), "{}", help.stdout);
+}
+
+#[test]
+fn no_help_page_or_topic_ends_a_sentence_without_a_space() {
+    let runner = offline_runner();
+    let table = table(&runner);
+    let mut pages = vec![runner.run(&["--help"], "")];
+    for command in table["commands"].as_array().unwrap() {
+        pages.push(runner.run(&[command["name"].as_str().unwrap(), "--help"], ""));
+    }
+    for topic in table["topics"].as_array().unwrap() {
+        pages.push(runner.run(&["help", topic["name"].as_str().unwrap()], ""));
+    }
+
+    for page in pages {
+        assert_eq!(page.code, 0, "{}", page.stderr);
+        assert!(!page.stdout.trim().is_empty(), "a help page printed nothing");
+        let chars: Vec<char> = page.stdout.chars().collect();
+        for (at, window) in chars.windows(2).enumerate() {
+            let run_on = window[0] == '.' && window[1].is_ascii_uppercase();
+            let around: String = chars[at.saturating_sub(40)..(at + 40).min(chars.len())].iter().collect();
+            assert!(!run_on, "a sentence runs on near: {around}");
+        }
+    }
 }
 
 #[test]
@@ -168,26 +196,6 @@ fn an_unknown_topic_exits_2() {
 
     assert_eq!(output.code, 2);
     assert!(output.stderr.contains("no help for `nonsense`"), "{}", output.stderr);
-}
-
-#[test]
-fn the_scan_help_names_the_models_and_efforts_the_engine_takes() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/scan-settings/settings.json");
-    let shared: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let runner = offline_runner();
-    let table = table(&runner);
-    let scan = table["commands"].as_array().unwrap().iter().find(|command| command["name"] == "scan").unwrap();
-    let about = |flag: &str| scan["flags"].as_array().unwrap().iter().find(|known| known["name"] == flag).unwrap()["about"].clone();
-    let either = |mut names: Vec<String>| {
-        let last = names.pop().unwrap();
-        format!("{} or {last}.", names.join(", "))
-    };
-
-    let models = texts(&shared, "models").iter().map(|id| format!("{id} ({})", id.split('-').nth(1).unwrap())).collect();
-    let efforts = texts(&shared, "efforts").iter().map(|effort| effort.to_string()).collect();
-
-    assert_eq!(about("--model"), format!("The model that reads the code: {}", either(models)));
-    assert_eq!(about("--effort"), format!("How hard the model thinks: {}", either(efforts)));
 }
 
 const PINNED_EXIT_CODES: [(i64, &str, &str); 11] = [

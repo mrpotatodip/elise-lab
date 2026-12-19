@@ -1,27 +1,27 @@
-import * as OtlpLogger from "@effect/opentelemetry/OtlpLogger";
-import * as OtlpSerialization from "@effect/opentelemetry/OtlpSerialization";
-import * as FetchHttpClient from "@effect/platform/FetchHttpClient";
-import { Effect, HashMap, Layer, Logger, LogLevel } from "effect";
+import { Effect, Layer, Logger, type LogLevel } from "effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as OtlpExporter from "effect/observability/OtlpExporter";
+import * as OtlpLogger from "effect/observability/OtlpLogger";
+import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 import { runEffect } from "#/lib/effect-query";
 import type { LogRecord, LogSender } from "#/lib/log";
 import type { Bindings } from "#/types/variables";
 
 const SERVICE_NAME = "elise-engine-api";
 
-const LEVELS = { error: LogLevel.Error, warn: LogLevel.Warning, info: LogLevel.Info } as const;
+const LEVELS = { error: "Error", warn: "Warn", info: "Info" } as const satisfies Record<
+  LogRecord["level"],
+  LogLevel.LogLevel
+>;
 
 const replayInto = (otlp: Logger.Logger<unknown, void>) =>
   Logger.make<unknown, void>((options) => {
     // SAFETY: the only log call under this logger passes one LogRecord.
     const [record] = options.message as [LogRecord];
-    otlp.log({
-      ...options,
-      date: record.time,
-      logLevel: LEVELS[record.level],
-      message: record.message,
-      annotations: HashMap.fromIterable(Object.entries(record.fields)),
-    });
+    otlp.log({ ...options, date: record.time, logLevel: LEVELS[record.level], message: record.message });
   });
+
+const logWithFields = (record: LogRecord) => Effect.log(record).pipe(Effect.annotateLogs(record.fields));
 
 export const otlpLogSender = (
   env: Pick<Bindings, "AXIOM_TOKEN" | "AXIOM_LOGS_URL" | "AXIOM_LOGS_DATASET">,
@@ -48,10 +48,12 @@ export const otlpLogSender = (
     }).pipe(Effect.map(replayInto));
 
     await runEffect(
-      Effect.forEach(records, (record) => Effect.log(record), { discard: true }).pipe(
+      Effect.forEach(records, logWithFields, { discard: true }).pipe(
         Effect.provide(
-          Logger.replaceScoped(Logger.defaultLogger, logger).pipe(
-            Layer.provide(Layer.merge(FetchHttpClient.layer, OtlpSerialization.layerJson)),
+          Logger.layer([logger], { mergeWithExisting: false }).pipe(
+            Layer.provide(
+              Layer.mergeAll(FetchHttpClient.layer, OtlpSerialization.layerJson, OtlpExporter.layerFlusher),
+            ),
           ),
         ),
         Effect.provideService(FetchHttpClient.Fetch, watchedFetch),

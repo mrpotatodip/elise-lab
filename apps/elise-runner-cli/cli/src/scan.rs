@@ -4,6 +4,7 @@ use crate::commands::{self, confirm, dollars, fail};
 use crate::json;
 use crate::local_work;
 use crate::repos;
+use crate::results::VERIFY_ONLY;
 use crate::scan_args::ScanArgs;
 use crate::store::Store;
 use crate::Exit;
@@ -11,11 +12,13 @@ use elise_runner_core::cli_results;
 use elise_runner_core::engine::dashboard_url;
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::repo_name::{self, RepoName};
+use elise_runner_core::scan;
 use elise_runner_core::scan_start::{self, Choice, Progress, RunnerRow};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 
+const NO_SCAN: &str = "no-scan";
 const DEFAULT_TIMEOUT_SECS: u64 = 3600;
 const AFTER_RUN_SECS: u64 = 30;
 const POLL_EVERY: Duration = Duration::from_secs(5);
@@ -95,7 +98,21 @@ async fn follow(client: &EngineClient<'_>, scan_id: &str, seconds: u64, json: bo
     }
 }
 
+async fn report_job_sources_without_taking_a_job(store: &Store) {
+    if let Some(token) = store.tokens().token() {
+        scan::claim_scan(&token, NO_SCAN).await;
+    }
+}
+
 pub(crate) async fn choose_runner(store: &Store, client: &EngineClient<'_>, args: &ScanArgs) -> Result<RunnerRow, Exit> {
+    let runner = pick_runner(store, client, args).await?;
+    if args.fix_check.is_some() && scan_start::this_runner(store.tokens()).await.is_some_and(|here| here.id == runner.id) {
+        report_job_sources_without_taking_a_job(store).await;
+    }
+    Ok(runner)
+}
+
+async fn pick_runner(store: &Store, client: &EngineClient<'_>, args: &ScanArgs) -> Result<RunnerRow, Exit> {
     let json = args.json;
     let here = scan_start::this_runner(store.tokens()).await;
     if args.run {
@@ -172,28 +189,41 @@ pub async fn runners(store: &Store, json: bool) -> Exit {
     Exit::Ok
 }
 
-pub(crate) struct Choices<'a> {
-    pub(crate) profile: &'a str,
+pub(crate) struct Choices {
     pub(crate) budget: Option<f64>,
     pub(crate) settings: scan_start::Settings,
 }
 
-impl Choices<'_> {
-    pub(crate) fn say(&self, json: bool, runner: &str) {
+async fn model_shown(store: &Store, args: &ScanArgs, asked: Option<&str>, runner: &RunnerRow) -> String {
+    if let Some(asked) = asked {
+        return asked.to_string();
+    }
+    let here = args.run || scan_start::this_runner(store.tokens()).await.is_some_and(|here| here.id == runner.id);
+    if !here {
+        return "the one in that computer's Claude Code settings, else Claude Code's default".to_string();
+    }
+    match scan::own_model() {
+        Some(model) => format!("{model} (from your Claude Code settings)"),
+        None => "Claude Code's default".to_string(),
+    }
+}
+
+impl Choices {
+    pub(crate) async fn say(&self, store: &Store, args: &ScanArgs, runner: &RunnerRow) {
+        let json = args.json;
         let folders = match self.settings.folders.as_slice() {
             [] => "all".to_string(),
             chosen => format!("{} (a Partial Scan)", chosen.join(", ")),
         };
-        json::say(json, &format!("Profile: {}", self.profile));
-        json::say(json, &format!("Model:   {}", self.settings.model.unwrap_or("the default")));
-        json::say(json, &format!("Effort:  {}", self.settings.effort.unwrap_or("the default")));
-        json::say(json, &format!("Cap:     {}", self.budget.map(dollars).unwrap_or_else(|| "the profile's default".to_string())));
+        let cap = self.budget.map(dollars).unwrap_or_else(|| format!("{} (the default)", dollars(scan_start::DEFAULT_CAP_USD)));
+        json::say(json, &format!("Model:   {}", model_shown(store, args, self.settings.model.as_deref(), runner).await));
+        json::say(json, &format!("Cap:     {cap}"));
         json::say(json, &format!("Folders: {folders}"));
-        json::say(json, &format!("Runner:  {runner}"));
+        json::say(json, &format!("Runner:  {}", runner.name));
     }
 
     pub(crate) fn add_to(&self, shown: &mut Value) {
-        if let Some(model) = self.settings.model {
+        if let Some(model) = &self.settings.model {
             shown["model"] = json!(model);
         }
         if let Some(effort) = self.settings.effort {
@@ -207,13 +237,12 @@ impl Choices<'_> {
 
 pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     let json = args.json;
-    let profile = match args.profile.as_deref() {
-        None => scan_start::DEFAULT_PROFILE,
-        Some(text) => match scan_start::profile_of(text) {
-            Some(profile) => profile,
-            None => return usage(json, "bad_profile", &format!("`--profile` takes one of: {}", scan_start::profile_names())),
-        },
-    };
+    if args.profile.as_deref().is_some_and(|text| !scan_start::names_the_only_profile(text)) {
+        return usage(json, "bad_profile", "Every Scan does the standard work, so there is no profile to choose: leave out `--profile`.");
+    }
+    if args.effort.as_deref().is_some_and(|text| !scan_start::names_the_only_effort(text)) {
+        return usage(json, "bad_effort", "Every Scan runs at high effort: leave out `--effort`.");
+    }
     let budget = match args.budget.as_deref() {
         None => None,
         Some(text) => match text.parse::<f64>().ok().filter(|budget| budget.is_finite() && *budget > 0.0) {
@@ -225,17 +254,11 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         None => None,
         Some(text) => match scan_start::model_of(text) {
             Some(model) => Some(model),
-            None => return usage(json, "bad_model", &format!("`--model` takes one of: {}", scan_start::model_names())),
+            None => return usage(json, "bad_model", "`--model` takes a model name or ID, such as opus or claude-sonnet-5-5"),
         },
     };
-    let effort = match args.effort.as_deref() {
-        None => None,
-        Some(text) => match scan_start::effort_of(text) {
-            Some(effort) => Some(effort),
-            None => return usage(json, "bad_effort", &format!("`--effort` takes one of: {}", scan_start::effort_names())),
-        },
-    };
-    let choices = Choices { profile, budget, settings: scan_start::Settings { model, effort, folders: args.folders.clone() } };
+    let effort = args.effort.is_some().then_some(scan_start::EFFORT);
+    let choices = Choices { budget, settings: scan_start::Settings { model, effort, folders: args.folders.clone() } };
     let timeout = match args.timeout.as_deref() {
         None => DEFAULT_TIMEOUT_SECS,
         Some(text) => match scan_start::parse_timeout(text) {
@@ -253,6 +276,15 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         if !args.wait && !args.run {
             return usage(json, "fail_on_needs_wait", "`--fail-on` goes with `--wait`");
         }
+    }
+    if args.fix_check.is_some() && !args.folders.is_empty() {
+        let message =
+            "A fix check reads the files of the problems it checks, so it takes no folder: leave out `--folder` or `--fix-check`.";
+        return usage(json, "fix_check_takes_no_folder", message);
+    }
+    if args.fix_check.is_none() && !args.findings.is_empty() {
+        let message = "`--finding` names a problem for a fix check to verify: add `--fix-check`, or leave out `--finding`.";
+        return usage(json, "finding_needs_fix_check", message);
     }
     if let Some(exit) = archives::zip_flags_problem(args) {
         return exit;
@@ -311,9 +343,13 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
     let new_note = if added.is_some() { " (new: it will be added)" } else { "" };
     json::say(json, &format!("Repo:    {shown_repo}{new_note}"));
     json::say(json, &format!("Branch:  {}", shown_branch.as_deref().unwrap_or("the default branch")));
-    choices.say(json, &runner.name);
+    choices.say(store, args, &runner).await;
     if let Some(first) = &fix_check {
-        json::say(json, &format!("Check:   look again for the open problems of Scan {first}"));
+        let which = match args.findings.len() {
+            0 => "the open problems".to_string(),
+            count => format!("the {count} named open problems"),
+        };
+        json::say(json, &format!("Check:   verify {which} of Scan {first}"));
     }
     if !args.yes && !confirm("Start this Scan?") {
         return fail(json, Exit::Error, "declined", "Nothing was started.", "elise scan");
@@ -327,11 +363,12 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         provider: &provider,
         url: &url,
         branch: branch.as_deref(),
-        profile,
+        profile: scan_start::PROFILE,
         budget,
         runner_id: &runner.id,
         archive_id: None,
         fix_check_of: fix_check.as_deref(),
+        fix_check_findings: &args.findings,
         settings: &choices.settings,
     };
     let queued = match scan_start::start(&client, &request).await {
@@ -342,7 +379,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         "id": queued.scan_id,
         "repo": shown_repo,
         "branch": shown_branch,
-        "profile": queued.profile.as_deref().unwrap_or(profile),
+        "profile": queued.profile.as_deref().unwrap_or(scan_start::PROFILE),
         "capUsd": queued.max_budget_usd.or(budget),
         "runner": { "id": runner.id, "name": runner.name },
     });
@@ -360,6 +397,16 @@ async fn findings_at_or_above(client: &EngineClient<'_>, scan_id: &str, wanted: 
     Ok(findings
         .iter()
         .filter(|finding| finding.status != "rejected" && cli_results::severity_rank(finding.severity.as_deref()) <= limit)
+        .count() as u64)
+}
+
+async fn unverified_at_or_above(client: &EngineClient<'_>, scan_id: &str, wanted: &str) -> Result<u64, Denied> {
+    let limit = cli_results::severity_rank(Some(wanted));
+    let diff = cli_results::scan_diff(client, scan_id).await?;
+    let answers = diff["fixCheck"]["answers"].as_array().ok_or(Denied::Unreadable)?;
+    Ok(answers
+        .iter()
+        .filter(|problem| problem["answer"] != "fix_seen" && cli_results::severity_rank(problem["severity"].as_str()) <= limit)
         .count() as u64)
 }
 
@@ -416,8 +463,13 @@ pub(crate) async fn started(
             Err(why) => return access::denied(json, why),
         };
     shown["partial"] = json!(partial);
-    if args.fix_check.is_some() && done.status == "succeeded" {
-        json::say(json, &format!("See what Elise found again: elise diff {}", queued.scan_id));
+    if done.verify_only {
+        shown["verifyOnly"] = json!(true);
+        if done.status == "succeeded" {
+            json::say(json, &format!("{VERIFY_ONLY} See each answer: elise diff {}", queued.scan_id));
+        }
+    } else if args.fix_check.is_some() && done.status == "succeeded" {
+        json::say(json, &format!("See each answer: elise diff {}", queued.scan_id));
     }
     let spent = done.usage.as_ref().map(|usage| format!(" Cost {}.", dollars(usage.cost_usd))).unwrap_or_default();
     match (done.status.as_str(), partial) {
@@ -425,7 +477,12 @@ pub(crate) async fn started(
             let Some(wanted) = args.fail_on.as_deref().map(str::to_ascii_lowercase) else {
                 return end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), "");
             };
-            let matching = match findings_at_or_above(client, &queued.scan_id, &wanted).await {
+            let counted = if done.verify_only {
+                unverified_at_or_above(client, &queued.scan_id, &wanted).await
+            } else {
+                findings_at_or_above(client, &queued.scan_id, &wanted).await
+            };
+            let matching = match counted {
                 Ok(matching) => matching,
                 Err(why) => return access::denied(json, why),
             };
@@ -433,9 +490,17 @@ pub(crate) async fn started(
             if matching == 0 {
                 return end(json, Exit::Ok, shown, "", &format!("Scan succeeded.{spent} {link}"), "");
             }
-            let noun = if matching == 1 { "finding" } else { "findings" };
-            let message = format!("The Scan found {matching} {noun} at {wanted} or above.{spent} {link}");
-            end(json, Exit::FindingsFound, shown, "findings_at_or_above", &message, &format!("elise findings {}", queued.scan_id))
+            let (message, next) = if done.verify_only {
+                let noun = if matching == 1 { "problem" } else { "problems" };
+                let message =
+                    format!("No fix is seen for {matching} {noun} at {wanted} or above: still there or can't tell.{spent} {link}");
+                (message, format!("elise diff {}", queued.scan_id))
+            } else {
+                let noun = if matching == 1 { "finding" } else { "findings" };
+                let message = format!("The Scan found {matching} {noun} at {wanted} or above.{spent} {link}");
+                (message, format!("elise findings {}", queued.scan_id))
+            };
+            end(json, Exit::FindingsFound, shown, "findings_at_or_above", &message, &next)
         }
         ("succeeded", true) => {
             let why = match args.folders.as_slice() {

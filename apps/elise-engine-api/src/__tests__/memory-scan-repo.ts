@@ -181,6 +181,7 @@ export function memoryScanRepo() {
           ref: row.ref ?? null,
           fixCheckOf: row.fixCheckOf ?? null,
           maxBudgetUsd: row.maxBudgetUsd,
+          profile: row.profile,
           repoUrl,
           provider: "github" as const,
           job:
@@ -214,6 +215,7 @@ export function memoryScanRepo() {
             }
           : null;
       }),
+    openProblemFingerprints: () => Effect.succeed([]),
     unsealer: () => Effect.succeed(PLAIN_ONLY),
   };
 
@@ -239,5 +241,6 @@ export const brokenScanRepo: ScanRepo = {
   runnerTokenHash: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   resumeSource: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   fixCheckSource: () => Effect.fail(new DbError({ cause: new Error("db down") })),
+  openProblemFingerprints: () => Effect.fail(new DbError({ cause: new Error("db down") })),
   unsealer: () => Effect.fail(new DbError({ cause: new Error("db down") })),
 };

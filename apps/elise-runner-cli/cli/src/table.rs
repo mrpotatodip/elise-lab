@@ -142,8 +142,8 @@ pub const COMMANDS: &[Spec] = &[
         name: "scan",
         group: "Run Scans",
         summary: "Start a Scan of a git repo or an uploaded zip, and follow it with --wait.",
-        usage: "elise scan [repo] [--branch B] [--require-pushed] [--zip FILE --app NAME] [--profile P] [--budget USD] [--model M] [--effort E] [--folder PATH]... [--runner R] [--fix-check ID] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]",
-        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A Scan reads what is on origin, so with `.` elise first warns on standard error about commits that are not pushed (also a branch that is not on origin) and changes to tracked files, then goes on. Untracked files are only mentioned. With `--require-pushed` it starts nothing for those commits and changes, and exits 1. The check uses what git last saw of origin and does not fetch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. The profile is `standard` unless you pick one (`quick`, `standard`, `deep`, also `focused`, `balanced`, `exhaustive`). `--model` picks the model and `--effort` sets how hard it thinks. `--folder` limits the Scan to one folder. Give it up to 10 times for more. A Scan limited to folders is a Partial Scan, as in the dashboard. In a terminal it shows the repo, branch, profile, model, effort, cap, folders and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer and follows it to the end. It runs only the Scan it started, never others waiting for this computer. When another process of this Runner takes the Scan first, such as `elise run` in the background, it follows that one instead, with the exit codes of `--wait`. `--fix-check ID` makes a fix check: a full one-off Scan that looks again for the open problems of the branch that Scan ID read, so name the first Scan of a branch, also on a second try. It takes none of the repo's branch places, closes and decides nothing, and `elise diff` shows its answers. For an upload app, give the new zip with `--zip` and the same `--app` as that first Scan.",
+        usage: "elise scan [repo] [--branch B] [--require-pushed] [--zip FILE --app NAME] [--budget USD] [--model M] [--folder PATH]... [--runner R] [--fix-check ID [--finding FINGERPRINT]...] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]",
+        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A Scan reads what is on origin, so with `.` elise first warns on standard error about commits that are not pushed (also a branch that is not on origin) and changes to tracked files, then goes on. Untracked files are only mentioned. With `--require-pushed` it starts nothing for those commits and changes, and exits 1. The check uses what git last saw of origin and does not fetch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. Every ordinary Scan does the same work at high effort. The model is the one in the Runner computer's Claude Code settings, else Claude Code's default, unless `--model` names another; a model that cannot run at high effort is refused before the Scan starts. `--folder` limits the Scan to one folder. Give it up to 10 times for more. A Scan limited to folders is a Partial Scan, as in the dashboard. In a terminal it shows the repo, branch, model, cap, folders and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. On a fix check, which records no findings, it exits 10 unless every checked problem at that severity or above is fix seen. A fix check takes no `--folder`; `--finding` narrows it to the problems you name. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer and follows it to the end. It runs only the Scan it started, never others waiting for this computer. When another process of this Runner takes the Scan first, such as `elise run` in the background, it follows that one instead, with the exit codes of `--wait`. `--fix-check ID` makes a fix check: a one-off Scan that verifies the open problems of the branch that Scan ID read, so name the first Scan of a branch, also on a second try. It answers each problem fix seen (with the file and line of the code that stops it), still there or can't tell. It looks for no new problems, so run an ordinary Scan before you ship. It takes none of the repo's branch places, counts toward no verdict, closes and decides nothing, and `elise diff` shows its answers. For an upload app, give the new zip with `--zip` and the same `--app` as that first Scan.",
         flags: &[
             Flag {
                 name: "--branch",
@@ -178,18 +178,10 @@ pub const COMMANDS: &[Spec] = &[
                 about: "The upload app the zip goes under, by name or ID. Needs --zip.",
             },
             Flag {
-                name: "--profile",
-                short: None,
-                value: Some("profile"),
-                default: "standard",
-                cost: "A deeper profile looks longer and costs more of your Claude plan.",
-                about: "How deep the Scan looks: quick, standard or deep (focused, balanced and exhaustive also work).",
-            },
-            Flag {
                 name: "--budget",
                 short: None,
                 value: Some("USD"),
-                default: "the profile's own cap",
+                default: "$24",
                 cost: "The most this Scan may spend, in dollars.",
                 about: "Set the Scan's cap.",
             },
@@ -197,17 +189,9 @@ pub const COMMANDS: &[Spec] = &[
                 name: "--model",
                 short: None,
                 value: Some("model"),
-                default: "Elise's default",
+                default: "the model in your Claude Code settings, else Claude Code's default",
                 cost: "The model changes how much of your Claude plan the Scan uses.",
-                about: "The model that reads the code: claude-sonnet-5-5 (sonnet) or claude-haiku-5-5 (haiku).",
-            },
-            Flag {
-                name: "--effort",
-                short: None,
-                value: Some("level"),
-                default: "Elise's default",
-                cost: "More effort uses more of your Claude plan.",
-                about: "How hard the model thinks: low, medium, high, xhigh or max.",
+                about: "The model that reads the code: a name Claude Code knows, such as opus or sonnet, or a model ID.",
             },
             Flag {
                 name: "--folder",
@@ -231,7 +215,15 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("scan-id"),
                 default: "off: an ordinary Scan",
                 cost: "none beyond the Scan",
-                about: "Look again for the open problems of the branch this Scan read: its full ID, a prefix of 8 or more characters, or `latest`.",
+                about: "Verify the open problems of the branch this Scan read, and look for no new ones. Name the Scan by its full ID, a prefix of 8 or more characters, or `latest`.",
+            },
+            Flag {
+                name: "--finding",
+                short: None,
+                value: Some("fingerprint"),
+                default: "every open problem",
+                cost: "none; fewer problems cost less",
+                about: "With `--fix-check`, check only this open problem: its fingerprint or a prefix of 8 or more characters (`elise findings` shows it). Repeat it for more. Elise starts nothing for one that is not an open problem of that branch.",
             },
             Flag {
                 name: "--run",
@@ -271,7 +263,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("severity"),
                 default: "off: findings do not change the exit code",
                 cost: "none",
-                about: "With --wait or --run: exit 10 when a succeeded Scan holds a finding at this severity or above (critical, high, medium, low, informational).",
+                about: "With --wait or --run: exit 10 when a succeeded Scan holds a finding at this severity or above (critical, high, medium, low, informational). With --fix-check: exit 10 when a problem at this severity or above is not fix seen.",
             },
             JSON_FLAG,
         ],
@@ -283,12 +275,12 @@ pub const COMMANDS: &[Spec] = &[
         ],
         examples: &[
             "elise scan",
-            "elise scan --zip ./billing.zip --app billing --profile deep --yes",
+            "elise scan --zip ./billing.zip --app billing --model opus --yes",
             "elise scan . --yes --wait --timeout 90m --fail-on high --json   # CI: exit 0, 1, 7, 8, 9 or 10 (a high or critical finding)",
             "elise scan . --run --yes   # run it on this computer",
         ],
         exits: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10],
-        json: "schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile quick|standard|deep, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it}), error {code, message, next} unless the Scan succeeded and no finding matched. With --fix-check the scan also holds fixCheckOf (the first Scan's ID). With --model, --effort or --folder the scan also holds model, effort or folders: what you chose. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_model, bad_effort, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, needs_yes, bad_scan_id, scan_not_found, ambiguous_scan (with matches), zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, require_pushed_needs_checkout, work_not_pushed, pushed_check_failed, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scan (id, repo, branch or null, profile standard, capUsd or null, runner: {id, name}, status queued|running|succeeded|failed|stopped, link; with --wait or --run also costUsd or null, summary or null, error or null, partial; with --fail-on on a succeeded Scan also failOn: {severity, matching: how many findings sit at or above it, or on a fix check how many checked problems there are not fix seen}), error {code, message, next} unless the Scan succeeded and no finding matched. With --fix-check the scan also holds fixCheckOf (the first Scan's ID), and with --wait or --run also verifyOnly: true. With --model, --effort or --folder the scan also holds model, effort or folders: what you chose. With --zip, branch is null and the scan also holds archive (id, label, sizeBytes: the zip sent) and app (id, created: true when this call made the app). Without --wait and --run the Scan is queued and status is queued. Failure codes: bad_profile, bad_budget, bad_model, bad_effort, bad_timeout, timeout_needs_wait, bad_fail_on, fail_on_needs_wait, fix_check_takes_no_folder, finding_needs_fix_check, needs_yes, bad_scan_id, scan_not_found, ambiguous_scan (with matches), zip_needs_app, app_needs_zip, zip_takes_no_repo, zip_takes_no_branch, bad_app_name, zip_not_found, not_a_zip_file, zip_too_large, not_a_zip, too_many_files, path_too_deep, unpacked_too_large, too_many_zips (the zip ones exit 2 and send nothing), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), upload_repo, require_pushed_needs_checkout, work_not_pushed, pushed_check_failed, unknown_runner (with matches: [{id, name}]), runner_needed (with matches), run_needs_this_runner, no_runner, unpaired, declined, scan_failed, scan_stopped, partial_scan, findings_at_or_above, wait_timeout, scan_unfinished, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "runners",
@@ -357,7 +349,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise run --parallel 2",
         ],
         exits: &[0, 1, 2, 3, 4, 5, 6, 7],
-        json: "one event object per line, each with schemaVersion, event, scanId and at (UTC time); labels, counts and IDs only, never model text. claimed (repo); phase_started (phase); phase_finished (phase, costUsd or null, poolLeftUsd); finding (fingerprint, verdict confirmed|needs_validation, severity or null; the full record goes to Elise; findings arrive per Phase, just before its phase_finished, not live); result (state succeeded|failed, sent, workFolder when kept; for a Cross-check whose agent answered, also when the result could not be sent, crossCheck: {findingsSent, findingsJudged, findingsWithoutVerdict, verdicts: {confirmed, mitigated, unverified}, leftOut: [{reason, count}], stored, downgraded, dropped}; stored, downgraded and dropped are what Elise says it did with the verdicts, and are absent when the result was not sent or the reply could not be read); stopped (workFolder when kept: the Scan was stopped from Elise and sent no result). When run ends without a Scan (not paired, revoked, offline, nothing to claim with --once, no signal handler) it prints one result object instead: schemaVersion, ok false, exitCode, error {code, message, next}. Failure codes: unpaired, revoked, offline, nothing_to_claim, signals_unavailable. The exit code is the one without --json",
+        json: "one event object per line, each with schemaVersion, event, scanId and at (UTC time); labels, counts and IDs only, never model text. claimed (repo, model: the one the Scan is started with, capUsd: its spend limit); phase_started (phase); phase_finished (phase, costUsd or null, poolLeftUsd); finding (fingerprint, verdict confirmed|needs_validation, severity or null; the full record goes to Elise; findings arrive per Phase, just before its phase_finished, not live); result (state succeeded|failed, sent, workFolder when kept; for a Cross-check whose agent answered, also when the result could not be sent, crossCheck: {findingsSent, findingsJudged, findingsWithoutVerdict, verdicts: {confirmed, mitigated, unverified}, leftOut: [{reason, count}], stored, downgraded, dropped}; stored, downgraded and dropped are what Elise says it did with the verdicts, and are absent when the result was not sent or the reply could not be read); stopped (workFolder when kept: the Scan was stopped from Elise and sent no result). When run ends without a Scan (not paired, revoked, offline, nothing to claim with --once, no signal handler) it prints one result object instead: schemaVersion, ok false, exitCode, error {code, message, next}. Failure codes: unpaired, revoked, offline, nothing_to_claim, signals_unavailable. The exit code is the one without --json",
     },
     Spec {
         name: "scans",
@@ -521,7 +513,7 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repo acme/widgets", "elise repo . --json", "elise repo \"$REPO\" --json | jq -r '.verdict.verdict'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|cannot_tell, reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, repo (id, name, provider, host, url, project, private, defaultBranch: as in repos), branches (name, isDefault, latestScanId, latestCommit, latestScanAt: each or null), verdict ({branch, commit, verdict pass|fail|needs_review|cannot_tell (only pass ships), reasons: [{code, message}], scans: {required, counted}, counts: {critical, high, medium, low, informational, needsValidation}} or null when the default branch has no succeeded Scan). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "archives-add",
@@ -632,7 +624,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Repos",
         summary: "Bring a removed repo back with its Scans.",
         usage: "elise repos restore <repo> [--json]",
-        about: "Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed.The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.",
+        about: "Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
@@ -888,7 +880,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Results",
         summary: "Record a decision on a finding: fixed, a false positive, an accepted risk or a duplicate.",
         usage: "elise triage <finding> --status fixed|false-positive|accepted-risk|duplicate [--of <finding>] [--reason <text>] [--days <n>] [--repo <repo>] [--json]",
-        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A duplicate needs `--of`, the finding that is kept (exit 2 without it, nothing sent), named the same way and in the same repo; Elise refuses, with its message, a finding as a duplicate of itself or of another duplicate, and marking one that others point to. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.",
+        about: "Name the finding by its fingerprint, or a prefix of 8 or more characters (`elise findings --json` shows it, and the ID column of `elise findings`). The decision is kept for that repo and finding, so a rescan that finds the same problem keeps it, and `elise findings` shows it. An accepted risk needs `--reason` and `--days` (exit 2 without either, nothing sent; the acceptance lasts that many days, and the output shows the date it ends) and runs the same weak-reason check as the dashboard: a weak reason prints a warning, never blocks, and is saved with the warning recorded. A false positive on a finding that is not proven (needs_validation) needs `--reason`, saying what you checked (exit 2 without it, nothing sent). A duplicate needs `--of`, the finding that is kept (exit 2 without it, nothing sent), named the same way and in the same repo; Elise refuses, with its message, a finding as a duplicate of itself or of another duplicate, and marking one that others point to. A prefix that fits findings in several repos exits 2 and lists them: add `--repo`. Elise applies the person's Role as in the dashboard: a Role that may not accept a risk is refused with Elise's message. Needs CLI access with scope start that may record decisions, a choice on the approval page that is off by default (`elise status` says). Without it Elise refuses, and you record the decision in the dashboard.",
         flags: &[
             Flag {
                 name: "--status",
@@ -912,7 +904,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("text"),
                 default: "none",
                 cost: "none",
-                about: "Why. Required for accepted-risk (up to 2000 characters); kept as the note of any other status.",
+                about: "Why. Required for accepted-risk (up to 2000 characters), and for false-positive on a finding that is not proven; kept as the note of any other status.",
             },
             Flag {
                 name: "--days",
@@ -942,7 +934,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise triage \"$FP\" --status false-positive --reason \"test fixture\" --json   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing sent), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
+        json: "schemaVersion, ok, exitCode, finding (repo, fingerprint, title), triage (status fixed|false_positive|accepted_risk|duplicate, note, acceptedUntil: each or null), duplicateOf ({repo, fingerprint, title} of the finding a duplicate repeats, else null), warning ({code: weak_reason, message, signalId} when the reason check found the reason weak, else null). Failure codes: needs_reason (exit 2, nothing saved), needs_days (exit 2, nothing sent), days_not_allowed (exit 2: --days with a status other than accepted-risk), needs_of (exit 2, nothing sent), of_not_allowed (exit 2: --of with a status other than duplicate), finding_not_found (either finding; for --of, none in the same repo), ambiguous_finding (with matches: [{repo, fingerprint, title}]), bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (Elise's message: a Role that may not accept a risk, or no such finding), unreadable, usage",
     },
     Spec {
         name: "files",
@@ -978,21 +970,21 @@ pub const COMMANDS: &[Spec] = &[
         group: "Results",
         summary: "Show what changed since the Scan before it on the same branch.",
         usage: "elise diff <scan-id> [--json]",
-        about: "The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) is compared with the first Scan it names: each old problem is found again, not found or not re-checked (one it was not given or did not reach). Not found closes nothing.",
+        about: "The same comparison the Scan page shows: new findings, regressed ones, ones still open, ones the check looked for and did not find (the `fixed` key in JSON; on a full Scan it closes nothing), and ones that vanished without a check. A Scan with no earlier Scan to compare with says so and exits 0. A fix check (`scan --fix-check`) shows one answer for each problem of the first Scan it names: fix seen (with the file and line of the code that stops it), still there or can't tell (also a problem it was not given or did not reach). It looked for no new problems, and fix seen closes nothing. A fix check run before 2026-12-17 keeps its answers: found again, not found or not re-checked. When both Scans read the same commit, the new ones are printed as found for the first time and the ones not found as Scans disagree: the code did not change, and each stays open until a person decides it.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise diff latest", "elise diff SCAN_ID --json", "elise diff latest --json | jq '.new | length'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scanId, previousScanId (or null), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, foundAgain, notFound, notRechecked}: the same entries); previousScanId is then the first Scan, and fixed and regressed are empty. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scanId, previousScanId (or null), sameCommit (true when both Scans read the same commit), new, stillOpen, regressed, fixed, notRechecked: each a list of {fingerprint, status, severity or null, title, class, file, line}. On a fix check only, also fixCheck ({firstScanId, answers: the same entries, each with answer fix_seen|still_there|cant_tell, fix {file, line} on fix_seen and reason on the others, when there is one}); previousScanId is then the first Scan, and new, stillOpen, regressed and fixed are empty. fixCheck also repeats the answers as foundAgain, notFound and notRechecked. A fix check run before 2026-12-17 has those three lists and no answers. Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "verdict",
         group: "Results",
         summary: "Say whether a repo is ready to ship: Elise's Verdict for a commit.",
         usage: "elise verdict <repo> [--commit <sha>] [--json]",
-        about: "The ship answer as Elise computes it: pass, fail or cannot_tell, why, how many Scans count, and the open, accepted and dismissed problems. Without --commit it judges the latest succeeded Scan's commit on the default branch (the checkout's branch for `.`). Name the repo as `elise help repos` says.",
+        about: "The ship answer as Elise computes it: pass, fail, needs_review (nothing proven is over the limits, but some problems are not proven; check each by hand) or cannot_tell. Only pass ships. It also says why, how many Scans count, and the open, accepted and dismissed problems. Without --commit it judges the latest succeeded Scan's commit on the default branch (the checkout's branch for `.`). Name the repo as `elise help repos` says.",
         flags: &[
             Flag {
                 name: "--commit",
@@ -1014,7 +1006,7 @@ pub const COMMANDS: &[Spec] = &[
             "elise verdict \"$REPO\" --json | jq -e '.verdict.verdict == \"pass\"'   # CI",
         ],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, repo ({id, name}), branch (the branch judged, or null with --commit), verdict (Elise's answer: verdict pass|fail|needs_review|cannot_tell, basis, commit, reasons: [{code, message}], scans: {required, counted, ids}, limits: {critical, high, medium}, counts: {critical, high, medium, low, informational, needsValidation}, open, accepted, dismissed: lists of problems with fingerprint, title, severity, class, file, line). Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_commit, no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "usage",
@@ -1287,7 +1279,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Check",
         summary: "Say whether this Runner is unpaired, connected, revoked or offline, and what CLI access it holds.",
         usage: "elise status",
-        about: "Also says where each credential is kept, the scope of the CLI access and whether it may record decisions, and lists the kept work folders.A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.",
+        about: "Also says where each credential is kept, the scope of the CLI access and whether it may record decisions, and lists the kept work folders. A computer with working CLI access and no Runner token exits 0: it is set up, it just does not run Scans.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "Nothing. It works unpaired.",
@@ -1448,11 +1440,10 @@ The result goes to standard output. Prose goes to standard error.
     },
     Topic {
         name: "profiles",
-        summary: "How deep a Scan looks.",
+        summary: "The one way a Scan looks, and severity order.",
         body: "\
-A Scan runs with a profile: quick, standard or deep. A deeper profile looks longer and costs more.
-You pick the profile in Elise, or with `elise scan --profile` (standard unless you say otherwise; focused, balanced and
-exhaustive are other names for quick, standard and deep). `elise run` runs what Elise sends.
+Every Scan does the same work at high effort: there is no profile to choose. A Scan made before this shows the profile
+it ran with. `elise run` runs what Elise sends.
 
 Severity order, worst first: critical, high, medium, low, informational. `elise scan --wait --fail-on <severity>`
 exits 10 when a succeeded Scan holds a finding at that severity or above: `--fail-on medium` trips on critical, high
@@ -1528,6 +1519,17 @@ pub const GLOBAL_FLAGS: &[Flag] = &[Flag {
 
 pub fn flags(spec: &Spec) -> impl Iterator<Item = &'static Flag> {
     spec.flags.iter().chain(GLOBAL_FLAGS)
+}
+
+const fn retired(name: &'static str, value: &'static str) -> Flag {
+    Flag { name, short: None, value: Some(value), default: "", cost: "", about: "" }
+}
+
+const RETIRED_SCAN_FLAGS: &[Flag] = &[retired("--profile", "profile"), retired("--effort", "level")];
+
+pub fn parsed_flags(spec: &Spec) -> impl Iterator<Item = &'static Flag> {
+    let retired = if spec.name == "scan" { RETIRED_SCAN_FLAGS } else { &[] };
+    flags(spec).chain(retired)
 }
 
 pub fn longest_command() -> usize {

@@ -113,7 +113,7 @@ fn missing_subcommand(args: &[String]) -> Option<String> {
 }
 
 fn takes_value(spec: &Spec, argument: &str) -> bool {
-    table::flags(spec).any(|flag| flag.value.is_some() && (flag.name == argument || flag.short == Some(argument)))
+    table::parsed_flags(spec).any(|flag| flag.value.is_some() && (flag.name == argument || flag.short == Some(argument)))
 }
 
 fn wants_help(args: &[String]) -> bool {

@@ -13,14 +13,24 @@ import { ScanOptionsSchema, type ScanParams } from "#/schemas";
 import { normalizeBranchName } from "#/modules/branches";
 import {
   RUNNER_ARCHIVE_UNSUPPORTED,
+  RUNNER_FIX_CHECK_UNSUPPORTED,
   RUNNER_JOB_NOT_CONNECTED,
   RUNNER_PLAN_HOSTED_MESSAGE,
 } from "#/modules/runners/constants";
+import { SCAN_EFFORT, SCAN_PROFILE } from "#/constants";
 import { newScanId } from "#/modules/scan-store";
 import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
+import { recordedModelOf } from "#/modules/scan-ledger/utils";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
 import type { CreateScanEnv, LinkArchive, QueuedScan, RunnerSources, SubmitScanDeps } from "#/modules/scans/types";
-import { budgetCapOf, budgetRefusalHintOf, fixCheckRefusalOf, limitPathOf, scanRefusalOf } from "#/modules/scans/utils";
+import {
+  budgetCapOf,
+  budgetRefusalHintOf,
+  fixCheckRefusalOf,
+  limitPathOf,
+  namedProblemsOf,
+  scanRefusalOf,
+} from "#/modules/scans/utils";
 import { accountOwnerEffect } from "#/modules/account-owner";
 import { effectivePlanOf, freeBlockOf, freeOwnerRefusalOf, isOnFree, scanBlockOf } from "#/modules/billing";
 import { holdOf, type HoldCredit, type ReleaseCredit } from "#/modules/credit";
@@ -28,6 +38,8 @@ import { budgetUsdOf, reservedUsdOf, type MonthSpend } from "#/modules/usage";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
 import {
+  SCANS_FINDINGS_NEED_FIX_CHECK_MESSAGE,
+  SCANS_FIX_CHECK_NO_FOLDERS_MESSAGE,
   SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE,
   SCANS_NO_CLOUD_MESSAGE,
   SCANS_RUNNER_ONLY_MESSAGE,
@@ -66,6 +78,7 @@ export const queueScanSvc = (
     | "activeSince"
     | "freeUse"
     | "fixCheckSource"
+    | "openProblemFingerprints"
   >,
   accountId: string,
   input: CreateScanBody,
@@ -83,8 +96,7 @@ export const queueScanSvc = (
 
     const { onFree, plan } = effectivePlanOf(env, spend.plan);
     const ownKeyScan = input.runner_id !== undefined || (plan ? plan.keySource === "account" : spend.ownKey);
-    const profile = input.profile ?? "quick";
-    const cap = budgetCapOf(env, { profile, onRunner: input.runner_id !== undefined });
+    const cap = budgetCapOf(env, { onRunner: input.runner_id !== undefined });
     if (!cap.ok) return yield* new Invalid({ message: cap.message });
     const maxBudgetUsd = input.max_budget_usd ?? cap.defaultUsd;
     if (maxBudgetUsd > cap.ceilingUsd)
@@ -97,13 +109,20 @@ export const queueScanSvc = (
     const fixCheckOf = input.fix_check_of;
     if (fixCheckOf !== undefined && input.runner_id === undefined)
       return yield* new Invalid({ message: SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE });
+    const isResume = resumesScanId !== undefined;
+    if (fixCheckOf !== undefined && scopePaths !== undefined && !isResume)
+      return yield* new Invalid({ message: SCANS_FIX_CHECK_NO_FOLDERS_MESSAGE });
+    const asked = input.fix_check_findings;
+    if (asked !== undefined && fixCheckOf === undefined)
+      return yield* new Invalid({ message: SCANS_FINDINGS_NEED_FIX_CHECK_MESSAGE });
 
     const options = yield* Effect.try(() =>
       ScanOptionsSchema.parse({
         skill: "full",
         model: input.model ?? env.MODEL,
-        effort: input.effort ?? env.EFFORT,
-        profile,
+        ownModel: input.model === undefined,
+        effort: SCAN_EFFORT,
+        profile: SCAN_PROFILE,
         maxBudgetUsd,
         scopePaths,
       }),
@@ -140,6 +159,8 @@ export const queueScanSvc = (
       if (sources === null) return yield* new Invalid({ message: RUNNER_JOB_NOT_CONNECTED });
       if (provider.capabilities.isArchive && !sources.includes("archive"))
         return yield* new Invalid({ message: RUNNER_ARCHIVE_UNSUPPORTED });
+      if (fixCheckOf !== undefined && !sources.includes("verify_fix"))
+        return yield* new Invalid({ message: RUNNER_FIX_CHECK_UNSUPPORTED });
     }
     const onRunner = runnerId !== undefined;
 
@@ -171,7 +192,7 @@ export const queueScanSvc = (
       const usedUsd = (spend.spentUsd + reservedUsd + maxBudgetUsd) * markup;
       if (usedUsd > budgetUsd) {
         const leftUsd = budgetUsd - (spend.spentUsd + reservedUsd) * markup;
-        const hint = `. ${budgetRefusalHintOf(profile, leftUsd, markup)}`;
+        const hint = `. ${budgetRefusalHintOf(leftUsd)}`;
         return yield* new RateLimited({
           code: "MONTHLY_BUDGET_EXCEEDED",
           message: `This scan could cost up to $${(maxBudgetUsd * markup).toFixed(2)}, but only $${Math.max(0, leftUsd).toFixed(2)} of the $${budgetUsd} monthly budget is left${hint}`,
@@ -182,10 +203,16 @@ export const queueScanSvc = (
     const places = repoPlacesOf(onFree);
     if (onFree) yield* repo.lockFreePlaces(accountId);
     const record = yield* repo.ensureRepo(accountId, input.repo, input.provider, onFree ? places : undefined);
+    let fixCheckFindings = asked;
     if (fixCheckOf !== undefined) {
       const first = yield* repo.fixCheckSource(accountId, fixCheckOf);
       const refused = fixCheckRefusalOf(fixCheckOf, first, record.id);
       if (refused) return yield* new Invalid({ message: refused });
+      if (asked !== undefined && !isResume && first?.branchId) {
+        const named = namedProblemsOf(asked, yield* repo.openProblemFingerprints(accountId, first.branchId));
+        if (named.refused !== undefined) return yield* new Invalid({ message: named.refused });
+        fixCheckFindings = named.fingerprints;
+      }
     }
     const ref = input.ref === undefined ? undefined : (normalizeBranchName(input.ref) ?? undefined);
     const params: ScanParams = {
@@ -193,7 +220,7 @@ export const queueScanSvc = (
       accountId,
       repo: record.url,
       ref,
-      options,
+      options: { ...options, fixCheckFindings },
       keySource: usesOwnKey ? "account" : "platform",
       runnerId,
       resumesScanId,
@@ -249,6 +276,11 @@ export const abandonScanSvc = (
     { discard: true },
   );
 
+const queuedAnswerOf = (params: ScanParams): ScanQueued => {
+  const { ownModel: _ownModel, fixCheckFindings: _named, ...shown } = params.options;
+  return { scanId: params.scanId, status: "queued", ...shown, model: recordedModelOf(params) };
+};
+
 export const startScanSvc = (
   env: CreateScanEnv,
   queued: QueuedScan,
@@ -259,7 +291,7 @@ export const startScanSvc = (
     catch: toExternalError,
   }).pipe(
     Effect.tapError((error) => abandon(`could not start the workflow: ${String(error.cause)}`)),
-    Effect.as({ scanId: queued.params.scanId, status: "queued" as const, ...queued.params.options }),
+    Effect.as(queuedAnswerOf(queued.params)),
   );
 
 export const createScanSvc = (

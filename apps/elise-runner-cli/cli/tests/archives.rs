@@ -90,7 +90,7 @@ fn scan_zip_into_an_app_that_exists_creates_nothing_and_asks_first_in_a_terminal
     let accepted = runner.run(&["scan", "--zip", &path, "--app", BILLING, "--budget", "3"], "y\n");
 
     assert_eq!((declined.code, accepted.code), (1, 0), "{}{}", accepted.stdout, accepted.stderr);
-    for line in ["App:     Billing", "Zip:     billing-v2.zip", "Profile: standard", "Cap:     $3.00", "Runner:  build-box"] {
+    for line in ["App:     Billing", "Zip:     billing-v2.zip", "Cap:     $3.00", "Runner:  build-box"] {
         assert!(accepted.stdout.contains(line), "{line}: {}", accepted.stdout);
     }
     assert!(declined.stderr.contains("Nothing was uploaded or started"), "{}", declined.stderr);

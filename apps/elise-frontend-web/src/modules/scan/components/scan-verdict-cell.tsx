@@ -3,6 +3,7 @@ import { ChevronRight, CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { refreshProblem } from "#/lib/engine-failure";
 import { retryRead } from "#/lib/engine-timeout";
 import { cn } from "#/lib/utils";
+import { VERDICT_TITLES } from "#/modules/shared";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import {
@@ -19,17 +20,22 @@ import { scansQuery, verdictQuery } from "../hooks";
 import type { Verdict } from "../schemas";
 import { ScanNewDialog } from "./scan-new-dialog";
 import { ScanVerdictRun } from "./scan-verdict-run";
-import { openProblemsSummary, scanPlural, verdictBlockers, verdictScansToRun } from "../utils";
+import { openCheckState, openProblemsSummary, scanPlural, verdictBlockers, verdictScansToRun } from "../utils";
 
 export const VERDICT_COPY = {
   pass: {
-    title: "Clear to ship",
+    title: VERDICT_TITLES.pass,
     note: "Scanned enough times and nothing open is over the limits. An AI audit can miss problems, so this is advice and not proof that the commit is safe.",
     variant: "success",
   },
-  fail: { title: "Blocked", note: "This commit does not meet the scan policy.", variant: "destructive" },
+  fail: { title: VERDICT_TITLES.fail, note: "This commit does not meet the scan policy.", variant: "destructive" },
+  needs_review: {
+    title: VERDICT_TITLES.needsReview,
+    note: "Do not ship yet. Some problems are not proven. Check each one by hand: fix it if it is real, or mark it false positive if it is not.",
+    variant: "info",
+  },
   cannot_tell: {
-    title: "Needs more scans",
+    title: VERDICT_TITLES.cannotTell,
     note: "This is not a failure. This commit needs more scans before the answer can be yes or no.",
     variant: "warning",
   },
@@ -78,7 +84,7 @@ function verdictChecks(verdict: Verdict): Check[] {
     {
       label: "Nothing open blocks this commit",
       detail: `${over.length > 0 ? `${over.join(", ")}.` : openTotal === 0 ? "Nothing is open." : `${openTotal} open, all within the limits.`} Allowed: ${limits.critical} critical, ${limits.high} high, up to ${limits.medium} medium.`,
-      state: over.length > 0 ? "fail" : "ok",
+      state: openCheckState(verdict),
       problem: over.join(", "),
     },
   ];
@@ -172,10 +178,13 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
   const count = verdict.open.length;
   const older = Math.max(0, branchOpen - count);
   const oneOff = Math.max(0, count - branchOpen);
+  const toCheck = verdict.counts.needsValidation;
+  const blockers = verdictBlockers(verdict);
+  const provenBlocking = verdict.open.filter((f) => f.severity !== null && blockers.has(f.fingerprint)).length;
   const head =
     count === 0
       ? ""
-      : `${scanPlural(count, "open problem", "open problems")} on this commit. ${openProblemsSummary(count, verdictBlockers(verdict).size)} `;
+      : `${scanPlural(count, "open problem", "open problems")} on this commit. ${openProblemsSummary(count - toCheck, provenBlocking, toCheck)} `;
   const olderHint =
     older === 0
       ? ""
@@ -189,8 +198,8 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
 
 // -----
 // The buttons for the scans a verdict still lacks. One click runs the missing
-// scan with the settings of the last one, and the other opens the options. A
-// verdict with every scan it needs has no button.
+// scan, and the other opens the options. A verdict with every scan it needs
+// has no button.
 // -----
 function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId: string; repoUrl: string }) {
   const { scans } = verdict;
@@ -215,20 +224,13 @@ function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId:
     );
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} commit={verdict.commit} last={last} />}
+      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} commit={verdict.commit} />}
       <ScanNewDialog
         label={last ? "Choose options" : "Run the missing scan"}
         size="sm"
         variant="outline"
         repo={repoUrl}
         startRef={verdict.commit}
-        startOptions={
-          last && {
-            model: last.model === "claude-opus-5-5" ? undefined : last.model,
-            effort: last.effort,
-            profile: last.profile,
-          }
-        }
       />
     </div>
   );
@@ -291,7 +293,7 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
         </Badge>
       </p>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Weighs every scan of this commit and your team's decisions.
+        {verdict.verdict === "needs_review" ? copy.note : "Weighs every scan of this commit and your team's decisions."}
       </p>
       <div className="flex items-center gap-2">
         {open > 0 && (

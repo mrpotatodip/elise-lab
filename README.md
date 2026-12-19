@@ -1,68 +1,105 @@
 # EliseLAB
 
-EliseLAB runs a Claude Code security audit on a GitHub repo and keeps the report. You give it a repo URL. A Worker clones the repo into a Cloudflare sandbox, the agent reads the code and writes `findings.json` and a report, and the dashboard shows the result.
+**Security findings that stay fixed.**
 
-Public repos work with no setup. Private repos run on a Runner with the person's own Git login (`docs/adr/0010-runner-git-login.md`).
+Your coding agent runs the audit. EliseLAB remembers every finding, re-checks each fix and tells you whether a commit can ship. Your team sees it all in one dashboard at [eliselab.com](https://eliselab.com).
+
+- **Remembers.** Each scan shows what is new, what you fixed and what came back. A false positive you decided on once stays decided.
+- **Re-checks fixes.** Each fix is checked against the problem it was meant to close.
+- **One answer per commit.** Clear to ship, Blocked or Needs review. The answer is advice, not proof that the code is safe.
+
+The audit runs on your own computer with your own Claude Code login. For a git repository, your code stays on your computer.
+
+It scans GitHub, GitLab and self-hosted GitLab repositories, or an uploaded zip. Private repositories work when the Git login on that computer can read them; we store no Git token.
+
+## Get started
+
+1. [Create an account](https://app.eliselab.com/signup).
+2. Install the `elise` CLI.
+
+   macOS and Linux:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/mrpotatodip/elise-lab/main/apps/elise-runner-cli/install.sh | sh
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   irm https://raw.githubusercontent.com/mrpotatodip/elise-lab/main/apps/elise-runner-cli/install.ps1 | iex
+   ```
+
+3. Sign in, check the setup and give your coding agent its instructions:
+
+   ```bash
+   elise login
+   elise doctor
+   elise skill install
+   ```
+
+4. Tell your coding agent: "scan this repository with Elise".
+
+The computer needs Git, Node.js and Claude Code, installed and signed in. The [CLI README](apps/elise-runner-cli/cli/README.md) lists every command.
 
 ## How a scan runs
 
-1. The dashboard (or any client holding the API token) asks the engine to start a scan.
-2. A Workflow starts a `ScanSandbox` Durable Object, which starts a container with the audit skills baked in.
-3. The container has no direct network access. Its model calls go through the Worker, which adds the Anthropic key. The key never enters the container.
-4. Findings and cost go to Neon. Report files go to R2 under the account and scan ID.
+1. Your coding agent, the dashboard or the Elise CLI asks the engine to start a scan on a computer you connected (a Runner).
+2. The Elise CLI on that computer clones the repository, or takes the uploaded zip, and runs `claude` on it in four phases: recon, hunt, check and report. The audit method is a modified copy of [Cloudflare's security-audit skill](https://github.com/cloudflare/security-audit-skill).
+3. It sends the report and findings back. It does not upload the repository. An uploaded zip is the one case where the code is stored.
+4. Findings go to Neon and report files to R2.
 
-An account can store its own Anthropic key. Without one, scans use the platform key.
+What Elise adds is what happens after the audit. Each finding is kept between scans, so the next scan shows what is new, fixed or back. A fix check looks at the problem each fix was meant to close. Each commit gets one answer: Clear to ship, Blocked or Needs review. Decisions your team makes on a finding stay made.
+
+A finished scan does not mean the code is safe. An audit can miss a vulnerability.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `apps/elise-engine-api` | The Worker: Hono, Effect, better-auth. Scans, accounts, teams, billing. |
-| `apps/elise-frontend-web` | The dashboard: TanStack Start, port 3100. It calls the engine from server functions only. |
-| `apps/elise-runner-cli` | EliseLAB Runner, the `elise` CLI and its core. It runs scans on your own computer with your own Claude Code. |
+| `apps/elise-engine-api` | The engine, a Cloudflare Worker: Hono, Effect, better-auth. Scans, accounts, teams, billing. |
+| `apps/elise-frontend-web` | The dashboard: TanStack Start, port 3100. |
+| `apps/elise-marketing-web` | The public site: Astro, port 3200. |
+| `apps/elise-runner-cli` | The Runner and the `elise` CLI, in Rust. |
+| `apps/elise-chef-api`, `apps/elise-chef-web` | Chef, an internal planning tool. Not part of the product. |
 | `packages/db-elise` | Drizzle schema, Neon client, migrations. |
-| `packages/contracts` | Zod schemas for every request and response both apps share. |
-| `packages/chat-bot*` | Chat-bot runtime, API, React UI and durable stream. Kept on purpose, see `docs/adr/0001-keep-chat-bot-packages.md`. |
+| `packages/contracts` | Request and response schemas shared between apps. |
+| `packages/oxlint-effect` | Lint rules for Effect code. |
+| `packages/chat-bot*` | Chat-bot runtime, API, React UI and durable stream. Kept on purpose, see [ADR 0001](docs/adr/0001-keep-chat-bot-packages.md). |
 
-## Run it locally
+## Develop
 
-You need Node, pnpm 10 and Docker (the sandbox container).
+You need Node.js, pnpm 10 and, for the Runner, a Rust toolchain.
 
 ```bash
 pnpm install
-pnpm env:check apps/elise-engine-api
-pnpm env:check apps/elise-frontend-web
 pnpm dev
 ```
 
-Create `.dev.vars` in both apps: `pnpm env:check <app>` names the keys still to set, and each app's `.env.schema` gives safe local values under `@example` (rules: `docs/standards/env.md`). The engine's `DATABASE_URL` comes from `packages/db-elise/.env`. The engine is up when this prints `401`:
+`pnpm dev` starts the engine (8787), the dashboard (3100) and the marketing site (3200). Before the first run, create `.dev.vars` in each app: `pnpm env:check <app>` names the keys still to set, and each app's `.env.schema` gives safe local values under `@example` ([rules](docs/standards/env.md)). The engine's `DATABASE_URL` comes from `packages/db-elise/.env`. The engine is up when this prints `401`:
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}" localhost:8787/me
 ```
 
-The engine runs on 8787 and the dashboard on 3100. `pnpm dev:stop` frees both ports if a server is left over.
+`pnpm dev:stop` frees ports 8787 and 3100 if a server is left over.
 
-Scans fail in local `wrangler dev` on Apple Silicon with `RangeError: Out of memory`. Test scans against a deployed Worker. `docs/ops.md` has the details.
-
-## Check your work
+Check your work:
 
 ```bash
 pnpm check:apps
 ```
 
-This runs `tsc`, oxlint and vitest for every project and prints one line per project on success, or the tail of each failure. The pre-commit hook runs the same checks on the projects you changed.
+It runs type checks, lint, tests and the format check for every project. The pre-commit hook runs them on the projects you changed.
 
 ## Contributing
 
 - Branch names start with the project folder, such as `elise-engine-api/feat/short-name`. A hook checks this.
-- `CLAUDE.md` lists the commands and conventions. Each app has its own `CLAUDE.md`.
-- `CODING_STANDARDS.md` points to one standards file per scope under `docs/standards/`.
-- Shared request and response shapes go in `@repo/contracts/elise`. Import them, don't redefine them.
-- Responses use the `{ data, error }` envelope. Success has `error: null`, failure has `data: null`.
-- Terms are defined in `GLOSSARY-MAP.md` and the glossary of each context.
-- Deploys touch the live Worker. Ask first, and read `docs/standards/contracts.md` section 5 if the change touches `packages/contracts`.
+- [`CLAUDE.md`](CLAUDE.md) lists the commands and conventions. Each app has its own.
+- [`CODING_STANDARDS.md`](CODING_STANDARDS.md) points to one standards file per scope under `docs/standards/`.
+- Terms are defined in [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md), decisions in [`docs/adr/`](docs/adr/).
 
-## Decisions
+Found a bug? Open an issue. To report a vulnerability in EliseLAB itself, email the address on the [Privacy page](https://eliselab.com/privacy) instead of posting it in public.
 
-Architecture decision records are in `docs/adr/`: Repo history and team management, the ship verdict, Repo branches, private repos on a Runner, and the chat-bot packages.
+## License
+
+[MIT](LICENSE). Third-party code keeps its own license.

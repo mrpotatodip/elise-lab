@@ -11,10 +11,10 @@ import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { ShellFilterBar, ShellListCount, ShellSearchField } from "#/modules/shell";
 import { fetchScans } from "../api";
-import { SCAN_MODEL_NAMES, SCAN_SKILL_OPTIONS } from "../constants";
+import { SCAN_MODEL_NAMES } from "../constants";
 import { scansQuery } from "../hooks";
 import type { ScanState, ScanStatus } from "../schemas";
-import { scanCost, scanPlural } from "../utils";
+import { scanCost, scanNoSummaryText, scanPlural, scanReviewKind } from "../utils";
 import { ScanListSummary } from "./scan-list-summary";
 import { INLINE_LINK_CLASS } from "#/modules/shared";
 import { ScanNewDialog } from "./scan-new-dialog";
@@ -51,7 +51,8 @@ function FindingsCell({ scan }: { scan: ScanStatus }) {
     return <span className="text-muted-foreground">In progress</span>;
   if (scan.status === "failed" || scan.status === "stopped")
     return <span className="text-muted-foreground">No report</span>;
-  if (!scan.summary) return <span className="text-muted-foreground">Not recorded</span>;
+  if (!scan.summary)
+    return <span className="text-muted-foreground">{scanNoSummaryText(scan.status, scan.verifyOnly)}</span>;
   const { summary } = scan;
   if (summary.total === 0) return <span className="text-muted-foreground">None found</span>;
 
@@ -104,7 +105,7 @@ const columns = column.columns([
     header: "Review",
     cell: ({ row }) => (
       <>
-        <span className="block text-sm">{labelOf(SCAN_SKILL_OPTIONS, row.original.skill)}</span>
+        <span className="block text-sm">{scanReviewKind(row.original)}</span>
         <span className="block text-xs text-muted-foreground">{labelOf(SCAN_MODEL_NAMES, row.original.model)}</span>
       </>
     ),

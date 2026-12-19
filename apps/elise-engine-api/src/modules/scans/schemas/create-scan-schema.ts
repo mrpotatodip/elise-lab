@@ -1,8 +1,19 @@
 import { z } from "zod";
-import { SCAN_EFFORTS, SCAN_MODELS, SCAN_PROFILES } from "#/constants";
+import { SCAN_EFFORT, SCAN_PROFILE } from "#/constants";
 import { documentFields } from "#/lib/document-fields";
-import { checkScopePaths, ScanQueuedSchema as ContractScanQueuedSchema } from "@repo/contracts/elise";
-import { SCANS_GIT_REF, SCANS_PROVIDER } from "#/modules/scans/constants";
+import {
+  checkScopePaths,
+  ScanModelIdSchema,
+  ScanQueuedSchema as ContractScanQueuedSchema,
+} from "@repo/contracts/elise";
+import {
+  SCANS_EFFORT_MESSAGE,
+  SCANS_FIX_CHECK_FINGERPRINT,
+  SCANS_FIX_CHECK_FINGERPRINT_MESSAGE,
+  SCANS_GIT_REF,
+  SCANS_PROFILE_MESSAGE,
+  SCANS_PROVIDER,
+} from "#/modules/scans/constants";
 import { checkArchiveSource, checkRepoAddress } from "./repo-address-schema";
 
 export const CreateScanBodySchema = z
@@ -13,9 +24,9 @@ export const CreateScanBodySchema = z
       description:
         "The repository's https address, read by the provider's own rules. For provider upload, the app's name.",
     }),
-    model: z.enum(SCAN_MODELS).optional(),
-    effort: z.enum(SCAN_EFFORTS).optional(),
-    profile: z.enum(SCAN_PROFILES).optional(),
+    model: ScanModelIdSchema.optional(),
+    effort: z.literal(SCAN_EFFORT, { error: SCANS_EFFORT_MESSAGE }).optional(),
+    profile: z.literal(SCAN_PROFILE, { error: SCANS_PROFILE_MESSAGE }).optional(),
     max_budget_usd: z.number().positive().optional(),
     runner_id: z.uuid().optional().meta({
       description:
@@ -36,8 +47,16 @@ export const CreateScanBodySchema = z
       }),
     fix_check_of: z.string().min(1).optional().meta({
       description:
-        "Make this a fix check of that Scan: look again for the open problems of the Branch it read. The new Scan is a one-off Scan, takes no Branch place and decides nothing. Name a succeeded Scan of a Branch of the same repository. Runs on a Runner only.",
+        "Make this a fix check of that Scan: verify the open problems of the Branch it read. It looks for no new problems and records no findings. The new Scan is a one-off Scan, takes no Branch place, counts toward no Verdict and decides nothing. Name a succeeded Scan of a Branch of the same repository. Runs on a Runner only, and one too old to verify is refused until it is updated.",
     }),
+    fix_check_findings: z
+      .array(z.string().toLowerCase().regex(SCANS_FIX_CHECK_FINGERPRINT, SCANS_FIX_CHECK_FINGERPRINT_MESSAGE))
+      .min(1)
+      .optional()
+      .meta({
+        description:
+          "Check only these open problems of the first Scan's Branch, each named by its fingerprint or the first 8 or more characters of it. Goes with fix_check_of. Leave it out to check every open problem.",
+      }),
     archive_id: z.uuid().optional().meta({
       description:
         "For provider upload only: the zip of the app to scan. An upload Scan runs on a Runner and takes no ref.",
@@ -56,9 +75,9 @@ export const CreateScanBodySchema = z
   });
 
 export const ScanQueuedSchema = documentFields(ContractScanQueuedSchema, {
-  skill: { example: "lite" },
-  effort: { example: "low" },
-  profile: { example: "quick" },
+  skill: { example: "full" },
+  effort: { example: "high" },
+  profile: { example: "standard" },
   maxBudgetUsd: { example: 1 },
   scanId: { example: "zd3u73nfd-06ac9c07-b80c-45da-8fc5-ece4768b5b22" },
 });
