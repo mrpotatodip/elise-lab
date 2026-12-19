@@ -19,8 +19,10 @@ pub mod results_args;
 pub mod scan;
 pub mod scan_args;
 pub mod scans;
+pub mod shape;
 pub mod skill;
 pub mod store;
+pub mod suggest;
 pub mod table;
 pub mod tools;
 pub mod triage;
@@ -54,6 +56,16 @@ fn debug_only_parse_only() -> bool {
 #[cfg(not(debug_assertions))]
 fn debug_only_parse_only() -> bool {
     false
+}
+
+fn usage_error(args: &[String], problem: &str, retry: Option<String>) -> Exit {
+    eprintln!("elise: {problem}\nRun `elise --help` for the commands.");
+    if args.iter().any(|arg| arg == "--json") {
+        let next = suggest::help_for_failure(args);
+        let failure = json::Failure { code: "usage", message: problem, next: &next, retry: retry.as_deref() };
+        println!("{}", json::result(Exit::Usage, serde_json::json!({}), Some(failure)));
+    }
+    Exit::Usage
 }
 
 pub fn main(args: &[String]) -> Exit {
@@ -109,13 +121,9 @@ pub fn main(args: &[String]) -> Exit {
             println!("elise {}{build}", env!("CARGO_PKG_VERSION"));
             return Exit::Ok;
         }
-        Parsed::Usage(problem) => {
-            eprintln!("elise: {problem}\nRun `elise --help` for the commands.");
-            if args.iter().any(|arg| arg == "--json") {
-                let failure = json::Failure { code: "usage", message: &problem, next: "elise --help" };
-                return json::emit(Exit::Usage, serde_json::json!({}), Some(failure));
-            }
-            return Exit::Usage;
+        Parsed::Usage(problem) => return usage_error(args, &problem, None),
+        Parsed::Fixable { problem, fix } => {
+            return usage_error(args, &problem, suggest::retry_line(args, &fix));
         }
     };
     if !matches!(command, Command::SkillInstall { .. } | Command::Doctor { .. }) {
@@ -134,7 +142,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::Unpair { json } => commands::unpair(&store, json).await,
             Command::Run { once, parallel, json, verbose } => commands::run(&store, once, parallel, json, verbose).await,
             Command::Resume { scan_id, json } => scans::resume(&store, &scan_id, json).await,
-            Command::Scans { repo, json } => scans::scans(&store, repo.as_deref(), json).await,
+            Command::Scans { repo, shape, json } => scans::scans(&store, repo.as_deref(), &shape, json).await,
             Command::ScanShow { scan_id, json } => scans::show(&store, &scan_id, json).await,
             Command::Trace { scan_id, summary, json } => scans::trace(&store, &scan_id, summary, json).await,
             Command::Stop { scan_id, json } => scans::stop(&store, &scan_id, json).await,
@@ -142,7 +150,7 @@ pub fn main(args: &[String]) -> Exit {
             Command::ArchivesList { app, json } => archives::list(&store, &app, json).await,
             Command::ArchivesRemove { app, archive, yes, json } => archives::remove(&store, &app, &archive, yes, interactive, json).await,
             Command::ArchivesRename { app, name, json } => archives::rename(&store, &app, &name, json).await,
-            Command::Repos { json } => repos::repos(&store, json).await,
+            Command::Repos { shape, json } => repos::repos(&store, &shape, json).await,
             Command::Runners { json } => scan::runners(&store, json).await,
             Command::Repo { repo, json } => repos::repo(&store, &repo, json).await,
             Command::Scan(args) => scan::scan(&store, &args, interactive).await,

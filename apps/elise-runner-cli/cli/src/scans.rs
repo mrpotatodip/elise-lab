@@ -3,6 +3,7 @@ use crate::commands;
 use crate::json;
 use crate::repos::{day, print_table};
 use crate::results::verify_only_line;
+use crate::shape::{self, Names, Shape};
 use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary, TraceEntry};
@@ -40,7 +41,12 @@ fn scan_row_json(scan: &ScanRow) -> Value {
     })
 }
 
-pub async fn scans(store: &Store, repo: Option<&str>, json: bool) -> Exit {
+pub const SCAN_NAMES: Names = Names {
+    all: &["id", "repo", "repoId", "branch", "status", "profile", "createdAt", "finishedAt"],
+    short: &["id", "repo", "branch", "status", "createdAt"],
+};
+
+pub async fn scans(store: &Store, repo: Option<&str>, shape: &Shape, json: bool) -> Exit {
     let client = match access::client(store, Scope::Read, json) {
         Ok(client) => client,
         Err(exit) => return exit,
@@ -52,13 +58,14 @@ pub async fn scans(store: &Store, repo: Option<&str>, json: bool) -> Exit {
         },
         None => None,
     };
-    let listed = match scan_ref::list_scans(&client, target.as_ref().map(|target| target.repo.id.as_str()), LIST_LIMIT).await {
+    let mut listed = match scan_ref::list_scans(&client, target.as_ref().map(|target| target.repo.id.as_str()), LIST_LIMIT).await {
         Ok(listed) => listed,
         Err(why) => return access::denied(json, why),
     };
+    let cut = shape.cut(&mut listed);
     if json {
-        let shown: Vec<Value> = listed.iter().map(scan_row_json).collect();
-        return json::emit(Exit::Ok, json!({ "scans": shown }), None);
+        let shown: Vec<Value> = listed.iter().map(|scan| shape.pick(scan_row_json(scan))).collect();
+        return json::emit(Exit::Ok, shape::with_cut(json!({ "scans": shown }), cut), None);
     }
     if listed.is_empty() {
         println!("No Scans yet.");

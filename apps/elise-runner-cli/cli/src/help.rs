@@ -1,22 +1,29 @@
+use crate::table::typed;
 use crate::table::{self, Spec, Topic, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use serde_json::{json, Value};
 
 pub fn overview() -> String {
     let mut text =
         String::from("elise: the Elise CLI. It runs Scans started in Elise on this computer.\n\nUsage: elise <command> [flags]\n");
+    let width = name_width();
     for group in GROUPS {
         text.push_str(&format!("\n{group}:\n"));
         for spec in COMMANDS.iter().filter(|spec| spec.group == *group) {
-            text.push_str(&format!("  {:<17}{}\n", spec.name, spec.summary));
+            text.push_str(&format!("  {:<width$}{}\n", typed(spec), spec.summary));
         }
     }
     text.push_str("\nTopics:\n");
     for topic in TOPICS {
-        text.push_str(&format!("  {:<12}{}\n", topic.name, topic.summary));
+        text.push_str(&format!("  {:<width$}{}\n", topic.name, topic.summary));
     }
     text.push_str(&format!("\nExit codes:\n{}", exit_lines(EXIT_CODES.iter().map(|(code, _, _)| *code))));
     text.push_str("\nRun `elise <command> --help` for a command and `elise help <topic>` for a topic.\n");
     text
+}
+
+fn name_width() -> usize {
+    let longest = COMMANDS.iter().map(|spec| typed(spec).len()).chain(TOPICS.iter().map(|topic| topic.name.len())).max().unwrap_or(0);
+    longest + 2
 }
 
 fn exit_lines(codes: impl Iterator<Item = i32>) -> String {
@@ -28,7 +35,7 @@ fn exit_lines(codes: impl Iterator<Item = i32>) -> String {
 }
 
 pub fn page(spec: &Spec) -> String {
-    let mut text = format!("elise {}: {}\n\nUsage:\n  {}\n\n{}\n", spec.name, spec.summary, spec.usage, spec.about);
+    let mut text = format!("elise {}: {}\n\nUsage:\n  {}\n\n{}\n", typed(spec), spec.summary, spec.usage, spec.about);
     {
         text.push_str("\nFlags:\n");
         for flag in table::flags(spec) {
@@ -52,7 +59,7 @@ pub fn page(spec: &Spec) -> String {
         text.push_str(&format!("  {example}\n"));
     }
     text.push_str(&format!("\nExit codes:\n{}", exit_lines(spec.exits.iter().copied())));
-    text.push_str(&format!("\nJSON shape: {}\n", spec.json));
+    text.push_str(&format!("\nJSON shape: {}\n", table::json_shape(spec)));
     text
 }
 
@@ -66,7 +73,8 @@ pub fn topic(topic: &Topic) -> String {
 }
 
 pub fn commands_list() -> String {
-    COMMANDS.iter().map(|spec| format!("{:<17}{}\n", spec.name, spec.summary)).collect()
+    let width = name_width();
+    COMMANDS.iter().map(|spec| format!("{:<width$}{}\n", typed(spec), spec.summary)).collect()
 }
 
 fn cell(text: &str) -> String {
@@ -78,7 +86,7 @@ pub fn reference_markdown() -> String {
     for group in GROUPS {
         text.push_str(&format!("### {group}\n\n"));
         for spec in COMMANDS.iter().filter(|spec| spec.group == *group) {
-            text.push_str(&format!("#### `elise {}`\n\n{}\n\n```\n{}\n```\n\n", spec.name, spec.summary, spec.usage));
+            text.push_str(&format!("#### `elise {}`\n\n{}\n\n```\n{}\n```\n\n", typed(spec), spec.summary, spec.usage));
             text.push_str(&format!("{}\n\nNeeds: {}\n\n", spec.about, spec.needs));
             text.push_str("| Flag | Default | Cost | What it does |\n| --- | --- | --- | --- |\n");
             for flag in table::flags(spec) {
@@ -93,7 +101,7 @@ pub fn reference_markdown() -> String {
                 ));
             }
             let codes: Vec<String> = spec.exits.iter().map(|code| code.to_string()).collect();
-            text.push_str(&format!("\nExit codes: {}. JSON shape: {}\n\n", codes.join(", "), spec.json));
+            text.push_str(&format!("\nExit codes: {}. JSON shape: {}\n\n", codes.join(", "), table::json_shape(spec)));
         }
     }
     text.push_str("### Exit codes\n\n| Code | Meaning |\n| --- | --- |\n");
@@ -115,8 +123,8 @@ pub fn commands_json(only: Option<&Spec>) -> Value {
                 .collect();
             let env: Vec<Value> = spec.env.iter().map(|(name, about)| json!({ "name": name, "about": about })).collect();
             json!({
-                "name": spec.name, "group": spec.group, "summary": spec.summary, "usage": spec.usage, "about": spec.about,
-                "flags": flags, "needs": spec.needs, "env": env, "examples": spec.examples, "exits": spec.exits, "json": spec.json,
+                "name": spec.name, "typed": typed(spec), "group": spec.group, "summary": spec.summary, "usage": spec.usage, "about": spec.about,
+                "flags": flags, "needs": spec.needs, "env": env, "examples": spec.examples, "exits": spec.exits, "json": table::json_shape(spec),
             })
         })
         .collect();

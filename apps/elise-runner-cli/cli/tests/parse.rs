@@ -24,7 +24,7 @@ fn describe(parsed: &Parsed) -> String {
         }
         Parsed::Completions(shell) => format!("completions {shell}"),
         Parsed::Version => "version".to_string(),
-        Parsed::Usage(message) => format!("usage: {message}"),
+        Parsed::Usage(message) | Parsed::Fixable { problem: message, .. } => format!("usage: {message}"),
         Parsed::Chef(_) => "chef".to_string(),
     }
 }
@@ -42,7 +42,7 @@ fn command(args: &[&str]) -> Command {
 
 fn usage(args: &[&str]) -> String {
     match parse(args) {
-        Parsed::Usage(message) => message,
+        Parsed::Usage(message) | Parsed::Fixable { problem: message, .. } => message,
         other => panic!("{args:?} was not a usage error: {}", describe(&other)),
     }
 }
@@ -69,12 +69,12 @@ fn every_command_parses_its_plain_form() {
         (vec!["unpair"], Command::Unpair { json: false }),
         (vec!["run"], Command::Run { once: false, parallel: 1, json: false, verbose: false }),
         (vec!["resume", "latest"], Command::Resume { scan_id: word("latest"), json: false }),
-        (vec!["repos"], Command::Repos { json: false }),
+        (vec!["repos"], Command::Repos { shape: Default::default(), json: false }),
         (vec!["runners"], Command::Runners { json: false }),
         (vec!["repo", "o/n"], Command::Repo { repo: word("o/n"), json: false }),
         (vec!["scan"], scan(ScanArgs::default())),
         (vec!["scan", "o/n"], scan(ScanArgs { repo: text("o/n"), ..ScanArgs::default() })),
-        (vec!["scans"], Command::Scans { repo: None, json: false }),
+        (vec!["scans"], Command::Scans { repo: None, shape: Default::default(), json: false }),
         (vec!["scan", "show", "abcdef12"], Command::ScanShow { scan_id: word("abcdef12"), json: false }),
         (vec!["trace", "latest"], Command::Trace { scan_id: word("latest"), summary: false, json: false }),
         (vec!["stop", "latest"], Command::Stop { scan_id: word("latest"), json: false }),
@@ -92,7 +92,16 @@ fn every_command_parses_its_plain_form() {
         (vec!["report", "latest"], Command::Results(Results::Report { scan: word("latest"), full: false, json: false })),
         (
             vec!["findings"],
-            Command::Results(Results::Findings { scan: None, repo: None, severity: None, status: None, open: false, json: false }),
+            Command::Results(Results::Findings {
+                scan: None,
+                repo: None,
+                severity: None,
+                status: None,
+                summary: false,
+                open: false,
+                shape: Default::default(),
+                json: false,
+            }),
         ),
         (vec!["files", "latest"], Command::Results(Results::Files { scan: word("latest"), json: false })),
         (
@@ -187,7 +196,9 @@ fn every_value_flag_takes_both_forms_and_names_what_it_takes_when_missing() {
             repo: repo.map(word),
             severity: severity.map(word),
             status: status.map(word),
+            summary: false,
             open: false,
+            shape: Default::default(),
             json: false,
         })
     };
@@ -205,7 +216,7 @@ fn every_value_flag_takes_both_forms_and_names_what_it_takes_when_missing() {
         (vec!["scan"], "--effort", "high", scan(ScanArgs { effort: text("high"), ..ScanArgs::default() })),
         (vec!["scan"], "--folder", "src", scan(ScanArgs { folders: vec![word("src")], ..ScanArgs::default() })),
         (vec!["run"], "--parallel", "2", Command::Run { once: false, parallel: 2, json: false, verbose: false }),
-        (vec!["scans"], "--repo", "o/n", Command::Scans { repo: text("o/n"), json: false }),
+        (vec!["scans"], "--repo", "o/n", Command::Scans { repo: text("o/n"), shape: Default::default(), json: false }),
         (vec!["skill", "install"], "--dir", "/tmp/x", Command::SkillInstall { dir: text("/tmp/x"), json: false }),
         (vec!["findings"], "--scan", "abc", findings(None, None, Some("abc"), None)),
         (vec!["findings"], "--repo", "o/n", findings(None, None, None, Some("o/n"))),
@@ -421,7 +432,16 @@ fn switches_and_the_short_yes() {
         (vec!["report", "latest", "--full"], Command::Results(Results::Report { scan: word("latest"), full: true, json: false })),
         (
             vec!["findings", "--open"],
-            Command::Results(Results::Findings { scan: None, repo: None, severity: None, status: None, open: true, json: false }),
+            Command::Results(Results::Findings {
+                scan: None,
+                repo: None,
+                severity: None,
+                status: None,
+                summary: false,
+                open: true,
+                shape: Default::default(),
+                json: false,
+            }),
         ),
         (
             vec!["comment", "abcdef12", "-m", "hi"],
@@ -441,11 +461,11 @@ fn a_flag_the_command_does_not_take_is_refused() {
         (vec!["status", "-y"], "`status` does not take `-y`"),
         (vec!["status", "--yes"], "`status` does not take `--yes`"),
         (vec!["scan", "--parallel", "2"], "`scan` does not take `--parallel`"),
-        (vec!["scan", "--dir", "x"], "`scan` does not take `--dir`"),
+        (vec!["scan", "--dir", "x"], "`scan` does not take `--dir`. Did you mean `--zip`?"),
         (vec!["pair", "C", "--wait"], "`pair` does not take `--wait`"),
         (vec!["scans", "--branch", "x"], "`scans` does not take `--branch`"),
         (vec!["report", "latest", "--nope"], "`report` does not take `--nope`"),
-        (vec!["findings", "--nope"], "`findings` does not take `--nope`"),
+        (vec!["findings", "--nope"], "`findings` does not take `--nope`. Did you mean `--open`?"),
         (vec!["triage", "abcdef12", "--nope"], "`triage` does not take `--nope`"),
         (vec!["repos", "add", "o/n", "--nope"], "`repos add` does not take `--nope`"),
         (vec!["projects", "list", "-y"], "`projects list` does not take `-y`"),
@@ -479,7 +499,16 @@ fn the_global_no_input_flag_is_accepted_everywhere_and_changes_nothing() {
         (vec!["repos", "add", "o/n", "--no-input"], Command::Manage(Manage::ReposAdd { url: word("o/n"), json: false })),
         (
             vec!["findings", "--no-input"],
-            Command::Results(Results::Findings { scan: None, repo: None, severity: None, status: None, open: false, json: false }),
+            Command::Results(Results::Findings {
+                scan: None,
+                repo: None,
+                severity: None,
+                status: None,
+                summary: false,
+                open: false,
+                shape: Default::default(),
+                json: false,
+            }),
         ),
     ] {
         assert_eq!(command(&args), expected, "{args:?}");
@@ -804,14 +833,26 @@ fn scan_flags_and_repo_can_come_in_any_order() {
 #[test]
 fn the_same_flag_given_twice_is_won_by_the_last_in_every_command() {
     assert_eq!(command(&["scan", "--branch", "a", "--branch", "b"]), scan(ScanArgs { branch: text("b"), ..ScanArgs::default() }));
-    assert_eq!(command(&["scans", "--repo", "a", "--repo", "b"]), Command::Scans { repo: text("b"), json: false });
+    assert_eq!(
+        command(&["scans", "--repo", "a", "--repo", "b"]),
+        Command::Scans { repo: text("b"), shape: Default::default(), json: false }
+    );
     assert_eq!(
         command(&["run", "--parallel", "1", "--parallel", "2"]),
         Command::Run { once: false, parallel: 2, json: false, verbose: false }
     );
     assert_eq!(
         command(&["findings", "--severity", "low", "--severity", "high"]),
-        Command::Results(Results::Findings { scan: None, repo: None, severity: text("high"), status: None, open: false, json: false }),
+        Command::Results(Results::Findings {
+            scan: None,
+            repo: None,
+            severity: text("high"),
+            status: None,
+            summary: false,
+            open: false,
+            shape: Default::default(),
+            json: false,
+        }),
     );
     assert_eq!(
         command(&["comment", "abcdef12", "--message", "one", "--message", "two"]),
@@ -987,6 +1028,10 @@ fn marker(command: &str, flag: &str) -> Marker {
         (_, "--status") => ("needs_validation", "needs_validation"),
         (_, "--commit") => ("abcdef0123456789abcdef0123456789abcdef01", "abcdef0123456789abcdef0123456789abcdef01"),
         (_, "--of" | "--scan") => ("deadbeefcafe", "deadbeefcafe"),
+        ("scans", "--fields") => ("branch", "branch"),
+        ("repos", "--fields") => ("url", "url"),
+        (_, "--fields") => ("title", "title"),
+        (_, "--limit") => ("7", "7"),
         (_, "--timeout") => ("77m", "77m"),
         (_, "--budget") => ("61", "61"),
         _ => ("marker-value", "marker-value"),
@@ -997,7 +1042,7 @@ fn marker(command: &str, flag: &str) -> Marker {
 #[test]
 fn every_value_flag_of_every_table_command_is_read_by_the_parser() {
     let extras: [&[&str]; 5] = [&[], &["install"], &["aaaaaaaa"], &["aaaaaaaa", "bbbbbbbb"], &["get", "aaaaaaaa", "report.md"]];
-    let bases: [&[&str]; 4] = [&[], &["--status", "confirmed"], &["--status", "fixed"], &["--message", "base-text"]];
+    let bases: [&[&str]; 5] = [&[], &["--status", "confirmed"], &["--status", "fixed"], &["--message", "base-text"], &["--json"]];
     for spec in table::COMMANDS {
         let words: Vec<String> = spec.name.split('-').map(str::to_string).collect();
         for flag in table::flags(spec).filter(|flag| flag.value.is_some()) {

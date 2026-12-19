@@ -32,7 +32,7 @@ pub fn fail(json: bool, exit: Exit, code: &str, message: &str, next: &str) -> Ex
 
 fn fail_quietly(json: bool, exit: Exit, code: &str, message: &str, next: &str) -> Exit {
     if json {
-        return json::emit(exit, serde_json::json!({}), Some(json::Failure { code, message, next }));
+        return json::emit(exit, serde_json::json!({}), Some(json::Failure { code, message, next, retry: None }));
     }
     exit
 }
@@ -316,7 +316,7 @@ pub async fn status(store: &Store, json: bool) -> Exit {
             fields["runner"] = name.as_str().into();
             fields["account"] = account_name.as_str().into();
         }
-        let failure = connection.next.map(|next| json::Failure { code: connection.state, message: &connection.line, next });
+        let failure = connection.next.map(|next| json::Failure { code: connection.state, message: &connection.line, next, retry: None });
         return json::emit(connection.exit, fields, failure);
     }
     connection.exit
@@ -340,7 +340,7 @@ pub fn resume(scan_id: &str, json: bool) -> Exit {
             eprintln!("{why}");
             if json {
                 let fields = serde_json::json!({ "scanId": scan_id, "resumable": false, "phases": [] });
-                let failure = json::Failure { code: "not_resumable", message: &why, next: "elise status" };
+                let failure = json::Failure { code: "not_resumable", message: &why, next: "elise status", retry: None };
                 return json::emit(Exit::Error, fields, Some(failure));
             }
             Exit::Error
@@ -553,6 +553,7 @@ pub async fn doctor(store: &Store, named: &[String], json: bool) -> Exit {
             code: "check_failed",
             message: "A check failed. The fix is in its detail.",
             next: "elise doctor",
+            retry: None,
         });
         return json::emit(exit, serde_json::json!({ "checks": checks.list }), failure);
     }

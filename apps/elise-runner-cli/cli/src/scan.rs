@@ -57,7 +57,7 @@ fn end(json: bool, exit: Exit, scan: Value, code: &str, message: &str, next: &st
     }
     eprintln!("{message}");
     if json {
-        return json::emit(exit, json!({ "scan": scan }), Some(json::Failure { code, message, next }));
+        return json::emit(exit, json!({ "scan": scan }), Some(json::Failure { code, message, next, retry: None }));
     }
     exit
 }

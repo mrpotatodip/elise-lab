@@ -7,6 +7,7 @@ pub struct Failure<'a> {
     pub code: &'a str,
     pub message: &'a str,
     pub next: &'a str,
+    pub retry: Option<&'a str>,
 }
 
 pub fn result(exit: Exit, fields: Value, failure: Option<Failure>) -> Value {
@@ -17,8 +18,12 @@ pub fn result(exit: Exit, fields: Value, failure: Option<Failure>) -> Value {
     if let Value::Object(fields) = fields {
         object.extend(fields);
     }
-    if let Some(Failure { code, message, next }) = failure {
-        object.insert("error".into(), json!({ "code": code, "message": message, "next": next }));
+    if let Some(Failure { code, message, next, retry }) = failure {
+        let mut error = json!({ "code": code, "message": message, "next": next });
+        if let Some(retry) = retry {
+            error["retry"] = json!(retry);
+        }
+        object.insert("error".into(), error);
     }
     Value::Object(object)
 }
