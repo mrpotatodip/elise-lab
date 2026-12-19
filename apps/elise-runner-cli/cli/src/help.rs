@@ -3,12 +3,16 @@ use serde_json::{json, Value};
 
 const NAME_GAP: usize = 2;
 
+fn name_width<'a>(names: impl Iterator<Item = &'a str>) -> usize {
+    names.map(str::len).max().unwrap_or(0) + NAME_GAP
+}
+
 fn command_column() -> usize {
-    COMMANDS.iter().map(|spec| spec.name.len()).max().unwrap_or(0) + NAME_GAP
+    name_width(COMMANDS.iter().map(|spec| spec.name))
 }
 
 fn topic_column() -> usize {
-    TOPICS.iter().map(|topic| topic.name.len()).max().unwrap_or(0) + NAME_GAP
+    name_width(TOPICS.iter().map(|topic| topic.name))
 }
 
 pub fn overview() -> String {
