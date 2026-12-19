@@ -1,35 +1,51 @@
 ---
 name: wait-what-audit
-description: "Re-pitch an explanation for a junior dev: context, plain words, one tiny worked example. Use when the user is lost (\"wait what\", \"I don't follow\", \"explain simply\"), asks how something works for a beginner, or your last message leaned on terms they have not seen."
+description: "Re-pitch an explanation as short, simple bullets (ADHD-friendly): goal, idea, one tiny worked example, one-line summary. Use when the user is lost (\"wait what\", \"I don't follow\", \"explain simply\"), asks how something works for a beginner, or your last message leaned on terms they have not seen."
 ---
 
 # Wait what (audit)
 
-The last explanation did not land. Re-pitch it for a junior dev who knows how to code but does not know this codebase or this conversation.
+The last explanation did not land. Re-pitch it as short bullets for a reader who knows how to code, does not know this codebase or this conversation, and has ADHD: the page must be easy to scan and easy to hold in mind.
+
+## Rules
+
+- Output is bullets only. No paragraphs.
+- One fact per bullet. Max 12 words per bullet.
+- Max 5 bullets per section. Max 4 sections.
+- Plain words. Active voice. No filler, no hedging, no backstory.
+- Define each glossary term (`GLOSSARY.md`, via `GLOSSARY-MAP.md`) in a few words the first time it appears.
+- Bold the one key word in a bullet only if it helps the eye land. Do not bold more.
+- Name real things (file, function, route, table). Link the file.
+- No nested bullets deeper than one level.
 
 ## Steps
 
-1. **Context.** In one or two sentences, say where we are: what problem we were working on and why this idea matters to it. Done when a reader who skipped the conversation knows the goal.
-2. **The idea.** Explain it in ASD-STE100 Simplified Technical English: short sentences, one instruction or fact per sentence, active voice, common words. Use the ubiquitous language from `GLOSSARY.md` (follow `GLOSSARY-MAP.md` to the right one). The first time you use a glossary term, define it in a few words. Done when every term the reader needs is defined or already common.
-3. **Worked example.** Give one example, the smallest one that still shows the idea:
-   - Use real names from this codebase (a real file, function, route or table) so the reader can go and look. Link the file.
-   - Show it as a before → after, or an input → output. Code stays under about 10 lines; a scenario stays under about 5 steps.
-   - Walk through it step by step, saying what happens at each step.
-   Done when the reader can trace the example from start to end without a gap.
-4. **So.** End with one line that starts with "So:" and states the idea in one sentence.
+1. **Goal.** 1-2 bullets: what we are working on, and why this idea matters to it.
+2. **Idea.** 3-5 bullets: what the idea is, in plain words. Order: what it is, what it does, why.
+3. **Example.** The smallest real example, as bullets:
+   - First bullet: the file or function, linked.
+   - Then one bullet per step: `input → what happens → output`.
+   - Max 5 steps. Code max 5 lines, only if bullets cannot say it.
+4. **So.** One bullet that starts with "So:" and states the idea in one sentence.
 
-The re-pitch is done when a junior dev who reads only this message could explain the idea back in their own words and point to where it lives in the code.
+Done when the reader could say the idea back in one breath and point to where it lives in the code.
 
 ## Shape
 
 ```markdown
-**Where we are:** We are adding X so that Y.
+**Goal**
+- We are adding X.
+- It helps because Y.
 
-**The idea:** A Scan is one run of the audit on one Branch. ...
+**Idea**
+- A Scan is one run of the audit on one Branch.
+- ...
 
-**Example:** In [file.ts](path/file.ts), `fn()` gets `{ ... }` and returns `{ ... }`.
-1. ...
-2. ...
+**Example** — [file.ts](path/file.ts) `fn()`
+- Input: `{ ... }`
+- Step 1: ...
+- Step 2: ...
+- Output: `{ ... }`
 
 **So:** <one sentence>
 ```
