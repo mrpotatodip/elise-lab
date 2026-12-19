@@ -533,7 +533,8 @@ h2 {
   line-height: 1.6;
 }
 
-.runner-note code {
+.runner-note code,
+.exit-codes code {
   font-family: var(--font-mono);
   font-size: 0.875em;
   overflow-wrap: anywhere;
