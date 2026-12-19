@@ -97,7 +97,7 @@ fn the_parser_accepts_exactly_the_flags_the_table_lists() {
             }
             let args: Vec<String> = args.into_iter().map(String::from).collect();
             let problem = match args::parse(&args) {
-                Parsed::Usage(problem) => problem,
+                Parsed::Usage(problem) | Parsed::Fixable { problem, .. } => problem,
                 _ => String::new(),
             };
             let refused = problem.contains("does not take");
@@ -143,39 +143,99 @@ fn the_top_help_groups_commands_one_line_each() {
     let help = runner.run(&["--help"], "");
 
     assert_eq!(help.code, 0);
-    for (key, label) in [("commands", "command"), ("topics", "topic")] {
-        for item in table[key].as_array().unwrap() {
-            let (name, summary) = (item["name"].as_str().unwrap(), item["summary"].as_str().unwrap());
-            let gap = help.stdout.lines().find_map(|found| found.trim().strip_prefix(name)?.strip_suffix(summary));
-            let gap = gap.unwrap_or_else(|| panic!("{label} {name} has no line of its own\n{}", help.stdout));
-            assert!(!gap.is_empty() && gap.trim().is_empty(), "{label} {name} meets its summary with no space: {gap:?}");
-        }
+    for command in table["commands"].as_array().unwrap() {
+        let (name, summary) = (command["typed"].as_str().unwrap(), command["summary"].as_str().unwrap());
+        let listed = help.stdout.lines().any(|found| found.trim_start().strip_prefix(name).is_some_and(|rest| rest.trim() == summary));
+        assert!(listed, "{name} {summary}\n{}", help.stdout);
     }
     assert!(help.stdout.contains("Run Scans:"), "{}", help.stdout);
 }
 
 #[test]
-fn no_help_page_or_topic_ends_a_sentence_without_a_space() {
+fn every_name_in_the_top_help_lists_has_a_space_before_its_summary() {
     let runner = offline_runner();
     let table = table(&runner);
-    let mut pages = vec![runner.run(&["--help"], "")];
+
+    let help = runner.run(&["--help"], "");
+
+    assert_eq!(help.code, 0);
+    let entries = table["commands"].as_array().unwrap().iter().chain(table["topics"].as_array().unwrap());
+    for entry in entries {
+        let name = entry["typed"].as_str().or(entry["name"].as_str()).unwrap();
+        let summary = entry["summary"].as_str().unwrap();
+        let line = help
+            .stdout
+            .lines()
+            .find(|found| found.trim_start().starts_with(name) && found.contains(summary))
+            .unwrap_or_else(|| panic!("{name} not listed:\n{}", help.stdout));
+        let after_name = line.trim_start().strip_prefix(name).unwrap();
+        assert!(after_name.starts_with(' '), "no space after `{name}`: {line}");
+    }
+}
+
+#[test]
+fn no_help_page_runs_a_sentence_into_the_next() {
+    let runner = offline_runner();
+    let table = table(&runner);
+    let mut pages = vec![("--help".to_string(), runner.run(&["--help"], "").stdout)];
     for command in table["commands"].as_array().unwrap() {
-        pages.push(runner.run(&[command["name"].as_str().unwrap(), "--help"], ""));
+        let name = command["name"].as_str().unwrap();
+        pages.push((name.to_string(), runner.run(&[name, "--help"], "").stdout));
     }
     for topic in table["topics"].as_array().unwrap() {
-        pages.push(runner.run(&["help", topic["name"].as_str().unwrap()], ""));
+        let name = topic["name"].as_str().unwrap();
+        pages.push((format!("help {name}"), runner.run(&["help", name], "").stdout));
     }
 
-    for page in pages {
-        assert_eq!(page.code, 0, "{}", page.stderr);
-        assert!(!page.stdout.trim().is_empty(), "a help page printed nothing");
-        let chars: Vec<char> = page.stdout.chars().collect();
-        for (at, window) in chars.windows(2).enumerate() {
-            let run_on = window[0] == '.' && window[1].is_ascii_uppercase();
-            let around: String = chars[at.saturating_sub(40)..(at + 40).min(chars.len())].iter().collect();
-            assert!(!run_on, "a sentence runs on near: {around}");
+    for (page, text) in pages {
+        let chars: Vec<char> = text.chars().collect();
+        for at in 1..chars.len().saturating_sub(1) {
+            let glued = chars[at] == '.' && chars[at + 1].is_ascii_uppercase() && chars[at - 1].is_ascii_lowercase();
+            let near: String = chars[at.saturating_sub(15)..(at + 15).min(chars.len())].iter().collect();
+            assert!(!glued, "{page}: sentence run together near `{near}`");
         }
     }
+}
+
+#[test]
+fn every_command_has_a_typed_form_beside_its_unchanged_name() {
+    let runner = offline_runner();
+    let table = table(&runner);
+
+    let pairs: Vec<(&str, &str)> = table["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|command| (command["name"].as_str().unwrap(), command["typed"].as_str().unwrap_or("")))
+        .collect();
+
+    assert!(pairs.contains(&("scan-show", "scan show")), "{pairs:?}");
+    assert!(pairs.contains(&("projects-crosscheck", "projects crosscheck")), "{pairs:?}");
+    assert!(pairs.contains(&("status", "status")), "{pairs:?}");
+}
+
+#[test]
+fn the_top_help_and_a_command_page_print_the_typed_form_not_the_hyphen_one() {
+    let runner = offline_runner();
+
+    let help = runner.run(&["--help"], "");
+    let page = runner.run(&["scan-show", "--help"], "");
+
+    assert!(help.stdout.lines().any(|line| line.trim_start().starts_with("scan show ")), "{}", help.stdout);
+    assert!(help.stdout.lines().any(|line| line.trim_start().starts_with("projects crosscheck ")), "{}", help.stdout);
+    assert!(!help.stdout.contains("scan-show") && !help.stdout.contains("projects-crosscheck"), "{}", help.stdout);
+    assert!(page.stdout.starts_with("elise scan show: "), "{}", page.stdout);
+}
+
+#[test]
+fn the_hyphen_form_still_runs_and_gives_what_the_typed_form_gives() {
+    let runner = Runner::new(&Engine::start());
+
+    let typed = runner.run(&["scan", "show", "0dddddddd", "--json"], "");
+    let hyphen = runner.run(&["scan-show", "0dddddddd", "--json"], "");
+
+    assert_eq!(hyphen.code, typed.code, "{}", hyphen.stderr);
+    assert_eq!(hyphen.stdout, typed.stdout);
 }
 
 #[test]

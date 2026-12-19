@@ -13,7 +13,7 @@ use elise_runner_core::engine_client::Scope;
 use serde_json::{json, Value};
 
 pub const COMMANDS: [&str; 1] = ["triage"];
-const STATUSES: [&str; 4] = ["fixed", "false-positive", "accepted-risk", "duplicate"];
+pub const STATUSES: [&str; 4] = ["fixed", "false-positive", "accepted-risk", "duplicate"];
 const MIN_PREFIX: usize = 8;
 pub const MAX_DAYS: u32 = 90;
 const WEAK: &str = "This reason may be too thin: a Signal suggests the note does not say why the risk is acceptable for this finding. It is only a hint, and the decision is saved with it recorded.";
@@ -29,7 +29,7 @@ pub struct Request {
     pub json: bool,
 }
 
-fn prefix(text: &str) -> Result<String, String> {
+pub(crate) fn prefix(text: &str) -> Result<String, String> {
     if text.len() >= MIN_PREFIX && text.len() <= 64 && text.chars().all(|c| c.is_ascii_hexdigit()) {
         return Ok(text.to_ascii_lowercase());
     }
@@ -70,7 +70,7 @@ fn same_repo(repo: &RepoRow, finding: &FindingRow) -> bool {
     [repo.canonical.as_str(), repo.url.as_str()].contains(&finding.repo.as_str()) || repo.name() == finding.repo
 }
 
-fn matching<'a>(listed: &'a [FindingRow], prefix: &str, repo: Option<&str>) -> Vec<&'a FindingRow> {
+pub(crate) fn matching<'a>(listed: &'a [FindingRow], prefix: &str, repo: Option<&str>) -> Vec<&'a FindingRow> {
     let mut found: Vec<&FindingRow> = Vec::new();
     for finding in listed.iter().filter(|finding| finding.fingerprint.as_ref().is_some_and(|fp| fp.starts_with(prefix))) {
         let wanted = repo.is_none_or(|repo| finding.repo == repo);
@@ -85,7 +85,7 @@ fn named(finding: &FindingRow) -> Value {
     json!({ "repo": finding.repo, "fingerprint": finding.fingerprint, "title": finding.title })
 }
 
-fn ambiguous(json: bool, prefix: &str, many: &[&FindingRow], advice: &str) -> Exit {
+pub(crate) fn ambiguous(json: bool, prefix: &str, many: &[&FindingRow], advice: &str) -> Exit {
     let mut message = format!("`{prefix}` matches {} findings. {advice}:", many.len());
     let matches: Vec<Value> = many
         .iter()

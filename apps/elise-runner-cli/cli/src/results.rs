@@ -2,14 +2,15 @@ use crate::access;
 use crate::commands::fail;
 use crate::json;
 use crate::repos::{print_table, print_verdict_advice};
-use crate::results_args::Request;
+use crate::results_args::{Request, SEVERITIES};
+use crate::shape::{self, Names, Shape};
 use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_repos;
 use elise_runner_core::cli_results::{self, Filter, FindingRow, LatestScan, ScanDetail, SeverityCounts, Summary};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan_start::{self, Partial};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 
@@ -24,9 +25,11 @@ pub(crate) fn verify_only_line(scan_id: &str) -> String {
 pub async fn run(store: &Store, request: Request) -> Exit {
     match request {
         Request::Report { scan, full, json } => report(store, &scan, full, json).await,
-        Request::Findings { scan, repo, severity, status, open, json } => {
-            findings(store, scan.as_deref(), repo.as_deref(), Filter { repo: None, severity, status }, open, json).await
+        Request::Findings { scan, repo, severity, status, open, summary, shape, json } => {
+            let filter = Filter { repo: None, severity, status };
+            findings(store, scan.as_deref(), repo.as_deref(), filter, Mode { open: open || summary, summary }, &shape, json).await
         }
+        Request::Finding { finding, repo, json } => one_finding(store, &finding, repo.as_deref(), json).await,
         Request::Files { scan, json } => files(store, &scan, json).await,
         Request::FilesGet { scan, name, out, json } => files_get(store, &scan, &name, out.as_deref(), json).await,
         Request::Diff { scan, json } => diff(store, &scan, json).await,
@@ -49,6 +52,30 @@ fn place(file: Option<&str>, line: Option<i64>) -> String {
 fn status_text(status: &str) -> String {
     status.replace('_', " ")
 }
+
+pub const FINDING_NAMES: Names = Names {
+    all: &[
+        "scanId",
+        "repo",
+        "fingerprint",
+        "status",
+        "severity",
+        "title",
+        "class",
+        "file",
+        "line",
+        "actor",
+        "impact",
+        "evidence",
+        "fix",
+        "needs",
+        "triage",
+        "crossCheck",
+        "open",
+        "latestScan",
+    ],
+    short: &["fingerprint", "severity", "title", "file", "line", "status", "open"],
+};
 
 fn finding_json(finding: &FindingRow) -> Value {
     json!({
@@ -369,7 +396,55 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
     Exit::Ok
 }
 
-async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter: Filter, open: bool, json: bool) -> Exit {
+struct Mode {
+    open: bool,
+    summary: bool,
+}
+
+const UNRATED: &str = "unrated";
+
+struct OpenSummary {
+    by_severity: Vec<(&'static str, usize)>,
+    not_seen: usize,
+    repos: usize,
+}
+
+impl OpenSummary {
+    fn of(open: &[FindingRow]) -> Self {
+        let mut by_severity: Vec<(&'static str, usize)> = SEVERITIES.iter().copied().chain([UNRATED]).map(|name| (name, 0)).collect();
+        for finding in open {
+            let name = finding.severity.as_deref().unwrap_or(UNRATED);
+            let at = by_severity.iter().position(|(known, _)| *known == name).unwrap_or(by_severity.len() - 1);
+            by_severity[at].1 += 1;
+        }
+        let repos = open.iter().map(|finding| finding.repo.as_str()).collect::<std::collections::HashSet<_>>().len();
+        OpenSummary { by_severity, not_seen: not_seen_count(open), repos }
+    }
+
+    fn json(&self) -> Value {
+        let open: Map<String, Value> = self.by_severity.iter().map(|(name, count)| (name.to_string(), json!(count))).collect();
+        json!({ "open": open, "notSeen": self.not_seen, "repos": self.repos })
+    }
+
+    fn print(&self) {
+        let total: usize = self.by_severity.iter().map(|(_, count)| count).sum();
+        let repos = self.repos;
+        println!(
+            "{total} open in {repos} {}, {} of them not seen by the latest Scan.",
+            if repos == 1 { "repo" } else { "repos" },
+            self.not_seen
+        );
+        let counts: Vec<String> = self.by_severity.iter().map(|(name, count)| format!("{name} {count}")).collect();
+        println!("{}", counts.join(", "));
+    }
+}
+
+fn not_seen_count<'a>(found: impl IntoIterator<Item = &'a FindingRow>) -> usize {
+    found.into_iter().filter(|finding| not_seen(finding).is_some()).count()
+}
+
+async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter: Filter, mode: Mode, shape: &Shape, json: bool) -> Exit {
+    let Mode { open, summary } = mode;
     let client = match access::client(store, Scope::Read, json) {
         Ok(client) => client,
         Err(exit) => return exit,
@@ -431,10 +506,21 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
         }
         found.retain(|finding| finding.open == Some(true));
     }
+    if summary {
+        let counted = OpenSummary::of(&found);
+        if json {
+            return json::emit(Exit::Ok, json!({ "summary": counted.json() }), None);
+        }
+        counted.print();
+        return Exit::Ok;
+    }
     cli_results::sort_worst_first(&mut found);
+    let open_line = open_count_line(&found);
+    let shaped = shape.cut(&mut found);
     if json {
-        let listed: Vec<Value> = found.iter().map(finding_json).collect();
-        return json::emit(Exit::Ok, json!({ "scanId": scan_id, "scanned": scanned, "cut": cut, "findings": listed }), None);
+        let listed: Vec<Value> = found.iter().map(|finding| shape.pick(finding_json(finding))).collect();
+        let fields = json!({ "scanId": scan_id, "scanned": scanned, "cut": cut, "findings": listed });
+        return json::emit(Exit::Ok, shape::with_cut(fields, shaped), None);
     }
     if found.is_empty() {
         if scanned == Some(false) {
@@ -452,12 +538,81 @@ async fn findings(store: &Store, scan: Option<&str>, repo: Option<&str>, filter:
     print_findings(&found, scan_id.is_none());
     if cut {
         println!("The list is cut at {} Findings. Narrow it with `--repo` or `--severity`.", cli_results::MAX_LISTED);
-    } else if found.iter().all(|finding| finding.open.is_some()) {
-        let counted: Vec<&FindingRow> = found.iter().filter(|finding| finding.open == Some(true)).collect();
-        let unseen = counted.iter().filter(|finding| not_seen(finding).is_some()).count();
-        println!("{} open, {unseen} of them not seen by the latest Scan.", counted.len());
+    } else if let Some(line) = open_line {
+        println!("{line}");
     }
     Exit::Ok
+}
+
+async fn one_finding(store: &Store, prefix: &str, repo: Option<&str>, json: bool) -> Exit {
+    let client = match access::client(store, Scope::Read, json) {
+        Ok(client) => client,
+        Err(exit) => return exit,
+    };
+    let target = match repo {
+        Some(text) => match access::repo(&client, text, json).await {
+            Ok(target) => Some(target),
+            Err(exit) => return exit,
+        },
+        None => None,
+    };
+    let filter = Filter { repo: target.map(|target| target.repo.url), ..Filter::default() };
+    let listed = match cli_results::findings_of_branches(&client, &filter).await {
+        Ok(listed) => listed,
+        Err(why) => return access::denied(json, why),
+    };
+    let finding = match crate::triage::matching(&listed, prefix, None).as_slice() {
+        [] => {
+            let message = format!("No finding of this Account has a fingerprint starting `{prefix}`. `elise findings --json` lists them.");
+            return fail(json, Exit::Error, "not_found", &message, "elise findings");
+        }
+        [one] => *one,
+        many => return crate::triage::ambiguous(json, prefix, many, "Add `--repo`, or give more of the fingerprint"),
+    };
+    if json {
+        return json::emit(Exit::Ok, json!({ "finding": finding_json(finding) }), None);
+    }
+    print_finding(finding);
+    Exit::Ok
+}
+
+fn print_finding(finding: &FindingRow) {
+    println!("{}", finding.title);
+    println!(
+        "{}  {}  {}",
+        finding.severity.as_deref().unwrap_or("-"),
+        status_text(&finding.status),
+        place(finding.file.as_deref(), finding.line)
+    );
+    println!("Repo: {}", finding.repo);
+    println!("ID: {}", finding.fingerprint.as_deref().unwrap_or_default());
+    if let Some(triage) = &finding.triage {
+        let note = triage.note.as_deref().map(|note| format!(": {note}")).unwrap_or_default();
+        println!("Decision: {}{note}", status_text(&triage.status));
+    }
+    if let Some(line) = not_seen(finding) {
+        println!("Latest Scan: {line}");
+    }
+    for (heading, text) in [
+        ("Who", &finding.actor),
+        ("Impact", &finding.impact),
+        ("Evidence", &finding.evidence),
+        ("Fix", &finding.fix),
+        ("Needs a person to check", &finding.needs),
+    ] {
+        if let Some(text) = text.as_deref().filter(|text| !text.is_empty()) {
+            println!("\n{heading}:\n{text}");
+        }
+    }
+}
+
+fn open_count_line(found: &[FindingRow]) -> Option<String> {
+    if !found.iter().all(|finding| finding.open.is_some()) {
+        return None;
+    }
+    let counted: Vec<&FindingRow> = found.iter().filter(|finding| finding.open == Some(true)).collect();
+    let unseen = not_seen_count(counted.iter().copied());
+    Some(format!("{} open, {unseen} of them not seen by the latest Scan.", counted.len()))
 }
 
 fn file_entries(detail: &ScanDetail) -> Vec<(String, Option<u64>, Option<String>)> {

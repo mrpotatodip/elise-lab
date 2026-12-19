@@ -1,6 +1,7 @@
-use crate::line::{self, Line};
+use crate::line::{self, Line, Refusal};
 use crate::scan_args::ScanArgs;
-use crate::table::{self, Spec, Topic};
+use crate::suggest::{self, Fix};
+use crate::table::{self, Spec, Topic, MAX_PARALLEL};
 
 #[derive(Debug, PartialEq)]
 pub enum Command {
@@ -11,11 +12,11 @@ pub enum Command {
     Unpair { json: bool },
     Run { once: bool, parallel: usize, json: bool, verbose: bool },
     Resume { scan_id: String, json: bool },
-    Repos { json: bool },
+    Repos { shape: crate::shape::Shape, json: bool },
     Runners { json: bool },
     Repo { repo: String, json: bool },
     Scan(Box<ScanArgs>),
-    Scans { repo: Option<String>, json: bool },
+    Scans { repo: Option<String>, shape: crate::shape::Shape, json: bool },
     ScanShow { scan_id: String, json: bool },
     Trace { scan_id: String, summary: bool, json: bool },
     Stop { scan_id: String, json: bool },
@@ -42,10 +43,18 @@ pub enum Parsed {
     Completions(String),
     Version,
     Usage(String),
+    Fixable { problem: String, fix: Fix },
     Chef(crate::chef::Request),
 }
 
-pub const MAX_PARALLEL: usize = 3;
+impl From<Refusal> for Parsed {
+    fn from(refusal: Refusal) -> Self {
+        match refusal.fix {
+            Some(fix) => Parsed::Fixable { problem: refusal.problem, fix },
+            None => Parsed::Usage(refusal.problem),
+        }
+    }
+}
 
 type Area = (&'static [&'static str], fn(&Spec, &Line) -> Parsed);
 
@@ -57,28 +66,14 @@ const AREAS: [Area; 5] = [
     (&crate::usage_args::COMMANDS, crate::usage_args::parse),
 ];
 
-fn distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, x) in a.chars().enumerate() {
-        let mut diagonal = row[0];
-        row[0] = i + 1;
-        for (j, y) in b.iter().enumerate() {
-            let above = row[j + 1];
-            row[j + 1] = (above + 1).min(row[j] + 1).min(diagonal + usize::from(x != *y));
-            diagonal = above;
-        }
-    }
-    row[b.len()]
-}
-
-fn unknown_command(command: &str) -> String {
-    let closest = table::COMMANDS.iter().map(|spec| (distance(command, spec.name), spec.name)).min();
-    match closest {
-        Some((gap, name)) if gap <= 2 => {
-            format!("unknown command `{command}`. Did you mean `elise {}`?", name.replace('-', " "))
-        }
-        _ => format!("unknown command `{command}`"),
+fn unknown_command(command: &str) -> Parsed {
+    let Some(name) = suggest::closest_command(command) else {
+        return Parsed::Usage(format!("unknown command `{command}`"));
+    };
+    let problem = format!("unknown command `{command}`. Did you mean `elise {}`?", table::typed_name(name));
+    match suggest::only_command(command) {
+        Some(only) => Parsed::Fixable { problem, fix: Fix::new(command, only) },
+        None => Parsed::Usage(problem),
     }
 }
 
@@ -92,24 +87,8 @@ fn help_for(wanted: &str) -> Parsed {
     }
 }
 
-fn joined_command(args: &[String]) -> Option<Vec<String>> {
-    (2..=table::longest_command()).rev().find_map(|count| {
-        let words = args.get(..count)?;
-        let name = words.join("-");
-        (words.iter().all(|word| !word.starts_with('-')) && table::command(&name).is_some())
-            .then(|| std::iter::once(name).chain(args[count..].iter().cloned()).collect())
-    })
-}
-
 fn missing_subcommand(args: &[String]) -> Option<String> {
-    let words: Vec<&str> = args.iter().take_while(|arg| !arg.starts_with('-')).map(String::as_str).collect();
-    (1..=words.len().min(table::longest_command())).find_map(|count| {
-        let group = words[..count].join("-");
-        if table::command(&group).is_some() {
-            return None;
-        }
-        table::needs_subcommand(&group)
-    })
+    suggest::group_of(args).and_then(|group| table::needs_subcommand(&group))
 }
 
 fn takes_value(spec: &Spec, argument: &str) -> bool {
@@ -130,7 +109,7 @@ pub fn parse(args: &[String]) -> Parsed {
             return crate::chef::parse(rest).map_or_else(Parsed::Usage, Parsed::Chef);
         }
     }
-    let joined = joined_command(args);
+    let joined = suggest::joined_command(args);
     let args = joined.as_deref().unwrap_or(args);
     let wants_help = wants_help(args);
     if !wants_help {
@@ -152,11 +131,11 @@ pub fn parse(args: &[String]) -> Parsed {
         return Parsed::Usage("no command given".to_string());
     };
     let Some(spec) = table::command(command) else {
-        return Parsed::Usage(unknown_command(command));
+        return unknown_command(command);
     };
     let line = match line::parse(spec, rest) {
         Ok(line) => line,
-        Err(problem) => return Parsed::Usage(problem),
+        Err(refusal) => return refusal.into(),
     };
     if let Some((_, parse)) = AREAS.iter().find(|(names, _)| names.contains(&command.as_str())) {
         return parse(spec, &line);
@@ -187,14 +166,20 @@ pub fn parse(args: &[String]) -> Parsed {
         ("run", []) => Parsed::Command(Command::Run { once: has("--once"), parallel, json: has("--json"), verbose: has("--verbose") }),
         ("resume", [scan_id]) => Parsed::Command(Command::Resume { scan_id: scan_id.to_string(), json: has("--json") }),
         ("resume", []) => Parsed::Usage("`resume` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`".to_string()),
-        ("repos", []) => Parsed::Command(Command::Repos { json: has("--json") }),
+        ("repos", []) => match crate::shape::parse(&line, has("--json"), &crate::repos::REPO_NAMES) {
+            Ok(shape) => Parsed::Command(Command::Repos { shape, json: has("--json") }),
+            Err(problem) => Parsed::Usage(problem),
+        },
         ("runners", []) => Parsed::Command(Command::Runners { json: has("--json") }),
         ("repo", [repo]) => Parsed::Command(Command::Repo { repo: repo.to_string(), json: has("--json") }),
         ("repo", []) => Parsed::Usage("`repo` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
         ("scan", [] | [_]) => {
             Parsed::Command(Command::Scan(Box::new(ScanArgs::from_line(&line, positional.first().map(|repo| repo.to_string())))))
         }
-        ("scans", []) => Parsed::Command(Command::Scans { repo, json: has("--json") }),
+        ("scans", []) => match crate::shape::parse(&line, has("--json"), &crate::scans::SCAN_NAMES) {
+            Ok(shape) => Parsed::Command(Command::Scans { repo, shape, json: has("--json") }),
+            Err(problem) => Parsed::Usage(problem),
+        },
         ("scan-show", [scan_id]) => Parsed::Command(Command::ScanShow { scan_id: scan_id.to_string(), json: has("--json") }),
         ("scan-show", []) => {
             Parsed::Usage("`scan show` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`".to_string())

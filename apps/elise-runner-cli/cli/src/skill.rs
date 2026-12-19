@@ -1,5 +1,5 @@
 use crate::json;
-use crate::table::{flags, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
+use crate::table::{flags, json_shape, COMMANDS, EXIT_CODES, GROUPS, TOPICS};
 use crate::Exit;
 use std::path::{Path, PathBuf};
 
@@ -16,6 +16,7 @@ fn command_list() -> String {
     );
     text.push_str("## Rules for an agent\n\n");
     text.push_str("- Add `--json` to a command. It prints one JSON object on standard output with `schemaVersion`, `ok` and `exitCode`; prose goes to standard error. `run --json` prints one object per line (`finding` events arrive per Phase, just before `phase_finished`, not live); if `run` ends without a Scan it prints one failure object.\n");
+    text.push_str("- Read results the cheap way. First `elise findings --summary --json` (counts only). Then `elise findings --json --fields short --limit N` for a short list. Then `elise finding <fingerprint>` for the one or two findings you work on. Use `elise scans --limit N`, not the whole list of Scans.\n");
     text.push_str("- Read the exit code. It equals `exitCode` in the JSON. A failure is `{ ok: false, error: { code, message, next } }`, and `next` is the command to run.\n");
     text.push_str("- Never wait for input. With no terminal on stdin, or with `--no-input`, the program never asks a question; a command that needs an answer exits 2 and names the flag that gives it (`pair` needs `--yes`).\n");
     text.push_str("- No command prints a token, except `pair --print-token`. Never put a token in a log or a message.\n");
@@ -41,7 +42,7 @@ fn command_list() -> String {
 }
 
 fn command_section(text: &mut String, spec: &crate::table::Spec) {
-    text.push_str(&format!("\n### elise {}\n\n{}\n\n{}\n\n", spec.name, spec.summary, spec.about));
+    text.push_str(&format!("\n### elise {}\n\n{}\n\n{}\n\n", crate::table::typed(spec), spec.summary, spec.about));
     text.push_str(&format!("Usage: `{}`\n\nNeeds: {}\n\n", spec.usage, spec.needs));
     text.push_str("Flags:\n");
     for flag in flags(spec) {
@@ -53,7 +54,7 @@ fn command_section(text: &mut String, spec: &crate::table::Spec) {
         text.push_str(&format!("- environment {name}: {about}\n"));
     }
     let exits: Vec<String> = spec.exits.iter().map(i32::to_string).collect();
-    text.push_str(&format!("\nExit codes: {}\n\nJSON: {}\n\nExamples:\n", exits.join(", "), spec.json));
+    text.push_str(&format!("\nExit codes: {}\n\nJSON: {}\n\nExamples:\n", exits.join(", "), json_shape(spec)));
     for example in spec.examples {
         text.push_str(&format!("    {example}\n"));
     }
@@ -137,7 +138,7 @@ pub fn install(dir: Option<&str>, json: bool) -> Exit {
 fn failed(json: bool, message: &str) -> Exit {
     eprintln!("elise: {message}");
     if json {
-        let failure = json::Failure { code: "write_failed", message, next: "elise skill install --dir <path>" };
+        let failure = json::Failure { code: "write_failed", message, next: "elise skill install --dir <path>", retry: None };
         return json::emit(Exit::Error, serde_json::json!({}), Some(failure));
     }
     Exit::Error

@@ -1,5 +1,6 @@
 use crate::access;
 use crate::json;
+use crate::shape::{self, Names, Shape};
 use crate::store::Store;
 use crate::Exit;
 use elise_runner_core::cli_repos::{self, project_name, ProjectRow, RepoRow, VerdictRow};
@@ -54,15 +55,21 @@ pub fn print_table(rows: &[Vec<String>]) {
     }
 }
 
-pub async fn repos(store: &Store, json: bool) -> Exit {
+pub const REPO_NAMES: Names = Names {
+    all: &["id", "name", "provider", "host", "url", "project", "role", "private", "defaultBranch", "branches", "lastScan"],
+    short: &["id", "url", "defaultBranch", "lastScan"],
+};
+
+pub async fn repos(store: &Store, shape: &Shape, json: bool) -> Exit {
     let client = match access::client(store, Scope::Read, json) {
         Ok(client) => client,
         Err(exit) => return exit,
     };
-    let (repos, projects) = match (cli_repos::list_repos(&client).await, cli_repos::list_projects(&client).await) {
+    let (mut repos, projects) = match (cli_repos::list_repos(&client).await, cli_repos::list_projects(&client).await) {
         (Ok(repos), Ok(projects)) => (repos, projects),
         (Err(why), _) | (_, Err(why)) => return access::denied(json, why),
     };
+    let cut = shape.cut(&mut repos);
     if json {
         let listed: Vec<Value> = repos
             .iter()
@@ -70,10 +77,10 @@ pub async fn repos(store: &Store, json: bool) -> Exit {
                 let mut shown = repo_json(repo, &projects);
                 shown["branches"] = json!(repo.branch_names);
                 shown["lastScan"] = json!(last_scan(repo));
-                shown
+                shape.pick(shown)
             })
             .collect();
-        return json::emit(Exit::Ok, json!({ "repos": listed }), None);
+        return json::emit(Exit::Ok, shape::with_cut(json!({ "repos": listed }), cut), None);
     }
     if repos.is_empty() {
         println!("No repos in this Account yet.");
