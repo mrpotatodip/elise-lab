@@ -279,7 +279,7 @@ export default function ScansCard({ still }: { still?: Page }) {
       script={fixed ? undefined : script}
       play="once"
       tokens={DASHBOARD_LOOK}
-      cursor={{ at: { wide: { x: 1000, y: 330 }, compact: { x: 250, y: 120 } }, style: "arrow" }}
+      cursor={fixed ? undefined : { at: { wide: { x: 1000, y: 330 }, compact: { x: 250, y: 120 } }, style: "arrow" }}
       className="dl ed-card"
     >
       {(s, _rect, layout) => {
