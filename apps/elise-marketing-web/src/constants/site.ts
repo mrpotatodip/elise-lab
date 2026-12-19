@@ -78,7 +78,8 @@ export const HERO = {
     "Your coding agent runs the audit. Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.",
   startLabel: "Start free",
   howLabel: "See how it works",
-  trust: "The audit runs on your computer with your own AI. For a git repository, your code never reaches us.",
+  trust:
+    "The audit runs on your computer with your own AI. For a git repository, we get the findings, not your repository.",
   trustLink: "Where your code goes",
   // The one label under the hero picture.
   pictureLabel: "Example data",
@@ -114,7 +115,7 @@ export const VALUES = {
     },
     {
       title: "Re-checks fixes",
-      text: "Each fix is checked against the problem it was meant to close.",
+      text: "Elise checks each fix against the problem it was meant to close.",
     },
     {
       title: "Answers per commit",
@@ -138,8 +139,8 @@ export const STEPS = {
 export const TRUST = {
   title: "Trust",
   lines: [
-    "For a git repository, your code stays on your computer.",
-    "Your coding agent is told to ask before it starts a scan, commits or pushes.",
+    "For a git repository, the repository stays on your computer.",
+    "Elise tells your coding agent to ask before it starts a scan, commits or pushes.",
     "Open source under the MIT license.",
   ],
   links: [
@@ -309,9 +310,9 @@ export const PRICING = {
       name: "Free",
       price: usd(0),
       priceUnit: "no card needed",
-      summary: "Everything Elise does, for you.",
+      summary: "Everything Elise does, for one person.",
       points: [
-        "Every finding is kept, with its history across scans",
+        "Elise keeps every finding, with its history across scans",
         "A fix check on each fix you make",
         "One answer on whether a commit can ship",
       ],
