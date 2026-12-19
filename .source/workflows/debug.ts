@@ -12,7 +12,7 @@ export default defineWorkflow("debug", { on: [push({ branches: ["src-ci-debug/**
   steps: [
     {
       name: "Look",
-      run: `cat /etc/os-release | head -3
+      run: `set +e; cat /etc/os-release | head -3
 echo "--- tools"; which cargo rustup rustc gcc cc pkg-config sudo 2>&1
 echo "--- dbus"; dpkg -l | grep -i dbus | head -5; pkg-config --modversion dbus-1 2>&1
 echo "--- cert env"; env | grep -iE 'ssl|cert|ca_|proxy' | sed 's/=.*/=<set>/'
