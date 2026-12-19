@@ -2,30 +2,16 @@
 import Base from "../layouts/Base.astro";
 import Command from "../layouts/Command.astro";
 import Inline from "../layouts/Inline.astro";
-import Logo from "../layouts/Logo.astro";
-import ThemeSelect from "../layouts/ThemeSelect.astro";
+import SiteFooter from "../layouts/SiteFooter.astro";
+import SiteHeader from "../layouts/SiteHeader.astro";
 import ScansCard from "../stageshow/ScansCard";
-import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, PROBLEM, RUNNER, SETUP, SITE, SOURCE_URL, STEPS, TRUST, VALUES } from "../constants/site";
+import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, PROBLEM, RUNNER, SITE, STEPS, TRUST, VALUES } from "../constants/site";
 ---
 
 <Base>
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="wrap">
-    <header class="nav">
-      <a class="brand" href="/">
-        <Logo class="brand-mark" />
-        {SITE.logoName}
-      </a>
-      <nav class="nav-links" aria-label="On this page">
-        <a href="#how-it-works">How it works</a>
-        <a href={SETUP.href}>{SETUP.title}</a>
-        <a href="#pricing">Pricing</a>
-        <a href="/faq">FAQ</a>
-      </nav>
-      <div class="nav-actions">
-        <a class="button outline" href={SITE.appUrl}>Sign in</a>
-      </div>
-    </header>
+    <SiteHeader />
 
     <main id="main">
       <div class="hero">
@@ -158,22 +144,7 @@ import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, P
     </main>
   </div>
 
-  <footer>
-    <div class="wrap footer-row">
-      <span>© {new Date().getFullYear()} {SITE.name}</span>
-      <nav class="footer-links" aria-label="Footer">
-        <a href="#how-it-works">How it works</a>
-        <a href="#pricing">Pricing</a>
-        <a href="/faq">FAQ</a>
-        <a href="/open-source">Open source</a>
-        <a href={SOURCE_URL} rel="noopener">GitHub</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/terms">Terms</a>
-        <a href={SITE.appUrl}>Sign in</a>
-      </nav>
-      <ThemeSelect />
-    </div>
-  </footer>
+  <SiteFooter />
 
   <script>
     // A picture of the app stays invisible until its island has hydrated and two frames have passed,
