@@ -1545,6 +1545,7 @@ impl Runner {
             .args(args)
             .env_remove("ELISE_RUNNER_TOKEN")
             .env_remove("ELISE_TOKEN")
+            .env_remove("NO_COLOR")
             .env_remove("GIT_DIR")
             .env_remove("GIT_WORK_TREE")
             .env_remove("GIT_INDEX_FILE")

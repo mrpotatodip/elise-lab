@@ -1,3 +1,4 @@
+pub mod attack_path;
 pub mod chef;
 pub mod cli_access;
 pub mod cli_archives;

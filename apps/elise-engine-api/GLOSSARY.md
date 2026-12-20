@@ -287,7 +287,7 @@ One security problem a Scan's verifier decided, with a status of `confirmed` or 
 _Avoid_: Bug, issue, vulnerability (until a person checks it)
 
 **Attack path**:
-The ordered steps through the code that lead from an entry point to the harm, kept with a Finding (`trace` in the record, `attackPath` in the response). Each step has a kind, a short label, a file and a line. The confirmed Finding marks the step where the fix goes. The finding sheet draws it as the Attack path graph: one graph that shows the steps, the harm and, for a confirmed Finding, where the fix goes. It is never called a Trace, and it is not the Scan's Trace.
+The ordered steps through the code that lead from an entry point to the harm, kept with a Finding (`trace` in the record, `attackPath` in the response). Each step has a kind, a short label, a file and a line. The confirmed Finding marks the step where the fix goes. The finding sheet draws it as the Attack path graph: one graph that shows the steps, the harm and, for a confirmed Finding, where the fix goes. The `elise` CLI shows it in `elise finding`. It is never called a Trace, and it is not the Scan's Trace.
 _Avoid_: Trace (that is the Scan's list of Trace entries), call chain, data flow
 
 **Plain words**:

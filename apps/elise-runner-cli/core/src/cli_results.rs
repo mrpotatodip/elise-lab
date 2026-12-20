@@ -105,6 +105,18 @@ pub struct FindingRow {
     pub cross_check: Option<CrossCheck>,
     pub open: Option<bool>,
     pub latest_scan: Option<LatestScan>,
+    pub attack_path: Option<Value>,
+    pub plain: Option<Value>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct AttackPathStep {
+    pub kind: String,
+    pub label: String,
+    pub file: String,
+    pub line: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fix: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
@@ -294,6 +306,8 @@ fn finding_of_file(scan_id: &str, repo: &str, item: &Value) -> Option<FindingRow
         cross_check: None,
         open: None,
         latest_scan: None,
+        attack_path: None,
+        plain: None,
     })
 }
 

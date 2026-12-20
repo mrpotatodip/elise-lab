@@ -7,6 +7,7 @@ Each folder documents one feature as clickable graphs: `index.html` is the overv
 | `scan/` | a Scan from start to report: start, claim, run on the Runner, keep the results, follow, stop or resume |
 | `runner-pairing/` | how a computer gets and loses a Runner token: `elise login`, `elise pair`, remove or unpair |
 | `billing/` | buying, the Stripe webhook, changing plan, and the plan limits on Scans and Runners |
+| `cli-attack-path/` | how `elise finding` shows a Finding's Attack path as a timeline rail (spec #1060), one page |
 
 ## Rebuild a folder
 
