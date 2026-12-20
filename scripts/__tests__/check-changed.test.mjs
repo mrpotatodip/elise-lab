@@ -11,6 +11,7 @@ const STUBS = {
   "check-contract-copies": "findContractCopies",
   "check-ratchets": "findRatchetBreaks",
   "check-adr": "findAdrProblems",
+  "check-standards": "findStandardsProblems",
 };
 const fixtures = [];
 

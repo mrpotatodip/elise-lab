@@ -72,7 +72,7 @@ Every folder has an `index.ts` barrel with named `export *` lines, and the modul
 
 **1.4 `[House]` Use the `#/` alias.** `#/*` is the alias declared in `package.json` `imports`. If an older `@/*` tsconfig alias also resolves, don't add new `@/` imports; switch a file's `@/` imports to `#/` when you're already editing it.
 
-**1.5 `[House]` Code used by two or more modules goes in `modules/shared`.** App-wide infrastructure goes in `src/lib` (the API client, `tryCatch`, `cn`) and `src/constants`. `src/components/ui` holds shadcn primitives only, never feature components.
+**1.5 `[House]` Code used by two or more modules goes in `modules/shared`.** App-wide infrastructure goes in `src/lib` (the engine client, `runEngine`, `cn`) and `src/constants`. `src/components/ui` holds shadcn primitives only, never feature components.
 
 **1.6 `[House]` Prototypes stay isolated.** Throwaway UI lives in `{module}/prototypes/` and is reached only through `src/routes/prototype/*` (a URL, so it stays singular; see 1.1). Production code never imports from a `prototypes/` folder. Delete the prototype once the real feature ships.
 
@@ -107,39 +107,36 @@ function RouteComponent() {
 
 ## 3. React: Server functions
 
-**3.1 `[TanStack docs]` Every backend call is a `createServerFn` in `{module}/api/`** ([docs](https://tanstack.com/start/latest/docs/framework/react/guide/server-functions)). Components and hooks call the server function, never `apiClient` or `fetch` directly.
+**3.1 `[TanStack docs]` Every backend call is a `createServerFn` in `{module}/api/`** ([docs](https://tanstack.com/start/latest/docs/framework/react/guide/server-functions)). Components and hooks call the server function, never the engine client or `fetch` directly.
 
-The one standard way to reach the backend is **`createServerFn` + `apiClient` + a Zod response schema**:
+The one standard way to reach the backend is **`createServerFn` + the engine client (`src/lib/engine-client.ts`) + a Zod response schema**:
 - The browser calls the server function.
-- The server function runs on the frontend's server and calls the backend through `apiClient`, which adds the auth token and `Origin` header.
-- The response is parsed with `apiResponseSchema(...)`, so a changed backend shape fails loudly at the boundary instead of leaking bad data into components.
+- The server function runs on the frontend's server and calls the backend with `engineJson(Schema, path, init, await engineAuth())`. `engineAuth()` reads the session and adds the bearer token.
+- `engineJson` unwraps the `{ data, error }` envelope and parses `data` with the schema, so a changed backend shape fails loudly at the boundary (`ContractBroken`) instead of leaking bad data into components.
 
 - **Not adopted:** the Hono RPC client (`hc` from `hono/client`). Don't use `hc`, and don't call the backend from the browser directly. Types come from the Zod schemas in the shared contracts package, not from the backend's `AppType` (see Hono JS 9.2).
 - **Exception:** streaming transports (for example an AI chat stream) may call `fetch` directly, because a server function can't carry a stream.
 
 **3.2 `[TanStack docs]` `GET` for reads, `POST` for writes.** Use `createServerFn({ method: "POST" })` for every create, update and delete, even when the backend verb is `PATCH` or `DELETE`.
 
-**3.3 `[TanStack docs]` Validate input with `.validator(Schema)`.** Every server function that takes input declares a Zod schema. Use whichever of `.validator()` / `.inputValidator()` your installed TanStack Start version doesn't mark deprecated, and use it consistently.
+**3.3 `[TanStack docs]` Validate input with `.validator(Schema)`.** Every server function that takes input declares a Zod schema with `.validator()`, the name every server function in the dashboard uses.
 
-**3.4 `[House]` Same shape in every server function.** Call `apiClient` with an `apiResponseSchema(...)` response schema, wrap the call in `tryCatch`, rethrow a plain `Error`, and return `data.data`.
+**3.4 `[House]` Same shape in every server function.** One engine call is one `engineJson` line. Work with more than one step is an effect in the module's `server/` folder, and the server function runs it once with `runEngine` (Effect 6.5).
 
 ```ts
-export const renameProject = createServerFn({ method: "POST" })
-  .validator(RenameProjectActionSchema)
-  .handler(async ({ data: { projectId, name } }) => {
-    const { data, error } = await tryCatch(
-      apiClient.patch(`/projects/${projectId}`, ProjectResponseSchema, { name }),
-    );
-    if (error) {
-      throw new Error(error instanceof ApiError ? error.message : "Failed to rename project");
-    }
-    return data.data;
-  });
+export const postFindingComment = createServerFn({ method: "POST" })
+  .validator(CreateFindingCommentBodySchema)
+  .handler(async ({ data }) =>
+    engineJson(FindingCommentSchema, "/findings/comments", jsonPost(JSON.stringify(data)), await engineAuth()),
+  );
+
+export const signIn = createServerFn({ method: "POST" })
+  .validator(SignInSchema)
+  .handler(async ({ data }) => runEngine(signInEffect(data, saveSessionToken)));
 ```
 
-- The error message for the user comes from the backend when it sends one (`ApiError.message`). Otherwise it's a fixed `"Failed to {verb} {thing}"`.
-- Never return the raw `ApiError`. It carries the full response body, and a server function sends whatever it returns to the browser.
-- The dashboard may throw an `EngineFailure` (`src/lib/engine-failure.ts`) instead of a plain `Error`. Its adapter sends only the kind, a safe message, and the status and code if there are any.
+- Don't wrap the call in `try/catch`. A failure reaches the browser as an `EngineFailure` (`src/lib/engine-failure.ts`): `runEngine` sends only the kind, a safe message, and the status and code if there are any.
+- Never return a raw engine response or error. A server function sends whatever it returns to the browser.
 
 **3.5 `[House]` Shared shapes come from the contracts package.** When the backend already defines a schema (`ProjectListItemSchema`, `CreateProjectBodySchema`), import it; don't redefine it in `schemas/`. `schemas/` holds only frontend-only shapes: response envelopes and server-function action inputs.
 
@@ -177,7 +174,7 @@ export const projectsQueries = {
 
 Keep the optimistic reshaping in named pure functions (`addOptimisticMember`), not inline in `setQueryData`.
 
-When one query is cached under several keys with a shared prefix (a list cached once per filter), snapshot with `getQueriesData` and write with `setQueriesData` on that prefix. `optimisticEdit` in `src/lib/optimistic-cache.ts` wraps all four steps plus the reload on settle: pass it the key, the `mutationFn`, the pure function and the reload. Use it instead of hand-writing the steps; write them out only when one mutation edits caches of different shapes.
+When one query is cached under several keys with a shared prefix (a list cached once per filter), snapshot with `getQueriesData` and write with `setQueriesData` on that prefix.
 
 **4.5 `[House]` Every page suspends, and comes in a pair.** A route's page component is never a plain `useQuery` view, even when the loader has already filled the cache: a failed or skipped prefetch must show a skeleton, not an empty state. `{Module}Suspense{Thing}Main` wraps a private view in `<Suspense fallback={…skeleton…}>`, and the view calls `useSuspense{Module}`. The fallback uses the module's `{Module}{Thing}Skeleton`, shaped like the real content so the page doesn't jump.
 
@@ -194,7 +191,7 @@ When one query is cached under several keys with a shared prefix (a list cached 
 **5.2 `[House]` One exported component per file.** Small private pieces in the same file are fine: a label helper, or the inner view of a Suspense pair. The file name matches the exported component.
 
 **5.3 `[House]` Each folder does one kind of job.**
-- Components render. They don't call `fetch` or `apiClient`.
+- Components render. They don't call `fetch` or the engine client.
 - Hooks hold logic and return data or callbacks, never JSX.
 - Utils are pure functions: no hooks, no side effects.
 - Loaders (`loaders/`) fill the query cache for route loaders. They take a `QueryClient` and call `queryClient.query(...)`; components never import them.
@@ -281,7 +278,7 @@ Lint also enforces these, so reviewers don't check them by hand:
 - **Classes follow DESIGN.md's tokens** in a feature module: no `max-w-prose`, raw or arbitrary shadow, arbitrary radius, off-scale `text-[Npx]`, status ink as a fill, mark at partial opacity, or icon `strokeWidth` other than 1.5: `anti-slop/no-off-design-classes`.
 - **A link is at least 24px tall** in a feature module: `min-h-6` with `inline-flex items-center`, unless it sits inside a sentence or is stretched over a row: `anti-slop/require-link-target-size`.
 
-Not in lint yet: 7.1 (ten raw `<button>`s in feature code today; `react/forbid-elements` finds them), and the layout rules (1.1, 1.2, 4.1 to 4.5), which need a file-layout check.
+Not in lint yet: 7.1 (feature code has no raw `<button>` today; `react/forbid-elements` would keep it that way), and the layout rules (1.1, 1.2, 4.1 to 4.5), which need a file-layout check.
 
 **8.2 `[House]` No `any`.** Even where no lint rule enforces it. Use a named type, or `unknown` at a boundary and parse it.
 

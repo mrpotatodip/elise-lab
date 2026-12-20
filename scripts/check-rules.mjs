@@ -7,6 +7,7 @@ import { findFormatProblems } from "./check-format.mjs";
 import { findOracleSkillProblems } from "./check-oracle-skills.mjs";
 import { folders } from "./check-projects.mjs";
 import { findReadProblems, readManifests } from "./check-reads.mjs";
+import { findStandardsProblems } from "./check-standards.mjs";
 
 export const findGitConfigProblems = () => {
   const bare = spawnSync("git", ["config", "--bool", "core.bare"], { encoding: "utf8" }).stdout.trim();
@@ -58,6 +59,7 @@ export const findRepoProblems = ({ allProjects, changedFiles }) => [
   ...findContractCopies(),
   ...findRatchetBreaks(),
   ...findAdrProblems(),
+  ...findStandardsProblems(),
   ...findReadProblems(readManifests(allProjects)),
   ...findGitConfigProblems(),
   ...findFormatProblems(changedFiles),

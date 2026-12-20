@@ -8,6 +8,8 @@
 |---|---|
 | 1 | [General: Comments](#1-general-comments) |
 | 2 | [General: Tests](#2-general-tests) |
+| 3 | [General: Branches and PRs](#3-general-branches-and-prs) |
+| 4 | [General: Formatting](#4-general-formatting) |
 
 ---
 

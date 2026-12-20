@@ -201,9 +201,9 @@ In a Hono backend that uses Effect, the core is Effect and the shell is plain as
 **6.3 `[House]` Effects run in three places, through `runEffect`.**
 - A route handler.
 - Middleware (`lib/`).
-- A callback that a Promise-based library awaits. The chat-bot stream producer is one (Effect 1.1).
+- A callback that a Promise-based library awaits. A better-auth callback is one (Effect 1.1, 6.7).
 
-Never call `Effect.run*` anywhere else. `runEffect` maps typed failures to `AppError` and logs defects (Effect 4.1). **Listed exceptions:** the two chat-bot tool runners (`chat-bot-server-tool.ts`, `chat-bot-mcp-tool.ts`) call `Effect.runPromiseExit` because they need the raw `Exit` to answer the model with `{ error }` (Agents 3.4). Any new exception is added to the lint config with a reason.
+Never call `Effect.run*` anywhere else. `runEffect` maps typed failures to `AppError` and logs defects (Effect 4.1). **Listed exceptions:** the runner itself (`src/lib/effect-query.ts` in the engine, `src/lib/run-engine.ts` in the dashboard) and tests that need the raw `Exit`. Any new exception is added to the app's `oxlint.config.ts` with a reason.
 
 **6.4 `[House]` Promise work enters through `Effect.tryPromise({ try, catch })`.** `async` appears in `queries/` and `handlers/` only as the `try` callback, a database `transaction` callback, or a helper whose first parameter is `tx` (Effect 2.2, 2.5). The `catch` names the failure, for example `new DbError({ cause })`.
 

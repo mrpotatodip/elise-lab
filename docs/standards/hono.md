@@ -66,7 +66,7 @@ export default app;
 
 **1.4 `[House]` Always type the app.** Write `new Hono<AppEnv>()`, never `new Hono()`, even for a route that reads no bindings. An untyped sub-app loses `c.env` and `c.get("userId")` typing, and the next person to add a binding gets `any`.
 
-**1.5 `[House]` Every `api/` folder has an `index.http`.** It holds one runnable request per route, so a reviewer can hit the endpoint without reading the frontend.
+**1.5 `[House]` Every `api/` folder has an `index.http`.** It holds one runnable request per route, so a reviewer can hit the endpoint without reading the frontend. Some engine modules have none yet: add it when you're already editing that module's routes.
 
 **1.6 `[House]` Folder names are plural.** A folder that groups one kind of file is named for that kind, in the plural: `constants/`, `handlers/`, `queries/`, `schemas/`, `services/`, `templates/`, `utils/`.
 - **Exceptions:** `api/` and `lib/` (abbreviations), `__tests__/`, and feature folders named after the feature (`chat/`, `feedback/`).
@@ -230,7 +230,7 @@ limit: z.coerce.number().int().min(1).max(100).default(25),
 
 **4.1 `[House]` Wrap every JSON response in the envelope.** Success returns `{ data, error: null }`, and errors return `{ data: null, error: { code, message } }`. Never return a bare object with `c.json(result)`.
 
-- **Exception:** a success body that a third-party client parses itself, in a shape that client fixes. For example, a payload that a third-party SDK reads as `{ items }`. Return it bare, say why in a comment where it's built, and still send its errors through `app.onError` in the envelope. The frontend calls the route with that client, not through `apiClient` (React 3.1 streaming exception).
+- **Exception:** a success body that a third-party client parses itself, in a shape that client fixes. For example, a payload that a third-party SDK reads as `{ items }`. Return it bare, say why in a comment where it's built, and still send its errors through `app.onError` in the envelope. The frontend calls the route with that client, not through `engineJson` (React 3.1 streaming exception).
 
 **4.2 `[House]` Status codes.**
 
@@ -368,4 +368,4 @@ Sub-resources nest under the parent: `POST /:id/members`, `DELETE /:id/members/:
 | `anti-slop/require-route-doc` | 10.1 |
 | `typescript/consistent-type-definitions` (`type`, not `interface`) | 1.8 |
 
-**Not in lint yet:** 1.9 (74 imports reach into another module today; fix them as you edit), and the layout rules 1.1, 1.2, 1.5 and 1.6 (folder names, barrels, `index.http`), which oxlint can't see.
+**Not in lint yet:** 1.9 (some imports still reach into another module; fix them as you edit), and the layout rules 1.1, 1.2, 1.5 and 1.6 (folder names, barrels, `index.http`), which oxlint can't see.
