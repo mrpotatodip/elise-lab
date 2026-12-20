@@ -144,7 +144,7 @@ rm gitleaks.tar.gz
     steps: [
       {
         name: "Install the system packages",
-        run: "apt-get update && apt-get install -y libdbus-1-dev pkg-config",
+        run: "apt-get update && apt-get install -y libdbus-1-dev pkg-config procps",
       },
       setup.pnpm(),
       setup.node(),
