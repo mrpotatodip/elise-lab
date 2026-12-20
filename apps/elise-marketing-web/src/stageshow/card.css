@@ -122,11 +122,6 @@
     font-weight: 600;
     letter-spacing: -0.025em;
   }
-  .dash-brand__tag {
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--muted-foreground);
-  }
   .dash-nav {
     display: grid;
     gap: 4px;
