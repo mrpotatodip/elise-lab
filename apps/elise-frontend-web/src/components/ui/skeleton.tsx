@@ -39,10 +39,10 @@ function SkeletonCard({
   );
 }
 
-function SkeletonStatStrip({ className }: { className?: string }) {
+function SkeletonStatStrip({ className, cells = 4 }: { className?: string; cells?: 3 | 4 }) {
   return (
-    <Card className={cn("grid h-47 divide-x md:grid-cols-4", className)}>
-      {range(4).map((cell) => (
+    <Card className={cn("grid h-47 divide-x", cells === 3 ? "md:grid-cols-3" : "md:grid-cols-4", className)}>
+      {range(cells).map((cell) => (
         <div key={cell} className="grid content-start gap-4 p-7">
           <SkeletonBar className="h-4 w-24" />
           <SkeletonBar className="h-9 w-12" />
@@ -53,4 +53,14 @@ function SkeletonStatStrip({ className }: { className?: string }) {
   );
 }
 
-export { range, Skeleton, SkeletonBar, SkeletonCard, SkeletonStatStrip };
+function SkeletonIdentity() {
+  return (
+    <div className="grid content-start gap-4">
+      <SkeletonBar className="h-9 w-80 max-w-full" />
+      <SkeletonBar className="h-9 w-48" />
+      <SkeletonBar className="h-5 w-96 max-w-full" />
+    </div>
+  );
+}
+
+export { range, Skeleton, SkeletonBar, SkeletonCard, SkeletonIdentity, SkeletonStatStrip };

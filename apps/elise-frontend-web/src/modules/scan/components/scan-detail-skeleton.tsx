@@ -1,5 +1,4 @@
-import { range, SkeletonBar, SkeletonCard, SkeletonStatStrip } from "#/components/ui/skeleton";
-import { ShellPageHeaderSkeleton } from "#/modules/shell";
+import { range, SkeletonBar, SkeletonCard, SkeletonIdentity, SkeletonStatStrip } from "#/components/ui/skeleton";
 
 export function ScanDiffSkeleton() {
   return <SkeletonCard className="h-25" rows={0} />;
@@ -18,14 +17,12 @@ export function ScanFindingsTableSkeleton() {
 export function ScanDetailSkeleton() {
   return (
     <>
-      <ShellPageHeaderSkeleton className="h-32" />
+      <SkeletonIdentity />
       <output className="contents" aria-label="Loading">
-        <SkeletonStatStrip />
-        <SkeletonCard className="h-171" rows={5} rowClassName="h-24" />
-        <ScanDiffSkeleton />
+        <SkeletonStatStrip cells={3} className="h-74" />
         <SkeletonCard className="h-97" rows={4} rowClassName="h-12" />
-        <SkeletonCard className="h-24" rows={0} />
-        <SkeletonCard className="h-198" rows={1} rowClassName="h-96" />
+        <SkeletonCard className="h-33" rows={0} />
+        <SkeletonCard className="h-33" rows={0} />
       </output>
     </>
   );

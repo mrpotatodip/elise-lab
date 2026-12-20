@@ -37,6 +37,7 @@ export const Route = createFileRoute("/_app/repos/$repoId")({
     return { name: repoName(repo.url) };
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Repository"} · Elise` }] }),
+  pendingComponent: RepoDetailSkeleton,
   component: RepoPage,
 });
 

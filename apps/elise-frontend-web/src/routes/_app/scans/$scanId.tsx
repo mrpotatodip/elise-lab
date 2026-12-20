@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_app/scans/$scanId")({
     };
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Scan"} report · Elise` }] }),
+  pendingComponent: ScanDetailSkeleton,
   component: ScanPage,
 });
 
