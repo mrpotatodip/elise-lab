@@ -1,19 +1,30 @@
 // Ported from .github/workflows/check.yml. Keep the two in step.
 // Differences from GitHub:
 // - The matrix is the fixed list below, because a matrix here cannot come from a job output.
-//   A cell whose project the pick job did not choose is skipped. Add a new project to PROJECTS.
+//   A cell whose projects the pick job did not choose is skipped. Add a new project to APPS or PACKAGES.
 // - The secret scan on a push reads the last commit, because there is no `github.event.before`.
 // - The Rust project has its own job (`runner`), because it needs a Rust image.
 // - The Windows job (off on GitHub too) is left out.
-import { defineWorkflow, manual, pullRequest, push, setup } from "@tanstack-source/ci";
+// - Speed (GitHub has none of these):
+//   - Each project check has a step cache: a project whose files did not change since its
+//     check last passed is skipped and shows `(cached)`. The repo-wide rules still run on
+//     every push, uncached, in the `scripts` job.
+//   - The packages share one cell (`packages`), so the run asks for fewer containers.
+//   - The Runner job keeps the Rust toolchain and the cargo build between runs.
+import { readFileSync, statSync } from "node:fs";
+import { cache, defineWorkflow, manual, pullRequest, push, setup } from "@tanstack-source/ci";
 import type { StepContext } from "@tanstack-source/ci";
 
-const PROJECTS = [
+// One cell per app, and one cell for every package. Add a new app to APPS, a new
+// package to PACKAGES.
+const APPS = [
   "apps/elise-chef-api",
   "apps/elise-chef-web",
   "apps/elise-engine-api",
   "apps/elise-frontend-web",
   "apps/elise-marketing-web",
+];
+const PACKAGES = [
   "packages/chat-bot",
   "packages/chat-bot-api",
   "packages/chat-bot-durable-stream",
@@ -24,13 +35,51 @@ const PROJECTS = [
   "packages/oxlint-effect",
 ];
 const RUNNER = "apps/elise-runner-cli";
+const CELLS = [...APPS, "packages"];
+const projectsOf = (cell: string) => (cell === "packages" ? PACKAGES : [cell]);
 
 // "origin/main" on a pull request, so the picker compares with the base branch.
 const baseRef = (ctx: StepContext) => `origin/${ctx.base}`;
 const isPull = (ctx: StepContext) => ctx.event === "pull_request";
 const picked = (ctx: StepContext): string[] => JSON.parse(ctx.needs.pick.outputs.projects ?? "[]");
 
-const isPicked = (ctx: StepContext) => picked(ctx).includes(ctx.matrix.project);
+const cellProjects = (ctx: StepContext) => projectsOf(ctx.matrix.project).filter((dir) => picked(ctx).includes(dir));
+const isPicked = (ctx: StepContext) => cellProjects(ctx).length > 0;
+
+// Files every project check reads from outside its own folder: the check runner itself
+// and the format config. The step cache adds the lockfile, root manifests and `.source/`.
+const CHECK_INPUTS = ["scripts/check-*.mjs", ".oxfmtrc.json", "patches/**"];
+
+// A project's `externalReads` (see CLAUDE.md), as cache inputs: a folder becomes its files.
+// Without them, a change to such a file would give a wrong pass.
+const externalReads = (dir: string): string[] => {
+  const manifest: { externalReads?: string[] } = JSON.parse(readFileSync(`${dir}/package.json`, "utf8"));
+  return (manifest.externalReads ?? []).map((read) => (statSync(read).isDirectory() ? `${read}/**` : read));
+};
+
+// The step cache key of one cell. The packages only depend on each other, so their
+// folder covers them all.
+const checkCache = (ctx: StepContext) =>
+  ctx.matrix.project === "packages"
+    ? {
+        inputs: [
+          "packages/**",
+          "pnpm-lock.yaml",
+          "package.json",
+          "pnpm-workspace.yaml",
+          ".npmrc",
+          ".nvmrc",
+          ".source/**",
+          ...CHECK_INPUTS,
+          ...PACKAGES.flatMap(externalReads),
+        ],
+      }
+    : { package: ctx.matrix.project, inputs: [...CHECK_INPUTS, ...externalReads(ctx.matrix.project)] };
+
+// The Rust toolchain and the cargo build, kept between runs of the Runner job. Outside
+// /workspace, so the checkout does not see them; the user `ci` owns them.
+const RUST_HOME = "/opt/rust";
+const RUST_PATHS = [`${RUST_HOME}/cargo`, `${RUST_HOME}/rustup`, `${RUNNER}/target`];
 
 const NPM = ["registry.npmjs.org", "nodejs.org"];
 const install = { name: "Install", run: "pnpm install --frozen-lockfile" };
@@ -68,7 +117,12 @@ export default defineWorkflow("check", {
       setup.pnpm(),
       setup.node(),
       install,
-      { name: "Test the scripts", run: "pnpm test:scripts" },
+      {
+        // The tests build their own temporary repos, so the scripts and the root manifests are all they read.
+        name: "Test the scripts",
+        run: "pnpm test:scripts",
+        cache: { inputs: ["scripts/**", "package.json", "pnpm-lock.yaml", ".nvmrc"] },
+      },
       {
         name: "Check the changed projects",
         do: async (ctx) => {
@@ -102,7 +156,7 @@ rm gitleaks.tar.gz
   .job("ubuntu", {
     needs: ["pick"],
     if: (ctx) => picked(ctx).length > 0,
-    matrix: { project: PROJECTS },
+    matrix: { project: CELLS },
     failFast: false,
     size: "large",
     checkout: { depth: 0 },
@@ -114,8 +168,9 @@ rm gitleaks.tar.gz
       {
         name: "Check the project",
         if: isPicked,
+        cache: checkCache,
         do: async (ctx) => {
-          const only = JSON.stringify([ctx.matrix.project]);
+          const only = JSON.stringify(cellProjects(ctx));
           if (isPull(ctx)) await ctx.sh`node scripts/check-changed.mjs --base ${baseRef(ctx)} --projects ${only}`;
           else await ctx.sh`node scripts/check-changed.mjs --all --projects ${only}`;
         },
@@ -152,18 +207,34 @@ rm gitleaks.tar.gz
       {
         // The job runs as root. Some Runner tests need a normal user: root reads a folder with no
         // permissions, so they would see no error. Rust and the checks run as the user `ci`.
+        // Skipped when the Runner's files did not change since its check last passed, so the
+        // Rust cache below is restored only when the check runs.
         name: "Check the Runner as a normal user",
+        cache: () => ({ package: RUNNER, inputs: [...CHECK_INPUTS, ...externalReads(RUNNER)] }),
         do: async (ctx) => {
+          // A new key each week, so the saved `stable` toolchain is at most a week old.
+          const week = Math.floor(Date.now() / 604_800_000);
+          const { stdout } = await ctx.sh`cat ${RUNNER}/Cargo.lock ${RUNNER}/rust-toolchain.toml | sha256sum`;
+          await cache({
+            key: `rust-${week}-${stdout.slice(0, 16)}`,
+            paths: RUST_PATHS,
+            restoreKeys: [`rust-${week}-`, "rust-"],
+          }).do(ctx);
           const only = JSON.stringify([RUNNER]);
           const selection = isPull(ctx) ? `--base ${baseRef(ctx)}` : "--all";
           const script = `
 echo "node: $(command -v node)  pnpm: $(command -v pnpm)  user: $(id -un)"
-curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
-export PATH="$HOME/.cargo/bin:$PATH"
-curl -LsSf https://get.nexte.st/latest/linux | tar zxf - -C "$HOME/.cargo/bin"
+export CARGO_HOME=${RUST_HOME}/cargo RUSTUP_HOME=${RUST_HOME}/rustup
+export PATH="$CARGO_HOME/bin:$PATH"
+if command -v rustup >/dev/null; then
+  rustup update stable --no-self-update
+else
+  curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+fi
+command -v cargo-nextest >/dev/null || curl -LsSf https://get.nexte.st/latest/linux | tar zxf - -C "$CARGO_HOME/bin"
 node scripts/check-changed.mjs ${selection} --projects '${only}'
 `;
-          await ctx.sh`useradd -m ci && chown -R ci:ci /workspace`;
+          await ctx.sh`mkdir -p ${RUST_HOME} && useradd -m ci && chown -R ci:ci /workspace ${RUST_HOME}`;
           await ctx.sh`runuser -u ci -- env HOME=/home/ci "PATH=$PATH" bash -ec ${script}`;
         },
       },
