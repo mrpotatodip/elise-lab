@@ -1,0 +1,1 @@
+Take the single worst open finding. Give its file, line, what an attacker can do, and the suggested fix.
