@@ -435,10 +435,16 @@ h2 {
 .how-rail {
   position: absolute;
   z-index: 1;
-  top: 47.0588%;
+  top: 53.1863%;
   left: 62.0935%;
   width: 52.8455%;
   aspect-ratio: 520 / 440;
+}
+
+@media (min-width: 43.01rem) and (max-width: 84rem) {
+  .how-rail {
+    left: calc(100% - 52.8455%);
+  }
 }
 
 /* The stage clips its windows' shadows at its own edge, which draws a pale rectangle behind each
