@@ -1,8 +1,13 @@
 ---
+// The inner pages (install, FAQ, open source, privacy, terms) in the docs layout (owner,
+// 2026-12-20): the page's intro (its h1 and opening paragraphs, in the "intro" slot) across the
+// top, then an "On this page" list in a sticky left column and the page's text on the right.
+// The list holds every h2 and any heading marked data-toc, in page order; a heading without an id
+// gets one from its text, so each entry has an anchor.
 import Base from "./Base.astro";
 import SiteFooter from "./SiteFooter.astro";
 import SiteHeader from "./SiteHeader.astro";
-import { SITE } from "../constants/site";
+import { ON_THIS_PAGE, SITE } from "../constants/site";
 
 interface Props {
   title: string;
@@ -10,6 +15,36 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
+
+const body = await Astro.slots.render("default");
+const toc: { id: string; label: string }[] = [];
+const taken = new Set<string>();
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/&[a-z#0-9]+;/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const content = body.replace(/<(h2|h3)(\s[^>]*)?>([\s\S]*?)<\/\1>/g, (whole, tag: string, attrs = "", inner: string) => {
+  if (tag === "h3" && !/\sdata-toc(\s|=|$)/.test(attrs)) return whole;
+  const label = inner
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .trim();
+  let id = attrs.match(/\sid="([^"]+)"/)?.[1];
+  if (!id) {
+    const base = slug(label) || "section";
+    id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    attrs = `${attrs} id="${id}"`;
+  }
+  taken.add(id);
+  toc.push({ id, label });
+  return `<${tag}${attrs}>${inner}</${tag}>`;
+});
 ---
 
 <Base title={`${title} · ${SITE.name}`} description={description}>
@@ -18,9 +53,53 @@ const { title, description } = Astro.props;
     <SiteHeader />
 
     <main id="main" class="legal">
-      <slot />
+      <header class="legal-head"><slot name="intro" /></header>
+      <div class="legal-body">
+        {
+          toc.length > 0 && (
+            <nav class="legal-toc" aria-labelledby="legal-toc-title">
+              <p id="legal-toc-title">{ON_THIS_PAGE}</p>
+              <ul>
+                {toc.map((item) => (
+                  <li>
+                    <a href={`#${item.id}`}>{item.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )
+        }
+        <div class="legal-content" set:html={content} />
+      </div>
     </main>
   </div>
 
   <SiteFooter />
 </Base>
+
+<script>
+  // Mark the section being read in the "On this page" list: the last heading above 30% of the
+  // screen's height, or the first one before any has reached it.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".legal-toc a")];
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  let frame = 0;
+
+  function mark() {
+    frame = 0;
+    const line = innerHeight * 0.3;
+    let current = 0;
+    targets.forEach((el, i) => {
+      if (el && el.getBoundingClientRect().top <= line) current = i;
+    });
+    links.forEach((a, i) => {
+      if (i === current) a.setAttribute("aria-current", "location");
+      else a.removeAttribute("aria-current");
+    });
+  }
+
+  if (links.length > 0) {
+    addEventListener("scroll", () => (frame ||= requestAnimationFrame(mark)), { passive: true });
+    addEventListener("resize", () => (frame ||= requestAnimationFrame(mark)));
+    mark();
+  }
+</script>
