@@ -5,8 +5,10 @@ import { FACTS, FACTS_NOTE } from "../constants/site";
 ---
 
 <Legal title="FAQ" description="Where your code goes, what your coding agent can do, how a commit gets its answer, what the severities mean and how scans are counted.">
-  <h1>FAQ</h1>
-  <p>{FACTS_NOTE}</p>
+  <Fragment slot="intro">
+    <h1>FAQ</h1>
+    <p>{FACTS_NOTE}</p>
+  </Fragment>
 
   {
     FACTS.map((fact) => (

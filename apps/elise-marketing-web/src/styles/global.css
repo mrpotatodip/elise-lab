@@ -809,14 +809,17 @@ main :not(pre) > code {
   margin: 0 0 0.75rem;
   padding: 0.25rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--card);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 .os-toggle label {
-  padding: 0.375rem 0.875rem;
-  border-radius: calc(var(--radius) - 2px);
+  padding: 0.375rem 1rem;
+  border-radius: 999px;
   font-size: 0.875rem;
+  font-weight: 500;
   cursor: pointer;
   color: var(--muted-foreground);
 }
@@ -845,7 +848,7 @@ main :not(pre) > code {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.5rem 0.5rem 1.25rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 0.75rem;
   background: var(--card);
   color: var(--card-foreground);
   box-shadow: var(--shadow-card);
@@ -1611,16 +1614,140 @@ main :not(pre) > code {
    landing page's 52ch, by the owner's request), 6px from a heading to its text and 24px between
    groups (DESIGN.md). */
 .legal {
-  padding-block: 3rem;
+  padding-block: clamp(3rem, 8vw, 5rem) clamp(4rem, 10vw, 6rem);
   text-shadow: var(--halo);
 }
 
-.legal h1 {
-  margin-bottom: 1.5rem;
+/* Docs layout (owner, 2026-12-20): the intro across the top, the title in the serif italic; then
+   from 60rem a sticky "On this page" list on the left and the text on the right. Below 60rem the
+   list is hidden and the text runs alone. */
+.legal-head h1 {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", serif;
+  font-size: clamp(2.5rem, 6vw, 4.25rem);
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.legal-head h1 + p {
+  margin-top: 1.25rem;
+}
+
+.legal .legal-head p {
+  max-width: 60ch;
+  font-size: 1.15rem;
+  line-height: 1.55;
+}
+
+.legal .legal-head .legal-updated {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.legal-body {
+  margin-top: 3rem;
+}
+
+.legal-toc {
+  display: none;
+}
+
+@media (min-width: 60rem) {
+  .legal-body {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 4rem;
+    align-items: start;
+  }
+
+  /* A long list (Terms) scrolls inside itself rather than running past the screen. */
+  .legal-toc {
+    position: sticky;
+    top: 2rem;
+    display: block;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    text-shadow: none;
+  }
+}
+
+.legal .legal-toc p {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.legal .legal-toc ul {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0 0 0 0.875rem;
+  border-left: 1px solid var(--border);
+  list-style: none;
+}
+
+.legal .legal-toc li {
+  margin: 0;
+}
+
+.legal-toc a {
+  display: block;
+  padding: 0.3rem 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.legal-toc a[aria-current] {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .legal-toc a:hover {
+    color: var(--foreground);
+  }
+}
+
+.legal-content {
+  max-width: 48rem;
+}
+
+.legal-content :is(h2, h3, section) {
+  scroll-margin-top: 2rem;
 }
 
 .legal h2 {
-  margin-top: 2rem;
+  margin: 3rem 0 0.75rem;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.legal-content > :first-child,
+.legal-content > section:first-child h2 {
+  margin-top: 0;
+}
+
+/* The install steps read as sections here: no numbered circles, a heading each. */
+.legal .runner-steps {
+  gap: 3rem;
+}
+
+.legal .runner-steps > li {
+  padding-left: 0;
+}
+
+.legal .runner-steps > li::before {
+  content: none;
+}
+
+.legal #schedule {
+  margin-top: 4rem;
 }
 
 .legal section {

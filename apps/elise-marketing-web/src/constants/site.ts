@@ -169,6 +169,9 @@ const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";
 const runnerFile = (asset: string) => `${RUNNER_RELEASES}/latest/download/${asset}`;
 
 // The /install page. Its copy is the setup copy the home page held, with the program called the Elise CLI.
+// The heading of the section list on the inner pages (Legal.astro).
+export const ON_THIS_PAGE = "On this page";
+
 export const INSTALL_PAGE = {
   title: "Install the Elise CLI",
   description:
