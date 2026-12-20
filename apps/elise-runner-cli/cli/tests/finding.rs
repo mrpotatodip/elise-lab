@@ -99,7 +99,7 @@ fn an_unknown_fingerprint_exits_1_with_not_found() {
 fn path_steps() -> Value {
     json!([
         { "kind": "entrypoint", "label": "Request body reaches /api/upload", "file": "src/routes/upload.ts", "line": 14 },
-        { "kind": "propagation", "label": "Check the file name", "file": "src/lib/files.ts", "line": 31, "fix": true },
+        { "kind": "propagation", "label": "File name read from the request", "file": "src/lib/files.ts", "line": 31, "fix": true },
         { "kind": "sink", "label": "Name passed to fs.writeFile", "file": "src/lib/files.ts", "line": 40 }
     ])
 }
@@ -206,10 +206,10 @@ How it happens
   ●  Request body reaches /api/upload
   │  where it starts · src/routes/upload.ts:14
   │
-  ◆  Fix goes here                 changed
+  ◆  File name read from the request   changed
   │  Check the file name · src/lib/files.ts:31
   ┊
-  ○  Name passed to fs.writeFile   Stopped
+  ○  Name passed to fs.writeFile       Stopped
   ┊  where the harm happens · src/lib/files.ts:40
   ┊
   ✖  What goes wrong
@@ -237,7 +237,7 @@ fn on_a_terminal_the_fix_is_green_and_the_harm_is_red() {
 
     let text = printed(&runner);
 
-    assert!(text.contains("\u{1b}[32m◆  Fix goes here"), "{text}");
+    assert!(text.contains("\u{1b}[32m◆  File name read from the request"), "{text}");
     assert!(text.contains("\u{1b}[31m✖  What goes wrong"), "{text}");
 }
 
@@ -249,7 +249,7 @@ fn a_finding_that_needs_validation_ends_in_not_proven_yet_with_no_fix_card() {
     let text = without_color(&printed(&runner));
 
     assert!(text.contains("  ?  Not proven yet\n\n  ● step\n"), "{text}");
-    assert!(!text.contains("Fix goes here") && !text.contains("Stopped") && !text.contains('┊'), "{text}");
+    assert!(!text.contains('◆') && !text.contains("Stopped") && !text.contains('┊'), "{text}");
 }
 
 #[test]
@@ -264,14 +264,31 @@ fn a_finding_without_plain_harm_text_ends_in_the_harm_happens_here() {
 }
 
 #[test]
-fn a_long_plain_fix_text_is_cut_at_sixty_characters_with_an_ellipsis() {
-    let long = "x".repeat(70);
+fn a_long_plain_fix_text_is_cut_at_a_word_before_sixty_characters() {
+    let long = "Require an admin sign-in for this list and never send sign-in keys back";
     let (_engine, mut runner) = rail_runner("confirmed", path_steps(), json!({ "what_happens": "Harm", "fix": long }));
     runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
 
     let text = without_color(&printed(&runner));
 
-    assert!(text.contains(&format!("│  {}… · src/lib/files.ts:31", "x".repeat(60))), "{text}");
+    assert!(text.contains("│  Require an admin sign-in for this list and never send… · src/lib/files.ts:31"), "{text}");
+}
+
+#[test]
+fn a_fix_on_the_first_step_keeps_where_the_attack_starts() {
+    let path = json!([
+        { "kind": "entrypoint", "label": "Visitor asks for user list", "file": "server/src/index.js", "line": 39, "fix": true },
+        { "kind": "sink", "label": "All sign-in keys are sent", "file": "server/src/index.js", "line": 40 }
+    ]);
+    let (_engine, mut runner) = rail_runner("confirmed", path, plain_text());
+    runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
+
+    let text = without_color(&printed(&runner));
+
+    assert!(
+        text.contains("How it happens\n\n  ◆  Visitor asks for user list   changed\n  │  Check the file name · server/src/index.js:39\n  ┊\n  ○  All sign-in keys are sent    Stopped\n"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -326,6 +343,9 @@ fn no_color_turns_the_terminal_rail_into_ascii_with_no_color_codes() {
 
     let text = printed(&runner);
 
-    assert!(text.contains("  +  Fix goes here                 changed\n  |  Check the file name - src/lib/files.ts:31\n  :\n"), "{text}");
+    assert!(
+        text.contains("  +  File name read from the request   changed\n  |  Check the file name - src/lib/files.ts:31\n  :\n"),
+        "{text}"
+    );
     assert!(!text.contains('\u{1b}'), "{text}");
 }

@@ -48,11 +48,15 @@ fn style_of(card: &Card, marks: &Marks) -> Style {
 }
 
 fn shortened(text: &str) -> String {
-    if text.chars().count() > FIX_TEXT_MAX {
-        format!("{}…", text.chars().take(FIX_TEXT_MAX).collect::<String>())
-    } else {
-        text.to_string()
+    if text.chars().count() <= FIX_TEXT_MAX {
+        return text.to_string();
     }
+    let cut: String = text.chars().take(FIX_TEXT_MAX).collect();
+    let at_word = match cut.rfind(char::is_whitespace) {
+        Some(space) => &cut[..space],
+        None => cut.as_str(),
+    };
+    format!("{}…", at_word.trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation()))
 }
 
 fn painted(text: String, color: Option<&str>, look: Look) -> String {
@@ -62,9 +66,26 @@ fn painted(text: String, color: Option<&str>, look: Look) -> String {
     }
 }
 
-fn cards_without_the_step_the_fix_replaces(cards: &[Card]) -> Vec<&Card> {
+struct Shown<'a> {
+    card: &'a Card,
+    title: &'a str,
+}
+
+fn cards_with_the_fix_in_its_steps_place(cards: &[Card]) -> Vec<Shown<'_>> {
     let fix_at = cards.iter().position(|card| card.kind == CardType::Fix);
-    cards.iter().enumerate().filter(|(index, _)| fix_at != Some(index + 1)).map(|(_, card)| card).collect()
+    let mut shown = Vec::new();
+    for (index, card) in cards.iter().enumerate() {
+        if fix_at == Some(index + 1) {
+            continue;
+        }
+        let title = match card.kind {
+            CardType::Harm => HARM_LABEL,
+            CardType::Fix => index.checked_sub(1).map_or(card.label.as_str(), |step| cards[step].label.as_str()),
+            _ => card.label.as_str(),
+        };
+        shown.push(Shown { card, title });
+    }
+    shown
 }
 
 pub fn render(cards: &[Card], look: Look) -> String {
@@ -74,19 +95,19 @@ pub fn render(cards: &[Card], look: Look) -> String {
         out.push_str("  No Attack path for this Finding\n");
         return out;
     }
-    let cards = cards_without_the_step_the_fix_replaces(cards);
-    let fix_at = cards.iter().position(|card| card.kind == CardType::Fix);
-    let solid_until = fix_at.unwrap_or(cards.len());
+    let shown = cards_with_the_fix_in_its_steps_place(cards);
+    let fix_at = shown.iter().position(|item| item.card.kind == CardType::Fix);
+    let solid_until = fix_at.unwrap_or(shown.len());
     let rail = |index: usize| if index <= solid_until { marks.solid } else { marks.dotted };
-    let width = cards.iter().filter(|card| style_of(card, marks).badge.is_some()).map(|card| card.label.chars().count()).max().unwrap_or(0);
-    let last = cards.len() - 1;
-    for (index, card) in cards.iter().enumerate() {
+    let width =
+        shown.iter().filter(|item| style_of(item.card, marks).badge.is_some()).map(|item| item.title.chars().count()).max().unwrap_or(0);
+    let last = shown.len() - 1;
+    for (index, Shown { card, title }) in shown.iter().enumerate() {
         let style = style_of(card, marks);
-        let title = if card.kind == CardType::Harm { HARM_LABEL } else { card.label.as_str() };
         out.push_str("  ");
         out.push_str(&painted(format!("{}  {title}", style.mark), style.color, look));
         if let Some(badge) = style.badge {
-            let pad = width + BADGE_GAP - card.label.chars().count();
+            let pad = width + BADGE_GAP - title.chars().count();
             out.push_str(&format!("{}{badge}", " ".repeat(pad)));
         }
         out.push('\n');
