@@ -1,5 +1,3 @@
-import { VERDICT_TITLES } from "#/modules/shared";
-
 // -----
 // The code the engine's sign-in answers with for a Login that is not verified.
 // -----
@@ -100,33 +98,21 @@ export const AUTH_COPY = {
 export const TWO_FACTOR_LOCK_MINUTES = 15;
 
 // -----
-// The panel beside the form on wide screens: what Elise does, in plain words.
-// It says what the marketing site's home page says, so a visitor reads one
-// message on both: the same tagline as the headline, the site's three values
-// in its order and with its titles, and the trust line under them as it sits
-// under the site's hero.
+// The hero above the form on sign-in and sign-up. Every string is the
+// marketing site's own, word for word (apps/elise-marketing-web/src/constants/
+// site.ts): the tagline with the end its hero sets in the serif italic, the
+// hero subline, the hero's trust link and the alt text of its Overview
+// picture. Change them there first, then here.
 // -----
-export const AUTH_BRAND_COPY = {
-  pictureLabel: "Example data",
-  pictureAlt:
-    "The Elise Overview page with example data: open findings, repositories to look at first and the latest scans.",
+export const AUTH_HERO_COPY = {
   headline: "Security findings that stay fixed.",
-  points: [
-    {
-      title: "Remembers",
-      text: "Every finding shows as new, fixed or returned, with its decisions and comments. On Team, your whole team triages them.",
-    },
-    {
-      title: "Re-checks fixes",
-      text: "Elise checks each fix against the problem it was meant to close.",
-    },
-    {
-      title: "One answer per commit",
-      text: `${VERDICT_TITLES.pass}, ${VERDICT_TITLES.fail}, ${VERDICT_TITLES.needsReview} or ${VERDICT_TITLES.cannotTell}.`,
-    },
-  ],
-  trust:
-    "The audit runs on your computer with your coding agent and your own AI login. For a git repository, your code stays on your computer.",
+  headlineEmphasis: "stay fixed.",
+  subline:
+    "Your coding agent runs the audit. Elise remembers every finding, re-checks each fix and tells you whether a commit can ship.",
+  trustLink: "Where your code goes",
+  trustHref: "https://eliselab.com/faq#where-your-code-goes",
+  pictureAlt:
+    "The Overview page of the Elise dashboard, with example data. Seven findings are open and nothing that was fixed has come back. Below are the repositories to look at first and the latest scans.",
 } as const;
 
 // -----

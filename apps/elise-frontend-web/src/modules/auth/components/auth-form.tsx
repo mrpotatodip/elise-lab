@@ -3,7 +3,8 @@ import { useForm } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SIGN_UP_PASSWORD_MIN } from "@repo/contracts/elise";
-import { ShellPublicBrand, ShellPublicThemeSwitch } from "#/modules/shell";
+import { ShellPublicThemeSwitch } from "#/modules/shell";
+import { cn } from "#/lib/utils";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader } from "#/components/ui/card";
 import { FieldError } from "#/components/ui/field-error";
@@ -12,14 +13,8 @@ import { TooltipProvider } from "#/components/ui/tooltip";
 import { Label } from "#/components/ui/label";
 import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { signIn, signUp } from "../api";
-import {
-  AUTH_COPY,
-  MARKETING_HOME_URL,
-  MARKETING_LINK_LABEL,
-  SIGNED_OUT_COOKIE,
-  SIGNED_OUT_NOTICE,
-} from "../constants";
-import { AuthBrandPanel } from "./auth-brand-panel";
+import { AUTH_COPY, SIGNED_OUT_COOKIE, SIGNED_OUT_NOTICE } from "../constants";
+import { AuthHero, AuthPicture, AuthTopBar } from "./auth-hero";
 import { ForgotPasswordFields } from "./forgot-password-fields";
 import { ResetPasswordFields } from "./reset-password-fields";
 import { TurnstileWidget } from "./turnstile-widget";
@@ -291,6 +286,8 @@ function SignUpFields({ turnstileSiteKey }: { turnstileSiteKey: string | null })
 
 type AuthMode = "signin" | "signup" | "forgot" | "reset" | "checkEmail" | "verifyFailed" | "twoFactor" | "setup";
 
+const PITCH_MODES: readonly AuthMode[] = ["signin", "signup"];
+
 function AuthFields({
   mode,
   token,
@@ -332,53 +329,46 @@ export function AuthForm({
   turnstileSiteKey?: string | null;
 }) {
   const copy = AUTH_COPY[mode];
+  const pitch = PITCH_MODES.includes(mode);
 
   return (
-    <main className="grid min-h-svh w-full lg:grid-cols-[55.5fr_44.5fr]">
+    <main data-auth-page className="grid min-h-svh w-full content-start justify-items-center overflow-hidden px-6">
       <ShellPublicThemeSwitch />
-      <AuthBrandPanel />
-      <div className="auth-veil grid place-content-center p-6 lg:p-12">
-        <div className="grid w-full max-w-lg gap-8">
-          <div className="grid lg:hidden">
-            <ShellPublicBrand />
+      <AuthTopBar />
+      {pitch ? <AuthHero /> : null}
+      <div className={cn("grid w-full max-w-md gap-6", pitch ? "mt-10" : "mt-[12vh]")}>
+        <Card className="shadow-raised">
+          <CardHeader className="gap-1.5 px-8 pb-9 pt-8">
+            <h1 className="text-xl font-semibold leading-none tracking-tight">{copy.title}</h1>
+            <p className="text-sm leading-relaxed text-muted-foreground">{copy.hint}</p>
+            {mode === "signin" ? (
+              <output ref={showSignedOutNotice} className="text-sm leading-relaxed text-foreground empty:hidden" />
+            ) : null}
+          </CardHeader>
+          <CardContent className="p-8">
+            <AuthFields
+              mode={mode}
+              token={token}
+              email={email}
+              redirectTo={redirectTo}
+              turnstileSiteKey={turnstileSiteKey}
+            />
+          </CardContent>
+        </Card>
+        {mode === "setup" ? (
+          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            {AUTH_COPY.setup.swap}
+            <TooltipProvider>
+              <AuthSignOutButton />
+            </TooltipProvider>
           </div>
-          <Card className="shadow-raised">
-            <CardHeader className="gap-1.5 px-8 pb-9 pt-8">
-              <h1 className="text-xl font-semibold leading-none tracking-tight">{copy.title}</h1>
-              <p className="text-sm leading-relaxed text-muted-foreground">{copy.hint}</p>
-              {mode === "signin" ? (
-                <output ref={showSignedOutNotice} className="text-sm leading-relaxed text-foreground empty:hidden" />
-              ) : null}
-            </CardHeader>
-            <CardContent className="p-8">
-              <AuthFields
-                mode={mode}
-                token={token}
-                email={email}
-                redirectTo={redirectTo}
-                turnstileSiteKey={turnstileSiteKey}
-              />
-            </CardContent>
-          </Card>
-          {mode === "setup" ? (
-            <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-              {AUTH_COPY.setup.swap}
-              <TooltipProvider>
-                <AuthSignOutButton />
-              </TooltipProvider>
-            </div>
-          ) : (
-            <Link to={AUTH_COPY[mode].to} className={FOOTER_LINK_CLASS}>
-              {AUTH_COPY[mode].swap}
-            </Link>
-          )}
-          {mode === "signin" ? (
-            <a href={MARKETING_HOME_URL} className={FOOTER_LINK_CLASS}>
-              {MARKETING_LINK_LABEL}
-            </a>
-          ) : null}
-        </div>
+        ) : (
+          <Link to={AUTH_COPY[mode].to} className={FOOTER_LINK_CLASS}>
+            {AUTH_COPY[mode].swap}
+          </Link>
+        )}
       </div>
+      {pitch ? <AuthPicture /> : <div className="pb-24" />}
     </main>
   );
 }
