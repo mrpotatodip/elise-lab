@@ -5,7 +5,7 @@
 // - The secret scan on a push reads the last commit, because there is no `github.event.before`.
 // - The Rust project has its own job (`runner`), because it needs a Rust image.
 // - The Windows job (off on GitHub too) is left out.
-import { cache, defineWorkflow, manual, pullRequest, push, setup } from "@tanstack-source/ci";
+import { defineWorkflow, manual, pullRequest, push, setup } from "@tanstack-source/ci";
 import type { StepContext } from "@tanstack-source/ci";
 
 const PROJECTS = [
@@ -146,36 +146,25 @@ rm gitleaks.tar.gz
         name: "Install the system packages",
         run: "apt-get update && apt-get install -y libdbus-1-dev pkg-config",
       },
-      {
-        name: "Install Rust and cargo-nextest",
-        do: async (ctx) => {
-          await ctx.sh`curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none`;
-          const home = (await ctx.sh`echo $HOME`).stdout.trim();
-          ctx.addPath(`${home}/.cargo/bin`);
-          await ctx.sh`curl -LsSf https://get.nexte.st/latest/linux | tar zxf - -C ${home}/.cargo/bin`;
-        },
-      },
       setup.pnpm(),
       setup.node(),
-      {
-        name: "Restore the Cargo cache",
-        do: async (ctx) => {
-          const { stdout } =
-            await ctx.sh`sha256sum apps/elise-runner-cli/rust-toolchain.toml apps/elise-runner-cli/Cargo.lock`;
-          await cache({
-            key: `rust-${stdout.slice(0, 16)}`,
-            paths: ["~/.cargo/registry", "~/.cargo/git", "apps/elise-runner-cli/target"],
-            restoreKeys: ["rust-"],
-          }).do(ctx);
-        },
-      },
       install,
       {
-        name: "Check the Runner",
+        // The job runs as root. Some Runner tests need a normal user: root reads a folder with no
+        // permissions, so they would see no error. Rust and the checks run as the user `ci`.
+        name: "Check the Runner as a normal user",
         do: async (ctx) => {
           const only = JSON.stringify([RUNNER]);
-          if (isPull(ctx)) await ctx.sh`node scripts/check-changed.mjs --base ${baseRef(ctx)} --projects ${only}`;
-          else await ctx.sh`node scripts/check-changed.mjs --all --projects ${only}`;
+          const selection = isPull(ctx) ? `--base ${baseRef(ctx)}` : "--all";
+          const script = `
+echo "node: $(command -v node)  pnpm: $(command -v pnpm)  user: $(id -un)"
+curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+export PATH="$HOME/.cargo/bin:$PATH"
+curl -LsSf https://get.nexte.st/latest/linux | tar zxf - -C "$HOME/.cargo/bin"
+node scripts/check-changed.mjs ${selection} --projects '${only}'
+`;
+          await ctx.sh`useradd -m ci && chown -R ci:ci /workspace`;
+          await ctx.sh`runuser -u ci -- env HOME=/home/ci "PATH=$PATH" bash -ec ${script}`;
         },
       },
     ],
