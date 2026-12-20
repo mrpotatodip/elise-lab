@@ -25,8 +25,11 @@ import {
   SCAN_SUMMARY,
   SKILL_COMMAND,
   SKILL_OUTPUT,
+  DIFF_COMMAND,
+  FIX_CHECK_OUTPUT,
   type FixAnswer,
 } from "./cli-output";
+import { STEPS } from "../constants/site";
 import "./daylight.css";
 import "./card.css";
 import "./scenes.css";
@@ -48,8 +51,9 @@ const SIZE = { width: 900, height: 732, compact: { below: 560, width: 358, heigh
 /* ---- a terminal transcript ---- */
 
 // `you` is the person typing to the coding agent ("›"), `cmd` a shell command ("$"), `agent` the
-// coding agent's prose, `out` a program's output. `gap` starts a block with a blank line.
-type Kind = "you" | "cmd" | "agent" | "out";
+// coding agent's prose, `out` a program's output, `note` a shell comment ("#") that names the step.
+// `gap` starts a block with a blank line.
+type Kind = "you" | "cmd" | "agent" | "out" | "note";
 type Line = {
   kind: Kind;
   text: string;
@@ -104,7 +108,7 @@ function Transcript({ lines, s }: { lines: Line[]; s: Term }) {
       {lines.map((line, i) => {
         const writing = i === s.shown && s.part > 0;
         const open = i < s.shown || writing;
-        const sigil = line.kind === "you" ? "›" : line.kind === "cmd" ? "$" : null;
+        const sigil = line.kind === "you" ? "›" : line.kind === "cmd" ? "$" : line.kind === "note" ? "#" : null;
         const typed = line.kind === "you" || line.kind === "cmd";
         return (
           <Collapse key={i} open={open}>
@@ -397,6 +401,62 @@ export function FixCheckStep() {
               </div>
             </div>
           </div>
+        </Window>
+      )}
+    </Stage>
+  );
+}
+
+/* ---- How it works in one terminal (2026-12-20) ---- */
+
+// The three steps of the section in one terminal, each opened by a shell comment that is the
+// step's own words (STEPS in site.ts): `elise login`, then the coding agent asked to scan, then the
+// coding agent's fixes and `elise diff` on the fix check. It plays once when it scrolls into view;
+// the poster is the whole transcript. The window sits whole inside its stage, as the other step
+// pictures do. The coding agent's prose is invented; every Elise line comes from cli-output.ts.
+const HOW_SIZE = { width: 984, height: 816, compact: { below: 560, width: 358, height: 440 } } as const;
+
+const plain = (text: string) => text.replaceAll("`", "");
+const FOUND_REPLY = "6 findings: 1 critical, 2 high and 3 that need a person to check. Fix the critical and high ones?";
+const FIX_REPLY = "Fixed on elise-fix/k7m2p9x4w and pushed. Elise checked the fixes:";
+
+const HOW_LINES: Line[] = [
+  { kind: "note", text: plain(STEPS.items[0]), hold: 500, mark: "step-1" },
+  { kind: "cmd", text: LOGIN_COMMAND, hold: 400 },
+  { kind: "out", text: LOGIN_PROMPT[0], hold: 60 },
+  { kind: "out", text: LOGIN_PROMPT[1], hold: 60 },
+  // The person approves this computer in the browser while the CLI waits.
+  { kind: "out", text: LOGIN_PROMPT[3], hold: 1400 },
+  { kind: "out", text: LOGIN_DONE[0], hold: 700 },
+  { kind: "note", text: plain(STEPS.items[1]), gap: true, hold: 500, mark: "step-2" },
+  { kind: "you", text: ASK, hold: 400 },
+  { kind: "agent", text: ASK_REPLY, hold: 600 },
+  { kind: "you", text: "yes", hold: 400 },
+  { kind: "cmd", text: SCAN_COMMAND, paste: true, hold: 500 },
+  { kind: "out", text: SCAN_SUMMARY[SCAN_SUMMARY.length - 2], hold: 1200 },
+  { kind: "out", text: SCAN_CLOSING, hold: 500 },
+  { kind: "agent", text: FOUND_REPLY, hold: 700 },
+  { kind: "note", text: plain(STEPS.items[2]), gap: true, hold: 500, mark: "step-3" },
+  { kind: "you", text: "yes", hold: 500 },
+  { kind: "agent", text: FIX_REPLY, hold: 500 },
+  { kind: "cmd", text: DIFF_COMMAND, paste: true, hold: 400 },
+  ...FIX_CHECK_OUTPUT.map((text, i): Line => ({ kind: "out", text, hold: i === 0 ? 300 : 120 })),
+];
+
+export function HowItWorksTerminal() {
+  return (
+    <Stage
+      {...HOW_SIZE}
+      initial={{ shown: 0, part: 0 }}
+      poster={{ shown: HOW_LINES.length, part: 0 }}
+      script={termScript(HOW_LINES)}
+      play="once"
+      tokens={DASHBOARD_LOOK}
+      className="dl ed-card hx sx"
+    >
+      {(s) => (
+        <Window chrome="terminal" lights="grey" title="notes-app" className="sx-term sx-term--how">
+          <Transcript lines={HOW_LINES} s={s} />
         </Window>
       )}
     </Stage>

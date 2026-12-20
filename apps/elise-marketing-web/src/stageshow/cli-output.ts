@@ -243,6 +243,40 @@ export const SKILL_OUTPUT = [
 // (scan-fix-check-card.tsx on the dashboard). The findings are the hero's six. Made up: the answer
 // each one gets, its evidence or reason, the fix branch's commit and its times. The branch is named
 // the way the Elise skill names it (`elise-fix/<short ID of the first Scan>`).
+/* ---- How it works: the one terminal (Steps.tsx, HowItWorksTerminal, 2026-12-20) ---- */
+
+// The three steps in one terminal. Step 1 is `elise login` (LOGIN_PROMPT, LOGIN_DONE above, from
+// the CLI source). Step 2 is the hero's scan command and its first and closing lines. Step 3 is
+// `elise diff` on the fix check's Scan, FROM THE CLI SOURCE, NOT CAPTURED: `print_fix_check` and
+// `print_verified` in apps/elise-runner-cli/cli/src/results.rs (a fix check that verifies only:
+// "It looked for no new problems.", then each answer with its count, worst first, and `stopped by`
+// under a fix seen). Made up: the fix check's Scan id and which finding gets which answer; no
+// reason lines are printed under Still there and Can't tell. Titles longer than the line end in
+// "…", as in the findings table. The coding agent's prose is invented.
+export const FIX_SCAN_ID = "p3x8n1v6q-7d2a9e41-0b5c-4f3e-a812-c64e90b17d25";
+export const DIFF_COMMAND = `elise diff ${FIX_SCAN_ID}`;
+
+const PROBLEM_COLS = 108;
+function problemLine(finding: Finding) {
+  const fixed = `  ${finding.severity}    ${finding.location}`.length;
+  const room = PROBLEM_COLS - fixed;
+  const title = finding.title.length > room ? `${finding.title.slice(0, room - 1).trimEnd()}…` : finding.title;
+  return `  ${finding.severity}  ${title}  ${finding.location}`;
+}
+
+export const FIX_CHECK_OUTPUT = [
+  `Scan ${FIX_SCAN_ID} is a fix check of ${SCAN_ID}`,
+  "It looked for no new problems.",
+  "Fix seen (1):",
+  problemLine(FINDINGS[0]),
+  "      stopped by server/src/auth.js:12",
+  "Elise still lists it as open until you decide it.",
+  "Still there (1):",
+  problemLine(FINDINGS[2]),
+  "Can't tell (1):",
+  problemLine(FINDINGS[1]),
+];
+
 export type FixAnswer = "still_there" | "cant_tell" | "fix_seen";
 export const FIX_BRANCH = `elise-fix/${SHORT_ID}`;
 export const FIX_COMMIT = "b91d4e0";

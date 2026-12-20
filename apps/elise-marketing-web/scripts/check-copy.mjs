@@ -189,10 +189,19 @@ const locate = (item) => {
     failures.push(
       `${SITE_FILE}:${siteLine("ogImageAlt")}: tagline rule: the link preview's alt text does not start with "${tagline}".`,
     );
+  // The h1 is {HERO.title}, or the same title split so its last words can take the serif:
+  // {heroLead}<em>{HERO.titleEmphasis}</em>, where heroLead is the title before the emphasis.
   const h1s = [...homeSource.matchAll(/<h1\b[^>]*>(.*?)<\/h1>/g)];
-  if (h1s.length !== 1 || h1s[0][1].trim() !== "{HERO.title}")
+  const h1Body = h1s[0]?.[1].trim();
+  const splitH1 = "{heroLead}<em>{HERO.titleEmphasis}</em>";
+  const leadDefined = homeSource.includes("const heroLead = HERO.title.slice(0, -HERO.titleEmphasis.length);");
+  if (h1s.length !== 1 || !(h1Body === "{HERO.title}" || (h1Body === splitH1 && leadDefined)))
     failures.push(
-      `${HOME_FILE}:${lineAt(homeSource, "<h1") || 1}: tagline rule: the home page has one h1 and it is {HERO.title}.`,
+      `${HOME_FILE}:${lineAt(homeSource, "<h1") || 1}: tagline rule: the home page has one h1 and it is {HERO.title} (or ${splitH1}).`,
+    );
+  if (site.HERO.titleEmphasis !== undefined && !tagline.endsWith(` ${site.HERO.titleEmphasis}`))
+    failures.push(
+      `${SITE_FILE}:${lineAt(siteSource, "titleEmphasis")}: tagline rule: HERO.titleEmphasis is not the last words of "${tagline}".`,
     );
   if (site.HERO.title !== tagline)
     failures.push(

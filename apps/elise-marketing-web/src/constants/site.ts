@@ -56,7 +56,6 @@ export const NAV = {
     { label: "FAQ", href: "/faq" },
   ],
   signIn: "Sign in",
-  start: "Start free",
 } as const;
 
 export const FOOTER = {
@@ -71,24 +70,25 @@ export const FOOTER = {
   ],
 } as const;
 
-// The hero: the tagline, one subline, two buttons and one trust line.
-// "Start free" goes to sign-up, "See how it works" to the How it works section. The trust line
-// links to "Where your code goes" on /faq.
+// The hero: the tagline, one subline, two buttons and one trust link.
+// "Start free" goes to sign-up, "See how it works" to the How it works section. The trust link
+// is "Where your code goes" on /faq.
 export const HERO = {
   title: TAGLINE,
+  // The end of the title that the hero sets in the serif italic. It must end the tagline (check-copy).
+  titleEmphasis: "stay fixed.",
   subline: `Your coding agent runs the audit. ${PROMISE}`,
   startLabel: "Start free",
   howLabel: "See how it works",
-  trust: "The audit runs on your computer with your own AI.",
   trustLink: "Where your code goes",
-  // The one label under the hero picture.
-  pictureLabel: "Example data",
 } as const;
 
 // What a screen reader gets for each picture. The pictures themselves are hidden from it.
 export const PICTURE_LABELS = {
   overview:
     "The Overview page of the Elise dashboard, with example data. Seven findings are open and nothing that was fixed has come back. Below are the repositories to look at first and the latest scans.",
+  steps:
+    "A terminal, with example data, in three steps. elise login signs this computer in. The coding agent is asked to scan acme/notes-app with Elise and reports 6 findings. It fixes three, and the fix check reads 1 fix seen, 1 still there and 1 can't tell.",
   ship: "The Ready to ship? card of the Elise dashboard, with example data. The answer for one commit on main is Clear to ship, and nothing open blocks it.",
 } as const;
 
@@ -97,11 +97,17 @@ export const PICTURE_LABELS = {
 // not do. A `backtick` span is set in the mono font. The detail lives on /install and /faq.
 export const PROBLEM = {
   title: "Why not just ask your coding agent?",
-  text: "You can. But one audit gives you a report, and a week later you can't tell what's new, what you fixed or what came back. Elise keeps that record, with your decisions and comments on each finding.",
+  // The end of the title that the page sets in the serif italic, as in the hero.
+  titleEmphasis: "your coding agent?",
+  // The answer opens the right column, in the serif italic; the text follows it.
+  answer: "You can.",
+  text: "But one audit gives you a report, and a week later you can't tell what's new, what you fixed or what came back. Elise keeps that record, with your decisions and comments on each finding.",
 } as const;
 
 export const VALUES = {
   title: "What Elise adds",
+  // The end of the title that the page sets in the serif italic, as in the hero.
+  titleEmphasis: "adds",
   items: [
     {
       title: "Remembers",
@@ -116,11 +122,12 @@ export const VALUES = {
       text: 'Each commit gets one answer to "Ready to ship?"',
     },
   ],
-  pictureLabel: "Example data",
 } as const;
 
 export const STEPS = {
   title: "How it works",
+  // The end of the title that the page sets in the serif italic, as in the hero.
+  titleEmphasis: "works",
   items: [
     "Install the Elise CLI and run `elise login`.",
     "Tell your coding agent to scan this repository with Elise.",
@@ -146,6 +153,8 @@ export const TRUST = {
 
 export const CLOSING = {
   title: "Try it on one repository",
+  // The end of the title, set in the serif italic.
+  titleEmphasis: "one repository",
   button: "Start free",
   commandLabel: "Install the Elise CLI",
 } as const;
@@ -304,6 +313,8 @@ export const PRICING = {
     },
     {
       name: "Team",
+      // The small pill beside the name on the raised card.
+      badge: "For teams",
       price: usd(PLAN_USD.team.month),
       yearlyPrice: usd(PLAN_USD.team.year),
       yearlyPerMonth: perMonth(PLAN_USD.team.year),

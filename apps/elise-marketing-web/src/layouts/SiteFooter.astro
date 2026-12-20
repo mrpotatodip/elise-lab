@@ -4,11 +4,14 @@ import { FOOTER, SITE } from "../constants/site";
 ---
 
 <footer>
-  <div class="wrap footer-row">
-    <span>© {new Date().getFullYear()} {SITE.name}</span>
-    <nav class="footer-links" aria-label="Footer">
-      {FOOTER.links.map((link) => <a href={link.href} rel={link.href.startsWith("http") ? "noopener" : undefined}>{link.label}</a>)}
-    </nav>
-    <ThemeSelect />
+  <div class="wrap">
+    <div class="footer-row">
+      <nav class="footer-links" aria-label="Footer">
+        {FOOTER.links.map((link) => <a href={link.href} rel={link.href.startsWith("http") ? "noopener" : undefined}>{link.label}</a>)}
+      </nav>
+      <ThemeSelect />
+    </div>
+    <p class="footer-wordmark" aria-hidden="true">{SITE.name}</p>
+    <p class="footer-copy">© {new Date().getFullYear()} {SITE.name}</p>
   </div>
 </footer>
