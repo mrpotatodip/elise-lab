@@ -598,10 +598,10 @@ fn print_finding(finding: &FindingRow) {
     if let Some(line) = not_seen(finding) {
         println!("Latest Scan: {line}");
     }
-    let cards = attack_path::cards_of(&finding.status, finding.attack_path.as_deref(), finding.plain.as_ref());
+    let cards = attack_path::cards_of(&finding.status, finding.attack_path.as_ref(), finding.plain.as_ref());
     let plain_output = !stdout_is_terminal() || std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
     println!();
-    print!("{}", rail::render(&cards, rail::Look { ascii: plain_output, color: !plain_output }));
+    print!("{}", rail::render(&cards, if plain_output { rail::Look::Plain } else { rail::Look::Color }));
     for (heading, text) in [
         ("Who", &finding.actor),
         ("Impact", &finding.impact),

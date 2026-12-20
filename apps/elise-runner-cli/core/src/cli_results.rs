@@ -105,7 +105,7 @@ pub struct FindingRow {
     pub cross_check: Option<CrossCheck>,
     pub open: Option<bool>,
     pub latest_scan: Option<LatestScan>,
-    pub attack_path: Option<Vec<AttackPathStep>>,
+    pub attack_path: Option<Value>,
     pub plain: Option<Value>,
 }
 

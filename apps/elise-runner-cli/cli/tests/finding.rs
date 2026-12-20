@@ -105,20 +105,11 @@ fn path_steps() -> Value {
 }
 
 fn plain_text() -> Value {
-    json!({ "harm": "An attacker writes any file on the server", "fix": "Check the file name" })
+    json!({ "what_happens": "An attacker writes any file on the server", "fix": "Check the file name" })
 }
 
 fn with_path() -> (Engine, Runner) {
-    let engine = Engine::start();
-    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
-    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
-    let mut finding = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
-    finding["attackPath"] = path_steps();
-    finding["plain"] = plain_text();
-    engine.add_finding(finding);
-    let mut runner = Runner::new(&engine);
-    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
-    (engine, runner)
+    rail_runner("confirmed", path_steps(), plain_text())
 }
 
 #[test]
@@ -147,8 +138,30 @@ fn the_findings_list_json_keeps_its_keys_for_a_finding_with_a_path() {
 
     let listed = json_of(&runner.run(&["findings", "--json"], ""))["findings"][0].clone();
 
-    assert_eq!(listed.get("attackPath"), None);
-    assert_eq!(listed.get("plain"), None);
+    let mut keys: Vec<&str> = listed.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    let mut before = [
+        "scanId",
+        "repo",
+        "fingerprint",
+        "status",
+        "severity",
+        "title",
+        "class",
+        "file",
+        "line",
+        "actor",
+        "impact",
+        "evidence",
+        "fix",
+        "needs",
+        "triage",
+        "crossCheck",
+        "open",
+        "latestScan",
+    ];
+    before.sort_unstable();
+    assert_eq!(keys, before);
 }
 
 fn rail_runner(status: &str, path: Value, plain: Value) -> (Engine, Runner) {
@@ -162,10 +175,6 @@ fn rail_runner(status: &str, path: Value, plain: Value) -> (Engine, Runner) {
     let mut runner = Runner::new(&engine);
     runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
     (engine, runner)
-}
-
-fn rail_plain() -> Value {
-    json!({ "what_happens": "An attacker writes any file on the server", "fix": "Check the file name" })
 }
 
 fn without_color(text: &str) -> String {
@@ -197,9 +206,6 @@ How it happens
   ●  Request body reaches /api/upload
   │  where it starts · src/routes/upload.ts:14
   │
-  ●  Check the file name
-  │  passed along · src/lib/files.ts:31
-  │
   ◆  Fix goes here                 changed
   │  Check the file name · src/lib/files.ts:31
   ┊
@@ -214,7 +220,7 @@ How it happens
 
 #[test]
 fn a_confirmed_finding_prints_the_rail_with_the_fix_card_and_the_dotted_rail_after_it() {
-    let (_engine, mut runner) = rail_runner("confirmed", path_steps(), rail_plain());
+    let (_engine, mut runner) = rail_runner("confirmed", path_steps(), plain_text());
     runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
 
     let text = without_color(&printed(&runner));
@@ -226,7 +232,7 @@ fn a_confirmed_finding_prints_the_rail_with_the_fix_card_and_the_dotted_rail_aft
 
 #[test]
 fn on_a_terminal_the_fix_is_green_and_the_harm_is_red() {
-    let (_engine, mut runner) = rail_runner("confirmed", path_steps(), rail_plain());
+    let (_engine, mut runner) = rail_runner("confirmed", path_steps(), plain_text());
     runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
 
     let text = printed(&runner);
@@ -237,7 +243,7 @@ fn on_a_terminal_the_fix_is_green_and_the_harm_is_red() {
 
 #[test]
 fn a_finding_that_needs_validation_ends_in_not_proven_yet_with_no_fix_card() {
-    let (_engine, mut runner) = rail_runner("needs_validation", path_steps(), rail_plain());
+    let (_engine, mut runner) = rail_runner("needs_validation", path_steps(), plain_text());
     runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
 
     let text = without_color(&printed(&runner));
@@ -269,6 +275,21 @@ fn a_long_plain_fix_text_is_cut_at_sixty_characters_with_an_ellipsis() {
 }
 
 #[test]
+fn an_attack_path_the_cli_cannot_read_neither_hides_the_finding_nor_draws_a_rail() {
+    let broken = json!([{ "kind": "entrypoint", "label": "Request body reaches /api/upload", "file": "src/routes/upload.ts" }]);
+    let (_engine, mut runner) = rail_runner("confirmed", broken.clone(), plain_text());
+    runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
+
+    let listed = json_of(&runner.run(&["findings", "--json"], ""));
+    let text = printed(&runner);
+    let one = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+
+    assert_eq!(listed["findings"].as_array().map(Vec::len), Some(1), "{listed}");
+    assert!(text.contains("How it happens\n\n  No Attack path for this Finding\n"), "{text}");
+    assert_eq!(one["finding"]["attackPath"], broken);
+}
+
+#[test]
 fn a_finding_without_an_attack_path_says_so_and_the_rest_follows() {
     let (_engine, mut runner) = rail_runner("confirmed", json!(null), json!(null));
     runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
@@ -281,7 +302,7 @@ fn a_finding_without_an_attack_path_says_so_and_the_rest_follows() {
 
 #[test]
 fn when_stdout_is_not_a_terminal_the_rail_is_ascii_with_no_color_codes() {
-    let (_engine, runner) = rail_runner("confirmed", path_steps(), rail_plain());
+    let (_engine, runner) = rail_runner("confirmed", path_steps(), plain_text());
 
     let text = printed(&runner);
 
@@ -299,7 +320,7 @@ fn when_stdout_is_not_a_terminal_the_rail_is_ascii_with_no_color_codes() {
 
 #[test]
 fn no_color_turns_the_terminal_rail_into_ascii_with_no_color_codes() {
-    let (_engine, mut runner) = rail_runner("confirmed", path_steps(), rail_plain());
+    let (_engine, mut runner) = rail_runner("confirmed", path_steps(), plain_text());
     runner.env.push(("ELISE_TEST_TERMINAL", "1".to_string()));
     runner.env.push(("NO_COLOR", "1".to_string()));
 

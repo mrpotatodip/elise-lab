@@ -34,11 +34,12 @@ fn kind_label(kind: &str) -> String {
 }
 
 fn plain_text(plain: Option<&Value>, key: &str) -> Option<String> {
-    plain?.get(key)?.as_str().filter(|text| !text.is_empty()).map(str::to_string)
+    plain?.get(key)?.as_str().map(str::to_string)
 }
 
-pub fn cards_of(status: &str, path: Option<&[AttackPathStep]>, plain: Option<&Value>) -> Vec<Card> {
-    let Some(path) = path.filter(|path| !path.is_empty()) else {
+pub fn cards_of(status: &str, path: Option<&Value>, plain: Option<&Value>) -> Vec<Card> {
+    let steps = path.and_then(|raw| serde_json::from_value::<Vec<AttackPathStep>>(raw.clone()).ok());
+    let Some(path) = steps.filter(|steps| !steps.is_empty()) else {
         return Vec::new();
     };
     let unproven = status == "needs_validation";
@@ -63,7 +64,7 @@ pub fn cards_of(status: &str, path: Option<&[AttackPathStep]>, plain: Option<&Va
                 place: Some(place),
                 stopped: false,
                 kind_label: None,
-                fix_text: plain_text(plain, "fix"),
+                fix_text: plain_text(plain, "fix").filter(|text| !text.is_empty()),
             });
         }
     }
@@ -91,6 +92,15 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn kind_name(kind: CardType) -> &'static str {
+        match kind {
+            CardType::Step => "step",
+            CardType::Fix => "fix",
+            CardType::Harm => "harm",
+            CardType::Unproven => "unproven",
+        }
+    }
+
     #[test]
     fn the_cards_match_every_case_of_the_shared_fixture() {
         let text = include_str!("../../../../packages/contracts/fixtures/attack-path-cards/cases.json");
@@ -99,25 +109,36 @@ mod tests {
         assert!(!cases.is_empty());
         for case in cases {
             let input = &case["input"];
-            let path: Option<Vec<AttackPathStep>> = serde_json::from_value(input["attackPath"].clone()).unwrap();
-            let plain = (!input["plain"].is_null()).then(|| input["plain"].clone());
             let state = input["state"].as_str().unwrap();
+            let plain = (!input["plain"].is_null()).then(|| input["plain"].clone());
 
-            let cards = cards_of(state, path.as_deref(), plain.as_ref());
+            let cards = cards_of(state, Some(&input["attackPath"]), plain.as_ref());
 
             let seen: Vec<Value> = cards
                 .iter()
                 .map(|card| {
-                    let kind = match card.kind {
-                        CardType::Step => "step",
-                        CardType::Fix => "fix",
-                        CardType::Harm => "harm",
-                        CardType::Unproven => "unproven",
-                    };
-                    json!({ "type": kind, "number": card.number, "label": card.label, "place": card.place, "stopped": card.stopped })
+                    let mut seen = json!({ "type": kind_name(card.kind), "number": card.number, "label": card.label, "place": card.place, "stopped": card.stopped });
+                    match card.kind {
+                        CardType::Step => seen["kindLabel"] = json!(card.kind_label),
+                        CardType::Fix => seen["fixText"] = json!(card.fix_text),
+                        _ => {}
+                    }
+                    seen
                 })
                 .collect();
-            assert_eq!(&seen, case["cards"].as_array().unwrap(), "{}", case["name"]);
+            let expected: Vec<Value> = case["cards"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .cloned()
+                .map(|mut card| {
+                    if let Some(label) = card["kindLabel"].as_str().map(str::to_lowercase) {
+                        card["kindLabel"] = json!(label);
+                    }
+                    card
+                })
+                .collect();
+            assert_eq!(seen, expected, "{}", case["name"]);
         }
     }
 }

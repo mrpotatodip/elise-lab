@@ -1,8 +1,25 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  DETAIL_HEADINGS,
+  FIX_BADGE_LABEL,
+  GRAPH_TITLE,
+  HARM_END_LABEL,
+  STOPPED_BADGE_LABEL,
+} from "#/modules/scan/constants";
 import type { Finding } from "#/modules/scan/schemas";
 import { attackPathGraph } from "#/modules/scan/utils/scan-attack-path-graph";
+
+type FixtureCard = {
+  type: string;
+  number: number | null;
+  label: string;
+  place: string | null;
+  stopped: boolean;
+  kindLabel?: string;
+  fixText?: string | null;
+};
 
 type FixtureCase = {
   name: string;
@@ -11,12 +28,18 @@ type FixtureCase = {
     plain: { what_happens?: string; fix?: string } | null;
     attackPath: NonNullable<NonNullable<Finding["detail"]>["attackPath"]> | null;
   };
-  cards: { type: string; number: number | null; label: string; place: string | null; stopped: boolean }[];
+  cards: FixtureCard[];
 };
 
 const FIXTURE_PATH = "../../../../packages/contracts/fixtures/attack-path-cards/cases.json";
 // SAFETY: the fixture file is checked in with this shape.
-const CASES = JSON.parse(readFileSync(resolve(__dirname, FIXTURE_PATH), "utf8")).cases as FixtureCase[];
+const FIXTURE = JSON.parse(readFileSync(resolve(__dirname, FIXTURE_PATH), "utf8")) as {
+  words: { heading: string; harmLabel: string; fixBadge: string; stoppedBadge: string };
+  cases: FixtureCase[];
+};
+const CASES = FIXTURE.cases;
+const CASES_WITH_CARDS = CASES.filter(({ cards }) => cards.length > 0);
+const CASES_WITHOUT_CARDS = CASES.filter(({ cards }) => cards.length === 0);
 
 const findingOf = ({ state, plain, attackPath }: FixtureCase["input"]): Finding => ({
   title: "Orders are open",
@@ -36,13 +59,44 @@ const findingOf = ({ state, plain, attackPath }: FixtureCase["input"]): Finding 
   },
 });
 
+const detailText = (details: { heading: string; text: string }[], heading: string) =>
+  details.find((detail) => detail.heading === heading)?.text;
+
+const asFixtureCard = ({
+  type,
+  number,
+  label,
+  place,
+  stopped,
+  details,
+}: NonNullable<ReturnType<typeof attackPathGraph>>["cards"][number]): FixtureCard => ({
+  type,
+  number,
+  label,
+  place,
+  stopped,
+  ...(type === "step" && { kindLabel: detailText(details, DETAIL_HEADINGS.kind) }),
+  ...(type === "fix" && { fixText: detailText(details, DETAIL_HEADINGS.fix) ?? null }),
+});
+
 describe("the Attack path cards shared with the Runner CLI", () => {
-  it.each(CASES.map((fixture) => [fixture.name, fixture] as const))("%s", (_name, { input, cards }) => {
+  it.each(CASES_WITH_CARDS.map((fixture) => [fixture.name, fixture] as const))("%s", (_name, { input, cards }) => {
     const drawn = attackPathGraph(findingOf(input))?.cards ?? [];
 
-    expect(drawn.map(({ type, number, label, place, stopped }) => ({ type, number, label, place, stopped }))).toEqual(
-      cards,
-    );
+    expect(drawn.map(asFixtureCard)).toEqual(cards);
+  });
+
+  it.each(CASES_WITHOUT_CARDS.map((fixture) => [fixture.name, fixture] as const))("%s", (_name, { input }) => {
+    expect(attackPathGraph(findingOf(input))).toBeNull();
+  });
+
+  it("uses the words the Runner CLI prints", () => {
+    expect(FIXTURE.words).toEqual({
+      heading: GRAPH_TITLE,
+      harmLabel: HARM_END_LABEL,
+      fixBadge: FIX_BADGE_LABEL,
+      stoppedBadge: STOPPED_BADGE_LABEL,
+    });
   });
 });
 

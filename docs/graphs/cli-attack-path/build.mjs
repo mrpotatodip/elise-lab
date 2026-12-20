@@ -1,6 +1,4 @@
 // Builds the "Attack path in the elise CLI" proposal graph; run: node build.mjs <outDir>
-// A proposal: cards marked `new` or `changed` do not exist yet. It builds on
-// `elise finding <fingerprint>` from spec #1048 (ticket #1056).
 import fs from "node:fs";
 import path from "node:path";
 
