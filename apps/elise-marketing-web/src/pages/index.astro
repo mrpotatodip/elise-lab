@@ -5,7 +5,7 @@ import Inline from "../layouts/Inline.astro";
 import SiteFooter from "../layouts/SiteFooter.astro";
 import SiteHeader from "../layouts/SiteHeader.astro";
 import ScansCard from "../stageshow/ScansCard";
-import { HowItWorksTerminal } from "../stageshow/Steps";
+import { FindingRailPicture, HowItWorksTerminal } from "../stageshow/Steps";
 import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, PROBLEM, RUNNER, SITE, STEPS, TRUST, VALUES } from "../constants/site";
 
 // The headline in two voices: the grotesk carries the subject, the serif italic the promise.
@@ -73,8 +73,13 @@ const closingLead = CLOSING.title.slice(0, -CLOSING.titleEmphasis.length);
         <ol class="how-steps">
           {STEPS.items.map((item) => <li><Inline text={item} /></li>)}
         </ol>
-        <div class="frame how-fig" role="img" aria-label={PICTURE_LABELS.steps}>
-          <div aria-hidden="true"><HowItWorksTerminal client:visible /></div>
+        <div class="how-figs">
+          <div class="frame how-fig" role="img" aria-label={PICTURE_LABELS.steps}>
+            <div aria-hidden="true"><HowItWorksTerminal client:visible /></div>
+          </div>
+          <div class="frame how-rail" role="img" aria-label={PICTURE_LABELS.rail}>
+            <div aria-hidden="true"><FindingRailPicture client:visible /></div>
+          </div>
         </div>
         <a class="how-link" href={STEPS.href}>{STEPS.link} <span aria-hidden="true">→</span></a>
       </section>

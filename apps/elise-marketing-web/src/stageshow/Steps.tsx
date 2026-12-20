@@ -26,6 +26,8 @@ import {
   SKILL_COMMAND,
   SKILL_OUTPUT,
   DIFF_COMMAND,
+  FINDING_COMMAND,
+  FINDING_RAIL,
   FIX_CHECK_OUTPUT,
   type FixAnswer,
 } from "./cli-output";
@@ -442,6 +444,39 @@ const HOW_LINES: Line[] = [
   { kind: "cmd", text: DIFF_COMMAND, paste: true, hold: 400 },
   ...FIX_CHECK_OUTPUT.map((text, i): Line => ({ kind: "out", text, hold: i === 0 ? 300 : 120 })),
 ];
+
+// Step 3's small picture: what `elise finding` prints, so the coding agent sees where the fix goes.
+// A still, in the same terminal window as the picture above.
+const RAIL_SIZE = { width: 520, height: 440 } as const;
+
+export function FindingRailPicture() {
+  return (
+    <Stage {...RAIL_SIZE} tokens={DASHBOARD_LOOK} className="dl ed-card hx sx">
+      {() => (
+        <Window chrome="terminal" lights="grey" title="notes-app" className="sx-term sx-term--rail">
+          <div className="hx-log sx-log">
+            <div className="hx-line hx-line--cmd">
+              <span className="hx-sigil">$</span>
+              {FINDING_COMMAND}
+            </div>
+            {FINDING_RAIL.map((rail, i) => (
+              <div key={i} className="hx-line hx-line--out hx-line--rail">
+                {rail.tone ? (
+                  <>
+                    <span className={`hx-rail-${rail.tone}`}>{rail.text.slice(0, rail.toned)}</span>
+                    {rail.text.slice(rail.toned)}
+                  </>
+                ) : (
+                  rail.text || " "
+                )}
+              </div>
+            ))}
+          </div>
+        </Window>
+      )}
+    </Stage>
+  );
+}
 
 export function HowItWorksTerminal() {
   return (

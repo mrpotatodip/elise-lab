@@ -1,4 +1,5 @@
-// What the Elise CLI printed in a real run (Runner 0.18.0, 2026-12-10), for the hero scene. The hero
+// What the Elise CLI printed in a real run (Runner 0.18.0, 2026-12-10; the install output is from
+// Runner 0.24.0, 2026-12-20), for the hero scene. The hero
 // reads its terminal lines from this file, and its Scan page changes as these lines print (the
 // timeline in hero-parts.tsx), so the CLI's words live in one place. The text below is the captured
 // output, word for word, except these swaps. Each real
@@ -179,7 +180,7 @@ export const TRACE: { label: TraceLabel; count: number }[][] = [
 // Step 1 shows three commands in one terminal. Their sources and swaps:
 //
 //   install command        the one "Get the Runner" shows (RUNNER.command in site.ts)
-//   install output         captured (Runner 0.18.0, 2026-12-10). Swap: the user name in the path
+//   install output         captured (Runner 0.24.0, 2026-12-20). Swap: the user name in the path
 //                          is maya. Left out: the curl progress bar.
 //   `elise login` output   FROM THE CLI SOURCE, NOT CAPTURED: the strings `login` in
 //                          apps/elise-runner-cli/cli/src/commands.rs prints on a first login that
@@ -202,8 +203,8 @@ const ACCOUNT = "Acme";
 
 export const INSTALL_COMMAND = RUNNER_COPY.command;
 export const INSTALL_OUTPUT = [
-  "Downloading elise-runner-darwin-arm64 from release elise-runner-v0.18.0",
-  `Installed elise (elise-runner-v0.18.0) to ${HOME}/.local/bin/elise`,
+  "Downloading elise-runner-darwin-arm64 from release elise-runner-v0.24.0",
+  `Installed elise (elise-runner-v0.24.0) to ${HOME}/.local/bin/elise`,
   "Next, run: elise login",
 ];
 
@@ -286,3 +287,65 @@ export const FIX_ANSWERS: { answer: FixAnswer; evidence: string }[] = [
   { answer: "cant_tell", evidence: "The values now come from a file that is not in the repository" },
   { answer: "still_there", evidence: "The search text still reaches new Function" },
 ];
+
+// Step 3 also runs `elise finding <fingerprint>` before the fix, to see where it goes. Only the
+// "How it happens" part is shown. Shape CAPTURED (Runner 0.24.0, 2026-12-20, colours stripped): the
+// marks ● step, ◆ the step where the fix goes, ○ a step the fix stops, ✖ the harm; the rail │ up to
+// the fix and ┊ after it; the fix text cut at a whole word within 60 characters, then " · file:line";
+// the badges "changed" and "Stopped" right-aligned to the longest badged label plus 3 spaces; the
+// legend. On a terminal the ◆ title is green and the ✖ title red (the CLI paints only the mark and
+// the title, not the badge). ALL WORDS MADE UP, for the hero's first finding (FINDINGS[0]) in
+// acme/notes-app: the fingerprint prefix (the CLI takes 8 or more hex digits), the three step
+// labels, the fix text, the file and line numbers, and the harm sentence (short, so the picture
+// stays narrow). Left out: the lines before and after "How it happens". It is its own small
+// picture beside the step 3 text (RailPicture in Steps.tsx), not part of the How it works terminal.
+export const FINDING_FINGERPRINT = "9c2e41a7";
+export const FINDING_COMMAND = `elise finding ${FINDING_FINGERPRINT}`;
+
+/** One printed line of the rail. `toned` is how many leading characters the CLI paints. */
+export type RailLine = { text: string; tone?: "fix" | "harm"; toned?: number };
+
+const FIX_TEXT = "Require an admin sign-in";
+const cutFixText = (text: string, max = 60) => {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max + 1).replace(/\s+\S*$/, "");
+  return `${cut}…`;
+};
+const RAIL_CARDS: { mark: string; label: string; lead: string; place: string; badge?: string }[] = [
+  { mark: "●", label: "Visitor opens the user list", lead: "where it starts", place: "server/src/index.js:38" },
+  {
+    mark: "◆",
+    label: "Route skips the sign-in check",
+    lead: cutFixText(FIX_TEXT),
+    place: "server/src/index.js:42",
+    badge: "changed",
+  },
+  {
+    mark: "○",
+    label: "Every user record is returned",
+    lead: "where the harm happens",
+    place: "server/src/index.js:43",
+    badge: "Stopped",
+  },
+];
+const HARM_TEXT = "A stranger can read every user's email and token.";
+
+export const FINDING_RAIL: RailLine[] = (() => {
+  const fixAt = RAIL_CARDS.findIndex((card) => card.mark === "◆");
+  const rail = (i: number) => (i <= fixAt ? "│" : "┊");
+  const width = Math.max(...RAIL_CARDS.filter((c) => c.badge).map((c) => c.label.length));
+  const lines: RailLine[] = [{ text: "How it happens" }, { text: "" }];
+  RAIL_CARDS.forEach((card, i) => {
+    const title = `  ${card.mark}  ${card.label}`;
+    const pad = card.badge ? " ".repeat(width + 3 - card.label.length) + card.badge : "";
+    lines.push(card.mark === "◆" ? { text: title + pad, tone: "fix", toned: title.length } : { text: title + pad });
+    lines.push({ text: `  ${rail(i)}  ${card.lead} · ${card.place}` });
+    lines.push({ text: `  ${rail(i + 1)}` });
+  });
+  const harm = "  ✖  What goes wrong";
+  lines.push({ text: harm, tone: "harm", toned: harm.length });
+  lines.push({ text: `     ${HARM_TEXT}` });
+  lines.push({ text: "" });
+  lines.push({ text: "  ● step  ◆ fix  ○ stopped by the fix" });
+  return lines;
+})();

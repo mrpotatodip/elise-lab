@@ -30,6 +30,31 @@
     -webkit-mask-image: none;
     mask-image: none;
   }
+  /* Step 3's small picture (FindingRailPicture): 520 by 440, the window whole with a 16px gutter,
+     filled from the top. The rail's columns must hold, so its lines never wrap. The marks are the
+     terminal's own green and red: the site's mark tokens, which clear 3:1 on its near-black. */
+  & .sx-term--rail {
+    top: 16px;
+    left: 16px;
+    width: 488px;
+    height: 408px;
+  }
+  & .sx-term--rail .hx-log {
+    justify-content: flex-start;
+    padding-top: 12px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  & .hx-line--rail {
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+  & .hx-rail-fix {
+    color: var(--mark-success);
+  }
+  & .hx-rail-harm {
+    color: var(--mark-danger);
+  }
   /* Each step opens with a shell comment in its own words: brighter than output, the "#" dim. */
   & .hx-line--note {
     padding-left: 2ch;
