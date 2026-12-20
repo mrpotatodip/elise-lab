@@ -117,7 +117,12 @@ export default defineWorkflow("check", {
       setup.pnpm(),
       setup.node(),
       install,
-      { name: "Test the scripts", run: "pnpm test:scripts" },
+      {
+        // The tests build their own temporary repos, so the scripts and the root manifests are all they read.
+        name: "Test the scripts",
+        run: "pnpm test:scripts",
+        cache: { inputs: ["scripts/**", "package.json", "pnpm-lock.yaml", ".nvmrc"] },
+      },
       {
         name: "Check the changed projects",
         do: async (ctx) => {
