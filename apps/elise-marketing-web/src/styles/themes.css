@@ -16,6 +16,13 @@ body {
   background: radial-gradient(60rem 28rem at 85% -8rem, var(--glow), transparent), var(--background);
 }
 
+/* The picture themes show the sky with no glow or wash over it. */
+:root[data-theme="daylight"] body,
+:root[data-theme="greenfields"] body,
+:root[data-theme="moonlight"] body {
+  background: transparent;
+}
+
 ::selection {
   background: var(--selection);
 }
