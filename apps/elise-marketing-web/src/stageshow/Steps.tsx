@@ -26,8 +26,11 @@ import {
   SKILL_COMMAND,
   SKILL_OUTPUT,
   DIFF_COMMAND,
+  FINDING_COMMAND,
+  FINDING_RAIL,
   FIX_CHECK_OUTPUT,
   type FixAnswer,
+  type RailLine,
 } from "./cli-output";
 import { STEPS } from "../constants/site";
 import "./daylight.css";
@@ -63,6 +66,8 @@ type Line = {
   /** A command that is pasted whole rather than typed. */
   paste?: boolean;
   mark?: string;
+  /** A rail line of `elise finding`: its first `toned` characters take the CLI's colour. */
+  rail?: RailLine;
 };
 
 type Term = {
@@ -112,9 +117,16 @@ function Transcript({ lines, s }: { lines: Line[]; s: Term }) {
         const typed = line.kind === "you" || line.kind === "cmd";
         return (
           <Collapse key={i} open={open}>
-            <div className={`hx-line hx-line--${line.kind}${line.gap ? " hx-gap" : ""}`}>
+            <div
+              className={`hx-line hx-line--${line.kind}${line.gap ? " hx-gap" : ""}${line.rail ? " hx-line--rail" : ""}`}
+            >
               {sigil && <span className="hx-sigil">{sigil}</span>}
-              {line.kind === "agent" ? (
+              {line.rail?.tone ? (
+                <>
+                  <span className={`hx-rail-${line.rail.tone}`}>{line.text.slice(0, line.rail.toned)}</span>
+                  {line.text.slice(line.rail.toned)}
+                </>
+              ) : line.kind === "agent" ? (
                 <Stream text={line.text} count={writing ? s.part : words(line.text)} />
               ) : writing && typed ? (
                 <>
@@ -418,6 +430,7 @@ const HOW_SIZE = { width: 984, height: 816, compact: { below: 560, width: 358, h
 
 const plain = (text: string) => text.replaceAll("`", "");
 const FOUND_REPLY = "6 findings: 1 critical, 2 high and 3 that need a person to check. Fix the critical and high ones?";
+const FINDING_LOOK = "Starting with the critical one. Where does the fix go?";
 const FIX_REPLY = "Fixed on elise-fix/k7m2p9x4w and pushed. Elise checked the fixes:";
 
 const HOW_LINES: Line[] = [
@@ -438,7 +451,10 @@ const HOW_LINES: Line[] = [
   { kind: "agent", text: FOUND_REPLY, hold: 700 },
   { kind: "note", text: plain(STEPS.items[2]), gap: true, hold: 500, mark: "step-3" },
   { kind: "you", text: "yes", hold: 500 },
-  { kind: "agent", text: FIX_REPLY, hold: 500 },
+  { kind: "agent", text: FINDING_LOOK, hold: 500 },
+  { kind: "cmd", text: FINDING_COMMAND, paste: true, hold: 400 },
+  ...FINDING_RAIL.map((rail, i): Line => ({ kind: "out", text: rail.text, rail, hold: i === 0 ? 300 : 90 })),
+  { kind: "agent", text: FIX_REPLY, gap: true, hold: 500 },
   { kind: "cmd", text: DIFF_COMMAND, paste: true, hold: 400 },
   ...FIX_CHECK_OUTPUT.map((text, i): Line => ({ kind: "out", text, hold: i === 0 ? 300 : 120 })),
 ];
