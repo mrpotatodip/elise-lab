@@ -1,0 +1,1 @@
+How many open findings are there per severity across all my repos?
