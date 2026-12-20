@@ -39,6 +39,7 @@ export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")(
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData ? `${loaderData.name} · ${loaderData.branch}` : "Branch"} · Elise` }],
   }),
+  pendingComponent: RepoDetailSkeleton,
   component: BranchPage,
 });
 
