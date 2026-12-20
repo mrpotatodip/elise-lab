@@ -1,0 +1,205 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Spec graph</title>
+<link rel="stylesheet" href="https://esm.sh/@xyflow/react@12.4.4/dist/style.css" />
+<script type="importmap">
+{ "imports": {
+  "react": "https://esm.sh/react@18.3.1",
+  "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+  "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
+  "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react",
+  "@xyflow/react": "https://esm.sh/@xyflow/react@12.4.4?external=react,react-dom",
+  "htm": "https://esm.sh/htm@3.1.1",
+  "marked": "https://esm.sh/marked@12.0.2"
+} }
+</script>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f6f8; --card:#fff; --line:#d9d9e0; --txt:#18181b; --mut:#63636e; --chip:#ececf0; --step:#f1f1f4; --num:#dcdce2;
+          --green:#16a34a; --blue:#2563eb; --red:#dc2626; --errtxt:#b91c1c; --errnum:#fecaca; --dot:#d4d4dc; --shadow:#0003; --mask:#f6f6f8aa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f0f10; --card:#1b1b1d; --line:#34343a; --txt:#e8e8ea; --mut:#9a9aa3; --chip:#2a2a2e; --step:#242428; --num:#3a3a40;
+            --green:#22c55e; --blue:#3b82f6; --red:#ef4444; --errtxt:#fca5a5; --errnum:#7f1d1d; --dot:#2a2a2e; --shadow:#000a; --mask:#0f0f10aa; }
+  }
+  html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--txt); font: 13px system-ui, sans-serif; }
+  .info { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--chip); color: var(--mut); font: italic 600 12px Georgia, serif; line-height: 1; cursor: pointer; padding: 0; }
+  .info:hover { color: var(--txt); border-color: var(--blue); }
+  .head { padding-right: 24px; }
+  .card { position: relative; width: 260px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .card.new, .card.changed { border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+  .card.sel { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 35%, transparent); }
+  .card.dim { opacity: .25; }
+  .head { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 4px; }
+  .ico { width: 18px; height: 18px; border-radius: 4px; background: var(--chip); display: grid; place-items: center; font-size: 10px; color: var(--mut); }
+  .route { font: 11px ui-monospace, monospace; color: var(--mut); margin-bottom: 4px; }
+  .method { font-weight: 700; margin-right: 6px; } .GET { color: var(--green); } .POST { color: var(--blue); } .PUT,.PATCH { color: #f59e0b; } .DELETE { color: var(--red); }
+  .sum { color: var(--mut); line-height: 16px; margin-bottom: 8px; }
+  .step { display: flex; gap: 8px; align-items: flex-start; background: var(--step); border-radius: 8px; padding: 6px 8px; margin-top: 6px; line-height: 16px; }
+  .step.err { color: var(--errtxt); }
+  .num { flex: none; margin-top: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--num); font-size: 10px; display: grid; place-items: center; }
+  .step.err .num { background: var(--errnum); }
+  .foot { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+  .open { display: block; margin: 8px 0 0; font-size: 12px; color: var(--blue); text-decoration: none; }
+  .badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--chip); color: var(--mut); }
+  .badge.new, .badge.changed { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+  .pop { position: fixed; z-index: 10; width: 340px; box-sizing: border-box; max-height: 70vh; overflow: auto; padding: 16px;
+         background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px var(--shadow); }
+  .pop h2 { margin: 4px 0; font-size: 16px; }
+  .pop h4 { margin: 14px 0 4px; font-size: 11px; text-transform: uppercase; color: var(--mut); }
+  .pop .src { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin-top: 4px; font: 10.5px ui-monospace, monospace; color: var(--mut); background: var(--bg); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+  .pop { font-size: 13px; }
+  .pop li { cursor: pointer; color: #60a5fa; margin: 2px 0; }
+  .pop ol { padding-left: 18px; } .pop ol li { color: var(--txt); cursor: default; margin: 6px 0; }
+  .react-flow__controls-button, .react-flow__minimap { background: var(--card) !important; fill: var(--txt); border-color: var(--line) !important; }
+  .react-flow__minimap-mask { fill: var(--mask); } .react-flow__minimap-node { fill: var(--num); stroke: none; }
+  .lane { width: 260px; text-align: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  @media (prefers-reduced-motion: reduce) { .react-flow__edge.animated path { animation: none !important; stroke-dasharray: none !important; } }
+  .react-flow__handle { opacity: 0; pointer-events: none; }
+  .react-flow__edge-textbg { fill: var(--bg); } .react-flow__edge-text { fill: var(--mut); font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+import React, { useState, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { ReactFlow, Background, Controls, MiniMap, Handle, Position, MarkerType } from "@xyflow/react";
+import htm from "htm";
+import { marked } from "marked";
+
+const html = htm.bind(React.createElement);
+const DATA = {"title":"Attack path in the elise CLI (proposal)","summary":"How `elise finding \u003cfingerprint>` could print a Finding's Attack path as the same numbered column the dashboard draws. The Engine already sends `attackPath` and `plain` on GET /findings; the CLI drops them today. Cards marked new or changed are the work.","nodes":[{"id":"cli-finding","kind":"page","label":"elise finding","status":"new","summary":"The command that prints one Finding in full, Attack path included.","source":"issue #1056 (spec #1048), prefix rule from apps/elise-runner-cli/cli/src/triage.rs:32","badges":["Runner CLI"],"steps":[{"n":1,"text":"A person or an agent runs `elise finding \u003cfingerprint>`, with `--repo` when needed."},{"n":2,"text":"The CLI checks the fingerprint: the full value or a prefix of 8 or more characters."},{"n":3,"text":"A shorter prefix stops the command with exit 2 and a usage error.","error":true},{"n":11,"text":"The CLI keeps the Findings whose fingerprint starts with the prefix.","source":"apps/elise-runner-cli/cli/src/triage.rs:73"},{"n":12,"text":"No match stops the command with its own exit code: no such Finding.","error":true},{"n":13,"text":"Matches in several repos stop the command with exit 2 and a list; the person adds `--repo`.","error":true,"source":"apps/elise-runner-cli/cli/src/triage.rs:88"}],"details":"Spec #1048 already plans this command for agents. The Attack path is one more part of its output, so no new command is needed.\n\n`elise findings` (the list) does **not** print paths: 51 Findings with paths would flood a terminal and an agent's context."},{"id":"cli-results","kind":"service","label":"Findings client","status":"changed","summary":"The CLI's reader for GET /findings; it learns to keep `attackPath` and `plain`.","source":"apps/elise-runner-cli/core/src/cli_results.rs:89","steps":[{"n":4,"text":"The client reads the Findings of the default branches from GET /findings, page by page.","source":"apps/elise-runner-cli/core/src/cli_results.rs:197"},{"n":10,"text":"The client reads `attackPath` and `plain` into two new `FindingRow` fields."}],"details":"Today `FindingRow` has no `attack_path` or `plain` field, so serde drops both.\n\nNew fields, both `Option`:\n\n- `attack_path: Option\u003cVec\u003cAttackPathStep>>` with `kind`, `label`, `file`, `line`, `fix`\n- `plain: Option\u003cFindingPlain>` (only `what_happens` and `fix` are needed here)\n\nRows parsed from an old `findings.json` file get `None`."},{"id":"findings-route","kind":"endpoint","label":"List Findings","status":"unchanged","method":"GET","path":"/findings","summary":"The Engine route that lists Findings; it already returns each one's Attack path.","source":"apps/elise-engine-api/src/modules/findings/api/findings.ts:16","steps":[{"n":5,"text":"The route checks the Runner token and the `x-account-id` header."},{"n":6,"text":"A bad token gets 401; the CLI prints its access error and the next step.","error":true},{"n":9,"text":"The route returns the page in `{ data, error }`, each Finding with `attackPath` and `plain`."}],"details":"Query: `repo`, `scanId`, `severity`, `status`, `triage`, `limit` (max 100), `cursor`. No Engine change is needed."},{"id":"list-query","kind":"service","label":"Findings query","status":"unchanged","summary":"Selects the tenant's Finding rows and opens their sealed fields.","source":"apps/elise-engine-api/src/modules/findings/queries/findings-queries.ts:54","steps":[{"n":7,"text":"The query selects the Finding rows of the Account."},{"n":8,"text":"The query opens the sealed Attack path; a missing or unreadable path becomes no path.","source":"apps/elise-engine-api/src/modules/sealed-data/utils/unsealer.ts:72"}],"details":"A Finding has no path when the Scan recorded none: older Scans, or a trace with an incomplete step (`scan-records/utils/full-finding-row.ts:16` keeps a path only when every step has kind, label, file and line)."},{"id":"findings-table","kind":"data","label":"scan_findings table","status":"unchanged","summary":"Holds each Finding, with its Attack path sealed in `attack_path_json`.","source":"packages/db-elise/src/schema/scans.ts:313"},{"id":"path-builder","kind":"service","label":"Path cards (Rust)","status":"new","summary":"Turns the raw path into numbered cards by the dashboard's rules.","source":"proposed apps/elise-runner-cli/core/src/attack_path.rs, rules from apps/elise-frontend-web/src/modules/scan/utils/scan-attack-path-graph.ts:38","steps":[{"n":17,"text":"The builder returns no cards when the path is missing or empty."},{"n":18,"text":"A `needs_validation` Finding ends in \"Not proven yet\" and gets no fix card."},{"n":19,"text":"The builder adds a \"Fix goes here\" card after the first step with `fix: true`."},{"n":20,"text":"The last card is the harm: `plain.what_happens`, else \"The harm happens here\"."},{"n":21,"text":"The builder numbers every card but the last and marks the cards after the fix as Stopped."}],"details":"A port of `attackPathGraph()` from the dashboard. One rule set in two languages can drift, so keep a shared fixture: a few `attackPath` inputs and the expected card text, read by both the vitest test and a Rust test (list the file in `externalReads`)."},{"id":"text-printer","kind":"component","label":"Path printer","status":"new","summary":"Prints the cards on a timeline rail under a \"How it happens\" heading.","source":"proposed, beside apps/elise-runner-cli/cli/src/results.rs:152","steps":[{"n":14,"text":"The printer prints the Finding head: severity, title, place and decision."},{"n":15,"text":"The printer asks the builder for the cards."},{"n":22,"text":"The printer puts each card on a rail: a mark and the label, then its kind and `file:line` below."},{"n":23,"text":"The fix card gets `◆` and `changed`; cards after it get `○`, `Stopped` and a dotted rail."},{"n":24,"text":"Without cards, the printer prints \"No Attack path for this Finding\" and goes on."}],"details":"Example:\n\n```\nHow it happens\n\n  ●  Request body reaches /api/upload\n  │  where it starts · src/routes/upload.ts:14\n  │\n  ◆  Fix goes here                    changed\n  │  check the file name · src/lib/files.ts:31\n  ┊\n  ○  Name passed to fs.writeFile      Stopped\n  ┊  where the harm happens · src/lib/files.ts:40\n  ┊\n  ✖  What goes wrong\n     An attacker writes any file on the server\n\n  ● step  ◆ fix  ○ stopped by the fix\n```\n\nMarks: `●` step, `◆` fix, `○` stopped, `✖` harm, `?` not proven yet. The rail is solid up to the fix and dotted after it. On a terminal the fix is green and the harm red; when stdout is not a terminal (`stdout_is_terminal`, results.rs:506) or `NO_COLOR` is set, the printer uses plain ASCII (`*`, `+`, `o`, `x`, `|`, `:`) with no color, so a pipe or a CI log stays readable."},{"id":"json-printer","kind":"component","label":"JSON output","status":"new","summary":"With `--json`, prints the Finding with its raw `attackPath` and `plain`.","source":"proposed, beside apps/elise-runner-cli/cli/src/results.rs:53","steps":[{"n":16,"text":"With `--json`, the CLI prints the Finding with `attackPath` as the Engine sent it."},{"n":25,"text":"`elise findings --json` stays byte for byte; the path shows only in `elise finding --json`."}],"details":"ADR 0017: today's `--json` output stays as it is. An agent reads the raw steps; `fix: true` already marks where the fix goes, so no card list is added to JSON."},{"id":"dashboard-path","kind":"page","label":"Dashboard path","status":"unchanged","summary":"The dashboard's Attack path column and full-screen graph, the picture the CLI copies.","source":"apps/elise-frontend-web/src/modules/scan/components/scan-attack-path.tsx:24"},{"id":"path-words","kind":"data","label":"Attack path words","status":"unchanged","summary":"The card words both apps print, kept in one copy file.","source":"apps/elise-frontend-web/src/modules/scan/constants/scan-attack-path-copy.ts:7","details":"\"How it happens\", \"Fix goes here\", \"Not proven yet\", \"The harm happens here\", \"What goes wrong\", \"changed\", \"Stopped\". Kinds: entrypoint \"Where it starts\", propagation \"Passed along\", sink \"Where the harm happens\"."}],"edges":[{"id":"cli-finding--cli-results","from":"cli-finding","to":"cli-results","label":"fingerprint prefix, --repo"},{"id":"cli-results--findings-route","from":"cli-results","to":"findings-route","label":"GET /findings?repo="},{"id":"findings-route--list-query","from":"findings-route","to":"list-query","label":"handled by","style":"link"},{"id":"list-query--findings-table","from":"list-query","to":"findings-table","label":"attack_path_json (sealed)"},{"id":"cli-finding--text-printer","from":"cli-finding","to":"text-printer","label":"no --json"},{"id":"cli-finding--json-printer","from":"cli-finding","to":"json-printer","label":"--json"},{"id":"text-printer--path-builder","from":"text-printer","to":"path-builder","label":"attackPath, plain, status"},{"id":"path-builder--path-words","from":"path-builder","to":"path-words","label":"same words"},{"id":"dashboard-path--path-words","from":"dashboard-path","to":"path-words","label":"same words"},{"id":"dashboard-path--path-builder","from":"dashboard-path","to":"path-builder","label":"same card rules","style":"link"}]};
+
+const ICON = { page: "▢", component: "◫", endpoint: "⇄", service: "⚙", data: "▤", external: "↗" };
+const W = 260;
+// Waterfall: a column (lane) per kind, a row per card in step order. Each card starts a little below the one before it, so the page reads top to bottom in the order a request travels.
+const LANES = [["page", "Screens"], ["component", "Components"], ["service", "Services"], ["data", "State"], ["endpoint", "Endpoints"], ["external", "Outside"]];
+const GAP_X = 90, ROW = 90, GAP_Y = 36, TOP = 56;
+// Heights are estimated before the card is drawn (about 28 characters a line in a step, 34 in the summary).
+const lines = (text, per) => Math.max(1, Math.ceil(String(text).length / per));
+const heightOf = n =>
+  24 + 22 + (n.method ? 18 : 0) + lines(n.summary, 34) * 16 + 8 +
+  (n.steps || []).reduce((h, s) => h + 12 + lines(s.text, 28) * 16 + 6, 0) + 26;
+
+function layout(nodes, edges) {
+  const lanes = LANES.filter(([k]) => nodes.some(n => n.kind === k));
+  const lane = n => Math.max(0, lanes.findIndex(([k]) => k === n.kind));
+  // A card sits at its lowest step number; a card with no steps follows its nearest neighbour.
+  const first = {};
+  nodes.forEach(n => { if (n.steps && n.steps.length) first[n.id] = Math.min(...n.steps.map(s => s.n)); });
+  nodes.forEach(n => {
+    if (first[n.id] != null) return;
+    const near = edges.filter(e => e.from === n.id || e.to === n.id).map(e => first[e.from === n.id ? e.to : e.from]).filter(v => v != null);
+    first[n.id] = near.length ? Math.min(...near) + 0.5 : 1e9;
+  });
+  // Fill the window: zoom to fit the width (never above 1), then widen the gaps if the window is still wider.
+  const base = lanes.length * W + (lanes.length - 1) * GAP_X;
+  const zoom = Math.max(0.3, Math.min(1, (innerWidth - 40) / base));
+  const gap = lanes.length > 1 ? Math.max(GAP_X, ((innerWidth - 40) / zoom - lanes.length * W) / (lanes.length - 1)) : GAP_X;
+  const order = [...nodes].sort((a, b) => first[a.id] - first[b.id]);
+  const bottom = lanes.map(() => TOP - GAP_Y);
+  const pos = {};
+  let prev = TOP - ROW;
+  order.forEach(n => {
+    const l = lane(n), y = Math.max(prev + ROW, bottom[l] + GAP_Y);
+    bottom[l] = y + heightOf(n);
+    prev = y;
+    pos[n.id] = { x: l * (W + gap), y, lane: l };
+  });
+  return { pos, lanes, order, gap, viewport: { zoom, x: 20, y: 20 } };
+}
+
+function Card({ data: { n, dim, sel, onInfo } }) {
+  return html`<div class=${`card ${n.status || ""} ${sel ? "sel" : ""} ${dim ? "dim" : ""}`}>
+    <${Handle} id="lt" type="target" position=${Position.Left} /><${Handle} id="ls" type="source" position=${Position.Left} />
+    <${Handle} id="rt" type="target" position=${Position.Right} /><${Handle} id="rs" type="source" position=${Position.Right} />
+    <${Handle} id="tt" type="target" position=${Position.Top} /><${Handle} id="ts" type="source" position=${Position.Top} />
+    <${Handle} id="bt" type="target" position=${Position.Bottom} /><${Handle} id="bs" type="source" position=${Position.Bottom} />
+    <button class="info nodrag nopan" title="Show details" aria-label="Show details" onClick=${onInfo}>i</button>
+    <div class="head"><span class="ico">${ICON[n.kind] || "▢"}</span>${n.method ? "" : n.label}</div>
+    ${n.method && html`<div class="route"><span class=${`method ${n.method}`}>${n.method}</span>${n.path}</div><div class="head">${n.label}</div>`}
+    <div class="sum">${n.summary}</div>
+    ${(n.steps || []).map(s => html`<div key=${s.n} class=${`step ${s.error ? "err" : ""}`}><span class="num">${s.n}</span>${s.text}</div>`)}
+    ${n.href && html`<a class="open nodrag nopan" href=${n.href}>Open graph →</a>`}
+    <div class="foot">${(n.badges || []).map(b => html`<span key=${b} class="badge">${b}</span>`)}
+      ${n.status && n.status !== "unchanged" && html`<span class=${`badge ${n.status}`}>● ${n.status[0].toUpperCase() + n.status.slice(1)}</span>`}</div>
+  </div>`;
+}
+const Lane = ({ data }) => html`<div class="lane">${data.label}</div>`;
+const nodeTypes = { card: Card, lane: Lane };
+
+function App() {
+  const [sel, setSel] = useState(null); // { id, rect }
+
+  const byId = useMemo(() => Object.fromEntries(DATA.nodes.map(n => [n.id, n])), []);
+  const { pos, lanes, gap, viewport } = useMemo(() => layout(DATA.nodes, DATA.edges), []);
+  const links = useMemo(() => {
+    const m = {}; DATA.nodes.forEach(n => m[n.id] = { in: [], out: [] });
+    DATA.edges.forEach(e => { m[e.from].out.push(e); m[e.to].in.push(e); });
+    return m;
+  }, []);
+  const id = sel && sel.id;
+  const lit = useMemo(() => {
+    const s = new Set();
+    if (id) { s.add(id); links[id].in.forEach(e => s.add(e.from)); links[id].out.forEach(e => s.add(e.to)); }
+    return s;
+  }, [id, links]);
+
+  const nodes = [
+    ...lanes.map(([k, label], i) => ({ id: "lane-" + k, type: "lane", position: { x: i * (W + gap), y: 0 }, data: { label },
+      draggable: false, selectable: false, focusable: false })),
+    ...DATA.nodes.map(n => ({ id: n.id, type: "card", position: pos[n.id],
+      data: { n, dim: id && !lit.has(n.id), sel: id === n.id,
+        // only this button opens the popover; a click on the card just lights its connections
+        onInfo: e => { e.stopPropagation(); setSel({ id: n.id, rect: e.currentTarget.closest(".react-flow__node").getBoundingClientRect(), pop: true }); } } })),
+  ];
+
+  const edges = DATA.edges.map(e => {
+    const on = id && (e.from === id || e.to === id);
+    // leave and enter on the sides that face each other, so a line never crosses its own card
+    const a = pos[e.from], b = pos[e.to];
+    const [sh, th] = b.lane > a.lane ? ["rs", "lt"] : b.lane < a.lane ? ["ls", "rt"] : b.y >= a.y ? ["bs", "tt"] : ["ts", "bt"];
+    return { id: e.id, source: e.from, target: e.to, sourceHandle: sh, targetHandle: th, label: e.label, type: "smoothstep", animated: !!on && e.style !== "link", // flow shows direction on the selected card only
+             markerEnd: { type: MarkerType.ArrowClosed, color: on ? "#3b82f6" : "#8b8b96" },
+             style: { stroke: on ? "#3b82f6" : "#8b8b96", strokeDasharray: e.style === "link" ? "4 4" : undefined,
+                      opacity: id ? (on ? 1 : 0.12) : 0.55, strokeWidth: on ? 2 : 1 } };
+  });
+
+  const open = nid => {
+    const el = document.querySelector('.react-flow__node[data-id="' + nid + '"]');
+    if (el) setSel({ id: nid, rect: el.getBoundingClientRect(), pop: true });
+  };
+  const n = id && byId[id];
+  let style = {};
+  if (n && sel.pop) { // beside the card; flip left when it would leave the screen
+    const r = sel.rect, w = 340, left = r.right + 12 + w < innerWidth ? r.right + 12 : Math.max(8, r.left - 12 - w);
+    style = { left, top: Math.max(8, Math.min(r.top, innerHeight - 0.7 * innerHeight - 8)) };
+  }
+
+  return html`<div style=${{ height: "100%" }} onKeyDown=${e => e.key === "Escape" && setSel(null)}>
+    <${ReactFlow} nodes=${nodes} edges=${edges} nodeTypes=${nodeTypes} defaultViewport=${viewport} minZoom=${0.1}
+      nodesConnectable=${false} colorMode="system" onNodeClick=${(e, nd) => setSel({ id: nd.id, rect: e.currentTarget.getBoundingClientRect(), pop: false })}
+      onPaneClick=${() => setSel(null)} onMoveStart=${() => setSel(null)}>
+      <${Background} color="var(--dot)" /><${Controls} /><${MiniMap} pannable zoomable />
+    <//>
+    ${n && sel.pop && html`<div class="pop" style=${style}>
+      <div class="badge">${n.kind}${n.status ? ` · ${n.status}` : ""}</div>
+      <h2>${n.label}</h2>
+      ${n.method && html`<div class="route"><span class=${`method ${n.method}`}>${n.method}</span>${n.path}</div>`}
+      <p>${n.summary}</p>
+      <span class="src">${n.source}</span>
+      ${n.steps && n.steps.length > 0 && html`<h4>Steps</h4><ol>${n.steps.map(s => html`<li key=${s.n} value=${s.n}>${s.text}
+        ${s.details && html`<div dangerouslySetInnerHTML=${{ __html: marked.parse(s.details) }} />`}
+        ${s.source && html`<span class="src">${s.source}</span>`}</li>`)}</ol>`}
+      ${n.details && html`<h4>Details</h4><div dangerouslySetInnerHTML=${{ __html: marked.parse(n.details) }} />`}
+      <h4>Comes from</h4><ul>${links[id].in.map(e => html`<li key=${e.id} onClick=${() => open(e.from)}>${byId[e.from].label}${e.label ? ` (${e.label})` : ""}</li>`)}</ul>
+      <h4>Goes to</h4><ul>${links[id].out.map(e => html`<li key=${e.id} onClick=${() => open(e.to)}>${e.label ? `${e.label} → ` : ""}${byId[e.to].label}</li>`)}</ul>
+    </div>`}
+  </div>`;
+}
+
+createRoot(document.getElementById("root")).render(html`<${App} />`);
+</script>
+</body>
+</html>
