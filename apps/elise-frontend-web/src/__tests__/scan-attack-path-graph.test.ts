@@ -1,6 +1,50 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Finding } from "#/modules/scan/schemas";
 import { attackPathGraph } from "#/modules/scan/utils/scan-attack-path-graph";
+
+type FixtureCase = {
+  name: string;
+  input: {
+    state: Finding["state"];
+    plain: { what_happens?: string; fix?: string } | null;
+    attackPath: NonNullable<NonNullable<Finding["detail"]>["attackPath"]> | null;
+  };
+  cards: { type: string; number: number | null; label: string; place: string | null; stopped: boolean }[];
+};
+
+const FIXTURE_PATH = "../../../../packages/contracts/fixtures/attack-path-cards/cases.json";
+// SAFETY: the fixture file is checked in with this shape.
+const CASES = JSON.parse(readFileSync(resolve(__dirname, FIXTURE_PATH), "utf8")).cases as FixtureCase[];
+
+const findingOf = ({ state, plain, attackPath }: FixtureCase["input"]): Finding => ({
+  title: "Orders are open",
+  state,
+  severity: "high",
+  place: null,
+  detail: {
+    class: "access",
+    actor: null,
+    impact: null,
+    evidence: null,
+    fix: "Add `customerId` to the query.",
+    needs: null,
+    plain: plain ? { summary: "s", who: "w", what_happens: "h", fix: "f", check: "c", ...plain } : undefined,
+    attackPath: attackPath ?? undefined,
+    triage: null,
+  },
+});
+
+describe("the Attack path cards shared with the Runner CLI", () => {
+  it.each(CASES.map((fixture) => [fixture.name, fixture] as const))("%s", (_name, { input, cards }) => {
+    const drawn = attackPathGraph(findingOf(input))?.cards ?? [];
+
+    expect(drawn.map(({ type, number, label, place, stopped }) => ({ type, number, label, place, stopped }))).toEqual(
+      cards,
+    );
+  });
+});
 
 const STEPS = [
   { kind: "entrypoint" as const, label: "Customer asks for an order", file: "src/routes.ts", line: 4 },
@@ -39,15 +83,6 @@ const finding = (state: Finding["state"], attackPath?: Array<(typeof STEPS)[numb
 const cardsOf = (input: Finding) => attackPathGraph(input)?.cards ?? [];
 
 describe("the Attack path graph of a Finding", () => {
-  it("numbers the steps and ends a confirmed Finding in the harm", () => {
-    expect(cardsOf(finding("confirmed", STEPS)).map(({ type, number, label }) => [type, number, label])).toEqual([
-      ["step", 1, STEPS[0].label],
-      ["step", 2, STEPS[1].label],
-      ["step", 3, STEPS[2].label],
-      ["harm", null, PLAIN.what_happens],
-    ]);
-  });
-
   it("joins each card to the next one, so a one-step path has one arrow", () => {
     const graph = attackPathGraph(finding("confirmed", STEPS.slice(0, 1)));
 
@@ -69,47 +104,6 @@ describe("the Attack path graph of a Finding", () => {
     ]);
   });
 
-  it("ends a Finding that needs a person in Not proven yet, with no fix card", () => {
-    const cards = cardsOf(finding("needs_validation", withFixAt(1)));
-
-    expect(cards.map(({ type, stopped }) => [type, stopped])).toEqual([
-      ["step", false],
-      ["step", false],
-      ["step", false],
-      ["unproven", false],
-    ]);
-    expect(cards.at(-1)?.label).toBe("Not proven yet");
-  });
-
-  it.each([
-    [
-      "the first step",
-      0,
-      [
-        ["step", 1, false],
-        ["fix", 2, false],
-        ["step", 3, true],
-        ["step", 4, true],
-        ["harm", null, true],
-      ],
-    ],
-    [
-      "the last step",
-      2,
-      [
-        ["step", 1, false],
-        ["step", 2, false],
-        ["step", 3, false],
-        ["fix", 4, false],
-        ["harm", null, true],
-      ],
-    ],
-  ])("puts the fix card after %s and stops what follows", (_name, at, expected) => {
-    const cards = cardsOf(finding("confirmed", withFixAt(at)));
-
-    expect(cards.map(({ type, number, stopped }) => [type, number, stopped])).toEqual(expected);
-  });
-
   it("gives the fix card the fix sentence, the detailed fix and the place of the step it belongs to", () => {
     const fix = cardsOf(finding("confirmed", withFixAt(1))).find((card) => card.type === "fix");
 
@@ -123,11 +117,7 @@ describe("the Attack path graph of a Finding", () => {
     ]);
   });
 
-  it.each([
-    ["no Attack path", finding("confirmed")],
-    ["an empty Attack path", finding("confirmed", [])],
-    ["no detail", { ...finding("confirmed", STEPS), detail: undefined }],
-  ])("is nothing for %s", (_name, input) => {
-    expect(attackPathGraph(input)).toBeNull();
+  it("is nothing for a Finding with no detail", () => {
+    expect(attackPathGraph({ ...finding("confirmed", STEPS), detail: undefined })).toBeNull();
   });
 });
