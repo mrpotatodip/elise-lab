@@ -1,5 +1,16 @@
 # HeroScene (hero since #865), RunnerScene and ScansCard: rehearsal notes
 
+## HowItWorksTerminal: How it works in one terminal (2026-12-20)
+
+`HowItWorksTerminal` in `Steps.tsx` (styles in `steps.css`, `.sx-term--how`) is the How it works picture on the home page, chosen by the owner from three prototypes ("Terminal"). It reuses the step pictures' `Transcript` and `termScript` and adds a `note` line kind: a shell comment (`#`) in the step's own words from `STEPS` in `site.ts`, bold and brighter than output. Started from `ScanStep` (itself from the hero, from `examples/hero-demo`).
+
+- **Story, about 20s, plays once in view.** `# 1`: `$ elise login`, the link, "Waiting for approval" (held 1.4s), "Logged in as Runner …". `# 2`: `› scan this repository with Elise`, the coding agent's ask (the hero's `ASK_REPLY`), `› yes`, the hero's scan command pasted, "Scan queued", the closing line, the coding agent's count of the 6 findings. `# 3`: `› yes`, the coding agent's "Fixed on elise-fix/k7m2p9x4w and pushed", `$ elise diff <fix check id>` pasted and its output. Poster and reduced motion: the whole transcript.
+- **Words:** `elise login` lines from the CLI source (as in step 1); the scan lines are the hero's captured ones; the `elise diff` lines are from the CLI source, not captured (`FIX_CHECK_OUTPUT` in `cli-output.ts` lists the source and what is made up). The coding agent's three lines are invented. Left out: `elise scan`'s summary lines and `--run` log, the fix check's own `elise scan` run, and reason lines under Still there and Can't tell.
+- **Framing:** the window sits whole in a 984 by 816 stage with a 32px gutter, like the other step pictures, but it is 920 by 752 (1.22 wide to 1 tall, under the 1.25 the step pictures keep) so the whole transcript fits: it fills from the top and has no top fade on a desktop.
+- **Phone (358 by 440):** a 326 by 408 window showing the newest rows with a 32px top fade. The page shows the steps as a plain list above the picture below 43rem (`.how-steps`), because the poster there shows only step 3; on a desktop that list is visually hidden and read by screen readers.
+- **Checked 2026-12-20 in Brave:** the picture playing at 1710 wide (a mid frame at step 2, the end frame with all three steps in view) and at 390 wide (the end frame, the list above it); the console clean.
+- **Not checked:** `film.mjs --gate` and a contact sheet (not run); every beat frame by frame; the other four themes (the terminal is dark in all of them, the page around it was seen in Moonlight only); Windows fonts.
+
 ## HeroScene: a coding agent runs a Scan (#865, 2026-12-10)
 
 `HeroScene.tsx`, `hero-parts.tsx` and `hero.css` replace `RunnerScene` as the hero picture in `index.astro` (`RunnerScene` stays, unmounted). It is option A of the three prototypes on `elise-marketing-web/prototype/hero-options-857` (commit `138acb9b`), which the owner chose; B, C and the dev switch were not brought over. Started there from `examples/overlap` and `examples/hero-demo`.

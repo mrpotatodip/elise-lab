@@ -132,43 +132,73 @@ a {
   outline-offset: 2px;
 }
 
-/* The hero is two rows so the picture of the app starts high on the page: the headline across the
-   full width (two lines on a desktop), then the paragraph beside the buttons. */
+/* Pill buttons: the hero's two calls to action. 48px high and fully round, 15px semibold text;
+   the filled one ends in an arrow that nudges right on hover. Press shrinks them a little. */
+.button.pill {
+  height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.button.pill:not(.outline) {
+  padding-right: 1.25rem;
+}
+
+.button.pill:active {
+  transform: scale(0.97);
+}
+
+.pill-arrow {
+  display: inline-block;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button.pill:hover .pill-arrow {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button.pill {
+    transition:
+      transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+      background-color 160ms ease-out;
+  }
+
+  .pill-arrow {
+    transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+/* The hero is one centred column so the picture of the app starts high on the page: the headline
+   (one line on a desktop), the paragraph, the two buttons, then the trust link. */
 .hero {
-  padding-block: clamp(1.5rem, 4vw, 3rem) clamp(1.5rem, 3vw, 2rem);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding-block: clamp(2rem, 6vw, 4.5rem) clamp(1.5rem, 3vw, 2.5rem);
   /* Text sits straight on the sky: the theme's halo keeps it readable. */
   text-shadow: var(--halo);
 }
 
-/* The open source line under the hero row: 24px below it, like the notes in the Runner section. */
+.hero .lede {
+  max-width: 46ch;
+  text-wrap: balance;
+}
+
+.hero .actions {
+  justify-content: center;
+  margin-top: 2rem;
+}
+
+/* The trust link under the buttons. */
 .hero > .hint {
-  margin-top: 1.5rem;
-}
-
-.hero-row {
-  display: grid;
-  gap: 1.5rem 3rem;
-  align-items: end;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.hero-cta {
-  display: grid;
-  gap: 0.75rem;
-  justify-items: start;
-}
-
-@media (min-width: 56rem) {
-  .hero-row {
-    grid-template-columns: minmax(0, 52ch) auto;
-    /* The paragraph stays at the left; the buttons and their hint sit at the right edge, under Sign in. */
-    justify-content: space-between;
-  }
-
-  .hero-cta {
-    justify-items: end;
-    text-align: right;
-  }
+  margin-top: 1.25rem;
+  max-width: none;
+  text-wrap: balance;
 }
 
 h1 {
@@ -179,8 +209,86 @@ h1 {
   text-wrap: balance;
 }
 
+/* The hero headline in two voices: the grotesk for the subject, a bold serif italic for the promise.
+   System faces only (DESIGN.md): Iowan Old Style on Apple systems, Palatino on Windows. */
 .hero h1 {
+  max-width: 18ch;
   margin-bottom: 1.5rem;
+  font-size: clamp(2.4rem, 6.5vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+/* From 64rem up the centred headline runs on one line: at its largest (72px) it is about 960px,
+   inside the 70rem column. Below that it wraps to two balanced lines. */
+@media (min-width: 64rem) {
+  .hero h1 {
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+
+/* The problem: the question large on the left, the answer on the right (side by side from 56rem,
+   stacked below). The heading and the answer's first words take the hero's serif italic. */
+.problem {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: clamp(4rem, 10vw, 7rem);
+}
+
+.problem h2 {
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.problem-answer {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.problem-answer p {
+  max-width: 44ch;
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: var(--lede);
+  text-shadow: var(--halo);
+  text-wrap: pretty;
+}
+
+.problem-answer .problem-lead {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+@media (min-width: 56rem) {
+  .problem {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 4rem;
+  }
+}
+
+.hero h1 em,
+.problem h2 em,
+.problem-lead,
+.values-section h2 em,
+.how h2 em,
+.pricing h2 em,
+.trust h2 em,
+.closing h2 em,
+.trust-num,
+.values-num {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", serif;
+  font-size: 1.06em;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .lede {
@@ -301,6 +409,13 @@ h2 {
   aspect-ratio: 900 / 732;
 }
 
+/* How it works: one terminal picture (HowItWorksTerminal in Steps.tsx, 984 by 816). */
+.how-fig {
+  width: min(100%, 61.5rem);
+  margin-inline: auto;
+  aspect-ratio: 984 / 816;
+}
+
 @media (max-width: 43rem) {
   .frame {
     /* An explicit width: with auto margins a grid item would shrink to nothing. */
@@ -312,6 +427,10 @@ h2 {
   /* The hero's phone design is 358 by 340 (HeroScene.tsx). */
   .frame--tour {
     aspect-ratio: 358 / 340;
+  }
+  /* How it works' phone design is 358 by 440 (HowItWorksTerminal). */
+  .how-fig {
+    aspect-ratio: 358 / 440;
   }
 }
 
@@ -327,23 +446,75 @@ h2 {
   overflow-x: clip;
 }
 
+/* Pricing (featured, owner 2026-12-20): centred heading, note and toggle over two rounded
+   cards; Team is raised and carries the one filled button. */
+.pricing {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.pricing h2 {
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  line-height: 1.08;
+}
+
+.pricing-note {
+  margin: 1.25rem 0 0;
+  max-width: 52ch;
+  font-size: 1.15rem;
+  line-height: 1.5;
+  color: var(--lede);
+  text-shadow: var(--halo);
+}
+
+.pricing .billing {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  margin-top: 1.5rem;
+}
+
+.pricing-limits {
+  margin-top: 2rem;
+  font-size: 1rem;
+  color: var(--lede);
+  text-shadow: var(--halo);
+}
+
 /* Monthly/Yearly toggle: two visually hidden radios drive it, so it needs no script. */
 .billing-toggle {
   display: inline-flex;
   gap: 0.25rem;
-  margin: 0 0 1.5rem;
+  margin: 0 0 2.5rem;
   padding: 0.25rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--card);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 .billing-toggle label {
-  padding: 0.375rem 0.875rem;
-  border-radius: calc(var(--radius) - 2px);
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 1rem;
+  border-radius: 999px;
   font-size: 0.875rem;
+  font-weight: 500;
   cursor: pointer;
   color: var(--muted-foreground);
+  text-shadow: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .billing-toggle label {
+    transition:
+      background-color 150ms ease-out,
+      color 150ms ease-out;
+  }
 }
 
 .billing-badge {
@@ -378,11 +549,13 @@ h2 {
   display: grid;
   /* Cards in a row stretch to the tallest one, so all boxes are the same size. */
   align-items: stretch;
-  gap: 2rem;
+  gap: 1.5rem;
   grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 52rem);
+  text-align: left;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 48rem) {
   .plans {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -390,6 +563,9 @@ h2 {
 
 /* The one-time offers under the plan cards. */
 .one-time {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 52rem);
   margin-top: 3rem;
 }
 
@@ -398,56 +574,94 @@ h2 {
 }
 
 .plan {
-  padding: 1.5rem;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 2rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 1.25rem;
   background: var(--card);
   color: var(--card-foreground);
   box-shadow: var(--shadow-card);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+  text-shadow: none;
+}
+
+.plan--lead {
+  border-color: var(--input);
+  box-shadow: var(--shadow-raised);
 }
 
 .plan h3 {
-  margin: 0 0 0.375rem;
+  margin: 0;
   font-size: 1.25rem;
   letter-spacing: -0.02em;
 }
 
+.plan-badge {
+  margin-left: 0.625rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: 0.15em;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
 .plan-price {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 
 .plan-price span {
-  margin-left: 0.375rem;
-  font-size: 0.875rem;
+  margin-left: 0.5rem;
+  font-size: 0.9375rem;
   font-weight: 400;
   letter-spacing: 0;
   color: var(--muted-foreground);
 }
 
 .plan-summary {
-  margin: 1rem 0 0;
-  padding-bottom: 0.5rem;
+  margin: 0;
   max-width: 52ch;
   font-size: 1rem;
-  line-height: 1.625;
+  line-height: 1.55;
+}
+
+.plan-cta {
+  width: 100%;
+  margin-block: 0.5rem;
 }
 
 .plan ul {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
   max-width: 52ch;
-  margin: 1rem 0 0;
-  padding: 0 0 0 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 1rem;
   line-height: 1.5;
   color: var(--muted-foreground);
+}
+
+.plan li {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  gap: 0.625rem;
+  align-items: start;
+}
+
+.plan li svg {
+  margin-top: 0.25rem;
+  color: var(--foreground);
 }
 
 /* Plain facts in columns, set apart by space alone. */
@@ -656,15 +870,6 @@ main :not(pre) > code {
   margin: 0 0 1rem;
 }
 
-/* The one next step under the plans, before they can be bought. */
-.plans-action {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-  margin: 2rem 0 0;
-}
-
 @media (min-width: 64rem) {
   .facts--three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -686,30 +891,113 @@ main :not(pre) > code {
   text-shadow: var(--halo);
 }
 
+/* Closing (terminal, owner 2026-12-20): a large centred heading ending in the serif italic, the
+   pill button, then the install command in a full-width terminal window. */
 .closing {
+  display: grid;
+  justify-items: center;
+  gap: 2rem;
+  padding-block: clamp(5rem, 12vw, 8rem) clamp(4rem, 10vw, 6rem);
   text-align: center;
 }
 
-.closing p {
-  max-width: 52ch;
-  margin: 0 auto 1.5rem;
-  color: var(--lede);
-  text-shadow: var(--halo);
+.closing h2 {
+  margin: 0;
+  font-size: clamp(2.25rem, 5.5vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
-.closing .hint {
-  margin: 0.75rem auto 0;
+.closing-term {
+  width: 100%;
+  margin-top: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: var(--shadow-raised);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  text-align: left;
+  text-shadow: none;
+  overflow: hidden;
 }
 
-.closing .button {
-  margin-bottom: 1.5rem;
+.closing-term-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
 }
 
-/* The home body: three values side by side, the three steps, the trust lines. */
+.closing-term-bar span {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.closing-term-bar p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+/* The bar shows the label; the Command's own label stays for screen readers only. */
+.closing-term .runner-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.closing-term .command {
+  margin: 0;
+  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.closing-term .command pre::before {
+  content: "$ ";
+  color: var(--muted-foreground);
+}
+
+/* The home body: three values side by side, the three steps, the trust lines.
+   The values: a centred heading (its last word in the serif italic), then three numbered columns,
+   each led by a large serif numeral in muted ink. */
+.values-section {
+  padding-block: clamp(3rem, 8vw, 5rem) clamp(2.5rem, 6vw, 4rem);
+}
+
+.values-section h2 {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
 .values {
   display: grid;
   gap: 2rem;
-  margin: 0;
+  margin: 3rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -717,7 +1005,16 @@ main :not(pre) > code {
 @media (min-width: 48rem) {
   .values {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3rem;
   }
+}
+
+.values-num {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--muted-foreground);
 }
 
 .values h3 {
@@ -727,26 +1024,88 @@ main :not(pre) > code {
 }
 
 .values p {
-  max-width: 36ch;
+  max-width: 34ch;
   margin: 0;
+  text-wrap: pretty;
   color: var(--lede);
   text-shadow: var(--halo);
 }
 
-/* The caption lines up with the text column, not with the wider picture. */
-.showcase figcaption {
-  width: min(70rem, 100vw - 2rem);
-  max-width: none;
-  margin-inline: auto;
-  padding-top: 0.5rem;
+/* How it works: a centred heading (its last word in the serif italic), the terminal picture whose
+   comments are the steps, then the link to the full setup. */
+.how {
+  display: grid;
+  justify-items: center;
+  gap: 2.5rem;
+  padding-block: clamp(4rem, 10vw, 6rem);
+}
+
+.how h2 {
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+/* The steps as text: hidden but read on a desktop (the picture's comments show them), shown on a
+   phone, where the terminal shows only its newest rows. */
+.how-steps {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 34ch;
+  margin: 0;
+  padding-left: 1.5rem;
+  color: var(--lede);
+  text-shadow: var(--halo);
+}
+
+@media (min-width: 43.01rem) {
+  .how-steps {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.how-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.5rem;
+  font-weight: 500;
+  color: var(--lede);
+  text-shadow: var(--halo);
+  text-decoration: none;
+}
+
+.how-link span {
+  display: inline-block;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .how-link:hover {
+    color: var(--foreground);
+  }
+
+  .how-link:hover span {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .how-link span {
+    transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
 }
 
 .showcase--ship {
   margin: 3rem 0 0;
 }
 
-.quick-steps,
-.trust-lines {
+.quick-steps {
   display: grid;
   gap: 0.75rem;
   max-width: 52ch;
@@ -756,10 +1115,87 @@ main :not(pre) > code {
   text-shadow: var(--halo);
 }
 
+/* Trust (statement, owner 2026-12-20): heading and links on the left, the three lines as
+   large numbered statements on the right; side by side from 56rem, stacked below. */
+.trust {
+  display: grid;
+  gap: 2.5rem;
+}
+
+@media (min-width: 56rem) {
+  .trust {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 4rem;
+  }
+}
+
+.trust h2 {
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  line-height: 1.08;
+}
+
+.trust-side {
+  display: grid;
+  align-content: start;
+  gap: 2rem;
+}
+
 .trust-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+}
+
+.trust-links a {
+  font-size: 1rem;
+  color: var(--lede);
+  text-shadow: var(--halo);
+}
+
+.trust-links a span {
+  display: inline-block;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .trust-links a span {
+    transition: transform 150ms ease-out;
+  }
+
+  .trust-links a:hover span {
+    transform: translateX(3px);
+  }
+}
+
+.trust-lines {
+  display: grid;
+  gap: 2.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trust-lines li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+}
+
+.trust-num {
+  font-size: 1.5rem;
+  color: var(--muted-foreground);
+}
+
+.trust-lines p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+  text-shadow: var(--halo);
 }
 
 /* Anchor links in the nav: a second row under the brand on a phone, beside it where there is room. */
@@ -811,13 +1247,53 @@ main :not(pre) > code {
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  gap: 0.5rem 1.75rem;
 }
 
-.footer-row a {
+.footer-links a {
   display: inline-flex;
   align-items: center;
   min-height: 1.5rem;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer-links a:hover {
+    color: var(--foreground);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footer-links a {
+    transition: color 150ms ease-out;
+  }
+}
+
+/* Footer (wordmark, owner 2026-12-20): the brand name very large in the serif italic, fading
+   downward at low opacity. Decorative: hidden from screen readers, the © line names the brand. */
+.footer-wordmark {
+  margin: 2rem 0 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", serif;
+  font-size: clamp(4rem, 17vw, 14.5rem);
+  font-style: italic;
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  text-align: center;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(180deg, var(--foreground) 0%, transparent 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0.22;
+  user-select: none;
+}
+
+.footer-copy {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+  text-align: center;
 }
 
 /* The theme picker, the dashboard's ShellThemeSwitch: a button in the footer shows the current
@@ -1202,7 +1678,6 @@ footer {
   .plan-summary,
   .plan ul,
   .facts p,
-  .closing p,
   .legal p,
   .legal ul:not(.processors),
   .legal .notice {

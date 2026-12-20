@@ -17,6 +17,27 @@
     padding: 4px 20px 18px;
   }
 
+  /* ---- How it works in one terminal (HowItWorksTerminal) ---- */
+  /* 920 by 752 in a 984 by 816 stage: whole, a 32px gutter, tall enough that the whole transcript
+     fits. So it fills from the top like a fresh terminal and nothing scrolls off: no top fade. */
+  & .sx-term--how {
+    width: 920px;
+    height: 752px;
+  }
+  & .sx-term--how .hx-log {
+    justify-content: flex-start;
+    padding-top: 16px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  /* Each step opens with a shell comment in its own words: brighter than output, the "#" dim. */
+  & .hx-line--note {
+    padding-left: 2ch;
+    text-indent: -2ch;
+    color: #e4e4e7;
+    font-weight: 600;
+  }
+
   /* ---- the Fix check (step 3) ---- */
   & .sx-dash {
     grid-template-columns: minmax(0, 1fr);
@@ -205,6 +226,16 @@
     left: 16px;
     width: 326px;
     height: 260px;
+  }
+  /* At phone width the transcript does not fit: it shows the newest rows, older ones fading off
+     the top, as the other step terminals do. */
+  & .sx-term--how {
+    height: 408px;
+  }
+  & .sx-term--how .hx-log {
+    justify-content: flex-end;
+    -webkit-mask-image: linear-gradient(transparent, #000 32px);
+    mask-image: linear-gradient(transparent, #000 32px);
   }
   /* The hero's phone terminal runs off two edges and pads for it; these sit whole. */
   & .hx-log.sx-log {
