@@ -52,9 +52,10 @@ fn shortened(text: &str) -> String {
         return text.to_string();
     }
     let cut: String = text.chars().take(FIX_TEXT_MAX).collect();
+    let ends_a_word = text.chars().nth(FIX_TEXT_MAX).is_some_and(char::is_whitespace);
     let at_word = match cut.rfind(char::is_whitespace) {
-        Some(space) => &cut[..space],
-        None => cut.as_str(),
+        Some(space) if !ends_a_word => &cut[..space],
+        _ => cut.as_str(),
     };
     format!("{}…", at_word.trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation()))
 }
@@ -148,5 +149,12 @@ mod tests {
         let ours = json!({ "heading": HEADING, "harmLabel": HARM_LABEL, "fixBadge": FIX_BADGE, "stoppedBadge": STOPPED_BADGE });
 
         assert_eq!(shared["words"], ours);
+    }
+
+    #[test]
+    fn a_cut_that_already_ends_a_word_keeps_that_word() {
+        let text = format!("{} abcd next", "x".repeat(55));
+
+        assert_eq!(shortened(&text), format!("{} abcd…", "x".repeat(55)));
     }
 }
