@@ -416,7 +416,31 @@ h2 {
   aspect-ratio: 984 / 816;
 }
 
+/* How it works' two pictures: the terminal and, beside it, step 3's `elise finding` rail (FindingRailPicture,
+   520 by 440). Both scale by the same factor, so the section is no taller than with the terminal alone;
+   the rail sits at the foot, level with step 3. On a phone they stack. */
+.how-figs {
+  display: grid;
+  grid-template-columns: 984fr 520fr;
+  align-items: end;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.how-figs .how-fig,
+.how-figs .how-rail {
+  width: 100%;
+}
+
+.how-rail {
+  aspect-ratio: 520 / 440;
+}
+
 @media (max-width: 43rem) {
+  .how-figs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
   .frame {
     /* An explicit width: with auto margins a grid item would shrink to nothing. */
     width: 100%;
@@ -431,6 +455,10 @@ h2 {
   /* How it works' phone design is 358 by 440 (HowItWorksTerminal). */
   .how-fig {
     aspect-ratio: 358 / 440;
+  }
+  /* The rail picture has one design, 520 by 440, scaled to the phone's width. */
+  .how-rail {
+    aspect-ratio: 520 / 440;
   }
 }
 

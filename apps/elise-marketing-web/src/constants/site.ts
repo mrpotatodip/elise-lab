@@ -89,6 +89,7 @@ export const PICTURE_LABELS = {
     "The Overview page of the Elise dashboard, with example data. Seven findings are open and nothing that was fixed has come back. Below are the repositories to look at first and the latest scans.",
   steps:
     "A terminal, with example data, in three steps. elise login signs this computer in. The coding agent is asked to scan acme/notes-app with Elise and reports 6 findings. It fixes three, and the fix check reads 1 fix seen, 1 still there and 1 can't tell.",
+  rail: "A small terminal, with example data. elise finding shows where the fix goes: a visitor opens the user list, the route skips the sign-in check, and a stranger can read every user's email and token. The fix on that route stops it.",
   ship: "The Ready to ship? card of the Elise dashboard, with example data. The answer for one commit on main is Clear to ship, and nothing open blocks it.",
 } as const;
 

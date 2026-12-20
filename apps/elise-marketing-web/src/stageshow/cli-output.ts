@@ -296,15 +296,16 @@ export const FIX_ANSWERS: { answer: FixAnswer; evidence: string }[] = [
 // legend. On a terminal the ◆ title is green and the ✖ title red (the CLI paints only the mark and
 // the title, not the badge). ALL WORDS MADE UP, for the hero's first finding (FINDINGS[0]) in
 // acme/notes-app: the fingerprint prefix (the CLI takes 8 or more hex digits), the three step
-// labels, the fix text, the file and line numbers, and the harm sentence. Left out: the lines
-// before and after "How it happens".
+// labels, the fix text, the file and line numbers, and the harm sentence (short, so the picture
+// stays narrow). Left out: the lines before and after "How it happens". It is its own small
+// picture beside the step 3 text (RailPicture in Steps.tsx), not part of the How it works terminal.
 export const FINDING_FINGERPRINT = "9c2e41a7";
 export const FINDING_COMMAND = `elise finding ${FINDING_FINGERPRINT}`;
 
 /** One printed line of the rail. `toned` is how many leading characters the CLI paints. */
 export type RailLine = { text: string; tone?: "fix" | "harm"; toned?: number };
 
-const FIX_TEXT = "Require an admin sign-in for this route and never send tokens to the browser";
+const FIX_TEXT = "Require an admin sign-in";
 const cutFixText = (text: string, max = 60) => {
   if (text.length <= max) return text;
   const cut = text.slice(0, max + 1).replace(/\s+\S*$/, "");
@@ -327,8 +328,7 @@ const RAIL_CARDS: { mark: string; label: string; lead: string; place: string; ba
     badge: "Stopped",
   },
 ];
-const HARM_TEXT =
-  "A stranger gets every user's email, role and bearer token and can act as any of them, including the admin.";
+const HARM_TEXT = "A stranger can read every user's email and token.";
 
 export const FINDING_RAIL: RailLine[] = (() => {
   const fixAt = RAIL_CARDS.findIndex((card) => card.mark === "◆");

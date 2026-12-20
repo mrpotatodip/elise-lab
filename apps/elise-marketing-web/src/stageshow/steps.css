@@ -18,15 +18,33 @@
   }
 
   /* ---- How it works in one terminal (HowItWorksTerminal) ---- */
-  /* 920 by 752 in a 984 by 816 stage: whole, a 32px gutter. The transcript is longer than the
-     window (the `elise finding` rail is 17 lines), so it scrolls like a terminal: the newest rows
-     sit at the foot and the oldest fade off the top (hero.css). The poster ends on step 3. */
+  /* 920 by 752 in a 984 by 816 stage: whole, a 32px gutter, tall enough that the whole transcript
+     fits. So it fills from the top like a fresh terminal and nothing scrolls off: no top fade. */
   & .sx-term--how {
     width: 920px;
     height: 752px;
   }
-  /* The rail's columns must hold, so its lines do not wrap. The marks are the terminal's own
-     green and red: the site's mark tokens, which clear 3:1 on the terminal's near-black. */
+  & .sx-term--how .hx-log {
+    justify-content: flex-start;
+    padding-top: 16px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  /* Step 3's small picture (FindingRailPicture): 520 by 440, the window whole with a 16px gutter,
+     filled from the top. The rail's columns must hold, so its lines never wrap. The marks are the
+     terminal's own green and red: the site's mark tokens, which clear 3:1 on its near-black. */
+  & .sx-term--rail {
+    top: 16px;
+    left: 16px;
+    width: 488px;
+    height: 408px;
+  }
+  & .sx-term--rail .hx-log {
+    justify-content: flex-start;
+    padding-top: 12px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
   & .hx-line--rail {
     white-space: pre;
     overflow-wrap: normal;
@@ -240,13 +258,9 @@
     height: 408px;
   }
   & .sx-term--how .hx-log {
+    justify-content: flex-end;
     -webkit-mask-image: linear-gradient(transparent, #000 32px);
     mask-image: linear-gradient(transparent, #000 32px);
-  }
-  /* A rail line is too wide for the phone: it wraps there instead of clipping. */
-  & .hx-line--rail {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
   /* The hero's phone terminal runs off two edges and pads for it; these sit whole. */
   & .hx-log.sx-log {
