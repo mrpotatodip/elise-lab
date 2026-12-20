@@ -1,5 +1,7 @@
 # Agents development
 
+**Status: for later.** No app has a chat-bot module today: no `agents/`, `agent-tools/` or `agent-router/` folder exists. The `packages/chat-bot*` packages are kept on purpose (`docs/adr/0001-keep-chat-bot-packages.md`), and these rules apply once an app builds a chat-bot module on them. Until then a reviewer has nothing to check here, and the file names below are the layout to build, not files to look for. `scripts/check-standards.mjs` skips this file; take it off the skip list when the first module lands.
+
 **Covers:** a chat-bot module's agent config, the tools its agents call and the router that picks an agent: `{module}/agents/`, `{module}/agent-tools/`, `{module}/agent-router/`, and the helper that turns a tool into something the model can call (`defineChatBotTool`).
 
 **Doesn't cover:** the run loop beyond how it hands off to subagents (2.5), the stream log, and the thread and message routes. Those follow Hono JS and Effect. The shared contracts for cards and output follow Contracts.
