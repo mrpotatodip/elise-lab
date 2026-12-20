@@ -4,8 +4,10 @@ import { CLOUDFLARE_SKILL_URL, OPEN_SOURCE, SOURCE_URL } from "../constants/site
 ---
 
 <Legal title="Open source" description="EliseLAB is open source under the MIT license: the Runner, the dashboard, the engine and the audit method.">
-  <h1>Open source</h1>
-  <p>{OPEN_SOURCE.note}</p>
+  <Fragment slot="intro">
+    <h1>Open source</h1>
+    <p>{OPEN_SOURCE.note}</p>
+  </Fragment>
 
   <h2>The repository</h2>
   <p>It is all in one repository, <a href={SOURCE_URL} rel="noopener">{SOURCE_URL.replace("https://", "")}</a>. The {OPEN_SOURCE.licenseLabel} is the <code>LICENSE</code> file at its root. You may use, copy, change and sell the code, as long as you keep the copyright notice.</p>

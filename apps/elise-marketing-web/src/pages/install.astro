@@ -6,12 +6,14 @@ import { INSTALL_PAGE, RUNNER, SCHEDULE } from "../constants/site";
 ---
 
 <Legal title={INSTALL_PAGE.title} description={INSTALL_PAGE.description}>
-  <h1>{INSTALL_PAGE.title}</h1>
-  <p>{RUNNER.note}</p>
+  <Fragment slot="intro">
+    <h1>{INSTALL_PAGE.title}</h1>
+    <p>{RUNNER.note}</p>
+  </Fragment>
 
   <ol class="runner-steps">
     <li>
-      <h3>{RUNNER.installTitle}</h3>
+      <h3 data-toc>{RUNNER.installTitle}</h3>
       <div class="os">
         <input class="sr-only" type="radio" name="os" id="os-unix" value="unix" checked />
         <input class="sr-only" type="radio" name="os" id="os-windows" value="windows" />
@@ -39,17 +41,17 @@ import { INSTALL_PAGE, RUNNER, SCHEDULE } from "../constants/site";
       </details>
     </li>
     <li>
-      <h3>{RUNNER.signInTitle}</h3>
+      <h3 data-toc>{RUNNER.signInTitle}</h3>
       {RUNNER.signInCommands.map((command) => <Command text={command} />)}
       <p class="runner-note">{RUNNER.needs}</p>
     </li>
     <li>
-      <h3>{RUNNER.skillTitle}</h3>
+      <h3 data-toc>{RUNNER.skillTitle}</h3>
       <Command text={RUNNER.skillCommand} />
       <p class="runner-note"><Inline text={RUNNER.skillNote} /></p>
     </li>
     <li>
-      <h3>{RUNNER.agentTitle}</h3>
+      <h3 data-toc>{RUNNER.agentTitle}</h3>
       <p class="runner-note">{RUNNER.agentNote}</p>
       <Command label={RUNNER.agentPromptLabel} text={RUNNER.agentPrompt} wrap />
     </li>
