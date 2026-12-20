@@ -369,7 +369,6 @@ export function ScanPage({ s }: { s: S }) {
       <aside className="dash-side">
         <div className="dash-brand">
           <span className="dash-brand__name">Elise</span>
-          <span className="dash-brand__tag">Security audits</span>
         </div>
         <nav className="dash-nav">
           {NAV.map(({ label, icon: Icon, on }) => (
