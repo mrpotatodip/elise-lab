@@ -33,7 +33,9 @@ fn a_prefix_returns_the_item_findings_lists() {
 
     assert_eq!(one.code, 0, "{}", one.stderr);
     let listed = json_of(&runner.run(&["findings", "--json"], ""))["findings"][0].clone();
-    assert_eq!(json_of(&one)["finding"], listed);
+    let mut item = json_of(&one)["finding"].clone();
+    item.as_object_mut().unwrap().retain(|key, _| key != "attackPath" && key != "plain");
+    assert_eq!(item, listed);
     assert_eq!(listed["title"], "SQL built from input");
 }
 
@@ -92,4 +94,59 @@ fn an_unknown_fingerprint_exits_1_with_not_found() {
     let output = runner.run(&["finding", "cdcdcdcd", "--json"], "");
 
     assert_eq!((output.code, code_of(&output)), (1, json!("not_found")));
+}
+
+fn path_steps() -> Value {
+    json!([
+        { "kind": "entrypoint", "label": "Request body reaches /api/upload", "file": "src/routes/upload.ts", "line": 14 },
+        { "kind": "propagation", "label": "Check the file name", "file": "src/lib/files.ts", "line": 31, "fix": true },
+        { "kind": "sink", "label": "Name passed to fs.writeFile", "file": "src/lib/files.ts", "line": 40 }
+    ])
+}
+
+fn plain_text() -> Value {
+    json!({ "harm": "An attacker writes any file on the server", "fix": "Check the file name" })
+}
+
+fn with_path() -> (Engine, Runner) {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut finding = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
+    finding["attackPath"] = path_steps();
+    finding["plain"] = plain_text();
+    engine.add_finding(finding);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+    (engine, runner)
+}
+
+#[test]
+fn the_finding_json_carries_the_attack_path_and_plain_text_as_the_engine_sent_them() {
+    let (_engine, runner) = with_path();
+
+    let one = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+
+    assert_eq!(one["finding"]["attackPath"], path_steps());
+    assert_eq!(one["finding"]["plain"], plain_text());
+}
+
+#[test]
+fn the_finding_json_has_null_path_and_plain_when_the_engine_sent_none() {
+    let (_engine, runner) = seeded("read");
+
+    let one = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+
+    assert_eq!(one["finding"].get("attackPath"), Some(&Value::Null));
+    assert_eq!(one["finding"].get("plain"), Some(&Value::Null));
+}
+
+#[test]
+fn the_findings_list_json_keeps_its_keys_for_a_finding_with_a_path() {
+    let (_engine, runner) = with_path();
+
+    let listed = json_of(&runner.run(&["findings", "--json"], ""))["findings"][0].clone();
+
+    assert_eq!(listed.get("attackPath"), None);
+    assert_eq!(listed.get("plain"), None);
 }

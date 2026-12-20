@@ -570,7 +570,10 @@ async fn one_finding(store: &Store, prefix: &str, repo: Option<&str>, json: bool
         many => return crate::triage::ambiguous(json, prefix, many, "Add `--repo`, or give more of the fingerprint"),
     };
     if json {
-        return json::emit(Exit::Ok, json!({ "finding": finding_json(finding) }), None);
+        let mut shown = finding_json(finding);
+        shown["attackPath"] = json!(finding.attack_path);
+        shown["plain"] = json!(finding.plain);
+        return json::emit(Exit::Ok, json!({ "finding": shown }), None);
     }
     print_finding(finding);
     Exit::Ok
