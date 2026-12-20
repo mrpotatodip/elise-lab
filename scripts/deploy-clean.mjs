@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkDeployGate, describeGate } from "./deploy-ci-gate.mjs";
+import { publishLiveTag } from "./deploy-publish.mjs";
 import { DEPLOY_APPS, DEPLOY_STEPS, describeSteps, runSteps } from "./deploy-steps.mjs";
 
 const args = process.argv.slice(2);
@@ -71,9 +72,9 @@ try {
     // The tag is the record of what is live: `git log live/engine..origin/main -- apps/elise-engine-api packages` lists what the next deploy ships.
     const tag = `live/${LIVE_NAME[app]}`;
     git("tag", "-f", tag, sha);
-    console.log(
-      `deploy-clean: deployed commit ${sha.slice(0, 7)}, tag ${tag} moved (local; push with: git push -f origin ${tag})`,
-    );
+    console.log(`deploy-clean: deployed commit ${sha.slice(0, 7)}, tag ${tag} moved`);
+    const published = publishLiveTag(tag);
+    console[published.ok ? "log" : "warn"](`deploy-clean: ${published.note}`);
   }
 } finally {
   if (made) spawnSync("git", ["worktree", "remove", "--force", dir], { cwd: root });
