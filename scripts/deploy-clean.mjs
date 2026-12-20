@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkDeployGate, describeGate } from "./deploy-ci-gate.mjs";
 import { DEPLOY_APPS, DEPLOY_STEPS, describeSteps, runSteps } from "./deploy-steps.mjs";
 
 const args = process.argv.slice(2);
@@ -39,6 +40,20 @@ if (spawnSync("git", ["config", "--bool", "core.bare"], { encoding: "utf8" }).st
 
 const sha = git("rev-parse", "--verify", `${ref}^{commit}`);
 const root = git("rev-parse", "--show-toplevel");
+
+// Both forges must have built this commit green. --dry only reports; ALLOW_UNBUILT_DEPLOY=1 skips.
+if (process.env.ALLOW_UNBUILT_DEPLOY === "1") {
+  console.log("deploy-clean: ALLOW_UNBUILT_DEPLOY=1, CI gate skipped");
+} else {
+  const gate = checkDeployGate(sha);
+  console.log(`deploy-clean: ${describeGate(gate)}`);
+  if (!gate.ok && !dry) {
+    console.error(
+      `deploy-clean: refusing to deploy ${sha.slice(0, 7)}: both builds must pass first. Wait for them, or override with ALLOW_UNBUILT_DEPLOY=1`,
+    );
+    process.exit(1);
+  }
+}
 const dir = mkdtempSync(join(tmpdir(), "elise-deploy-"));
 let made = false;
 
