@@ -1,11 +1,13 @@
 use crate::access;
 use crate::commands::fail;
 use crate::json;
+use crate::rail;
 use crate::repos::{print_table, print_verdict_advice};
 use crate::results_args::{Request, SEVERITIES};
 use crate::shape::{self, Names, Shape};
 use crate::store::Store;
 use crate::Exit;
+use elise_runner_core::attack_path;
 use elise_runner_core::cli_repos;
 use elise_runner_core::cli_results::{self, Filter, FindingRow, LatestScan, ScanDetail, SeverityCounts, Summary};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
@@ -596,6 +598,10 @@ fn print_finding(finding: &FindingRow) {
     if let Some(line) = not_seen(finding) {
         println!("Latest Scan: {line}");
     }
+    let cards = attack_path::cards_of(&finding.status, finding.attack_path.as_deref(), finding.plain.as_ref());
+    let plain_output = !stdout_is_terminal() || std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
+    println!();
+    print!("{}", rail::render(&cards, rail::Look { ascii: plain_output, color: !plain_output }));
     for (heading, text) in [
         ("Who", &finding.actor),
         ("Impact", &finding.impact),

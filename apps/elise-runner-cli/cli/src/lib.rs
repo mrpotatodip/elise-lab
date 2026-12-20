@@ -13,6 +13,7 @@ pub mod line;
 pub mod local_work;
 pub mod manage;
 pub mod manage_args;
+pub mod rail;
 pub mod repos;
 pub mod results;
 pub mod results_args;

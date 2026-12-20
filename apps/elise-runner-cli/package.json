@@ -9,6 +9,7 @@
   },
   "externalReads": [
     "apps/elise-engine-api/skills",
+    "packages/contracts/fixtures/attack-path-cards",
     "packages/contracts/fixtures/chef-helper",
     "packages/contracts/fixtures/chef-import",
     "packages/contracts/fixtures/cross-check-citations",
