@@ -416,29 +416,42 @@ h2 {
   aspect-ratio: 984 / 816;
 }
 
-/* How it works' two pictures: the terminal and, beside it, step 3's `elise finding` rail (FindingRailPicture,
-   520 by 440). Both scale by the same factor, so the section is no taller than with the terminal alone;
-   the rail sits at the foot, level with step 3. On a phone they stack. */
+/* How it works' two pictures: the terminal and step 3's `elise finding` rail (FindingRailPicture,
+   520 by 440) layered over its lower-right corner, as the hero layers its terminal over the Scan page.
+   Both scale by the same factor (percentages of the terminal's 984 by 816 stage), so their text is
+   the same size. The rail window (16px in, 488 by 408) ends 131/984 past the terminal's right edge
+   (a third of its own width) and 8/816 below its foot, inside the gap above the link. On a phone
+   they stack. */
 .how-figs {
-  display: grid;
-  grid-template-columns: 984fr 520fr;
-  align-items: end;
-  gap: 1.5rem;
-  width: 100%;
+  position: relative;
+  width: min(100%, 61.5rem);
+  margin-inline: auto;
 }
 
-.how-figs .how-fig,
-.how-figs .how-rail {
+.how-figs .how-fig {
   width: 100%;
 }
 
 .how-rail {
+  position: absolute;
+  z-index: 1;
+  top: 47.0588%;
+  left: 62.0935%;
+  width: 52.8455%;
   aspect-ratio: 520 / 440;
+}
+
+/* The stage clips its windows' shadows at its own edge, which draws a pale rectangle behind each
+   picture. Both windows sit whole inside their stages, so on a desktop the shadows run free. */
+@media (min-width: 43.01rem) {
+  .how-figs .frame .ss-stage {
+    overflow: visible;
+  }
 }
 
 @media (max-width: 43rem) {
   .how-figs {
-    grid-template-columns: minmax(0, 1fr);
+    display: grid;
     gap: 1rem;
   }
   .frame {
@@ -456,9 +469,12 @@ h2 {
   .how-fig {
     aspect-ratio: 358 / 440;
   }
-  /* The rail picture has one design, 520 by 440, scaled to the phone's width. */
+  /* The rail picture has one design, 520 by 440, scaled to the phone's width and stacked under the terminal. */
   .how-rail {
+    position: static;
+    width: 100%;
     aspect-ratio: 520 / 440;
+    margin-inline: auto;
   }
 }
 
