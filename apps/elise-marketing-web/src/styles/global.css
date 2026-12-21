@@ -1343,6 +1343,117 @@ main :not(pre) > code {
   user-select: none;
 }
 
+/* The sponsor line. The logo is Neon's own file: the light-background one, or the other on the dark themes. */
+.footer-sponsor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 2rem 0 0;
+  font-size: 0.875rem;
+}
+
+.sponsor-logo {
+  display: inline-flex;
+}
+
+.sponsor-logo img {
+  height: 1.5rem;
+  width: auto;
+}
+
+.sponsor-logo .on-dark,
+:root:is([data-theme="midnight"], [data-theme="moonlight"]) .sponsor-logo .on-light {
+  display: none;
+}
+
+:root:is([data-theme="midnight"], [data-theme="moonlight"]) .sponsor-logo .on-dark {
+  display: inline;
+}
+
+/* A page with no "On this page" list (/sponsors) takes the whole row, not the list's column. */
+.legal-content:only-child {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+
+/* The home page's sponsor section, and the card and bar it shares with /sponsors. */
+.sponsors > h2,
+.sponsors-intro {
+  text-align: center;
+}
+
+.sponsors > h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.sponsors h2 em {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", serif;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.sponsors-intro {
+  margin: 0 0 2rem;
+  color: var(--lede);
+}
+
+.sponsor-card,
+.sponsor-slot {
+  border-radius: 1.25rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.sponsor-card {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+@media (min-width: 56rem) {
+  .sponsor-card {
+    grid-template-columns: 1fr 1.4fr;
+  }
+}
+
+.sponsor-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+}
+
+.sponsor-card p {
+  max-width: 50ch;
+  margin: 0 0 1.25rem;
+}
+
+.sponsor-card .sponsor-logo img {
+  height: 4rem;
+}
+
+.sponsor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sponsor-slot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  border: 1px dashed var(--input);
+  text-decoration: none;
+}
+
 .footer-copy {
   margin: 1rem 0 0;
   font-size: 0.875rem;

@@ -58,8 +58,32 @@ export const NAV = {
   signIn: "Sign in",
 } as const;
 
+// The sponsor: in the footer, in its own section on the home page and on /sponsors.
+export const SPONSOR = {
+  label: "Sponsored by",
+  name: "Neon",
+  href: "https://neon.com",
+  // The home section's heading; the last word is set in the serif italic.
+  heading: "Our",
+  headingEmphasis: "sponsors",
+  title: "Neon stores our scan records",
+  text: "The hosted service runs on Neon Postgres, and Neon sponsors EliseLAB through its Open Source Program.",
+  visitLabel: "Visit Neon",
+  selfHostLabel: "Self-host with Neon",
+  joinTitle: "Sponsor EliseLAB",
+  joinLabel: "GitHub Sponsors",
+  joinHref: "https://github.com/sponsors/mrpotatodip",
+} as const;
+
+export const SPONSORS_PAGE = {
+  title: "Sponsors",
+  description: "Neon sponsors EliseLAB through the Neon Open Source Program.",
+  intro: "EliseLAB is open source. Sponsors help pay for the work on it.",
+} as const;
+
 export const FOOTER = {
   links: [
+    { label: "Sponsors", href: "/sponsors" },
     { label: "Install", href: "/install" },
     { label: "FAQ", href: "/faq" },
     { label: "Open source", href: "/open-source" },

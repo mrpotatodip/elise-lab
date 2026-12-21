@@ -1,0 +1,9 @@
+---
+// Neon's own logo files: the light-background one, or the other on the dark themes (global.css).
+import { SPONSOR } from "../constants/site";
+---
+
+<a class="sponsor-logo" href={SPONSOR.href} rel="noopener">
+  <img class="on-light" src="/neon-logo-light-color.svg" alt={SPONSOR.name} width="84" height="24" />
+  <img class="on-dark" src="/neon-logo-dark-color.svg" alt={SPONSOR.name} width="84" height="24" />
+</a>

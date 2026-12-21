@@ -4,9 +4,10 @@ import Command from "../layouts/Command.astro";
 import Inline from "../layouts/Inline.astro";
 import SiteFooter from "../layouts/SiteFooter.astro";
 import SiteHeader from "../layouts/SiteHeader.astro";
+import SponsorPanel from "../layouts/SponsorPanel.astro";
 import ScansCard from "../stageshow/ScansCard";
 import { FindingRailPicture, HowItWorksTerminal } from "../stageshow/Steps";
-import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, PROBLEM, RUNNER, SITE, STEPS, TRUST, VALUES } from "../constants/site";
+import { CLOSING, HERO, LIFETIME_OFFERS, WHERE_CODE_GOES_HREF, PICTURE_LABELS, PRICING, PROBLEM, RUNNER, SITE, SPONSOR, SPONSORS_PAGE, STEPS, TRUST, VALUES } from "../constants/site";
 
 // The headline in two voices: the grotesk carries the subject, the serif italic the promise.
 const heroLead = HERO.title.slice(0, -HERO.titleEmphasis.length);
@@ -200,6 +201,12 @@ const closingLead = CLOSING.title.slice(0, -CLOSING.titleEmphasis.length);
             ))
           }
         </ol>
+      </section>
+
+      <section id="sponsors" class="sponsors" aria-labelledby="sponsors-heading">
+        <h2 id="sponsors-heading">{SPONSOR.heading} <em>{SPONSOR.headingEmphasis}</em></h2>
+        <p class="sponsors-intro">{SPONSORS_PAGE.intro}</p>
+        <SponsorPanel />
       </section>
 
       <section class="closing" aria-labelledby="cta-heading">
