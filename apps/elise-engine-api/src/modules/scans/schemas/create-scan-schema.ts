@@ -45,6 +45,10 @@ export const CreateScanBodySchema = z
         description:
           "Scan only these folders of the repository, written relative to its root, with no globs. At most 10. Runs on a Runner only. The Scan is a Partial Scan and never counts as a full pass in the Verdict. Leave it out to scan everything.",
       }),
+    check_again: z.boolean().optional().meta({
+      description:
+        "Check every candidate again. Leave it out and a candidate with the same identity and quoted code as one this Account's earlier Scan of the same commit already checked keeps that status, when the Skill version, the model and the effort are the same too.",
+    }),
     fix_check_of: z.string().min(1).optional().meta({
       description:
         "Make this a fix check of that Scan: verify the open problems of the Branch it read. It looks for no new problems and records no findings. The new Scan is a one-off Scan, takes no Branch place, counts toward no Verdict and decides nothing. Name a succeeded Scan of a Branch of the same repository. Runs on a Runner only, and one too old to verify is refused until it is updated.",

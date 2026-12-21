@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { log } from "#/lib/log";
-import { AttackPathJsonSchema, PlainJsonSchema } from "#/modules/sealed-data/schemas";
+import { AttackPathJsonSchema, MissingRepoJsonSchema, PlainJsonSchema } from "#/modules/sealed-data/schemas";
 import {
   isSealed,
   openBytes,
@@ -68,6 +68,9 @@ const openStoredJson = async <Schema extends z.ZodType>(
 
 export const openFindingPlain = (unsealer: Unsealer, plainJson: string | null | undefined) =>
   openStoredJson(unsealer, PlainJsonSchema, plainJson);
+
+export const openMissingRepo = (unsealer: Unsealer, missingRepoJson: string | null | undefined) =>
+  openStoredJson(unsealer, MissingRepoJsonSchema, missingRepoJson);
 
 export const openAttackPath = (unsealer: Unsealer, attackPathJson: string | null | undefined) =>
   openStoredJson(unsealer, AttackPathJsonSchema, attackPathJson);

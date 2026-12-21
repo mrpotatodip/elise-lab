@@ -47,6 +47,7 @@ import {
   ScanStatusBadge,
   ScanTime,
   ScanVerdictCell,
+  byExposureThenSeverity,
   fromRecorded,
   scanAddedLabel,
   scanArchiveNote,
@@ -277,7 +278,12 @@ const decisionColumn = findingColumn.display({
             possibleDuplicate={hintOf(finding.fingerprint)}
           />
         )}
-        <FindingDecisionNote state={finding.state} triage={finding.triage} fixedOn={fixedOn} />
+        <FindingDecisionNote
+          state={finding.state}
+          triage={finding.triage}
+          fixedOn={fixedOn}
+          earlierDecision={finding.earlierDecision}
+        />
         <FindingDiscussionButton
           repo={finding.repo}
           fingerprint={finding.fingerprint}
@@ -542,6 +548,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     matching.toSorted(
       (a, b) =>
         Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)) ||
+        byExposureThenSeverity(a, b) ||
         Number(isCoveredElsewhere(b)) - Number(isCoveredElsewhere(a)),
     ),
   );
@@ -707,6 +714,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
               state={selectedFinding.state}
               triage={selectedFinding.triage}
               fixedOn={fixedOnOf(selectedFinding, starts)}
+              earlierDecision={selectedFinding.earlierDecision}
             />
           )
         }

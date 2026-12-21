@@ -26,6 +26,11 @@ export function scanPartialNote(scan: Pick<ScanStatus, "partial" | "verifyOnly">
   };
 }
 
+export function scanNothingReportedText(met: ProfileMetValue | null | undefined) {
+  if (met === "none") return "Nothing was reported, but the search was not complete. This is not a clean result.";
+  return "Nothing was reported. That does not prove the code is safe.";
+}
+
 export function scanProfileNote(
   asked: ScanStatus["profile"],
   met: ProfileMetValue | null | undefined,
@@ -39,7 +44,7 @@ export function scanProfileNote(
       badge: "Did not run as asked",
       title: `Asked for ${askedName}. Its work did not run.`,
       detail:
-        "This Scan did not do the standard work. The findings are kept, but they do not come from a full review. Run the Scan again.",
+        "The search was not complete: this Scan did not do the standard work, or left part of the code unreviewed. The findings are kept, but they do not come from a full review, and no findings does not mean clean. Run the Scan again.",
     };
   }
 

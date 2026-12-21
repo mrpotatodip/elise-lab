@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { ChevronUp } from "lucide-react";
 import type { FindingPlain } from "@repo/contracts/elise";
 import { Badge } from "#/components/ui/badge";
@@ -10,11 +11,24 @@ import {
   DEVELOPER_TITLES_BESIDE_PLAIN,
   SCAN_FINDING_STATE_COPY,
 } from "../constants";
-import type { Finding } from "../schemas";
-import { scanFindingPrompt } from "../utils";
+import type { Finding, FindingDetail } from "../schemas";
+import { findingExposureNotes, scanFindingPrompt } from "../utils";
 import { ScanEvidence } from "./scan-evidence";
 import { ScanFindingCopy } from "./scan-finding-copy";
 import { ScanAttackPath } from "./scan-attack-path";
+
+function StatusReused({ scanId }: { scanId: string | null | undefined }) {
+  if (!scanId) return null;
+  return (
+    <span>
+      Status kept from{" "}
+      <Link to="/scans/$scanId" params={{ scanId }} className="underline underline-offset-2">
+        an earlier Scan
+      </Link>{" "}
+      of this commit
+    </span>
+  );
+}
 
 type SectionProps = { title: string; children: string | null | undefined; mono?: boolean };
 
@@ -34,6 +48,18 @@ const SHEET_TONE = {
   warning: "text-status-warning/80",
   neutral: "text-muted-foreground",
 } as const;
+
+function ExposureNotes({ detail }: { detail: FindingDetail }) {
+  const notes = findingExposureNotes(detail);
+  if (notes.length === 0) return null;
+  return (
+    <div className="grid gap-1 text-sm leading-relaxed text-muted-foreground">
+      {notes.map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+    </div>
+  );
+}
 
 type SheetSectionProps = {
   title: string;
@@ -112,6 +138,9 @@ function DeveloperDetails({ finding, children }: DeveloperDetailsProps) {
           <span className="text-xs text-muted-foreground">
             Type <Badge variant="outline">{detail.class}</Badge>
           </span>
+          <span className="text-xs text-muted-foreground">
+            <StatusReused scanId={detail.statusReusedFrom} />
+          </span>
         </div>
       </CollapsiblePanel>
     </Collapsible>
@@ -130,6 +159,7 @@ function SheetDeveloperSections({ finding }: SheetDeveloperSectionsProps) {
   const titles = developerTitlesOf(finding);
   return (
     <>
+      <ExposureNotes detail={detail} />
       <SheetSection title={titles.impact} tone="danger">
         {detail.impact}
       </SheetSection>
@@ -189,6 +219,9 @@ export function ScanFindingDetail({ finding, layout = "table" }: ScanFindingDeta
         <PlainSections finding={finding} plain={detail.plain} />
         <DeveloperDetails finding={finding}>
           <div className="grid gap-4 lg:grid-cols-2">
+            <div className="lg:col-span-2">
+              <ExposureNotes detail={detail} />
+            </div>
             <Section title={DEVELOPER_TITLES_BESIDE_PLAIN.impact}>{detail.impact}</Section>
             <Section title={DEVELOPER_TITLES_BESIDE_PLAIN.fix}>{detail.fix}</Section>
             <Section title="Evidence in the code" mono>
@@ -206,6 +239,9 @@ export function ScanFindingDetail({ finding, layout = "table" }: ScanFindingDeta
 
   return (
     <div className="grid gap-4 px-5 py-4 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <ExposureNotes detail={detail} />
+      </div>
       <Section title="What could happen">{detail.impact}</Section>
       <Section title="Suggested fix">{detail.fix}</Section>
       <Section title="Evidence in the code" mono>
@@ -221,6 +257,7 @@ export function ScanFindingDetail({ finding, layout = "table" }: ScanFindingDeta
           Type <Badge variant="outline">{detail.class}</Badge>
         </span>
         <span>{state.note}</span>
+        <StatusReused scanId={detail.statusReusedFrom} />
       </div>
     </div>
   );

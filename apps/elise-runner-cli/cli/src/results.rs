@@ -17,6 +17,7 @@ use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 
 const TOP_FINDINGS: usize = 5;
+const SEARCH_INCOMPLETE: &str = "The search was not complete: this Scan did not do the standard work or left part of the code unreviewed. No findings here is not a clean result. Run the Scan again.";
 const NO_FINDINGS: &str = "No findings recorded. That is not proof the code is safe: it only covers what the review looked at.";
 pub(crate) const VERIFY_ONLY: &str = "Fix check: it did not look for new problems.";
 
@@ -71,7 +72,12 @@ pub const FINDING_NAMES: Names = Names {
         "evidence",
         "fix",
         "needs",
+        "statusReusedFrom",
         "triage",
+        "earlierDecision",
+        "needsLogin",
+        "estimatedSeverity",
+        "missingRepo",
         "crossCheck",
         "open",
         "latestScan",
@@ -80,6 +86,26 @@ pub const FINDING_NAMES: Names = Names {
 };
 
 fn finding_json(finding: &FindingRow) -> Value {
+    let mut shown = finding_fields(finding);
+    if let Some(earlier) = &finding.earlier_decision {
+        shown["earlierDecision"] = json!(earlier);
+    }
+    if let Some(needs_login) = finding.needs_login {
+        shown["needsLogin"] = json!(needs_login);
+    }
+    if let Some(estimate) = &finding.estimated_severity {
+        shown["estimatedSeverity"] = json!(estimate);
+    }
+    if let Some(missing) = &finding.missing_repo {
+        shown["missingRepo"] = json!(missing);
+    }
+    if let Some(scan_id) = &finding.status_reused_from {
+        shown["statusReusedFrom"] = json!(scan_id);
+    }
+    shown
+}
+
+fn finding_fields(finding: &FindingRow) -> Value {
     json!({
         "scanId": finding.scan_id,
         "repo": finding.repo,
@@ -319,6 +345,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
                 "branch": detail.branch,
                 "status": detail.status,
                 "profile": detail.profile,
+                "profileMet": detail.profile_met,
                 "commit": detail.commit_sha,
                 "createdAt": detail.created_at,
                 "finishedAt": detail.finished_at,
@@ -386,7 +413,9 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         None if detail.status == "succeeded" => println!("Verdict: none for this commit"),
         None => {}
     }
-    if summary.as_ref().is_some_and(|(_, summary)| summary.total == 0) {
+    if detail.profile_met.as_deref() == Some("none") {
+        println!("{SEARCH_INCOMPLETE}");
+    } else if summary.as_ref().is_some_and(|(_, summary)| summary.total == 0) {
         println!("{NO_FINDINGS}");
     }
     if !top.is_empty() {
@@ -595,8 +624,28 @@ fn print_finding(finding: &FindingRow) {
         let note = triage.note.as_deref().map(|note| format!(": {note}")).unwrap_or_default();
         println!("Decision: {}{note}", status_text(&triage.status));
     }
+    if let Some(earlier) = &finding.earlier_decision {
+        let who = earlier.decided_by.as_deref().unwrap_or("a team member");
+        let day = earlier.decided_at.get(..10).unwrap_or(&earlier.decided_at);
+        let until = earlier.accepted_until.as_deref().map(|end| format!(", until {}", end.get(..10).unwrap_or(end))).unwrap_or_default();
+        println!("Earlier decision: {} by {who} on {day}{until}. The code changed, so it is open again.", status_text(&earlier.status));
+    }
+    match finding.needs_login {
+        Some(true) => println!("Exposure: needs a login"),
+        Some(false) => println!("Exposure: no login needed"),
+        None => {}
+    }
+    if let Some(estimate) = &finding.estimated_severity {
+        println!("Likely severity: {estimate} (an estimate, not counted in the Verdict)");
+    }
+    if let Some(missing) = &finding.missing_repo {
+        println!("Missing repo: {} ({}:{}: {})", missing.name, missing.file, missing.line, missing.quote);
+    }
     if let Some(line) = not_seen(finding) {
         println!("Latest Scan: {line}");
+    }
+    if let Some(scan_id) = &finding.status_reused_from {
+        println!("Status: kept from Scan {scan_id}, which checked the same code");
     }
     let cards = attack_path::cards_of(&finding.status, finding.attack_path.as_ref(), finding.plain.as_ref());
     let plain_output = !stdout_is_terminal() || std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());

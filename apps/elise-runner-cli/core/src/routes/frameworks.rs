@@ -27,7 +27,44 @@ pub(super) fn routes_in(source: &Source, text: &str) -> Vec<Route> {
     next_routes(source, &code, &mut found);
     server_routes(source, &code, &mut found);
     start_routes(source, &code, &mut found);
+    react_routes(source, &code, &mut found);
     found
+}
+
+const ROUTER_MAKERS: [&str; 5] = ["createBrowserRouter", "createHashRouter", "createMemoryRouter", "createRoutesFromElements", "useRoutes"];
+
+fn react_routes(source: &Source, code: &Code, found: &mut Vec<Route>) {
+    if !(code.imports("react-router") || code.imports("react-router-dom")) {
+        return;
+    }
+    let mut add = |path: &str, at: usize| found.push(route(source, Framework::ReactRouter, "GET", path, code.line(at)));
+    for at in 0..code.len() {
+        if code.is(at, '<') && code.word(at + 1) == Some("Route") && code.word(at + 2).is_some() {
+            let mut key = at + 2;
+            while key < code.len() && !code.is(key, '>') && !code.is(key, '/') {
+                if code.word(key) == Some("path") && code.is(key + 1, '=') {
+                    if let Some(path) = code.text(key + 2) {
+                        add(path, at);
+                    }
+                    break;
+                }
+                key = if code.opens(key) { code.end_of(key) + 1 } else { key + 1 };
+            }
+        }
+        if !code.word(at).is_some_and(|call| ROUTER_MAKERS.contains(&call)) {
+            continue;
+        }
+        let open = at + 1;
+        if code.is(open, '(') {
+            for key in open + 1..code.end_of(open) {
+                if code.word(key) == Some("path") && code.is(key + 1, ':') && !code.is(key.wrapping_sub(1), '.') {
+                    if let Some(path) = code.text(key + 2) {
+                        add(path, key);
+                    }
+                }
+            }
+        }
+    }
 }
 
 struct Code {

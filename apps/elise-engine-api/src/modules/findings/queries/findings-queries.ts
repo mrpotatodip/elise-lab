@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import {
   FINDING_NEEDS_NOTE_CODE,
   WEAK_REASON_SIGNAL_KIND,
+  type EarlierDecision,
   type Finding,
   type FindingsQuery,
   type FindingTriage,
@@ -23,13 +24,23 @@ import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { UNPROVEN_DISMISSAL_MESSAGE } from "#/modules/findings/constants";
+import type { EarlierOf } from "#/modules/findings/types";
 import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import { openAttackPath, openFindingPlain, PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
+import {
+  openAttackPath,
+  openFindingPlain,
+  openMissingRepo,
+  PLAIN_ONLY,
+  type Sealer,
+  type Unsealer,
+} from "#/modules/sealed-data";
 
 export const severityRank = sql`case ${scanFindings.severity}
   when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'informational' then 4 else 5 end`;
+
+export const exposureRank = sql`case ${scanFindings.needsLogin} when false then 0 when true then 2 else 1 end`;
 
 export type DecidedBy = { firstName: string; lastName: string } | null;
 
@@ -44,6 +55,45 @@ export const triageView = (triage: TFindingTriage, decidedBy: DecidedBy | undefi
   updatedAt: triage.updatedAt.toISOString(),
   decidedBy: decidedByName(decidedBy),
 });
+
+const earlierKey = (repoId: string, fingerprint: string) => `${repoId}:${fingerprint}`;
+
+export const earlierDecisionsOf = (
+  db: Pick<AppDbType, "select">,
+  tenantId: string,
+  rows: readonly EarlierOf[],
+): Effect.Effect<(row: EarlierOf) => EarlierDecision | null, DbError> => {
+  const fingerprints = [...new Set(rows.flatMap((row) => (row.earlierFingerprint ? [row.earlierFingerprint] : [])))];
+  const found =
+    fingerprints.length === 0
+      ? Effect.succeed([])
+      : Effect.tryPromise({
+          try: () =>
+            db
+              .select({ triage: scanFindingTriage, person: partyPersons })
+              .from(scanFindingTriage)
+              .leftJoin(partyPersons, eq(partyPersons.partyId, scanFindingTriage.setByPartyId))
+              .where(
+                and(eq(scanFindingTriage.tenantId, tenantId), inArray(scanFindingTriage.fingerprint, fingerprints)),
+              ),
+          catch: toDbError,
+        });
+  return Effect.map(found, (decided) => {
+    const byKey = new Map(
+      decided.map(({ triage, person }): [string, EarlierDecision] => [
+        earlierKey(triage.repoId, triage.fingerprint),
+        {
+          status: triage.status,
+          decidedBy: decidedByName(person),
+          decidedAt: triage.updatedAt.toISOString(),
+          acceptedUntil: triage.acceptedUntil?.toISOString() ?? null,
+        },
+      ]),
+    );
+    return (row: EarlierOf) =>
+      row.earlierFingerprint ? (byKey.get(earlierKey(row.repoId, row.earlierFingerprint)) ?? null) : null;
+  });
+};
 
 const triageFilter = (triage: FindingsQuery["triage"]): SQL | undefined => {
   if (!triage) return undefined;
@@ -87,62 +137,90 @@ const listRows = (
   unsealer: Unsealer,
   branchRowIds: readonly string[],
 ): Effect.Effect<Finding[], DbError> =>
-  Effect.tryPromise({
-    try: async () => {
-      const rows = await db
-        .select({ finding: scanFindings, repo: scans.repo, triage: scanFindingTriage, person: partyPersons })
-        .from(scanFindings)
-        .innerJoin(scans, eq(scans.id, scanFindings.scanId))
-        .leftJoin(
-          scanFindingTriage,
-          and(
-            eq(scanFindingTriage.tenantId, scanFindings.tenantId),
-            eq(scanFindingTriage.repoId, scans.repoId),
-            eq(scanFindingTriage.fingerprint, scanFindings.fingerprint),
-          ),
-        )
-        .leftJoin(partyPersons, eq(partyPersons.partyId, scanFindingTriage.setByPartyId))
-        .where(
-          and(
-            eq(scanFindings.tenantId, tenantId),
-            query.scanId
-              ? eq(scanFindings.scanId, query.scanId)
-              : sql`${scanFindings.id} = any(${sql.param(branchRowIds)}::uuid[])`,
-            reposNamed(db, tenantId, query.repo),
-            query.severity ? eq(scanFindings.severity, query.severity) : undefined,
-            query.status ? eq(scanFindings.status, query.status) : undefined,
-            triageFilter(query.triage),
-          ),
-        )
-        .orderBy(asc(severityRank), desc(scanFindings.createdAt), asc(scanFindings.fingerprint), asc(scanFindings.id))
-        .limit(query.limit + 1)
-        .offset(query.cursor ? Number(query.cursor) : 0);
-      return Promise.all(
-        rows.map(async ({ finding, repo, triage, person }) => ({
-          id: finding.id,
-          scanId: finding.scanId,
-          repo,
-          findingId: await unsealer.text(finding.findingId),
-          fingerprint: finding.fingerprint,
-          status: finding.status,
-          severity: finding.severity,
-          title: await unsealer.text(finding.title),
-          class: await unsealer.text(finding.class),
-          file: await unsealer.textOrNull(finding.file),
-          line: finding.line,
-          actor: await unsealer.textOrNull(finding.actor),
-          impact: await unsealer.textOrNull(finding.impact),
-          evidence: await unsealer.textOrNull(finding.evidence),
-          fix: await unsealer.textOrNull(finding.fix),
-          needs: await unsealer.textOrNull(finding.needs),
-          plain: await openFindingPlain(unsealer, finding.plainJson),
-          attackPath: await openAttackPath(unsealer, finding.attackPathJson),
-          createdAt: finding.createdAt.toISOString(),
-          triage: triage ? triageView({ ...triage, note: await unsealer.textOrNull(triage.note) }, person) : null,
-        })),
-      );
-    },
-    catch: toDbError,
+  Effect.gen(function* () {
+    const rows = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({
+            finding: scanFindings,
+            repo: scans.repo,
+            repoId: scans.repoId,
+            triage: scanFindingTriage,
+            person: partyPersons,
+          })
+          .from(scanFindings)
+          .innerJoin(scans, eq(scans.id, scanFindings.scanId))
+          .leftJoin(
+            scanFindingTriage,
+            and(
+              eq(scanFindingTriage.tenantId, scanFindings.tenantId),
+              eq(scanFindingTriage.repoId, scans.repoId),
+              eq(scanFindingTriage.fingerprint, scanFindings.fingerprint),
+            ),
+          )
+          .leftJoin(partyPersons, eq(partyPersons.partyId, scanFindingTriage.setByPartyId))
+          .where(
+            and(
+              eq(scanFindings.tenantId, tenantId),
+              query.scanId
+                ? eq(scanFindings.scanId, query.scanId)
+                : sql`${scanFindings.id} = any(${sql.param(branchRowIds)}::uuid[])`,
+              reposNamed(db, tenantId, query.repo),
+              query.severity ? eq(scanFindings.severity, query.severity) : undefined,
+              query.status ? eq(scanFindings.status, query.status) : undefined,
+              triageFilter(query.triage),
+            ),
+          )
+          .orderBy(
+            asc(exposureRank),
+            asc(severityRank),
+            sql`${scanFindings.identityHmac} asc nulls last`,
+            desc(scanFindings.createdAt),
+            asc(scanFindings.fingerprint),
+            asc(scanFindings.id),
+          )
+          .limit(query.limit + 1)
+          .offset(query.cursor ? Number(query.cursor) : 0),
+      catch: toDbError,
+    });
+    const earlierOf = yield* earlierDecisionsOf(
+      db,
+      tenantId,
+      rows.map(({ finding, repoId }) => ({ repoId, earlierFingerprint: finding.earlierFingerprint })),
+    );
+    return yield* Effect.tryPromise({
+      try: () =>
+        Promise.all(
+          rows.map(async ({ finding, repo, repoId, triage, person }) => ({
+            id: finding.id,
+            scanId: finding.scanId,
+            repo,
+            findingId: await unsealer.text(finding.findingId),
+            fingerprint: finding.fingerprint,
+            status: finding.status,
+            severity: finding.severity,
+            title: await unsealer.text(finding.title),
+            class: await unsealer.text(finding.class),
+            file: await unsealer.textOrNull(finding.file),
+            line: finding.line,
+            actor: await unsealer.textOrNull(finding.actor),
+            impact: await unsealer.textOrNull(finding.impact),
+            evidence: await unsealer.textOrNull(finding.evidence),
+            fix: await unsealer.textOrNull(finding.fix),
+            needs: await unsealer.textOrNull(finding.needs),
+            plain: await openFindingPlain(unsealer, finding.plainJson),
+            attackPath: await openAttackPath(unsealer, finding.attackPathJson),
+            needsLogin: finding.needsLogin,
+            estimatedSeverity: finding.estimatedSeverity,
+            missingRepo: (await openMissingRepo(unsealer, finding.missingRepoJson)) ?? null,
+            statusReusedFrom: finding.statusReusedFrom,
+            createdAt: finding.createdAt.toISOString(),
+            triage: triage ? triageView({ ...triage, note: await unsealer.textOrNull(triage.note) }, person) : null,
+            earlierDecision: earlierOf({ repoId, earlierFingerprint: finding.earlierFingerprint }),
+          })),
+        ),
+      catch: toDbError,
+    });
   });
 
 export const verifyOnlyScanEffect = (

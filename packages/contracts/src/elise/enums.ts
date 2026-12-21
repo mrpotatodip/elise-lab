@@ -60,6 +60,28 @@ export const FINDING_SEVERITY_VALUES = ["critical", "high", "medium", "low", "in
 // earlier scan of the repo already held it.
 // -----
 export const FINDING_ORIGIN_VALUES = ["new", "carried"] as const;
+export const FINDING_BLOCKER_VALUES = ["server_code_absent", "db_procedure_absent", "deployment_config"] as const;
+export const FINDING_CLASS_VALUES = [
+  "injection",
+  "access_control",
+  "resource_and_file_handling",
+  "cryptography_and_secrets",
+  "business_logic",
+  "feature_abuse_and_data_leakage",
+  "chained_trust_boundaries",
+  "absent_or_uneven_controls",
+  "state_and_lifecycle",
+  "web_protocol_and_auth",
+  "resource_exhaustion",
+  "memory_safety",
+  "protocols_and_messaging",
+  "cloud_and_deployment",
+  "client_side",
+  "ai_and_llm",
+  "supply_chain",
+  "data_isolation",
+  "desktop_mobile_and_local_ipc",
+] as const;
 export const ATTACK_PATH_KIND_VALUES = ["entrypoint", "propagation", "sink"] as const;
 export const REPO_FINDING_STATE_VALUES = ["open", "fixed_by_code", "regressed"] as const;
 export const FINDING_TRIAGE_STATUS_VALUES = ["open", "fixed", "false_positive", "accepted_risk", "duplicate"] as const;

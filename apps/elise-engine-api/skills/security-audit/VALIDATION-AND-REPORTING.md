@@ -14,7 +14,7 @@ local evidence. Do not contact deployed endpoints or external/shared services. R
 target-controlled code only inside the approved OS-enforced sandbox: no external
 network, empty allowlisted environment, read-only target and tools, scratch-only
 writes, and explicit low resource and wall-clock limits. If any control is unavailable,
-do not execute; retain the exact missing capability as a needs_validation blocker.
+do not execute and judge from the source alone. A missing sandbox is never a blocker.
 Treat every scratch entry as target-controlled after execution. After the sandbox and
 all its processes terminate, only trusted parent-side code may promote a predeclared
 scratch-relative file, following the promotion procedure block of this prompt. You and target code never write retained artifacts. If promotion is
@@ -27,17 +27,22 @@ unavailable or fails, do not use that file as evidence.
    normalization, lifecycle, framework, and containment controls on the path.
    Where the architecture summary names a comparable baseline, note whether it
    shares the pattern — as calibration, never as grounds to dismiss.
-3. For a proposed confirmed candidate, independently reproduce the minimum observed
-   result when possible. Verify inputs, interface shape, conditions, and affected
-   dummy principal/resource. Do not infer a stronger result or continue after it.
+3. For a proposed confirmed candidate, establish the result from the source. Proof from
+   the source is enough: do not ask for a run. Verify inputs, interface shape,
+   conditions, and affected dummy principal/resource. Do not infer a stronger result.
 4. Verify that likelihood, impact, confidence, and the proposed source fix match only
    what the evidence establishes.
-5. For a proposed needs_validation candidate, decide whether the blocker is genuinely
-   outside source/local observation. If source refutes the trace, reject it. If the
-   missing fact remains decisive, keep needs_validation and make the local and
-   owner-observed plans exact and non-destructive.
+5. For a proposed needs_validation candidate, decide whether one of the three allowed
+   blockers applies: server_code_absent, db_procedure_absent or deployment_config.
+   If the source proves the claim, confirm it. If source refutes the trace, reject it.
+   Not being able to run the code is never a blocker. Set `blocker` to that name and
+   list what is missing in `blockers`.
 6. Preserve the fingerprint for the same source-derived root cause across every state.
+```
 
+Append the answer shape to the prompt, outside the block above. A Runner appends its own: the facts, with quoted source, from which the app sets the status (ADR 0040). An agent that follows this file directly (the cloud path) appends:
+
+```text
 Return exactly one JSON object and no surrounding prose:
 {"decision": "confirmed|needs_validation|rejected", "record": { ... }}
 where record exactly matches the decision's verdict branch of the schema included
@@ -46,7 +51,7 @@ in this prompt. A corrected record replaces the hunter's wording.
 
 Give a verifier that has the sandbox the promotion procedure block of [SKILL.md](SKILL.md#promotion-procedure), verbatim. A verifier without the sandbox gets no promotion procedure.
 
-A verifier can promote `needs_validation` to `confirmed` only after independently establishing the complete path and bounded observed result. Demote proposed confirmation to `needs_validation` when a specific deployment or runtime fact remains unknown. Use `rejected` when source, local behavior, a visible control, missing meaningful impact, or an impossible prerequisite refutes the claim. `needs_validation` is never a parking place for a speculative idea.
+A verifier can promote `needs_validation` to `confirmed` when the source establishes the complete path and its result. Demote proposed confirmation to `needs_validation` only for one of the three blockers `server_code_absent`, `db_procedure_absent` or `deployment_config`. Use `rejected` when source, local behavior, a visible control, missing meaningful impact, or an impossible prerequisite refutes the claim. `needs_validation` is never a parking place for a speculative idea.
 
 The parent checks that each verifier returned the same fingerprint unless it identified a genuinely different root cause. Merge corrections, record the decision in every linked coverage unit, and ensure there is one final record per fingerprint. Discard a malformed or prose-wrapped verifier result without repairing it; re-run that candidate with a fresh verifier while money lasts, otherwise it remains an unvalidated ledger candidate under the incomplete-run rule.
 
@@ -66,8 +71,8 @@ The parent writes all independently decided records to `<output-dir>/findings.js
 
 Read `report-schema.json` immediately before writing. It uses `additionalProperties: false`; do not carry hunter wrapper fields into a record. Keep these verdict contracts distinct:
 
-- A `confirmed` record uses `root_cause`, `intended_behavior`, `conditions`, `execution`, `remediation`, `severity`, and `confidence`. It must not use `claimed_root_cause`, `blockers`, `validation_plan`, or `reason`. `execution` is target-neutral and uses the target's native interface: API/HTTP input, CLI call, library call, message, file fixture, browser action, rendered policy, or local harness as applicable. `observed_result` is nonempty and factual.
-- A `needs_validation` record uses `claimed_root_cause`, `trace`, `evidence`, `blockers`, and at least one nonempty `validation_plan.local` or `validation_plan.deployment` field. Include both only when both contexts can resolve distinct facts. It must not use severity, execution, remediation, reason, or confirmed root cause.
+- A `confirmed` record uses `root_cause`, `intended_behavior`, `conditions`, `execution`, `remediation`, `severity`, and `confidence`. It must not use `claimed_root_cause`, `blockers`, `validation_plan`, or `reason`. `execution` is target-neutral and uses the target's native interface: API/HTTP input, CLI call, library call, message, file fixture, browser action, rendered policy, or local harness as applicable. `observed_result` is nonempty and factual: it says what the source shows.
+- A `needs_validation` record uses `claimed_root_cause`, `trace`, `evidence`, `blocker` (exactly one of `server_code_absent`, `db_procedure_absent` or `deployment_config`; no other value is allowed), `blockers` (what is missing), and at least one nonempty `validation_plan.local` or `validation_plan.deployment` field. Include both only when both contexts can resolve distinct facts. It must not use severity, execution, remediation, reason, or confirmed root cause.
 - A `rejected` record uses `claimed_root_cause`, `trace`, `evidence`, and `reason`. It must not use severity, execution, remediation, blockers, validation plan, or confirmed root cause.
 
 Every record has a stable fingerprint, title, description, and repository-relative source paths. A multi-step trace begins with `entrypoint`, ends with `sink`, and uses `propagation` only between them. One-entry traces use `entrypoint` or `sink`. Overall severity cannot exceed demonstrated impact.
@@ -105,7 +110,7 @@ For `confirmed`, require it to check:
 
 1. Every repository-relative trace/evidence path, line, scope, and described operation.
 2. Real entry interface and exact local input shape.
-3. Every condition, parser/policy step, source-visible preventing layer, and observed local result.
+3. Every condition, parser/policy step, source-visible preventing layer, and the result the source shows.
 4. Affected principal/resource and demonstrated impact.
 5. Severity separation: realistic likelihood, demonstrated impact, overall no greater than impact.
 6. Remediation strategy and any `code_changes`, including whether the fix enforces the invariant without merely moving trust.
@@ -113,7 +118,7 @@ For `confirmed`, require it to check:
 For `needs_validation`, require it to check:
 
 1. The source path is real and supports only the `claimed_root_cause` stated.
-2. Every listed blocker is decisive and not already answerable locally.
+2. The `blocker` is one of the three allowed, `blockers` names what is missing, and the source cannot answer it.
 3. The candidate names a boundary and a possible concrete result rather than a generic concern.
 4. At least one validation-plan field is present and exact. `local` uses a bounded fixture; `deployment` asks an owner to observe a configuration, identity, route, policy, or runtime fact. Do not invent a plan for an inapplicable context, and never send audit traffic to a deployment.
 5. The fingerprint matches prior/current records for the same root cause.

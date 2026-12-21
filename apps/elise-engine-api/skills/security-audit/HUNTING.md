@@ -108,12 +108,15 @@ The block is in [SKILL.md](SKILL.md#promotion-procedure). Copy it verbatim into 
 
 1. A candidate needs a complete repository-relative source trace and evidence for the
    claimed root cause, including the strongest source-visible control.
-2. A proposed confirmed record needs a bounded local observed result, meaningful impact
+2. A proposed confirmed record needs a result the source shows, meaningful impact
    across a stated boundary, complete conditions, and no visible preventing layer.
+   Proof from the source is enough.
 3. Do not strengthen a crash into code execution, ordinary work into shared availability,
    or a same-principal action into privilege gain.
-4. If a required fact is not source-visible or locally observable, use
-   needs_validation. Name exact blockers; do not give it severity or speculative completion.
+4. If a required fact is not in the source, use needs_validation with one blocker:
+   server_code_absent, db_procedure_absent or deployment_config. Set `blocker` to it
+   and list what is missing in `blockers`. Not being able to run the code is no blocker.
+   Do not give it severity or speculative completion.
 5. A missing best practice with no affected principal/resource is excluded or hardening,
    not a finding. A candidate disproved by source is not needs_validation.
 6. Use the same source-derived fingerprint for the same root cause in every state.
@@ -177,8 +180,9 @@ Return exactly one JSON object, with no surrounding prose:
 
 Each `candidates` entry is schema-shaped except that it uses `proposed_verdict` in place of `verdict`:
 
-- `proposed_verdict: "confirmed"`: include every field required by the `confirmed` branch of `report-schema.json` other than `verdict`: `fingerprint`, title, description, `root_cause`, `intended_behavior`, ordered `trace`, `evidence`, `conditions`, target-neutral `execution`, `remediation`, `severity`, and `confidence`. The execution instructions describe only the bounded local check already performed. `payloads` holds the minimum test input, fixture, or native invocation. `observed_result` records actual local output. Overall severity must not exceed observed impact.
+- `proposed_verdict: "confirmed"`: include every field required by the `confirmed` branch of `report-schema.json` other than `verdict`: `fingerprint`, title, description, `root_cause`, `intended_behavior`, ordered `trace`, `evidence`, `conditions`, target-neutral `execution`, `remediation`, `severity`, and `confidence`. Source that proves the path is enough: a local check is optional. When one was run, the execution instructions describe only that bounded check, `payloads` holds the minimum test input, fixture, or native invocation, and `observed_result` records actual local output. Overall severity must not exceed the impact the source or the check establishes.
 - `proposed_verdict: "needs_validation"`: include every field required by that schema branch other than `verdict`: `fingerprint`, title, description, `claimed_root_cause`, ordered `trace`, `evidence`, nonempty `blockers`, and `validation_plan` with at least one applicable `local` or `deployment` step. Do not invent an inapplicable context. Do not include severity, execution, remediation, reason, or a confirmed `root_cause`. `deployment` is an owner-observed check, not a request to probe a live target.
+- Every candidate also names its identity, which the Runner uses to make two candidates one. `class` is one of `injection`, `access_control`, `resource_and_file_handling`, `cryptography_and_secrets`, `business_logic`, `feature_abuse_and_data_leakage`, `chained_trust_boundaries`, `absent_or_uneven_controls`, `state_and_lifecycle`, `web_protocol_and_auth`, `resource_exhaustion`, `memory_safety`, `protocols_and_messaging`, `cloud_and_deployment`, `client_side`, `ai_and_llm`, `supply_chain`, `data_isolation`, `desktop_mobile_and_local_ipc`. The file is the file of the `sink`. `function` is the function that holds the sink, written the same way every time: `outer.inner` for a nested function, `send(int)` and `send(String)` for overloads, `save#1` and `save#2` (in file order) for two functions of one name in a file. Always give `quote`, the exact code of the sink line, whether or not the sink is inside a function: the app keeps a decision only while the quoted code is unchanged. Outside any function, leave `function` out. A candidate with no class of the list, or with neither `function` nor a `quote` found in the file, is refused.
 
 Every assigned coverage ID appears exactly once in `units`. A `covered` unit needs an owner, nonempty `reviewed_paths` and `checks`, no unresolved fact, and no candidate. A `candidate` unit has the same owned evidence and is the only state that carries linked fingerprints. A `blocked` unit is an owned partial review with nonempty paths, checks, and unresolved facts but no fingerprint. All source paths are repository-relative, never absolute or traversal paths, and a directory path is written without a slash at the end. A trace with several entries begins at `entrypoint`, ends at `sink`, and labels intermediate steps `propagation`. Every check has its own canonical lowercase `agent_id` and nonempty `reviewed_paths`; the unit-level list is exactly the union of those owned paths. A `source` check uses `artifact: null`. A `local` check uses one successfully parent-promoted regular file beneath `agents/<check.agent_id>/artifacts/`; this permits a verifier to add independently owned evidence without taking ownership from the hunter. Never link scratch, an output-root file, or another check owner's artifact.
 

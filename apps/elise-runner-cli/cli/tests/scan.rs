@@ -212,6 +212,18 @@ fn scan_shows_the_model_spend_limit_and_folders_before_start_and_sends_any_model
 }
 
 #[test]
+fn scan_check_again_asks_the_engine_to_reuse_no_status_and_a_plain_scan_asks_for_nothing() {
+    let (engine, runner) = seeded();
+
+    let plain = runner.run(&["scan", "acme/widgets", "--yes", "--json"], "");
+    let again = runner.run(&["scan", "acme/widgets", "--check-again", "--yes", "--json"], "");
+
+    assert_eq!((plain.code, again.code), (0, 0), "{}{}", again.stdout, again.stderr);
+    let posts = engine.scan_posts();
+    assert_eq!((posts[0].get("check_again"), &posts[1]["check_again"]), (None, &json!(true)));
+}
+
+#[test]
 fn a_profile_or_effort_that_was_removed_or_a_broken_model_exits_2_and_says_what_to_do() {
     let (engine, runner) = seeded();
 

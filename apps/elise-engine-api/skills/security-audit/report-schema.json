@@ -5,11 +5,28 @@
     "oneOf": [
       {
         "type": "object",
-        "description": "A source-grounded vulnerability that was independently demonstrated.",
+        "description": "A source-grounded vulnerability that was proven by the source.",
         "properties": {
           "verdict": {
             "type": "string",
             "const": "confirmed"
+          },
+          "status_reused_from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Written by the Runner, never by the agent: the Scan that checked this status, when a later Scan of the same commit kept it."
+          },
+          "identity": {
+            "type": "object",
+            "description": "Written by the Runner, never by the agent: the class, file and function (or quoted text) that make two Findings one.",
+            "properties": {
+              "class": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "function": { "type": "string", "minLength": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["class", "file"],
+            "additionalProperties": false
           },
           "fingerprint": {
             "type": "string",
@@ -68,6 +85,10 @@
             },
             "required": ["summary", "who", "what_happens", "fix"],
             "additionalProperties": false
+          },
+          "needs_login": {
+            "type": "boolean",
+            "description": "True when an attacker must be signed in to reach the problem, false when anyone can."
           },
           "fix_at": {
             "type": "integer",
@@ -320,6 +341,23 @@
             "type": "string",
             "const": "needs_validation"
           },
+          "status_reused_from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Written by the Runner, never by the agent: the Scan that checked this status, when a later Scan of the same commit kept it."
+          },
+          "identity": {
+            "type": "object",
+            "description": "Written by the Runner, never by the agent: the class, file and function (or quoted text) that make two Findings one.",
+            "properties": {
+              "class": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "function": { "type": "string", "minLength": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["class", "file"],
+            "additionalProperties": false
+          },
           "fingerprint": {
             "type": "string",
             "minLength": 1,
@@ -437,8 +475,14 @@
               "additionalProperties": false
             }
           },
+          "blocker": {
+            "type": "string",
+            "enum": ["server_code_absent", "db_procedure_absent", "deployment_config"],
+            "description": "The one allowed reason the source cannot settle the claim. Not being able to run the code is never a blocker."
+          },
           "blockers": {
             "type": "array",
+            "description": "What is missing, one entry per missing fact.",
             "minItems": 1,
             "uniqueItems": true,
             "items": {
@@ -446,6 +490,33 @@
               "minLength": 1,
               "visibleContent": true
             }
+          },
+          "needs_login": {
+            "type": "boolean",
+            "description": "True when an attacker must be signed in to reach the problem, false when anyone can."
+          },
+          "estimated_severity": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low", "informational"],
+            "description": "A likely severity, an estimate only: it is shown marked as one and never counts in the Verdict."
+          },
+          "suggested_fix": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true,
+            "description": "What to check first, then the fix to make once it holds."
+          },
+          "missing_repo": {
+            "type": "object",
+            "description": "Written by the Runner from the facts, never by the agent: the repo that holds the missing server code, with the quoted source that names it.",
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "line": { "type": "integer", "minimum": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["name", "file", "line", "quote"],
+            "additionalProperties": false
           },
           "validation_plan": {
             "type": "object",
@@ -473,6 +544,7 @@
           "plain",
           "trace",
           "evidence",
+          "blocker",
           "blockers",
           "validation_plan"
         ],
@@ -485,6 +557,23 @@
           "verdict": {
             "type": "string",
             "const": "rejected"
+          },
+          "status_reused_from": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Written by the Runner, never by the agent: the Scan that checked this status, when a later Scan of the same commit kept it."
+          },
+          "identity": {
+            "type": "object",
+            "description": "Written by the Runner, never by the agent: the class, file and function (or quoted text) that make two Findings one.",
+            "properties": {
+              "class": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "function": { "type": "string", "minLength": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["class", "file"],
+            "additionalProperties": false
           },
           "fingerprint": {
             "type": "string",

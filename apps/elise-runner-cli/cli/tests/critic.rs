@@ -1,7 +1,9 @@
 mod support;
 
 use serde_json::{json, Value};
-use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_rule, AgentRunGiven, Engine, Runner, Stubs, CODE, CRITIC};
+use support::{
+    clean_critic, facts_answer, hunted_unit, job_with_profile, recon_entry, recon_rule, AgentRunGiven, Engine, Runner, Stubs, CODE, CRITIC,
+};
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
 const HUNTER: &str = "You are one hunter";
@@ -246,14 +248,14 @@ fn a_scoped_scan_records_a_gap_outside_its_folders_without_hunting_it() {
 
 #[test]
 fn a_candidate_of_a_reopened_unit_stays_on_that_unit_and_is_still_checked() {
-    let candidate = json!({"fingerprint": "fp-1", "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]});
+    let candidate = json!({"fingerprint": "fp-1", "class": "injection", "function": "fp-1", "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]});
     let units = [hunted_unit(API, "src/upload.ts", &[]), hunted_unit(UPLOAD, "src/upload.ts", &["fp-1"])];
     let first = json!({ "when": [HUNTER, "Your agent ID is hunter-1."], "answer": { "units": units, "candidates": [candidate] } });
     let rejected = json!({
         "verdict": "rejected", "fingerprint": "fp-1", "title": "Not a problem", "description": "A claim.", "claimed_root_cause": "A cause.",
         "trace": candidate["trace"].clone(), "evidence": [{"file": "src/upload.ts", "line": 1, "description": "the check"}], "reason": "The type is checked."
     });
-    let checker = json!({ "when": [CHECKER], "answer": {"decision": "rejected", "record": rejected} });
+    let checker = json!({ "when": [CHECKER], "answer": facts_answer(rejected) });
     let rules = [recon(0.0), first, critic_after(1, found(&[], &[UPLOAD])), later_hunter("hunter-2", &["u1"]), clean_critic(), checker];
     let mut scan = staged("standard", &rules);
 

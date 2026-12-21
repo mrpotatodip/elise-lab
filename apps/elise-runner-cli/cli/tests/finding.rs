@@ -40,6 +40,24 @@ fn a_prefix_returns_the_item_findings_lists() {
 }
 
 #[test]
+fn a_finding_whose_status_was_kept_from_an_earlier_scan_names_that_scan() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut kept = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
+    kept["statusReusedFrom"] = json!("000000000-earlier");
+    engine.add_finding(kept);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let text = runner.run(&["finding", "abababab"], "");
+    let json = runner.run(&["finding", "abababab", "--json"], "");
+
+    assert!(text.stdout.contains("Status: kept from Scan 000000000-earlier"), "{}", text.stdout);
+    assert_eq!(json_of(&json)["finding"]["statusReusedFrom"], "000000000-earlier");
+}
+
+#[test]
 fn the_finding_carries_its_decision() {
     let (_engine, runner) = seeded("start");
     let decided = runner.run(&["triage", "abababab", "--status", "fixed", "--json"], "");
@@ -60,6 +78,74 @@ fn the_full_fingerprint_works_and_so_does_the_text_form() {
     assert_eq!(full.code, 0, "{}", full.stderr);
     assert_eq!(text.code, 0, "{}", text.stderr);
     assert!(text.stdout.contains("SQL built from input") && text.stdout.contains("The query joins request text"), "{}", text.stdout);
+}
+
+#[test]
+fn a_finding_that_opened_again_shows_the_earlier_decision_in_both_forms() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut again = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
+    again["earlierDecision"] =
+        json!({ "status": "false_positive", "decidedBy": "Ada Rossi", "decidedAt": "2026-11-05T10:00:00.000Z", "acceptedUntil": null });
+    engine.add_finding(again);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let shown = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+    let text = runner.run(&["finding", "abababab"], "");
+
+    assert_eq!(shown["finding"]["earlierDecision"]["decidedBy"], "Ada Rossi", "{shown}");
+    assert!(
+        text.stdout.contains("Earlier decision: false positive by Ada Rossi on 2026-11-05. The code changed, so it is open again."),
+        "{}",
+        text.stdout
+    );
+}
+
+#[test]
+fn an_accepted_risk_keeps_its_end_date_beside_the_finding_that_opened_again() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut again = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
+    again["earlierDecision"] = json!({
+        "status": "accepted_risk", "decidedBy": "Ada Rossi",
+        "decidedAt": "2026-11-05T10:00:00.000Z", "acceptedUntil": "2027-01-04T10:00:00.000Z"
+    });
+    engine.add_finding(again);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let shown = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+    let text = runner.run(&["finding", "abababab"], "");
+
+    assert_eq!(shown["finding"]["earlierDecision"]["acceptedUntil"], "2027-01-04T10:00:00.000Z", "{shown}");
+    assert!(text.stdout.contains("by Ada Rossi on 2026-11-05, until 2027-01-04."), "{}", text.stdout);
+}
+
+#[test]
+fn a_finding_shows_its_exposure_estimate_and_missing_repo_in_both_forms_and_nothing_without_them() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut lead = finding_json(SCAN, "acme/widgets", None, "needs_validation", "SQL built from input");
+    lead["needsLogin"] = json!(false);
+    lead["estimatedSeverity"] = json!("high");
+    lead["missingRepo"] = json!({ "name": "acme/api", "file": "src/a.ts", "line": 3, "quote": "import api from \"acme/api\"" });
+    engine.add_finding(lead);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let shown = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+    let text = runner.run(&["finding", "abababab"], "");
+
+    assert_eq!(shown["finding"]["needsLogin"], false, "{shown}");
+    assert_eq!(shown["finding"]["estimatedSeverity"], "high", "{shown}");
+    assert_eq!(shown["finding"]["missingRepo"]["name"], "acme/api", "{shown}");
+    for line in ["Exposure: no login needed", "Likely severity: high (an estimate", "Missing repo: acme/api (src/a.ts:3: import api"] {
+        assert!(text.stdout.contains(line), "{line}: {}", text.stdout);
+    }
 }
 
 #[test]

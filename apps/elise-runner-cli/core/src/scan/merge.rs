@@ -176,6 +176,40 @@ fn decision(by: &str, fingerprints: &[String], same: impl Serialize, reason: &st
     json!({ "by": by, "fingerprints": fingerprints, "same": same, "reason": reason, "candidates": compared(fingerprints, candidates) })
 }
 
+fn match_key(identity: &Value) -> String {
+    let mut key = identity.clone();
+    if key["function"].is_string() {
+        if let Some(fields) = key.as_object_mut() {
+            fields.remove("quote");
+        }
+    }
+    key.to_string()
+}
+
+fn with_the_same_identity(candidates: &Candidates) -> Vec<Vec<String>> {
+    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (fingerprint, records) in candidates {
+        let identities: BTreeSet<String> =
+            records.iter().filter(|record| record["identity"].is_object()).map(|record| match_key(&record["identity"])).collect();
+        if let (Some(identity), 1) = (identities.first(), identities.len()) {
+            groups.entry(identity.clone()).or_default().push(fingerprint.clone());
+        }
+    }
+    groups.into_values().filter(|members| members.len() > 1).collect()
+}
+
+fn merge_same_identity(known: Known<'_>, candidates: &mut Candidates, ledger: &mut [Value], decisions: &mut Vec<Value>) {
+    for group in with_the_same_identity(candidates) {
+        let mut entry = decision("code", &group, Same::Yes, "same class, file and function", candidates);
+        if let Some(folded) = fold_new_into_one(&group.iter().collect::<Vec<_>>(), known, candidates, ledger) {
+            entry["candidates"] = json!(listed_in(&entry["candidates"], &folded.members));
+            entry["fingerprints"] = json!(folded.members);
+            entry["kept"] = json!(folded.kept);
+            decisions.push(entry);
+        }
+    }
+}
+
 fn merge_same_paths(known: Known<'_>, candidates: &mut Candidates, ledger: &mut [Value], decisions: &mut Vec<Value>) {
     for (fingerprint, _) in candidates.iter().filter(|(_, records)| records.len() > 1) {
         let mut entry = decision("code", std::slice::from_ref(fingerprint), Same::Yes, "several records under one ID", candidates);
@@ -317,6 +351,7 @@ pub(super) async fn merge_close(
     let decided = problems_in(phase.work, "decided-problems.json");
     let decided: BTreeSet<String> = decided.iter().filter_map(|problem| problem["fingerprint"].as_str()).map(str::to_string).collect();
     let known = Known { open, decided: &decided };
+    merge_same_identity(known, candidates, ledger, decisions);
     merge_same_paths(known, candidates, ledger, decisions);
     let close = connected(candidates);
     if close.is_empty() {
@@ -355,4 +390,18 @@ pub(super) async fn merge_close(
     }
     keep_within_the_file(decisions);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn candidates_in_one_function_group_even_when_their_quoted_code_differs() {
+        let record = |quote: &str| json!({"identity": {"class": "injection", "file": "a.ts", "function": "save", "quote": quote}});
+        let mut candidates = Candidates::new();
+        candidates.insert("one".to_string(), vec![record("x(1)")]);
+        candidates.insert("two".to_string(), vec![record("y(2)")]);
+        assert_eq!(with_the_same_identity(&candidates), vec![vec!["one".to_string(), "two".to_string()]]);
+    }
 }

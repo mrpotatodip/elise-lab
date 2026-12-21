@@ -1,6 +1,19 @@
 import { z } from "zod";
-import { LIVE_FINDINGS_BATCH_MAX } from "../constants";
-import { ATTACK_PATH_KIND_VALUES, FINDING_SEVERITY_VALUES } from "../enums";
+import {
+  FINDING_FILE_MAX,
+  FINDING_FUNCTION_MAX,
+  FINDING_QUOTE_MAX,
+  LIVE_FINDINGS_BATCH_MAX,
+  MISSING_REPO_NAME_MAX,
+  STATUS_REUSED_FROM_MAX,
+  SUGGESTED_FIX_MAX,
+} from "../constants";
+import {
+  ATTACK_PATH_KIND_VALUES,
+  FINDING_BLOCKER_VALUES,
+  FINDING_CLASS_VALUES,
+  FINDING_SEVERITY_VALUES,
+} from "../enums";
 
 // -----
 // The records of findings.json that a verifier decided
@@ -27,7 +40,24 @@ const AttackPathEntrySchema = z.object({
   line: z.number().int().optional().catch(undefined),
 });
 
+export const FindingIdentitySchema = z.object({
+  class: z.enum(FINDING_CLASS_VALUES),
+  file: z.string().min(1).max(FINDING_FILE_MAX),
+  function: z.string().min(1).max(FINDING_FUNCTION_MAX).optional(),
+  quote: z.string().min(1).max(FINDING_QUOTE_MAX).optional(),
+});
+
+export const MissingRepoSchema = z.object({
+  name: z.string().min(1).max(MISSING_REPO_NAME_MAX),
+  file: z.string().min(1).max(FINDING_FILE_MAX),
+  line: z.number().int().min(1),
+  quote: z.string().min(1).max(FINDING_QUOTE_MAX),
+});
+
 export const ConfirmedFindingRecordSchema = z.object({
+  identity: FindingIdentitySchema.optional().catch(undefined),
+  needs_login: z.boolean().optional().catch(undefined),
+  status_reused_from: z.string().min(1).max(STATUS_REUSED_FROM_MAX).optional().catch(undefined),
   verdict: z.literal("confirmed"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
@@ -41,12 +71,20 @@ export const ConfirmedFindingRecordSchema = z.object({
 });
 
 export const NeedsValidationFindingRecordSchema = z.object({
+  identity: FindingIdentitySchema.optional().catch(undefined),
+  needs_login: z.boolean().optional().catch(undefined),
+  suggested_fix: z.string().min(1).max(SUGGESTED_FIX_MAX).optional().catch(undefined),
+  estimated_severity: z.enum(FINDING_SEVERITY_VALUES).optional().catch(undefined),
+  missing_repo: MissingRepoSchema.optional().catch(undefined),
+  status_reused_from: z.string().min(1).max(STATUS_REUSED_FROM_MAX).optional().catch(undefined),
   verdict: z.literal("needs_validation"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
   description: z.string(),
   evidence: z.array(EvidenceSchema).default([]),
   validation_plan: z.object({ local: z.string().optional(), deployment: z.string().optional() }),
+  blocker: z.enum(FINDING_BLOCKER_VALUES).optional().catch(undefined),
+  blockers: z.array(z.string()).optional().catch(undefined),
   plain: FindingPlainSchema.optional(),
   trace: z.array(AttackPathEntrySchema).optional(),
 });
@@ -76,6 +114,8 @@ export const LiveFindingsSavedSchema = z.object({
   dropped: z.number().int().min(0),
 });
 
+export type MissingRepo = z.infer<typeof MissingRepoSchema>;
+export type FindingIdentity = z.infer<typeof FindingIdentitySchema>;
 export type FindingPlain = z.infer<typeof FindingPlainSchema>;
 export type ConfirmedFindingRecord = z.infer<typeof ConfirmedFindingRecordSchema>;
 export type NeedsValidationFindingRecord = z.infer<typeof NeedsValidationFindingRecordSchema>;

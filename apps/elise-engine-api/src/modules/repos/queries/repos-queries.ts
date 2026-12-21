@@ -19,7 +19,7 @@ import {
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { addBranchesTx, classifyBranchFailure } from "#/modules/branches";
-import { severityRank, triageView } from "#/modules/findings/queries";
+import { earlierDecisionsOf, exposureRank, severityRank, triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
   displayRepoUrlOf,
@@ -31,7 +31,14 @@ import {
 } from "#/modules/scan-ledger";
 import { sourceProviderOf, type SourceProviderId } from "#/providers/registry";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import { openAttackPath, openFindingPlain, openFindingText, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
+import {
+  openAttackPath,
+  openFindingPlain,
+  openFindingText,
+  openMissingRepo,
+  PLAIN_ONLY,
+  type Unsealer,
+} from "#/modules/sealed-data";
 import { branchStateOf, isUnresolved, latestScanOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
 import { weighedScanWhere } from "#/modules/verdict/queries";
 import { diffRowsEffect, entryOf, fixCheckDiffEffect } from "./diff-rows-queries";
@@ -134,40 +141,59 @@ export const repoFindingsEffect = (
   branchId?: string,
   unsealer: Unsealer = PLAIN_ONLY,
 ): Effect.Effect<Map<string, RepoFinding[]>, DbError> =>
-  Effect.tryPromise({
-    try: async () => {
-      const latest = latestPerProblem(db, tenantId, { branchId });
-      const found = await db
-        .select({
-          finding: scanFindings,
-          branchId: latest.branchId,
-          firstSeenScanId: latest.firstSeenScanId,
-          unchecked: latest.unchecked,
-          checkedNotFound: latest.checkedNotFound,
-          scansDisagree: latest.scansDisagree,
-          history: scanRepoFindings,
-          triage: scanFindingTriage,
-          person: partyPersons,
-          url: scanRepos.url,
-        })
-        .from(latest)
-        .innerJoin(scanFindings, eq(scanFindings.id, latest.rowId))
-        .innerJoin(scanRepos, eq(scanRepos.id, latest.repoId))
-        .leftJoin(scanRepoFindings, historyOn(latest))
-        .leftJoin(scanFindingTriage, triageOn(latest))
-        .leftJoin(partyPersons, eq(partyPersons.partyId, scanFindingTriage.setByPartyId))
-        .orderBy(latest.branchId, latest.fingerprint);
-      return Promise.all(
-        found.map(async (row) => ({
-          ...row,
-          finding: await openFindingText(unsealer, row.finding),
-          plain: await openFindingPlain(unsealer, row.finding.plainJson),
-          attackPath: await openAttackPath(unsealer, row.finding.attackPathJson),
-          triage: row.triage && { ...row.triage, note: await unsealer.textOrNull(row.triage.note) },
-        })),
-      );
-    },
-    catch: toDbError,
+  Effect.gen(function* () {
+    const latest = latestPerProblem(db, tenantId, { branchId });
+    const found = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select({
+            finding: scanFindings,
+            branchId: latest.branchId,
+            repoId: latest.repoId,
+            firstSeenScanId: latest.firstSeenScanId,
+            unchecked: latest.unchecked,
+            checkedNotFound: latest.checkedNotFound,
+            scansDisagree: latest.scansDisagree,
+            history: scanRepoFindings,
+            triage: scanFindingTriage,
+            person: partyPersons,
+            url: scanRepos.url,
+          })
+          .from(latest)
+          .innerJoin(scanFindings, eq(scanFindings.id, latest.rowId))
+          .innerJoin(scanRepos, eq(scanRepos.id, latest.repoId))
+          .leftJoin(scanRepoFindings, historyOn(latest))
+          .leftJoin(scanFindingTriage, triageOn(latest))
+          .leftJoin(partyPersons, eq(partyPersons.partyId, scanFindingTriage.setByPartyId))
+          .orderBy(
+            latest.branchId,
+            asc(exposureRank),
+            asc(severityRank),
+            sql`${scanFindings.identityHmac} asc nulls last`,
+            latest.fingerprint,
+          ),
+      catch: toDbError,
+    });
+    const earlierOf = yield* earlierDecisionsOf(
+      db,
+      tenantId,
+      found.map(({ finding, repoId }) => ({ repoId, earlierFingerprint: finding.earlierFingerprint })),
+    );
+    return yield* Effect.tryPromise({
+      try: () =>
+        Promise.all(
+          found.map(async (row) => ({
+            ...row,
+            earlierDecision: earlierOf({ repoId: row.repoId, earlierFingerprint: row.finding.earlierFingerprint }),
+            finding: await openFindingText(unsealer, row.finding),
+            plain: await openFindingPlain(unsealer, row.finding.plainJson),
+            attackPath: await openAttackPath(unsealer, row.finding.attackPathJson),
+            missingRepo: await openMissingRepo(unsealer, row.finding.missingRepoJson),
+            triage: row.triage && { ...row.triage, note: await unsealer.textOrNull(row.triage.note) },
+          })),
+        ),
+      catch: toDbError,
+    });
   }).pipe(
     Effect.map((rows) =>
       byBranchOf(rows, (row): RepoFinding => {
@@ -175,6 +201,7 @@ export const repoFindingsEffect = (
           finding,
           plain,
           attackPath,
+          missingRepo,
           firstSeenScanId,
           unchecked,
           checkedNotFound,
@@ -183,6 +210,7 @@ export const repoFindingsEffect = (
           triage,
           person,
           url,
+          earlierDecision,
         } = row;
         return {
           id: finding.id,
@@ -203,8 +231,13 @@ export const repoFindingsEffect = (
           needs: finding.needs,
           plain,
           attackPath,
+          needsLogin: finding.needsLogin,
+          estimatedSeverity: finding.estimatedSeverity,
+          missingRepo: missingRepo ?? null,
+          statusReusedFrom: finding.statusReusedFrom,
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView(triage, person) : null,
+          earlierDecision,
           state: branchStateOf(row),
           unchecked,
           checkedNotFound,

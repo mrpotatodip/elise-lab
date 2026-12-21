@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, or } from "drizzle-orm";
 import { Effect } from "effect";
 import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
@@ -45,6 +45,7 @@ export const heldFindingsEffect = (
   tenantId: string,
   repoId: string,
   fingerprints: readonly string[],
+  identityHmacs: readonly string[] = [],
 ): Effect.Effect<HeldFinding[], DbError> =>
   fingerprints.length === 0
     ? Effect.succeed([])
@@ -57,6 +58,8 @@ export const heldFindingsEffect = (
               findingId: scanFindings.findingId,
               file: scanFindings.file,
               evidenceFilesJson: scanFindings.evidenceFilesJson,
+              identityHmac: scanFindings.identityHmac,
+              codeHmac: scanFindings.codeHmac,
               decision: scanFindingTriage.status,
             })
             .from(scanFindings)
@@ -74,7 +77,10 @@ export const heldFindingsEffect = (
               and(
                 eq(scanFindings.tenantId, tenantId),
                 eq(scans.repoId, repoId),
-                inArray(scanFindings.fingerprint, [...fingerprints]),
+                or(
+                  inArray(scanFindings.fingerprint, [...fingerprints]),
+                  identityHmacs.length === 0 ? undefined : inArray(scanFindings.identityHmac, [...identityHmacs]),
+                ),
               ),
             )
             .orderBy(asc(scanFindings.createdAt), asc(scanFindings.id)),

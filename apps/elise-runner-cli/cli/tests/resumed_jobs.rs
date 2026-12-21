@@ -3,8 +3,8 @@ mod support;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use support::{
-    apart_rule, candidate, clean_critic, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule, AgentRunGiven,
-    Engine, Runner, Stubs, CODE, CRITIC, MERGE,
+    apart_rule, candidate, clean_critic, facts_answer, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule,
+    AgentRunGiven, Engine, Runner, Stubs, CODE, CRITIC, MERGE,
 };
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
@@ -129,7 +129,7 @@ fn rejected(fingerprint: &str) -> Value {
         "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
         "evidence": [{"file": "src/upload.ts", "line": 1, "description": "the check"}], "reason": "The type is checked."
     });
-    json!({ "when": [format!("Candidate fingerprint: {fingerprint}\n")], "answer": {"decision": "rejected", "record": record} })
+    json!({ "when": [format!("Candidate fingerprint: {fingerprint}\n")], "answer": facts_answer(record) })
 }
 
 const LIMIT_WORDS: &str = "You've hit your 5-hour limit · resets 5:40pm (Pacific/Auckland)";

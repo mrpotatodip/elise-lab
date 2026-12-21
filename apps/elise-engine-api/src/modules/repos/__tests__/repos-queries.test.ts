@@ -211,8 +211,8 @@ describe("listRepoFindingsSvc", () => {
       ["problem c", "open"],
       ["problem a", "open"],
       ["problem b", "fixed_by_code"],
-      ["problem e", "regressed"],
       ["problem d", "open"],
+      ["problem e", "regressed"],
     ]);
     expect(page.findings[0].triage).toMatchObject({ status: "false_positive" });
     expect(page.findings.find((finding) => finding.title === "problem d")).toMatchObject({

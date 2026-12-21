@@ -25,7 +25,6 @@ import {
   scanDiffEffect,
 } from "#/modules/repos/queries";
 import type { AddBranchBody, AddRepoBody } from "#/modules/repos/schemas";
-import { severityRank } from "#/modules/repos/utils";
 import { unsealerEffect, type Unsealer } from "#/modules/sealed-data";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
 
@@ -80,13 +79,7 @@ export const listRepoFindingsSvc = (
     const wanted = all
       .filter((finding) => (query.state ? finding.state === query.state : true))
       .filter((finding) => (query.severity ? finding.severity === query.severity : true))
-      .filter((finding) => (query.triage ? (finding.triage?.status ?? "open") === query.triage : true))
-      .toSorted(
-        (a, b) =>
-          severityRank(a.severity) - severityRank(b.severity) ||
-          a.firstSeenScanId.localeCompare(b.firstSeenScanId) ||
-          a.fingerprint.localeCompare(b.fingerprint),
-      );
+      .filter((finding) => (query.triage ? (finding.triage?.status ?? "open") === query.triage : true));
     const offset = query.cursor ? Number(query.cursor) : 0;
     const end = offset + query.limit;
     return { findings: wanted.slice(offset, end), nextCursor: wanted.length > end ? String(end) : null };

@@ -1,5 +1,6 @@
-use super::answer::{check_places, distinct, from_the_root, in_repo, Refusals};
+use super::answer::{check_places, clean_places, distinct, from_the_root, in_repo, Refusals};
 use super::candidates::usable;
+use super::identity::identity_of;
 use super::runner_phase::{listed, short, NOT_CHECKED};
 use crate::ledger::{defer_planned, Check, Evidence, Method};
 use serde::{Deserialize, Serialize};
@@ -32,7 +33,8 @@ struct Uncovered {
     reason: String,
 }
 
-fn candidate_of(repo: &Path, record: &Value) -> Result<(), String> {
+fn candidate_of(repo: &Path, record: &mut Value) -> Result<(), String> {
+    clean_places(repo, record);
     let fingerprint = record["fingerprint"].as_str().filter(|print| usable(print));
     let fingerprint = fingerprint.ok_or("every candidate needs a fingerprint of letters, digits and ._:/@+- only")?;
     if !matches!(record["proposed_verdict"].as_str(), Some("confirmed" | "needs_validation")) {
@@ -41,15 +43,19 @@ fn candidate_of(repo: &Path, record: &Value) -> Result<(), String> {
     if record["trace"].as_array().is_none_or(Vec::is_empty) {
         return Err(format!("candidate {fingerprint} needs a trace of repository files and lines"));
     }
-    check_places(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))
+    check_places(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))?;
+    let identity = identity_of(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))?;
+    record["identity"] = identity.to_json();
+    Ok(())
 }
 
 fn candidates_of(repo: &Path, answer: &Value, refusals: &mut Refusals) -> Result<(Vec<Value>, Vec<String>), String> {
     let list = answer["candidates"].as_array().ok_or("candidates must be a list, empty when there is none")?;
     let (mut good, mut bad) = (Vec::new(), Vec::new());
     for record in list {
-        match candidate_of(repo, record) {
-            Ok(()) => good.push(record.clone()),
+        let mut record = record.clone();
+        match candidate_of(repo, &mut record) {
+            Ok(()) => good.push(record),
             Err(why) => {
                 refusals.refuse(why)?;
                 bad.extend(record["fingerprint"].as_str().map(str::to_string));

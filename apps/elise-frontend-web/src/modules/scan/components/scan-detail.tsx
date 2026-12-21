@@ -21,6 +21,7 @@ import {
   scanCost,
   scanFailure,
   scanFindingsPanel,
+  scanNothingReportedText,
   scanPartialNote,
   scanPlural,
   scanProfileNote,
@@ -163,7 +164,7 @@ function ScanStatusNotice({ scan }: { scan: ScanStatus }) {
 function findingsDescription(scan: ScanStatus) {
   const { summary } = scan;
   if (!summary) return "What the scan reported. Open a row for the impact, evidence and fix.";
-  if (summary.total === 0) return "Nothing was reported.";
+  if (summary.total === 0) return scanNothingReportedText(scan.profileMet);
   const confirmed = summary.total - summary.needsValidation;
   return `${scanPlural(summary.total, "finding", "findings")}: ${confirmed} confirmed, ${summary.needsValidation} need a person to check. Open a row for the impact, evidence and fix.`;
 }
@@ -292,6 +293,7 @@ export function ScanDetail({ scanId }: { scanId: string }) {
                     repoLabel={owner ? `${owner}/${name}` : name}
                     commit={scan.commitSha ?? undefined}
                     commitTotals={scan.commitTotals}
+                    searchIncomplete={scan.profileMet === "none"}
                   />
                 </Suspense>
               </CardContent>

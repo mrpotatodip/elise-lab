@@ -13,6 +13,7 @@ import type { ScanFiles } from "#/lib/scan-file-types";
 import { ScanOptionsSchema, type ScanOptions } from "#/schemas";
 import { normalizeBranchName } from "#/modules/branches";
 import { scanHandoverFilesSvc } from "#/modules/decided-problems";
+import { checkedStatusesFilesSvc } from "#/modules/checked-statuses";
 import { previousMapFilesSvc, type PreviousMapStore } from "#/modules/previous-map";
 import {
   SCAN_PHASES_ORDER,
@@ -191,6 +192,9 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
       ...(previousMaps === undefined
         ? []
         : yield* previousMapFilesSvc(db, previousMaps, row.tenantId, row.repoUrl, row.ref ?? undefined, masterKey)),
+      ...(previousMaps === undefined || options.value.checkAgain === true || verifyOnly === true
+        ? []
+        : yield* checkedStatusesFilesSvc(db, previousMaps, row.tenantId, row.scanId, masterKey)),
     ];
     const handoverNames = handoverFiles.map((file) => file.name);
     const job: RunnerJob = {

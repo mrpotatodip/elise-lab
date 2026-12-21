@@ -1,3 +1,4 @@
+use super::reuse::version_of;
 use super::skill_text::{between, core_principles, fenced_after, part, read_file, RUNNER_RULES};
 use serde_json::{json, Value};
 use std::fs;
@@ -8,7 +9,15 @@ const SKILL: &str = "SKILL.md";
 const SCHEMA: &str = "report-schema.json";
 const JARGON: &str = "plain-jargon.json";
 
-pub(super) const CHECK_ANSWER: &str = r#"{"type":"object","properties":{"decision":{"type":"string","enum":["confirmed","needs_validation","rejected"]},"record":{"type":"object"}},"required":["decision","record"]}"#;
+pub(super) const CHECK_ANSWER: &str = r#"{"type":"object","properties":{"facts":{"type":"object","properties":{"entry":{"type":["object","null"]},"reach":{"type":["object","null"]},"guard":{"type":"object","properties":{"looked_for":{"type":"string"},"found":{"type":["object","null"]}},"required":["looked_for","found"]},"missing":{"type":["object","null"]}},"required":["entry","reach","guard","missing"]},"record":{"type":"object"}},"required":["facts","record"]}"#;
+
+const FACTS_RULES: &str = "You do not pick the status: the app sets it from your facts, so the same facts always give the same status. Answer these questions as facts. A fact about code is {\"file\": \"<path from the repository's root>\", \"line\": <number>, \"quote\": \"<the exact text at that line>\"}. The app looks for every quote in the file you name: a quote that is not there does not count, and your answer is refused.
+- entry: where the untrusted value enters, as a fact, or null when none does.
+- reach: how it reaches the harmful place, as a fact for that place, or null when it does not.
+- guard: {\"looked_for\": \"<the guard you searched for>\", \"found\": <a fact for the guard that stops it, or null when you found none>}.
+- missing: null, or {\"blocker\": \"server_code_absent|db_procedure_absent|deployment_config\", \"what\": \"<what is missing>\"} when one of those three blockers keeps the source from proving the path. When the code that is missing lives in another repo and the source names it, add \"repo\": {\"name\": \"<the repo's name>\", \"file\": ..., \"line\": ..., \"quote\": \"<the exact text that contains the name>\"}; without a quote that holds the name, the name is dropped.
+Also put these in the record: needs_login (true when an attacker must be signed in to reach the problem, false when anyone can), and for needs_validation only estimated_severity (critical, high, medium, low or informational: a likely severity, shown as an estimate and never counted in the Verdict) and suggested_fix (what to check first, then the fix).
+The record you return must have the verdict the facts give: rejected when entry or reach is null or a guard was found, needs_validation when a blocker is named (set the record's blocker to it), otherwise confirmed.";
 
 fn plain_rules(reporting: &str, folder: &Path) -> Result<String, String> {
     let rules = part(between(reporting, "### Plain words in the record", "### Phase 5:"), "rules for the plain fields")?;
@@ -40,6 +49,20 @@ impl Skill {
             plain_rules: plain_rules(&reporting, folder)?,
             folder: folder.to_path_buf(),
         })
+    }
+
+    pub(super) fn version(&self) -> String {
+        let texts = [
+            self.candidate_prompt.as_str(),
+            self.record_checks.as_str(),
+            self.principles.as_str(),
+            self.schema.as_str(),
+            self.plain_rules.as_str(),
+            FACTS_RULES,
+            CHECK_ANSWER,
+            include_str!("checker_prompt.rs"),
+        ];
+        version_of(&texts)
     }
 
     fn companion_rules(&self, units: &[Value]) -> Vec<String> {
@@ -136,8 +159,9 @@ impl About<'_> {
         } else {
             parts.push(format!("The candidate:\n{}", Value::Array(candidate.to_vec())));
         }
+        parts.push(FACTS_RULES.to_string());
         parts.push(format!(
-            "Answer with {{\"decision\": \"confirmed|needs_validation|rejected\", \"record\": {{...}}}}. The record's verdict is your decision and its fingerprint is {}.",
+            "Answer with {{\"facts\": {{\"entry\": ..., \"reach\": ..., \"guard\": ..., \"missing\": ...}}, \"record\": {{...}}}}, not with a \"decision\". The record's fingerprint is {}.",
             self.fingerprint
         ));
         parts.join("\n\n")

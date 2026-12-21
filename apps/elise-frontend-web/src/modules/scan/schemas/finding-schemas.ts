@@ -5,6 +5,7 @@ import type {
   Finding as RecordedFinding,
   FindingPlain,
   FindingTriage,
+  MissingRepo,
   RepoFinding,
 } from "@repo/contracts/elise";
 
@@ -62,9 +63,13 @@ export type FindingDetail = {
   evidence: string | null;
   fix: string | null;
   needs: string | null;
+  statusReusedFrom?: string | null;
   plain?: FindingPlain;
   attackPath?: AttackPathStep[];
   crossCheck?: CrossCheckVerdict | null;
+  needsLogin?: boolean | null;
+  estimatedSeverity?: Severity | null;
+  missingRepo?: MissingRepo | null;
   triage: Pick<FindingTriage, "status" | "note" | "acceptedUntil"> | null;
 };
 
@@ -118,9 +123,13 @@ export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
     evidence: f.evidence,
     fix: f.fix,
     needs: f.needs,
+    statusReusedFrom: f.statusReusedFrom,
     plain: f.plain,
     attackPath: f.attackPath,
     crossCheck: f.crossCheck,
+    needsLogin: f.needsLogin,
+    estimatedSeverity: f.estimatedSeverity,
+    missingRepo: f.missingRepo,
     triage: f.triage ? { status: f.triage.status, note: f.triage.note, acceptedUntil: f.triage.acceptedUntil } : null,
   },
 });

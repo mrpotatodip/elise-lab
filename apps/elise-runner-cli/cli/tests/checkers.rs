@@ -2,8 +2,8 @@ mod support;
 
 use serde_json::{json, Value};
 use support::{
-    apart_rule, candidate, clean_critic, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule, Engine,
-    Runner, Stubs, CODE, MERGE,
+    apart_rule, candidate, clean_critic, facts_answer, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule,
+    Engine, Runner, Stubs, CODE, MERGE,
 };
 
 const UPLOAD: &str = "u2";
@@ -45,7 +45,7 @@ fn about(fingerprint: &str) -> String {
 }
 
 fn checked(fingerprint: &str, record: Value) -> Value {
-    json!({"when": [about(fingerprint)], "answer": {"decision": record["verdict"], "record": record}})
+    json!({"when": [about(fingerprint)], "answer": facts_answer(record)})
 }
 
 fn with(mut rule: Value, field: &str, value: Value) -> Value {
@@ -62,6 +62,7 @@ struct Scan {
     merge: Value,
     open: Vec<&'static str>,
     decided: Vec<&'static str>,
+    checked_before: Option<Value>,
 }
 
 fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
@@ -80,7 +81,7 @@ fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
     let named: Vec<&str> = candidates.as_array().unwrap().iter().filter_map(|record| record["fingerprint"].as_str()).collect();
     let merge = apart_rule(&named);
     let answer = json!({ "units": units, "candidates": candidates });
-    Scan { engine, runner, stubs, answer, rules: rules.to_vec(), merge, open: Vec::new(), decided: Vec::new() }
+    Scan { engine, runner, stubs, answer, rules: rules.to_vec(), merge, open: Vec::new(), decided: Vec::new(), checked_before: None }
 }
 
 fn two_candidates(rules: &[Value]) -> Scan {
@@ -109,7 +110,7 @@ impl Scan {
         self.stubs.script_agents(&rules);
         let mut job: Value = serde_json::from_str(&job_with_profile("scan_c", profile, PHASES)).unwrap();
         let handed = [("open-problems.json", &self.open), ("decided-problems.json", &self.decided)];
-        let files: Vec<Value> = handed
+        let mut files: Vec<Value> = handed
             .into_iter()
             .filter(|(_, prints)| !prints.is_empty())
             .map(|(name, prints)| {
@@ -117,6 +118,9 @@ impl Scan {
                 json!({"name": name, "content": json!({"problems": problems}).to_string()})
             })
             .collect();
+        if let Some(before) = &self.checked_before {
+            files.push(json!({"name": "checked-statuses.json", "content": before.to_string()}));
+        }
         job["handoverFiles"] = json!(files);
         self.engine.queue_job(job.to_string());
     }
@@ -192,6 +196,29 @@ fn candidates_on_the_same_code_path_are_checked_once_and_the_scan_records_it() {
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "rejected")]));
     assert_eq!(decisions(&result), [decision("code", "yes", &["fp-1", "fp-2"]), decision("merge-1", "no", &["fp-1", "fp-3"])]);
     assert_eq!(json_file(&result, "run-metadata.json")["merge_decisions"][1]["reason"], "read both");
+}
+
+#[test]
+fn candidates_of_one_class_file_and_function_are_one_finding_with_every_location() {
+    let same = |fingerprint: &str| with(candidate(fingerprint), "function", json!("save"));
+    let candidates = json!([same("fp-1"), same("fp-2"), candidate("fp-3")]);
+    let rules = [checked("fp-1", confirmed("fp-1", 1)), checked("fp-3", confirmed("fp-3", 3))];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"]), hunted(ACCESS, &["fp-2", "fp-3"])], candidates, &rules);
+    scan.merge = judged(&["fp-1", "fp-3"], "no");
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 2, "fp-2 is fp-1 again");
+    assert_eq!(unit(&result, ACCESS)["result_fingerprints"], json!(["fp-1", "fp-3"]));
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "confirmed")]));
+    assert_eq!(decisions(&result)[0], decision("code", "yes", &["fp-1", "fp-2"]));
+    let runs = scan.checker_runs();
+    let prompt = &runs.iter().find(|run| run.prompt.contains(&about("fp-1"))).unwrap().prompt;
+    assert!(prompt.contains("\"line\":1") && prompt.contains("\"line\":2"), "both places reach the checker: {prompt}");
+    let saved = json_file(&result, "findings.json");
+    let first = saved.as_array().unwrap().iter().find(|record| record["fingerprint"] == "fp-1").unwrap();
+    assert_eq!(first["identity"], json!({"class": "injection", "file": "src/upload.ts", "function": "save"}));
 }
 
 #[test]
@@ -413,6 +440,29 @@ fn an_open_problem_is_checked_once_whether_or_not_a_hunter_found_it_again() {
 }
 
 #[test]
+fn a_scan_that_finds_no_candidate_still_looks_again_at_every_open_problem() {
+    let mut scan = staged(
+        vec![hunted(UPLOAD, &[]), hunted(ACCESS, &[])],
+        json!([]),
+        &[
+            looked("fp-old", "still_there"),
+            looked("fp-fixed", "gone"),
+            json!({"when": [LOOK_AGAIN, "Open problem fingerprint: fp-lost\n"], "text": "no"}),
+        ],
+    );
+    scan.open = vec!["fp-old", "fp-fixed", "fp-lost"];
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(scan.checker_runs().is_empty());
+    assert_eq!(scan.open_runs().len(), 4, "one each for the three, and one retry for the third");
+    assert_eq!(open_answers(&result), pairs(&[("fp-old", "still_there"), ("fp-fixed", "gone"), ("fp-lost", "not_reached")]));
+    let details = json_file(&result, "run-metadata.json");
+    assert_eq!((details["run_status"].as_str(), details["incomplete_reason"].as_str()), (Some("incomplete"), Some("area_not_checked")));
+}
+
+#[test]
 fn a_copy_of_an_open_problem_is_merged_into_it_and_never_the_other_way() {
     let mut scan = two_candidates(&[checked("fp-2", confirmed("fp-2", 1))]);
     scan.merge = judged(&["fp-1", "fp-2"], "yes");
@@ -509,8 +559,8 @@ fn a_bad_answer_gets_one_retry_that_says_what_was_wrong() {
         vec![hunted(UPLOAD, &["fp-1"])],
         json!([candidate("fp-1")]),
         &[
-            json!({"when": ["was refused", "has no line 99"], "answer": {"decision": "confirmed", "record": confirmed("fp-1", 1)}}),
-            checked("fp-1", confirmed("fp-1", 99)),
+            json!({"when": ["was refused", "has no line 99"], "answer": facts_answer(confirmed("fp-1", 1))}),
+            json!({"when": [about("fp-1")], "answer": {"facts": facts_answer(confirmed("fp-1", 1))["facts"], "record": confirmed("fp-1", 99)}}),
         ],
     );
 
@@ -529,7 +579,7 @@ fn an_answer_without_the_plain_fields_is_refused_and_asked_again() {
         vec![hunted(UPLOAD, &["fp-1"])],
         json!([candidate("fp-1")]),
         &[
-            json!({"when": ["was refused", "missing required field \"plain\""], "answer": {"decision": "confirmed", "record": confirmed("fp-1", 1)}}),
+            json!({"when": ["was refused", "missing required field \"plain\""], "answer": facts_answer(confirmed("fp-1", 1))}),
             checked("fp-1", without_plain),
         ],
     );
@@ -539,6 +589,94 @@ fn an_answer_without_the_plain_fields_is_refused_and_asked_again() {
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 2, "the first answer is refused and the checker is asked once more");
     assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
+}
+
+fn with_quote(mut answer: Value, quote: &str) -> Value {
+    answer["facts"]["reach"]["quote"] = json!(quote);
+    answer
+}
+
+#[test]
+fn a_quote_that_is_not_in_the_file_is_retried_once_then_the_candidate_is_recorded_as_not_covered() {
+    let wrong = |fingerprint: &str| json!({"when": [about(fingerprint)], "answer": with_quote(facts_answer(confirmed(fingerprint, 1)), "this text is nowhere")});
+    let mut scan = two_candidates(&[wrong("fp-2"), checked("fp-1", confirmed("fp-1", 1))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 3, "one retry, then no more");
+    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
+    let left = unit(&result, ACCESS);
+    assert!(left["unresolved"][0].as_str().unwrap().starts_with("area_not_checked: candidate fp-2"), "{left}");
+}
+
+#[test]
+fn the_facts_and_the_row_that_decided_are_saved_with_the_scan() {
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let saved = json_file(&result, "status-facts.json");
+    let rows: Vec<(&str, &str, &str)> = saved
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (entry["fingerprint"].as_str().unwrap(), entry["status"].as_str().unwrap(), entry["row"].as_str().unwrap()))
+        .collect();
+    assert_eq!(rows, [("fp-1", "confirmed", "proven"), ("fp-2", "rejected", "no_entry")]);
+    assert_eq!(saved[0]["facts"]["entry"]["quote"], "line1 = 1");
+}
+
+const CLONED_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn checked_earlier(commit: &str, model: &str) -> Value {
+    let mut first = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+    let result = first.run("standard");
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let entries = json_file(&result, "status-facts.json");
+    json!({"scans": [{"scanId": "scan_before", "commit": commit, "model": model, "effort": "high", "entries": entries}]})
+}
+
+#[test]
+fn a_second_scan_of_the_same_commit_keeps_the_statuses_already_checked_and_runs_no_checker() {
+    let earlier = checked_earlier(CLONED_COMMIT, "claude-sonnet-5-5");
+    let mut again = two_candidates(&[]);
+    again.checked_before = Some(earlier);
+
+    let result = again.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(again.checker_runs().len(), 0);
+    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into()), ("fp-2".into(), "rejected".into())]);
+    let records = json_file(&result, "findings.json");
+    assert_eq!(records[0]["status_reused_from"], "scan_before");
+}
+
+#[test]
+fn a_second_scan_checks_again_when_the_commit_or_the_model_changed() {
+    for (commit, model) in [("fedcba9876543210fedcba9876543210fedcba98", "claude-sonnet-5-5"), (CLONED_COMMIT, "claude-opus-5-1")] {
+        let earlier = checked_earlier(commit, model);
+        let mut again = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+        again.checked_before = Some(earlier);
+
+        let result = again.run("standard");
+
+        assert_eq!(result["state"], "succeeded", "{result}");
+        assert_eq!(again.checker_runs().len(), 2, "{commit} {model}");
+    }
+}
+
+#[test]
+fn a_record_whose_verdict_is_not_the_one_the_facts_give_is_refused() {
+    let disagrees =
+        json!({"when": [about("fp-1")], "answer": {"facts": facts_answer(rejected("fp-1"))["facts"], "record": confirmed("fp-1", 1)}});
+    let mut scan = two_candidates(&[disagrees, checked("fp-2", rejected("fp-2"))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(verdicts(&result).iter().all(|(print, _)| print != "fp-1"), "{result}");
 }
 
 #[test]
@@ -598,7 +736,7 @@ fn the_report_tells_a_confirmed_finding_from_a_lead() {
             "what_happens": "A user might send files big enough to slow the site.", "check": "Ask whoever runs the server for its upload size limit."
         },
         "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
-        "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no limit"}], "blockers": ["The proxy settings are not in the repository."],
+        "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no limit"}], "blocker": "deployment_config", "blockers": ["The proxy settings are not in the repository."],
         "validation_plan": {"deployment": "Ask the owner for the proxy's body limit."}
     });
     let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", lead)]);
@@ -611,6 +749,70 @@ fn the_report_tells_a_confirmed_finding_from_a_lead() {
     assert!(file("FINDINGS-DETAIL.md").contains("Upload accepts any type"), "{result}");
     let leads = file("NEEDS-VALIDATION.md");
     assert!(leads.contains("Proxy may allow large bodies") && !leads.contains("Upload accepts any type"), "{leads}");
+    assert!(
+        leads.contains("deployment_config") && leads.contains("The proxy settings are not in the repository."),
+        "the lead shows its blocker and what is missing: {leads}"
+    );
+}
+
+fn lead_with_advice() -> Value {
+    let lead = json!({
+        "verdict": "needs_validation", "fingerprint": "fp-2", "title": "Proxy may allow large bodies", "description": "The size limit is not in the code.",
+        "claimed_root_cause": "No size limit.",
+        "plain": {
+            "summary": "Large uploads might not be stopped.", "who": "Any signed-in user",
+            "what_happens": "A user might send files big enough to slow the site.", "check": "Ask whoever runs the server for its upload size limit."
+        },
+        "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 2, "scope": "upload", "description": "the write"}],
+        "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no limit"}], "blocker": "server_code_absent", "blockers": ["The server repo is not here."],
+        "validation_plan": {"deployment": "Ask the owner for the proxy's body limit."},
+        "needs_login": false, "estimated_severity": "high", "suggested_fix": "Check the size limit in the server repo first, then cap the body."
+    });
+    let mut answer = facts_answer(lead);
+    answer["facts"]["missing"]["repo"] = json!({"name": "line3", "file": "src/upload.ts", "line": 3, "quote": "line3 = 3"});
+    answer
+}
+
+fn finding_of(result: &Value, fingerprint: &str) -> Value {
+    json_file(result, "findings.json").as_array().unwrap().iter().find(|f| f["fingerprint"] == fingerprint).unwrap().clone()
+}
+
+#[test]
+fn a_lead_keeps_its_exposure_estimate_fix_and_the_missing_repo_with_its_quote() {
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), json!({"when": [about("fp-2")], "answer": lead_with_advice()})]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let lead = finding_of(&result, "fp-2");
+    assert_eq!(lead["needs_login"], false, "{lead}");
+    assert_eq!(lead["estimated_severity"], "high", "{lead}");
+    assert_eq!(lead["suggested_fix"], "Check the size limit in the server repo first, then cap the body.", "{lead}");
+    assert_eq!(lead["missing_repo"], json!({"name": "line3", "file": "src/upload.ts", "line": 3, "quote": "line3 = 3"}), "{lead}");
+}
+
+#[test]
+fn a_missing_repo_without_its_quote_in_the_source_is_not_named() {
+    let mut answer = lead_with_advice();
+    answer["facts"]["missing"]["repo"]["quote"] = json!("acme/api is not in this file");
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), json!({"when": [about("fp-2")], "answer": answer})]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let lead = finding_of(&result, "fp-2");
+    assert_eq!((lead["verdict"].as_str(), lead.get("missing_repo")), (Some("needs_validation"), None), "{lead}");
+}
+
+#[test]
+fn a_confirmed_finding_carries_no_estimate() {
+    let record = with(confirmed("fp-1", 1), "estimated_severity", json!("critical"));
+    let mut scan = two_candidates(&[checked("fp-1", record), checked("fp-2", rejected("fp-2"))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(finding_of(&result, "fp-1").get("estimated_severity"), None);
 }
 
 #[test]

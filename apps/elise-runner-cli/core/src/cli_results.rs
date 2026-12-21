@@ -55,6 +55,7 @@ pub struct ScanDetail {
     pub commit_sha: Option<String>,
     pub status: String,
     pub profile: Option<String>,
+    pub profile_met: Option<String>,
     pub created_at: String,
     pub finished_at: Option<String>,
     pub error: Option<String>,
@@ -72,6 +73,24 @@ pub struct ScanDetail {
 pub struct Triage {
     pub status: String,
     pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EarlierDecision {
+    pub status: String,
+    pub decided_by: Option<String>,
+    pub decided_at: String,
+    #[serde(default)]
+    pub accepted_until: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+pub struct MissingRepo {
+    pub name: String,
+    pub file: String,
+    pub line: i64,
+    pub quote: String,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
@@ -102,11 +121,16 @@ pub struct FindingRow {
     pub fix: Option<String>,
     pub needs: Option<String>,
     pub triage: Option<Triage>,
+    pub earlier_decision: Option<EarlierDecision>,
+    pub needs_login: Option<bool>,
+    pub estimated_severity: Option<String>,
+    pub missing_repo: Option<MissingRepo>,
     pub cross_check: Option<CrossCheck>,
     pub open: Option<bool>,
     pub latest_scan: Option<LatestScan>,
     pub attack_path: Option<Value>,
     pub plain: Option<Value>,
+    pub status_reused_from: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -303,11 +327,16 @@ fn finding_of_file(scan_id: &str, repo: &str, item: &Value) -> Option<FindingRow
         fix: None,
         needs: None,
         triage: None,
+        earlier_decision: None,
+        needs_login: None,
+        estimated_severity: None,
+        missing_repo: None,
         cross_check: None,
         open: None,
         latest_scan: None,
         attack_path: None,
         plain: None,
+        status_reused_from: None,
     })
 }
 

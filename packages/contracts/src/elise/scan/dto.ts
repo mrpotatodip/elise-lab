@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS, SCAN_MODEL_ID_MAX } from "../constants";
 import { CrossCheckVerdictSchema } from "../cross-check";
-import { FindingPlainSchema } from "../live-finding";
+import { FindingPlainSchema, MissingRepoSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
   ATTACK_PATH_KIND_VALUES,
@@ -298,6 +298,13 @@ export const FindingTriageSchema = z.object({
   decidedBy: z.string().nullable().default(null),
 });
 
+export const EarlierDecisionSchema = z.object({
+  status: z.enum(FINDING_TRIAGE_STATUS_VALUES),
+  decidedBy: z.string().nullable(),
+  decidedAt: z.string(),
+  acceptedUntil: z.string().nullable(),
+});
+
 export const AttackPathStepSchema = z.object({
   kind: z.enum(ATTACK_PATH_KIND_VALUES),
   label: z.string(),
@@ -328,6 +335,11 @@ export const FindingSchema = z.object({
   createdAt: z.string(),
   triage: FindingTriageSchema.nullable(),
   crossCheck: CrossCheckVerdictSchema.nullable().optional(),
+  earlierDecision: EarlierDecisionSchema.nullable().optional(),
+  needsLogin: z.boolean().nullable().optional(),
+  estimatedSeverity: z.enum(FINDING_SEVERITY_VALUES).nullable().optional(),
+  missingRepo: MissingRepoSchema.nullable().optional(),
+  statusReusedFrom: z.string().nullable().optional(),
 });
 
 export const FindingListItemSchema = FindingSchema.extend({
@@ -404,6 +416,7 @@ export type SetAnthropicKeyBody = z.infer<typeof SetAnthropicKeyBodySchema>;
 export type UsageBudgetChange = z.infer<typeof UsageBudgetChangeSchema>;
 export type SettingsChange = z.infer<typeof SettingsChangeSchema>;
 export type FindingTriage = z.infer<typeof FindingTriageSchema>;
+export type EarlierDecision = z.infer<typeof EarlierDecisionSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
 export type FindingListItem = z.infer<typeof FindingListItemSchema>;
 export type FindingList = z.infer<typeof FindingListSchema>;

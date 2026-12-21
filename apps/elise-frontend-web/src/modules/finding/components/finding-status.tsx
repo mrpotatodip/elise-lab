@@ -2,14 +2,37 @@ import type { ReactNode } from "react";
 import { Badge } from "#/components/ui/badge";
 import { cn } from "#/lib/utils";
 import { ScanTime } from "#/modules/scan";
-import type { FindingState, FindingTriage } from "../schemas";
+import type { EarlierDecision, FindingState, FindingTriage } from "../schemas";
 import { FINDING_STATUS_BADGE, findingStatusKey } from "../utils";
 
 type FindingStatusProps = {
   state: FindingState;
   triage: FindingTriage | null;
   fixedOn?: string | null;
+  earlierDecision?: EarlierDecision | null;
 };
+
+const EARLIER_DECISION_TEXT = {
+  fixed: "Marked fixed",
+  false_positive: "Dismissed as a false positive",
+  accepted_risk: "Risk accepted",
+  duplicate: "Marked a duplicate",
+  open: "Left open",
+} as const;
+
+function EarlierDecisionText({ earlier }: { earlier: EarlierDecision }) {
+  return (
+    <>
+      {EARLIER_DECISION_TEXT[earlier.status]} by {earlier.decidedBy ?? "a team member"} on{" "}
+      <ScanTime value={earlier.decidedAt} />
+      {earlier.status === "accepted_risk" && earlier.acceptedUntil && (
+        <>
+          , until <ScanTime value={earlier.acceptedUntil} />
+        </>
+      )}
+    </>
+  );
+}
 
 const whoOf = (triage: FindingTriage | null) => triage?.decidedBy ?? "a team member";
 
@@ -26,9 +49,15 @@ export function FindingStatusBadge({ state, triage }: Pick<FindingStatusProps, "
 // and when. An accepted risk also says when it blocks again and why it was
 // accepted. It is only there when a person or a scan settled the finding.
 // -----
-export function FindingDecisionNote({ state, triage, fixedOn }: FindingStatusProps) {
+export function FindingDecisionNote({ state, triage, fixedOn, earlierDecision }: FindingStatusProps) {
   const key = findingStatusKey(state, triage);
-  if (key === "open" || key === "came_back") return null;
+  if (key === "open" || key === "came_back") {
+    return earlierDecision ? (
+      <span className="text-sm leading-relaxed text-muted-foreground">
+        Open again: the code changed. <EarlierDecisionText earlier={earlierDecision} />
+      </span>
+    ) : null;
+  }
 
   const verb =
     key === "accepted_risk"
@@ -74,10 +103,23 @@ const TONE = {
 
 type Banner = { tone: keyof typeof TONE; title: ReactNode; body: ReactNode };
 
-function bannerOf({ state, triage, fixedOn }: FindingStatusProps): Banner {
+function bannerOf({ state, triage, fixedOn, earlierDecision }: FindingStatusProps): Banner {
   const key = findingStatusKey(state, triage);
   const who = whoOf(triage);
   const when = <ScanTime value={triage?.updatedAt} />;
+
+  if (earlierDecision && (key === "open" || key === "came_back")) {
+    return {
+      tone: "warning",
+      title: "Open again: the code changed",
+      body: (
+        <>
+          <EarlierDecisionText earlier={earlierDecision} />. The code it was decided on is different now, so the
+          decision does not carry over. Check it again, then decide below.
+        </>
+      ),
+    };
+  }
 
   switch (key) {
     case "fixed_by_scan":

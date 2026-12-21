@@ -507,12 +507,27 @@ pub fn numbered_lines() -> String {
     (1..=60).map(|n| format!("export const line{n} = {n};\n")).collect()
 }
 
+pub fn facts_answer(record: serde_json::Value) -> serde_json::Value {
+    use serde_json::{json, Value};
+    let place = |at: &Value| {
+        let line = at["trace"][0]["line"].as_u64().unwrap_or(1);
+        json!({"file": at["trace"][0]["file"], "line": line, "quote": format!("line{line} = {line}")})
+    };
+    let (entry, reach) = if record["verdict"] == "rejected" { (Value::Null, Value::Null) } else { (place(&record), place(&record)) };
+    let missing = match record["blocker"].as_str() {
+        Some(blocker) => json!({"blocker": blocker, "what": "something the code does not hold"}),
+        None => Value::Null,
+    };
+    let facts = json!({"entry": entry, "reach": reach, "guard": {"looked_for": "a type check", "found": null}, "missing": missing});
+    json!({"facts": facts, "record": record})
+}
+
 pub fn line_of(fingerprint: &str) -> u64 {
     fingerprint.rsplit('-').next().and_then(|number| number.parse().ok()).unwrap_or(1)
 }
 
 pub fn candidate(fingerprint: &str) -> serde_json::Value {
-    serde_json::json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
+    serde_json::json!({"fingerprint": fingerprint, "class": "injection", "function": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
 }
 
 pub const CRITIC: &str = "You are the coverage critic";
