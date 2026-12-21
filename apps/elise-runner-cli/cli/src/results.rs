@@ -73,6 +73,7 @@ pub const FINDING_NAMES: Names = Names {
         "fix",
         "needs",
         "triage",
+        "earlierDecision",
         "crossCheck",
         "open",
         "latestScan",
@@ -81,6 +82,14 @@ pub const FINDING_NAMES: Names = Names {
 };
 
 fn finding_json(finding: &FindingRow) -> Value {
+    let mut shown = finding_fields(finding);
+    if let Some(earlier) = &finding.earlier_decision {
+        shown["earlierDecision"] = json!(earlier);
+    }
+    shown
+}
+
+fn finding_fields(finding: &FindingRow) -> Value {
     json!({
         "scanId": finding.scan_id,
         "repo": finding.repo,
@@ -598,6 +607,11 @@ fn print_finding(finding: &FindingRow) {
     if let Some(triage) = &finding.triage {
         let note = triage.note.as_deref().map(|note| format!(": {note}")).unwrap_or_default();
         println!("Decision: {}{note}", status_text(&triage.status));
+    }
+    if let Some(earlier) = &finding.earlier_decision {
+        let who = earlier.decided_by.as_deref().unwrap_or("a team member");
+        let day = earlier.decided_at.get(..10).unwrap_or(&earlier.decided_at);
+        println!("Earlier decision: {} by {who} on {day}. The code changed, so it is open again.", status_text(&earlier.status));
     }
     if let Some(line) = not_seen(finding) {
         println!("Latest Scan: {line}");

@@ -34,21 +34,51 @@ pub(super) enum Scope {
     Text(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug)]
 pub(super) struct Identity {
     pub(super) class: String,
     pub(super) file: String,
     pub(super) scope: Scope,
+    pub(super) code: Option<String>,
 }
 
 impl Identity {
+    fn key(&self) -> (&str, &str, &Scope) {
+        (&self.class, &self.file, &self.scope)
+    }
+
     pub(super) fn to_json(&self) -> Value {
         let mut identity = json!({ "class": self.class, "file": self.file });
         match &self.scope {
-            Scope::Function(name) => identity["function"] = json!(name),
+            Scope::Function(name) => {
+                identity["function"] = json!(name);
+                if let Some(code) = &self.code {
+                    identity["quote"] = json!(code);
+                }
+            }
             Scope::Text(quote) => identity["quote"] = json!(quote),
         }
         identity
+    }
+}
+
+impl PartialEq for Identity {
+    fn eq(&self, other: &Self) -> bool {
+        self.key() == other.key()
+    }
+}
+
+impl Eq for Identity {}
+
+impl PartialOrd for Identity {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Identity {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.key().cmp(&other.key())
     }
 }
 
@@ -69,13 +99,18 @@ pub(super) fn identity_of(repo: &Path, record: &Value) -> Result<Identity, Strin
     }
     let file = sink_file(record).ok_or("the trace needs a sink to say which file the problem is in")?;
     let function = record["function"].as_str().map(str::trim).filter(|name| !name.is_empty());
-    let scope = if let Some(name) = function {
+    let quote = squashed(record["quote"].as_str().unwrap_or_default());
+    let in_the_file = |quote: &str| {
+        let text = in_repo(repo, &file).filter(|found| found.is_file()).and_then(|found| fs::read_to_string(found).ok());
+        text.is_some_and(|text| squashed(&text).contains(quote))
+    };
+    let (scope, code) = if let Some(name) = function {
         if name.chars().count() > FUNCTION_MAX {
             return Err(format!("function is at most {FUNCTION_MAX} characters"));
         }
-        Scope::Function(name.to_string())
+        let code = Some(quote).filter(|quote| !quote.is_empty() && quote.chars().count() <= QUOTE_MAX && in_the_file(quote));
+        (Scope::Function(name.to_string()), code)
     } else {
-        let quote = squashed(record["quote"].as_str().unwrap_or_default());
         if quote.is_empty() {
             return Err(
                 "a record names the function that holds the problem, or, outside any function, quotes the code in quote".to_string()
@@ -84,13 +119,12 @@ pub(super) fn identity_of(repo: &Path, record: &Value) -> Result<Identity, Strin
         if quote.chars().count() > QUOTE_MAX {
             return Err(format!("quote is at most {QUOTE_MAX} characters"));
         }
-        let text = in_repo(repo, &file).filter(|found| found.is_file()).and_then(|found| fs::read_to_string(found).ok());
-        if !text.is_some_and(|text| squashed(&text).contains(&quote)) {
+        if !in_the_file(&quote) {
             return Err(format!("the quote is not in {file}. Quote the code exactly."));
         }
-        Scope::Text(quote)
+        (Scope::Text(quote), None)
     };
-    Ok(Identity { class: class.to_string(), file, scope })
+    Ok(Identity { class: class.to_string(), file, scope, code })
 }
 
 #[cfg(test)]
@@ -205,6 +239,25 @@ mod tests {
         assert!(!joined(&repo, &spaced, &written), "only spaces between words are folded, so a name is written one way");
         let doubled = record("injection", json!({"function": "send(int)  "}));
         assert!(joined(&repo, &doubled, &written), "spaces around a name do not matter");
+    }
+
+    #[test]
+    fn a_function_record_also_sends_its_squashed_quote_and_the_quote_never_changes_the_match() {
+        let repo = repo("function-quote");
+        let one = record("injection", json!({"function": "save", "quote": "db.query(\"select \"  + x);"}));
+        let other = record("injection", json!({"function": "save", "quote": "db.query(\"top \" + y);"}));
+        assert_eq!(
+            identity_of(&repo, &one).unwrap().to_json(),
+            json!({"class": "injection", "file": "src/a.ts", "function": "save", "quote": "db.query(\"select \" + x);"})
+        );
+        assert!(joined(&repo, &one, &other), "the code a function holds does not make a second Finding");
+    }
+
+    #[test]
+    fn a_function_quote_that_is_not_in_the_file_is_left_out() {
+        let repo = repo("function-quote-missing");
+        let given = record("injection", json!({"function": "save", "quote": "eval(input)"}));
+        assert_eq!(identity_of(&repo, &given).unwrap().to_json(), json!({"class": "injection", "file": "src/a.ts", "function": "save"}));
     }
 
     #[test]

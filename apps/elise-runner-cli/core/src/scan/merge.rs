@@ -176,11 +176,21 @@ fn decision(by: &str, fingerprints: &[String], same: impl Serialize, reason: &st
     json!({ "by": by, "fingerprints": fingerprints, "same": same, "reason": reason, "candidates": compared(fingerprints, candidates) })
 }
 
+fn match_key(identity: &Value) -> String {
+    let mut key = identity.clone();
+    if key["function"].is_string() {
+        if let Some(fields) = key.as_object_mut() {
+            fields.remove("quote");
+        }
+    }
+    key.to_string()
+}
+
 fn with_the_same_identity(candidates: &Candidates) -> Vec<Vec<String>> {
     let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (fingerprint, records) in candidates {
         let identities: BTreeSet<String> =
-            records.iter().filter(|record| record["identity"].is_object()).map(|record| record["identity"].to_string()).collect();
+            records.iter().filter(|record| record["identity"].is_object()).map(|record| match_key(&record["identity"])).collect();
         if let (Some(identity), 1) = (identities.first(), identities.len()) {
             groups.entry(identity.clone()).or_default().push(fingerprint.clone());
         }
@@ -380,4 +390,18 @@ pub(super) async fn merge_close(
     }
     keep_within_the_file(decisions);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn candidates_in_one_function_group_even_when_their_quoted_code_differs() {
+        let record = |quote: &str| json!({"identity": {"class": "injection", "file": "a.ts", "function": "save", "quote": quote}});
+        let mut candidates = Candidates::new();
+        candidates.insert("one".to_string(), vec![record("x(1)")]);
+        candidates.insert("two".to_string(), vec![record("y(2)")]);
+        assert_eq!(with_the_same_identity(&candidates), vec![vec!["one".to_string(), "two".to_string()]]);
+    }
 }

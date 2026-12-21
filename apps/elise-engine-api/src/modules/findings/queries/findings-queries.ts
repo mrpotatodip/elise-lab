@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import {
   FINDING_NEEDS_NOTE_CODE,
   WEAK_REASON_SIGNAL_KIND,
+  type EarlierDecision,
   type Finding,
   type FindingsQuery,
   type FindingTriage,
@@ -44,6 +45,41 @@ export const triageView = (triage: TFindingTriage, decidedBy: DecidedBy | undefi
   updatedAt: triage.updatedAt.toISOString(),
   decidedBy: decidedByName(decidedBy),
 });
+
+export type EarlierOf = { repoId: string; earlierFingerprint: string | null };
+
+const earlierKey = (repoId: string, fingerprint: string) => `${repoId}:${fingerprint}`;
+
+export const earlierDecisionsOf = (
+  db: Pick<AppDbType, "select">,
+  tenantId: string,
+  rows: readonly EarlierOf[],
+): Promise<(row: EarlierOf) => EarlierDecision | null> => {
+  const fingerprints = [...new Set(rows.flatMap((row) => (row.earlierFingerprint ? [row.earlierFingerprint] : [])))];
+  const found =
+    fingerprints.length === 0
+      ? Promise.resolve([])
+      : db
+          .select({ triage: scanFindingTriage, person: partyPersons })
+          .from(scanFindingTriage)
+          .leftJoin(partyPersons, eq(partyPersons.partyId, scanFindingTriage.setByPartyId))
+          .where(and(eq(scanFindingTriage.tenantId, tenantId), inArray(scanFindingTriage.fingerprint, fingerprints)));
+  return found.then((decided) => {
+    const byKey = new Map(
+      decided.map(({ triage, person }): [string, EarlierDecision] => [
+        earlierKey(triage.repoId, triage.fingerprint),
+        {
+          status: triage.status,
+          decidedBy: decidedByName(person),
+          decidedAt: triage.updatedAt.toISOString(),
+          acceptedUntil: triage.acceptedUntil?.toISOString() ?? null,
+        },
+      ]),
+    );
+    return (row: EarlierOf) =>
+      row.earlierFingerprint ? (byKey.get(earlierKey(row.repoId, row.earlierFingerprint)) ?? null) : null;
+  });
+};
 
 const triageFilter = (triage: FindingsQuery["triage"]): SQL | undefined => {
   if (!triage) return undefined;
@@ -90,7 +126,13 @@ const listRows = (
   Effect.tryPromise({
     try: async () => {
       const rows = await db
-        .select({ finding: scanFindings, repo: scans.repo, triage: scanFindingTriage, person: partyPersons })
+        .select({
+          finding: scanFindings,
+          repo: scans.repo,
+          repoId: scans.repoId,
+          triage: scanFindingTriage,
+          person: partyPersons,
+        })
         .from(scanFindings)
         .innerJoin(scans, eq(scans.id, scanFindings.scanId))
         .leftJoin(
@@ -117,8 +159,13 @@ const listRows = (
         .orderBy(asc(severityRank), desc(scanFindings.createdAt), asc(scanFindings.fingerprint), asc(scanFindings.id))
         .limit(query.limit + 1)
         .offset(query.cursor ? Number(query.cursor) : 0);
+      const earlierOf = await earlierDecisionsOf(
+        db,
+        tenantId,
+        rows.map(({ finding, repoId }) => ({ repoId, earlierFingerprint: finding.earlierFingerprint })),
+      );
       return Promise.all(
-        rows.map(async ({ finding, repo, triage, person }) => ({
+        rows.map(async ({ finding, repo, repoId, triage, person }) => ({
           id: finding.id,
           scanId: finding.scanId,
           repo,
@@ -139,6 +186,7 @@ const listRows = (
           attackPath: await openAttackPath(unsealer, finding.attackPathJson),
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView({ ...triage, note: await unsealer.textOrNull(triage.note) }, person) : null,
+          earlierDecision: earlierOf({ repoId, earlierFingerprint: finding.earlierFingerprint }),
         })),
       );
     },

@@ -75,6 +75,14 @@ pub struct Triage {
     pub note: Option<String>,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EarlierDecision {
+    pub status: String,
+    pub decided_by: Option<String>,
+    pub decided_at: String,
+}
+
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum LatestScan {
@@ -103,6 +111,7 @@ pub struct FindingRow {
     pub fix: Option<String>,
     pub needs: Option<String>,
     pub triage: Option<Triage>,
+    pub earlier_decision: Option<EarlierDecision>,
     pub cross_check: Option<CrossCheck>,
     pub open: Option<bool>,
     pub latest_scan: Option<LatestScan>,
@@ -304,6 +313,7 @@ fn finding_of_file(scan_id: &str, repo: &str, item: &Value) -> Option<FindingRow
         fix: None,
         needs: None,
         triage: None,
+        earlier_decision: None,
         cross_check: None,
         open: None,
         latest_scan: None,

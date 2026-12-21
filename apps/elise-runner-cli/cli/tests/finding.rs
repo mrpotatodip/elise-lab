@@ -63,6 +63,29 @@ fn the_full_fingerprint_works_and_so_does_the_text_form() {
 }
 
 #[test]
+fn a_finding_that_opened_again_shows_the_earlier_decision_in_both_forms() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut again = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
+    again["earlierDecision"] =
+        json!({ "status": "false_positive", "decidedBy": "Ada Rossi", "decidedAt": "2026-11-05T10:00:00.000Z", "acceptedUntil": null });
+    engine.add_finding(again);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let shown = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+    let text = runner.run(&["finding", "abababab"], "");
+
+    assert_eq!(shown["finding"]["earlierDecision"]["decidedBy"], "Ada Rossi", "{shown}");
+    assert!(
+        text.stdout.contains("Earlier decision: false positive by Ada Rossi on 2026-11-05. The code changed, so it is open again."),
+        "{}",
+        text.stdout
+    );
+}
+
+#[test]
 fn a_prefix_shorter_than_eight_characters_exits_2() {
     let (_engine, runner) = seeded("read");
 

@@ -19,7 +19,7 @@ import {
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { addBranchesTx, classifyBranchFailure } from "#/modules/branches";
-import { severityRank, triageView } from "#/modules/findings/queries";
+import { earlierDecisionsOf, severityRank, triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
   displayRepoUrlOf,
@@ -141,6 +141,7 @@ export const repoFindingsEffect = (
         .select({
           finding: scanFindings,
           branchId: latest.branchId,
+          repoId: latest.repoId,
           firstSeenScanId: latest.firstSeenScanId,
           unchecked: latest.unchecked,
           checkedNotFound: latest.checkedNotFound,
@@ -157,9 +158,15 @@ export const repoFindingsEffect = (
         .leftJoin(scanFindingTriage, triageOn(latest))
         .leftJoin(partyPersons, eq(partyPersons.partyId, scanFindingTriage.setByPartyId))
         .orderBy(latest.branchId, latest.fingerprint);
+      const earlierOf = await earlierDecisionsOf(
+        db,
+        tenantId,
+        found.map(({ finding, repoId }) => ({ repoId, earlierFingerprint: finding.earlierFingerprint })),
+      );
       return Promise.all(
         found.map(async (row) => ({
           ...row,
+          earlierDecision: earlierOf({ repoId: row.repoId, earlierFingerprint: row.finding.earlierFingerprint }),
           finding: await openFindingText(unsealer, row.finding),
           plain: await openFindingPlain(unsealer, row.finding.plainJson),
           attackPath: await openAttackPath(unsealer, row.finding.attackPathJson),
@@ -183,6 +190,7 @@ export const repoFindingsEffect = (
           triage,
           person,
           url,
+          earlierDecision,
         } = row;
         return {
           id: finding.id,
@@ -205,6 +213,7 @@ export const repoFindingsEffect = (
           attackPath,
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView(triage, person) : null,
+          earlierDecision,
           state: branchStateOf(row),
           unchecked,
           checkedNotFound,

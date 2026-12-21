@@ -277,7 +277,12 @@ const decisionColumn = findingColumn.display({
             possibleDuplicate={hintOf(finding.fingerprint)}
           />
         )}
-        <FindingDecisionNote state={finding.state} triage={finding.triage} fixedOn={fixedOn} />
+        <FindingDecisionNote
+          state={finding.state}
+          triage={finding.triage}
+          fixedOn={fixedOn}
+          earlierDecision={finding.earlierDecision}
+        />
         <FindingDiscussionButton
           repo={finding.repo}
           fingerprint={finding.fingerprint}
@@ -707,6 +712,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
               state={selectedFinding.state}
               triage={selectedFinding.triage}
               fixedOn={fixedOnOf(selectedFinding, starts)}
+              earlierDecision={selectedFinding.earlierDecision}
             />
           )
         }
