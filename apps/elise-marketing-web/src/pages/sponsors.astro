@@ -1,0 +1,14 @@
+---
+import Legal from "../layouts/Legal.astro";
+import SponsorPanel from "../layouts/SponsorPanel.astro";
+import { SPONSORS_PAGE } from "../constants/site";
+---
+
+<Legal title={SPONSORS_PAGE.title} description={SPONSORS_PAGE.description}>
+  <Fragment slot="intro">
+    <h1>{SPONSORS_PAGE.title}</h1>
+    <p>{SPONSORS_PAGE.intro}</p>
+  </Fragment>
+
+  <SponsorPanel />
+</Legal>

@@ -1,0 +1,21 @@
+---
+// The sponsor's card and the bar that asks for the next one, on the home page and /sponsors.
+import SponsorLogo from "./SponsorLogo.astro";
+import { SPONSOR } from "../constants/site";
+---
+
+<div class="sponsor-card">
+  <SponsorLogo />
+  <div>
+    <h3>{SPONSOR.title}</h3>
+    <p>{SPONSOR.text}</p>
+    <div class="sponsor-actions">
+      <a class="button pill" href={SPONSOR.href} rel="noopener">{SPONSOR.visitLabel}<span class="pill-arrow" aria-hidden="true">→</span></a>
+      <a class="button pill outline" href="/self-host">{SPONSOR.selfHostLabel}</a>
+    </div>
+  </div>
+</div>
+<a class="sponsor-slot" href={SPONSOR.joinHref} rel="noopener">
+  <strong>{SPONSOR.joinTitle}</strong>
+  <span>{SPONSOR.joinLabel} <span aria-hidden="true">→</span></span>
+</a>

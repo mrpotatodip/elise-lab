@@ -1,6 +1,7 @@
 ---
+import SponsorLogo from "./SponsorLogo.astro";
 import ThemeSelect from "./ThemeSelect.astro";
-import { FOOTER, SITE } from "../constants/site";
+import { FOOTER, SITE, SPONSOR } from "../constants/site";
 ---
 
 <footer>
@@ -12,6 +13,10 @@ import { FOOTER, SITE } from "../constants/site";
       <ThemeSelect />
     </div>
     <p class="footer-wordmark" aria-hidden="true">{SITE.name}</p>
+    <p class="footer-sponsor">
+      {SPONSOR.label}
+      <SponsorLogo />
+    </p>
     <p class="footer-copy">© {new Date().getFullYear()} {SITE.name}</p>
   </div>
 </footer>
