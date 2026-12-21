@@ -63,10 +63,17 @@ fn needs_validation(fingerprint: &str) -> Value {
     record
 }
 
+fn facts_of(record: &Value) -> Value {
+    let place = json!({"file": "src/upload.ts", "line": 1, "quote": "line"});
+    let (entry, reach) = if record["verdict"] == "rejected" { (Value::Null, Value::Null) } else { (place.clone(), place) };
+    let missing = record["blocker"].as_str().map(|blocker| json!({"blocker": blocker, "what": "not in the code"}));
+    json!({"entry": entry, "reach": reach, "guard": {"looked_for": "a check", "found": null}, "missing": missing})
+}
+
 fn answer(run: &AgentRun<'_>, record: Value) -> AgentOutcome {
     AgentOutcome {
         end: End::Done,
-        answer: Some(json!({ "decision": record["verdict"], "record": record })),
+        answer: Some(json!({ "facts": facts_of(&record), "record": record })),
         usage: Some(Usage { cost_usd: Some(0.25), ..Usage::default() }),
         may_have_spent: true,
         log: run.work.join(format!("{}.log", run.name)),
