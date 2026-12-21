@@ -352,7 +352,11 @@ impl Records {
             .map(|record| {
                 let blockers: Vec<String> = list(&record["blockers"]).iter().map(|blocker| inline(text(blocker))).collect();
                 let plan = |name: &str| record["validation_plan"][name].as_str().map(inline).unwrap_or_else(|| "—".to_string());
-                vec![inline(text(&record["title"])), trace_cell(record), blockers.join("; "), plan("local"), plan("deployment")]
+                let named = match text(&record["blocker"]) {
+                    "" => blockers.join("; "),
+                    kind => format!("{}: {}", inline(kind), blockers.join("; ")),
+                };
+                vec![inline(text(&record["title"])), trace_cell(record), named, plan("local"), plan("deployment")]
             })
             .collect();
         format!(
@@ -575,7 +579,7 @@ impl Records {
             format!("Affected boundary: {}", self.boundary(record)),
             format!("Trace:\n\n{}", steps(&record["trace"])),
             format!("Evidence:\n\n{}", steps(&record["evidence"])),
-            format!("Blockers:\n\n{}", blockers.join("\n")),
+            format!("Blocker: {}\n\nMissing:\n\n{}", code(text(&record["blocker"])), blockers.join("\n")),
         ];
         for (name, label) in [("local", "Local next step"), ("deployment", "Owner check")] {
             if let Some(plan) = record["validation_plan"][name].as_str() {

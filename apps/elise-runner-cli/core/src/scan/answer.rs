@@ -102,6 +102,19 @@ fn line_count(path: &Path) -> std::io::Result<u64> {
     }
 }
 
+pub(super) fn clean_places(repo: &Path, record: &mut Value) {
+    for list in ["trace", "evidence"] {
+        let Some(places) = record[list].as_array_mut() else { continue };
+        for place in places {
+            let Some(file) = place["file"].as_str() else { continue };
+            let plain = from_the_root(file);
+            let stripped = plain.strip_prefix("repo/").filter(|rest| in_repo(repo, plain).is_none() && in_repo(repo, rest).is_some());
+            let cleaned = stripped.unwrap_or(plain).to_string();
+            place["file"] = Value::String(cleaned);
+        }
+    }
+}
+
 pub(super) fn check_places(repo: &Path, record: &Value) -> Result<(), String> {
     for place in places_of(record) {
         let file = place["file"].as_str().unwrap_or_default();
@@ -115,4 +128,28 @@ pub(super) fn check_places(repo: &Path, record: &Value) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_path_with_repo_in_front_is_stored_from_the_repo_root() {
+        let repo = std::env::temp_dir().join(format!("elise-clean-paths-{}", std::process::id())).join("repo");
+        fs::create_dir_all(repo.join("src")).unwrap();
+        fs::write(repo.join("src/a.ts"), "x\n").unwrap();
+        let mut record = json!({
+            "trace": [{"file": "repo/src/a.ts", "line": 1}, {"file": "./src/a.ts", "line": 1}],
+            "evidence": [{"file": "src/a.ts", "line": 1}]
+        });
+
+        clean_places(&repo, &mut record);
+
+        assert_eq!(record["trace"][0]["file"], "src/a.ts");
+        assert_eq!(record["trace"][1]["file"], "src/a.ts");
+        assert_eq!(record["evidence"][0]["file"], "src/a.ts");
+        let _ = fs::remove_dir_all(repo.parent().unwrap());
+    }
 }

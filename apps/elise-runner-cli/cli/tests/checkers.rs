@@ -621,7 +621,7 @@ fn the_report_tells_a_confirmed_finding_from_a_lead() {
             "what_happens": "A user might send files big enough to slow the site.", "check": "Ask whoever runs the server for its upload size limit."
         },
         "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
-        "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no limit"}], "blockers": ["The proxy settings are not in the repository."],
+        "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no limit"}], "blocker": "deployment_config", "blockers": ["The proxy settings are not in the repository."],
         "validation_plan": {"deployment": "Ask the owner for the proxy's body limit."}
     });
     let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", lead)]);
@@ -634,6 +634,10 @@ fn the_report_tells_a_confirmed_finding_from_a_lead() {
     assert!(file("FINDINGS-DETAIL.md").contains("Upload accepts any type"), "{result}");
     let leads = file("NEEDS-VALIDATION.md");
     assert!(leads.contains("Proxy may allow large bodies") && !leads.contains("Upload accepts any type"), "{leads}");
+    assert!(
+        leads.contains("deployment_config") && leads.contains("The proxy settings are not in the repository."),
+        "the lead shows its blocker and what is missing: {leads}"
+    );
 }
 
 #[test]
