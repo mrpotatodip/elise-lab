@@ -1,7 +1,10 @@
 mod cover;
 mod frameworks;
+mod servlets;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_servlet_react;
 mod tokens;
 
 pub use cover::add_forgotten_routes;
@@ -26,6 +29,8 @@ pub enum Framework {
     Express,
     Next,
     TanStackStart,
+    ReactRouter,
+    Servlet,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -96,6 +101,13 @@ fn packages(repo: &Path, files: &[RepoFile]) -> Vec<Package> {
         .collect()
 }
 
+#[derive(Clone, Copy)]
+enum FileKind {
+    Script,
+    Java,
+    WebXml,
+}
+
 pub fn list_routes(repo: &Path, scope_paths: &[String]) -> std::io::Result<Vec<Route>> {
     let files = list_files(repo)?.files;
     let packages = packages(repo, &files);
@@ -103,16 +115,31 @@ pub fn list_routes(repo: &Path, scope_paths: &[String]) -> std::io::Result<Vec<R
     let mut seen = HashSet::new();
     for file in &files {
         let wanted = !file.binary && (scope_paths.is_empty() || in_scope(&file.path, scope_paths));
-        if !wanted || !is_code(&file.path) || !usable_file(&file.path) {
+        if !wanted || !usable_file(&file.path) {
             continue;
         }
+        let kind = if is_code(&file.path) {
+            FileKind::Script
+        } else if servlets::is_java(&file.path) {
+            FileKind::Java
+        } else if servlets::is_web_xml(&file.path) {
+            FileKind::WebXml
+        } else {
+            continue;
+        };
         let Some(text) = read_capped(&repo.join(&file.path)) else { continue };
         let around: Vec<&Package> = packages.iter().filter(|package| holds(&package.folder, &file.path)).collect();
         let nearest = around.iter().max_by_key(|package| if package.folder == "." { 0 } else { package.folder.len() });
         let folder = file.path.rsplit_once('/').map_or(".", |(folder, _)| folder);
         let package = nearest.map_or(".", |package| package.folder.as_str());
         let dependencies = around.iter().flat_map(|package| package.dependencies.iter().cloned()).collect();
-        for mut route in routes_in(&Source { file: &file.path, package, dependencies: &dependencies }, &text) {
+        let source = Source { file: &file.path, package, dependencies: &dependencies };
+        let listed = match kind {
+            FileKind::Script => routes_in(&source, &text),
+            FileKind::Java => servlets::java_routes(&source, &text),
+            FileKind::WebXml => servlets::web_xml_routes(&source, &text),
+        };
+        for mut route in listed {
             if route.package == "." {
                 route.package = folder.to_string();
             }

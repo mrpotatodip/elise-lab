@@ -15,7 +15,7 @@ fn repo(name: &str, files: &[(&str, &str)]) -> (PathBuf, PathBuf) {
     (root, repo)
 }
 
-fn surfaces(name: &str, files: &[(&str, &str)]) -> Vec<String> {
+pub(super) fn surfaces(name: &str, files: &[(&str, &str)]) -> Vec<String> {
     let (root, repo) = repo(name, files);
     let found = list_routes(&repo, &[]).unwrap().iter().map(Route::surface).collect();
     let _ = fs::remove_dir_all(&root);

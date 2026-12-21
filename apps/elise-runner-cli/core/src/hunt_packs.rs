@@ -1,3 +1,4 @@
+use crate::code_marks::{find_marks, marks_text, Mark};
 use crate::repo_files::{list_files, RepoFile};
 use crate::repo_index::in_scope;
 use serde_json::Value;
@@ -29,6 +30,11 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
     let files: Vec<RepoFile> =
         list_files(repo)?.files.into_iter().filter(|file| scope_paths.is_empty() || in_scope(&file.path, scope_paths)).collect();
     fs::create_dir_all(&folder)?;
+    let found = find_marks(repo, &files);
+    fs::write(
+        folder.join("marks.json"),
+        serde_json::json!({ "marked": found.marks.len() + found.left_out, "left_out": found.left_out }).to_string(),
+    )?;
     for (at, group) in assignments["groups"].as_array().into_iter().flatten().enumerate() {
         let starts: Vec<&str> = group["coverage_ids"]
             .as_array()
@@ -37,9 +43,15 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
             .filter_map(Value::as_str)
             .flat_map(|id| paths_of.get(id).cloned().unwrap_or_default())
             .collect();
-        fs::write(folder.join(format!("group-{}.md", at + 1)), pack_text(repo, &files, &starts))?;
+        let mine: Vec<Mark> = found.marks.iter().filter(|mark| starts.iter().any(|start| under(&mark.file, start))).cloned().collect();
+        fs::write(folder.join(format!("group-{}.md", at + 1)), format!("{}{}", pack_text(repo, &files, &starts), marks_text(&mine)))?;
     }
     Ok(())
+}
+
+fn under(path: &str, start: &str) -> bool {
+    let start = start.trim_start_matches("./").trim_end_matches('/');
+    path == start || path.strip_prefix(start).is_some_and(|rest| rest.starts_with('/'))
 }
 
 fn pack_text(repo: &Path, files: &[RepoFile], starts: &[&str]) -> String {
