@@ -63,6 +63,7 @@ export type FindingDetail = {
   evidence: string | null;
   fix: string | null;
   needs: string | null;
+  statusReusedFrom?: string | null;
   plain?: FindingPlain;
   attackPath?: AttackPathStep[];
   crossCheck?: CrossCheckVerdict | null;
@@ -122,6 +123,7 @@ export const fromRecorded = (f: RecordedFinding & BranchMarks): Finding => ({
     evidence: f.evidence,
     fix: f.fix,
     needs: f.needs,
+    statusReusedFrom: f.statusReusedFrom,
     plain: f.plain,
     attackPath: f.attackPath,
     crossCheck: f.crossCheck,

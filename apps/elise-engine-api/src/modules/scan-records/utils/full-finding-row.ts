@@ -77,6 +77,7 @@ export const fullFindingRowOf = async (
     estimatedSeverity: confirmed ? null : (finding.estimated_severity ?? null),
     missingRepoJson: !confirmed && finding.missing_repo ? JSON.stringify(finding.missing_repo) : null,
     needs: confirmed ? null : validationPlanText(finding.validation_plan, finding.blocker, finding.blockers),
+    statusReusedFrom: finding.status_reused_from ?? null,
     origin: "new",
   };
 };

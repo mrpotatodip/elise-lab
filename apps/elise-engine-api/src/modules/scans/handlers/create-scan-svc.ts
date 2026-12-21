@@ -125,6 +125,7 @@ export const queueScanSvc = (
         profile: SCAN_PROFILE,
         maxBudgetUsd,
         scopePaths,
+        checkAgain: input.check_again === true ? true : undefined,
       }),
     ).pipe(Effect.orDie);
 
@@ -277,7 +278,7 @@ export const abandonScanSvc = (
   );
 
 const queuedAnswerOf = (params: ScanParams): ScanQueued => {
-  const { ownModel: _ownModel, fixCheckFindings: _named, ...shown } = params.options;
+  const { ownModel: _ownModel, fixCheckFindings: _named, checkAgain: _again, ...shown } = params.options;
   return { scanId: params.scanId, status: "queued", ...shown, model: recordedModelOf(params) };
 };
 

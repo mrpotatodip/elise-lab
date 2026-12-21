@@ -344,6 +344,7 @@ export const FindingSchema = z.object({
   needsLogin: z.boolean().nullable().optional(),
   estimatedSeverity: z.enum(FINDING_SEVERITY_VALUES).nullable().optional(),
   missingRepo: MissingRepoSchema.nullable().optional(),
+  statusReusedFrom: z.string().nullable().optional(),
 });
 
 export const FindingListItemSchema = FindingSchema.extend({

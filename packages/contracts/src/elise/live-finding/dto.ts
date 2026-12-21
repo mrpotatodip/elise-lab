@@ -56,6 +56,7 @@ export const MissingRepoSchema = z.object({
 export const ConfirmedFindingRecordSchema = z.object({
   identity: FindingIdentitySchema.optional().catch(undefined),
   needs_login: z.boolean().optional().catch(undefined),
+  status_reused_from: z.string().min(1).max(100).optional().catch(undefined),
   verdict: z.literal("confirmed"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
@@ -74,6 +75,7 @@ export const NeedsValidationFindingRecordSchema = z.object({
   suggested_fix: z.string().min(1).max(2000).optional().catch(undefined),
   estimated_severity: z.enum(FINDING_SEVERITY_VALUES).optional().catch(undefined),
   missing_repo: MissingRepoSchema.optional().catch(undefined),
+  status_reused_from: z.string().min(1).max(100).optional().catch(undefined),
   verdict: z.literal("needs_validation"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),

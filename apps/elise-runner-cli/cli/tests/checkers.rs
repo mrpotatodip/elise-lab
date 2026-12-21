@@ -62,6 +62,7 @@ struct Scan {
     merge: Value,
     open: Vec<&'static str>,
     decided: Vec<&'static str>,
+    checked_before: Option<Value>,
 }
 
 fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
@@ -80,7 +81,7 @@ fn staged(mut units: Vec<Value>, candidates: Value, rules: &[Value]) -> Scan {
     let named: Vec<&str> = candidates.as_array().unwrap().iter().filter_map(|record| record["fingerprint"].as_str()).collect();
     let merge = apart_rule(&named);
     let answer = json!({ "units": units, "candidates": candidates });
-    Scan { engine, runner, stubs, answer, rules: rules.to_vec(), merge, open: Vec::new(), decided: Vec::new() }
+    Scan { engine, runner, stubs, answer, rules: rules.to_vec(), merge, open: Vec::new(), decided: Vec::new(), checked_before: None }
 }
 
 fn two_candidates(rules: &[Value]) -> Scan {
@@ -109,7 +110,7 @@ impl Scan {
         self.stubs.script_agents(&rules);
         let mut job: Value = serde_json::from_str(&job_with_profile("scan_c", profile, PHASES)).unwrap();
         let handed = [("open-problems.json", &self.open), ("decided-problems.json", &self.decided)];
-        let files: Vec<Value> = handed
+        let mut files: Vec<Value> = handed
             .into_iter()
             .filter(|(_, prints)| !prints.is_empty())
             .map(|(name, prints)| {
@@ -117,6 +118,9 @@ impl Scan {
                 json!({"name": name, "content": json!({"problems": problems}).to_string()})
             })
             .collect();
+        if let Some(before) = &self.checked_before {
+            files.push(json!({"name": "checked-statuses.json", "content": before.to_string()}));
+        }
         job["handoverFiles"] = json!(files);
         self.engine.queue_job(job.to_string());
     }
@@ -622,6 +626,45 @@ fn the_facts_and_the_row_that_decided_are_saved_with_the_scan() {
         .collect();
     assert_eq!(rows, [("fp-1", "confirmed", "proven"), ("fp-2", "rejected", "no_entry")]);
     assert_eq!(saved[0]["facts"]["entry"]["quote"], "line1 = 1");
+}
+
+const CLONED_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn checked_earlier(commit: &str, model: &str) -> Value {
+    let mut first = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+    let result = first.run("standard");
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let entries = json_file(&result, "status-facts.json");
+    json!({"scans": [{"scanId": "scan_before", "commit": commit, "model": model, "effort": "high", "entries": entries}]})
+}
+
+#[test]
+fn a_second_scan_of_the_same_commit_keeps_the_statuses_already_checked_and_runs_no_checker() {
+    let earlier = checked_earlier(CLONED_COMMIT, "claude-sonnet-5-5");
+    let mut again = two_candidates(&[]);
+    again.checked_before = Some(earlier);
+
+    let result = again.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(again.checker_runs().len(), 0);
+    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into()), ("fp-2".into(), "rejected".into())]);
+    let records = json_file(&result, "findings.json");
+    assert_eq!(records[0]["status_reused_from"], "scan_before");
+}
+
+#[test]
+fn a_second_scan_checks_again_when_the_commit_or_the_model_changed() {
+    for (commit, model) in [("fedcba9876543210fedcba9876543210fedcba98", "claude-sonnet-5-5"), (CLONED_COMMIT, "claude-opus-5-1")] {
+        let earlier = checked_earlier(commit, model);
+        let mut again = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+        again.checked_before = Some(earlier);
+
+        let result = again.run("standard");
+
+        assert_eq!(result["state"], "succeeded", "{result}");
+        assert_eq!(again.checker_runs().len(), 2, "{commit} {model}");
+    }
 }
 
 #[test]

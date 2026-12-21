@@ -203,6 +203,7 @@ const listRows = (
           needsLogin: finding.needsLogin,
           estimatedSeverity: finding.estimatedSeverity,
           missingRepo: (await openMissingRepo(unsealer, finding.missingRepoJson)) ?? null,
+          statusReusedFrom: finding.statusReusedFrom,
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView({ ...triage, note: await unsealer.textOrNull(triage.note) }, person) : null,
           earlierDecision: earlierOf({ repoId, earlierFingerprint: finding.earlierFingerprint }),

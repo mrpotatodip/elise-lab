@@ -1,6 +1,6 @@
 {
-  "id": "3e5c8c99-c27c-453a-8a93-977d61a47941",
-  "prevId": "bc7e24c8-8f20-4ddb-85bf-bc2c0fb0ea64",
+  "id": "abd2fc97-935d-4ada-992a-d323594c70cb",
+  "prevId": "4cd48c89-6220-4248-9664-b7428adc3366",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7132,6 +7132,12 @@
         },
         "earlier_fingerprint": {
           "name": "earlier_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_reused_from": {
+          "name": "status_reused_from",
           "type": "text",
           "primaryKey": false,
           "notNull": false

@@ -1,7 +1,11 @@
 import { DEFAULT_SOURCE_PROVIDER } from "@repo/contracts/elise";
 import type { CreateScanInput } from "../schemas";
 
-type ScanCreateBody = Omit<CreateScanInput, "runnerId" | "provider" | "archiveId" | "maxBudgetUsd" | "scopePaths"> & {
+type ScanCreateBody = Omit<
+  CreateScanInput,
+  "runnerId" | "provider" | "archiveId" | "maxBudgetUsd" | "scopePaths" | "checkAgain"
+> & {
+  check_again?: true;
   profile: "standard";
   effort: "high";
   provider?: CreateScanInput["provider"];
@@ -20,8 +24,9 @@ type ScanCreateBody = Omit<CreateScanInput, "runnerId" | "provider" | "archiveId
 // still named here: an engine that gets no profile runs `quick`.
 // -----
 export function scanCreateBodyOf(input: CreateScanInput): ScanCreateBody {
-  const { runnerId, provider, archiveId, maxBudgetUsd, scopePaths, ...scan } = input;
+  const { runnerId, provider, archiveId, maxBudgetUsd, scopePaths, checkAgain, ...scan } = input;
   const body: ScanCreateBody = { ...scan, profile: "standard", effort: "high", runner_id: runnerId };
+  if (checkAgain === true) body.check_again = true;
   if (scopePaths !== undefined && scopePaths.length > 0) body.scope_paths = scopePaths;
   if (maxBudgetUsd !== undefined) body.max_budget_usd = maxBudgetUsd;
   if (provider !== undefined && provider !== DEFAULT_SOURCE_PROVIDER) body.provider = provider;

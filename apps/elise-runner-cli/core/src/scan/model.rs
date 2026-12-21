@@ -83,6 +83,10 @@ pub(super) fn reported(work: &Path) -> Option<String> {
     kept(work).map(|model| model.strip_suffix(LONG_CONTEXT).unwrap_or(&model).to_string())
 }
 
+pub(super) fn named_or_reported(work: &Path, named: &str) -> String {
+    reported(work).unwrap_or_else(|| if is_alias(named) { String::new() } else { named.to_string() })
+}
+
 pub(super) fn to_keep(asked: &str, log: &str) -> Option<String> {
     let init = log
         .lines()
