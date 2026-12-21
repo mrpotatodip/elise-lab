@@ -258,7 +258,8 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         },
     };
     let effort = args.effort.is_some().then_some(scan_start::EFFORT);
-    let choices = Choices { budget, settings: scan_start::Settings { model, effort, folders: args.folders.clone() } };
+    let choices =
+        Choices { budget, settings: scan_start::Settings { model, effort, folders: args.folders.clone(), check_again: args.check_again } };
     let timeout = match args.timeout.as_deref() {
         None => DEFAULT_TIMEOUT_SECS,
         Some(text) => match scan_start::parse_timeout(text) {

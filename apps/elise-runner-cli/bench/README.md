@@ -39,7 +39,7 @@ The problems file is written by hand, because Findings have no identity yet. Eac
 cargo run -p elise-runner-bench -- replay ~/bench/set --model <model> --rounds 5 --max-usd 24
 ```
 
-It runs the Runner's own checker on each saved candidate, once a round, at `high` effort, with your own Claude. It searches for nothing new, merges nothing and sends nothing to Elise. Each round starts from a fresh copy of the set, so no answer is reused. It prints the number of Agent runs and the spend limit, and starts only on `y`.
+It runs the Runner's own checker on each saved candidate, once a round, at `high` effort, with your own Claude. It searches for nothing new, merges nothing and sends nothing to Elise. Each round starts from a fresh copy of the set, so no answer is reused. It also keeps no status from an earlier Scan: reuse is always off here. It prints the number of Agent runs and the spend limit, and starts only on `y`.
 
 The saved set is a copy of parts of a Scan's work folder. `elise scan show <id>` prints its path while it is there. A succeeded Scan deletes it, so copy it after the hunt and before the end.
 

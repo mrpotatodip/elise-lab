@@ -1,0 +1,1 @@
+ALTER TABLE "scan_findings" ADD COLUMN "status_reused_from" text;

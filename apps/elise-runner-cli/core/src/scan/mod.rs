@@ -41,6 +41,7 @@ mod replay_tests;
 mod report;
 mod reruns;
 mod resume;
+mod reuse;
 mod route_map;
 mod runner_phase;
 mod runs;

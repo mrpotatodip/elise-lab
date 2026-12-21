@@ -19,6 +19,14 @@ describe("scanCreateBodyOf", () => {
     });
   });
 
+  it("asks to check every candidate again only when the person chose it", () => {
+    const plan = { ...OPTIONS, repo: "https://github.com/acme/app", runnerId: RUNNER };
+
+    expect(scanCreateBodyOf({ ...plan, checkAgain: true })).toMatchObject({ check_again: true });
+    expect(scanCreateBodyOf(plan)).not.toHaveProperty("check_again");
+    expect(scanCreateBodyOf({ ...plan, checkAgain: undefined })).not.toHaveProperty("checkAgain");
+  });
+
   it("starts an upload Scan from the chosen zip, by its id, on the Runner and with no ref", () => {
     expect(
       scanCreateBodyOf({ ...OPTIONS, provider: "upload", repo: "Billing API", archiveId: ZIP, runnerId: RUNNER }),

@@ -300,6 +300,7 @@ export const scanFindings = pgTable(
     identityHmac: text("identity_hmac"),
     codeHmac: text("code_hmac"),
     earlierFingerprint: text("earlier_fingerprint"),
+    statusReusedFrom: text("status_reused_from"),
     status: text("status").$type<FindingStatusValue>().notNull(),
     severity: text("severity").$type<FindingSeverityValue>(),
     title: text("title").notNull(),

@@ -63,6 +63,7 @@ export const submitResumeSvc = (
           scope_paths: options.scopePaths,
           fix_check_of: source.fixCheckOf ?? undefined,
           fix_check_findings: options.fixCheckFindings,
+          check_again: options.checkAgain,
         },
         spend,
         (newScanId, holdUsd) => deps.holdCredit(db, accountId, newScanId, holdUsd),

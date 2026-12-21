@@ -108,6 +108,7 @@ pub struct FindingRow {
     pub latest_scan: Option<LatestScan>,
     pub attack_path: Option<Value>,
     pub plain: Option<Value>,
+    pub status_reused_from: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -309,6 +310,7 @@ fn finding_of_file(scan_id: &str, repo: &str, item: &Value) -> Option<FindingRow
         latest_scan: None,
         attack_path: None,
         plain: None,
+        status_reused_from: None,
     })
 }
 

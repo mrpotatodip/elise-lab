@@ -137,6 +137,7 @@ const listRows = (
           needs: await unsealer.textOrNull(finding.needs),
           plain: await openFindingPlain(unsealer, finding.plainJson),
           attackPath: await openAttackPath(unsealer, finding.attackPathJson),
+          statusReusedFrom: finding.statusReusedFrom,
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView({ ...triage, note: await unsealer.textOrNull(triage.note) }, person) : null,
         })),

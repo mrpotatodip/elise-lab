@@ -40,6 +40,24 @@ fn a_prefix_returns_the_item_findings_lists() {
 }
 
 #[test]
+fn a_finding_whose_status_was_kept_from_an_earlier_scan_names_that_scan() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut kept = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
+    kept["statusReusedFrom"] = json!("000000000-earlier");
+    engine.add_finding(kept);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let text = runner.run(&["finding", "abababab"], "");
+    let json = runner.run(&["finding", "abababab", "--json"], "");
+
+    assert!(text.stdout.contains("Status: kept from Scan 000000000-earlier"), "{}", text.stdout);
+    assert_eq!(json_of(&json)["finding"]["statusReusedFrom"], "000000000-earlier");
+}
+
+#[test]
 fn the_finding_carries_its_decision() {
     let (_engine, runner) = seeded("start");
     let decided = runner.run(&["triage", "abababab", "--status", "fixed", "--json"], "");
