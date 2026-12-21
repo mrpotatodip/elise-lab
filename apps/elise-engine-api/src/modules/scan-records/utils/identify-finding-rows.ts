@@ -51,8 +51,10 @@ const identify = async (
   sealer: Sealer,
   { evidenceFiles, ...reportedRow }: ReportedFindingRow,
   heldBy: ReadonlyMap<string, HeldFinding[]>,
+  heldByIdentity: ReadonlyMap<string, HeldFinding[]>,
 ) => {
-  const held = heldBy.get(reportedRow.findingId);
+  const byIdentity = reportedRow.identityHmac ? heldByIdentity.get(reportedRow.identityHmac) : undefined;
+  const held = heldBy.get(reportedRow.findingId) ?? byIdentity;
   const dismissed = held?.some((finding) => finding.decision !== null) ?? false;
   const reported = evidenceFiles ?? (reportedRow.file ? [reportedRow.file] : []);
   const row = { ...reportedRow, evidenceFilesJson: JSON.stringify(reported) };
@@ -74,7 +76,11 @@ export const identifiedRowsOf = async (
   held: readonly HeldFinding[],
 ): Promise<NewFindingRow[]> => {
   const heldBy = Map.groupBy(held, (finding) => finding.fingerprint);
-  const identified = await Promise.all(rows.map((row) => identify(sealer, row, heldBy)));
+  const heldByIdentity = Map.groupBy(
+    held.filter((finding) => finding.identityHmac !== null),
+    (finding) => finding.identityHmac ?? "",
+  );
+  const identified = await Promise.all(rows.map((row) => identify(sealer, row, heldBy, heldByIdentity)));
   const strongest = new Map<string, NewFindingRow>();
   for (const row of identified) {
     const kept = strongest.get(row.fingerprint);

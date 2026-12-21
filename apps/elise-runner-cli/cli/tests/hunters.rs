@@ -256,7 +256,7 @@ fn the_hunt_keeps_its_own_time_limit_and_what_was_hunted_in_time() {
 
 #[test]
 fn a_candidate_reaches_the_check_once_however_often_it_was_copied() {
-    let candidate = json!({"fingerprint": "fp-1", "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]});
+    let candidate = json!({"fingerprint": "fp-1", "class": "injection", "function": "fp-1", "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]});
     let units = json!([hunted_unit("u1", "src/api.ts", &[]), hunted_unit("u2", "src/upload.ts", &["fp-1"])]);
     let answer = json!({"units": units, "candidates": [candidate, candidate]});
     let checker = json!({"when": ["Candidate fingerprint: fp-1\n"], "text": "no"});
@@ -273,11 +273,29 @@ fn a_candidate_reaches_the_check_once_however_often_it_was_copied() {
 
 #[test]
 fn a_candidate_at_a_line_the_file_does_not_have_is_a_bad_answer() {
-    let candidate = json!({"fingerprint": "fp-1", "proposed_verdict": "confirmed", "title": "t", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 40, "scope": "upload", "description": "d"}]});
+    let candidate = json!({"fingerprint": "fp-1", "class": "injection", "function": "fp-1", "proposed_verdict": "confirmed", "title": "t", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 40, "scope": "upload", "description": "d"}]});
     let units = json!([hunted_unit("u1", "src/api.ts", &[]), hunted_unit("u2", "src/upload.ts", &["fp-1"])]);
     let mut scan = staged(&[
         two_areas(0.0),
         hunter(&["was refused", "has no line 40"], covered(&["u1", "u2"])),
+        hunter(&[], json!({"units": units, "candidates": [candidate]})),
+    ]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.hunters().len(), 2);
+    assert_eq!(statuses(&result), ["covered", "covered"]);
+}
+
+#[test]
+fn a_candidate_without_a_class_of_the_list_is_a_bad_answer() {
+    let mut candidate = json!({"fingerprint": "fp-1", "class": "injection", "function": "fp-1", "proposed_verdict": "confirmed", "title": "t", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "d"}]});
+    candidate.as_object_mut().unwrap().remove("class");
+    let units = json!([hunted_unit("u1", "src/api.ts", &[]), hunted_unit("u2", "src/upload.ts", &["fp-1"])]);
+    let mut scan = staged(&[
+        two_areas(0.0),
+        hunter(&["was refused", "class must be one of"], covered(&["u1", "u2"])),
         hunter(&[], json!({"units": units, "candidates": [candidate]})),
     ]);
 
@@ -321,7 +339,7 @@ fn a_recon_entry_that_stays_bad_is_left_out_and_named_while_the_rest_is_hunted()
 
 #[test]
 fn a_bad_item_that_comes_back_costs_only_itself() {
-    let candidate = |print: &str, line: u64| json!({"fingerprint": print, "proposed_verdict": "confirmed", "title": "t", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line, "scope": "upload", "description": "d"}]});
+    let candidate = |print: &str, line: u64| json!({"fingerprint": print, "class": "injection", "function": print, "proposed_verdict": "confirmed", "title": "t", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line, "scope": "upload", "description": "d"}]});
     let units = json!([hunted_unit("u1", "src/api.ts", &["fp-bad"]), hunted_unit("u2", "src/upload.ts", &["fp-good"])]);
     let answer =
         json!({"units": units, "candidates": [candidate("fp-bad", 40), candidate("fp-good", 1)], "uncovered": [{"area": "no surface"}]});

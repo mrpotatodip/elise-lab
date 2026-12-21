@@ -527,7 +527,7 @@ pub fn line_of(fingerprint: &str) -> u64 {
 }
 
 pub fn candidate(fingerprint: &str) -> serde_json::Value {
-    serde_json::json!({"fingerprint": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
+    serde_json::json!({"fingerprint": fingerprint, "class": "injection", "function": fingerprint, "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": line_of(fingerprint), "scope": "upload", "description": "the write"}]})
 }
 
 pub const CRITIC: &str = "You are the coverage critic";

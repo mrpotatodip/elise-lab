@@ -297,6 +297,7 @@ export const scanFindings = pgTable(
     findingId: text("finding_id").notNull(),
     fingerprint: text("fingerprint").notNull(),
     fingerprintHmac: text("fingerprint_hmac"),
+    identityHmac: text("identity_hmac"),
     status: text("status").$type<FindingStatusValue>().notNull(),
     severity: text("severity").$type<FindingSeverityValue>(),
     title: text("title").notNull(),
@@ -329,6 +330,7 @@ export const scanFindings = pgTable(
     ),
     uqScanFinding: uniqueIndex("uq_scan_findings_scan_finding").on(t.scanId, t.findingId),
     idxTenantFingerprint: index("idx_scan_findings_tenant_fingerprint").on(t.tenantId, t.fingerprint),
+    idxTenantIdentity: index("idx_scan_findings_tenant_identity").on(t.tenantId, t.identityHmac),
   }),
 );
 

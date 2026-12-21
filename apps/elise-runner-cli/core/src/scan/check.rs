@@ -107,7 +107,12 @@ fn prior_records(work: &Path, fingerprint: &str) -> Vec<Value> {
     found
 }
 
-async fn read_answer(phase: &RunnerPhase<'_>, asked: &str, reply: &Reply) -> Result<Result<(Value, Value), String>, Halt> {
+async fn read_answer(
+    phase: &RunnerPhase<'_>,
+    asked: &str,
+    candidate: &[Value],
+    reply: &Reply,
+) -> Result<Result<(Value, Value), String>, Halt> {
     let answer = &reply.answer;
     let decided = match decide(&phase.work.join("repo"), &answer["facts"]) {
         Ok(decided) => decided,
@@ -131,6 +136,9 @@ async fn read_answer(phase: &RunnerPhase<'_>, asked: &str, reply: &Reply) -> Res
         return Ok(Err(format!("the record's fingerprint must be {asked}")));
     }
     clean_places(&phase.work.join("repo"), &mut record);
+    if let Some(identity) = candidate.iter().map(|hunted| &hunted["identity"]).find(|identity| identity.is_object()) {
+        record["identity"] = identity.clone();
+    }
     match check_record(phase.tools, phase.work, phase.stop, reply.key(), &record).await {
         Ok(()) => Ok(Ok((record, basis))),
         Err(Refused::Answer(why)) => Ok(Err(why)),
@@ -368,7 +376,8 @@ async fn run_checkers(
         match turn {
             Turn::Answered(reply) => {
                 let Some(fingerprint) = asked.get(reply.key()) else { continue };
-                let (record, basis) = match read_answer(phase, fingerprint, &reply).await? {
+                let hunted = candidates.get(fingerprint).map(Vec::as_slice).unwrap_or_default();
+                let (record, basis) = match read_answer(phase, fingerprint, hunted, &reply).await? {
                     Ok(read) => read,
                     Err(why) => {
                         runs.refuse(reply, why);

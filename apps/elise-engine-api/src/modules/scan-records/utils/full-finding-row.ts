@@ -1,9 +1,9 @@
-import type { AttackPathStep } from "@repo/contracts/elise";
+import type { AttackPathStep, FindingIdentity } from "@repo/contracts/elise";
 import { sha256Hex } from "@repo/db-elise";
 import type { ScanParams } from "#/schemas";
 import { SCAN_RECORDS_FULL_CLASS } from "#/modules/scan-records/constants";
 import type { FullFinding } from "#/modules/scan-records/schemas";
-import type { ReportedFindingRow } from "#/modules/scan-records/types";
+import type { IdentifiedFindingRow } from "#/modules/scan-records/types";
 
 const validationPlanText = (plan: { local?: string; deployment?: string }): string | null => {
   const parts = [
@@ -25,13 +25,24 @@ const attackPathJsonOf = (finding: FullFinding): string | null => {
   return everyStepIsComplete ? JSON.stringify(steps) : null;
 };
 
+const identityKeyOf = (identity: FindingIdentity | undefined) =>
+  identity === undefined
+    ? undefined
+    : JSON.stringify([
+        identity.class,
+        identity.file,
+        identity.function ?? null,
+        identity.function ? null : identity.quote,
+      ]);
+
 export const fullFindingRowOf = async (
   finding: FullFinding,
   params: Pick<ScanParams, "accountId" | "scanId">,
-): Promise<ReportedFindingRow> => {
+): Promise<IdentifiedFindingRow> => {
   const first = finding.evidence[0];
   const confirmed = finding.verdict === "confirmed";
   return {
+    identityKey: identityKeyOf(finding.identity),
     tenantId: params.accountId,
     scanId: params.scanId,
     findingId: finding.fingerprint,
@@ -39,7 +50,7 @@ export const fullFindingRowOf = async (
     status: finding.verdict,
     severity: confirmed ? finding.severity.overall_severity : null,
     title: finding.title,
-    class: SCAN_RECORDS_FULL_CLASS,
+    class: finding.identity?.class ?? SCAN_RECORDS_FULL_CLASS,
     file: first?.file ?? null,
     line: first?.line ?? null,
     evidenceFiles: finding.evidence.map((entry) => entry.file),

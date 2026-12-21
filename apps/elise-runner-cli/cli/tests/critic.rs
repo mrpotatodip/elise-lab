@@ -248,7 +248,7 @@ fn a_scoped_scan_records_a_gap_outside_its_folders_without_hunting_it() {
 
 #[test]
 fn a_candidate_of_a_reopened_unit_stays_on_that_unit_and_is_still_checked() {
-    let candidate = json!({"fingerprint": "fp-1", "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]});
+    let candidate = json!({"fingerprint": "fp-1", "class": "injection", "function": "fp-1", "proposed_verdict": "confirmed", "title": "Upload accepts any type", "trace": [{"kind": "sink", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}]});
     let units = [hunted_unit(API, "src/upload.ts", &[]), hunted_unit(UPLOAD, "src/upload.ts", &["fp-1"])];
     let first = json!({ "when": [HUNTER, "Your agent ID is hunter-1."], "answer": { "units": units, "candidates": [candidate] } });
     let rejected = json!({

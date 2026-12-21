@@ -11,6 +11,18 @@
             "type": "string",
             "const": "confirmed"
           },
+          "identity": {
+            "type": "object",
+            "description": "Written by the Runner, never by the agent: the class, file and function (or quoted text) that make two Findings one.",
+            "properties": {
+              "class": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "function": { "type": "string", "minLength": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["class", "file"],
+            "additionalProperties": false
+          },
           "fingerprint": {
             "type": "string",
             "minLength": 1,
@@ -320,6 +332,18 @@
             "type": "string",
             "const": "needs_validation"
           },
+          "identity": {
+            "type": "object",
+            "description": "Written by the Runner, never by the agent: the class, file and function (or quoted text) that make two Findings one.",
+            "properties": {
+              "class": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "function": { "type": "string", "minLength": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["class", "file"],
+            "additionalProperties": false
+          },
           "fingerprint": {
             "type": "string",
             "minLength": 1,
@@ -492,6 +516,18 @@
           "verdict": {
             "type": "string",
             "const": "rejected"
+          },
+          "identity": {
+            "type": "object",
+            "description": "Written by the Runner, never by the agent: the class, file and function (or quoted text) that make two Findings one.",
+            "properties": {
+              "class": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "function": { "type": "string", "minLength": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["class", "file"],
+            "additionalProperties": false
           },
           "fingerprint": {
             "type": "string",

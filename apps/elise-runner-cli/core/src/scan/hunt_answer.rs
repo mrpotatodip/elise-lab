@@ -1,5 +1,6 @@
 use super::answer::{check_places, clean_places, distinct, from_the_root, in_repo, Refusals};
 use super::candidates::usable;
+use super::identity::identity_of;
 use super::runner_phase::{listed, short, NOT_CHECKED};
 use crate::ledger::{defer_planned, Check, Evidence, Method};
 use serde::{Deserialize, Serialize};
@@ -42,7 +43,10 @@ fn candidate_of(repo: &Path, record: &mut Value) -> Result<(), String> {
     if record["trace"].as_array().is_none_or(Vec::is_empty) {
         return Err(format!("candidate {fingerprint} needs a trace of repository files and lines"));
     }
-    check_places(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))
+    check_places(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))?;
+    let identity = identity_of(repo, record).map_err(|why| format!("candidate {fingerprint}: {why}"))?;
+    record["identity"] = identity.to_json();
+    Ok(())
 }
 
 fn candidates_of(repo: &Path, answer: &Value, refusals: &mut Refusals) -> Result<(Vec<Value>, Vec<String>), String> {

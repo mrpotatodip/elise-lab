@@ -24,6 +24,7 @@ mod fixes;
 mod hunt;
 mod hunt_answer;
 mod hunter_prompt;
+mod identity;
 mod job;
 mod kept_answers;
 mod markdown;

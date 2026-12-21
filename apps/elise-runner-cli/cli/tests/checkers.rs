@@ -195,6 +195,29 @@ fn candidates_on_the_same_code_path_are_checked_once_and_the_scan_records_it() {
 }
 
 #[test]
+fn candidates_of_one_class_file_and_function_are_one_finding_with_every_location() {
+    let same = |fingerprint: &str| with(candidate(fingerprint), "function", json!("save"));
+    let candidates = json!([same("fp-1"), same("fp-2"), candidate("fp-3")]);
+    let rules = [checked("fp-1", confirmed("fp-1", 1)), checked("fp-3", confirmed("fp-3", 3))];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"]), hunted(ACCESS, &["fp-2", "fp-3"])], candidates, &rules);
+    scan.merge = judged(&["fp-1", "fp-3"], "no");
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 2, "fp-2 is fp-1 again");
+    assert_eq!(unit(&result, ACCESS)["result_fingerprints"], json!(["fp-1", "fp-3"]));
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "confirmed")]));
+    assert_eq!(decisions(&result)[0], decision("code", "yes", &["fp-1", "fp-2"]));
+    let runs = scan.checker_runs();
+    let prompt = &runs.iter().find(|run| run.prompt.contains(&about("fp-1"))).unwrap().prompt;
+    assert!(prompt.contains("\"line\":1") && prompt.contains("\"line\":2"), "both places reach the checker: {prompt}");
+    let saved = json_file(&result, "findings.json");
+    let first = saved.as_array().unwrap().iter().find(|record| record["fingerprint"] == "fp-1").unwrap();
+    assert_eq!(first["identity"], json!({"class": "injection", "file": "src/upload.ts", "function": "save"}));
+}
+
+#[test]
 fn a_copy_of_a_decided_problem_takes_its_id() {
     let candidates = json!([at_one_place("fp-1", "confirmed"), at_one_place("fp-2", "confirmed")]);
     let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], candidates, &[checked("fp-2", confirmed("fp-2", 1))]);

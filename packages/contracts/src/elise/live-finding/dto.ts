@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIVE_FINDINGS_BATCH_MAX } from "../constants";
-import { ATTACK_PATH_KIND_VALUES, FINDING_SEVERITY_VALUES } from "../enums";
+import { ATTACK_PATH_KIND_VALUES, FINDING_CLASS_VALUES, FINDING_SEVERITY_VALUES } from "../enums";
 
 // -----
 // The records of findings.json that a verifier decided
@@ -27,7 +27,22 @@ const AttackPathEntrySchema = z.object({
   line: z.number().int().optional().catch(undefined),
 });
 
+// -----
+// What makes two Findings one (ADR 0040): the class from a closed
+// list, the file and the function, or outside a function the quoted
+// text. The Runner writes it; a record from an older Runner has none
+// and keeps its own fingerprint, and one that does not parse is read
+// as having none.
+// -----
+export const FindingIdentitySchema = z.object({
+  class: z.enum(FINDING_CLASS_VALUES),
+  file: z.string().min(1).max(1000),
+  function: z.string().min(1).max(200).optional(),
+  quote: z.string().min(1).max(500).optional(),
+});
+
 export const ConfirmedFindingRecordSchema = z.object({
+  identity: FindingIdentitySchema.optional().catch(undefined),
   verdict: z.literal("confirmed"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
@@ -41,6 +56,7 @@ export const ConfirmedFindingRecordSchema = z.object({
 });
 
 export const NeedsValidationFindingRecordSchema = z.object({
+  identity: FindingIdentitySchema.optional().catch(undefined),
   verdict: z.literal("needs_validation"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
@@ -76,6 +92,7 @@ export const LiveFindingsSavedSchema = z.object({
   dropped: z.number().int().min(0),
 });
 
+export type FindingIdentity = z.infer<typeof FindingIdentitySchema>;
 export type FindingPlain = z.infer<typeof FindingPlainSchema>;
 export type ConfirmedFindingRecord = z.infer<typeof ConfirmedFindingRecordSchema>;
 export type NeedsValidationFindingRecord = z.infer<typeof NeedsValidationFindingRecordSchema>;
