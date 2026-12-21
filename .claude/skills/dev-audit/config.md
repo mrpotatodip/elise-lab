@@ -57,6 +57,8 @@ The second sign-in step answers 403 unless the engine's `AUTH_TRUSTED_ORIGINS` h
 ## Observe
 
 - **Screens:** `browse` (`~/.local/bin/browse`, the user's Brave), not chrome-devtools or playwright. `http://localhost:3100`, desktop width only, own tabs. Cookies ignore ports: if another session uses `localhost`, open `http://[::1]:3100` and add that origin to the trusted list.
+- **Background tab:** a tab that is not in front paints nothing and pauses animation timers, so screenshots come back stale. Bring the tab to the front before a screenshot; for a still of an animated picture, set reduced motion.
+- **Signed-out pages:** the user's Brave is signed in, so `/signin` redirects to Overview. Use a private window. A page that only needs `/me` to answer `401` (the public sign-in pages) needs the engine from **Run** and no login.
 - **API:** `pnpm engine:probe <path> --local --account <id>` for a GET with the service token. For a signed-in user, `POST localhost:8787/auth/sign-in/email` and send the token as `Bearer` with `x-account-id`.
 - **Data:** `pnpm -s --filter @repo/db-elise db:query "..." --table`
 - **Errors:** the two `.dev.log` files, and `browse` `console` (turn capture on first) and `network`.

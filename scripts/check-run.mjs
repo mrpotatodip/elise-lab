@@ -102,15 +102,30 @@ const lockAgeMs = (lock) => {
   }
 };
 
+// Names the holder, so a waiting session can tell a check that is nearly done from a stuck one
+// and ask the person running it.
+const describeHolder = (lock, pid) => {
+  try {
+    const { cwd, since } = JSON.parse(fs.readFileSync(path.join(lock, "holder.json"), "utf8"));
+    return `pid ${pid || "?"} in ${cwd}, running ${Math.round((Date.now() - since) / 60_000)} min`;
+  } catch {
+    return `pid ${pid || "?"}`;
+  }
+};
+
+const REPORT_EVERY_MS = 5 * 60_000;
+
 const takeLock = async () => {
   if (process.env.CI || process.env[LOCK_HELD]) return () => {};
   const lock = lockPath();
   if (!lock) return () => {};
   let told = false;
+  let toldAt = 0;
   for (;;) {
     try {
       fs.mkdirSync(lock);
       fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
+      fs.writeFileSync(path.join(lock, "holder.json"), JSON.stringify({ cwd: process.cwd(), since: Date.now() }));
       const release = () => fs.rmSync(lock, { recursive: true, force: true });
       process.on("exit", release);
       return release;
@@ -122,9 +137,10 @@ const takeLock = async () => {
       fs.rmSync(lock, { recursive: true, force: true });
       continue;
     }
-    if (!told) {
-      console.error(`waiting for another check to finish (pid ${pid || "?"}, lock ${lock})`);
+    if (!told || Date.now() - toldAt > REPORT_EVERY_MS) {
+      console.error(`waiting for another check to finish (${describeHolder(lock, pid)}, lock ${lock})`);
       told = true;
+      toldAt = Date.now();
     }
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }

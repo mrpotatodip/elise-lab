@@ -111,6 +111,27 @@ describe("include globs", () => {
   it("refuses a bare brace glob", () => assert.equal(bash("grep -r x --include=*.{ts,tsx} .").status, 2));
 });
 
+describe("git stash", () => {
+  for (const command of [
+    "git stash",
+    "git stash push -u",
+    "git stash pop",
+    "git stash -u",
+    "git add . && git stash save",
+  ]) {
+    it(`refuses ${JSON.stringify(command)}`, () => assert.equal(bash(command).status, 2));
+  }
+  for (const command of [
+    "git stash push -u -m retro-tag",
+    "git stash push --message=retro-tag",
+    "git stash list --format='%H %gs'",
+    "git stash apply abc123",
+    "git stash drop stash@{0}",
+  ]) {
+    it(`allows ${JSON.stringify(command)}`, () => assert.equal(bash(command).status, 0));
+  }
+});
+
 describe("an edit on main", () => {
   const edit = (file, session) => run("PostToolUse", "Edit", { file_path: path.join(repo, file) }, session);
 
@@ -119,6 +140,15 @@ describe("an edit on main", () => {
     assert.equal(first.status, 2);
     assert.match(first.stderr, /on `main`/);
     assert.equal(edit("docs/note.md", "once").status, 0);
+  });
+
+  it("is refused once before the edit, then allowed", () => {
+    const before = (file) => run("PreToolUse", "Edit", { file_path: path.join(repo, file) }, "before");
+    const first = before("Cargo.toml");
+    assert.equal(first.status, 2);
+    assert.match(first.stderr, /pnpm worktree:new/);
+    assert.equal(before("Cargo.toml").status, 0);
+    assert.equal(edit("Cargo.toml", "before").status, 0);
   });
 
   it("is not mentioned for an untracked file", () => {

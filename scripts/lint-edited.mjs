@@ -133,9 +133,40 @@ const quoteIncludeGlobs = (command) => {
 };
 const bareBraceGlob = (command) => /(?:^|\s)--(?:include|exclude)=\*[^\s'"]*\{/.test(shellCode(command));
 
+// The stash stack is shared by the main checkout and every worktree: a bare stash hides a
+// neighbour's edits, and `pop` can restore another session's entry. Name the entry with -m,
+// then restore it with `git stash apply <sha>`.
+const unsafeStash = (command) => {
+  const code = shellCode(command);
+  return code.split(/\n|&&|\|\||;|\|/).some((part) => {
+    const words = part.trim().split(/\s+/);
+    if (words[0] !== "git") return false;
+    const at = words.indexOf("stash");
+    if (at === -1) return false;
+    const sub = words[at + 1];
+    if (sub === "pop") return true;
+    const saves = sub === undefined || sub === "push" || sub === "save" || sub.startsWith("-");
+    return saves && !words.some((word) => /^(?:-[A-Za-z]*m|--message)(?:=|$)/.test(word));
+  });
+};
+
 if (input.hook_event_name === "PreToolUse") {
+  if (input.tool_name === "Edit" || input.tool_name === "Write") {
+    const notice = mainBranchNotice(input.tool_input?.file_path ?? "", "You are about to edit");
+    if (notice) {
+      console.error(notice);
+      process.exit(2);
+    }
+    process.exit(0);
+  }
   if (input.tool_name !== "Bash") process.exit(0);
   const command = input.tool_input?.command ?? "";
+  if (unsafeStash(command)) {
+    console.error(
+      "`git stash` without a message (or `git stash pop`) can hide or restore another session's edits: the stash stack is shared across worktrees. Use `git stash push -u -m <unique-tag>`, note the entry's sha from `git stash list --format='%H %gs'`, restore with `git stash apply <sha>`, then drop that entry. A temporary WIP commit is safer.",
+    );
+    process.exit(2);
+  }
   if (rewritesTrackedFile(command)) {
     console.error(
       "This command rewrites a tracked file. Use the Edit tool on existing files (sed -i, perl -i, >, >>, tee and an inline python or node script skip its stale-read check). New files may be written any way.",
@@ -216,7 +247,8 @@ for (const file of files) {
   if (broken) report.push(broken);
 }
 
-const mainBranchNotice = (file) => {
+// A function declaration, not a const: the PreToolUse branch above calls it before this line runs.
+function mainBranchNotice(file, verb) {
   if (!fs.existsSync(file)) return null;
   const git = (...args) => spawnSync("git", args, { cwd: path.dirname(file), encoding: "utf8" });
   if (git("ls-files", "--error-unmatch", "--", path.basename(file)).status !== 0) return null;
@@ -225,10 +257,11 @@ const mainBranchNotice = (file) => {
   const marker = path.join(os.tmpdir(), `lint-edited-main-${input.session_id}-${top.replace(/\W+/g, "-")}`);
   if (fs.existsSync(marker)) return null;
   fs.writeFileSync(marker, "");
-  return `You edited a tracked file on \`main\` in ${top}. If this change is headed for a PR, move it to a worktree under .claude/worktrees/. Otherwise carry on; this is said once.`;
-};
+  return `${verb} a tracked file on \`main\` in ${top}. If this change is headed for a PR, make a worktree first (\`pnpm worktree:new <branch>\`, under .claude/worktrees/). Otherwise carry on; this is said once.`;
+}
 
-const notice = input.tool_name === "Bash" ? null : files.map(mainBranchNotice).find(Boolean);
+const notice =
+  input.tool_name === "Bash" ? null : files.map((file) => mainBranchNotice(file, "You edited")).find(Boolean);
 
 if (report.length) {
   const pending =
