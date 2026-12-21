@@ -47,6 +47,8 @@ export const NeedsValidationFindingRecordSchema = z.object({
   description: z.string(),
   evidence: z.array(EvidenceSchema).default([]),
   validation_plan: z.object({ local: z.string().optional(), deployment: z.string().optional() }),
+  blocker: z.string().optional().catch(undefined),
+  blockers: z.array(z.string()).optional().catch(undefined),
   plain: FindingPlainSchema.optional(),
   trace: z.array(AttackPathEntrySchema).optional(),
 });

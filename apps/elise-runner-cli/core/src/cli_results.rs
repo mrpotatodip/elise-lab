@@ -55,6 +55,7 @@ pub struct ScanDetail {
     pub commit_sha: Option<String>,
     pub status: String,
     pub profile: Option<String>,
+    pub profile_met: Option<String>,
     pub created_at: String,
     pub finished_at: Option<String>,
     pub error: Option<String>,

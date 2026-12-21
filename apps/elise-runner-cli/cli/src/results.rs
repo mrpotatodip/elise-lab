@@ -17,6 +17,7 @@ use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 
 const TOP_FINDINGS: usize = 5;
+const SEARCH_INCOMPLETE: &str = "The search was not complete: this Scan did not do the standard work or left part of the code unreviewed. No findings here is not a clean result. Run the Scan again.";
 const NO_FINDINGS: &str = "No findings recorded. That is not proof the code is safe: it only covers what the review looked at.";
 pub(crate) const VERIFY_ONLY: &str = "Fix check: it did not look for new problems.";
 
@@ -319,6 +320,7 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
                 "branch": detail.branch,
                 "status": detail.status,
                 "profile": detail.profile,
+                "profileMet": detail.profile_met,
                 "commit": detail.commit_sha,
                 "createdAt": detail.created_at,
                 "finishedAt": detail.finished_at,
@@ -386,7 +388,9 @@ async fn report(store: &Store, text: &str, full: bool, json: bool) -> Exit {
         None if detail.status == "succeeded" => println!("Verdict: none for this commit"),
         None => {}
     }
-    if summary.as_ref().is_some_and(|(_, summary)| summary.total == 0) {
+    if detail.profile_met.as_deref() == Some("none") {
+        println!("{SEARCH_INCOMPLETE}");
+    } else if summary.as_ref().is_some_and(|(_, summary)| summary.total == 0) {
         println!("{NO_FINDINGS}");
     }
     if !top.is_empty() {

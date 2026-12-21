@@ -113,6 +113,7 @@ fn report_json_holds_the_summary_the_verdict_and_the_top_findings() {
             "branch": "main",
             "status": "succeeded",
             "profile": "standard",
+            "profileMet": null,
             "commit": COMMIT,
             "createdAt": "2026-11-20T10:00:00.000Z",
             "finishedAt": "2026-11-20T10:06:00.000Z",
@@ -169,6 +170,27 @@ fn report_prints_the_figures_the_scan_page_shows() {
     ] {
         assert!(output.stdout.contains(wanted), "{wanted}\n{}", output.stdout);
     }
+}
+
+#[test]
+fn report_never_calls_a_scan_with_an_incomplete_search_clean() {
+    let (engine, runner) = seeded();
+    let mut unfinished = scan_json("000000004-dddd", WIDGETS, "acme/widgets", "succeeded");
+    unfinished["profileMet"] = json!("none");
+    unfinished["summary"] = json!({
+        "total": 0,
+        "severity": { "critical": 0, "high": 0, "medium": 0, "low": 0, "informational": 0 },
+        "needsValidation": 0, "new": 0, "carried": 0, "recheck": null,
+    });
+    engine.add_scan(unfinished);
+
+    let output = runner.run(&["report", "000000004"], "");
+    let shown = json_of(&runner.run(&["report", "000000004", "--json"], ""));
+
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    assert!(output.stdout.contains("The search was not complete"), "{}", output.stdout);
+    assert!(!output.stdout.contains("No findings recorded"), "{}", output.stdout);
+    assert_eq!(shown["scan"]["profileMet"], "none");
 }
 
 #[test]

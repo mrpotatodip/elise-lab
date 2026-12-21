@@ -9,6 +9,7 @@ import {
   scanCost,
   scanDiffView,
   scanDuration,
+  scanNothingReportedText,
   scanPlural,
   scanTokens,
   scanUnfinishedNote,
@@ -89,7 +90,7 @@ export function ScanSummary({ scan }: { scan: ScanStatus }) {
             </ul>
             <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">
               {summary.total === 0
-                ? "Nothing was reported. That does not prove the code is safe."
+                ? scanNothingReportedText(scan.profileMet)
                 : summary.needsValidation > 0
                   ? `${scanPlural(summary.needsValidation, "finding is", "findings are")} likely but unverified. Check by hand before acting.`
                   : scan.fixCheckOf
