@@ -14,7 +14,8 @@ const FACTS_RULES: &str = "You do not pick the status: the app sets it from your
 - entry: where the untrusted value enters, as a fact, or null when none does.
 - reach: how it reaches the harmful place, as a fact for that place, or null when it does not.
 - guard: {\"looked_for\": \"<the guard you searched for>\", \"found\": <a fact for the guard that stops it, or null when you found none>}.
-- missing: null, or {\"blocker\": \"server_code_absent|db_procedure_absent|deployment_config\", \"what\": \"<what is missing>\"} when one of those three blockers keeps the source from proving the path.
+- missing: null, or {\"blocker\": \"server_code_absent|db_procedure_absent|deployment_config\", \"what\": \"<what is missing>\"} when one of those three blockers keeps the source from proving the path. When the code that is missing lives in another repo and the source names it, add \"repo\": {\"name\": \"<the repo's name>\", \"file\": ..., \"line\": ..., \"quote\": \"<the exact text that contains the name>\"}; without a quote that holds the name, the name is dropped.
+Also put these in the record: needs_login (true when an attacker must be signed in to reach the problem, false when anyone can), and for needs_validation only estimated_severity (critical, high, medium, low or informational: a likely severity, shown as an estimate and never counted in the Verdict) and suggested_fix (what to check first, then the fix).
 The record you return must have the verdict the facts give: rejected when entry or reach is null or a guard was found, needs_validation when a blocker is named (set the record's blocker to it), otherwise confirmed.";
 
 fn plain_rules(reporting: &str, folder: &Path) -> Result<String, String> {

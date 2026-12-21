@@ -81,6 +81,10 @@
             "required": ["summary", "who", "what_happens", "fix"],
             "additionalProperties": false
           },
+          "needs_login": {
+            "type": "boolean",
+            "description": "True when an attacker must be signed in to reach the problem, false when anyone can."
+          },
           "fix_at": {
             "type": "integer",
             "minimum": 0,
@@ -476,6 +480,33 @@
               "minLength": 1,
               "visibleContent": true
             }
+          },
+          "needs_login": {
+            "type": "boolean",
+            "description": "True when an attacker must be signed in to reach the problem, false when anyone can."
+          },
+          "estimated_severity": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low", "informational"],
+            "description": "A likely severity, an estimate only: it is shown marked as one and never counts in the Verdict."
+          },
+          "suggested_fix": {
+            "type": "string",
+            "minLength": 1,
+            "visibleContent": true,
+            "description": "What to check first, then the fix to make once it holds."
+          },
+          "missing_repo": {
+            "type": "object",
+            "description": "Written by the Runner from the facts, never by the agent: the repo that holds the missing server code, with the quoted source that names it.",
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "line": { "type": "integer", "minimum": 1 },
+              "quote": { "type": "string", "minLength": 1 }
+            },
+            "required": ["name", "file", "line", "quote"],
+            "additionalProperties": false
           },
           "validation_plan": {
             "type": "object",

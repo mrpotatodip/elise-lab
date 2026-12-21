@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ACCEPTED_RISK_MAX_DAYS, SCAN_MODEL_ID_MAX } from "../constants";
 import { CrossCheckVerdictSchema } from "../cross-check";
-import { FindingPlainSchema } from "../live-finding";
+import { FindingPlainSchema, MissingRepoSchema } from "../live-finding";
 import { ScanArchiveRefSchema } from "../upload/dto";
 import {
   ATTACK_PATH_KIND_VALUES,
@@ -341,6 +341,9 @@ export const FindingSchema = z.object({
   triage: FindingTriageSchema.nullable(),
   crossCheck: CrossCheckVerdictSchema.nullable().optional(),
   earlierDecision: EarlierDecisionSchema.nullable().optional(),
+  needsLogin: z.boolean().nullable().optional(),
+  estimatedSeverity: z.enum(FINDING_SEVERITY_VALUES).nullable().optional(),
+  missingRepo: MissingRepoSchema.nullable().optional(),
 });
 
 export const FindingListItemSchema = FindingSchema.extend({

@@ -107,6 +107,19 @@ fn prior_records(work: &Path, fingerprint: &str) -> Vec<Value> {
     found
 }
 
+fn set_advice(record: &mut Value, decision: &str, repo: &Value) {
+    let Some(fields) = record.as_object_mut() else { return };
+    fields.remove("missing_repo");
+    if decision == "needs_validation" {
+        if repo.is_object() {
+            fields.insert("missing_repo".to_string(), repo.clone());
+        }
+    } else {
+        fields.remove("estimated_severity");
+        fields.remove("suggested_fix");
+    }
+}
+
 async fn read_answer(
     phase: &RunnerPhase<'_>,
     asked: &str,
@@ -136,6 +149,7 @@ async fn read_answer(
         return Ok(Err(format!("the record's fingerprint must be {asked}")));
     }
     clean_places(&phase.work.join("repo"), &mut record);
+    set_advice(&mut record, decision, &decided.facts["missing"]["repo"]);
     if let Some(identity) = candidate.iter().map(|hunted| &hunted["identity"]).find(|identity| identity.is_object()) {
         record["identity"] = identity.clone();
     }

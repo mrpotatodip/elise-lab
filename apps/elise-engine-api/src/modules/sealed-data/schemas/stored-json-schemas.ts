@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AttackPathStepSchema, FindingPlainSchema } from "@repo/contracts/elise";
+import { AttackPathStepSchema, FindingPlainSchema, MissingRepoSchema } from "@repo/contracts/elise";
 
 const storedJsonOf = <Schema extends z.ZodType>(schema: Schema) =>
   z.string().transform((text): z.output<Schema> | undefined => {
@@ -12,5 +12,7 @@ const storedJsonOf = <Schema extends z.ZodType>(schema: Schema) =>
   });
 
 export const PlainJsonSchema = storedJsonOf(FindingPlainSchema);
+
+export const MissingRepoJsonSchema = storedJsonOf(MissingRepoSchema);
 
 export const AttackPathJsonSchema = storedJsonOf(z.array(AttackPathStepSchema).min(1));

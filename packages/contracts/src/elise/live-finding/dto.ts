@@ -41,8 +41,21 @@ export const FindingIdentitySchema = z.object({
   quote: z.string().min(1).max(500).optional(),
 });
 
+// -----
+// The server repo a needs_validation Finding says is missing (#988). The
+// name comes with the quoted source it was read from; a record whose quote
+// the Runner did not find has no name.
+// -----
+export const MissingRepoSchema = z.object({
+  name: z.string().min(1).max(200),
+  file: z.string().min(1).max(1000),
+  line: z.number().int().min(1),
+  quote: z.string().min(1).max(500),
+});
+
 export const ConfirmedFindingRecordSchema = z.object({
   identity: FindingIdentitySchema.optional().catch(undefined),
+  needs_login: z.boolean().optional().catch(undefined),
   verdict: z.literal("confirmed"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
@@ -57,6 +70,10 @@ export const ConfirmedFindingRecordSchema = z.object({
 
 export const NeedsValidationFindingRecordSchema = z.object({
   identity: FindingIdentitySchema.optional().catch(undefined),
+  needs_login: z.boolean().optional().catch(undefined),
+  suggested_fix: z.string().min(1).max(2000).optional().catch(undefined),
+  estimated_severity: z.enum(FINDING_SEVERITY_VALUES).optional().catch(undefined),
+  missing_repo: MissingRepoSchema.optional().catch(undefined),
   verdict: z.literal("needs_validation"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
@@ -94,6 +111,7 @@ export const LiveFindingsSavedSchema = z.object({
   dropped: z.number().int().min(0),
 });
 
+export type MissingRepo = z.infer<typeof MissingRepoSchema>;
 export type FindingIdentity = z.infer<typeof FindingIdentitySchema>;
 export type FindingPlain = z.infer<typeof FindingPlainSchema>;
 export type ConfirmedFindingRecord = z.infer<typeof ConfirmedFindingRecordSchema>;

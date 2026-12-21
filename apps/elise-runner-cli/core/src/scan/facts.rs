@@ -50,6 +50,13 @@ fn optional(repo: &Path, name: &str, fact: &Value) -> Result<Value, String> {
     checked(repo, name, fact)
 }
 
+fn named_repo(repo: &Path, given: &Value) -> Option<Value> {
+    let name = given["name"].as_str().map(str::trim).filter(|name| !name.is_empty())?;
+    let source = checked(repo, "missing.repo", given).ok()?;
+    let quote = source["quote"].as_str()?;
+    quote.contains(name).then(|| json!({ "name": name, "file": source["file"], "line": source["line"], "quote": quote }))
+}
+
 pub(super) fn decide(repo: &Path, given: &Value) -> Result<Decided, String> {
     let entry = optional(repo, "entry", &given["entry"])?;
     let reach = optional(repo, "reach", &given["reach"])?;
@@ -68,7 +75,11 @@ pub(super) fn decide(repo: &Path, given: &Value) -> Result<Decided, String> {
             let (Some(blocker), Some(what)) = (blocker, what) else {
                 return Err(format!("missing: needs a blocker of {} and what is missing.", BLOCKERS.join(", ")));
             };
-            json!({ "blocker": blocker, "what": what })
+            let mut missing = json!({ "blocker": blocker, "what": what });
+            if let Some(named) = named_repo(repo, &given["missing"]["repo"]) {
+                missing["repo"] = named;
+            }
+            missing
         }
     };
     let (status, row) = if entry.is_null() {

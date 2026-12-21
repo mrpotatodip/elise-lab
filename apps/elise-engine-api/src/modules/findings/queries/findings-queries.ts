@@ -27,10 +27,19 @@ import { UNPROVEN_DISMISSAL_MESSAGE } from "#/modules/findings/constants";
 import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import { openAttackPath, openFindingPlain, PLAIN_ONLY, type Sealer, type Unsealer } from "#/modules/sealed-data";
+import {
+  openAttackPath,
+  openFindingPlain,
+  openMissingRepo,
+  PLAIN_ONLY,
+  type Sealer,
+  type Unsealer,
+} from "#/modules/sealed-data";
 
 export const severityRank = sql`case ${scanFindings.severity}
   when 'critical' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'informational' then 4 else 5 end`;
+
+export const exposureRank = sql`case ${scanFindings.needsLogin} when false then 0 when true then 2 else 1 end`;
 
 export type DecidedBy = { firstName: string; lastName: string } | null;
 
@@ -156,7 +165,14 @@ const listRows = (
             triageFilter(query.triage),
           ),
         )
-        .orderBy(asc(severityRank), desc(scanFindings.createdAt), asc(scanFindings.fingerprint), asc(scanFindings.id))
+        .orderBy(
+          asc(exposureRank),
+          asc(severityRank),
+          sql`${scanFindings.identityHmac} asc nulls last`,
+          desc(scanFindings.createdAt),
+          asc(scanFindings.fingerprint),
+          asc(scanFindings.id),
+        )
         .limit(query.limit + 1)
         .offset(query.cursor ? Number(query.cursor) : 0);
       const earlierOf = await earlierDecisionsOf(
@@ -184,6 +200,9 @@ const listRows = (
           needs: await unsealer.textOrNull(finding.needs),
           plain: await openFindingPlain(unsealer, finding.plainJson),
           attackPath: await openAttackPath(unsealer, finding.attackPathJson),
+          needsLogin: finding.needsLogin,
+          estimatedSeverity: finding.estimatedSeverity,
+          missingRepo: (await openMissingRepo(unsealer, finding.missingRepoJson)) ?? null,
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView({ ...triage, note: await unsealer.textOrNull(triage.note) }, person) : null,
           earlierDecision: earlierOf({ repoId, earlierFingerprint: finding.earlierFingerprint }),

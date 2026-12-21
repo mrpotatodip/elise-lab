@@ -712,6 +712,66 @@ fn the_report_tells_a_confirmed_finding_from_a_lead() {
     );
 }
 
+fn lead_with_advice() -> Value {
+    let lead = json!({
+        "verdict": "needs_validation", "fingerprint": "fp-2", "title": "Proxy may allow large bodies", "description": "The size limit is not in the code.",
+        "claimed_root_cause": "No size limit.",
+        "plain": {
+            "summary": "Large uploads might not be stopped.", "who": "Any signed-in user",
+            "what_happens": "A user might send files big enough to slow the site.", "check": "Ask whoever runs the server for its upload size limit."
+        },
+        "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 2, "scope": "upload", "description": "the write"}],
+        "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no limit"}], "blocker": "server_code_absent", "blockers": ["The server repo is not here."],
+        "validation_plan": {"deployment": "Ask the owner for the proxy's body limit."},
+        "needs_login": false, "estimated_severity": "high", "suggested_fix": "Check the size limit in the server repo first, then cap the body."
+    });
+    let mut answer = facts_answer(lead);
+    answer["facts"]["missing"]["repo"] = json!({"name": "line3", "file": "src/upload.ts", "line": 3, "quote": "line3 = 3"});
+    answer
+}
+
+fn finding_of(result: &Value, fingerprint: &str) -> Value {
+    json_file(result, "findings.json").as_array().unwrap().iter().find(|f| f["fingerprint"] == fingerprint).unwrap().clone()
+}
+
+#[test]
+fn a_lead_keeps_its_exposure_estimate_fix_and_the_missing_repo_with_its_quote() {
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), json!({"when": [about("fp-2")], "answer": lead_with_advice()})]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let lead = finding_of(&result, "fp-2");
+    assert_eq!(lead["needs_login"], false, "{lead}");
+    assert_eq!(lead["estimated_severity"], "high", "{lead}");
+    assert_eq!(lead["suggested_fix"], "Check the size limit in the server repo first, then cap the body.", "{lead}");
+    assert_eq!(lead["missing_repo"], json!({"name": "line3", "file": "src/upload.ts", "line": 3, "quote": "line3 = 3"}), "{lead}");
+}
+
+#[test]
+fn a_missing_repo_without_its_quote_in_the_source_is_not_named() {
+    let mut answer = lead_with_advice();
+    answer["facts"]["missing"]["repo"]["quote"] = json!("acme/api is not in this file");
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), json!({"when": [about("fp-2")], "answer": answer})]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let lead = finding_of(&result, "fp-2");
+    assert_eq!((lead["verdict"].as_str(), lead.get("missing_repo")), (Some("needs_validation"), None), "{lead}");
+}
+
+#[test]
+fn a_confirmed_finding_carries_no_estimate() {
+    let record = with(confirmed("fp-1", 1), "estimated_severity", json!("critical"));
+    let mut scan = two_candidates(&[checked("fp-1", record), checked("fp-2", rejected("fp-2"))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(finding_of(&result, "fp-1").get("estimated_severity"), None);
+}
+
 #[test]
 fn money_that_runs_out_during_the_check_makes_a_partial_scan() {
     let mut scan = two_candidates(&[with(checked("fp-1", rejected("fp-1")), "cost", json!(0.3))]);

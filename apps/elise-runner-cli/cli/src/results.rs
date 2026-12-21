@@ -74,6 +74,9 @@ pub const FINDING_NAMES: Names = Names {
         "needs",
         "triage",
         "earlierDecision",
+        "needsLogin",
+        "estimatedSeverity",
+        "missingRepo",
         "crossCheck",
         "open",
         "latestScan",
@@ -85,6 +88,15 @@ fn finding_json(finding: &FindingRow) -> Value {
     let mut shown = finding_fields(finding);
     if let Some(earlier) = &finding.earlier_decision {
         shown["earlierDecision"] = json!(earlier);
+    }
+    if let Some(needs_login) = finding.needs_login {
+        shown["needsLogin"] = json!(needs_login);
+    }
+    if let Some(estimate) = &finding.estimated_severity {
+        shown["estimatedSeverity"] = json!(estimate);
+    }
+    if let Some(missing) = &finding.missing_repo {
+        shown["missingRepo"] = json!(missing);
     }
     shown
 }
@@ -612,6 +624,17 @@ fn print_finding(finding: &FindingRow) {
         let who = earlier.decided_by.as_deref().unwrap_or("a team member");
         let day = earlier.decided_at.get(..10).unwrap_or(&earlier.decided_at);
         println!("Earlier decision: {} by {who} on {day}. The code changed, so it is open again.", status_text(&earlier.status));
+    }
+    match finding.needs_login {
+        Some(true) => println!("Exposure: needs a login"),
+        Some(false) => println!("Exposure: no login needed"),
+        None => {}
+    }
+    if let Some(estimate) = &finding.estimated_severity {
+        println!("Likely severity: {estimate} (an estimate, not counted in the Verdict)");
+    }
+    if let Some(missing) = &finding.missing_repo {
+        println!("Missing repo: {} ({}:{}: {})", missing.name, missing.file, missing.line, missing.quote);
     }
     if let Some(line) = not_seen(finding) {
         println!("Latest Scan: {line}");

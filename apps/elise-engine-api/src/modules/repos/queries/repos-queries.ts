@@ -31,7 +31,14 @@ import {
 } from "#/modules/scan-ledger";
 import { sourceProviderOf, type SourceProviderId } from "#/providers/registry";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import { openAttackPath, openFindingPlain, openFindingText, PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
+import {
+  openAttackPath,
+  openFindingPlain,
+  openFindingText,
+  openMissingRepo,
+  PLAIN_ONLY,
+  type Unsealer,
+} from "#/modules/sealed-data";
 import { branchStateOf, isUnresolved, latestScanOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
 import { weighedScanWhere } from "#/modules/verdict/queries";
 import { diffRowsEffect, entryOf, fixCheckDiffEffect } from "./diff-rows-queries";
@@ -170,6 +177,7 @@ export const repoFindingsEffect = (
           finding: await openFindingText(unsealer, row.finding),
           plain: await openFindingPlain(unsealer, row.finding.plainJson),
           attackPath: await openAttackPath(unsealer, row.finding.attackPathJson),
+          missingRepo: await openMissingRepo(unsealer, row.finding.missingRepoJson),
           triage: row.triage && { ...row.triage, note: await unsealer.textOrNull(row.triage.note) },
         })),
       );
@@ -182,6 +190,7 @@ export const repoFindingsEffect = (
           finding,
           plain,
           attackPath,
+          missingRepo,
           firstSeenScanId,
           unchecked,
           checkedNotFound,
@@ -211,6 +220,9 @@ export const repoFindingsEffect = (
           needs: finding.needs,
           plain,
           attackPath,
+          needsLogin: finding.needsLogin,
+          estimatedSeverity: finding.estimatedSeverity,
+          missingRepo: missingRepo ?? null,
           createdAt: finding.createdAt.toISOString(),
           triage: triage ? triageView(triage, person) : null,
           earlierDecision,

@@ -25,3 +25,4 @@ export * from "./scan-trace";
 export * from "./scan-format";
 export * from "./scan-known-repos";
 export * from "./verdict-blockers";
+export * from "./finding-exposure-notes";

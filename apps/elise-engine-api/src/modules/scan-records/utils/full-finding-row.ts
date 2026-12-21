@@ -72,7 +72,10 @@ export const fullFindingRowOf = async (
     attackPathJson: attackPathJsonOf(finding),
     impact: finding.description,
     evidence: finding.evidence.length === 0 ? null : finding.evidence.map((entry) => entry.description).join("\n"),
-    fix: confirmed ? finding.remediation.strategy : null,
+    fix: confirmed ? finding.remediation.strategy : (finding.suggested_fix ?? null),
+    needsLogin: finding.needs_login ?? null,
+    estimatedSeverity: confirmed ? null : (finding.estimated_severity ?? null),
+    missingRepoJson: !confirmed && finding.missing_repo ? JSON.stringify(finding.missing_repo) : null,
     needs: confirmed ? null : validationPlanText(finding.validation_plan, finding.blocker, finding.blockers),
     origin: "new",
   };

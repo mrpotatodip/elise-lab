@@ -12,6 +12,7 @@ export {
   openFindingText,
   openFixCheckAnswers,
   openJobText,
+  openMissingRepo,
   sealFindingText,
   sealFixCheckAnswers,
   sealText,

@@ -314,6 +314,9 @@ export const scanFindings = pgTable(
     needs: text("needs"),
     plainJson: text("plain_json"),
     attackPathJson: text("attack_path_json"),
+    needsLogin: boolean("needs_login"),
+    estimatedSeverity: text("estimated_severity").$type<FindingSeverityValue>(),
+    missingRepoJson: text("missing_repo_json"),
     origin: text("origin").$type<FindingOriginValue>().notNull().default("new"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -329,6 +332,10 @@ export const scanFindings = pgTable(
       "scan_findings_severity",
       sql`(${t.status} = 'confirmed' and ${t.severity} in (${inList(FINDING_SEVERITY_VALUES)}))
         or (${t.status} = 'needs_validation' and ${t.severity} is null)`,
+    ),
+    chkEstimate: check(
+      "scan_findings_estimate",
+      sql`${t.estimatedSeverity} is null or (${t.status} = 'needs_validation' and ${t.estimatedSeverity} in (${inList(FINDING_SEVERITY_VALUES)}))`,
     ),
     uqScanFinding: uniqueIndex("uq_scan_findings_scan_finding").on(t.scanId, t.findingId),
     idxTenantFingerprint: index("idx_scan_findings_tenant_fingerprint").on(t.tenantId, t.fingerprint),

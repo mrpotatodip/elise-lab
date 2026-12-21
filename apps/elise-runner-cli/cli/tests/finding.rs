@@ -86,6 +86,30 @@ fn a_finding_that_opened_again_shows_the_earlier_decision_in_both_forms() {
 }
 
 #[test]
+fn a_finding_shows_its_exposure_estimate_and_missing_repo_in_both_forms_and_nothing_without_them() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut lead = finding_json(SCAN, "acme/widgets", None, "needs_validation", "SQL built from input");
+    lead["needsLogin"] = json!(false);
+    lead["estimatedSeverity"] = json!("high");
+    lead["missingRepo"] = json!({ "name": "acme/api", "file": "src/a.ts", "line": 3, "quote": "import api from \"acme/api\"" });
+    engine.add_finding(lead);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let shown = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+    let text = runner.run(&["finding", "abababab"], "");
+
+    assert_eq!(shown["finding"]["needsLogin"], false, "{shown}");
+    assert_eq!(shown["finding"]["estimatedSeverity"], "high", "{shown}");
+    assert_eq!(shown["finding"]["missingRepo"]["name"], "acme/api", "{shown}");
+    for line in ["Exposure: no login needed", "Likely severity: high (an estimate", "Missing repo: acme/api (src/a.ts:3: import api"] {
+        assert!(text.stdout.contains(line), "{line}: {}", text.stdout);
+    }
+}
+
+#[test]
 fn a_prefix_shorter_than_eight_characters_exits_2() {
     let (_engine, runner) = seeded("read");
 
