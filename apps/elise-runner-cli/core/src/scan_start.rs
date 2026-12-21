@@ -31,6 +31,7 @@ pub struct Settings {
     pub model: Option<String>,
     pub effort: Option<&'static str>,
     pub folders: Vec<String>,
+    pub check_again: bool,
 }
 
 pub fn parse_timeout(text: &str) -> Option<u64> {
@@ -177,6 +178,9 @@ pub async fn start(client: &EngineClient<'_>, request: &Request<'_>) -> Result<Q
     }
     if !request.settings.folders.is_empty() {
         body["scope_paths"] = json!(request.settings.folders);
+    }
+    if request.settings.check_again {
+        body["check_again"] = json!(true);
     }
     client.post("/scans", &body).await
 }

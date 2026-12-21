@@ -72,6 +72,7 @@ pub const FINDING_NAMES: Names = Names {
         "evidence",
         "fix",
         "needs",
+        "statusReusedFrom",
         "triage",
         "earlierDecision",
         "crossCheck",
@@ -85,6 +86,9 @@ fn finding_json(finding: &FindingRow) -> Value {
     let mut shown = finding_fields(finding);
     if let Some(earlier) = &finding.earlier_decision {
         shown["earlierDecision"] = json!(earlier);
+    }
+    if let Some(scan_id) = &finding.status_reused_from {
+        shown["statusReusedFrom"] = json!(scan_id);
     }
     shown
 }
@@ -615,6 +619,9 @@ fn print_finding(finding: &FindingRow) {
     }
     if let Some(line) = not_seen(finding) {
         println!("Latest Scan: {line}");
+    }
+    if let Some(scan_id) = &finding.status_reused_from {
+        println!("Status: kept from Scan {scan_id}, which checked the same code");
     }
     let cards = attack_path::cards_of(&finding.status, finding.attack_path.as_ref(), finding.plain.as_ref());
     let plain_output = !stdout_is_terminal() || std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());

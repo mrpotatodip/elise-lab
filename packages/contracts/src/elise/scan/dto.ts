@@ -341,6 +341,7 @@ export const FindingSchema = z.object({
   triage: FindingTriageSchema.nullable(),
   crossCheck: CrossCheckVerdictSchema.nullable().optional(),
   earlierDecision: EarlierDecisionSchema.nullable().optional(),
+  statusReusedFrom: z.string().nullable().optional(),
 });
 
 export const FindingListItemSchema = FindingSchema.extend({

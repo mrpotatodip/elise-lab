@@ -1,3 +1,4 @@
+use super::reuse::version_of;
 use super::skill_text::{between, core_principles, fenced_after, part, read_file, RUNNER_RULES};
 use serde_json::{json, Value};
 use std::fs;
@@ -47,6 +48,20 @@ impl Skill {
             plain_rules: plain_rules(&reporting, folder)?,
             folder: folder.to_path_buf(),
         })
+    }
+
+    pub(super) fn version(&self) -> String {
+        let texts = [
+            self.candidate_prompt.as_str(),
+            self.record_checks.as_str(),
+            self.principles.as_str(),
+            self.schema.as_str(),
+            self.plain_rules.as_str(),
+            FACTS_RULES,
+            CHECK_ANSWER,
+            include_str!("checker_prompt.rs"),
+        ];
+        version_of(&texts)
     }
 
     fn companion_rules(&self, units: &[Value]) -> Vec<String> {

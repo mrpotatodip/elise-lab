@@ -8,8 +8,10 @@ use super::facts::decide;
 use super::files::agent_text;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
 use super::merge::merge_close;
+use super::model;
 use super::open_checks::{look_again, OpenProblems};
 use super::phases::{Halt, VALIDATED_AFTER};
+use super::reuse::{Earlier, Reused, Same};
 use super::runner_phase::{
     listed, metadata_of, note_gaps, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
 };
@@ -17,6 +19,7 @@ use super::runs::{AgentRuns, Ask, GaveUp, Reply, Turn};
 use super::spend::Spent;
 use crate::ledger::{apply_check_updates, defer_candidates, Check, Method};
 use crate::live;
+use crate::scan_start::EFFORT;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -288,7 +291,7 @@ pub(super) async fn check_saved_candidates(phase: &RunnerPhase<'_>, spent: &mut 
     }
     let mut ids = Ids::unused_in(&found.ledger);
     let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
-    run_checkers(phase, &mut runs, &mut ids, spent, &candidates, &mut found).await?;
+    run_checkers(phase, &mut runs, &mut ids, spent, &candidates, &mut found, &Earlier::default()).await?;
     Ok(candidates
         .into_keys()
         .map(|fingerprint| {
@@ -321,7 +324,7 @@ async fn check_candidates(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<
     found.write(work)?;
 
     let mut ran = match merged {
-        Ok(()) => run_checkers(phase, &mut runs, &mut ids, spent, &candidates, &mut found).await,
+        Ok(()) => run_checkers(phase, &mut runs, &mut ids, spent, &candidates, &mut found, &Earlier::read(work)).await,
         Err(halt) => Err(halt),
     };
     if ran.is_ok() {
@@ -343,9 +346,14 @@ async fn run_checkers(
     spent: &mut Spent,
     candidates: &BTreeMap<String, Vec<Value>>,
     found: &mut Findings,
+    earlier: &Earlier,
 ) -> Result<(), Halt> {
     let (job, work) = (phase.job, phase.work);
     let skill = Skill::read(&phase.tools.skills.join("security-audit"))?;
+    let (skill_version, model) = (skill.version(), model::named_or_reported(work, &job.model));
+    let commit_sha = read_trimmed(work.join("repo.sha")).unwrap_or_default();
+    let same = Same { commit: &commit_sha, skill: &skill_version, model: &model, effort: EFFORT };
+    let mut reused: Vec<Reused> = Vec::new();
     let hunted = found.ledger.clone();
     let architecture = agent_text(&work.join("out").join("architecture.md")).unwrap_or_default();
     let commit = read_trimmed(work.join("repo.sha")).unwrap_or_default();
@@ -353,6 +361,11 @@ async fn run_checkers(
     let open: HashMap<&str, Value> = candidates.keys().filter_map(|print| Some((print.as_str(), found.open.get(print)?.clone()))).collect();
     let mut asked: HashMap<String, String> = HashMap::new();
     for (fingerprint, candidate) in candidates {
+        let identity = candidate.iter().map(|hunted| &hunted["identity"]).find(|identity| identity.is_object());
+        if let Some(kept) = identity.and_then(|identity| earlier.find(&work.join("repo"), &same, fingerprint, identity)) {
+            reused.push(kept);
+            continue;
+        }
         let job_of_run = json!({ "kind": "checker", "fingerprint": fingerprint, "judged": candidate });
         let key = runs.kept_key(&job_of_run).unwrap_or_else(|| ids.take("checker"));
         let units: Vec<Value> = hunted.iter().filter(|unit| holds(unit, fingerprint)).cloned().collect();
@@ -370,6 +383,18 @@ async fn run_checkers(
         let prompt = about.check(candidate);
         runs.ask(Ask { key: key.clone(), job: job_of_run, prompt, schema: CHECK_ANSWER });
         asked.insert(key, fingerprint.clone());
+    }
+
+    for Reused { record, basis } in reused {
+        let Some(fingerprint) = record["fingerprint"].as_str().map(str::to_string) else { continue };
+        let key = ids.take("reuse");
+        found.add_check(&key, &record);
+        tell(phase.on_event, &record);
+        if is_final(&record) {
+            found.final_verifiers.push(json!({ "fingerprint": fingerprint, "agent_id": key }));
+        }
+        found.bases.insert(fingerprint, basis);
+        found.decide(work, record)?;
     }
 
     while let Some(turn) = runs.next(spent).await? {
@@ -390,6 +415,10 @@ async fn run_checkers(
                 if is_final(&record) {
                     found.final_verifiers.push(json!({ "fingerprint": fingerprint, "agent_id": reply.key() }));
                 }
+                let mut basis = basis;
+                basis["identity"] = record["identity"].clone();
+                basis["skill"] = json!(skill_version);
+                basis["record"] = record.clone();
                 found.bases.insert(fingerprint.clone(), basis);
                 found.decide(work, record)?;
             }

@@ -74,6 +74,7 @@ export const fullFindingRowOf = async (
     evidence: finding.evidence.length === 0 ? null : finding.evidence.map((entry) => entry.description).join("\n"),
     fix: confirmed ? finding.remediation.strategy : null,
     needs: confirmed ? null : validationPlanText(finding.validation_plan, finding.blocker, finding.blockers),
+    statusReusedFrom: finding.status_reused_from ?? null,
     origin: "new",
   };
 };

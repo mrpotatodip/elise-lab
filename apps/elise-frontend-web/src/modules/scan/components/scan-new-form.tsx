@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
+import { Checkbox } from "#/components/ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { DialogBody, DialogClose, DialogFooter } from "#/components/ui/dialog";
 import { FieldError } from "#/components/ui/field-error";
@@ -248,12 +249,14 @@ export function ScanNewForm({
   const limitShown = limitText ?? String(defaultLimitUsd);
   const [scopeText, setScopeText] = useState("");
   const scope = scanScopePathsOf(scopeText);
+  const [checkAgain, setCheckAgain] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const customizeProblems = scanCustomizeProblems(spendLimit, scope);
   const plan: CreateScanInput = {
     ...values,
     maxBudgetUsd: spendLimit.usd,
     scopePaths: scope.paths,
+    checkAgain: checkAgain ? true : undefined,
     provider: providerId,
     runnerId: runner?.id,
     repo: selected?.url ?? "",
@@ -536,6 +539,23 @@ export function ScanNewForm({
                     <p id="scope-paths-help" className={HELP_CLASS}>
                       One per line, up to {SCAN_SCOPE_PATHS_LIMIT}. Leave empty to scan everything. Folders make a
                       partial Scan.
+                    </p>
+                  </div>
+                  <div className="grid gap-1.5 sm:col-span-2">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="check-again"
+                        checked={checkAgain}
+                        onCheckedChange={(checked) => setCheckAgain(checked === true)}
+                        aria-describedby="check-again-help"
+                      />
+                      <Label htmlFor="check-again" className="text-sm font-medium">
+                        Check every candidate again
+                      </Label>
+                    </div>
+                    <p id="check-again-help" className={HELP_CLASS}>
+                      Off: a candidate that an earlier Scan of this commit already checked keeps its status, when the
+                      model is the same. On: every candidate is checked again, which costs more.
                     </p>
                   </div>
                 </div>

@@ -43,6 +43,7 @@ export const FindingIdentitySchema = z.object({
 
 export const ConfirmedFindingRecordSchema = z.object({
   identity: FindingIdentitySchema.optional().catch(undefined),
+  status_reused_from: z.string().min(1).max(100).optional().catch(undefined),
   verdict: z.literal("confirmed"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),
@@ -57,6 +58,7 @@ export const ConfirmedFindingRecordSchema = z.object({
 
 export const NeedsValidationFindingRecordSchema = z.object({
   identity: FindingIdentitySchema.optional().catch(undefined),
+  status_reused_from: z.string().min(1).max(100).optional().catch(undefined),
   verdict: z.literal("needs_validation"),
   fingerprint: z.string().min(1),
   title: z.string().min(1),

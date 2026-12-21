@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { ChevronUp } from "lucide-react";
 import type { FindingPlain } from "@repo/contracts/elise";
 import { Badge } from "#/components/ui/badge";
@@ -15,6 +16,19 @@ import { scanFindingPrompt } from "../utils";
 import { ScanEvidence } from "./scan-evidence";
 import { ScanFindingCopy } from "./scan-finding-copy";
 import { ScanAttackPath } from "./scan-attack-path";
+
+function StatusReused({ scanId }: { scanId: string | null | undefined }) {
+  if (!scanId) return null;
+  return (
+    <span>
+      Status kept from{" "}
+      <Link to="/scans/$scanId" params={{ scanId }} className="underline underline-offset-2">
+        an earlier Scan
+      </Link>{" "}
+      of this commit
+    </span>
+  );
+}
 
 type SectionProps = { title: string; children: string | null | undefined; mono?: boolean };
 
@@ -111,6 +125,9 @@ function DeveloperDetails({ finding, children }: DeveloperDetailsProps) {
           {children}
           <span className="text-xs text-muted-foreground">
             Type <Badge variant="outline">{detail.class}</Badge>
+          </span>
+          <span className="text-xs text-muted-foreground">
+            <StatusReused scanId={detail.statusReusedFrom} />
           </span>
         </div>
       </CollapsiblePanel>
@@ -221,6 +238,7 @@ export function ScanFindingDetail({ finding, layout = "table" }: ScanFindingDeta
           Type <Badge variant="outline">{detail.class}</Badge>
         </span>
         <span>{state.note}</span>
+        <StatusReused scanId={detail.statusReusedFrom} />
       </div>
     </div>
   );

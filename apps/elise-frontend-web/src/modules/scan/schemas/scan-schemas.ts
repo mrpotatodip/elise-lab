@@ -47,6 +47,7 @@ export const CreateScanInputSchema = z
     archiveId: z.uuid().optional(),
     maxBudgetUsd: z.number().min(1).max(RUNNER_SPEND_LIMIT_MAX_USD).optional(),
     scopePaths: z.array(z.string()).max(SCAN_SCOPE_PATHS_MAX).optional(),
+    checkAgain: z.boolean().optional(),
   })
   .superRefine((input, ctx) => {
     const provider = sourceProviderOf(input.provider ?? DEFAULT_SOURCE_PROVIDER_ID);
