@@ -35,6 +35,9 @@ const isElsewhere = async (sealer: Sealer, reported: readonly string[], held: re
   return !reported.some((file) => heldFiles.includes(file));
 };
 
+const changedCode = (reported: string | null | undefined, held: string | null) =>
+  !!reported && !!held && reported !== held;
+
 const asHeld = async (sealer: Sealer, row: NewFindingRow, held: readonly HeldFinding[]) => {
   const id = await firstReadableId(sealer, held);
   const stored = held.find((finding) => finding.fingerprintHmac !== null)?.fingerprintHmac;
@@ -55,10 +58,13 @@ const identify = async (
 ) => {
   const byIdentity = reportedRow.identityHmac ? heldByIdentity.get(reportedRow.identityHmac) : undefined;
   const held = heldBy.get(reportedRow.findingId) ?? byIdentity;
-  const dismissed = held?.some((finding) => finding.decision !== null) ?? false;
+  const decided = held?.find((finding) => finding.decision !== null);
   const reported = evidenceFiles ?? (reportedRow.file ? [reportedRow.file] : []);
   const row = { ...reportedRow, evidenceFilesJson: JSON.stringify(reported) };
-  if (held && !(dismissed && (await isElsewhere(sealer, reported, held)))) return asHeld(sealer, row, held);
+  if (held && decided && changedCode(reportedRow.codeHmac, decided.codeHmac)) {
+    return { ...(await asReported(sealer, row, false)), earlierFingerprint: decided.fingerprint };
+  }
+  if (held && !(decided && (await isElsewhere(sealer, reported, held)))) return asHeld(sealer, row, held);
   return asReported(sealer, row, heldBy.has(row.fingerprint));
 };
 

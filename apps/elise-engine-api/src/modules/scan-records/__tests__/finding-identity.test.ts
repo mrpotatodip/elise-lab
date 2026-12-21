@@ -42,13 +42,18 @@ describe("the identity of a record from a Runner", () => {
 
 const TENANT = "00000000-0000-4000-8000-000000000001";
 
-const held = (identityHmac: string | null, decision: string | null = null): HeldFinding => ({
+const held = (
+  identityHmac: string | null,
+  decision: string | null = null,
+  codeHmac: string | null = null,
+): HeldFinding => ({
   fingerprint: "held-fingerprint",
   fingerprintHmac: null,
   findingId: "earlier-id",
   file: "src/a.ts",
   evidenceFilesJson: JSON.stringify(["src/a.ts"]),
   identityHmac,
+  codeHmac,
   decision,
 });
 
@@ -56,7 +61,9 @@ const reported = async (
   findingId: string,
   identityHmac: string | null,
   file = "src/a.ts",
+  codeHmac: string | null = null,
 ): Promise<ReportedFindingRow> => ({
+  codeHmac,
   tenantId: TENANT,
   scanId: "scan-2",
   findingId,
@@ -92,5 +99,46 @@ describe("a Finding joined across Scans by its identity", () => {
     const row = await reported("later-id", "same", "src/b.ts");
     const rows = await identifiedRowsOf(sealer, [row], [held("same", "false_positive")]);
     expect(rows.map((found) => found.fingerprint)).toEqual([await sealer.fingerprint("later-id")]);
+  });
+});
+
+describe("an earlier decision on a Finding seen again", () => {
+  it.each(["false_positive", "accepted_risk"])("%s holds while the quoted code is the same", async (decision) => {
+    const sealer = await testSealer(TENANT);
+    const row = await reported("later-id", "same", "src/a.ts", "code-1");
+    const rows = await identifiedRowsOf(sealer, [row], [held("same", decision, "code-1")]);
+    expect(rows.map((found) => [found.fingerprint, found.earlierFingerprint ?? null])).toEqual([
+      ["held-fingerprint", null],
+    ]);
+  });
+
+  it("opens the Finding again, pointing at the earlier one, when the quoted code differs", async () => {
+    const sealer = await testSealer(TENANT);
+    const row = await reported("later-id", "same", "src/a.ts", "code-2");
+    const rows = await identifiedRowsOf(sealer, [row], [held("same", "false_positive", "code-1")]);
+    expect(rows.map((found) => [found.fingerprint, found.earlierFingerprint])).toEqual([
+      [await sealer.fingerprint("later-id"), "held-fingerprint"],
+    ]);
+  });
+
+  it("still joins an undecided Finding whose quoted code differs", async () => {
+    const sealer = await testSealer(TENANT);
+    const row = await reported("later-id", "same", "src/a.ts", "code-2");
+    const rows = await identifiedRowsOf(sealer, [row], [held("same", null, "code-1")]);
+    expect(rows.map((found) => found.fingerprint)).toEqual(["held-fingerprint"]);
+  });
+
+  it("keeps a decision made before quoted code was stored", async () => {
+    const sealer = await testSealer(TENANT);
+    const row = await reported("later-id", "same", "src/a.ts", "code-2");
+    const rows = await identifiedRowsOf(sealer, [row], [held("same", "false_positive", null)]);
+    expect(rows.map((found) => found.fingerprint)).toEqual(["held-fingerprint"]);
+  });
+});
+
+describe("the quoted code of a record from a Runner", () => {
+  it("is the quote with its spaces squashed, also inside a function", async () => {
+    const row = await rowOf({ class: "injection", file: "src/a.ts", function: "save", quote: "db.query(  x )" });
+    expect(row.codeText).toEqual("db.query( x )");
   });
 });

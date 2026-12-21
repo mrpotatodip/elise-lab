@@ -59,6 +59,7 @@ export const heldFindingsEffect = (
               file: scanFindings.file,
               evidenceFilesJson: scanFindings.evidenceFilesJson,
               identityHmac: scanFindings.identityHmac,
+              codeHmac: scanFindings.codeHmac,
               decision: scanFindingTriage.status,
             })
             .from(scanFindings)

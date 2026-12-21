@@ -42,6 +42,11 @@ const identityKeyOf = (identity: FindingIdentity | undefined) =>
         identity.function ? null : identity.quote,
       ]);
 
+const codeTextOf = (identity: FindingIdentity | undefined) => {
+  const text = identity?.quote?.split(/\s+/).filter(Boolean).join(" ");
+  return text ? text : undefined;
+};
+
 export const fullFindingRowOf = async (
   finding: FullFinding,
   params: Pick<ScanParams, "accountId" | "scanId">,
@@ -50,6 +55,7 @@ export const fullFindingRowOf = async (
   const confirmed = finding.verdict === "confirmed";
   return {
     identityKey: identityKeyOf(finding.identity),
+    codeText: codeTextOf(finding.identity),
     tenantId: params.accountId,
     scanId: params.scanId,
     findingId: finding.fingerprint,

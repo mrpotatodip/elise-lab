@@ -18,9 +18,10 @@ export const sealFindingRowsSvc = (
     const rows: ReportedFindingRow[] = yield* Effect.tryPromise({
       try: () =>
         Promise.all(
-          reported.map(async ({ identityKey, ...row }) => ({
+          reported.map(async ({ identityKey, codeText, ...row }) => ({
             ...row,
             identityHmac: identityKey ? await sealer.fingerprint(identityKey) : null,
+            codeHmac: codeText ? await sealer.fingerprint(codeText) : null,
           })),
         ),
       catch: toExternalError,

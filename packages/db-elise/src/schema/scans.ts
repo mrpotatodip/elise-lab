@@ -298,6 +298,8 @@ export const scanFindings = pgTable(
     fingerprint: text("fingerprint").notNull(),
     fingerprintHmac: text("fingerprint_hmac"),
     identityHmac: text("identity_hmac"),
+    codeHmac: text("code_hmac"),
+    earlierFingerprint: text("earlier_fingerprint"),
     status: text("status").$type<FindingStatusValue>().notNull(),
     severity: text("severity").$type<FindingSeverityValue>(),
     title: text("title").notNull(),
