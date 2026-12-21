@@ -25,6 +25,11 @@ function EarlierDecisionText({ earlier }: { earlier: EarlierDecision }) {
     <>
       {EARLIER_DECISION_TEXT[earlier.status]} by {earlier.decidedBy ?? "a team member"} on{" "}
       <ScanTime value={earlier.decidedAt} />
+      {earlier.status === "accepted_risk" && earlier.acceptedUntil && (
+        <>
+          , until <ScanTime value={earlier.acceptedUntil} />
+        </>
+      )}
     </>
   );
 }

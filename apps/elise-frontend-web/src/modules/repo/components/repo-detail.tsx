@@ -47,6 +47,7 @@ import {
   ScanStatusBadge,
   ScanTime,
   ScanVerdictCell,
+  byExposureThenSeverity,
   fromRecorded,
   scanAddedLabel,
   scanArchiveNote,
@@ -67,7 +68,6 @@ import {
   repoName,
   repoNotFullScanIds,
   repoProofSplit,
-  byExposureSeverityIdentity,
   repoUntrackedCopy,
   type FindingFilter,
 } from "../utils";
@@ -548,7 +548,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     matching.toSorted(
       (a, b) =>
         Number(blockers.has(b.fingerprint)) - Number(blockers.has(a.fingerprint)) ||
-        byExposureSeverityIdentity(a, b) ||
+        byExposureThenSeverity(a, b) ||
         Number(isCoveredElsewhere(b)) - Number(isCoveredElsewhere(a)),
     ),
   );

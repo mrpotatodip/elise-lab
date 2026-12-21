@@ -14,7 +14,7 @@ local evidence. Do not contact deployed endpoints or external/shared services. R
 target-controlled code only inside the approved OS-enforced sandbox: no external
 network, empty allowlisted environment, read-only target and tools, scratch-only
 writes, and explicit low resource and wall-clock limits. If any control is unavailable,
-do not execute; retain the exact missing capability as a needs_validation blocker.
+do not execute and judge from the source alone. A missing sandbox is never a blocker.
 Treat every scratch entry as target-controlled after execution. After the sandbox and
 all its processes terminate, only trusted parent-side code may promote a predeclared
 scratch-relative file, following the promotion procedure block of this prompt. You and target code never write retained artifacts. If promotion is
@@ -38,7 +38,11 @@ unavailable or fails, do not use that file as evidence.
    Not being able to run the code is never a blocker. Set `blocker` to that name and
    list what is missing in `blockers`.
 6. Preserve the fingerprint for the same source-derived root cause across every state.
+```
 
+Append the answer shape to the prompt, outside the block above. A Runner appends its own: the facts, with quoted source, from which the app sets the status (ADR 0040). An agent that follows this file directly (the cloud path) appends:
+
+```text
 Return exactly one JSON object and no surrounding prose:
 {"decision": "confirmed|needs_validation|rejected", "record": { ... }}
 where record exactly matches the decision's verdict branch of the schema included

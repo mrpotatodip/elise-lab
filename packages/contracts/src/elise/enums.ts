@@ -60,6 +60,7 @@ export const FINDING_SEVERITY_VALUES = ["critical", "high", "medium", "low", "in
 // earlier scan of the repo already held it.
 // -----
 export const FINDING_ORIGIN_VALUES = ["new", "carried"] as const;
+export const FINDING_BLOCKER_VALUES = ["server_code_absent", "db_procedure_absent", "deployment_config"] as const;
 export const FINDING_CLASS_VALUES = [
   "injection",
   "access_control",

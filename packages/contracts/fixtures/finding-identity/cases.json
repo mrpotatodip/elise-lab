@@ -1,0 +1,69 @@
+{
+  "classes": [
+    "injection",
+    "access_control",
+    "resource_and_file_handling",
+    "cryptography_and_secrets",
+    "business_logic",
+    "feature_abuse_and_data_leakage",
+    "chained_trust_boundaries",
+    "absent_or_uneven_controls",
+    "state_and_lifecycle",
+    "web_protocol_and_auth",
+    "resource_exhaustion",
+    "memory_safety",
+    "protocols_and_messaging",
+    "cloud_and_deployment",
+    "client_side",
+    "ai_and_llm",
+    "supply_chain",
+    "data_isolation",
+    "desktop_mobile_and_local_ipc"
+  ],
+  "file": "src/a.ts",
+  "fileText": "function save(x) {\n  db.query(\"select \" + x);\n}\ndb.query(\"top \" + y);\n",
+  "cases": [
+    {
+      "name": "a function with its quote: the key holds the function and never the quote",
+      "answer": { "class": "injection", "function": "save", "quote": "db.query(\"select \"  + x);" },
+      "sent": { "class": "injection", "file": "src/a.ts", "function": "save", "quote": "db.query(\"select \" + x);" },
+      "key": "[\"injection\",\"src/a.ts\",\"save\",null]",
+      "code": "db.query(\"select \" + x);"
+    },
+    {
+      "name": "a function whose quote is not in the file: sent without the quote",
+      "answer": { "class": "access_control", "function": "save", "quote": "eval(input)" },
+      "sent": { "class": "access_control", "file": "src/a.ts", "function": "save" },
+      "key": "[\"access_control\",\"src/a.ts\",\"save\",null]",
+      "code": null
+    },
+    {
+      "name": "outside a function the squashed quote is the key",
+      "answer": { "class": "injection", "quote": "db.query(\"top \"  +  y);" },
+      "sent": { "class": "injection", "file": "src/a.ts", "quote": "db.query(\"top \" + y);" },
+      "key": "[\"injection\",\"src/a.ts\",null,\"db.query(\\\"top \\\" + y);\"]",
+      "code": "db.query(\"top \" + y);"
+    },
+    {
+      "name": "a class that is not on the list is refused",
+      "answer": { "class": "sql", "function": "save" },
+      "sent": null,
+      "key": null,
+      "code": null
+    },
+    {
+      "name": "neither a function nor a quote is refused",
+      "answer": { "class": "injection" },
+      "sent": null,
+      "key": null,
+      "code": null
+    },
+    {
+      "name": "a quote that is not in the file is refused outside a function",
+      "answer": { "class": "injection", "quote": "eval(input)" },
+      "sent": null,
+      "key": null,
+      "code": null
+    }
+  ]
+}

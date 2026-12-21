@@ -627,7 +627,8 @@ fn print_finding(finding: &FindingRow) {
     if let Some(earlier) = &finding.earlier_decision {
         let who = earlier.decided_by.as_deref().unwrap_or("a team member");
         let day = earlier.decided_at.get(..10).unwrap_or(&earlier.decided_at);
-        println!("Earlier decision: {} by {who} on {day}. The code changed, so it is open again.", status_text(&earlier.status));
+        let until = earlier.accepted_until.as_deref().map(|end| format!(", until {}", end.get(..10).unwrap_or(end))).unwrap_or_default();
+        println!("Earlier decision: {} by {who} on {day}{until}. The code changed, so it is open again.", status_text(&earlier.status));
     }
     match finding.needs_login {
         Some(true) => println!("Exposure: needs a login"),

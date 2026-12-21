@@ -4,9 +4,9 @@ import { scanFiles, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
-import { CHECKED_STATUSES_FACTS_FILE, CHECKED_STATUSES_SCANS_MAX } from "#/modules/checked-statuses/constants";
-
-export type CheckedScan = { scanId: string; commit: string; model: string; effort: string; r2Key: string };
+import { STATUS_FACTS_FILE } from "#/constants/scan-constants";
+import { CHECKED_STATUSES_SCANS_MAX } from "#/modules/checked-statuses/constants";
+import type { CheckedScan } from "#/modules/checked-statuses/types";
 
 export const checkedScansEffect = (
   db: AppDbType,
@@ -34,7 +34,7 @@ export const checkedScansEffect = (
           and(
             eq(scanFiles.scanId, scans.id),
             eq(scanFiles.tenantId, scans.tenantId),
-            eq(scanFiles.name, CHECKED_STATUSES_FACTS_FILE),
+            eq(scanFiles.name, STATUS_FACTS_FILE),
           ),
         )
         .where(

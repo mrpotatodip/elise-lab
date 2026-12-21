@@ -1,5 +1,5 @@
 ---
-status: accepted, not built
+status: accepted
 ---
 
 # Fixed rules set a Finding's status and decide when two Findings are one

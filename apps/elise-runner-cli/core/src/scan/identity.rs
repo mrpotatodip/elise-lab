@@ -268,4 +268,34 @@ mod tests {
         assert_eq!(function.to_json(), json!({"class": "injection", "file": "src/a.ts", "function": "save"}));
         assert_eq!(text.to_json(), json!({"class": "injection", "file": "src/a.ts", "quote": "db.query(\"top \" + y);"}));
     }
+
+    fn match_key(identity: &Identity) -> String {
+        let (function, quote) = match &identity.scope {
+            Scope::Function(name) => (json!(name), Value::Null),
+            Scope::Text(quote) => (Value::Null, json!(quote)),
+        };
+        json!([identity.class, identity.file, function, quote]).to_string()
+    }
+
+    #[test]
+    fn the_class_list_and_the_match_key_are_the_ones_the_engine_reads() {
+        let shared: Value =
+            serde_json::from_str(include_str!("../../../../../packages/contracts/fixtures/finding-identity/cases.json")).unwrap();
+        let classes: Vec<&str> = shared["classes"].as_array().unwrap().iter().map(|class| class.as_str().unwrap()).collect();
+        assert_eq!(CLASSES.to_vec(), classes);
+
+        let repo = repo("shared");
+        fs::write(repo.join(shared["file"].as_str().unwrap()), shared["fileText"].as_str().unwrap()).unwrap();
+        for case in shared["cases"].as_array().unwrap() {
+            let answer = record("injection", case["answer"].clone());
+            let name = case["name"].as_str().unwrap();
+            match identity_of(&repo, &answer) {
+                Ok(identity) => {
+                    assert_eq!(identity.to_json(), case["sent"], "{name}");
+                    assert_eq!(Some(match_key(&identity)), case["key"].as_str().map(str::to_string), "{name}");
+                }
+                Err(_) => assert!(case["sent"].is_null(), "{name}"),
+            }
+        }
+    }
 }

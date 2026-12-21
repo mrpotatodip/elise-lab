@@ -8,9 +8,10 @@ import { fakeBindings, TEST_DATA_MASTER_KEY } from "#/__tests__/fake-bindings";
 import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { resolveScanBranchEffect } from "#/modules/branches";
+import { repoFindingsEffect } from "#/modules/repos/queries";
 import { saveScanFilesEffect } from "#/modules/scan-store";
 import { recordSealedScanSvc } from "#/modules/scan-records/handlers";
-import { sealerEffect } from "#/modules/sealed-data";
+import { sealerEffect, unsealerEffect } from "#/modules/sealed-data";
 import type { ScanParams } from "#/schemas";
 
 const REPO = "https://github.com/octocat/Hello-World";
@@ -138,6 +139,22 @@ describe("Findings ranked by exposure", () => {
     const second = (await listed("rank-b")).map((finding) => finding.title);
 
     expect(second).toEqual(first);
+  });
+
+  it("gives a Branch's Findings the same order as the Scan's, and shows where a status was reused from", async () => {
+    await recordScan(
+      "rank-c",
+      FINDINGS.map((finding) => ({
+        ...finding,
+        status_reused_from: finding.title === "open-low" ? "s-old" : undefined,
+      })),
+    );
+    const unsealer = await run(unsealerEffect(test.http, TEST_DATA_MASTER_KEY, acme));
+    const branch = [...(await run(repoFindingsEffect(test.http, acme, undefined, unsealer))).values()].flat();
+    const scanOrder = (await listed("rank-c")).map((finding) => finding.title);
+
+    expect(branch.map((finding) => finding.title)).toEqual(scanOrder);
+    expect(branch.map((finding) => finding.statusReusedFrom).filter(Boolean)).toEqual(["s-old"]);
   });
 
   it("shows whether a Finding needs a login, and nothing for a record that does not say", async () => {

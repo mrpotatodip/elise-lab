@@ -12,14 +12,12 @@ import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { cn } from "#/lib/utils";
 import { SCAN_FINDING_STATE_COPY } from "../constants";
 import { scanFindingsQuery } from "../hooks";
-import { SEVERITIES, type Finding } from "../schemas";
-import { scanFindingsPrompt, scanFixCopiedText, scanPlural, scanReportedLabel } from "../utils";
+import type { Finding } from "../schemas";
+import { byExposureThenSeverity, scanFindingsPrompt, scanFixCopiedText, scanPlural, scanReportedLabel } from "../utils";
 import { ScanFindingCopy } from "./scan-finding-copy";
 import { ScanFindingLocation } from "./scan-finding-location";
 import { ScanFindingSheet } from "./scan-finding-sheet";
 import { ScanSeverityBadge } from "./scan-severity-badge";
-
-const RANK = new Map<string | null, number>([...SEVERITIES.map((s, i) => [s, i] as const), [null, SEVERITIES.length]]);
 
 type FindingRow = { finding: Finding; reported: string | null; selected: boolean; open: () => void };
 
@@ -118,7 +116,12 @@ export function ScanFindingsTable(props: ScanFindingsTableProps) {
   const { scanId, repoId, repoLabel, commit, commitTotals, live = false, searchIncomplete = false } = props;
   const { data } = useSuspenseQuery(scanFindingsQuery(scanId, live));
   const [selected, setSelected] = useState<string | undefined>();
-  const sorted = data.toSorted((a, b) => (RANK.get(a.severity) ?? 0) - (RANK.get(b.severity) ?? 0));
+  const sorted = data.toSorted((a, b) =>
+    byExposureThenSeverity(
+      { severity: a.severity, needsLogin: a.detail?.needsLogin },
+      { severity: b.severity, needsLogin: b.detail?.needsLogin },
+    ),
+  );
   const rows = sorted.map((finding, index) => ({
     finding,
     reported: commitTotals && finding.fingerprint ? scanReportedLabel(commitTotals, finding.fingerprint) : null,

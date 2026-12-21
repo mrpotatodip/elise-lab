@@ -104,6 +104,27 @@ fn a_finding_that_opened_again_shows_the_earlier_decision_in_both_forms() {
 }
 
 #[test]
+fn an_accepted_risk_keeps_its_end_date_beside_the_finding_that_opened_again() {
+    let engine = Engine::start();
+    engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));
+    engine.add_scan(scan_json(SCAN, WIDGETS, "acme/widgets", "succeeded"));
+    let mut again = finding_json(SCAN, "acme/widgets", Some("high"), "confirmed", "SQL built from input");
+    again["earlierDecision"] = json!({
+        "status": "accepted_risk", "decidedBy": "Ada Rossi",
+        "decidedAt": "2026-11-05T10:00:00.000Z", "acceptedUntil": "2027-01-04T10:00:00.000Z"
+    });
+    engine.add_finding(again);
+    let mut runner = Runner::new(&engine);
+    runner.env.push(("ELISE_TOKEN", engine.grant_cli_access("read")));
+
+    let shown = json_of(&runner.run(&["finding", "abababab", "--json"], ""));
+    let text = runner.run(&["finding", "abababab"], "");
+
+    assert_eq!(shown["finding"]["earlierDecision"]["acceptedUntil"], "2027-01-04T10:00:00.000Z", "{shown}");
+    assert!(text.stdout.contains("by Ada Rossi on 2026-11-05, until 2027-01-04."), "{}", text.stdout);
+}
+
+#[test]
 fn a_finding_shows_its_exposure_estimate_and_missing_repo_in_both_forms_and_nothing_without_them() {
     let engine = Engine::start();
     engine.add_repo(repo_json(WIDGETS, "github", None, "acme/widgets"));

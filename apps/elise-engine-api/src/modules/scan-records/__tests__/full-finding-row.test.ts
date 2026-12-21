@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { NeedsValidationFindingRecord } from "@repo/contracts/elise";
 import type { FullFinding } from "#/modules/scan-records/schemas";
 import { fullFindingRowOf } from "#/modules/scan-records/utils";
 
-const lead = (extra: { blocker?: string; blockers?: string[]; status_reused_from?: string }): FullFinding => ({
+const lead = (extra: {
+  blocker?: NeedsValidationFindingRecord["blocker"];
+  blockers?: string[];
+  status_reused_from?: string;
+}): FullFinding => ({
   verdict: "needs_validation",
   fingerprint: "config/proxy-header-strip",
   title: "Proxy may strip the header",

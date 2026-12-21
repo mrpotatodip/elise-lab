@@ -286,6 +286,18 @@ _Avoid_: Waiver, exception
 One security problem a Scan's verifier decided, with a status of `confirmed` or `needs_validation`. A `needs_validation` record names its blocker (`server_code_absent`, `db_procedure_absent` or `deployment_config`) and what is missing; the engine keeps both at the top of the Finding's `needs` text.
 _Avoid_: Bug, issue, vulnerability (until a person checks it)
 
+**Blocker**:
+The missing thing that keeps a Finding at `needs_validation`, from a closed list of three: `server_code_absent`, `db_procedure_absent` and `deployment_config` (`FINDING_BLOCKER_VALUES`). Proof from the source is enough for `confirmed`, so not being able to run the code, or a sandbox that is missing, is never a blocker. The Finding names its blocker and what is missing (ADR 0040).
+_Avoid_: Reason, caveat, validation gap
+
+**Finding identity**:
+The class, the file and the function that make two Findings one: the class comes from a closed list (`FINDING_CLASS_VALUES`), the file is the file of the sink, and the function is written the same way every time. Outside a function, the squashed quoted text takes the function's place. The Runner writes it and the engine keeps its keyed hash (`identity_hmac`), so a Scan's Finding that matches a held one takes its fingerprint. Anything short of an exact match stays separate; a person may still mark a `duplicate`. A record from an older Runner has none and keeps its own fingerprint. One rule, one fixture set read by both sides: `packages/contracts/fixtures/finding-identity` (ADR 0040).
+_Avoid_: Fingerprint (the key a Finding is saved under; an identity match makes two fingerprints one), duplicate (a person's decision)
+
+**Earlier decision**:
+The decision a person made on an earlier Finding whose quoted code differs from this one's. The decision holds only for the code it was made on, so this Finding is open again and shows what was decided, by whom and when, and the end date of an accepted risk (`earlierDecision` on a Finding).
+_Avoid_: Carried decision, inherited decision
+
 **Attack path**:
 The ordered steps through the code that lead from an entry point to the harm, kept with a Finding (`trace` in the record, `attackPath` in the response). Each step has a kind, a short label, a file and a line. The confirmed Finding marks the step where the fix goes. The finding sheet draws it as the Attack path graph: one graph that shows the steps, the harm and, for a confirmed Finding, where the fix goes. The `elise` CLI shows it in `elise finding`. It is never called a Trace, and it is not the Scan's Trace.
 _Avoid_: Trace (that is the Scan's list of Trace entries), call chain, data flow

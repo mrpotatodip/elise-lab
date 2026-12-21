@@ -298,11 +298,6 @@ export const FindingTriageSchema = z.object({
   decidedBy: z.string().nullable().default(null),
 });
 
-// -----
-// The decision made on an earlier Finding whose quoted code differs from this
-// one (ADR 0040). The Finding is open again; this says what was decided, by
-// whom and when. Absent from an older engine.
-// -----
 export const EarlierDecisionSchema = z.object({
   status: z.enum(FINDING_TRIAGE_STATUS_VALUES),
   decidedBy: z.string().nullable(),

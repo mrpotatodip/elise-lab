@@ -448,6 +448,17 @@ describe("checkRunnerProfile", () => {
         ),
       ],
       [
+        "a unit still planned, in a Scan of the one profile new Scans carry",
+        "standard",
+        filesOf(
+          [
+            coveredBy("a", "hunter-1", { canonical_refs: standardRefs("auth") }),
+            unitOf("b", { status: "planned", agent_id: null, wave: null, local_checks: [] }),
+          ],
+          metadataOf("standard", { critic_passes: [{ wave: 1, accepted: 0 }] }),
+        ),
+      ],
+      [
         "a unit left in progress, with a Finding",
         "quick",
         filesOf(

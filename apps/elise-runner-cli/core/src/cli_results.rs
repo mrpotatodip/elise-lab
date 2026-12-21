@@ -81,6 +81,8 @@ pub struct EarlierDecision {
     pub status: String,
     pub decided_by: Option<String>,
     pub decided_at: String,
+    #[serde(default)]
+    pub accepted_until: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]

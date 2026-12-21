@@ -101,6 +101,17 @@ export const LIVE_FINDINGS_PER_SCAN_MAX = 1000;
 export const LIVE_FINDINGS_BATCH_MAX = 200;
 
 // -----
+// A live Finding's identity, missing repo and notes: the longest
+// each text may be, so one record cannot fill the table.
+// -----
+export const FINDING_FILE_MAX = 1000;
+export const FINDING_FUNCTION_MAX = 200;
+export const FINDING_QUOTE_MAX = 500;
+export const MISSING_REPO_NAME_MAX = 200;
+export const STATUS_REUSED_FROM_MAX = 100;
+export const SUGGESTED_FIX_MAX = 2000;
+
+// -----
 // Groups and team invites: caps the form and the
 // server share, so one Tenant cannot grow without
 // bound
