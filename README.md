@@ -100,6 +100,19 @@ It runs type checks, lint, tests and the format check for every project. The pre
 
 Found a bug? Open an issue. To report a vulnerability in EliseLAB itself, email the address on the [Privacy page](https://eliselab.com/privacy) instead of posting it in public.
 
+## Sponsored by Neon
+
+EliseLAB is part of the Neon Open Source Program.
+
+<a href="https://neon.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/neon/neon-logo-dark-color.svg">
+    <img src="docs/brand/neon/neon-logo-light-color.svg" alt="Neon" width="120">
+  </picture>
+</a>
+
+Sponsored by [Neon](https://neon.com).
+
 ## License
 
 [MIT](LICENSE). Third-party code keeps its own license.
