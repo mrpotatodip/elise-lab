@@ -63,6 +63,7 @@ export const FOOTER = {
     { label: "Install", href: "/install" },
     { label: "FAQ", href: "/faq" },
     { label: "Open source", href: "/open-source" },
+    { label: "Self-host", href: "/self-host" },
     { label: "GitHub", href: SOURCE_URL },
     { label: "Privacy", href: "/privacy" },
     { label: "Terms", href: "/terms" },
@@ -167,6 +168,12 @@ export const CLOSING = {
 // needs no site change (the file names come from .github/workflows/release-elise-runner.yml).
 const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";
 const runnerFile = (asset: string) => `${RUNNER_RELEASES}/latest/download/${asset}`;
+
+// The /self-host page. Its text is docs/self-hosting.md.
+export const SELF_HOST_PAGE = {
+  title: "Self-host EliseLAB with Neon",
+  description: "Run your own EliseLAB engine and dashboard, with your scan records in your own Neon database.",
+} as const;
 
 // The /install page. Its copy is the setup copy the home page held, with the program called the Elise CLI.
 // The heading of the section list on the inner pages (Legal.astro).

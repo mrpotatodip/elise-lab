@@ -91,6 +91,10 @@ pnpm check:apps
 
 It runs type checks, lint, tests and the format check for every project. The pre-commit hook runs them on the projects you changed.
 
+## Self-host
+
+[Self-host EliseLAB with Neon](docs/self-hosting.md): your own engine, dashboard and database.
+
 ## Contributing
 
 - Branch names start with the project folder, such as `elise-engine-api/feat/short-name`. A hook checks this.
