@@ -1785,6 +1785,36 @@ main :not(pre) > code {
   color: var(--lede);
 }
 
+/* The Markdown of /self-host: code blocks, tables and numbered or plain lists without a class. */
+.legal-content pre {
+  margin: 0 0 0.75rem;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  text-shadow: none;
+}
+
+.legal-content table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0.75rem;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.legal-content :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
 .legal .notice {
   max-width: 80ch;
   padding: 0.75rem 1rem;

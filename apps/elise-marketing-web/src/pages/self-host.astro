@@ -1,0 +1,17 @@
+---
+// The text is docs/self-hosting.md, so the page and the repository's guide cannot drift apart.
+import * as guide from "../../../../docs/self-hosting.md";
+import Legal from "../layouts/Legal.astro";
+import { SELF_HOST_PAGE } from "../constants/site";
+
+// The layout puts the page's h1 in its intro, so the guide's own title is dropped.
+const body = (await guide.compiledContent()).replace(/<h1[\s\S]*?<\/h1>/, "");
+---
+
+<Legal title={SELF_HOST_PAGE.title} description={SELF_HOST_PAGE.description}>
+  <Fragment slot="intro">
+    <h1>{SELF_HOST_PAGE.title}</h1>
+  </Fragment>
+
+  <Fragment set:html={body} />
+</Legal>

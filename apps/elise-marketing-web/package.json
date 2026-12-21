@@ -12,7 +12,8 @@
     "check": "astro check && oxlint src && node scripts/check-copy.mjs"
   },
   "externalReads": [
-    "apps/elise-frontend-web/src/modules/getting-started/constants/index.ts"
+    "apps/elise-frontend-web/src/modules/getting-started/constants/index.ts",
+    "docs/self-hosting.md"
   ],
   "dependencies": {
     "@astrojs/react": "^7.1.8",
