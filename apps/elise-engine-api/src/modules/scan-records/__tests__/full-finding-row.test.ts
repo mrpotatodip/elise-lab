@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import type { FullFinding } from "#/modules/scan-records/schemas";
+import { fullFindingRowOf } from "#/modules/scan-records/utils";
+
+const lead = (extra: { blocker?: string; blockers?: string[] }): FullFinding => ({
+  verdict: "needs_validation",
+  fingerprint: "config/proxy-header-strip",
+  title: "Proxy may strip the header",
+  description: "The header may be lost upstream",
+  evidence: [],
+  validation_plan: { local: "run the proxy" },
+  ...extra,
+});
+
+const params = { accountId: "acc", scanId: "scan-1" };
+
+describe("fullFindingRowOf", () => {
+  it("keeps the blocker kind and what is missing in the needs text", async () => {
+    const row = await fullFindingRowOf(
+      lead({ blocker: "deployment_config", blockers: ["the proxy config is not in the repository"] }),
+      params,
+    );
+    expect(row.needs).toBe(
+      "Blocked by: deployment_config\nMissing: the proxy config is not in the repository\nLocal: run the proxy",
+    );
+  });
+
+  it("leaves needs as the plan when a lead has no blocker", async () => {
+    const row = await fullFindingRowOf(lead({}), params);
+    expect(row.needs).toBe("Local: run the proxy");
+  });
+});

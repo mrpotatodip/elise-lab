@@ -111,10 +111,11 @@ type ScanFindingsTableProps = {
   commit?: string;
   commitTotals?: CommitTotals;
   live?: boolean;
+  searchIncomplete?: boolean;
 };
 
 export function ScanFindingsTable(props: ScanFindingsTableProps) {
-  const { scanId, repoId, repoLabel, commit, commitTotals, live = false } = props;
+  const { scanId, repoId, repoLabel, commit, commitTotals, live = false, searchIncomplete = false } = props;
   const { data } = useSuspenseQuery(scanFindingsQuery(scanId, live));
   const [selected, setSelected] = useState<string | undefined>();
   const sorted = data.toSorted((a, b) => (RANK.get(a.severity) ?? 0) - (RANK.get(b.severity) ?? 0));
@@ -149,10 +150,11 @@ export function ScanFindingsTable(props: ScanFindingsTableProps) {
           <EmptyMedia variant="icon">
             <ShieldCheck />
           </EmptyMedia>
-          <EmptyTitle>No findings recorded</EmptyTitle>
+          <EmptyTitle>{searchIncomplete ? "No findings, search not complete" : "No findings recorded"}</EmptyTitle>
           <EmptyDescription>
-            The scan finished without reporting a problem. That is not proof the code is safe: it only covers what the
-            review looked at.
+            {searchIncomplete
+              ? "The search was not complete, so this is not a clean result. Run the Scan again."
+              : "The scan finished without reporting a problem. That is not proof the code is safe: it only covers what the review looked at."}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>

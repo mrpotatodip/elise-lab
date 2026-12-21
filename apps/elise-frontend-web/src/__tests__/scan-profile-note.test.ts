@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { scanProfileNote } from "#/modules/scan/utils/scan-profile-note";
+import { scanNothingReportedText, scanProfileNote } from "#/modules/scan/utils/scan-profile-note";
+
+describe("scanNothingReportedText", () => {
+  it("never calls a Scan clean when its search was not complete", () => {
+    expect(scanNothingReportedText("none")).toBe(
+      "Nothing was reported, but the search was not complete. This is not a clean result.",
+    );
+  });
+
+  it.each(["standard", null, undefined] as const)(
+    "says nothing was reported, and that this proves nothing, when the check says %s",
+    (met) => {
+      expect(scanNothingReportedText(met)).toBe("Nothing was reported. That does not prove the code is safe.");
+    },
+  );
+});
 
 describe("scanProfileNote", () => {
   it("names the profile asked for and the profile met when the Scan ran as a smaller one", () => {
@@ -22,7 +37,7 @@ describe("scanProfileNote", () => {
       badge: "Did not run as asked",
       title: "Asked for Balanced. Its work did not run.",
       detail:
-        "This Scan did not do the standard work. The findings are kept, but they do not come from a full review. Run the Scan again.",
+        "The search was not complete: this Scan did not do the standard work, or left part of the code unreviewed. The findings are kept, but they do not come from a full review, and no findings does not mean clean. Run the Scan again.",
     });
   });
 

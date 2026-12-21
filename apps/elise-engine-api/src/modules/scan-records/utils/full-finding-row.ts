@@ -5,8 +5,15 @@ import { SCAN_RECORDS_FULL_CLASS } from "#/modules/scan-records/constants";
 import type { FullFinding } from "#/modules/scan-records/schemas";
 import type { IdentifiedFindingRow } from "#/modules/scan-records/types";
 
-const validationPlanText = (plan: { local?: string; deployment?: string }): string | null => {
+const validationPlanText = (
+  plan: { local?: string; deployment?: string },
+  blocker?: string,
+  blockers?: string[],
+): string | null => {
+  const missing = (blockers ?? []).filter((entry) => entry.length > 0).join("; ");
   const parts = [
+    blocker ? `Blocked by: ${blocker}` : null,
+    missing ? `Missing: ${missing}` : null,
     plan.local ? `Local: ${plan.local}` : null,
     plan.deployment ? `Deployment: ${plan.deployment}` : null,
   ].filter((part) => part !== null);
@@ -60,7 +67,7 @@ export const fullFindingRowOf = async (
     impact: finding.description,
     evidence: finding.evidence.length === 0 ? null : finding.evidence.map((entry) => entry.description).join("\n"),
     fix: confirmed ? finding.remediation.strategy : null,
-    needs: confirmed ? null : validationPlanText(finding.validation_plan),
+    needs: confirmed ? null : validationPlanText(finding.validation_plan, finding.blocker, finding.blockers),
     origin: "new",
   };
 };
