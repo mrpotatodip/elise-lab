@@ -1,4 +1,4 @@
-use super::answer::{check_record, places_of, Refused};
+use super::answer::{check_record, clean_places, places_of, Refused};
 use super::candidates::candidates;
 use super::checker_prompt::{About, Skill, CHECK_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
@@ -121,6 +121,7 @@ async fn read_answer(phase: &RunnerPhase<'_>, asked: &str, reply: &Reply) -> Res
     if record["fingerprint"].as_str() != Some(asked) {
         return Ok(Err(format!("the record's fingerprint must be {asked}")));
     }
+    clean_places(&phase.work.join("repo"), &mut record);
     match check_record(phase.tools, phase.work, phase.stop, reply.key(), &record).await {
         Ok(()) => Ok(Ok(record)),
         Err(Refused::Answer(why)) => Ok(Err(why)),

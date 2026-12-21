@@ -5,7 +5,7 @@
     "oneOf": [
       {
         "type": "object",
-        "description": "A source-grounded vulnerability that was independently demonstrated.",
+        "description": "A source-grounded vulnerability that was proven by the source.",
         "properties": {
           "verdict": {
             "type": "string",
@@ -437,8 +437,14 @@
               "additionalProperties": false
             }
           },
+          "blocker": {
+            "type": "string",
+            "enum": ["server_code_absent", "db_procedure_absent", "deployment_config"],
+            "description": "The one allowed reason the source cannot settle the claim. Not being able to run the code is never a blocker."
+          },
           "blockers": {
             "type": "array",
+            "description": "What is missing, one entry per missing fact.",
             "minItems": 1,
             "uniqueItems": true,
             "items": {
@@ -473,6 +479,7 @@
           "plain",
           "trace",
           "evidence",
+          "blocker",
           "blockers",
           "validation_plan"
         ],

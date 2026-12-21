@@ -49,6 +49,7 @@ fn needs_validation(fingerprint: &str) -> Value {
     fields.remove("reason");
     fields.insert("verdict".into(), json!("needs_validation"));
     fields["trace"][0]["label"] = json!("File is saved to disk");
+    fields.insert("blocker".into(), json!("deployment_config"));
     fields.insert("blockers".into(), json!(["The server setting is not in the code."]));
     fields.insert("validation_plan".into(), json!({ "deployment": "Ask the owner to read the storage setting." }));
     fields.insert(

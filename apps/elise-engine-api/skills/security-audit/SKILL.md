@@ -151,7 +151,7 @@ The run's limit is money, not a count of agents. A model call refused with a bud
 
 ### Require a boundary and result
 
-For every candidate, name the lower-trust principal, accepted input or action, intended control, crossed boundary, affected principal or resource, and concrete observed or owner-observable result. Do not elevate a missing best practice, guessed deployment behavior, generic parser crash, or self-impact into a security finding.
+For every candidate, name the lower-trust principal, accepted input or action, intended control, crossed boundary, affected principal or resource, and the concrete result the source shows. Do not elevate a missing best practice, guessed deployment behavior, generic parser crash, or self-impact into a security finding.
 
 ### Use bounded local evidence
 
@@ -159,7 +159,7 @@ Static analysis establishes the source path. Sandboxed local tests resolve behav
 
 ### Respect source visibility
 
-Deployment controls, proxy behavior, provider settings, browser headers, identity policy, broker ACLs, packaging, and topology are real controls. If they are required and absent from the repository, do not assume either presence or absence. Use `needs_validation` with the exact missing fact and a safe owner-observed or local plan.
+Deployment controls, proxy behavior, provider settings, browser headers, identity policy, broker ACLs, packaging, and topology are real controls. If they are required and absent from the repository, do not assume either presence or absence. Use `needs_validation` with `blocker` set to `deployment_config` (or `server_code_absent`, `db_procedure_absent`) and the exact missing fact in `blockers`.
 
 ### Separate priority from certainty
 

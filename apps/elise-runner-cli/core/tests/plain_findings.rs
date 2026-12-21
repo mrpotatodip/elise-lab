@@ -49,6 +49,7 @@ fn needs_validation() -> Value {
         },
         "trace": steps(),
         "evidence": [{"file": "src/upload.ts", "line": 1, "description": "no check"}],
+        "blocker": "deployment_config",
         "blockers": ["The server setting is not in the code."],
         "validation_plan": {"deployment": "Ask the owner to read the storage setting."}
     })
@@ -69,6 +70,24 @@ fn a_valid_confirmed_record_and_a_valid_needs_validation_record_pass() {
     for record in [confirmed(), needs_validation()] {
         let (passed, why) = checked(&record);
         assert!(passed, "{record}: {why}");
+    }
+}
+
+#[test]
+fn a_needs_validation_record_needs_one_of_the_three_blockers() {
+    for blocker in ["server_code_absent", "db_procedure_absent", "deployment_config"] {
+        let (passed, why) = checked(&with(needs_validation(), |r| r["blocker"] = json!(blocker)));
+        assert!(passed, "{blocker}: {why}");
+    }
+    let refused = [
+        ("no blocker", with(needs_validation(), |r| drop(r.as_object_mut().unwrap().remove("blocker")))),
+        ("no sandbox", with(needs_validation(), |r| r["blocker"] = json!("no sandbox"))),
+        ("could not run the code", with(needs_validation(), |r| r["blocker"] = json!("could not run the code"))),
+        ("a blocker with no list entry", with(needs_validation(), |r| r["blockers"] = json!([]))),
+    ];
+    for (name, record) in refused {
+        let (passed, why) = checked(&record);
+        assert!(!passed && why.contains("blocker"), "{name}: expected a refusal naming blocker, got passed={passed}: {why}");
     }
 }
 
