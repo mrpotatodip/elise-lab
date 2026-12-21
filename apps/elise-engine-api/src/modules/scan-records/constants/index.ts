@@ -29,6 +29,7 @@ export const SCAN_RECORDS_PROFILE_CHECK_ROW_IDS = [
   "fresh-verifier-per-candidate",
   "final-critic-pass",
   "not-declared-incomplete",
+  "no-unit-unfinished",
   "units-not-coarsened",
   "final-records-fresh-verifier",
   "units-per-lifecycle-mode",
@@ -71,6 +72,14 @@ export const SCAN_RECORDS_PROFILE_CHECK_ROWS: readonly ProfileCheckRow[] = [
     file: "run-metadata.json",
     field: "run_status is not incomplete (incomplete_reason says why when it is)",
     needsSkillChange: true,
+  },
+  {
+    id: "no-unit-unfinished",
+    profile: "quick",
+    requirement: "No unit is still planned or in progress, with or without Findings",
+    file: "coverage-ledger.json",
+    field: "status of each unit",
+    needsSkillChange: false,
   },
   {
     id: "units-not-coarsened",

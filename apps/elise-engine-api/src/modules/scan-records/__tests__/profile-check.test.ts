@@ -436,6 +436,26 @@ describe("checkRunnerProfile", () => {
           }),
         ),
       ],
+      [
+        "a unit still planned, with no Findings, though the run says it is complete",
+        "quick",
+        filesOf(
+          [
+            coveredBy("a", "hunter-1"),
+            unitOf("b", { status: "planned", agent_id: null, wave: null, local_checks: [] }),
+          ],
+          metadataOf("quick", { critic_passes: [{ wave: 1, accepted: 0 }] }),
+        ),
+      ],
+      [
+        "a unit left in progress, with a Finding",
+        "quick",
+        filesOf(
+          [candidateOf("c", "h4", ["verifier-c"], "fp-1"), unitOf("b", { status: "in_progress" })],
+          metadataOf("quick", { critic_passes: [{ wave: 1, accepted: 0 }] }),
+          [recordOf("needs_validation", "fp-1")],
+        ),
+      ],
       ["a ledger that is not JSON", "quick", { ...FOCUSED_RUN3, ledger: "not json" }],
       ["no ledger", "deep", { ...FOCUSED_RUN3, ledger: null }],
     ] as const)("%s", (_name, profile, files) => {

@@ -413,6 +413,29 @@ fn an_open_problem_is_checked_once_whether_or_not_a_hunter_found_it_again() {
 }
 
 #[test]
+fn a_scan_that_finds_no_candidate_still_looks_again_at_every_open_problem() {
+    let mut scan = staged(
+        vec![hunted(UPLOAD, &[]), hunted(ACCESS, &[])],
+        json!([]),
+        &[
+            looked("fp-old", "still_there"),
+            looked("fp-fixed", "gone"),
+            json!({"when": [LOOK_AGAIN, "Open problem fingerprint: fp-lost\n"], "text": "no"}),
+        ],
+    );
+    scan.open = vec!["fp-old", "fp-fixed", "fp-lost"];
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(scan.checker_runs().is_empty());
+    assert_eq!(scan.open_runs().len(), 4, "one each for the three, and one retry for the third");
+    assert_eq!(open_answers(&result), pairs(&[("fp-old", "still_there"), ("fp-fixed", "gone"), ("fp-lost", "not_reached")]));
+    let details = json_file(&result, "run-metadata.json");
+    assert_eq!((details["run_status"].as_str(), details["incomplete_reason"].as_str()), (Some("incomplete"), Some("area_not_checked")));
+}
+
+#[test]
 fn a_copy_of_an_open_problem_is_merged_into_it_and_never_the_other_way() {
     let mut scan = two_candidates(&[checked("fp-2", confirmed("fp-2", 1))]);
     scan.merge = judged(&["fp-1", "fp-2"], "yes");

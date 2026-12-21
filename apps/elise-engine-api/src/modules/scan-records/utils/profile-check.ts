@@ -77,6 +77,8 @@ const RULES = {
         unit.unresolved.some((reason) => reason.startsWith(SCAN_RECORDS_PROFILE_CHECK_FOCUSED_DEFERRED_REASON)),
     ),
   "not-declared-incomplete": (facts) => facts.metadata.run_status !== "incomplete",
+  "no-unit-unfinished": (facts) =>
+    facts.units.every((unit) => unit.status !== "planned" && unit.status !== "in_progress"),
   "units-not-coarsened": (facts) =>
     facts.units.length > 0 &&
     facts.units.every((unit) => unit.canonical_refs?.subsystem !== SCAN_RECORDS_PROFILE_CHECK_QUICK_SUBSYSTEM),
