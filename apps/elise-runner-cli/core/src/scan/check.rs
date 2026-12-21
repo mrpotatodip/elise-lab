@@ -4,6 +4,7 @@ use super::checker_prompt::{About, Skill, CHECK_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
 use super::control::{Event, OnEvent};
 use super::critic::is_critic_gap;
+use super::facts::decide;
 use super::files::agent_text;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
 use super::merge::merge_close;
@@ -23,6 +24,7 @@ use std::io::Write;
 use std::path::Path;
 
 const CHECKER_MINUTES: u64 = 8;
+const STATUS_FACTS_FILE: &str = "status-facts.json";
 
 #[derive(Default)]
 struct Findings {
@@ -33,6 +35,7 @@ struct Findings {
     unchecked: BTreeSet<String>,
     open: OpenProblems,
     merges: Vec<Value>,
+    bases: BTreeMap<String, Value>,
 }
 
 pub(super) async fn check_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
@@ -104,26 +107,32 @@ fn prior_records(work: &Path, fingerprint: &str) -> Vec<Value> {
     found
 }
 
-async fn read_answer(phase: &RunnerPhase<'_>, asked: &str, reply: &Reply) -> Result<Result<Value, String>, Halt> {
+async fn read_answer(phase: &RunnerPhase<'_>, asked: &str, reply: &Reply) -> Result<Result<(Value, Value), String>, Halt> {
     let answer = &reply.answer;
-    let decision = answer["decision"].as_str().unwrap_or_default();
-    if !matches!(decision, "confirmed" | "needs_validation" | "rejected") {
-        return Ok(Err(format!("\"{decision}\" is not a decision this run may give")));
-    }
+    let decided = match decide(&phase.work.join("repo"), &answer["facts"]) {
+        Ok(decided) => decided,
+        Err(why) => return Ok(Err(why)),
+    };
+    let decision = decided.status;
     let mut record = answer["record"].clone();
     let Some(fields) = record.as_object_mut() else {
         return Ok(Err("record must be an object".to_string()));
     };
     let verdict = fields.entry("verdict").or_insert_with(|| json!(decision));
     if verdict != decision {
-        return Ok(Err("the record's verdict must be the decision".to_string()));
+        return Ok(Err(format!("the facts give {decision} (row {}), so the record's verdict must be {decision}", decided.row)));
     }
+    let blocker = decided.facts["missing"]["blocker"].clone();
+    if decision == "needs_validation" && record["blocker"] != blocker {
+        return Ok(Err(format!("the record's blocker must be {blocker}, the one the facts name")));
+    }
+    let basis = json!({ "fingerprint": asked, "status": decision, "row": decided.row, "facts": decided.facts });
     if record["fingerprint"].as_str() != Some(asked) {
         return Ok(Err(format!("the record's fingerprint must be {asked}")));
     }
     clean_places(&phase.work.join("repo"), &mut record);
     match check_record(phase.tools, phase.work, phase.stop, reply.key(), &record).await {
-        Ok(()) => Ok(Ok(record)),
+        Ok(()) => Ok(Ok((record, basis))),
         Err(Refused::Answer(why)) => Ok(Err(why)),
         Err(Refused::Environment(why)) => Err(Halt::Failed(why)),
     }
@@ -133,6 +142,9 @@ impl Findings {
     fn write(&self, work: &Path) -> Result<(), String> {
         write_out(work, "findings.json", &Value::Array(self.records.values().cloned().collect()))?;
         write_out(work, "coverage-ledger.json", &Value::Array(self.ledger.clone()))?;
+        if !self.bases.is_empty() {
+            write_out(work, STATUS_FACTS_FILE, &Value::Array(self.bases.values().cloned().collect()))?;
+        }
         self.open.write(work, &self.records)
     }
 
@@ -356,8 +368,8 @@ async fn run_checkers(
         match turn {
             Turn::Answered(reply) => {
                 let Some(fingerprint) = asked.get(reply.key()) else { continue };
-                let record = match read_answer(phase, fingerprint, &reply).await? {
-                    Ok(record) => record,
+                let (record, basis) = match read_answer(phase, fingerprint, &reply).await? {
+                    Ok(read) => read,
                     Err(why) => {
                         runs.refuse(reply, why);
                         continue;
@@ -369,6 +381,7 @@ async fn run_checkers(
                 if is_final(&record) {
                     found.final_verifiers.push(json!({ "fingerprint": fingerprint, "agent_id": reply.key() }));
                 }
+                found.bases.insert(fingerprint.clone(), basis);
                 found.decide(work, record)?;
             }
             Turn::GaveUp { key, why } => {

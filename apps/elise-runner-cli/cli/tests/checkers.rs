@@ -2,8 +2,8 @@ mod support;
 
 use serde_json::{json, Value};
 use support::{
-    apart_rule, candidate, clean_critic, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule, Engine,
-    Runner, Stubs, CODE, MERGE,
+    apart_rule, candidate, clean_critic, facts_answer, hunted_unit, job_with_profile, merge_rule, numbered_lines, recon_entry, recon_rule,
+    Engine, Runner, Stubs, CODE, MERGE,
 };
 
 const UPLOAD: &str = "u2";
@@ -45,7 +45,7 @@ fn about(fingerprint: &str) -> String {
 }
 
 fn checked(fingerprint: &str, record: Value) -> Value {
-    json!({"when": [about(fingerprint)], "answer": {"decision": record["verdict"], "record": record}})
+    json!({"when": [about(fingerprint)], "answer": facts_answer(record)})
 }
 
 fn with(mut rule: Value, field: &str, value: Value) -> Value {
@@ -532,8 +532,8 @@ fn a_bad_answer_gets_one_retry_that_says_what_was_wrong() {
         vec![hunted(UPLOAD, &["fp-1"])],
         json!([candidate("fp-1")]),
         &[
-            json!({"when": ["was refused", "has no line 99"], "answer": {"decision": "confirmed", "record": confirmed("fp-1", 1)}}),
-            checked("fp-1", confirmed("fp-1", 99)),
+            json!({"when": ["was refused", "has no line 99"], "answer": facts_answer(confirmed("fp-1", 1))}),
+            json!({"when": [about("fp-1")], "answer": {"facts": facts_answer(confirmed("fp-1", 1))["facts"], "record": confirmed("fp-1", 99)}}),
         ],
     );
 
@@ -552,7 +552,7 @@ fn an_answer_without_the_plain_fields_is_refused_and_asked_again() {
         vec![hunted(UPLOAD, &["fp-1"])],
         json!([candidate("fp-1")]),
         &[
-            json!({"when": ["was refused", "missing required field \"plain\""], "answer": {"decision": "confirmed", "record": confirmed("fp-1", 1)}}),
+            json!({"when": ["was refused", "missing required field \"plain\""], "answer": facts_answer(confirmed("fp-1", 1))}),
             checked("fp-1", without_plain),
         ],
     );
@@ -562,6 +562,55 @@ fn an_answer_without_the_plain_fields_is_refused_and_asked_again() {
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.checker_runs().len(), 2, "the first answer is refused and the checker is asked once more");
     assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
+}
+
+fn with_quote(mut answer: Value, quote: &str) -> Value {
+    answer["facts"]["reach"]["quote"] = json!(quote);
+    answer
+}
+
+#[test]
+fn a_quote_that_is_not_in_the_file_is_retried_once_then_the_candidate_is_recorded_as_not_covered() {
+    let wrong = |fingerprint: &str| json!({"when": [about(fingerprint)], "answer": with_quote(facts_answer(confirmed(fingerprint, 1)), "this text is nowhere")});
+    let mut scan = two_candidates(&[wrong("fp-2"), checked("fp-1", confirmed("fp-1", 1))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 3, "one retry, then no more");
+    assert_eq!(verdicts(&result), [("fp-1".into(), "confirmed".into())]);
+    let left = unit(&result, ACCESS);
+    assert!(left["unresolved"][0].as_str().unwrap().starts_with("area_not_checked: candidate fp-2"), "{left}");
+}
+
+#[test]
+fn the_facts_and_the_row_that_decided_are_saved_with_the_scan() {
+    let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let saved = json_file(&result, "status-facts.json");
+    let rows: Vec<(&str, &str, &str)> = saved
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (entry["fingerprint"].as_str().unwrap(), entry["status"].as_str().unwrap(), entry["row"].as_str().unwrap()))
+        .collect();
+    assert_eq!(rows, [("fp-1", "confirmed", "proven"), ("fp-2", "rejected", "no_entry")]);
+    assert_eq!(saved[0]["facts"]["entry"]["quote"], "line1 = 1");
+}
+
+#[test]
+fn a_record_whose_verdict_is_not_the_one_the_facts_give_is_refused() {
+    let disagrees =
+        json!({"when": [about("fp-1")], "answer": {"facts": facts_answer(rejected("fp-1"))["facts"], "record": confirmed("fp-1", 1)}});
+    let mut scan = two_candidates(&[disagrees, checked("fp-2", rejected("fp-2"))]);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(verdicts(&result).iter().all(|(print, _)| print != "fp-1"), "{result}");
 }
 
 #[test]
