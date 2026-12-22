@@ -8,6 +8,7 @@ interface __BaseEnv_Env {
 	SCAN_API_TOKEN: string;
 	ALLOW_SIGNUP: string;
 	TURNSTILE_SITE_KEY?: string;
+	SOURCE_APP_SLUG?: string;
 }
 declare namespace Cloudflare {
 	interface Env extends __BaseEnv_Env {}
