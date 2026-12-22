@@ -1,5 +1,20 @@
 export const SOURCE_APP_POWER = "company:source_app:create";
 
+export const SOURCE_PULL_COPY = {
+  hint: "Elise checks this pull request on its owner's Runner. Only that Runner owner can start the Scan here.",
+  fork: (headRepo: string) => `The code comes from ${headRepo}, so Elise does not scan it by itself.`,
+  headUnknown: "Source did not say where the code comes from, so Elise cannot scan it.",
+  draft: "This pull request is a draft.",
+  noScan: "No Scan yet.",
+  openScan: "Open Scan",
+  scan: "Scan",
+  again: "Scan again",
+  starting: "Starting",
+  notOwner: "You are not the Runner owner of this check. Ask them to start the Scan.",
+  checkOff: "The check is off for this repo, or its Runner was removed.",
+  back: "Go to Elise",
+} as const;
+
 export const SOURCE_APP_COPY = {
   title: "TanStack Source app",
   description:

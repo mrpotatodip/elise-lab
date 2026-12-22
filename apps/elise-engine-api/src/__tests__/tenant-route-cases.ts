@@ -325,6 +325,17 @@ export const CROSS_ACCOUNT_CASES = {
     body: { installId: "guard-install", repo: "theirs/repo", runnerId: OTHER_RUNNER_ID },
     expect: "not-found",
   },
+  "GET /source-app/pulls/:installId/:owner/:name/:prNumber": {
+    kind: "run",
+    path: "/source-app/pulls/guard-install/theirs/repo/1",
+    expect: "not-found",
+  },
+  "POST /source-app/pulls/:installId/:owner/:name/:prNumber/scan": {
+    kind: "run",
+    path: "/source-app/pulls/guard-install/theirs/repo/1/scan",
+    method: "POST",
+    expect: "not-found",
+  },
   "DELETE /source-app/checks/:checkId": {
     kind: "run",
     path: "/source-app/checks/00000000-0000-4000-8000-0000000000e1",

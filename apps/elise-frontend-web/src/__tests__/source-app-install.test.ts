@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SOURCE_APP_SETUP_CODE_MAX } from "@repo/contracts/elise";
-import { SourceAppSetupSearchSchema } from "#/modules/source-app/schemas";
+import { SourceAppSetupSearchSchema, SourcePullSearchSchema } from "#/modules/source-app/schemas";
 import { sourceAppInstallUrl, sourceCheckCapOf } from "#/modules/source-app/utils";
 
 describe("the link that starts the install on TanStack Source", () => {
@@ -14,6 +14,26 @@ describe("the link that starts the install on TanStack Source", () => {
       expect(sourceAppInstallUrl(slug)).toBeNull();
     },
   );
+});
+
+describe("the link on a pull request card that opens Elise", () => {
+  it("reads the install, the repo and the pull request number the engine put in it", () => {
+    expect(SourcePullSearchSchema.parse({ install: "42", repo: "Acme/Widgets", pr: "7" })).toEqual({
+      install: "42",
+      repo: "acme/widgets",
+      pr: 7,
+    });
+  });
+
+  it.each([
+    { install: "42", repo: "acme", pr: "7" },
+    { install: "42", repo: "acme/widgets/extra", pr: "7" },
+    { install: "42", repo: "acme/widgets", pr: "0" },
+    { install: "42", repo: "acme/widgets", pr: "x" },
+    { repo: "acme/widgets", pr: "7" },
+  ])("refuses %j", (search) => {
+    expect(SourcePullSearchSchema.safeParse(search).success).toBe(false);
+  });
 });
 
 describe("the setup URL Source sends the installer back to", () => {

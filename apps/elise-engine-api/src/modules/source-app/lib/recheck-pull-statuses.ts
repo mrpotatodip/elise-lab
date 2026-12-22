@@ -12,7 +12,7 @@ export const recheckPullStatuses = async (
   if (!secret) return;
   await withPool(env.DATABASE_URL, waitUntil, (db) =>
     runEffect(
-      recheckPullStatusesSvc(db, () => sourceAppGateway(secret), {
+      recheckPullStatusesSvc(db, () => sourceAppGateway(secret, env.DASHBOARD_URL), {
         reports: env.REPORTS,
         masterKey: env.DATA_MASTER_KEY,
       }),

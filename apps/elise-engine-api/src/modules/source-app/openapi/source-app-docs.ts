@@ -3,6 +3,8 @@ import {
   SourceAppInstallsSchema,
   SourceAppWebhookResultSchema,
   SourceInstallReposSchema,
+  SourcePullScanStartedSchema,
+  SourcePullSchema,
   SourceRepoCheckSchema,
 } from "@repo/contracts/elise";
 import {
@@ -134,6 +136,56 @@ export const turnOffRepoCheckDoc = describeRoute({
   responses: {
     200: jsonResponse("The check, now off.", envelope(SourceRepoCheckSchema)),
     ...errorResponses(401, 403, 404),
+  },
+});
+
+export const getSourcePullDoc = describeRoute({
+  tags: ["source-app"],
+  security: SERVICE_SECURITY,
+  summary: "Read a pull request behind the card's buttons",
+  description: routeText({
+    context:
+      "The card on a Source pull request links to an Elise page. The page reads the pull request here: its head, its newest Scan, and whether the signed-in person may start a Scan.",
+    steps: [
+      "The Worker checks that the login holds a Role in the account named by `x-account-id`.",
+      "The pull request must be one the app saw for a repo with the check on, and still open (404 otherwise).",
+      "`canStart` is true only for the Runner's owner while the check is on. Nothing here links a Source person to an Elise login.",
+    ],
+    example: [
+      "Read it:",
+      bash(
+        `curl ${EXAMPLE_BASE_URL}/source-app/pulls/<install id>/<owner>/<name>/<number> -H "x-account-id: ${EXAMPLE_ACCOUNT_ID}"`,
+      ),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("The pull request.", envelope(SourcePullSchema)),
+    ...errorResponses(401, 403, 404),
+  },
+});
+
+export const startSourcePullScanDoc = describeRoute({
+  tags: ["source-app"],
+  security: SERVICE_SECURITY,
+  summary: "Start or repeat the diff Scan of a pull request",
+  description: routeText({
+    context:
+      "The way in for a pull request the webhook never scans, such as a fork's, and the way to scan again. The Scan runs on the check's Runner and counts against its owner's plan.",
+    steps: [
+      "The Worker checks that the login holds a Role in the account named by `x-account-id`.",
+      "Only the Runner's owner may start it, while the check is on (403 otherwise).",
+      "The Worker stops a running Scan of the pull request, starts a new one for the head the app last saw, and writes the pending status and card to Source.",
+    ],
+    example: [
+      "Start it:",
+      bash(
+        `curl -X POST ${EXAMPLE_BASE_URL}/source-app/pulls/<install id>/<owner>/<name>/<number>/scan -H "x-account-id: ${EXAMPLE_ACCOUNT_ID}"`,
+      ),
+    ],
+  }),
+  responses: {
+    200: jsonResponse("The Scan was started.", envelope(SourcePullScanStartedSchema)),
+    ...errorResponses(400, 401, 403, 404, 409),
   },
 });
 
