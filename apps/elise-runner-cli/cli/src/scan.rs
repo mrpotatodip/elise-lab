@@ -106,7 +106,7 @@ async fn report_job_sources_without_taking_a_job(store: &Store) {
 
 pub(crate) async fn choose_runner(store: &Store, client: &EngineClient<'_>, args: &ScanArgs) -> Result<RunnerRow, Exit> {
     let runner = pick_runner(store, client, args).await?;
-    if args.fix_check.is_some() && scan_start::this_runner(store.tokens()).await.is_some_and(|here| here.id == runner.id) {
+    if scan_start::this_runner(store.tokens()).await.is_some_and(|here| here.id == runner.id) {
         report_job_sources_without_taking_a_job(store).await;
     }
     Ok(runner)
