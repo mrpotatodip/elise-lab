@@ -28,7 +28,7 @@ import runnersRoutes from "#/modules/runners";
 import scansRoutes from "#/modules/scans";
 import scanTraceRoutes from "#/modules/scan-trace";
 import signUpRoutes from "#/modules/sign-up";
-import sourceAppRoutes from "#/modules/source-app";
+import sourceAppRoutes, { recheckPullStatuses } from "#/modules/source-app";
 import stripeRoutes from "#/modules/stripe";
 import teamRoutes from "#/modules/team";
 import { handleEmailQueue, recordInviteStatusOf, type QueueBody } from "#/modules/email";
@@ -182,6 +182,11 @@ export default {
     );
     ctx.waitUntil(
       backgroundRun(env, ctx, "free plan alert failed", () => runFreeAlert(env, (promise) => ctx.waitUntil(promise))),
+    );
+    ctx.waitUntil(
+      backgroundRun(env, ctx, "pull request status recheck failed", () =>
+        recheckPullStatuses(env, (promise) => ctx.waitUntil(promise)),
+      ),
     );
   },
 };

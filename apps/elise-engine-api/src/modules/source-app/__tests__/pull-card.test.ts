@@ -177,7 +177,7 @@ const endScan = async (
 ) => {
   await test.raw
     .update(scans)
-    .set({ ...ended, finishedAt: NOW })
+    .set({ ...ended, finishedAt: NOW, commitSha: "sha-1" })
     .where(eq(scans.id, scanId));
 };
 
