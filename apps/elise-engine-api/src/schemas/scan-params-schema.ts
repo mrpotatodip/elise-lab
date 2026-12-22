@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SCAN_KEY_SOURCE_VALUES } from "@repo/contracts/elise";
+import { SCAN_KEY_SOURCE_VALUES, SCAN_KIND_VALUES } from "@repo/contracts/elise";
 import { ScanOptionsSchema } from "./scan-options-schema";
 
 export const ScanParamsSchema = z.object({
@@ -12,6 +12,7 @@ export const ScanParamsSchema = z.object({
   runnerId: z.uuid().optional(),
   resumesScanId: z.string().optional(),
   fixCheckOf: z.string().optional(),
+  kind: z.enum(SCAN_KIND_VALUES).optional(),
   createdAt: z.string(),
 });
 

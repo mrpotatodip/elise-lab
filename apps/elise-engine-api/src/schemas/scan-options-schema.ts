@@ -12,6 +12,7 @@ export const ScanOptionsSchema = documentFields(ContractScanOptionsSchema, {
   ownModel: z.boolean().optional(),
   fixCheckFindings: z.array(z.string()).optional(),
   checkAgain: z.boolean().optional(),
+  diffBase: z.string().optional(),
 });
 
 export type ScanOptions = z.infer<typeof ScanOptionsSchema>;

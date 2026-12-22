@@ -246,10 +246,19 @@ export const DEFAULT_SOURCE_PROVIDER = "github" satisfies SourceProviderValue;
 // Runner clones a TanStack Source repo (provider `tanstack`); the
 // job's `source` stays `git`, and its `repo` is the address
 // https://source.tanstack.com/@owner/name. The engine hands such a
-// job only to a Runner that lists it. Not a database enum: only the
-// job carries it.
+// job only to a Runner that lists it. diff_scan: the Runner can run a
+// diff Scan (the job's `diffBase`) and report its changed lines; the
+// engine hands such a job only to a Runner that lists it. Not a
+// database enum: only the job carries it.
 // -----
-export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive", "cross_check", "verify_fix", "tanstack"] as const;
+export const RUNNER_JOB_SOURCE_VALUES = [
+  "git",
+  "archive",
+  "cross_check",
+  "verify_fix",
+  "tanstack",
+  "diff_scan",
+] as const;
 
 export type RunnerJobSourceValue = (typeof RUNNER_JOB_SOURCE_VALUES)[number];
 
