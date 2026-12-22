@@ -2,14 +2,7 @@
 "use strict";
 
 const fs = require("node:fs");
-const {
-  COMPANION_LIMITS,
-  MORE_FILE,
-  codeWords,
-  companionParts,
-  companionScores,
-  moreChecks,
-} = require("./attack-classes.cjs");
+const { COMPANION_LIMITS, MORE_FILE, codeWords, companionParts, companionScores, moreChecks } = require("./attack-classes.cjs");
 
 function packFiles(pack) {
   const files = [];
@@ -26,32 +19,17 @@ function pickMoreBlocks(files, dir = __dirname) {
   const known = [...words.keys()];
   const uses = new Map();
   const count = (w) => {
-    if (!uses.has(w))
-      uses.set(
-        w,
-        Math.min(
-          known.reduce((n, k) => n + (k.startsWith(w) ? words.get(k) : 0), 0),
-          COMPANION_LIMITS.perWord,
-        ),
-      );
+    if (!uses.has(w)) uses.set(w, Math.min(known.reduce((n, k) => n + (k.startsWith(w) ? words.get(k) : 0), 0), COMPANION_LIMITS.perWord));
     return uses.get(w);
   };
   const used = (blocks, file) =>
     blocks
-      .map((b, order) => ({
-        ...b,
-        file,
-        order,
-        used: b.words.filter((w) => count(w) > 0).length,
-        score: b.words.reduce((n, w) => n + count(w), 0),
-      }))
+      .map((b, order) => ({ ...b, file, order, used: b.words.filter((w) => count(w) > 0).length, score: b.words.reduce((n, w) => n + count(w), 0) }))
       .filter((b) => b.used >= COMPANION_LIMITS.moreWords)
       .sort((a, b) => b.score - a.score || a.order - b.order)
       .slice(0, COMPANION_LIMITS.more);
   const parts = companionParts(dir);
-  const scored = companionScores(files, dir)
-    .filter((s) => s.score >= COMPANION_LIMITS.threshold)
-    .slice(0, COMPANION_LIMITS.files);
+  const scored = companionScores(files, dir).filter((s) => s.score >= COMPANION_LIMITS.threshold).slice(0, COMPANION_LIMITS.files);
   const pool = [...scored.flatMap((s) => used(parts.get(s.file).more, s.file)), ...used(moreChecks(dir), MORE_FILE)]
     .map((b, i) => ({ b, i }))
     .sort((x, y) => y.b.score - x.b.score || x.i - y.i);

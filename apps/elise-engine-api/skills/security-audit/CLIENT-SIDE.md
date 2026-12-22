@@ -1,5 +1,4 @@
 # Client-Side and Browser Hunting
-
 Signals: document\., window\., *innerHTML, *outerHTML, *dangerouslySetInnerHTML, *postMessage, *localStorage, *sessionStorage, location\.(href|hash|search), *serviceWorker, v-html\b, \{@html\b
 Path signals: \.(jsx|tsx|vue|svelte|html?)$
 
@@ -20,7 +19,6 @@ Use alongside `ATTACK-CLASSES.md`. This file covers browser sources and sinks, o
 ```
 
 ## DOM and object-state attack classes (subagent_type: `general`)
-
 Signals: innerhtml, outerhtml, dangerouslysetinnerhtml, insertadjacenthtml, document, eval, prototype
 
 **DOM-based XSS**
@@ -33,7 +31,6 @@ Attacker-injected `id` or `name` attributes shadow a global, form property, conf
 An attacker-controlled key reaches a recursive write such as deep merge or path assignment and modifies prototype state. Then a reachable gadget consumes the polluted property to change authorization, execution, navigation, or rendering. `JSON.parse`, a shallow copy, or pollution without a gadget is not enough.
 
 ## Cross-origin messaging and network attack classes (subagent_type: `general`)
-
 Signals: postmessage, origin, websocket, cors, credentials, addeventlistener
 
 **`postMessage` origin and source trust**
@@ -46,7 +43,6 @@ A WebSocket upgrade accepts ambient cookies from an untrusted origin without an 
 The server reflects or weakly matches `Origin` while allowing credentials and returns sensitive responses. A bare wildcard with credentials is rejected by browsers; report only the actual reflected/allowed origin path and cross-origin data or mutation.
 
 ## Service-worker and browser-storage attack classes (subagent_type: `general`)
-
 Signals: serviceworker, localstorage, sessionstorage, indexeddb, broadcastchannel
 
 **Service-worker registration and scope takeover**
@@ -62,7 +58,6 @@ Tokens, private responses, draft data, or authorization decisions remain in `loc
 `storage` events, `BroadcastChannel`, shared workers, or origin-wide caches carry identity or commands between tabs without binding them to the current session. Check account switching, private/public windows, tenant changes, and stale tabs that can overwrite newer auth state.
 
 ## Cross-site information leak classes (subagent_type: `general`)
-
 Signals: opener, iframe, referrer
 
 **XS-Leaks and cross-origin state oracles**
@@ -72,7 +67,6 @@ An attacker page can distinguish protected cross-origin state through resource l
 A cross-origin window's permitted metadata or navigation result reveals protected state, or a retained opener/named-window relationship lets an attacker-controlled page influence a privileged navigation. Check COOP, frame protections, `noopener`, exact origin, and whether the observable state is confidential.
 
 ## UI-redress and navigation attack classes (subagent_type: `general`)
-
 Signals: frame_ancestors, x_frame_options, iframe, location, navigate
 
 **Clickjacking**

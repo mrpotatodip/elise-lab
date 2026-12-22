@@ -1,11 +1,10 @@
 # AI, LLM, and Agent Hunting
-
 Signals: openai, anthropic, llm, prompt, mcp\b, tool_call, tool_use, toolcall, embedding, langchain, chat\.completions, system_prompt
 Path signals: llm, prompt, mcp, agent, openai, anthropic
 
 #### When to use this file
 
-Reach for this file when a language model participates in a trust-sensitive decision: chatbots and assistants, RAG pipelines, persistent agent memory, agent/tool-calling loops, MCP servers and clients, code that builds prompts from untrusted input, or code that consumes model output and acts on it. The important data flow is _untrusted content → model or memory → capability, authority, or sink_.
+Reach for this file when a language model participates in a trust-sensitive decision: chatbots and assistants, RAG pipelines, persistent agent memory, agent/tool-calling loops, MCP servers and clients, code that builds prompts from untrusted input, or code that consumes model output and acts on it. The important data flow is *untrusted content → model or memory → capability, authority, or sink*.
 
 Use this alongside `ATTACK-CLASSES.md`, not instead of it. Transport, access control, query construction, filesystem use, and output rendering remain ordinary trust boundaries. This file covers the model-specific delegation layer. Split large targets by retrieval, memory, tool dispatch, MCP, and output handling.
 
@@ -21,7 +20,6 @@ Use this alongside `ATTACK-CLASSES.md`, not instead of it. Transport, access con
 ```
 
 ## Context, retrieval, and memory attack classes (subagent_type: `general`)
-
 Signals: embedding, vector, retriev, rag, memory, chunk
 
 **Indirect injection through retrieved or ingested content**
@@ -37,7 +35,6 @@ Attacker-controlled content or model summaries are written into memory that late
 Prompt assembly lets untrusted text impersonate a system message, prior turn, tool result, policy, or memory record. Look for string concatenation, untyped history, caller-controlled role fields, and serialization round trips that lose source labels. Confirm that the forged provenance changes a deterministic trust decision or reaches a meaningful capability.
 
 ## Tool and action attack classes (subagent_type: `general`)
-
 Signals: tool_call, tool_use, function_call, approv, confirm
 
 **Tool-argument injection into a downstream sink**
@@ -56,7 +53,6 @@ The schema accepts aliases, extra fields, duplicate keys, coercions, nested free
 A bounded request can enqueue repeated spend, send, mutation, or external API work without a per-request budget, per-action authorization, cancellation, or idempotency control. Confirm impact on shared cost, quotas, other users, or durable state. Do not test by exhausting a service; use code-level accounting and a locally bounded loop.
 
 ## MCP and sub-agent trust classes (subagent_type: `general`)
-
 Signals: mcp, agent, subagent
 
 **Sub-agent and MCP trust inheritance**
@@ -69,7 +65,6 @@ Calls or results are routed by attacker-influenceable server names, tool names, 
 Tool descriptions, resource metadata, prompts, completion hints, or schemas supplied by an MCP peer are trusted as policy or authorization. These fields can guide the model but cannot grant capability. Find the deterministic allowlist, server identity check, and handler authorization that remain authoritative when metadata conflicts.
 
 ## Output and disclosure attack classes (subagent_type: `general`)
-
 Signals: markdown, system_prompt, completion
 
 **Insecure output rendering**

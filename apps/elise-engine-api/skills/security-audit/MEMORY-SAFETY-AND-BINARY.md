@@ -1,5 +1,4 @@
 # Memory Safety, Binary, and Kernel Hunting
-
 Signals: unsafe\b, ptr\b, memcpy\b, memmove\b, malloc\b, free\s*\(, ffi\b, *extern "C", strcpy\b, sizeof\b, reinterpret_cast\b, transmute\b, \*mut\b, \*const\b, cgo\b
 Path signals: \.(c|cc|cpp|cxx|h|hh|hpp|hxx)$, (^|/)(ffi|sys|native|kernel)/
 
@@ -20,7 +19,6 @@ Pick relevant classes from Phase 1 and split large targets by parser, allocator/
 ```
 
 ## Bounds, integer, and representation attack classes (subagent_type: `general`)
-
 Signals: memcpy, memmove, strcpy, strncpy, sprintf, sizeof, overflow, wrapping, checked_add, as_ptr, uninit
 
 **Out-of-bounds read or write**
@@ -36,7 +34,6 @@ Code mixes bytes, elements, code units, pages, words, wire units, or nested poin
 A buffer, padding, struct field, or vector capacity is returned, compared, hashed, serialized, or passed across a trust boundary before initialization. Require an observable consumer and realistic output length; stack allocation by itself is not disclosure.
 
 ## Lifetime, type, and concurrency attack classes (subagent_type: `general`)
-
 Signals: free, unsafe, mutex, atomic, refcount, retain, static_cast, dynamic_cast, transmute
 
 **Use-after-free, stale view, and double free**
@@ -55,7 +52,6 @@ Concurrent parser streams, global caches, lazy initialization, signal handlers, 
 Externally reachable operations acquire locks in inconsistent order or hold them across callbacks and blocking I/O. Report under availability only when bounded input can stop shared progress; otherwise record it for fixing as a concurrency defect.
 
 ## FFI and ABI attack classes (subagent_type: `general`)
-
 Signals: ffi, extern, cgo, repr, c_char, cstr, cstring, jni, napi, bindgen
 
 **Pointer-length and ownership contract mismatch**
@@ -68,7 +64,6 @@ Foreign code receives a struct, bitfield, packed record, callback signature, int
 Exceptions or panics cross an ABI that forbids unwinding, callbacks run after teardown, or APIs requiring one runtime thread are invoked elsewhere. Review error conversion and cancellation. Confirm whether the process aborts or state is corrupted before assigning impact.
 
 ## Binary loading and runtime attack classes (subagent_type: `general`)
-
 Signals: dlopen, loadlibrary, plugin, elf, relocation, jit, mmap
 
 **Library, plugin, and executable search-order trust**
@@ -87,7 +82,6 @@ Validator, interpreter, optimizer, and generated code disagree about types, boun
 Live function pointers, callbacks, worker threads, or data views survive module unload or runtime reset. Review shutdown and failed-load cleanup as closely as startup.
 
 ## Kernel and privileged-interface attack classes (subagent_type: `general`)
-
 Signals: ioctl, copy_from_user, copy_to_user, syscall, kernel, driver
 
 **User-copy bounds and repeated reads**

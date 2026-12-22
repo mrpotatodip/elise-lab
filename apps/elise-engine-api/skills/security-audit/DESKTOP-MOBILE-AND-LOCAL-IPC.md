@@ -1,5 +1,4 @@
 # Desktop, Mobile, and Local IPC Hunting
-
 Signals: intent\b, deeplink, deep_link, universal ?link, webview, wkwebview, electron, ipcMain, ipcRenderer, contextBridge, xpc\b, nsxpc, ipc\b, AndroidManifest, ContentProvider, BroadcastReceiver, url ?scheme
 Path signals: (^|/)(AndroidManifest\.xml|Info\.plist)$, \.(swift|kt|m|mm)$, electron, preload, ipc
 
@@ -20,7 +19,6 @@ Use `CLIENT-SIDE.md` for browser-side webview behavior, `MEMORY-SAFETY-AND-BINAR
 ```
 
 ## Deep-link, callback, and navigation attack classes (subagent_type: `general`)
-
 Signals: deeplink, deep_link, scheme, intent, openurl, applink
 
 **Custom-scheme and deep-link ambiguity**
@@ -33,7 +31,6 @@ OAuth, SSO, magic-link, invite, device pairing, passwordless, or payment callbac
 An associated file, share intent, drag/drop item, pasteboard/clipboard record, notification action, or open-file event triggers a privileged operation without confirming content type, sender trust where applicable, current user intent, and final target.
 
 ## Webview and native-bridge attack classes (subagent_type: `general`)
-
 Signals: webview, wkwebview, javascriptinterface, evaluatejavascript, bridge, loadurl
 
 **Navigation-origin to bridge confusion**
@@ -46,7 +43,6 @@ Web content can select arbitrary files, commands, IPC methods, credentials, or s
 Remote content can read app-local files, privileged custom schemes, or internal origins because file access, universal access, mixed content, debug interfaces, or custom protocol handlers join origins unexpectedly. Missing a restrictive setting without reachable protected content is hardening.
 
 ## Local IPC and exported-component attack classes (subagent_type: `general`)
-
 Signals: ipc, xpc, exported, contentprovider, broadcastreceiver, binder
 
 **IPC peer-authentication gaps**
@@ -62,7 +58,6 @@ A mobile component or local automation endpoint is externally invokable and perf
 Predictable request IDs, reused handles, stale channels, inherited descriptors, world-writable socket paths, or restart behavior lets one peer answer, cancel, or reuse another peer's operation. Review creation permissions and cleanup of socket files, locks, ports, and shared mappings.
 
 ## Privileged-helper and local-file attack classes (subagent_type: `general`)
-
 Signals: helper, setuid, sudo, chmod, chown, symlink
 
 **Privileged helper as confused deputy**
@@ -78,7 +73,6 @@ The app checks a file/path then follows replacement, symlink, mount, or case/nor
 A keychain/keystore item, token file, backup, log, clipboard, notification preview, or local config is readable by another app/profile/user with less authority. Plaintext readable only by the same intended OS account is not automatically a vulnerability; state the lower-trust reader and credential power.
 
 ## Application-state and device-lifecycle attack classes (subagent_type: `general`)
-
 Signals: logout, switch, notification, clipboard, keychain
 
 **Account switch, logout, and device restore leakage**

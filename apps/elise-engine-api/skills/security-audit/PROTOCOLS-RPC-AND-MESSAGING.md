@@ -1,5 +1,4 @@
 # Protocols, RPC, and Messaging Hunting
-
 Signals: grpc, protobuf, rpc\b, thrift, capnp, queue, kafka, nats\b, amqp, rabbitmq, pubsub, sqs\b, webhook, websocket, graphql, consumer, producer, subscri
 Path signals: \.(proto|thrift|graphqls?|gql|avsc|capnp)$, rpc, queue, webhook, consumer
 
@@ -20,7 +19,6 @@ Split large systems by producer/consumer pair, external/internal peer role, sync
 ```
 
 ## Framing, schema, and interpretation attack classes (subagent_type: `general`)
-
 Signals: protobuf, proto, unmarshal, deserializ, envelope, oneof, varint, canonical
 
 **Message boundary and canonicalization disagreement**
@@ -33,7 +31,6 @@ Unknown variants, missing discriminators, zero values, default privileges, or co
 Authorization uses trusted-looking routing or envelope metadata while the handler acts on a conflicting tenant, account, subject, object, or sender in the body. Identify which source is authoritative and ensure clients cannot override it.
 
 ## RPC identity and authorization attack classes (subagent_type: `general`)
-
 Signals: grpc, rpc, interceptor, stream, peer, resolver
 
 **Interceptor and method-path inconsistency**
@@ -49,7 +46,6 @@ A stream, subscription, batch, or bulk message is authorized once, then later it
 Predictable, reused, or cross-tenant correlation IDs let a response, webhook, cancellation, or acknowledgment satisfy another caller's pending operation. Bind each outstanding request to authenticated peer, tenant, operation, and lifecycle.
 
 ## Broker and queue isolation attack classes (subagent_type: `general`)
-
 Signals: queue, topic, broker, kafka, nats, amqp, rabbitmq, sqs, pubsub, subscri, dead_letter
 
 **Topic, routing-key, and subscription scope gaps**
@@ -62,7 +58,6 @@ Messages routed to dead-letter queues, error topics, tracing, or operator views 
 A message body can declare itself an admin event, provider callback, replication record, or migration instruction without an independently authenticated producer and event type. Verify signatures and source/account/audience binding before privileged handling.
 
 ## Replay, ordering, and transaction attack classes (subagent_type: `general`)
-
 Signals: idempoten, dedup, replay, ack, nack, redeliver, sequence
 
 **Duplicate delivery and idempotency gaps**

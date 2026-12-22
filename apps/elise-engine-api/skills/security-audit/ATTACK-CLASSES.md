@@ -28,7 +28,6 @@ Use `confirmed` only when source evidence and bounded validation establish the f
 
 **Injection** (subagent_type: `general`)
 Trace untrusted input from entry point to dangerous sink. What counts as a "dangerous sink" depends on the application:
-
 - Web apps: SQL queries, HTML output, shell commands, template engines, file paths, HTTP redirects, deserialization
 - Libraries: any function that processes caller-supplied data without validation — buffer operations, parsers, format strings
 - CLI tools: shell command construction, file path handling, environment variable interpolation
@@ -38,8 +37,7 @@ Trace untrusted input from entry point to dangerous sink. What counts as a "dang
 Do not stop at the obvious direct paths. Look for indirect injection: data stored safely, then retrieved and used in a dangerous context by different code. Look for injection through field names, keys, headers, and metadata — not just values. Look for injection into secondary systems (logs, caches, search indexes, analytics).
 
 **Access control** (subagent_type: `general`)
-Verify that a caller cannot do something outside its authority. Go beyond checking whether permission checks exist — verify they check the _right_ permission for the _right_ resource via the _right_ mechanism:
-
+Verify that a caller cannot do something outside its authority. Go beyond checking whether permission checks exist — verify they check the *right* permission for the *right* resource via the *right* mechanism:
 - Is there a path to the same state change that checks a different (weaker) permission?
 - Can a field in the request body override what the permission system intended to restrict?
 - Are there endpoints that gate on authentication but forget authorization?
@@ -49,7 +47,6 @@ Verify that a caller cannot do something outside its authority. Go beyond checki
 For complex access models, split into separate agents for auth bypass vs authorization logic.
 
 **Resource and file handling** (subagent_type: `general`)
-
 - Path traversal (reading/writing outside intended directories) — including through symlinks, encoded sequences, and null bytes
 - SSRF (making the application fetch attacker-controlled URLs) — including through redirects, DNS rebinding, and URL parser differentials
 - Unsafe deserialization, archive extraction (zip slip), temp file handling
@@ -57,7 +54,6 @@ For complex access models, split into separate agents for auth bypass vs authori
 - Race conditions on file operations (TOCTOU between check and use)
 
 **Cryptography and secrets** (subagent_type: `general`)
-
 - Weak randomness for security-critical values (tokens, keys, nonces)
 - Hardcoded secrets, secrets in logs, error messages, URLs, or client-visible responses
 - Broken key derivation, missing HMAC verification, nonce reuse
@@ -67,7 +63,6 @@ For complex access models, split into separate agents for auth bypass vs authori
 
 **Business logic** (subagent_type: `general`)
 Hunt logic errors by hand: standard scanners cannot find them, and they yield high-impact findings. For each major workflow:
-
 - **State machine violations**: Can you skip steps? Go backwards? Reach an invalid state? What happens if you replay a completed flow? What about partial failure — if step 2 of 3 fails, is step 1 rolled back?
 - **Race conditions with business impact**: Concurrent operations that produce invalid states (double-spend, double-approve, lost updates). Focus on operations that check-then-act non-atomically.
 - **Numeric/quantity manipulation**: Negative values, zero values, overflow, precision loss, type coercion between string and number.
@@ -79,7 +74,6 @@ Hunt logic errors by hand: standard scanners cannot find them, and they yield hi
 
 **Feature abuse and data leakage** (subagent_type: `general`)
 Legitimate features used for unintended purposes. Look for bugs in the design, not only in the code:
-
 - **Export/backup as exfiltration**: Can a low-privilege user trigger an export, snapshot, or backup that includes data above their access level? Can they export other users' data? Does the export include deleted/draft/private content? Revision history that was supposed to be pruned?
 - **Import/restore as injection**: Can import overwrite existing data? Can it create records that bypass normal validation? Can it inject content into collections the user has no write access to? Does it respect the same permission model as the UI?
 - **Search/filter/sort as oracle**: Can search queries reveal whether content exists that the user cannot directly access? Do filter parameters let users probe statuses, roles, or fields they should not know about? Does sorting by a hidden field reveal its values through result ordering?
@@ -89,7 +83,6 @@ Legitimate features used for unintended purposes. Look for bugs in the design, n
 
 **Chained vulnerabilities and trust boundaries** (subagent_type: `general`)
 Individually allowed or contained behavior can become a vulnerability when another component or lifecycle step relies on a stronger guarantee:
-
 - **Multi-step boundary failures**: Map what a low-privilege principal may read, write, invoke, and retain, then connect only concrete outputs to later trust decisions. Confirm each prerequisite and do not assume a downstream effect.
 - **Cross-component trust gaps**: Component A validates input and passes it to component B. Compare the exact guarantee A produces with what B assumes, including truncation, type coercion, normalization, tenant scope, and plugin/extension access.
 - **Second-order use**: Data safe when stored may become dangerous in a later context. A field name becomes a JSON path, a slug becomes a file path, escaped text enters raw rendering, or a stored string becomes a URL, regex, template, or policy expression.
@@ -100,7 +93,6 @@ Individually allowed or contained behavior can become a vulnerability when anoth
 
 **Absent and uneven controls** (subagent_type: `general`)
 The other classes start from code that is present: a sink, a check, a primitive. This class starts from a control that must be present and is not, or that one path applies and another path does not. No line of such code looks wrong, so a reader can read the whole file and report nothing. Before you read an implementation, write down the controls that the entry point or the option must have. Then find the line that applies each one:
-
 - **Sibling comparison**: List the handlers, methods, message types, or wrappers that do the same kind of work. Compare the checks of each: authentication, authorization, validation, sanitizing or wrapping, size limit, attempt limit. Does one sibling have fewer checks than the others? Was a method or a type added after the control was written and never brought under it?
 - **One option, every path**: For each option that exists for security (proxy, name resolution, TLS settings, host allow-list, redirect limit, timeout, strict or sandbox mode), list every transport, protocol version, redirect, retry, fallback, and fast path. Does the option reach each one? Does it survive a copy, merge, clone, or serialization of the options object, including the values that a serializer drops (functions, class instances, unknown keys)?
 - **Every path to the same effect**: List every way to reach a protected effect: each hostname and alias, default platform name, preview or version URL, port, protocol, API version, rewrite target, internal call, and direct origin. Does each path pass the same authentication, policy, and limits, evaluated on the request that the code finally receives?
@@ -118,26 +110,22 @@ The other classes start from code that is present: a sink, a check, a primitive.
 An absent control is a finding only with a concrete boundary: name the caller who reaches the path, the control that is absent, the sibling or path that has it when one exists, and the result. Do not report an absent second layer when a control at a cited line gives the same guarantee.
 
 **More to check: API styles** (subagent_type: `general`)
-
 - **Response field selection and property-level read policy**: Serializers, projections, and include, expand, or field-selection parameters on list, detail, search, error, and legacy responses. Output fields must come from an allowlist chosen by caller role, operation, and object state; returning the whole model or a related object is a defect when it holds a protected property.
   Signals: serializer, expand, projection, fields, select_related
 
 **More to check: Authentication and identity** (subagent_type: `general`)
-
 - **Credentials across redirect and connection reuse**: Outbound HTTP clients, proxies, and fetch helpers at each redirect, retry, and protocol fallback: authorization headers, cookies, stored host credentials, and client certificates must be dropped when the host, scheme, or port changes, and a pooled connection must be reused only for the same credential and peer identity.
   Signals: redirect, follow_redirects, authorization, keepalive, proxy
 - **Canonical identifiers**: Identifier comparison must use one canonical case and Unicode form at registration, lookup, and cache key.
   Signals: casefold, normaliz, nfkc, unicode, lowercase
 
 **More to check: Authorization and isolation of data** (subagent_type: `general`)
-
 - **Property-level read exposure**: Response serializers, projections, field selectors, GraphQL selection sets, and computed fields: each property returned must pass a property policy for the caller's role, applied after field names and aliases resolve. An object-level check does not authorize every field of that object.
   Signals: serializer, resolver, projection, graphql, field
 - **Property-level write allowlist**: Request binders, patch handlers, ORM bulk updates, nested attributes, and import rows: a server-side allowlist of writable properties for each role must apply. Aliases, old field names, and embedded objects must reach the same property decision as the canonical field.
   Signals: permit, fillable, guarded, mass_assign, nested_attributes, patch
 
 **More to check: Business rules and abuse of value** (subagent_type: `general`)
-
 - **Server recomputation of price and quote at commit**: Order, invoice, and transfer commit code: amounts, quantities, tax, shipping, and currency must be recomputed on the server from trusted item identifiers and one stored quote version, with checked decimal arithmetic, sign and maximum bounds, merged duplicate lines, and repricing when destination, currency, or exemption changes.
   Signals: price, quote, amount, tax, currency, checkout
 - **Payment event binding and balanced lifecycle**: Payment provider callbacks and refund, dispute, and payout handlers: each event must be authenticated, deduplicated, and matched to one transaction by reference, amount, and currency; lifecycle state must only move forward; cumulative refunds and credits must never exceed the captured amount.
@@ -154,7 +142,6 @@ An absent control is a finding only with a concrete boundary: name the caller wh
   Signals: page_size, per_page, max_results, bulk, pagination
 
 **More to check: Cryptography, secrets, and certificates** (subagent_type: `general`)
-
 - **Password verifier storage**: Password verifier creation, login verification, and migration code: each must call a dedicated password-hashing function with a unique random salt, store algorithm and cost parameters at current work and memory settings, rehash on login, and keep no fast-digest or legacy verifier as fallback.
   Signals: password, bcrypt, argon2, scrypt, pbkdf2, md5
 - **Cryptographic context binding**: Every encryption, decryption, signing, and verification call: associated data or a domain-separation label must bind key version, tenant, recipient set, purpose, and protocol, with envelope metadata authenticated, so the receiver rejects a valid object moved to another context or key-identifier scope.
@@ -171,7 +158,6 @@ An absent control is a finding only with a concrete boundary: name the caller wh
   Signals: curve, bigint, montgomery, scalar, ecdsa, ed25519
 
 **More to check: Deployment and exposed services** (subagent_type: `general`)
-
 - **Retired and shadow API routes**: Look at gateway and router tables for old versions, preview or staging hosts, and schema or introspection routes. Each routed version must have a current owner and the same authentication, authorization, and limits as the current version; retired versions must be unrouted at gateway and origin.
   Signals: v1, legacy, deprecated, staging, introspection, swagger
 - **Sample and default content in release builds**: Look at release images, packaging, and reset or clone paths. Sample applications, demo tenants, example configurations, and default principals must be absent from release builds, and a reset must not restore a default credential or reopen setup on a reachable listener.
@@ -180,14 +166,12 @@ An absent control is a finding only with a concrete boundary: name the caller wh
   Signals: dev, meta, node_env, is_dev
 
 **More to check: Exposure of data** (subagent_type: `general`)
-
 - **Access control: field-level authorization of sent data**: Response serializers, include/expand selectors, graph resolvers, alternate formats and API versions, error bodies, emails, and webhook payloads: each must build output from an explicit field allowlist authorized for the recipient, never from the whole hydrated object. Compare sibling serializers of the same record for extra fields.
   Signals: serializer, to_json, response, webhook, payload
 - **Obvious things: source maps and diagnostic build output**: Production build and bundler configuration, static-asset publish steps, and framework diagnostic settings: source maps with embedded original sources, build manifests, profilers, and management endpoints. Production output must exclude them, or serve them only behind reader authorization, and old deployment slots must not keep them reachable.
   Signals: sourcemap, source_map, devtool, actuator, profiler
 
 **More to check: Files, parsers, and serialization** (subagent_type: `general`)
-
 - **XML external resource resolution**: Every XML parser, schema validator, and stylesheet transformer that receives untrusted documents: DTD processing, external entities, external schemas, XInclude, stylesheet imports, document functions, and extension functions must be disabled or routed through a denying resolver. Verify the library defaults at the pinned version.
   Signals: xml, dtd, entity, xinclude, xslt, lxml, saxparser
 - **Object deserialization of untrusted bytes**: Decoders that build any type from request, cookie, cache, queue, or file bytes: Java `readObject`, `XMLDecoder`, XStream, and SnakeYAML; PHP `unserialize`, and file calls on `phar://` paths before PHP 8.0; Ruby `Marshal.load` and unsafe `YAML.load`; Python `pickle`, `shelve`, `torch.load`, `joblib`, and unsafe `yaml.load`; .NET `BinaryFormatter` and `LosFormatter`; JSON type tags (Jackson default typing, Json.NET `TypeNameHandling`, fastjson `autoType`). Lower-trust bytes must reach only a data-only format or a closed type allowlist; the gadget classes of the libraries are enough.
@@ -210,7 +194,6 @@ An absent control is a finding only with a concrete boundary: name the caller wh
   Signals: chmod, umask, mkstemp, o_creat, backup, permission
 
 **More to check: Firmware and devices** (subagent_type: `general`)
-
 - **Debug and manufacturing capability in production builds**: Debug-port, serial-console, and manufacturing-command configuration in production builds: each capability must be disabled or require device-bound authorization per operation, and must be gated on a lifecycle state that no boot mode, strap, or maintenance command can move back.
   Signals: jtag, uart, swd, manufactur, fuse, debug
 - **Secret-independent and fault-tolerant security decisions**: Verification and secret-handling routines in boot, authentication, and cryptographic code: branches, table indexes, and loop lengths must not depend on secrets; pass/fail results must default to failure, use non-trivial encoded values, and be checked more than once before a security transition.
@@ -219,7 +202,6 @@ An absent control is a finding only with a concrete boundary: name the caller wh
   Signals: interlock, presence, actuator, button, unlock
 
 **More to check: Interpreters and injection** (subagent_type: `general`)
-
 - **Option injection in argument vectors**: Process calls that place request, file, or stored values in an argument array: a value must not be read as an option, subcommand, or response file. Require an end-of-options marker, a fixed option set, and validated positionals. An argument array without these is not a control.
   Signals: exec, spawn, subprocess, argv, child_process
 - **Command strings passed to a shell**: Calls that give one command string to a shell or a word splitter (`sh -c`, `cmd /c`, `shell=True`, `system`, `popen`, backticks, `child_process.exec`, `spawn` with `shell: true`, `Runtime.exec` with one string, a batch-file target): lower-trust values go in as separate arguments or environment values, never into the string. The quoting function of the platform (`shlex.quote`, `escapeshellarg`) is a control only for one whole argument of a POSIX shell; a homemade quoting function is not a control.
@@ -246,7 +228,6 @@ An absent control is a finding only with a concrete boundary: name the caller wh
   Signals: logger, logging, syslog, audit, log_entry
 
 **More to check: Outbound requests between services** (subagent_type: `general`)
-
 - **Credential bound to the destination**: Outbound clients that attach an authorization header, cookie, client certificate, proxy credential, or request signature: on every redirect, retry, and re-parse, the credential must be removed or recomputed when scheme, host, or port changes, and a signature must bind the canonical authority.
   Signals: authorization, redirect, proxy, signature, sigv4
 - **Derived fetches of renderers and importers**: Server-side renderers, converters, headless browsers, previewers, and importers that parse supplied content: every derived request (stylesheet, image, frame, font, manifest, feed, archive member) must pass the same destination policy as the top-level reference, through request interception or network isolation of the renderer.
@@ -261,19 +242,16 @@ An absent control is a finding only with a concrete boundary: name the caller wh
   Signals: dns, lookup, getaddrinfo, connect, rebind, resolve
 
 **More to check: Protocols and messaging** (subagent_type: `general`)
-
 - **TLS negotiation and endpoint identity**: TLS setup code and configuration for every client and listener: verifier callbacks, hostname checks, minimum version, cipher lists, opportunistic-upgrade handlers, resumption caches. Chain and name validation must be on, a minimum version enforced, the upgrade mandatory with buffered plaintext discarded, and resumed sessions bound to the validated identity.
   Signals: tls, ssl, starttls, hostname, cipher, resumption
 - **Resolved names as trust decisions**: Every resolved name or address used in a trust decision: reverse-lookup allowlists, check-then-connect sequences, pooled or reconnecting clients. The connection must use the exact address that was checked, each reconnect must re-apply destination policy, and peer identity must never rest on a name lookup.
   Signals: reverse_dns, gethostbyaddr, ptr, reconnect, lookup
 
 **More to check: Sandboxes and untrusted code** (subagent_type: `general`)
-
 - **Restricted interpreter object graph**: Every object, callback, error value, and module loader that a host passes into a restricted script realm: none may lead to host constructors, prototypes, reflection, or native bindings; modules must resolve from an explicit map; and an OS-level boundary must confine the interpreter process itself.
   Signals: vm, sandbox, realm, isolate, quickjs
 
 **More to check: Smart contracts and consensus** (subagent_type: `general`)
-
 - **Signed-digest domain binding and signer counting**: Every digest that a signature verifier rebuilds: it must bind chain, verifying contract, action, signer-scoped nonce, and expiry in an unambiguous encoding; the nonce must be consumed atomically; malleable signature forms must be rejected; threshold checks must count each validated, current signer once.
   Signals: ecrecover, eip712, nonce, permit, signature, threshold
 - **Rounding direction and ledger conservation**: Share, fee, reward, and exchange-rate code: it must multiply before dividing, convert decimal scales explicitly, round against the caller on entry and exit, credit the measured balance change and not the requested amount, and price shares from internally tracked totals that direct donations cannot move.
@@ -293,7 +271,6 @@ You are not given a category. Find vulnerabilities outside the standard classes 
 Read code that looks boring or disconnected from security. Follow incomplete, experimental, compatibility, and fallback features, but retain the same concrete boundary and validation requirements as every other class.
 
 Use these starting points, but do not limit yourself to them:
-
 - What is the strangest code in the codebase? Why does it exist? What happens if it is abused?
 - Are there any features that feel half-finished, experimental, or bolted on? Those have the weakest security because they got the least review.
 - What happens if you use the API in a way the frontend never would? The UI constrains users, but the API does not. What API calls are possible but never made by the client?
@@ -309,7 +286,6 @@ Pursue anomalies inside your assigned scope until the invariant is settled. If s
 
 **Obvious things** (subagent_type: `general`)
 Other agents hunt subtle bugs. This agent checks the basic exposures that are easy to overlook because everyone assumes someone else already checked them:
-
 - Are there any hardcoded passwords, API keys, tokens, or secrets in the source? (grep for `password`, `secret`, `apikey`, `token`, `Bearer`, `-----BEGIN`, common default passwords)
 - Are there any TODO/FIXME/HACK/XXX comments that reference security? (`TODO: add auth`, `FIXME: validate input`, `HACK: skip permission check`)
 - Is debug mode / dev mode properly gated? Can it be enabled in production via environment variable, query parameter, or header?

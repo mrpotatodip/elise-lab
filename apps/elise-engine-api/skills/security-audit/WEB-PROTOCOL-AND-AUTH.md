@@ -1,5 +1,4 @@
 # HTTP-Protocol and Authentication Hunting
-
 Signals: session, cookie, oauth, oidc, saml, jwt, csrf, xsrf, webauthn, passkey, mfa, totp, password, login, logout, redirect_uri, set-cookie, bearer, api[-_]?key, api[-_]?token, *captcha, turnstile, permit_?all, allow_?anonymous, request_?matchers
 Path signals: auth, login, session, oauth, saml, sso, cookie, csrf, token, security
 
@@ -20,7 +19,6 @@ Pick classes from Phase 1. Split a large target into request framing and cache p
 ```
 
 ## HTTP framing and cache attack classes (subagent_type: `general`)
-
 Signals: cache, etag, vary, forwarded, chunked, smuggl, hostname, proxy, cdn, surrogate, transfer_encoding, content_length
 
 **Request framing and desynchronization**
@@ -39,7 +37,6 @@ Untrusted host/proxy metadata determines absolute URLs, tenant routing, callback
 Untrusted data reaches `Location`, `Set-Cookie`, CSP, or another response header with unsafe control characters or normalization. Verify framework rejection before reporting and require a security-relevant response change.
 
 ## Routing and body-parser agreement attack classes (subagent_type: `general`)
-
 Signals: normaliz, rewrite, authority, multipart, boundary, uri, matcher, middleware
 
 **Path normalization and route-selection confusion**
@@ -52,7 +49,6 @@ Every source of request authority: absolute-form target, Host, `:authority`, CON
 Multipart and dual-format body handling at the gateway, middleware, and handler: validation and storage must use the structured result of one strict parser. Duplicate part names, conflicting filename parameters, malformed boundaries, field-versus-file ambiguity, and content types outside the accepted set are rejected.
 
 ## Authentication-coverage attack classes (subagent_type: `general`)
-
 Signals: anonymous, permit_all, public_path, public_route, whitelist, allowlist, skip_auth, no_auth, unauthenticated, login_required, skip_before_action, exclude_path, request_matchers, before_request, middleware, guard, actuator
 
 **Public-path allow-list matching**
@@ -62,7 +58,6 @@ Middleware and gateway rules that skip authentication for listed public paths mu
 Compare where each route registers with where authentication applies. A route outside the protected group, before the middleware where order counts, in a fallback or catch-all handler, or on a management, metrics, or debug port has no authentication. Authentication must be the default, with explicit public exceptions (Spring `web.ignoring()`, DRF `AllowAny`, a rule for one HTTP method only). Report a named route that reaches a protected operation without authentication, not the pattern alone.
 
 ## Browser-session attack classes (subagent_type: `general`)
-
 Signals: session, cookie, csrf, xsrf, samesite, httponly, logout, fixation, captcha, recaptcha, hcaptcha, turnstile, siteverify
 
 **Ordinary CSRF**
@@ -78,7 +73,6 @@ A sensitive cookie has an over-broad `Domain` or `Path`, can cross an insecure t
 A CAPTCHA or bot-challenge token is checked only in the browser, or the server accepts it without a call to the verification API with its secret. The server must check the result, the expected action and hostname, single use, and expiry, and must reject the request when the verification fails or does not answer.
 
 ## Federated-identity attack classes (subagent_type: `general`)
-
 Signals: oauth, oidc, saml, jwt, jwks, claim, assertion, idp, issuer, audience, nonce, callback, redirect_uri
 
 First establish role. Authorization-server controls such as redirect allowlisting and code issuance do not belong to a relying-party client. Verification and binding defects belong to the component consuming the artifact.
@@ -93,7 +87,6 @@ Validate exact `redirect_uri` ownership where the target is the authorization se
 Ensure the element whose signature is validated is the element used as identity. Review unsigned/fallback paths, safe XML parser configuration, canonicalization differences, and freshness/binding fields such as validity windows, audience/recipient, request correlation, and replay state.
 
 ## MFA, passkey, and account-transition attack classes (subagent_type: `general`)
-
 Signals: mfa, totp, otp, passkey, webauthn, fido, authenticator, aaguid, recovery, enroll, step_up, attest, posture, device
 
 **MFA enrollment and assurance downgrade**
@@ -115,7 +108,6 @@ Recovery tokens, support/admin recovery, backup codes, device migration, and ema
 Device enrollment, attestation, and trusted-device checks: the server must verify the attestation issuer, a server-issued nonce, and possession of the device key, bind the device record to the enrolling session and account, and revoke it on account change. A client-declared device identifier or a copyable cookie is not proof. A fact that client software reports (device state, OS or app version, location, client type) is client input unless an attested key signs it. The policy must say so, and a server-side check must back it.
 
 ## API-key and mTLS attack classes (subagent_type: `general`)
-
 Signals: apikey, api_key, api_token, permission, scope, grant, mtls, certificate, x509, tls, spiffe, client_cert
 
 **API-key scope and resource binding**
