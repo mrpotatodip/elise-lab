@@ -3,7 +3,7 @@ import type { ScanStateValue, SourcePull, SourcePullScanStarted } from "@repo/co
 import type { AppDbType } from "#/lib/db-connection";
 import { Conflict, Forbidden, Invalid, NotFound, type DbError, type ExternalError } from "#/lib/effect-query";
 import {
-  SOURCE_PULL_HEAD_UNKNOWN,
+  SOURCE_PULL_FORK_REFUSED,
   SOURCE_PULL_NOT_FOUND,
   SOURCE_PULL_START_FORBIDDEN,
 } from "#/modules/source-app/constants";
@@ -56,7 +56,7 @@ export const getSourcePullSvc = (
       sameRepo: known.sameRepo,
       draft: known.draft,
       checkEnabled: check?.enabled ?? false,
-      canStart: mayStart(check, userId),
+      canStart: known.sameRepo && mayStart(check, userId),
       scan: newest === null ? null : { scanId: newest.scanId, status: newest.status, text: SCAN_TEXT[newest.status] },
     };
   });
@@ -69,12 +69,11 @@ export const startSourcePullScanSvc = (
   Effect.gen(function* () {
     const { known, check } = yield* ownerCheckEffect(run.db, key);
     if (!mayStart(check, userId)) return yield* new Forbidden({ message: SOURCE_PULL_START_FORBIDDEN });
-    const scanRepo = known.sameRepo ? key.repo : known.headRepo;
-    if (scanRepo === null) return yield* new Invalid({ message: SOURCE_PULL_HEAD_UNKNOWN });
+    if (!known.sameRepo) return yield* new Invalid({ message: SOURCE_PULL_FORK_REFUSED });
     yield* stopLiveScansSvc(run, key);
     yield* dropHeadClaimsEffect(run.db, key, known);
     const started = yield* beginPullScanSvc(run, key, check, {
-      scanRepo,
+      scanRepo: key.repo,
       headSha: known.headSha,
       headRef: known.headRef,
       baseRef: known.baseRef,

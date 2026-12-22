@@ -10,6 +10,7 @@ export type PullCardView = {
   text: string;
   introduced: readonly ScannedFinding[] | null;
   scanId: string | null;
+  offerScan?: boolean;
 };
 
 export const writePullCardSvc = (

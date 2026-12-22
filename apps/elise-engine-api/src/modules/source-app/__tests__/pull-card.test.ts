@@ -354,31 +354,37 @@ describe("the Elise page behind the card's buttons", () => {
     expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({ state: "pending" });
   });
 
-  it("knows a fork's pull request, starts no Scan for it, and tells the card who can start one", async () => {
+  it("knows a fork's pull request, starts no Scan for it, and says on the card that forks are not scanned", async () => {
     await turnOn();
 
     const { started } = await pullRequest({ fork: true, headRepo: "stranger/widgets" });
 
     const page = await pageOf(OWNER);
-    expect([started, await pullScans(), forge.statuses]).toEqual([[], [], []]);
+    expect([started, await pullScans()]).toEqual([[], []]);
     expect(page.body.data?.data).toMatchObject({ sameRepo: false, headRepo: "stranger/widgets", scan: null });
     expect(forge.cardOf(REPO, 7)).toMatchObject({
-      markdown: expect.stringContaining("Only the Runner owner can start it"),
-      buttons: [{ label: "Scan", url: expect.stringContaining("/source-app/pull?") }],
+      markdown: expect.stringContaining("does not scan pull requests from forks"),
+      buttons: [],
     });
   });
 
-  it("lets the owner scan a fork's head, and nobody else", async () => {
+  it("refuses a fork's Scan, also for the owner, because the fork's own base branch cannot be trusted", async () => {
     await turnOn();
     await pullRequest({ fork: true, headRepo: "stranger/widgets", headRef: "evil" });
 
-    const refused = await onPage(`${PAGE}/scan`, STRANGER, "POST");
     const { res, started } = await onPage(`${PAGE}/scan`, OWNER, "POST");
+    const page = await pageOf(OWNER);
 
-    expect([refused.res.status, refused.started]).toEqual([403, []]);
-    expect(res.status).toBe(200);
-    expect(started[0]?.params).toMatchObject({ kind: "diff", runnerId, ref: "evil", options: { diffBase: "main" } });
-    expect(await pullScans()).toHaveLength(1);
+    expect([res.status, started, await pullScans()]).toEqual([400, [], []]);
+    expect(page.body.data?.data).toMatchObject({ sameRepo: false, canStart: false });
+  });
+
+  it("fails the status of a fork's pull request and never passes it", async () => {
+    await turnOn();
+
+    await pullRequest({ fork: true, headRepo: "stranger/widgets", sha: "fork-sha" });
+
+    expect(forge.statusOf(REPO, 7, "fork-sha")).toMatchObject({ state: "failure" });
   });
 
   it("forgets a pull request that closed", async () => {
