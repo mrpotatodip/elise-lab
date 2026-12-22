@@ -69,6 +69,7 @@ const crumbs = (pathname: string, names: RouteNames | null, when: FormatTime): C
   if (pathname.startsWith("/settings/providers")) return [{ label: "Runners" }];
   if (pathname.startsWith("/settings/security")) return [{ label: "Security" }];
   if (pathname.startsWith("/settings/signals")) return [{ label: "Signals" }];
+  if (pathname.startsWith("/settings/source-app")) return [{ label: "TanStack Source" }];
   if (pathname.startsWith("/summary/"))
     return [{ label: "Security status", to: "/summary" }, { label: names?.name ?? "Repository" }];
   if (pathname.startsWith("/summary")) return [{ label: "Security status" }];

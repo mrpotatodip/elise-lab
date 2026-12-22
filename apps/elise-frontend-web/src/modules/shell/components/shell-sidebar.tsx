@@ -6,6 +6,7 @@ import {
   CreditCard,
   FileText,
   FolderGit2,
+  GitBranch,
   LayoutDashboard,
   ListChecks,
   PanelLeftClose,
@@ -62,6 +63,7 @@ type ShellSidebarProps = {
   showRunners: boolean;
   showPlan: boolean;
   showSignals: boolean;
+  showSourceApp: boolean;
   runnersPaired: number;
   runnersRunning: number;
   showDashboard: boolean;
@@ -99,6 +101,7 @@ export function ShellSidebar({
   showRunners,
   showPlan,
   showSignals,
+  showSourceApp,
   runnersPaired,
   runnersRunning,
   showDashboard,
@@ -110,7 +113,7 @@ export function ShellSidebar({
 }: ShellSidebarProps) {
   const { open: reposOpen, setOpen: setReposOpen } = useSidebarSectionOpen("repos");
   const { open: teamOpen, setOpen: setTeamOpen } = useSidebarSectionOpen("team");
-  const showWorkspace = showRunners || showTeam || showSignals;
+  const showWorkspace = showRunners || showTeam || showSignals || showSourceApp;
   const scansLabel = running > 0 ? `Scans, ${running} in progress` : "Scans";
   const runnersMark = runnersPaired === 0 ? null : runnersRunning > 0 ? "bg-mark-success" : "bg-mark-warning";
   const runnersLabel =
@@ -357,6 +360,20 @@ export function ShellSidebar({
             >
               <Radio className={ICON} strokeWidth={1.5} />
               {!collapsed && "Signals"}
+            </Link>
+          </Hint>
+        )}
+
+        {showSourceApp && (
+          <Hint label="TanStack Source" collapsed={collapsed}>
+            <Link
+              to="/settings/source-app"
+              aria-label="TanStack Source"
+              className={cn(ROW, collapsed && "justify-center px-0")}
+              activeProps={ACTIVE}
+            >
+              <GitBranch className={ICON} strokeWidth={1.5} />
+              {!collapsed && "TanStack Source"}
             </Link>
           </Hint>
         )}

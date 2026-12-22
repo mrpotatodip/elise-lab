@@ -22,6 +22,7 @@ type ShellFrameProps = {
   showRunners?: boolean;
   showPlan?: boolean;
   showSignals?: boolean;
+  showSourceApp?: boolean;
   runnersPaired?: number;
   runnersRunning?: number;
   showDashboard?: boolean;
@@ -46,6 +47,7 @@ export function ShellFrame({
   showRunners = false,
   showPlan = false,
   showSignals = false,
+  showSourceApp = false,
   runnersPaired = 0,
   runnersRunning = 0,
   showDashboard = true,
@@ -106,6 +108,7 @@ export function ShellFrame({
           showRunners={showRunners}
           showPlan={showPlan}
           showSignals={showSignals}
+          showSourceApp={showSourceApp}
           runnersPaired={runnersPaired}
           runnersRunning={runnersRunning}
           showDashboard={showDashboard}
