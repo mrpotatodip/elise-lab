@@ -19,4 +19,15 @@ export const SOURCE_APP_COPY = {
   missingTitle: "This link can't be used",
   missingHint: "Start again from the install page. A setup code works once and only for ten minutes.",
   missingAction: "Go to the installs",
+  checksTitle: (installId: string) => `Pull request check, install ${installId}`,
+  checksHint:
+    "Turn it on for a repo and each pull request gets a Scan on the Runner you pick. Only you can turn on your own check; you or an admin can turn it off. The Budget cap is in dollars, at most 24.",
+  noRepos: "No repositories in this install.",
+  noRunner: "No connected Runner of yours",
+  checkOn: "On",
+  checkOff: "Off",
+  checkOffHint: "Turned off, or its Runner was removed. Pick a Runner and turn it on again.",
+  turnOn: "Turn on",
+  save: "Save",
+  turnOff: "Turn off",
 } as const;
