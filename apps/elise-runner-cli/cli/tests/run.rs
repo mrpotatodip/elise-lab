@@ -376,6 +376,7 @@ fn a_repo_git_cannot_log_in_to_fails_the_scan_with_the_host_and_the_fix_and_no_c
         ("https://github.com/acme/app", "github.com", "gh auth login"),
         ("https://gitlab.com/acme/app", "gitlab.com", "glab auth login"),
         ("https://git.acme.dev/infra/app", "git.acme.dev", "credential helper"),
+        ("https://source.tanstack.com/@acme/app", "source.tanstack.com", "src auth login --web"),
     ] {
         let engine = Engine::start();
         let mut runner = paired(&engine);
@@ -452,7 +453,10 @@ fn a_claim_reports_that_this_runner_reads_git_archives_and_cross_checks() {
 
     runner.run(&["run", "--once"], "");
 
-    assert_eq!(engine.claims(), [serde_json::json!({ "sources": ["git", "archive", "cross_check", "verify_fix"], "ownModel": true })]);
+    assert_eq!(
+        engine.claims(),
+        [serde_json::json!({ "sources": ["git", "archive", "cross_check", "verify_fix", "tanstack"], "ownModel": true })]
+    );
 }
 
 // An upload Scan downloads its zip, unpacks it without its top folder, runs on it with no git at

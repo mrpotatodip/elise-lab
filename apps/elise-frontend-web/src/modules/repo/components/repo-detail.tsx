@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
-import { repoSiteName } from "#/lib/repo-site-name";
+import { repoCommitUrl, repoSiteName } from "#/lib/repo-site-name";
 import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
 import { reportEvent } from "#/lib/reload-rules";
@@ -882,7 +882,7 @@ export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
                   <span>
                     Commit{" "}
                     <a
-                      href={`${github}/commit/${current.latestCommit}`}
+                      href={repoCommitUrl(repo.url, current.latestCommit)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex min-h-6 items-center rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -7,11 +7,14 @@ mod address;
 mod github;
 mod gitlab;
 mod gitlab_sh;
+mod tanstack;
 mod upload;
 
 use std::path::{Path, PathBuf};
 
 pub use address::Address;
+
+pub const TANSTACK_HOST: &str = tanstack::HOST;
 
 // The Runner's own settings, from a file on this computer that only the person edits. The server
 // cannot add to them: a `gitlab-sh` host is cloned from only when it is listed here.
@@ -58,32 +61,35 @@ impl Settings {
 }
 
 // The address a job names, checked by the provider its host belongs to: github.com is `github`,
-// gitlab.com is `gitlab`, and any other host is `gitlab-sh`, which takes only a host the person
-// listed in their own settings. Every Err is a sentence for the dashboard.
+// gitlab.com `gitlab`, source.tanstack.com `tanstack`, any other host `gitlab-sh` (only a host the
+// person listed in their own settings). Every Err is a sentence for the dashboard.
 pub fn clone_address(repo: &str, settings: &Settings) -> Result<Address, String> {
     let (host, rest) = address::split(repo)?;
     match host.as_str() {
         github::HOST => github::parse(rest),
         gitlab::HOST => gitlab::parse(rest),
+        tanstack::HOST => tanstack::parse(rest),
         _ => gitlab_sh::parse(&host, rest, settings),
     }
 }
 
 pub fn probe_address(host: &str, settings: &Settings) -> Result<Address, String> {
-    clone_address(&format!("https://{host}/doctor/probe"), settings)
+    let path = if host.eq_ignore_ascii_case(tanstack::HOST) { tanstack::probe_path() } else { "doctor/probe" };
+    clone_address(&format!("https://{host}/{path}"), settings)
 }
 
 pub fn login_fix(address: &Address) -> String {
     match address.provider {
         "github" => github::login_fix(),
         "gitlab" => gitlab::login_fix(),
+        "tanstack" => tanstack::login_fix(),
         _ => gitlab_sh::login_fix(&address.host),
     }
 }
 
-// The job sources this Runner reads, sent with every claim: Elise hands an `archive` job (an
-// upload Scan) only to a Runner that lists it.
-pub const JOB_SOURCES: [&str; 4] = ["git", "archive", "cross_check", "verify_fix"];
+// The job sources this Runner reads, sent with every claim: Elise hands an `archive` or a
+// `tanstack` job only to a Runner that lists it.
+pub const JOB_SOURCES: [&str; 5] = ["git", "archive", "cross_check", "verify_fix", "tanstack"];
 
 // An `archive` job (`upload`): the zip of the job this Runner claimed, downloaded into the work
 // folder and unpacked as `repo`. The zip itself is removed once unpacked.
@@ -107,7 +113,7 @@ mod tests {
 
     // The provider modules, by file name. A new provider is one file, one `mod` line above and one
     // name here; the layout test fails until it is listed.
-    const PROVIDER_MODULES: [&str; 4] = ["github", "gitlab", "gitlab_sh", "upload"];
+    const PROVIDER_MODULES: [&str; 5] = ["github", "gitlab", "gitlab_sh", "tanstack", "upload"];
 
     // The first other provider a provider's source names as a module, if any.
     fn other_provider_named<'a>(source: &str, own: &str) -> Option<&'a str> {
@@ -217,6 +223,41 @@ mod tests {
                 "infra/app",
                 "https://git.acme.dev/infra/app.git",
             ),
+            (
+                "https://source.tanstack.com/@Tanner/Router",
+                "tanstack",
+                "source.tanstack.com",
+                "Tanner/Router",
+                "https://source.tanstack.com/@Tanner/Router.git",
+            ),
+            (
+                "https://source.tanstack.com/@tanner/router.GIT/",
+                "tanstack",
+                "source.tanstack.com",
+                "tanner/router",
+                "https://source.tanstack.com/@tanner/router.git",
+            ),
+            (
+                "https://SOURCE.tanstack.com/@tanner/router/tree/main/src",
+                "tanstack",
+                "source.tanstack.com",
+                "tanner/router",
+                "https://source.tanstack.com/@tanner/router.git",
+            ),
+            (
+                "https://source.tanstack.com/@tanner/router/pulls/3?tab=files#top",
+                "tanstack",
+                "source.tanstack.com",
+                "tanner/router",
+                "https://source.tanstack.com/@tanner/router.git",
+            ),
+            (
+                "https://source.tanstack.com/@tanner/router?x=1",
+                "tanstack",
+                "source.tanstack.com",
+                "tanner/router",
+                "https://source.tanstack.com/@tanner/router.git",
+            ),
         ] {
             let address = clone_address(pasted, &settings).unwrap_or_else(|error| panic!("{pasted}: {error}"));
             assert_eq!(
@@ -264,6 +305,14 @@ mod tests {
             ("https://gitlab.com/acme/app?x=1", "gitlab.com/group/name"),
             ("https://gitlab.com/acme/a%2fb", "gitlab.com/group/name"),
             ("https://git.acme.dev/infra", "group/name"),
+            ("https://source.tanstack.com/tanner/router", "@owner/name"),
+            ("https://source.tanstack.com/@tanner", "@owner/name"),
+            ("https://source.tanstack.com/@tanner/", "@owner/name"),
+            ("https://source.tanstack.com/@/router", "@owner/name"),
+            ("https://source.tanstack.com/@../router", "@owner/name"),
+            ("https://source.tanstack.com/@tanner/..", "@owner/name"),
+            ("https://source.tanstack.com/@tanner/router.git.git", "@owner/name"),
+            ("https://source.tanstack.com/@tanner/rou;ter", "@owner/name"),
         ] {
             let error = clone_address(forged, &settings).err().unwrap_or_else(|| panic!("{forged} was accepted"));
             assert!(error.contains(says), "{forged}: {error}");

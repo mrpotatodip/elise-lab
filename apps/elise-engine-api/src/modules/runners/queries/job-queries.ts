@@ -1,9 +1,18 @@
 import { and, asc, eq, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { RunnerJobSourceValue } from "@repo/contracts/elise";
-import { authUser, scanArchiveLinks, scanRunnerJobs, scans, tenantRunners, type TScanRunnerJob } from "@repo/db-elise";
+import {
+  authUser,
+  scanArchiveLinks,
+  scanRepos,
+  scanRunnerJobs,
+  scans,
+  tenantRunners,
+  type TScanRunnerJob,
+} from "@repo/db-elise";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import { SOURCE_PROVIDER_IDS, sourceProviderOf } from "#/providers/registry";
 import type { JobReport, NewRunnerJob } from "#/modules/runners/types";
 
 export const insertRunnerJobEffect = (db: DbConnectType, job: NewRunnerJob): Effect.Effect<void, DbError> =>
@@ -47,12 +56,25 @@ export const claimRunnerJobEffect = (
   db: DbConnectType,
   runnerId: string,
   now: Date,
-  readsArchive = false,
-  onlyScanId?: string,
+  { sources = [], onlyScanId }: { sources?: readonly RunnerJobSourceValue[]; onlyScanId?: string } = {},
 ): Effect.Effect<TScanRunnerJob | null, DbError> =>
   Effect.tryPromise({
     try: () => {
-      const readable = readsArchive
+      const heldBack = SOURCE_PROVIDER_IDS.filter((id) => {
+        const needed = sourceProviderOf(id).runnerSource;
+        return needed !== undefined && !sources.includes(needed);
+      });
+      const readableRepo =
+        heldBack.length === 0
+          ? undefined
+          : notExists(
+              db
+                .select({ id: scans.id })
+                .from(scans)
+                .innerJoin(scanRepos, eq(scanRepos.id, scans.repoId))
+                .where(and(eq(scans.id, scanRunnerJobs.scanId), inArray(scanRepos.provider, heldBack))),
+            );
+      const readable = sources.includes("archive")
         ? undefined
         : notExists(
             db
@@ -71,7 +93,14 @@ export const claimRunnerJobEffect = (
         .select({ scanId: scanRunnerJobs.scanId })
         .from(scanRunnerJobs)
         .where(
-          and(eq(scanRunnerJobs.runnerId, runnerId), eq(scanRunnerJobs.state, "queued"), asked, readable, stillWanted),
+          and(
+            eq(scanRunnerJobs.runnerId, runnerId),
+            eq(scanRunnerJobs.state, "queued"),
+            asked,
+            readable,
+            readableRepo,
+            stillWanted,
+          ),
         )
         .orderBy(asc(scanRunnerJobs.createdAt))
         .limit(1)

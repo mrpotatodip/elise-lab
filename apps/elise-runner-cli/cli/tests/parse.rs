@@ -317,7 +317,7 @@ fn every_value_flag_takes_both_forms_and_names_what_it_takes_when_missing() {
         ),
     ];
     let severity = "a severity: critical, high, medium, low or informational";
-    let repo = "a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`";
+    let repo = "a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`";
     let takes = [
         ("--model", "a model"),
         ("--effort", "an effort level"),
@@ -363,8 +363,11 @@ fn a_value_flag_without_a_usable_value_is_refused_naming_the_flag() {
         (vec!["scan", "--branch", ""], "`--branch` takes a branch name"),
         (vec!["scan", "--branch="], "`--branch` takes a branch name"),
         (vec!["scan", "--branch=--json"], "`--branch` takes a branch name"),
-        (vec!["scans", "--repo", "--json"], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
-        (vec!["scans", "--repo="], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
+        (
+            vec!["scans", "--repo", "--json"],
+            "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`",
+        ),
+        (vec!["scans", "--repo="], "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`"),
         (vec!["skill", "install", "--dir", ""], "`--dir` takes a folder path"),
         (vec!["skill", "install", "--dir="], "`--dir` takes a folder path"),
         (vec!["skill", "install", "--dir", "--json"], "`--dir` takes a folder path"),
@@ -544,7 +547,7 @@ fn a_missing_positional_names_what_the_command_needs() {
     let cases: Vec<(Vec<&str>, &str)> = vec![
         (vec!["pair"], "`pair` needs the pairing code from Elise"),
         (vec!["resume"], "`resume` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`"),
-        (vec!["repo"], "`repo` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
+        (vec!["repo"], "`repo` needs a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`"),
         (vec!["scan", "show"], "`scan show` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`"),
         (vec!["trace"], "`trace` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`"),
         (vec!["stop"], "`stop` needs a Scan: a full ID, a prefix of 8 or more characters, or `latest`"),
@@ -565,7 +568,7 @@ fn a_missing_positional_names_what_the_command_needs() {
         (vec!["files", "get"], "`files get` needs a Scan and a file name: `elise files get <scan-id> <name>`"),
         (vec!["files", "get", "latest"], "`files get` needs a Scan and a file name: `elise files get <scan-id> <name>`"),
         (vec!["diff"], "`diff` needs a Scan: a Scan ID, a prefix of 8 or more characters, or `latest`"),
-        (vec!["verdict"], "`verdict` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`"),
+        (vec!["verdict"], "`verdict` needs a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`"),
         (vec!["comments"], "`comments` needs a finding: its fingerprint, or a prefix of 8 or more characters"),
         (vec!["comment"], "`comment` needs a finding: its fingerprint, or a prefix of 8 or more characters"),
         (vec!["comment", "abcdef12"], "`comment` needs `--message <text>`"),
@@ -863,8 +866,14 @@ fn the_same_flag_given_twice_is_won_by_the_last_in_every_command() {
 #[test]
 fn a_value_that_starts_with_two_dashes_is_refused_in_both_forms_in_every_command() {
     assert_eq!(usage(&["scan", "--branch=--x"]), "`--branch` takes a branch name");
-    assert_eq!(usage(&["findings", "--repo", "--x"]), "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`");
-    assert_eq!(usage(&["findings", "--repo=--x"]), "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`");
+    assert_eq!(
+        usage(&["findings", "--repo", "--x"]),
+        "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`"
+    );
+    assert_eq!(
+        usage(&["findings", "--repo=--x"]),
+        "`--repo` takes a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`"
+    );
     assert_eq!(usage(&["comment", "abcdef12", "--message=--x"]), "`--message` takes the comment text");
     assert_eq!(command(&["scan", "--branch", "-x"]), scan(ScanArgs { branch: text("-x"), ..ScanArgs::default() }));
 }

@@ -3,7 +3,8 @@ import { DEFAULT_SOURCE_PROVIDER_ID, SOURCE_PROVIDER_IDS } from "#/providers/reg
 
 export const SCANS_PROVIDER = z.enum(SOURCE_PROVIDER_IDS).optional().meta({
   example: DEFAULT_SOURCE_PROVIDER_ID,
-  description: "Where the repository lives. Leave it out for github. A gitlab or gitlab-sh Scan runs only on a Runner.",
+  description:
+    "Where the repository lives. Leave it out for github. A gitlab, gitlab-sh or tanstack Scan runs only on a Runner.",
 });
 export const SCANS_RUNNER_ONLY_MESSAGE =
   "runner_id: Scans of this provider run only on a Runner, which clones with your own git login. Pick a connected Runner.";

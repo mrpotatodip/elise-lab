@@ -1,6 +1,6 @@
-# Source providers on the Runner: `github`, `gitlab`, `gitlab-sh` and `upload`
+# Source providers on the Runner: `github`, `gitlab`, `gitlab-sh`, `tanstack` and `upload`
 
-Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise-runner-cli`). Builds on `0004-repo-branches.md`. Terms: `apps/elise-engine-api/GLOSSARY.md`. Agreed in spec #223 (2026-11-19).
+Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise-runner-cli`). Builds on `0004-repo-branches.md`. Terms: `apps/elise-engine-api/GLOSSARY.md`. Agreed in spec #223 (2026-11-19). The fifth provider, `tanstack`, was added in spec #1131 (2026-12-23); see "TanStack Source" below.
 
 ## Scope
 
@@ -23,6 +23,7 @@ Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise
 | `github` | `https://github.com/owner/name` | `github`, `github.com`, `owner/name` |
 | `gitlab` | `https://gitlab.com/group/subgroup/name` (nested paths) | `gitlab`, `gitlab.com`, the path |
 | `gitlab-sh` | a host the user lists in their own Runner config | `gitlab-sh`, that host, the path |
+| `tanstack` | `https://source.tanstack.com/@owner/name` | `tanstack`, `source.tanstack.com`, `owner/name` (lowercase, no `@`) |
 | `upload` | a zip the user uploads | `upload`, no host, the app name |
 
 - A Repo is identified by `(provider, host, path)`. The host is lowercased. Existing rows become `github` and `github.com`. The migration is additive.
@@ -38,6 +39,17 @@ Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise
 - **Hosts for `gitlab-sh` come from the user's local Runner config, never from the server's job.** A host named by the server could make the user's computer clone from somewhere else. So the engine takes any plain host except `github.com` and `gitlab.com`, and a host it takes reaches git only if the Runner's config lists it.
 - A GitLab path may be nested. It is read up to `/-/` or a trailing `.git`.
 - **Private repos are not proven.** The clone uses the user's own git credentials. Whether a private repo clones on a Runner has not been tested, and the Runner's own message calls its scope "public". A task ticket checks it, and nothing may claim private-repo support until it passes.
+
+## TanStack Source (`tanstack`)
+
+Amended by spec #1131. TanStack Source (source.tanstack.com) is a git forge, so `tanstack` follows the git rules above: the Runner clones on the person's computer with their own git login, and Elise stores no token.
+
+- **Address.** `https://source.tanstack.com/@owner/name`, with or without `.git` or a trailing slash. A pasted page of the repo (a pull request, a file) still names the repo: whatever follows the name after a `/`, `?` or `#` is ignored, so `/@o/n/pulls/3?tab=files` names `o/n`. Only `https` and only that host; no user, password or port; a space is refused. The `@` belongs to the address, not to the identity. Other TanStack Source hosts are out of scope.
+- **Identity** is `(tanstack, source.tanstack.com, owner/name)`, lowercased, with no `@`. `gitlab-sh` refuses `source.tanstack.com`, so the two patterns never overlap.
+- **Shape.** Like `gitlab-sh`: branches and a default branch, no repo list (`canListRepos` false), no cloud Scans.
+- **Login.** The person signs git in once with `src auth login --web` and `src auth setup-git`; the dashboard's Scan help says so. Private repos are not proven here either: nothing may claim private TanStack Source support until a real Scan of one passes on a Runner.
+- **The job source `tanstack`.** A Runner that can clone from TanStack Source lists `tanstack` in the `sources` of every claim (`{"sources":["git","archive","tanstack"]}`), next to the sources above. The engine keeps the list on the Runner row like the others. The job itself stays `source: {"kind":"git"}`, and its `repo` is the clean address `https://source.tanstack.com/@owner/name` (the display form, original case, no `.git`); the Runner reads the provider from that host, as it does for github.com and gitlab.com. A claim never hands a job whose Repo is `tanstack` to a Runner that has not listed `tanstack`, and `POST /scans` (a resume too) on such a Runner is refused with `400` and a message to update the Runner. Nothing is queued. An older Runner would read `source.tanstack.com` as a `gitlab-sh` host and refuse it, which is why the server holds the job back instead of relying on that.
+- **Contracts and migration.** `tanstack` joins `SOURCE_PROVIDER_VALUES` and `RUNNER_JOB_SOURCE_VALUES`, with `TanstackAddressSchema` in `@repo/contracts/elise`. Migration `0154_scan_repos_tanstack_provider` widens the `scan_repos_provider` CHECK; it is additive. Deploy order: `docs/standards/contracts.md` section 5.2 (migration, dashboard, engine, then the Runner release).
 
 ## `upload`
 

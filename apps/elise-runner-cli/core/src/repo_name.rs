@@ -9,6 +9,7 @@ pub enum RepoName {
     Url { host: String, path: String },
     Github(String),
     Gitlab(String),
+    Tanstack(String),
 }
 
 pub enum Found<'a> {
@@ -69,6 +70,22 @@ pub fn url_parts(text: &str) -> Option<(String, String)> {
     Some((host, path))
 }
 
+use crate::providers::TANSTACK_HOST;
+
+fn tanstack_path(path: &str) -> Option<String> {
+    let path = path.trim_matches('/');
+    let linked = path.starts_with('@');
+    let path = path.strip_prefix('@').unwrap_or(path);
+    if !linked && path.split('/').count() > 2 {
+        return None;
+    }
+    let mut parts = path.split('/');
+    let (owner, name) = (parts.next()?, parts.next()?);
+    let name = name.strip_suffix(".git").unwrap_or(name);
+    let in_address = path.contains('/') && !path.contains(char::is_whitespace);
+    (in_address && !owner.is_empty() && !name.is_empty()).then(|| format!("{owner}/{name}").to_ascii_lowercase())
+}
+
 pub fn parse(text: &str) -> Result<RepoName, String> {
     let text = text.trim();
     if text == "." {
@@ -84,10 +101,16 @@ pub fn parse(text: &str) -> Result<RepoName, String> {
             false => Err(format!("`{text}` is not a repo: write gitlab:owner/name")),
         };
     }
+    if let Some(path) = text.strip_prefix("tanstack:") {
+        return tanstack_path(path).map(RepoName::Tanstack).ok_or_else(|| format!("`{text}` is not a repo: write tanstack:owner/name"));
+    }
     let looks_like_url =
         text.contains("://") || text.starts_with("git@") || text.split('/').next().is_some_and(|first| first.contains('.'));
     if looks_like_url {
         return match url_parts(text) {
+            Some((host, path)) if host == TANSTACK_HOST => tanstack_path(&path)
+                .map(RepoName::Tanstack)
+                .ok_or_else(|| format!("`{text}` is not a repo address: write https://{TANSTACK_HOST}/@owner/name")),
             Some((host, path)) => Ok(RepoName::Url { host, path }),
             None => Err(format!("`{text}` is not a repo address: write https://host/owner/name")),
         };
@@ -97,7 +120,7 @@ pub fn parse(text: &str) -> Result<RepoName, String> {
         (Some(owner), Some(name), None) if !owner.is_empty() && !name.is_empty() && !text.contains(char::is_whitespace) => {
             Ok(RepoName::Github(format!("{owner}/{name}").to_ascii_lowercase()))
         }
-        _ => Err(format!("`{text}` is not a repo: use a URL, owner/name, gitlab:owner/name, an ID or `.`")),
+        _ => Err(format!("`{text}` is not a repo: use a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`")),
     }
 }
 
@@ -110,6 +133,7 @@ pub fn find<'a>(repos: &'a [RepoRow], name: &RepoName) -> Found<'a> {
             RepoName::Url { host, path } => repo.host() == *host && repo.canonical == *path,
             RepoName::Github(path) => repo.provider() == "github" && repo.canonical == *path,
             RepoName::Gitlab(path) => matches!(repo.provider(), "gitlab" | "gitlab-sh") && repo.canonical == *path,
+            RepoName::Tanstack(path) => repo.provider() == "tanstack" && repo.canonical == *path,
         })
         .collect();
     match matches.as_slice() {
@@ -136,7 +160,8 @@ pub fn checkout(dir: &Path) -> Result<Checkout, CheckoutError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, url_parts, RepoName};
+    use super::{find, parse, url_parts, Found, RepoName};
+    use crate::cli_repos::RepoRow;
 
     #[test]
     fn every_form_of_a_name_parses() {
@@ -146,6 +171,13 @@ mod tests {
             (id, RepoName::Id(id.to_string())),
             ("Acme/Widgets", RepoName::Github("acme/widgets".into())),
             ("gitlab:Group/Sub/App", RepoName::Gitlab("group/sub/app".into())),
+            ("tanstack:Acme/Widgets", RepoName::Tanstack("acme/widgets".into())),
+            ("https://source.tanstack.com/@Acme/Widgets", RepoName::Tanstack("acme/widgets".into())),
+            ("https://source.tanstack.com/@acme/widgets.git", RepoName::Tanstack("acme/widgets".into())),
+            ("source.tanstack.com/@acme/widgets/tree/main", RepoName::Tanstack("acme/widgets".into())),
+            ("https://source.tanstack.com/@acme/widgets/pulls/3?tab=files#top", RepoName::Tanstack("acme/widgets".into())),
+            ("https://source.tanstack.com/@acme/widgets?tab=files", RepoName::Tanstack("acme/widgets".into())),
+            ("git@source.tanstack.com:@acme/widgets.git", RepoName::Tanstack("acme/widgets".into())),
             ("https://github.com/acme/widgets", RepoName::Url { host: "github.com".into(), path: "acme/widgets".into() }),
             ("https://github.com/Acme/Widgets.git", RepoName::Url { host: "github.com".into(), path: "acme/widgets".into() }),
             ("https://github.com/acme/widgets/tree/main", RepoName::Url { host: "github.com".into(), path: "acme/widgets".into() }),
@@ -160,8 +192,45 @@ mod tests {
     }
 
     #[test]
+    fn a_source_address_and_the_tanstack_form_find_the_same_repo() {
+        let row = |provider: &str, host: &str, canonical: &str| RepoRow {
+            id: "1".into(),
+            provider: Some(provider.into()),
+            host: Some(host.into()),
+            url: format!("https://{host}/{canonical}"),
+            canonical: canonical.into(),
+            is_private: None,
+            project_id: None,
+            role: None,
+            default_branch: None,
+            branch_names: vec![],
+            last_scan_id: None,
+            last_scan_status: None,
+            last_scan_at: None,
+        };
+        let repos = [row("github", "github.com", "acme/widgets"), row("tanstack", "source.tanstack.com", "acme/widgets")];
+
+        for text in ["tanstack:acme/widgets", "https://source.tanstack.com/@acme/widgets"] {
+            match find(&repos, &parse(text).unwrap()) {
+                Found::One(repo) => assert_eq!((repo.provider(), repo.name().as_str()), ("tanstack", "tanstack:acme/widgets"), "{text}"),
+                _ => panic!("{text} found no single repo"),
+            }
+        }
+        assert!(matches!(find(&repos, &parse("acme/widgets").unwrap()), Found::One(repo) if repo.provider() == "github"));
+    }
+
+    #[test]
     fn a_text_that_is_no_repo_is_refused() {
-        for text in ["widgets", "a/b/c", "gitlab:widgets", "", "acme/ widgets"] {
+        for text in [
+            "widgets",
+            "a/b/c",
+            "gitlab:widgets",
+            "tanstack:widgets",
+            "tanstack:a/b/c",
+            "https://source.tanstack.com/@acme",
+            "",
+            "acme/ widgets",
+        ] {
             assert!(parse(text).is_err(), "{text}");
         }
         assert_eq!(url_parts("https://github.com"), None);

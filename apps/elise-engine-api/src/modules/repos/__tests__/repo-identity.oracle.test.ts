@@ -80,6 +80,11 @@ const repoArb: fc.Arbitrary<Repo> = fc.oneof(
     parts: fc.array(part, { minLength: 2, maxLength: 20 }),
   }),
   fc.record({
+    provider: fc.constant<Provider>("tanstack"),
+    host: NO_HOST,
+    parts: fc.array(part, { minLength: 2, maxLength: 2 }),
+  }),
+  fc.record({
     provider: fc.constant<Provider>("upload"),
     host: NO_HOST,
     parts: fc.array(appName, { minLength: 1, maxLength: 1 }),
@@ -112,22 +117,24 @@ const BAD_KINDS = {
   github: GIT_KINDS,
   gitlab: [...GIT_KINDS, "dotPart"],
   "gitlab-sh": [...GIT_KINDS, "dotPart"],
+  tanstack: GIT_KINDS.filter((kind) => !["tooManyParts", "query", "fragment"].includes(kind)),
   upload: ["empty", "slash", "leadingSpace", "trailingSpace", "tooLong", "dotPart"],
 } satisfies Record<Provider, BadKind[]>;
 const badArb: fc.Arbitrary<Bad> = fc.record({
-  provider: fc.constantFrom<Provider>("github", "gitlab", "gitlab-sh", "upload"),
+  provider: fc.constantFrom<Provider>("github", "gitlab", "gitlab-sh", "tanstack", "upload"),
   pick: fc.nat({ max: 20 }),
 });
 
 const arbitrary: fc.Arbitrary<History> = fc.record({
-  repos: fc.array(repoArb, { maxLength: 5 }),
+  repos: fc.array(repoArb, { maxLength: 6 }),
   spellings: fc.array(spellingArb, { minLength: 1, maxLength: 3 }),
-  bads: fc.array(badArb, { maxLength: 60 }),
+  bads: fc.array(badArb, { maxLength: 70 }),
 });
 
 const gh = (...parts: string[]): Repo => ({ provider: "github", host: [], parts });
 const gl = (...parts: string[]): Repo => ({ provider: "gitlab", host: [], parts });
 const sh = (host: string, ...parts: string[]): Repo => ({ provider: "gitlab-sh", host: host.split("."), parts });
+const ts = (...parts: string[]): Repo => ({ provider: "tanstack", host: [], parts });
 const up = (name: string): Repo => ({ provider: "upload", host: [], parts: [name] });
 const plain: Spelling = { shout: false, git: false, tail: "none" };
 const good = (repos: Repo[], spellings: Spelling[] = [plain]): History => ({ repos, spellings, bads: [] });
@@ -143,6 +150,8 @@ const addressOf = ({ provider, host, parts }: Repo, { shout, git, tail }: Spelli
   const path = parts.map(cased).join("/");
   const suffix = git ? (shout ? ".GIT" : ".git") : "";
   if (provider === "github") return `https://github.com/${path}${suffix}${tail === "slash" ? "/" : ""}`;
+  if (provider === "tanstack")
+    return `https://source.tanstack.com/@${path}${suffix}${tail === "slash" ? "/" : ""}${tail === "view" ? "/pulls/3?tab=files#top" : ""}`;
   const where = provider === "gitlab" ? "gitlab.com" : host.map(cased).join(".");
   return `https://${where}/${path}${suffix}${tail === "slash" ? "/" : ""}${tail === "view" ? "/-/tree/main" : ""}`;
 };
@@ -153,6 +162,7 @@ const BASE = {
   github: ["o", "n"],
   gitlab: ["g", "n"],
   "gitlab-sh": ["g", "n"],
+  tanstack: ["@o", "n"],
   upload: ["app"],
 } satisfies Record<Provider, string[]>;
 
@@ -179,7 +189,12 @@ const badAddressOf = ({ provider, pick }: Bad): string => {
   const kinds: BadKind[] = BAD_KINDS[provider];
   const kind = kinds[pick % kinds.length];
   if (provider === "upload") return badUploadName(kind);
-  const host = { github: "github.com", gitlab: "gitlab.com", "gitlab-sh": "git.example.com" }[provider];
+  const host = {
+    github: "github.com",
+    gitlab: "gitlab.com",
+    "gitlab-sh": "git.example.com",
+    tanstack: "source.tanstack.com",
+  }[provider];
   const parts = BASE[provider];
   const path = parts.join("/");
   switch (kind) {
@@ -202,7 +217,7 @@ const badAddressOf = ({ provider, pick }: Bad): string => {
     case "dotName":
       return at(host, `${parts[0]}/..`);
     case "dotOwner":
-      return at(host, `./${parts[1]}`);
+      return at(host, `${provider === "tanstack" ? "@" : ""}./${parts[1]}`);
     case "emptyName":
       return at(host, `${parts[0]}/.git`);
     case "doubleGit":
@@ -244,7 +259,13 @@ const observed = (provider: Provider, address: string) => {
 };
 
 const keyOf = ({ provider, host, parts }: Repo): string => {
-  const where = { github: "github.com", gitlab: "gitlab.com", "gitlab-sh": host.join("."), upload: "" }[provider];
+  const where = {
+    github: "github.com",
+    gitlab: "gitlab.com",
+    "gitlab-sh": host.join("."),
+    tanstack: "source.tanstack.com",
+    upload: "",
+  }[provider];
   return `${provider}|${where.toLowerCase()}|${parts.join("/").toLowerCase()}`;
 };
 
@@ -262,6 +283,7 @@ oracleProperty<History, Answer>({
     "src/providers/github/github-provider.ts#githubProvider",
     "src/providers/gitlab/gitlab-provider.ts#gitlabProvider",
     "src/providers/gitlab-sh/gitlab-sh-provider.ts#gitlabShProvider",
+    "src/providers/tanstack/tanstack-provider.ts#tanstackProvider",
     "src/providers/upload/upload-provider.ts#uploadProvider",
     "src/providers/github/github-provider.ts#host",
     "src/providers/github/github-provider.ts#canonical",
@@ -272,6 +294,9 @@ oracleProperty<History, Answer>({
     "src/providers/gitlab-sh/gitlab-sh-provider.ts#host",
     "src/providers/gitlab-sh/gitlab-sh-provider.ts#canonical",
     "src/providers/gitlab-sh/gitlab-sh-provider.ts#display",
+    "src/providers/tanstack/tanstack-provider.ts#host",
+    "src/providers/tanstack/tanstack-provider.ts#canonical",
+    "src/providers/tanstack/tanstack-provider.ts#display",
     "src/providers/upload/upload-provider.ts#host",
     "src/providers/upload/upload-provider.ts#canonical",
     "src/providers/upload/upload-provider.ts#display",
@@ -293,12 +318,23 @@ oracleProperty<History, Answer>({
       },
       { name: "gitlab-sh host in capitals", history: good([sh("git.example.com", "g", "n")], ONE_OF_EACH) },
       { name: "gitlab-sh host label of 63", history: good([sh(`${"a".repeat(63)}.io`, "g", "n")]) },
+      {
+        name: "tanstack in every spelling, with a pasted page",
+        history: good([ts("Octo", "Hello-World")], ONE_OF_EACH),
+      },
       { name: "upload name with a space", history: good([up("My App 2")], ONE_OF_EACH) },
       { name: "upload name of 80", history: good([up("a".repeat(80))]) },
       {
         name: "one path under every provider and host",
         history: good(
-          [gh("o", "n"), gl("o", "n"), sh("git.example.com", "o", "n"), sh("git.other.org", "o", "n"), up("n")],
+          [
+            gh("o", "n"),
+            gl("o", "n"),
+            sh("git.example.com", "o", "n"),
+            sh("git.other.org", "o", "n"),
+            ts("o", "n"),
+            up("n"),
+          ],
           ONE_OF_EACH,
         ),
       },
@@ -410,15 +446,23 @@ describe("a Repo stored through POST /repos", () => {
       await add("gitlab", "https://GitLab.com/octo/hello.GIT"),
       await add("gitlab-sh", "https://git.example.com/octo/hello"),
       await add("gitlab-sh", "https://git.other.org/octo/hello"),
+      await add("tanstack", "https://source.tanstack.com/@Octo/Hello"),
+      await add("tanstack", "https://source.tanstack.com/@octo/hello.git/"),
       await add("upload", "Hello"),
       await add("upload", "hello"),
     ];
 
     expect(new Set(ids.slice(0, 3)).size).toBe(1);
     expect(ids[3]).toBe(ids[4]);
-    expect(new Set([ids[0], ids[3], ids[5], ids[6], ids[7]]).size).toBe(5);
+    expect(ids[7]).toBe(ids[8]);
+    expect(new Set([ids[0], ids[3], ids[5], ids[6], ids[7], ids[9]]).size).toBe(6);
     const rows = await test.raw.select().from(scanRepos).where(eq(scanRepos.tenantId, tenantId));
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(6);
+    expect(rows.find((row) => row.provider === "tanstack")).toMatchObject({
+      host: "source.tanstack.com",
+      canonical: "octo/hello",
+      url: "https://source.tanstack.com/@Octo/Hello",
+    });
   });
 
   it("finds the same row when the address shown back is pasted again", async () => {

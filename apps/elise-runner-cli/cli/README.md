@@ -92,7 +92,7 @@ Start a Scan of a git repo or an uploaded zip, and follow it with --wait.
 elise scan [repo] [--branch B] [--require-pushed] [--zip FILE --app NAME] [--budget USD] [--model M] [--folder PATH]... [--check-again] [--runner R] [--fix-check ID [--finding FINGERPRINT]...] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]
 ```
 
-Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A Scan reads what is on origin, so with `.` elise first warns on standard error about commits that are not pushed (also a branch that is not on origin) and changes to tracked files, then goes on. Untracked files are only mentioned. With `--require-pushed` it starts nothing for those commits and changes, and exits 1. The check uses what git last saw of origin and does not fetch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. Every ordinary Scan does the same work at high effort. The model is the one in the Runner computer's Claude Code settings, else Claude Code's default, unless `--model` names another; a model that cannot run at high effort is refused before the Scan starts. `--folder` limits the Scan to one folder. Give it up to 10 times for more. A Scan limited to folders is a Partial Scan, as in the dashboard. In a terminal it shows the repo, branch, model, cap, folders and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. On a fix check, which records no findings, it exits 10 unless every checked problem at that severity or above is fix seen. A fix check takes no `--folder`; `--finding` narrows it to the problems you name. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer and follows it to the end. It runs only the Scan it started, never others waiting for this computer. When another process of this Runner takes the Scan first, such as `elise run` in the background, it follows that one instead, with the exit codes of `--wait`. `--fix-check ID` makes a fix check: a one-off Scan that verifies the open problems of the branch that Scan ID read, so name the first Scan of a branch, also on a second try. It answers each problem fix seen (with the file and line of the code that stops it), still there or can't tell. It looks for no new problems, so run an ordinary Scan before you ship. It takes none of the repo's branch places, counts toward no verdict, closes and decides nothing, and `elise diff` shows its answers. For an upload app, give the new zip with `--zip` and the same `--app` as that first Scan.
+Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, `tanstack:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A Scan reads what is on origin, so with `.` elise first warns on standard error about commits that are not pushed (also a branch that is not on origin) and changes to tracked files, then goes on. Untracked files are only mentioned. With `--require-pushed` it starts nothing for those commits and changes, and exits 1. The check uses what git last saw of origin and does not fetch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. Every ordinary Scan does the same work at high effort. The model is the one in the Runner computer's Claude Code settings, else Claude Code's default, unless `--model` names another; a model that cannot run at high effort is refused before the Scan starts. `--folder` limits the Scan to one folder. Give it up to 10 times for more. A Scan limited to folders is a Partial Scan, as in the dashboard. In a terminal it shows the repo, branch, model, cap, folders and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. On a fix check, which records no findings, it exits 10 unless every checked problem at that severity or above is fix seen. A fix check takes no `--folder`; `--finding` narrows it to the problems you name. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer and follows it to the end. It runs only the Scan it started, never others waiting for this computer. When another process of this Runner takes the Scan first, such as `elise run` in the background, it follows that one instead, with the exit codes of `--wait`. `--fix-check ID` makes a fix check: a one-off Scan that verifies the open problems of the branch that Scan ID read, so name the first Scan of a branch, also on a second try. It answers each problem fix seen (with the file and line of the code that stops it), still there or can't tell. It looks for no new problems, so run an ordinary Scan before you ship. It takes none of the repo's branch places, counts toward no verdict, closes and decides nothing, and `elise diff` shows its answers. For an upload app, give the new zip with `--zip` and the same `--app` as that first Scan.
 
 Needs: CLI access with scope start, from `elise login` or ELISE_TOKEN, and a connected Runner. `--run` also needs this computer's Runner token, git and `claude` signed in.
 
@@ -168,7 +168,7 @@ List the newest Scans of this Account, newest first.
 elise scans [--repo <repo>] [--fields <a,b,c>] [--limit <n>] [--json]
 ```
 
-One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).
+One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, `tanstack:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
@@ -416,7 +416,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN.
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
-Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
+Exit codes: 0, 1, 3, 4, 5. JSON shape: schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|tanstack|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage. A usage error with one clear fix also holds error.retry: the command line with the one wrong word replaced, never with a flag that confirms, spends or starts
 
 #### `elise repo`
 
@@ -426,7 +426,7 @@ Show one repo with its branches and Verdict.
 elise repo <repo> [--json]
 ```
 
-Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, upload app name, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.
+Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, `tanstack:owner/name`, upload app name, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.
 
 Needs: CLI access from `elise login`, or ELISE_TOKEN.
 
@@ -522,7 +522,7 @@ Add a repo to this Account without scanning it.
 elise repos add <url> [--json]
 ```
 
-Name the repo by URL, `owner/name` (GitHub) or `gitlab:owner/name`. A repo that is already in the Account is left as it is and the output says `added: false`; a removed repo that is added again comes back with its Scans. The Account's repo limit is Elise's, and its message is shown when it applies. Needs CLI access with scope start.
+Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or `tanstack:owner/name` (TanStack Source). A repo that is already in the Account is left as it is and the output says `added: false`; a removed repo that is added again comes back with its Scans. The Account's repo limit is Elise's, and its message is shown when it applies. Needs CLI access with scope start.
 
 Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
@@ -561,7 +561,7 @@ Bring a removed repo back with its Scans.
 elise repos restore <repo> [--json]
 ```
 
-Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
+Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, `tanstack:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.
 
 Needs: CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.
 
@@ -765,7 +765,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--scan` `<id>` | none | none | Only the findings of this Scan: a full ID, a prefix of 8 or more characters, or `latest`. |
-| `--repo` `<repo>` | all repos | none | Only this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means. |
+| `--repo` `<repo>` | all repos | none | Only this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means. |
 | `--severity` `<level>` | all | none | Only critical, high, medium, low or informational. |
 | `--status` `<status>` | all | none | Only confirmed or needs_validation. |
 | `--open` | off: decided findings are listed too | none | Only the findings the dashboard counts as open. Not with --scan (exit 2): one Scan's Findings are not the Repo's open count. |
@@ -791,7 +791,7 @@ Needs: CLI access from `elise login`, or ELISE_TOKEN (scope read is enough).
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -815,7 +815,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | `--of` `<finding>` | none | none | The finding a duplicate repeats: its fingerprint or a prefix of 8 or more characters, in the same repo. Required for duplicate, refused for any other status (exit 2). |
 | `--reason` `<text>` | none | none | Why. Required for accepted-risk (up to 2000 characters), and for false-positive on a finding that is not proven; kept as the note of any other status. |
 | `--days` `<n>` | none | none | How long an accepted risk lasts, in whole days from 1 to 90 (the dashboard offers 7, 14, 30, 60 and 90). Required for accepted-risk, refused for any other status (exit 2). |
-| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -894,7 +894,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -915,7 +915,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
 | `--message`, `-m` `<text>` | none: required | none | The comment, 1 to 4000 characters. Visible to everyone in the Account. |
-| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
+| `--repo` `<repo>` | all repos | none | Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -975,7 +975,7 @@ Needs: CLI access with scope start, from `elise login`, or ELISE_TOKEN.
 
 | Flag | Default | Cost | What it does |
 | --- | --- | --- | --- |
-| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). |
+| `--repo` `<repo>` | . (this checkout) | none | The repo to list (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`). |
 | `--json` | off | none | Print one JSON object on standard output. Prose goes to standard error. |
 | `--no-input` | off; on when stdin is not a terminal | none | Never ask a question. A command that needs an answer exits 2 and names the flag that gives it. |
 
@@ -1050,7 +1050,7 @@ Check this computer's setup, one line per check.
 elise doctor [host...]
 ```
 
-Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix. A last line says whether the installed agent skill is current. A missing or old skill shows as skip and does not fail the command.
+Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings; name source.tanstack.com to check TanStack Source, whose failure names `src auth login --web` and `src auth setup-git`). Each failure shows the fix. A last line says whether the installed agent skill is current. A missing or old skill shows as skip and does not fail the command.
 
 Needs: Nothing. It works unpaired, and reports that.
 

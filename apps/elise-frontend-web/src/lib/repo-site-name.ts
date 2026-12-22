@@ -1,3 +1,5 @@
+import { TANSTACK_HOST } from "@repo/contracts/elise";
+
 const HOST = /^https?:\/\/([^/?#]+)/i;
 
 // -----
@@ -10,5 +12,12 @@ export function repoSiteName(repoUrl: string): string {
   if (host === undefined) return "the code host";
   if (host === "github.com") return "GitHub";
   if (host === "gitlab.com") return "GitLab";
+  if (host === TANSTACK_HOST) return "TanStack Source";
   return host;
+}
+
+export function repoCommitUrl(repoUrl: string, sha: string): string {
+  const base = repoUrl.replace(/\.git$/, "").replace(/\/$/, "");
+  const opensAsTree = HOST.exec(repoUrl)?.[1]?.toLowerCase() === TANSTACK_HOST;
+  return `${base}/${opensAsTree ? "tree" : "commit"}/${sha}`;
 }

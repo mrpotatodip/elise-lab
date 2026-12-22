@@ -37,6 +37,7 @@ impl RepoRow {
     pub fn name(&self) -> String {
         match self.provider() {
             "gitlab" | "gitlab-sh" => format!("gitlab:{}", self.canonical),
+            "tanstack" => format!("tanstack:{}", self.canonical),
             "upload" => self.url.clone(),
             _ => self.canonical.clone(),
         }

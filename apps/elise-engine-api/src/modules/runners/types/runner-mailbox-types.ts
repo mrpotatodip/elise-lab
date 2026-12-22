@@ -1,4 +1,4 @@
-import type { RunnerIdentity, RunnerJob } from "@repo/contracts/elise";
+import type { RunnerIdentity, RunnerJob, RunnerJobSourceValue } from "@repo/contracts/elise";
 import type { DbConnectType } from "#/lib/db-connection";
 import type { PreviousMapStore } from "#/modules/previous-map";
 
@@ -50,7 +50,7 @@ export type NextJobClaim = {
   db: DbConnectType;
   mailbox: RunnerMailbox;
   runnerId: string;
-  readsArchive: boolean;
+  sources: readonly RunnerJobSourceValue[];
   readsOwnModel: boolean;
   verifiesFixes: boolean;
   previousMaps?: PreviousMapStore;

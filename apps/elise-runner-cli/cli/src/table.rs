@@ -163,7 +163,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Run Scans",
         summary: "Start a Scan of a git repo or an uploaded zip, and follow it with --wait.",
         usage: "elise scan [repo] [--branch B] [--require-pushed] [--zip FILE --app NAME] [--budget USD] [--model M] [--folder PATH]... [--check-again] [--runner R] [--fix-check ID [--finding FINGERPRINT]...] [--run] [--wait [--timeout T] [--fail-on S]] [--yes]",
-        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A Scan reads what is on origin, so with `.` elise first warns on standard error about commits that are not pushed (also a branch that is not on origin) and changes to tracked files, then goes on. Untracked files are only mentioned. With `--require-pushed` it starts nothing for those commits and changes, and exits 1. The check uses what git last saw of origin and does not fetch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. Every ordinary Scan does the same work at high effort. The model is the one in the Runner computer's Claude Code settings, else Claude Code's default, unless `--model` names another; a model that cannot run at high effort is refused before the Scan starts. `--folder` limits the Scan to one folder. Give it up to 10 times for more. A Scan limited to folders is a Partial Scan, as in the dashboard. In a terminal it shows the repo, branch, model, cap, folders and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. On a fix check, which records no findings, it exits 10 unless every checked problem at that severity or above is fix seen. A fix check takes no `--folder`; `--finding` narrows it to the problems you name. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer and follows it to the end. It runs only the Scan it started, never others waiting for this computer. When another process of this Runner takes the Scan first, such as `elise run` in the background, it follows that one instead, with the exit codes of `--wait`. `--fix-check ID` makes a fix check: a one-off Scan that verifies the open problems of the branch that Scan ID read, so name the first Scan of a branch, also on a second try. It answers each problem fix seen (with the file and line of the code that stops it), still there or can't tell. It looks for no new problems, so run an ordinary Scan before you ship. It takes none of the repo's branch places, counts toward no verdict, closes and decides nothing, and `elise diff` shows its answers. For an upload app, give the new zip with `--zip` and the same `--app` as that first Scan.",
+        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, `tanstack:owner/name`, ID or `.`; with no argument it is `.`, this checkout and its current branch. A Scan reads what is on origin, so with `.` elise first warns on standard error about commits that are not pushed (also a branch that is not on origin) and changes to tracked files, then goes on. Untracked files are only mentioned. With `--require-pushed` it starts nothing for those commits and changes, and exits 1. The check uses what git last saw of origin and does not fetch. A repo that is not added yet is added first. To scan code that is not in a git host, give `--zip FILE --app NAME` instead of a repo: the zip is checked here with the dashboard's rules (a .zip file of at most 50 MB, see `elise archives add`), the upload app is created if it is new, the zip is streamed up and Elise Scans it; a zip that fails a rule exits 2 before anything is sent. `--zip` and `--app` go together and take no repo and no `--branch`. Every ordinary Scan does the same work at high effort. The model is the one in the Runner computer's Claude Code settings, else Claude Code's default, unless `--model` names another; a model that cannot run at high effort is refused before the Scan starts. `--folder` limits the Scan to one folder. Give it up to 10 times for more. A Scan limited to folders is a Partial Scan, as in the dashboard. In a terminal it shows the repo, branch, model, cap, folders and Runner and asks `y/N`; with no terminal it needs `--yes` and exits 2 without it, starting nothing. The Runner is `--runner`, else this computer's Runner, else the Account's only connected Runner; with several it exits 2 and lists them. Without `--wait` it returns at once with the Scan ID and link. `--wait` follows the Scan and exits 0 succeeded, 1 failed, 7 stopped, 8 when `--timeout` runs out (the Scan keeps running) or 9 for a Partial Scan. `--fail-on SEVERITY` (critical, high, medium, low or informational; order in `elise help profiles`) makes a succeeded Scan exit 10 when it holds a finding at that severity or above, and 0 when it holds none; rejected findings do not count. On a fix check, which records no findings, it exits 10 unless every checked problem at that severity or above is fix seen. A fix check takes no `--folder`; `--finding` narrows it to the problems you name. Failed, stopped, timed-out and Partial Scans keep their own codes. `--run` also runs the Scan on this computer and follows it to the end. It runs only the Scan it started, never others waiting for this computer. When another process of this Runner takes the Scan first, such as `elise run` in the background, it follows that one instead, with the exit codes of `--wait`. `--fix-check ID` makes a fix check: a one-off Scan that verifies the open problems of the branch that Scan ID read, so name the first Scan of a branch, also on a second try. It answers each problem fix seen (with the file and line of the code that stops it), still there or can't tell. It looks for no new problems, so run an ordinary Scan before you ship. It takes none of the repo's branch places, counts toward no verdict, closes and decides nothing, and `elise diff` shows its answers. For an upload app, give the new zip with `--zip` and the same `--app` as that first Scan.",
         flags: &[
             Flag {
                 name: "--branch",
@@ -384,7 +384,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Run Scans",
         summary: "List the newest Scans of this Account, newest first.",
         usage: "elise scans [--repo <repo>] [--fields <a,b,c>] [--limit <n>] [--json]",
-        about: "One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).",
+        about: "One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, `tanstack:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).",
         flags: &[
             Flag {
                 name: "--repo",
@@ -529,14 +529,14 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repos", "elise repos --json", "elise repos --json | jq '.repos[].name'   # CI"],
         exits: &[0, 1, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|tanstack|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage",
     },
     Spec {
         name: "repo",
         group: "Repos",
         summary: "Show one repo with its branches and Verdict.",
         usage: "elise repo <repo> [--json]",
-        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, upload app name, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.",
+        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, `tanstack:owner/name`, upload app name, ID or `.` (this checkout's origin). A name that matches several repos exits 2 and lists them. The Verdict is the ship answer of the default branch at its latest succeeded Scan's commit, as Elise computes it. Run `elise help repos` for the naming rules.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access from `elise login`, or ELISE_TOKEN.",
@@ -616,12 +616,12 @@ pub const COMMANDS: &[Spec] = &[
         group: "Repos",
         summary: "Add a repo to this Account without scanning it.",
         usage: "elise repos add <url> [--json]",
-        about: "Name the repo by URL, `owner/name` (GitHub) or `gitlab:owner/name`. A repo that is already in the Account is left as it is and the output says `added: false`; a removed repo that is added again comes back with its Scans. The Account's repo limit is Elise's, and its message is shown when it applies. Needs CLI access with scope start.",
+        about: "Name the repo by URL, `owner/name` (GitHub), `gitlab:owner/name` or `tanstack:owner/name` (TanStack Source). A repo that is already in the Account is left as it is and the output says `added: false`; a removed repo that is added again comes back with its Scans. The Account's repo limit is Elise's, and its message is shown when it applies. Needs CLI access with scope start.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN.",
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
-        examples: &["elise repos add https://github.com/acme/widgets", "elise repos add gitlab:grp/cloud --json", "elise repos add \"$REPO\" --json | jq -r '.repo.id'   # CI"],
+        examples: &["elise repos add https://github.com/acme/widgets", "elise repos add gitlab:grp/cloud --json", "elise repos add tanstack:acme/widgets", "elise repos add \"$REPO\" --json | jq -r '.repo.id'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
         json: "schemaVersion, ok, exitCode, added (false when the repo was already in the Account), repo (id, name, provider, host, url, project, private, defaultBranch, branches: as in repos). Failure codes: bad_repo_name, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused (the repo limit, a repo Elise cannot read), unreadable, usage",
     },
@@ -654,7 +654,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Repos",
         summary: "Bring a removed repo back with its Scans.",
         usage: "elise repos restore <repo> [--json]",
-        about: "Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.",
+        about: "Name the removed repo by URL, `owner/name` (GitHub), `gitlab:owner/name`, `tanstack:owner/name`, an upload app's name (however it is cased) or ID; `elise repos` does not list it, so the name is the one it had. It comes back with its Scans, findings, branches and decisions; an upload app's zips were deleted when it was removed. The Account's repo limit applies, as in the dashboard. Needs CLI access with scope admin, and a Role that may remove repos.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access with scope admin, from an admin of the Account, or ELISE_TOKEN.",
@@ -865,7 +865,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none", acts: false,
-                about: "Only this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means.",
+                about: "Only this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`). With --scan it also narrows what `latest` or a prefix means.",
             },
             Flag {
                 name: "--severity",
@@ -928,7 +928,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none", acts: false,
-                about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
+                about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -988,7 +988,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none", acts: false,
-                about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
+                about: "Only look for the finding in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1172,7 +1172,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none", acts: false,
-                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
+                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1209,7 +1209,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: "all repos",
                 cost: "none", acts: false,
-                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
+                about: "Look for the finding only in this repo (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1285,7 +1285,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("repo"),
                 default: ". (this checkout)",
                 cost: "none", acts: false,
-                about: "The repo to list (URL, owner/name, gitlab:owner/name, upload app name, ID or `.`).",
+                about: "The repo to list (URL, owner/name, gitlab:owner/name, tanstack:owner/name, upload app name, ID or `.`).",
             },
             JSON_FLAG,
         ],
@@ -1364,7 +1364,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Check",
         summary: "Check this computer's setup, one line per check.",
         usage: "elise doctor [host...]",
-        about: "Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings). Each failure shows the fix. A last line says whether the installed agent skill is current. A missing or old skill shows as skip and does not fail the command.",
+        about: "Checks that git is installed, `claude` is signed in and new enough for a Scan, this Runner is paired, and git can read from each host (default github.com and gitlab.com, plus those in settings; name source.tanstack.com to check TanStack Source, whose failure names `src auth login --web` and `src auth setup-git`). Each failure shows the fix. A last line says whether the installed agent skill is current. A missing or old skill shows as skip and does not fail the command.",
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "Nothing. It works unpaired, and reports that.",
@@ -1526,6 +1526,7 @@ Naming a repo. Commands that take <repo> accept:
   https://github.com/acme/widgets   a URL (also .git, git@host:path and a link into the repo)
   acme/widgets                      owner/name, always GitHub
   gitlab:group/sub/app              GitLab (gitlab.com or a self-managed server): `gitlab:` then the path
+  tanstack:acme/widgets             TanStack Source: `tanstack:` then owner/name (also https://source.tanstack.com/@acme/widgets)
   \"My App\"                          an upload app's name; quote it when it has spaces
   5b0c3f0e-1d2a-4c3b-8e4f-6a7b8c9d0e1f   the repo's ID, as `elise repos --json` prints it
   .                                 the git checkout you are in: its `origin` remote, and its current branch
