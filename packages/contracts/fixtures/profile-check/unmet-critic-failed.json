@@ -5,7 +5,12 @@
     "ledger": [
       {
         "coverage_id": "a",
-        "canonical_refs": { "surface": "a.ts", "boundary": "boundary", "subsystem": "profile/quick/all-in-scope-subsystems", "attack_class": "ATTACK-CLASSES.md#Access control" },
+        "canonical_refs": {
+          "surface": "a.ts",
+          "boundary": "boundary",
+          "subsystem": "profile/quick/all-in-scope-subsystems",
+          "attack_class": "ATTACK-CLASSES.md#Access control"
+        },
         "surface": "a.ts",
         "boundary": "boundary",
         "subsystem": "profile/quick/all-in-scope-subsystems",
@@ -20,7 +25,16 @@
         "status": "covered",
         "agent_id": "hunter-1",
         "reviewed_paths": ["src/a.ts"],
-        "local_checks": [{ "agent_id": "hunter-1", "reviewed_paths": ["src/a.ts"], "invariant": "The route checks the owner", "method": "source", "result": "src/a.ts checks the owner before the read", "artifact": null }],
+        "local_checks": [
+          {
+            "agent_id": "hunter-1",
+            "reviewed_paths": ["src/a.ts"],
+            "invariant": "The route checks the owner",
+            "method": "source",
+            "result": "src/a.ts checks the owner before the read",
+            "artifact": null
+          }
+        ],
         "result_fingerprints": [],
         "unresolved": []
       }

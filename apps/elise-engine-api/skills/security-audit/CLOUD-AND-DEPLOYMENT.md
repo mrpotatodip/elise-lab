@@ -1,4 +1,5 @@
 # Cloud and Deployment Hunting
+
 Signals: iam\b, assume_?role, serviceaccount, service_account, kubectl, helm\b, terraform, 169\.254\.169\.254, metadata\.google, wrangler, cloudflared, idfromname, waituntil, presign, signed_?url, bucket\b, ingress, securitycontext, privileged:
 Path signals: (^|/)(Dockerfile|Containerfile|docker-compose[^/]*|kustomization\.ya?ml|serverless\.ya?ml|wrangler\.(toml|jsonc?)|_headers|_redirects|_routes\.json)$, (^|/)(k8s|kubernetes|helm|charts?|terraform|deploy|infra)/, \.tf$
 
@@ -19,6 +20,7 @@ Use `SUPPLY-CHAIN-AND-RELEASE.md` for build and promotion trust, `WEB-PROTOCOL-A
 ```
 
 ## Workload identity and IAM attack classes (subagent_type: `general`)
+
 Signals: iam, assume_role, serviceaccount, service_account, workload, arn
 
 **Workload identity overreach**
@@ -31,6 +33,7 @@ Role assumption, external IDs, token exchange, workload federation, or resource 
 An app trusts caller-supplied identity headers, tags, labels, account IDs, or resource metadata without verifying they came from the cloud control plane or a trusted proxy. Cloud IAM and application authorization are separate checks.
 
 ## Ingress, network, and control-plane attack classes (subagent_type: `general`)
+
 Signals: ingress, networkpolicy, egress, proxy, mesh, istio, envoy, loadbalancer
 
 **Unexpected service or management-plane reachability**
@@ -43,6 +46,7 @@ A backend accepts forwarded identity, mTLS subject, or authorization metadata fr
 An untrusted URL, destination, or protocol selection reaches instance/container metadata, control-plane sockets, or internal APIs with workload credentials. Trace URL parsing and redirect handling under `ATTACK-CLASSES.md`; here establish deployed network, metadata-version, and identity boundaries.
 
 ## Container and orchestration attack classes (subagent_type: `general`)
+
 Signals: container, docker, pod, securitycontext, privileged, hostpath, capabilit, kubelet, admission
 
 **Host or control-plane capability exposure**
@@ -55,6 +59,7 @@ One deployment route enforces image identity, namespace, resource, secret, or pr
 Network, admission, secret, or workload-identity policy relies on labels, annotations, names, or namespaces that a less-trusted principal can set. Compare who controls selectors with what authority matching grants.
 
 ## Configuration and secret lifecycle attack classes (subagent_type: `general`)
+
 Signals: secret, vault, kms, rotat, credential
 
 **Security-control precedence drift**
@@ -67,6 +72,7 @@ Secrets enter logs, crash reports, process arguments, shared environment, broad 
 Failure to mount, refresh, rotate, or revoke a workload credential causes stale credentials to remain active or an app to accept a less trusted identity mode. Review startup, readiness, reconnect, and cached-client behavior.
 
 ## Managed storage, events, and edge attack classes (subagent_type: `general`)
+
 Signals: bucket, s3, r2, presign, signed_url, blob, storage, wrangler, tenant, transform
 
 **Object and signed-URL policy confusion**
@@ -79,6 +85,7 @@ A function or worker trusts event body fields as source identity without validat
 An edge or serverless runtime assumes a secret, API, filesystem, isolation, or tenant policy that differs from the origin runtime, and fallback to origin changes authority or cache behavior. Confirm which configuration selects each path. For each feature that lets a tenant change shared behaviour (rules, transforms, scripts, cache or routing options, origin choice, outbound requests), does the effect stay inside that tenant's scope? A request that tenant code makes must be checked against the tenant that made it, not the owner of the target, and every policy stage must apply to it. Which proxy features parse and act on response content (includes, rewriting, script injection, transforms)? Can origin or user content insert a directive that the proxy runs?
 
 ## Serverless, edge, and stateful-object attack classes (subagent_type: `general`)
+
 Signals: worker, isolate, binding, stub, entrypoint, preview, durable, exclude, actor, alarm, websocket, rpc, props
 
 **Shared state in a reused isolate or warm instance**
@@ -100,6 +107,7 @@ Look at handlers that other functions reach through a service binding. The calle
 When a request names a long-lived object (actor, room, session, document, workspace), is the name bound to the caller by authorization before use? Can a connected client write state that later selects a resource or sets a permission?
 
 ## Name and route ownership attack classes (subagent_type: `general`)
+
 Signals: hostname, domain, subdomain, dns, cname, prefix, register, custom_domain, advertis
 
 **Registration, advertisement, and mapping origin**

@@ -10,26 +10,72 @@
       "name": "a confirmed Finding with the fix on a middle step",
       "input": {
         "state": "confirmed",
-        "plain": { "what_happens": "They could read other customers' orders.", "fix": "Check the customer on every order lookup." },
+        "plain": {
+          "what_happens": "They could read other customers' orders.",
+          "fix": "Check the customer on every order lookup."
+        },
         "attackPath": [
           { "kind": "entrypoint", "label": "Customer asks for an order", "file": "src/routes.ts", "line": 4 },
-          { "kind": "propagation", "label": "Order number goes on unchecked", "file": "src/orders.ts", "line": 9, "fix": true },
+          {
+            "kind": "propagation",
+            "label": "Order number goes on unchecked",
+            "file": "src/orders.ts",
+            "line": 9,
+            "fix": true
+          },
           { "kind": "sink", "label": "Any order is returned", "file": "src/orders.ts", "line": 21 }
         ]
       },
       "cards": [
-        { "type": "step", "number": 1, "label": "Customer asks for an order", "place": "src/routes.ts:4", "stopped": false, "kindLabel": "Where it starts" },
-        { "type": "step", "number": 2, "label": "Order number goes on unchecked", "place": "src/orders.ts:9", "stopped": false, "kindLabel": "Passed along" },
-        { "type": "fix", "number": 3, "label": "Fix goes here", "place": "src/orders.ts:9", "stopped": false, "fixText": "Check the customer on every order lookup." },
-        { "type": "step", "number": 4, "label": "Any order is returned", "place": "src/orders.ts:21", "stopped": true, "kindLabel": "Where the harm happens" },
-        { "type": "harm", "number": null, "label": "They could read other customers' orders.", "place": null, "stopped": true }
+        {
+          "type": "step",
+          "number": 1,
+          "label": "Customer asks for an order",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "kindLabel": "Where it starts"
+        },
+        {
+          "type": "step",
+          "number": 2,
+          "label": "Order number goes on unchecked",
+          "place": "src/orders.ts:9",
+          "stopped": false,
+          "kindLabel": "Passed along"
+        },
+        {
+          "type": "fix",
+          "number": 3,
+          "label": "Fix goes here",
+          "place": "src/orders.ts:9",
+          "stopped": false,
+          "fixText": "Check the customer on every order lookup."
+        },
+        {
+          "type": "step",
+          "number": 4,
+          "label": "Any order is returned",
+          "place": "src/orders.ts:21",
+          "stopped": true,
+          "kindLabel": "Where the harm happens"
+        },
+        {
+          "type": "harm",
+          "number": null,
+          "label": "They could read other customers' orders.",
+          "place": null,
+          "stopped": true
+        }
       ]
     },
     {
       "name": "a confirmed Finding with the fix on the last step",
       "input": {
         "state": "confirmed",
-        "plain": { "what_happens": "They could read other customers' orders.", "fix": "Check the customer on every order lookup." },
+        "plain": {
+          "what_happens": "They could read other customers' orders.",
+          "fix": "Check the customer on every order lookup."
+        },
         "attackPath": [
           { "kind": "entrypoint", "label": "Customer asks for an order", "file": "src/routes.ts", "line": 4 },
           { "kind": "propagation", "label": "Order number goes on unchecked", "file": "src/orders.ts", "line": 9 },
@@ -37,11 +83,45 @@
         ]
       },
       "cards": [
-        { "type": "step", "number": 1, "label": "Customer asks for an order", "place": "src/routes.ts:4", "stopped": false, "kindLabel": "Where it starts" },
-        { "type": "step", "number": 2, "label": "Order number goes on unchecked", "place": "src/orders.ts:9", "stopped": false, "kindLabel": "Passed along" },
-        { "type": "step", "number": 3, "label": "Any order is returned", "place": "src/orders.ts:21", "stopped": false, "kindLabel": "Where the harm happens" },
-        { "type": "fix", "number": 4, "label": "Fix goes here", "place": "src/orders.ts:21", "stopped": false, "fixText": "Check the customer on every order lookup." },
-        { "type": "harm", "number": null, "label": "They could read other customers' orders.", "place": null, "stopped": true }
+        {
+          "type": "step",
+          "number": 1,
+          "label": "Customer asks for an order",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "kindLabel": "Where it starts"
+        },
+        {
+          "type": "step",
+          "number": 2,
+          "label": "Order number goes on unchecked",
+          "place": "src/orders.ts:9",
+          "stopped": false,
+          "kindLabel": "Passed along"
+        },
+        {
+          "type": "step",
+          "number": 3,
+          "label": "Any order is returned",
+          "place": "src/orders.ts:21",
+          "stopped": false,
+          "kindLabel": "Where the harm happens"
+        },
+        {
+          "type": "fix",
+          "number": 4,
+          "label": "Fix goes here",
+          "place": "src/orders.ts:21",
+          "stopped": false,
+          "fixText": "Check the customer on every order lookup."
+        },
+        {
+          "type": "harm",
+          "number": null,
+          "label": "They could read other customers' orders.",
+          "place": null,
+          "stopped": true
+        }
       ]
     },
     {
@@ -55,26 +135,76 @@
         ]
       },
       "cards": [
-        { "type": "step", "number": 1, "label": "Customer asks for an order", "place": "src/routes.ts:4", "stopped": false, "kindLabel": "Where it starts" },
-        { "type": "step", "number": 2, "label": "Any order is returned", "place": "src/orders.ts:21", "stopped": false, "kindLabel": "Where the harm happens" },
-        { "type": "harm", "number": null, "label": "They could read other customers' orders.", "place": null, "stopped": false }
+        {
+          "type": "step",
+          "number": 1,
+          "label": "Customer asks for an order",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "kindLabel": "Where it starts"
+        },
+        {
+          "type": "step",
+          "number": 2,
+          "label": "Any order is returned",
+          "place": "src/orders.ts:21",
+          "stopped": false,
+          "kindLabel": "Where the harm happens"
+        },
+        {
+          "type": "harm",
+          "number": null,
+          "label": "They could read other customers' orders.",
+          "place": null,
+          "stopped": false
+        }
       ]
     },
     {
       "name": "a Finding that needs validation ends in Not proven yet, with no fix card",
       "input": {
         "state": "needs_validation",
-        "plain": { "what_happens": "They could read other customers' orders.", "fix": "Check the customer on every order lookup." },
+        "plain": {
+          "what_happens": "They could read other customers' orders.",
+          "fix": "Check the customer on every order lookup."
+        },
         "attackPath": [
           { "kind": "entrypoint", "label": "Customer asks for an order", "file": "src/routes.ts", "line": 4 },
-          { "kind": "propagation", "label": "Order number goes on unchecked", "file": "src/orders.ts", "line": 9, "fix": true },
+          {
+            "kind": "propagation",
+            "label": "Order number goes on unchecked",
+            "file": "src/orders.ts",
+            "line": 9,
+            "fix": true
+          },
           { "kind": "sink", "label": "Any order is returned", "file": "src/orders.ts", "line": 21 }
         ]
       },
       "cards": [
-        { "type": "step", "number": 1, "label": "Customer asks for an order", "place": "src/routes.ts:4", "stopped": false, "kindLabel": "Where it starts" },
-        { "type": "step", "number": 2, "label": "Order number goes on unchecked", "place": "src/orders.ts:9", "stopped": false, "kindLabel": "Passed along" },
-        { "type": "step", "number": 3, "label": "Any order is returned", "place": "src/orders.ts:21", "stopped": false, "kindLabel": "Where the harm happens" },
+        {
+          "type": "step",
+          "number": 1,
+          "label": "Customer asks for an order",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "kindLabel": "Where it starts"
+        },
+        {
+          "type": "step",
+          "number": 2,
+          "label": "Order number goes on unchecked",
+          "place": "src/orders.ts:9",
+          "stopped": false,
+          "kindLabel": "Passed along"
+        },
+        {
+          "type": "step",
+          "number": 3,
+          "label": "Any order is returned",
+          "place": "src/orders.ts:21",
+          "stopped": false,
+          "kindLabel": "Where the harm happens"
+        },
         { "type": "unproven", "number": null, "label": "Not proven yet", "place": null, "stopped": false }
       ]
     },
@@ -89,8 +219,22 @@
         ]
       },
       "cards": [
-        { "type": "step", "number": 1, "label": "Customer asks for an order", "place": "src/routes.ts:4", "stopped": false, "kindLabel": "Where it starts" },
-        { "type": "step", "number": 2, "label": "Any order is returned", "place": "src/orders.ts:21", "stopped": false, "kindLabel": "Where the harm happens" },
+        {
+          "type": "step",
+          "number": 1,
+          "label": "Customer asks for an order",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "kindLabel": "Where it starts"
+        },
+        {
+          "type": "step",
+          "number": 2,
+          "label": "Any order is returned",
+          "place": "src/orders.ts:21",
+          "stopped": false,
+          "kindLabel": "Where the harm happens"
+        },
         { "type": "harm", "number": null, "label": "The harm happens here", "place": null, "stopped": false }
       ]
     },
@@ -105,8 +249,22 @@
         ]
       },
       "cards": [
-        { "type": "step", "number": 1, "label": "Customer asks for an order", "place": "src/routes.ts:4", "stopped": false, "kindLabel": "Where it starts" },
-        { "type": "step", "number": 2, "label": "Any order is returned", "place": "src/orders.ts:21", "stopped": false, "kindLabel": "Where the harm happens" },
+        {
+          "type": "step",
+          "number": 1,
+          "label": "Customer asks for an order",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "kindLabel": "Where it starts"
+        },
+        {
+          "type": "step",
+          "number": 2,
+          "label": "Any order is returned",
+          "place": "src/orders.ts:21",
+          "stopped": false,
+          "kindLabel": "Where the harm happens"
+        },
         { "type": "harm", "number": null, "label": "", "place": null, "stopped": false }
       ]
     },
@@ -116,25 +274,66 @@
         "state": "confirmed",
         "plain": { "what_happens": "They could read other customers' orders.", "fix": "" },
         "attackPath": [
-          { "kind": "entrypoint", "label": "Customer asks for an order", "file": "src/routes.ts", "line": 4, "fix": true },
+          {
+            "kind": "entrypoint",
+            "label": "Customer asks for an order",
+            "file": "src/routes.ts",
+            "line": 4,
+            "fix": true
+          },
           { "kind": "sink", "label": "Any order is returned", "file": "src/orders.ts", "line": 21 }
         ]
       },
       "cards": [
-        { "type": "step", "number": 1, "label": "Customer asks for an order", "place": "src/routes.ts:4", "stopped": false, "kindLabel": "Where it starts" },
-        { "type": "fix", "number": 2, "label": "Fix goes here", "place": "src/routes.ts:4", "stopped": false, "fixText": null },
-        { "type": "step", "number": 3, "label": "Any order is returned", "place": "src/orders.ts:21", "stopped": true, "kindLabel": "Where the harm happens" },
-        { "type": "harm", "number": null, "label": "They could read other customers' orders.", "place": null, "stopped": true }
+        {
+          "type": "step",
+          "number": 1,
+          "label": "Customer asks for an order",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "kindLabel": "Where it starts"
+        },
+        {
+          "type": "fix",
+          "number": 2,
+          "label": "Fix goes here",
+          "place": "src/routes.ts:4",
+          "stopped": false,
+          "fixText": null
+        },
+        {
+          "type": "step",
+          "number": 3,
+          "label": "Any order is returned",
+          "place": "src/orders.ts:21",
+          "stopped": true,
+          "kindLabel": "Where the harm happens"
+        },
+        {
+          "type": "harm",
+          "number": null,
+          "label": "They could read other customers' orders.",
+          "place": null,
+          "stopped": true
+        }
       ]
     },
     {
       "name": "a Finding with no Attack path has no cards",
-      "input": { "state": "confirmed", "plain": { "what_happens": "They could read other customers' orders." }, "attackPath": null },
+      "input": {
+        "state": "confirmed",
+        "plain": { "what_happens": "They could read other customers' orders." },
+        "attackPath": null
+      },
       "cards": []
     },
     {
       "name": "a Finding with an empty Attack path has no cards",
-      "input": { "state": "confirmed", "plain": { "what_happens": "They could read other customers' orders." }, "attackPath": [] },
+      "input": {
+        "state": "confirmed",
+        "plain": { "what_happens": "They could read other customers' orders." },
+        "attackPath": []
+      },
       "cards": []
     }
   ]

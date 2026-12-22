@@ -1086,6 +1086,13 @@
       "when": 1797962486506,
       "tag": "0154_scan_repos_tanstack_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1797967978242,
+      "tag": "0155_tenant_source_app_installs",
+      "breakpoints": true
     }
   ]
 }
