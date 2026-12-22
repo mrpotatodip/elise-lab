@@ -254,6 +254,7 @@ export const findingRepoIdEffect = (
           and(
             eq(scanFindings.tenantId, tenantId),
             ne(scans.status, "running"),
+            ne(scans.kind, "diff"),
             sameRepoNamed(tenantId, repoName),
             eq(scanFindings.fingerprint, fingerprint),
           ),
@@ -369,6 +370,7 @@ const isUnproven = (
             eq(scanFindings.tenantId, tenantId),
             eq(scans.repoId, repoId),
             ne(scans.status, "running"),
+            ne(scans.kind, "diff"),
             eq(scanFindings.fingerprint, fingerprint),
           ),
         )

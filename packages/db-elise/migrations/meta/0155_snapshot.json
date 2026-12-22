@@ -1,5 +1,5 @@
 {
-  "id": "78ae67c4-b788-48d6-8512-300e53731171",
+  "id": "0d720b28-d108-490f-b7b5-453d506db5f9",
   "prevId": "a4613f9c-ce0e-4ff5-953a-782c1d70c4f2",
   "version": "7",
   "dialect": "postgresql",
@@ -5814,96 +5814,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.tenant_source_app_installs": {
-      "name": "tenant_source_app_installs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "install_id": {
-          "name": "install_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "uninstalled_at": {
-          "name": "uninstalled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_tenant_source_app_installs_install_id": {
-          "name": "uq_tenant_source_app_installs_install_id",
-          "columns": [
-            {
-              "expression": "install_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_tenant_source_app_installs_tenant_id": {
-          "name": "idx_tenant_source_app_installs_tenant_id",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "tenant_source_app_installs_tenant_id_tenants_id_fk": {
-          "name": "tenant_source_app_installs_tenant_id_tenants_id_fk",
-          "tableFrom": "tenant_source_app_installs",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.tenant_cli_access": {
       "name": "tenant_cli_access",
       "schema": "",
@@ -8088,6 +7998,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'full'"
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -8397,6 +8314,10 @@
         "scans_status": {
           "name": "scans_status",
           "value": "\"scans\".\"status\" in ('queued', 'running', 'succeeded', 'failed', 'stopped')"
+        },
+        "scans_kind": {
+          "name": "scans_kind",
+          "value": "\"scans\".\"kind\" in ('full', 'diff')"
         },
         "scans_step": {
           "name": "scans_step",

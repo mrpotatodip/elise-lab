@@ -91,6 +91,22 @@ fn scans_prints_one_line_per_scan() {
 }
 
 #[test]
+fn scans_names_a_diff_scan_and_leaves_other_rows_as_they_were() {
+    let (engine, runner) = seeded("read");
+    let mut diff = scan_json("0eeeeeeee-diff", WIDGETS, "acme/widgets", "succeeded");
+    diff["kind"] = json!("diff");
+    engine.add_scan(diff);
+
+    let listed = json_of(&runner.run(&["scans", "--json"], ""));
+    let table = runner.run(&["scans"], "");
+
+    let kinds: Vec<Option<&str>> = listed["scans"].as_array().unwrap().iter().map(|scan| scan["kind"].as_str()).collect();
+    assert_eq!(kinds.iter().filter(|kind| **kind == Some("diff")).count(), 1, "{listed}");
+    assert_eq!(kinds.iter().filter(|kind| kind.is_some()).count(), 1, "{listed}");
+    assert!(table.stdout.contains("KIND") && table.stdout.contains("diff Scan"), "{}", table.stdout);
+}
+
+#[test]
 fn scans_with_a_repo_that_matches_nothing_exits_1_and_without_a_value_exits_2() {
     let (_engine, runner) = seeded("read");
 

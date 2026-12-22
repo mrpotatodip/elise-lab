@@ -29,7 +29,7 @@ fn duration(ms: u64) -> String {
 }
 
 fn scan_row_json(scan: &ScanRow) -> Value {
-    json!({
+    let mut shown = json!({
         "id": scan.scan_id,
         "repo": scan.repo,
         "repoId": scan.repo_id,
@@ -38,11 +38,15 @@ fn scan_row_json(scan: &ScanRow) -> Value {
         "profile": scan.profile,
         "createdAt": scan.created_at,
         "finishedAt": scan.finished_at,
-    })
+    });
+    if scan.is_diff() {
+        shown["kind"] = json!("diff");
+    }
+    shown
 }
 
 pub const SCAN_NAMES: Names = Names {
-    all: &["id", "repo", "repoId", "branch", "status", "profile", "createdAt", "finishedAt"],
+    all: &["id", "repo", "repoId", "branch", "status", "profile", "createdAt", "finishedAt", "kind"],
     short: &["id", "repo", "branch", "status", "createdAt"],
 };
 
@@ -71,16 +75,25 @@ pub async fn scans(store: &Store, repo: Option<&str>, shape: &Shape, json: bool)
         println!("No Scans yet.");
         return Exit::Ok;
     }
-    let mut rows = vec![["SCAN", "REPO", "BRANCH", "PROFILE", "STATUS", "STARTED"].map(String::from).to_vec()];
+    let any_diff = listed.iter().any(ScanRow::is_diff);
+    let mut head = vec!["SCAN", "REPO", "BRANCH", "PROFILE", "STATUS", "STARTED"];
+    if any_diff {
+        head.push("KIND");
+    }
+    let mut rows = vec![head.into_iter().map(String::from).collect::<Vec<_>>()];
     for scan in &listed {
-        rows.push(vec![
+        let mut row = vec![
             scan.scan_id.clone(),
             scan.repo.clone(),
             scan.branch.clone().unwrap_or_else(|| "-".to_string()),
             scan.profile.clone().unwrap_or_else(|| "-".to_string()),
             scan.status.clone(),
             day(&scan.created_at).to_string(),
-        ]);
+        ];
+        if any_diff {
+            row.push(if scan.is_diff() { "diff Scan" } else { "-" }.to_string());
+        }
+        rows.push(row);
     }
     print_table(&rows);
     Exit::Ok
@@ -147,11 +160,17 @@ fn detail_json(scan: &ScanDetail) -> Value {
     if scan.verify_only {
         shown["verifyOnly"] = json!(true);
     }
+    if scan.kind.as_deref() == Some("diff") {
+        shown["kind"] = json!("diff");
+    }
     shown
 }
 
 fn print_detail(scan: &ScanDetail) {
     println!("Scan {}  {}", scan.scan_id, scan.status);
+    if scan.kind.as_deref() == Some("diff") {
+        println!("Kind: diff Scan (checks one pull request; adds nothing to a branch or the Verdict)");
+    }
     let commit = scan.commit_sha.as_deref().map(|commit| format!("  at {}", commit.get(..7).unwrap_or(commit))).unwrap_or_default();
     println!("Repo: {}  branch {}{commit}", scan.repo, scan.branch.as_deref().unwrap_or("none"));
     let model = match scan.status.as_str() {

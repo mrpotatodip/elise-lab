@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, ne, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   type FindingListItem,
@@ -40,6 +40,7 @@ import {
   type Unsealer,
 } from "#/modules/sealed-data";
 import { branchStateOf, isUnresolved, latestScanOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
+import { REPOS_DIFF_SCAN_NOT_COMPARED_MESSAGE } from "#/modules/repos/constants";
 import { weighedScanWhere } from "#/modules/verdict/queries";
 import { diffRowsEffect, entryOf, fixCheckDiffEffect } from "./diff-rows-queries";
 
@@ -380,7 +381,9 @@ export const listReposEffect = (
         db
           .select({ repoId: scans.repoId, total: count(), lastAt: max(scans.createdAt) })
           .from(scans)
-          .where(and(eq(scans.tenantId, tenantId), repoId ? eq(scans.repoId, repoId) : undefined))
+          .where(
+            and(eq(scans.tenantId, tenantId), ne(scans.kind, "diff"), repoId ? eq(scans.repoId, repoId) : undefined),
+          )
           .groupBy(scans.repoId),
       catch: toDbError,
     });
@@ -394,7 +397,9 @@ export const listReposEffect = (
             createdAt: scans.createdAt,
           })
           .from(scans)
-          .where(and(eq(scans.tenantId, tenantId), repoId ? eq(scans.repoId, repoId) : undefined))
+          .where(
+            and(eq(scans.tenantId, tenantId), ne(scans.kind, "diff"), repoId ? eq(scans.repoId, repoId) : undefined),
+          )
           .orderBy(scans.repoId, desc(scans.createdAt), desc(scans.id)),
       catch: toDbError,
     });
@@ -516,7 +521,14 @@ export const listRepoBranchesEffect = (
             createdAt: scans.createdAt,
           })
           .from(scans)
-          .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId), eq(scans.status, "succeeded")))
+          .where(
+            and(
+              eq(scans.tenantId, tenantId),
+              eq(scans.repoId, repoId),
+              eq(scans.status, "succeeded"),
+              ne(scans.kind, "diff"),
+            ),
+          )
           .orderBy(scans.branchId, desc(scans.createdAt), desc(scans.id)),
       catch: toDbError,
     });
@@ -561,6 +573,7 @@ export const scanDiffEffect = (
       catch: toDbError,
     });
     if (!scan) return yield* new NotFound({ message: "Scan not found" });
+    if (scan.kind === "diff") return yield* new Invalid({ message: REPOS_DIFF_SCAN_NOT_COMPARED_MESSAGE });
     const full = scan.skill === SCAN_RECORDS_PROFILE_SKILL;
     if (scan.status !== "succeeded" || (full ? scan.partial === null : scan.skill !== "lite")) {
       return yield* new Invalid({ message: "Only a succeeded scan with recorded findings can be compared" });

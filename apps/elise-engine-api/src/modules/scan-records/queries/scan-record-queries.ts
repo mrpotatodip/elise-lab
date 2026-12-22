@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
-import type { ScanStateValue } from "@repo/contracts/elise";
+import type { ScanKindValue, ScanStateValue } from "@repo/contracts/elise";
 import { scanFindings, scanRepos, scans } from "@repo/db-elise/schema";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
@@ -13,6 +13,7 @@ export type ScanRowOf = {
   ref: string | null;
   fixCheckOf: string | null;
   verifyOnly: boolean;
+  kind: ScanKindValue;
 };
 
 const scanRowQuery = (db: AppDbType, tenantId: string, scanId: string) =>
@@ -24,6 +25,7 @@ const scanRowQuery = (db: AppDbType, tenantId: string, scanId: string) =>
       ref: scans.ref,
       fixCheckOf: scans.fixCheckOf,
       verifyOnly: scans.verifyOnly,
+      kind: scans.kind,
     })
     .from(scans)
     .where(and(eq(scans.tenantId, tenantId), eq(scans.id, scanId)));

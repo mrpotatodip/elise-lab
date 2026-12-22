@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   WEAK_REASON_SIGNAL_KIND,
@@ -125,6 +125,7 @@ export const findReasonCheckInputEffect = (
             eq(scanFindings.tenantId, tenantId),
             sameRepoNamed(tenantId, body.repo),
             isNull(scanRepos.removedAt),
+            ne(scans.kind, "diff"),
             eq(scanFindings.fingerprint, body.fingerprint),
           ),
         )

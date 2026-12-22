@@ -79,15 +79,17 @@ export const neonScanResults = (
             const outcome: ScanBranchOutcome =
               results.status !== "succeeded"
                 ? { id: null, reason: null }
-                : row.fixCheckOf !== null
-                  ? {
-                      id: null,
-                      reason: `this is a fix check of Scan ${row.fixCheckOf}, so it adds nothing to a branch`,
-                    }
-                  : yield* resolveScanBranchEffect(tx, params.accountId, row.repoId, {
-                      name: row.branch,
-                      ref: row.ref,
-                    });
+                : row.kind === "diff"
+                  ? { id: null, reason: "this is a diff Scan of a pull request, so it adds nothing to a branch" }
+                  : row.fixCheckOf !== null
+                    ? {
+                        id: null,
+                        reason: `this is a fix check of Scan ${row.fixCheckOf}, so it adds nothing to a branch`,
+                      }
+                    : yield* resolveScanBranchEffect(tx, params.accountId, row.repoId, {
+                        name: row.branch,
+                        ref: row.ref,
+                      });
             const branch = { ...outcome, name: outcome.name ?? row.branch };
             const record = scanRecordOf(
               params,
