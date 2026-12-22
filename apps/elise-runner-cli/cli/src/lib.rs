@@ -1,3 +1,4 @@
+pub const RUST_BENCH_RUN: u32 = 1;
 pub mod access;
 pub mod archives;
 pub mod args;
