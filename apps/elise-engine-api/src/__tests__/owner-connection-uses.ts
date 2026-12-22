@@ -92,6 +92,11 @@ export const OWNER_CONNECTION_USES = {
     reason:
       "A Workflow step with no request: when a Scan ends, writes the status of its pull request, read by the Scan's ID and Account",
   },
+  "modules/source-app/lib/recheck-pull-statuses.ts": {
+    uses: 2,
+    reason:
+      "The daily cron has no request and no Account: it finds open pull requests with an accepted risk across Accounts and writes each status by the Scan's ID and Account",
+  },
   "modules/team/api/accept-team-invite.ts": {
     uses: 2,
     reason: "An invite token is looked up before its Account is known",
