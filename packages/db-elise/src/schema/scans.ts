@@ -23,6 +23,7 @@ import {
   FINDING_TRIAGE_STATUS_VALUES,
   REPO_FINDING_STATE_VALUES,
   SCAN_KEY_SOURCE_VALUES,
+  SCAN_KIND_VALUES,
   SCAN_STATE_VALUES,
   SCAN_STEP_VALUES,
   SOURCE_PROVIDER_VALUES,
@@ -34,6 +35,7 @@ import {
   type RepoFindingStateValue,
   type FixCheckAnswerValue,
   type ScanKeySourceValue,
+  type ScanKindValue,
   type ScanPhaseUsage,
   type ScanStateValue,
   type ScanStepValue,
@@ -174,6 +176,7 @@ export const scans = pgTable(
     fixCheckProblems: jsonb("fix_check_problems").$type<FixCheckProblem[]>(),
     verifyOnly: boolean("verify_only").notNull().default(false),
     fixCheckAnswers: jsonb("fix_check_answers").$type<StoredFixCheckAnswer[]>(),
+    kind: text("kind").$type<ScanKindValue>().notNull().default("full"),
     status: text("status").$type<ScanStateValue>().notNull(),
     step: text("step").$type<ScanStepValue>(),
     skill: text("skill").notNull(),
@@ -204,6 +207,7 @@ export const scans = pgTable(
   },
   (t) => ({
     chkStatus: check("scans_status", sql`${t.status} in (${inList(SCAN_STATE_VALUES)})`),
+    chkKind: check("scans_kind", sql`${t.kind} in (${inList(SCAN_KIND_VALUES)})`),
     chkStep: check("scans_step", sql`${t.step} is null or ${t.step} in (${inList(SCAN_STEP_VALUES)})`),
     chkKeySource: check("scans_key_source", sql`${t.keySource} in (${inList(SCAN_KEY_SOURCE_VALUES)})`),
     // An Ended Scan (succeeded, failed or stopped) has a finished_at and no step; only a succeeded one says how much it covered.

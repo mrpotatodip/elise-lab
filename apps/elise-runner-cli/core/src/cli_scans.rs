@@ -72,6 +72,8 @@ pub struct ScanDetail {
     pub partial: Option<bool>,
     #[serde(default)]
     pub verify_only: bool,
+    #[serde(default)]
+    pub kind: Option<String>,
     pub resumes_scan_id: Option<String>,
     pub resumed_by_scan_id: Option<String>,
     pub usage: Option<Spend>,

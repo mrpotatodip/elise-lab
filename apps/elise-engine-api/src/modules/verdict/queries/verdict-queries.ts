@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { Effect } from "effect";
 import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
@@ -39,6 +39,7 @@ export const commitEvidenceEffect = (
             eq(scans.commitSha, commit),
             eq(scans.status, "succeeded"),
             eq(scans.verifyOnly, false),
+            ne(scans.kind, "diff"),
           ),
         )
         .orderBy(desc(scans.createdAt))

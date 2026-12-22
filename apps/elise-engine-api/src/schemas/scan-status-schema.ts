@@ -58,6 +58,10 @@ export const ScanStatusSchema = documentFields(ContractScanStatusSchema, {
     description:
       "True for a fix check: it looked for no new problems and records no findings, and its diff answers each problem in `fixCheck.answers`. False for a fix check run before 2026-12-17, which also looked for new problems.",
   },
+  kind: {
+    description:
+      "`diff` for a diff Scan: it checks one pull request, adds nothing to a Branch, History, Verdict, overview count or Signal, and is compared with no other Scan. `full` for any other Scan. A client that does not know the field can ignore it.",
+  },
   status: { example: "succeeded" },
   createdAt: { example: "2026-11-07T02:45:14.278Z" },
   files: { example: ["REPORT.md", "findings.json"] },
