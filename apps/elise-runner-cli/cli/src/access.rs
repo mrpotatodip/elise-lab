@@ -126,7 +126,7 @@ pub async fn resolve_repo(client: &EngineClient<'_>, text: &str, json: bool) -> 
     let repos = cli_repos::list_repos(client).await.map_err(|why| denied(json, why))?;
     match repo_name::find(&repos, &name) {
         Found::One(repo) => Ok(Resolved::Known(Box::new(Target { repo: repo.clone(), branch }))),
-        Found::None if matches!(name, RepoName::Github(_) | RepoName::Gitlab(_) | RepoName::Url { .. }) => {
+        Found::None if matches!(name, RepoName::Github(_) | RepoName::Gitlab(_) | RepoName::Tanstack(_) | RepoName::Url { .. }) => {
             Ok(Resolved::New { name, branch })
         }
         Found::None => Err(repo_not_found(json, text)),

@@ -529,7 +529,7 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise repos", "elise repos --json", "elise repos --json | jq '.repos[].name'   # CI"],
         exits: &[0, 1, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, repos (id, name: the text that names the repo, provider github|gitlab|gitlab-sh|tanstack|upload, host, url, project: its name or null, role: its role in the Project or null, private: true, false or null when unknown, defaultBranch or null, branches: the tracked branch names, lastScan: {id, status queued|running|succeeded|failed|stopped, at} or null). With --limit it adds total (repos before the cut) and truncated, absent without it. With --fields each repo keeps only the named fields (`short`: id, url, defaultBranch, lastScan); an unknown name exits 2. Failure codes: no_cli_access, needs_scope, revoked, offline, refused, unreadable, usage",
     },
     Spec {
         name: "repo",
@@ -1526,6 +1526,7 @@ Naming a repo. Commands that take <repo> accept:
   https://github.com/acme/widgets   a URL (also .git, git@host:path and a link into the repo)
   acme/widgets                      owner/name, always GitHub
   gitlab:group/sub/app              GitLab (gitlab.com or a self-managed server): `gitlab:` then the path
+  tanstack:acme/widgets             TanStack Source: `tanstack:` then owner/name (also https://source.tanstack.com/@acme/widgets)
   \"My App\"                          an upload app's name; quote it when it has spaces
   5b0c3f0e-1d2a-4c3b-8e4f-6a7b8c9d0e1f   the repo's ID, as `elise repos --json` prints it
   .                                 the git checkout you are in: its `origin` remote, and its current branch
