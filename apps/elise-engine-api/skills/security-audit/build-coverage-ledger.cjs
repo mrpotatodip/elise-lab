@@ -52,7 +52,8 @@ const sameValue = (a, b) => {
     const keys = Object.keys(a);
     return keys.length === Object.keys(b).length && keys.every((key) => key in b && sameValue(a[key], b[key]));
   }
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((item, index) => sameValue(item, b[index]));
   return a === b;
 };
 
@@ -185,11 +186,15 @@ function build(listFile, ledgerFile) {
   }
   const ledger = [...units.values()].sort((a, b) => compare(a.coverage_id, b.coverage_id));
   if (ledger.length > LIMITS.units) {
-    return [`recon-list.json builds ${ledger.length} coverage units, more than the ${LIMITS.units} a ledger may hold: list fewer entries or classes`];
+    return [
+      `recon-list.json builds ${ledger.length} coverage units, more than the ${LIMITS.units} a ledger may hold: list fewer entries or classes`,
+    ];
   }
   const size = Buffer.byteLength(JSON.stringify(ledger, null, 2));
   if (size > LIMITS.inputBytes) {
-    return [`recon-list.json builds a ledger of ${size} bytes, more than the ${LIMITS.inputBytes} a ledger may hold: list fewer entries or classes`];
+    return [
+      `recon-list.json builds a ledger of ${size} bytes, more than the ${LIMITS.inputBytes} a ledger may hold: list fewer entries or classes`,
+    ];
   }
   writeJson(ledgerFile, ledger);
   return [];
@@ -207,15 +212,27 @@ function hasWellFormedChecks(update) {
   const checks = update.local_checks;
   return (
     Array.isArray(checks) &&
-    checks.every((check) => isObject(check) && typeof check.agent_id === "string" && Array.isArray(check.reviewed_paths) && typeof check.method === "string")
+    checks.every(
+      (check) =>
+        isObject(check) &&
+        typeof check.agent_id === "string" &&
+        Array.isArray(check.reviewed_paths) &&
+        typeof check.method === "string",
+    )
   );
 }
 
 const blockFiles = new Map();
 
 function unknownBlocks(update) {
-  const excluded = Array.isArray(update.excluded_blocks) ? update.excluded_blocks.map((entry) => (isObject(entry) ? entry.block : entry)) : [];
-  const named = [update.ordinary_attack_class_block, ...(Array.isArray(update.selected_companion_blocks) ? update.selected_companion_blocks : []), ...excluded];
+  const excluded = Array.isArray(update.excluded_blocks)
+    ? update.excluded_blocks.map((entry) => (isObject(entry) ? entry.block : entry))
+    : [];
+  const named = [
+    update.ordinary_attack_class_block,
+    ...(Array.isArray(update.selected_companion_blocks) ? update.selected_companion_blocks : []),
+    ...excluded,
+  ];
   return named.filter((ref) => typeof ref === "string" && !blockExists(ref));
 }
 
@@ -237,7 +254,11 @@ function blockExists(ref) {
   if (text === null) return false;
   return text.split("\n").some((line) => {
     const trimmed = line.trim();
-    return (/^#{1,6} /.test(trimmed) && trimmed.replace(/^#+ /, "").startsWith(name)) || trimmed.includes(`**${name}**`) || trimmed.startsWith(`- **${name}`);
+    return (
+      (/^#{1,6} /.test(trimmed) && trimmed.replace(/^#+ /, "").startsWith(name)) ||
+      trimmed.includes(`**${name}**`) ||
+      trimmed.startsWith(`- **${name}`)
+    );
   });
 }
 
@@ -263,7 +284,10 @@ function merge(ledgerFile, updatesFile) {
     const unit = byId.get(update.coverage_id);
     if (!hasWellFormedChecks(update)) {
       if (unit !== undefined) {
-        rejected.push({ coverage_id: update.coverage_id, message: "every local_checks entry needs an agent_id, reviewed_paths and a method" });
+        rejected.push({
+          coverage_id: update.coverage_id,
+          message: "every local_checks entry needs an agent_id, reviewed_paths and a method",
+        });
       }
       return;
     }
@@ -281,25 +305,46 @@ function merge(ledgerFile, updatesFile) {
           errors.push(`${base}.${field}: a run may not change this field of an existing unit`);
         }
       }
-      return Object.assign(unit, Object.fromEntries(Object.entries(update).filter(([field]) => !FIXED_FIELDS.includes(field))));
+      return Object.assign(
+        unit,
+        Object.fromEntries(Object.entries(update).filter(([field]) => !FIXED_FIELDS.includes(field))),
+      );
     }
     const refs = update.canonical_refs;
     if (!isObject(refs) || !REF_FIELDS.every((field) => isRef(refs[field]))) {
-      return errors.push(`${base}.coverage_id: no unit with this ID is in the ledger, and canonical_refs does not describe a new one`);
+      return errors.push(
+        `${base}.coverage_id: no unit with this ID is in the ledger, and canonical_refs does not describe a new one`,
+      );
     }
     const extra = Object.keys(refs).filter((field) => ![...REF_FIELDS, "lifecycle"].includes(field));
-    if (extra.length > 0) return errors.push(`${base}.canonical_refs: unexpected field ${extra.map((field) => JSON.stringify(field)).join(", ")}`);
-    if (refs.lifecycle !== undefined && !isRef(refs.lifecycle)) return errors.push(`${base}.canonical_refs.lifecycle: invalid canonical reference`);
+    if (extra.length > 0)
+      return errors.push(
+        `${base}.canonical_refs: unexpected field ${extra.map((field) => JSON.stringify(field)).join(", ")}`,
+      );
+    if (refs.lifecycle !== undefined && !isRef(refs.lifecycle))
+      return errors.push(`${base}.canonical_refs.lifecycle: invalid canonical reference`);
     if (!Array.isArray(update.starting_paths)) return errors.push(`${base}.starting_paths: a new unit needs them`);
     let unit_;
     try {
       const { lifecycle, ...base_refs } = refs;
-      unit_ = newUnit(base_refs, lifecycle === undefined ? null : lifecycle, update.starting_paths.map(cleanPath), update.ordinary_attack_class_block ?? null, update.selected_companion_blocks ?? []);
+      unit_ = newUnit(
+        base_refs,
+        lifecycle === undefined ? null : lifecycle,
+        update.starting_paths.map(cleanPath),
+        update.ordinary_attack_class_block ?? null,
+        update.selected_companion_blocks ?? [],
+      );
     } catch (error) {
-      return errors.push(`${base}: cannot build a new unit from this update (${error instanceof Error ? error.message : String(error)})`);
+      return errors.push(
+        `${base}: cannot build a new unit from this update (${error instanceof Error ? error.message : String(error)})`,
+      );
     }
-    if (update.coverage_id !== unit_.coverage_id) return errors.push(`${base}.coverage_id: expected canonical ID ${JSON.stringify(unit_.coverage_id)}`);
-    const added = { ...unit_, ...Object.fromEntries(Object.entries(update).filter(([field]) => !FIXED_FIELDS.includes(field))) };
+    if (update.coverage_id !== unit_.coverage_id)
+      return errors.push(`${base}.coverage_id: expected canonical ID ${JSON.stringify(unit_.coverage_id)}`);
+    const added = {
+      ...unit_,
+      ...Object.fromEntries(Object.entries(update).filter(([field]) => !FIXED_FIELDS.includes(field))),
+    };
     if ("agent_id" in added && added.agent_id !== null && !isSafeAgentId(added.agent_id)) {
       return errors.push(`${base}.agent_id: expected null or a safe agent ID`);
     }
@@ -308,9 +353,13 @@ function merge(ledgerFile, updatesFile) {
   });
   if (errors.length > 0) return errors.slice(0, MAX_ERRORS).map((error) => `ledger-updates.json: ${error}`);
   for (const update of updates) {
-    if (isObject(update) && hasWellFormedChecks(update) && unknownBlocks(update).length === 0) ownReviewedPaths(byId.get(update.coverage_id));
+    if (isObject(update) && hasWellFormedChecks(update) && unknownBlocks(update).length === 0)
+      ownReviewedPaths(byId.get(update.coverage_id));
   }
-  writeJson(ledgerFile, ledger.sort((a, b) => compare(String(a.coverage_id), String(b.coverage_id))));
+  writeJson(
+    ledgerFile,
+    ledger.sort((a, b) => compare(String(a.coverage_id), String(b.coverage_id))),
+  );
   if (rejected.length > 0) writeJson(path.join(path.dirname(ledgerFile), REJECTED_FILE), rejected);
   return [];
 }
@@ -372,7 +421,11 @@ function run(args) {
     return 1;
   }
   console.log(
-    command === "build" ? "BUILT: coverage ledger written" : command === "merge" ? "MERGED: ledger updates applied" : "ASSIGNED: hunter assignments written",
+    command === "build"
+      ? "BUILT: coverage ledger written"
+      : command === "merge"
+        ? "MERGED: ledger updates applied"
+        : "ASSIGNED: hunter assignments written",
   );
   return 0;
 }

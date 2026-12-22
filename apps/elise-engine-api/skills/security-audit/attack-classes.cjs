@@ -10,32 +10,74 @@ const fs = require("fs");
 const path = require("path");
 
 // The ordinary classes of ATTACK-CLASSES.md that every reviewer applies.
-const ORDINARY = Object.freeze([["ATTACK-CLASSES.md", [
-  "Injection", "Access control", "Resource and file handling", "Cryptography and secrets", "Business logic",
-  "Feature abuse and data leakage", "Chained vulnerabilities and trust boundaries", "Absent and uneven controls",
-]]]);
+const ORDINARY = Object.freeze([
+  [
+    "ATTACK-CLASSES.md",
+    [
+      "Injection",
+      "Access control",
+      "Resource and file handling",
+      "Cryptography and secrets",
+      "Business logic",
+      "Feature abuse and data leakage",
+      "Chained vulnerabilities and trust boundaries",
+      "Absent and uneven controls",
+    ],
+  ],
+]);
 
 // The lifecycle blocks that the lifecycle pass applies to each state family.
 const LIFECYCLE = Object.freeze([
-  ["WEB-PROTOCOL-AND-AUTH.md", [
-    "## Core discipline (include in every agent prompt for this domain)",
-    "Session fixation and invalidation", "OAuth/OIDC request and callback binding", "SAML signed-object and assertion binding",
-    "MFA enrollment and assurance downgrade", "Step-up binding and bypass", "WebAuthn and passkey verification",
-    "Account linking and identity collision", "Account lifecycle and identifier reassignment", "Replayable credential rotation and verifier caches",
-    "Device enrollment and attestation binding", "Device identity lifecycle", "Certificate lifecycle fallback",
-    "Invite, referral, and transfer acceptance", "Attempt counters and lockout abuse",
-    "## Universal moves (apply across the above)",
-  ]],
-  ["DATA-ISOLATION-AND-LIFECYCLE.md", ["## Deletion, revocation, and lifecycle attack classes (subagent_type: `general`)"]],
-  ["ATTACK-CLASSES.md", ["State machine violations", "Race conditions with business impact", "Time-based logic", "Timing and ordering",
-    "Scope and capability growth", "Rollback and recovery"]],
+  [
+    "WEB-PROTOCOL-AND-AUTH.md",
+    [
+      "## Core discipline (include in every agent prompt for this domain)",
+      "Session fixation and invalidation",
+      "OAuth/OIDC request and callback binding",
+      "SAML signed-object and assertion binding",
+      "MFA enrollment and assurance downgrade",
+      "Step-up binding and bypass",
+      "WebAuthn and passkey verification",
+      "Account linking and identity collision",
+      "Account lifecycle and identifier reassignment",
+      "Replayable credential rotation and verifier caches",
+      "Device enrollment and attestation binding",
+      "Device identity lifecycle",
+      "Certificate lifecycle fallback",
+      "Invite, referral, and transfer acceptance",
+      "Attempt counters and lockout abuse",
+      "## Universal moves (apply across the above)",
+    ],
+  ],
+  [
+    "DATA-ISOLATION-AND-LIFECYCLE.md",
+    ["## Deletion, revocation, and lifecycle attack classes (subagent_type: `general`)"],
+  ],
+  [
+    "ATTACK-CLASSES.md",
+    [
+      "State machine violations",
+      "Race conditions with business impact",
+      "Time-based logic",
+      "Timing and ordering",
+      "Scope and capability growth",
+      "Rollback and recovery",
+    ],
+  ],
 ]);
 
 // The companion class files. The signals that select each file and each of its sections are in the file itself
 // (companionParts reads them); in case of the same score, the file that comes first here wins.
 const COMPANION_FILES = Object.freeze([
-  "WEB-PROTOCOL-AND-AUTH.md", "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md", "MEMORY-SAFETY-AND-BINARY.md", "PROTOCOLS-RPC-AND-MESSAGING.md",
-  "CLOUD-AND-DEPLOYMENT.md", "CLIENT-SIDE.md", "AI-AND-LLM.md", "SUPPLY-CHAIN-AND-RELEASE.md", "DATA-ISOLATION-AND-LIFECYCLE.md",
+  "WEB-PROTOCOL-AND-AUTH.md",
+  "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md",
+  "MEMORY-SAFETY-AND-BINARY.md",
+  "PROTOCOLS-RPC-AND-MESSAGING.md",
+  "CLOUD-AND-DEPLOYMENT.md",
+  "CLIENT-SIDE.md",
+  "AI-AND-LLM.md",
+  "SUPPLY-CHAIN-AND-RELEASE.md",
+  "DATA-ISOLATION-AND-LIFECYCLE.md",
   "DESKTOP-MOBILE-AND-LOCAL-IPC.md",
 ]);
 // A unit gets at most `files` companion files, each with a score of at least `threshold`, and from each file at most
@@ -44,7 +86,18 @@ const COMPANION_FILES = Object.freeze([
 // A "More" block (a block of "More attack classes" of a chosen companion file, or a "More to check" bullet of
 // MORE_FILE) is chosen when the code uses at least `moreWords` of its words: at most `more` from each file, and at most
 // `moreBytes` of the `bytes` for all of them.
-const COMPANION_LIMITS = Object.freeze({ files: 2, sections: 2, bytes: 6144, threshold: 12, perWord: 8, pathWeight: 4, paths: 4, more: 2, moreWords: 2, moreBytes: 1536 });
+const COMPANION_LIMITS = Object.freeze({
+  files: 2,
+  sections: 2,
+  bytes: 6144,
+  threshold: 12,
+  perWord: 8,
+  pathWeight: 4,
+  paths: 4,
+  more: 2,
+  moreWords: 2,
+  moreBytes: 1536,
+});
 // The ordinary class file. Its "More to check" bullets are not in ORDINARY; each has its own Signals: line.
 const MORE_FILE = "ATTACK-CLASSES.md";
 // The signal lines of a companion file. Each holds terms that ", " separates.
@@ -58,7 +111,11 @@ const MORE_FILE = "ATTACK-CLASSES.md";
 // - `Signals:` under the title of each block of "More attack classes", and indented under each bullet of a
 //   "More to check" block of MORE_FILE: the words that select that block, in the same form.
 const SIGNAL_LINE = /^(Signals|Path signals): ?(.*)$/;
-const terms = (line) => line.split(", ").map((t) => t.trim()).filter(Boolean);
+const terms = (line) =>
+  line
+    .split(", ")
+    .map((t) => t.trim())
+    .filter(Boolean);
 
 const isBoldStart = (line) => /^\*\*[^*]+\*\*/.test(line);
 
@@ -70,13 +127,21 @@ function classBlock(text, name, file) {
     if (start < 0) throw new Error(`${file}: no section ${name}`);
     const end = lines.findIndex((l, i) => i > start && l.startsWith("## "));
     // The signal lines select a section or a block for a packet; they are not part of the class.
-    return lines.slice(start, end < 0 ? lines.length : end).filter((l) => !SIGNAL_LINE.test(l.trim())).join("\n").trim();
+    return lines
+      .slice(start, end < 0 ? lines.length : end)
+      .filter((l) => !SIGNAL_LINE.test(l.trim()))
+      .join("\n")
+      .trim();
   }
   const bold = lines.findIndex((l) => l.startsWith(`**${name}**`));
   if (bold >= 0) {
     const end = lines.findIndex((l, i) => i > bold && (isBoldStart(l) || l.startsWith("## ")));
     // The agent-role note of six-phase is not part of the class.
-    const block = lines.slice(bold, end < 0 ? lines.length : end).filter((l) => !SIGNAL_LINE.test(l.trim())).join("\n").trim();
+    const block = lines
+      .slice(bold, end < 0 ? lines.length : end)
+      .filter((l) => !SIGNAL_LINE.test(l.trim()))
+      .join("\n")
+      .trim();
     return block.replace(/^(\*\*[^*]+\*\*) \(subagent_type: `[a-z]+`\)/, "$1");
   }
   const bullet = lines.find((l) => l.trim().startsWith(`- **${name}**`));
@@ -116,7 +181,11 @@ function moreBlocks(lines, file) {
     const name = /^\*\*([^*]+)\*\*/.exec(lines[i])[1];
     const words = blockWords(lines, i + 1, file, name);
     const stop = lines.findIndex((l, j) => j > i && (isBoldStart(l) || l.startsWith("## ")));
-    const text = lines.slice(i, stop < 0 ? lines.length : stop).filter((l) => !SIGNAL_LINE.test(l.trim())).join("\n").trim();
+    const text = lines
+      .slice(i, stop < 0 ? lines.length : stop)
+      .filter((l) => !SIGNAL_LINE.test(l.trim()))
+      .join("\n")
+      .trim();
     out.push({ name, text, words });
   }
   return out;
@@ -162,21 +231,36 @@ function companionParts(dir = __dirname) {
       if (!list.length) throw new Error(`${file}: no ${name}: line with terms under the title`);
       return list;
     };
-    const words = new RegExp(`(?:${line("Signals").map((t) => (t.startsWith("*") ? t.slice(1) : /^\w/.test(t) ? `\\b${t}` : t)).join("|")})`, "gi");
+    const words = new RegExp(
+      `(?:${line("Signals")
+        .map((t) => (t.startsWith("*") ? t.slice(1) : /^\w/.test(t) ? `\\b${t}` : t))
+        .join("|")})`,
+      "gi",
+    );
     const paths = new RegExp(`(?:${line("Path signals").join("|")})`, "i");
     const headings = lines.filter((l) => l.startsWith("## ")).map((l) => l.trim());
     const core = headings.find((h) => h.startsWith("## Core discipline"));
     const rules = headings.find((h) => h.startsWith("## Validation rules"));
     if (!core || !rules) throw new Error(`${file}: no Core discipline or Validation rules section`);
-    const sections = headings.filter((h) => /classes \(subagent_type/.test(h) && !h.startsWith("## More attack classes")).map((h) => {
-      const name = h.replace(/^## /, "").replace(/ \([^)]*\)$/, "");
-      const next = lines[lines.findIndex((l) => l.trim() === h) + 1] || "";
-      const match = SIGNAL_LINE.exec(next);
-      const list = match && match[1] === "Signals" ? terms(match[2]) : [];
-      if (!list.length) throw new Error(`${file}: the section ${name} has no Signals: line with words under its heading`);
-      return { name, text: classBlock(text, h, file), words: list };
+    const sections = headings
+      .filter((h) => /classes \(subagent_type/.test(h) && !h.startsWith("## More attack classes"))
+      .map((h) => {
+        const name = h.replace(/^## /, "").replace(/ \([^)]*\)$/, "");
+        const next = lines[lines.findIndex((l) => l.trim() === h) + 1] || "";
+        const match = SIGNAL_LINE.exec(next);
+        const list = match && match[1] === "Signals" ? terms(match[2]) : [];
+        if (!list.length)
+          throw new Error(`${file}: the section ${name} has no Signals: line with words under its heading`);
+        return { name, text: classBlock(text, h, file), words: list };
+      });
+    parts.set(file, {
+      words,
+      paths,
+      core: classBlock(text, core, file),
+      rules: classBlock(text, rules, file),
+      sections,
+      more: moreBlocks(lines, file),
     });
-    parts.set(file, { words, paths, core: classBlock(text, core, file), rules: classBlock(text, rules, file), sections, more: moreBlocks(lines, file) });
   }
   companionCache.set(dir, parts);
   return parts;
@@ -192,7 +276,8 @@ function companionScores(files, dir = __dirname) {
     for (const m of text.match(words) || []) counts.set(m.toLowerCase(), (counts.get(m.toLowerCase()) || 0) + 1);
     const top = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
     const pathHits = Math.min(files.filter((f) => paths.test(f.path)).length, COMPANION_LIMITS.paths);
-    const score = top.reduce((n, [, c]) => n + Math.min(c, COMPANION_LIMITS.perWord), 0) + pathHits * COMPANION_LIMITS.pathWeight;
+    const score =
+      top.reduce((n, [, c]) => n + Math.min(c, COMPANION_LIMITS.perWord), 0) + pathHits * COMPANION_LIMITS.pathWeight;
     return { file, order, score, words: top.slice(0, 3).map(([w, c]) => `${w} ${c}`), paths: pathHits };
   }).sort((a, b) => b.score - a.score || a.order - b.order);
 }
@@ -204,7 +289,9 @@ function codeWords(files) {
     for (const raw of `${f.path}\n${f.text}`.match(/[A-Za-z0-9_]+/g) || []) {
       const token = raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
       const parts = token.split("_").filter(Boolean);
-      const words = new Set(parts.length > 1 ? [token.replace(/^_+|_+$/g, ""), raw.toLowerCase().replace(/^_+|_+$/g, ""), ...parts] : parts);
+      const words = new Set(
+        parts.length > 1 ? [token.replace(/^_+|_+$/g, ""), raw.toLowerCase().replace(/^_+|_+$/g, ""), ...parts] : parts,
+      );
       for (const w of words) counts.set(w, (counts.get(w) || 0) + 1);
     }
   }
@@ -218,16 +305,26 @@ const OPEN_FACT = {
 };
 
 function renderCompanions(picks, checks, target) {
-  const why = picks.map((p) => `${p.file} (score ${p.score}: ${[...p.words, ...(p.paths ? [`${p.paths} path${p.paths === 1 ? "" : "s"}`] : [])].join(", ")})`).join("; ");
+  const why = picks
+    .map(
+      (p) =>
+        `${p.file} (score ${p.score}: ${[...p.words, ...(p.paths ? [`${p.paths} path${p.paths === 1 ? "" : "s"}`] : [])].join(", ")})`,
+    )
+    .join("; ");
   const chosen = [
     ...(picks.length ? [`Chosen for this ${target} from the words and paths of its files: ${why}.`] : []),
     ...(checks.length ? [`The \`More to check\` blocks of ${MORE_FILE} are chosen by their words.`] : []),
   ].join(" ");
-  const out = ["## Companion attack classes", "",
-    `${chosen} Apply these sections too, to the code that they fit. They say what to look for; the rules and the output format above still decide what you report. Where a section says \`confirmed\` or \`needs_validation\`, use the output format above: ${OPEN_FACT[target]}.`, ""];
+  const out = [
+    "## Companion attack classes",
+    "",
+    `${chosen} Apply these sections too, to the code that they fit. They say what to look for; the rules and the output format above still decide what you report. Where a section says \`confirmed\` or \`needs_validation\`, use the output format above: ${OPEN_FACT[target]}.`,
+    "",
+  ];
   for (const p of picks) {
     out.push(`### From ${p.file}`, "");
-    for (const block of [p.core, ...p.sections.map((s) => s.text)]) out.push(block.replace(/^## (.*?)(?: \([^)]*\))?$/m, "#### $1"), "");
+    for (const block of [p.core, ...p.sections.map((s) => s.text)])
+      out.push(block.replace(/^## (.*?)(?: \([^)]*\))?$/m, "#### $1"), "");
     if (p.more.length) out.push("#### More attack classes", "", ...p.more.flatMap((m) => [m.text, ""]));
     out.push(p.rules.replace(/^## (.*?)(?: \([^)]*\))?$/m, "#### $1"), "");
   }
@@ -247,23 +344,44 @@ function renderCompanions(picks, checks, target) {
  */
 function companionSection(files, dir = __dirname, target = "unit") {
   if (!OPEN_FACT[target]) throw new Error(`companionSection: unknown target ${target}`);
-  const scored = companionScores(files, dir).filter((s) => s.score >= COMPANION_LIMITS.threshold).slice(0, COMPANION_LIMITS.files);
+  const scored = companionScores(files, dir)
+    .filter((s) => s.score >= COMPANION_LIMITS.threshold)
+    .slice(0, COMPANION_LIMITS.files);
   const parts = companionParts(dir);
   const words = codeWords(files);
   const known = [...words.keys()];
   const uses = new Map();
   const count = (w) => {
-    if (!uses.has(w)) uses.set(w, Math.min(known.reduce((n, k) => n + (k.startsWith(w) ? words.get(k) : 0), 0), COMPANION_LIMITS.perWord));
+    if (!uses.has(w))
+      uses.set(
+        w,
+        Math.min(
+          known.reduce((n, k) => n + (k.startsWith(w) ? words.get(k) : 0), 0),
+          COMPANION_LIMITS.perWord,
+        ),
+      );
     return uses.get(w);
   };
   // The More blocks of a list that the code uses at least COMPANION_LIMITS.moreWords words of, highest score first.
-  const usedBlocks = (blocks) => blocks.map((b, order) => ({ ...b, order, used: b.words.filter((w) => count(w) > 0).length, score: b.words.reduce((n, w) => n + count(w), 0) }))
-    .filter((b) => b.used >= COMPANION_LIMITS.moreWords).sort((a, b) => b.score - a.score || a.order - b.order).slice(0, COMPANION_LIMITS.more);
+  const usedBlocks = (blocks) =>
+    blocks
+      .map((b, order) => ({
+        ...b,
+        order,
+        used: b.words.filter((w) => count(w) > 0).length,
+        score: b.words.reduce((n, w) => n + count(w), 0),
+      }))
+      .filter((b) => b.used >= COMPANION_LIMITS.moreWords)
+      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .slice(0, COMPANION_LIMITS.more);
   let picks = [];
   for (const s of scored) {
     const part = parts.get(s.file);
-    const ranked = part.sections.map((sec, order) => ({ ...sec, order, score: sec.words.reduce((n, w) => n + count(w), 0) }))
-      .filter((sec) => sec.score > 0).sort((a, b) => b.score - a.score || a.order - b.order).slice(0, COMPANION_LIMITS.sections);
+    const ranked = part.sections
+      .map((sec, order) => ({ ...sec, order, score: sec.words.reduce((n, w) => n + count(w), 0) }))
+      .filter((sec) => sec.score > 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .slice(0, COMPANION_LIMITS.sections);
     if (!ranked.length) continue;
     // A section of a file with a higher score weighs more; the best section of each file has the score of its file.
     for (const sec of ranked) sec.weight = (s.score * sec.score) / ranked[0].score;
@@ -271,7 +389,9 @@ function companionSection(files, dir = __dirname, target = "unit") {
   }
   let checks = usedBlocks(moreChecks(dir));
   // The More blocks share COMPANION_LIMITS.moreBytes: the block with the lowest score leaves first, then the last.
-  const pool = [...picks.flatMap((p) => p.more), ...checks].map((b, i) => ({ b, i })).sort((x, y) => y.b.score - x.b.score || x.i - y.i);
+  const pool = [...picks.flatMap((p) => p.more), ...checks]
+    .map((b, i) => ({ b, i }))
+    .sort((x, y) => y.b.score - x.b.score || x.i - y.i);
   while (pool.reduce((n, x) => n + Buffer.byteLength(x.b.text) + 1, 0) > COMPANION_LIMITS.moreBytes) pool.pop();
   const kept = new Set(pool.map((x) => x.b));
   for (const p of picks) p.more = p.more.filter((b) => kept.has(b));
@@ -285,16 +405,26 @@ function companionSection(files, dir = __dirname, target = "unit") {
     picks = picks.filter((p) => p.sections.length);
     text = draw();
   }
-  const chosen = picks.map((p) => ({ file: p.file, score: p.score, words: p.words, sections: p.sections.map((sec) => sec.name), more: p.more.map((b) => b.name) }));
+  const chosen = picks.map((p) => ({
+    file: p.file,
+    score: p.score,
+    words: p.words,
+    sections: p.sections.map((sec) => sec.name),
+    more: p.more.map((b) => b.name),
+  }));
   if (checks.length) chosen.push({ file: MORE_FILE, more: checks.map((b) => b.name) });
   return { text, chosen };
 }
 
 /** The section that a reviewer packet carries after its instructions. */
 function reviewerSection(dir = __dirname) {
-  return ["## Attack classes", "",
-    "These are the ordinary attack classes of this skill (ATTACK-CLASSES.md). Apply each class that fits the code to it, as the method says. They say what to look for; the rules and the output format above still decide what you report.", "",
-    render(ORDINARY, dir)].join("\n");
+  return [
+    "## Attack classes",
+    "",
+    "These are the ordinary attack classes of this skill (ATTACK-CLASSES.md). Apply each class that fits the code to it, as the method says. They say what to look for; the rules and the output format above still decide what you report.",
+    "",
+    render(ORDINARY, dir),
+  ].join("\n");
 }
 
 /** The keep and drop rules that every reviewer and every pass applies (unit-review/candidate-rules.md), with its parts. */
@@ -313,7 +443,10 @@ const partsCache = new Map();
 function promptParts(dir = __dirname) {
   if (partsCache.has(dir)) return partsCache.get(dir);
   const parts = new Map();
-  for (const block of fs.readFileSync(path.join(dir, PARTS_FILE), "utf8").split(/\n(?=## )/).slice(1)) {
+  for (const block of fs
+    .readFileSync(path.join(dir, PARTS_FILE), "utf8")
+    .split(/\n(?=## )/)
+    .slice(1)) {
     const [head, ...body] = block.split("\n");
     const name = head.replace(/^## /, "").trim();
     if (!/^[A-Z_]+$/.test(name)) throw new Error(`${PARTS_FILE}: the part name ${name} is not in capitals`);
@@ -363,8 +496,14 @@ function withParts(text, vars = {}, dir = __dirname) {
   });
   // The levels are those of the gate, which checks every reply (loaded here, so that the gate can load this file).
   const gate = require("./diff-review/gate.cjs");
-  const values = { SEVERITIES: [...gate.SEVERITIES].reverse().join(" | "), CONFIDENCES: [...gate.CONFIDENCES].reverse().join(" | "), ...vars };
-  return filled.replace(/\{\{([A-Z_]+)\}\}/g, (all, name) => (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : all));
+  const values = {
+    SEVERITIES: [...gate.SEVERITIES].reverse().join(" | "),
+    CONFIDENCES: [...gate.CONFIDENCES].reverse().join(" | "),
+    ...vars,
+  };
+  return filled.replace(/\{\{([A-Z_]+)\}\}/g, (all, name) =>
+    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : all,
+  );
 }
 
 /**
@@ -388,4 +527,23 @@ function skillVersion(dir = __dirname) {
   return h.digest("hex").slice(0, 12);
 }
 
-module.exports = { COMPANION_FILES, COMPANION_LIMITS, LIFECYCLE, MORE_FILE, ORDINARY, candidateRules, codeWords, companionParts, companionScores, companionSection, moreChecks, promptPart, promptParts, skillVersion, classBlock, render, reviewerSection, withParts };
+module.exports = {
+  COMPANION_FILES,
+  COMPANION_LIMITS,
+  LIFECYCLE,
+  MORE_FILE,
+  ORDINARY,
+  candidateRules,
+  codeWords,
+  companionParts,
+  companionScores,
+  companionSection,
+  moreChecks,
+  promptPart,
+  promptParts,
+  skillVersion,
+  classBlock,
+  render,
+  reviewerSection,
+  withParts,
+};

@@ -1093,6 +1093,13 @@
       "when": 1797968004639,
       "tag": "0155_scan_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1797968681093,
+      "tag": "0156_tenant_source_app_installs",
+      "breakpoints": true
     }
   ]
 }

@@ -39,6 +39,7 @@ export const OTHER_RUNNER_NAME = "runner-of-the-other";
 export const NOT_TENANT_ROUTES: readonly string[] = [
   "GET /usage/plan/offers",
   "POST /stripe/webhook",
+  "POST /source-app/webhook",
   "GET /auth/*",
   "POST /auth/*",
   "POST /sign-up",
@@ -310,6 +311,8 @@ export const CROSS_ACCOUNT_CASES = {
     expect: "not-found",
   },
   "GET /runners": { kind: "run", path: "/runners", expect: "empty" },
+  "GET /source-app/installs": { kind: "run", path: "/source-app/installs", expect: "empty" },
+  "POST /source-app/installs": serviceTest("modules/source-app/__tests__/source-app-install.test.ts"),
   "DELETE /runners/:runnerId": {
     kind: "run",
     path: `/runners/${OTHER_RUNNER_ID}`,

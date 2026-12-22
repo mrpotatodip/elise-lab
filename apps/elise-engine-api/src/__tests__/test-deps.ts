@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { AppDeps } from "#/types/variables";
 import { fakeStripe } from "./fake-stripe";
+import { fakeSourceForge } from "./fake-source-forge";
 import { fakeTypeSafe } from "./fake-typesafe";
 import { memoryRunnerMailboxes } from "./memory-runner-mailbox";
 import { memoryScanRepo } from "./memory-scan-repo";
@@ -43,5 +44,6 @@ export const testDeps = (overrides: Partial<AppDeps> = {}): AppDeps => ({
   withOwner: noOwnerDb,
   stripe: () => fakeStripe().gateway,
   typesafe: () => fakeTypeSafe().gateway,
+  sourceApp: () => fakeSourceForge().gateway,
   ...overrides,
 });

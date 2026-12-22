@@ -1,4 +1,5 @@
 # Data Isolation and Lifecycle Hunting
+
 Signals: tenant, account_?id, org_?id, organization_?id, owner_?id, workspace_?id, zone_?id, site_?id, project_?id, team_?id, space_?id, realm_?id, (zone|account)_?tag, soft_?delete, deleted_?at, purge, retention, backup, restore, export_?(job|data|csv), gdpr
 Path signals: tenant, account, owner, export, backup, restore, retention, delet
 
@@ -19,6 +20,7 @@ Split large targets by primary storage, cache/search, object/blob storage, analy
 ```
 
 ## Tenant and object-isolation attack classes (subagent_type: `general`)
+
 Signals: tenant, account_id, org_id, owner_id, workspace_id, namespace, zone_id, zone_tag, account_tag, site_id, project_id, team_id, space_id, realm
 
 **Missing tenant or owner enforcement**
@@ -34,6 +36,7 @@ Row-level policy, ORM default scopes, authorization filters, and raw/bypass clie
 Object keys, attachment IDs, version IDs, shared links, or signed URLs permit operations or namespaces beyond the issuing principal's access, or remain valid after the underlying ACL changes. Bind operation, exact object/version, audience, expiry, and tenant.
 
 ## Derived-data and disclosure attack classes (subagent_type: `general`)
+
 Signals: index, search, analytics, trace, metric
 
 **Search, cache, and index ACL drift**
@@ -46,6 +49,7 @@ Private content or credentials are emitted into systems with broader access, lon
 Counts, filters, ordering, errors, unique constraints, timings, notification behavior, or existence checks disclose protected object or account state. Require a concrete confidential predicate and observable distinction, not general response variance.
 
 ## Export, backup, restore, and migration attack classes (subagent_type: `general`)
+
 Signals: export, backup, restore, migrat, import, snapshot, replica, region, residency
 
 **Export and backup scope expansion**
@@ -61,6 +65,7 @@ Old records lack tenant/ACL/lifecycle fields, incompatible IDs collide, or parti
 Encryption keys, storage accounts, cross-region replicas, restoration environments, or support snapshots have broader identity or tenant scope than primary data. Source can confirm only in-repo policy; hosted access and retention require `needs_validation`. When a tenant restricts where data or keys may be stored or processed, does every derived copy (cache, log, analytics, backup, failover, support export) obey it? Does a fallback route send the data to another region when the allowed one is unavailable?
 
 ## Deletion, revocation, and lifecycle attack classes (subagent_type: `general`)
+
 Signals: delete, soft_delete, revok, expire, retention, purge, tombstone
 
 **Soft-delete and tombstone bypass**

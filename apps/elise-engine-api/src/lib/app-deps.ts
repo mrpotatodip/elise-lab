@@ -18,6 +18,8 @@ import { InternalServiceError } from "#/lib/errors";
 import { STRIPE_NOT_CONFIGURED_MESSAGE } from "#/modules/stripe/constants";
 import { verifyTurnstileToken } from "#/modules/sign-up/lib";
 import { stripeGateway } from "#/modules/stripe/lib";
+import { SOURCE_APP_NOT_CONFIGURED_MESSAGE } from "#/modules/source-app/constants";
+import { sourceAppGateway } from "#/modules/source-app/lib";
 import { twoFactorStatusEffect } from "#/modules/two-factor";
 import { typesafeGateway } from "#/modules/typesafe";
 import { monthSpendEffect, monthStartOf } from "#/modules/usage";
@@ -81,4 +83,8 @@ export const realAppDeps: AppDeps = {
     });
   },
   typesafe: (env) => (env.TYPESAFE_API_KEY ? typesafeGateway(env.TYPESAFE_API_KEY) : null),
+  sourceApp: (env) => {
+    if (!env.SOURCE_APP_SECRET) throw new InternalServiceError(SOURCE_APP_NOT_CONFIGURED_MESSAGE);
+    return sourceAppGateway(env.SOURCE_APP_SECRET);
+  },
 };

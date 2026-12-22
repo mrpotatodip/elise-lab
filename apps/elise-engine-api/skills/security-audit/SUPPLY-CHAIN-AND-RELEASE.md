@@ -1,5 +1,6 @@
 # Supply Chain and Release Hunting
-Signals: pull_request_target\b, GITHUB_TOKEN\b, actions/checkout\b, secrets\.\w, npm (install|ci|publish)\b, pip install\b, curl [^\n|]*\|\s*(ba)?sh\b, postinstall\b, cosign\b, sigstore\b, goreleaser\b
+
+Signals: pull_request_target\b, GITHUB_TOKEN\b, actions/checkout\b, secrets\.\w, npm (install|ci|publish)\b, pip install\b, curl [^\n|]_\|\s_(ba)?sh\b, postinstall\b, cosign\b, sigstore\b, goreleaser\b
 Path signals: (^|/)(\.github/workflows/|\.gitlab-ci|\.circleci/|\.buildkite/), (^|/)(Jenkinsfile|package\.json|go\.mod|Cargo\.toml|pyproject\.toml|Gemfile|pom\.xml|build\.gradle(\.kts)?|\.npmrc|\.goreleaser\.ya?ml)$
 
 #### When to use this file
@@ -19,6 +20,7 @@ Split large targets into dependency resolution, CI isolation, artifact provenanc
 ```
 
 ## Dependency and build-input attack classes (subagent_type: `general`)
+
 Signals: dependencies, devdependencies, lockfile, registry, npmrc, install
 
 **Dependency source and namespace confusion**
@@ -34,6 +36,7 @@ Schemas, vendored archives, generated clients, localization, documentation examp
 Secrets, local configuration, repository metadata, test fixtures, or developer artifacts enter a package or image because the build context and ignore rules exceed intended release inputs. Confirm that the resulting artifact exposes a real credential, private data, or privileged configuration.
 
 ## CI and automation attack classes (subagent_type: `general`)
+
 Signals: workflow, pull_request_target, github_token, runs_on, artifact
 
 **Untrusted code in a privileged workflow**
@@ -49,6 +52,7 @@ A lower-trust job can populate a cache, artifact, shared workspace, or output th
 CI jobs receive permissions beyond the operation, repository, environment, or duration needed, and untrusted job inputs can select the affected resource. Missing least privilege alone is hardening; require a reachable privileged action.
 
 ## Release and update attack classes (subagent_type: `general`)
+
 Signals: release, publish, cosign, sigstore, provenance
 
 **Build-to-promotion substitution**

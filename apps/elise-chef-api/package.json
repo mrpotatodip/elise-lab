@@ -7,9 +7,6 @@
   "imports": {
     "#/*": "./src/*"
   },
-  "externalReads": [
-    "scripts/env-schema.mjs"
-  ],
   "scripts": {
     "dev": "node ../../scripts/env-schema.mjs check . && wrangler dev",
     "dev:log": "node ../../scripts/env-schema.mjs check . && wrangler dev > .dev.log 2>&1",
@@ -37,5 +34,8 @@
     "typescript": "^5.4.5",
     "vitest": "^4.1.7",
     "wrangler": "^4.147.0"
-  }
+  },
+  "externalReads": [
+    "scripts/env-schema.mjs"
+  ]
 }

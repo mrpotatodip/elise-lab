@@ -19,6 +19,7 @@ export * from "./tenant-owner-transfers";
 export * from "./tenant-anthropic-keys";
 export * from "./tenant-data-keys";
 export * from "./tenant-runners";
+export * from "./tenant-source-app-installs";
 export * from "./tenant-cli-access";
 export * from "./platform-runner-device-logins";
 export * from "./scan-runner-jobs";

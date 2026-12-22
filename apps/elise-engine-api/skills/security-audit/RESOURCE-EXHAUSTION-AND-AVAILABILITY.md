@@ -1,4 +1,5 @@
 # Resource Exhaustion and Availability Hunting
+
 Signals: regexp?\b, new RegExp, recurs, alloc, limit, timeout, deadline, max_?(size|len|length|depth|bytes|count|items)\b, decompress, gunzip, zlib, backoff, retries, throttl, quota, concurrency
 Path signals: limit, quota, throttl, parser, regex
 
@@ -19,6 +20,7 @@ Use `MEMORY-SAFETY-AND-BINARY.md` for memory-integrity defects and `PROTOCOLS-RP
 ```
 
 ## Computational amplification attack classes (subagent_type: `general`)
+
 Signals: regex, regexp, recurs, decompress, gunzip, inflate, zlib, depth, nested, complexity
 
 **Superlinear parsing, matching, or evaluation**
@@ -31,6 +33,7 @@ Compressed, sparse, nested, aliased, or encoded input expands far beyond the che
 A small request creates broad scans, pathological joins, fan-out, unbounded sort/aggregation, or many downstream calls because query depth, filter cardinality, pagination, or expansion fields are not bounded. Confirm authorization does not intentionally permit the same resource scope.
 
 ## Resource accumulation attack classes (subagent_type: `general`)
+
 Signals: buffer, readall, unbounded, cardinality, tempfile, mktemp, goroutine, cancel
 
 **Unbounded buffering and cardinality**
@@ -43,6 +46,7 @@ Malformed or canceled work misses cleanup and retains sockets, files, database c
 Client timeout, disconnect, canceled job, or failed authorization returns control but leaves database, model, network, or worker work running. Trace cancellation and deadline propagation through every layer.
 
 ## Quota and scheduling attack classes (subagent_type: `general`)
+
 Signals: quota, ratelimit, rate_limit, throttl, limiter, pool, semaphore, priority, concurrency, frame, hpack, qpack, dnssec
 
 **Pre-authentication work imbalance**
@@ -55,6 +59,7 @@ Accounting uses attacker-influenceable IP, route, tenant, key prefix, task ID, o
 Low-priority or attacker-controlled jobs hold shared locks, workers, database pools, event-loop turns, or scheduler priority needed by unrelated users. Require a path that bypasses queue/concurrency fairness or retains a slot beyond its deadline.
 
 ## Failure and recovery attack classes (subagent_type: `general`)
+
 Signals: retry, retries, backoff, panic, deadlock, fallback, circuit, poison, crash
 
 **Reachable fatal error or deadlock**

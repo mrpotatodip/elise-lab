@@ -5,7 +5,12 @@
     "ledger": [
       {
         "coverage_id": "a",
-        "canonical_refs": { "surface": "a.ts", "boundary": "boundary", "subsystem": "packages/api", "attack_class": "ATTACK-CLASSES.md#Access control" },
+        "canonical_refs": {
+          "surface": "a.ts",
+          "boundary": "boundary",
+          "subsystem": "packages/api",
+          "attack_class": "ATTACK-CLASSES.md#Access control"
+        },
         "surface": "a.ts",
         "boundary": "boundary",
         "subsystem": "packages/api",
@@ -21,7 +26,16 @@
             "status": "covered",
             "agent_id": "hunter-1",
             "reviewed_paths": ["src/a.ts"],
-            "local_checks": [{ "agent_id": "hunter-1", "reviewed_paths": ["src/a.ts"], "invariant": "The route checks the owner", "method": "source", "result": "src/a.ts checks the owner before the read", "artifact": null }],
+            "local_checks": [
+              {
+                "agent_id": "hunter-1",
+                "reviewed_paths": ["src/a.ts"],
+                "invariant": "The route checks the owner",
+                "method": "source",
+                "result": "src/a.ts checks the owner before the read",
+                "artifact": null
+              }
+            ],
             "result_fingerprints": [],
             "unresolved": [],
             "reassignment_reason": "The delete path was not read"
@@ -31,13 +45,27 @@
         "status": "covered",
         "agent_id": "hunter-3",
         "reviewed_paths": ["src/a.ts"],
-        "local_checks": [{ "agent_id": "hunter-3", "reviewed_paths": ["src/a.ts"], "invariant": "The delete path checks the owner", "method": "source", "result": "src/a.ts checks the owner before the delete", "artifact": null }],
+        "local_checks": [
+          {
+            "agent_id": "hunter-3",
+            "reviewed_paths": ["src/a.ts"],
+            "invariant": "The delete path checks the owner",
+            "method": "source",
+            "result": "src/a.ts checks the owner before the delete",
+            "artifact": null
+          }
+        ],
         "result_fingerprints": [],
         "unresolved": []
       },
       {
         "coverage_id": "b",
-        "canonical_refs": { "surface": "b.ts", "boundary": "boundary", "subsystem": "packages/api", "attack_class": "ATTACK-CLASSES.md#Access control" },
+        "canonical_refs": {
+          "surface": "b.ts",
+          "boundary": "boundary",
+          "subsystem": "packages/api",
+          "attack_class": "ATTACK-CLASSES.md#Access control"
+        },
         "surface": "b.ts",
         "boundary": "boundary",
         "subsystem": "packages/api",
@@ -53,8 +81,22 @@
         "agent_id": "hunter-2",
         "reviewed_paths": ["src/b.ts"],
         "local_checks": [
-          { "agent_id": "hunter-2", "reviewed_paths": ["src/b.ts"], "invariant": "The route checks the owner", "method": "source", "result": "src/b.ts reads without a check", "artifact": null },
-          { "agent_id": "checker-1", "reviewed_paths": ["src/b.ts"], "invariant": "The route checks the owner", "method": "source", "result": "confirmed from src/b.ts", "artifact": null }
+          {
+            "agent_id": "hunter-2",
+            "reviewed_paths": ["src/b.ts"],
+            "invariant": "The route checks the owner",
+            "method": "source",
+            "result": "src/b.ts reads without a check",
+            "artifact": null
+          },
+          {
+            "agent_id": "checker-1",
+            "reviewed_paths": ["src/b.ts"],
+            "invariant": "The route checks the owner",
+            "method": "source",
+            "result": "confirmed from src/b.ts",
+            "artifact": null
+          }
         ],
         "result_fingerprints": ["fp-b"],
         "unresolved": []
