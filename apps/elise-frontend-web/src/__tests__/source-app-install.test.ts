@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SOURCE_APP_SETUP_CODE_MAX } from "@repo/contracts/elise";
 import { SourceAppSetupSearchSchema } from "#/modules/source-app/schemas";
-import { sourceAppInstallUrl } from "#/modules/source-app/utils";
+import { sourceAppInstallUrl, sourceCheckCapOf } from "#/modules/source-app/utils";
 
 describe("the link that starts the install on TanStack Source", () => {
   it("points at the app's page on Source", () => {
@@ -31,4 +31,21 @@ describe("the setup URL Source sends the installer back to", () => {
   ])("drops $name, so the page shows no Connect button", ({ search }) => {
     expect(SourceAppSetupSearchSchema.parse(search).code).toBeUndefined();
   });
+});
+
+describe("the Budget cap typed for a repo's pull request check", () => {
+  it.each([
+    { text: "24", cap: 24 },
+    { text: " 5.5 ", cap: 5.5 },
+    { text: "1", cap: 1 },
+  ])("reads $text as $cap", ({ text, cap }) => {
+    expect(sourceCheckCapOf(text)).toBe(cap);
+  });
+
+  it.each(["", "abc", "0", "0.5", "24.01", "25", "-3", "Infinity"])(
+    "refuses %j, so the engine never gets a cap over the limit",
+    (text) => {
+      expect(sourceCheckCapOf(text)).toBeNull();
+    },
+  );
 });

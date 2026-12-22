@@ -6,6 +6,7 @@ import {
   SOURCE_APP_POWER,
   SourceAppInstallsCard,
   sourceAppInstallsQuery,
+  SourceRepoChecks,
   sourceAppSlugQuery,
 } from "#/modules/source-app";
 
@@ -32,6 +33,9 @@ function SourceAppPage() {
       />
       <Suspense fallback={null}>
         <SourceAppInstallsCard />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SourceRepoChecks />
       </Suspense>
     </>
   );
