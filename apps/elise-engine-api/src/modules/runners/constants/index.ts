@@ -65,5 +65,7 @@ export const RUNNER_FIX_CHECK_UNSUPPORTED =
   "runner_id: this Runner would run a fix check as a full Scan. Update the Runner on that computer and let it connect, then start the fix check again.";
 export const RUNNER_PROVIDER_UNSUPPORTED =
   "runner_id: this Runner cannot read repos on TanStack Source. Update the Runner on that computer and let it connect, then start the Scan again.";
+export const RUNNER_DIFF_SCAN_UNSUPPORTED =
+  "runner_id: this Runner cannot run a diff Scan of a pull request. Update the Runner on that computer and let it connect, then start the Scan again.";
 export const RUNNER_ARCHIVE_UNSUPPORTED =
   "runner_id: this Runner cannot read uploaded zips. Update the Runner on that computer and let it connect, then start the Scan again.";

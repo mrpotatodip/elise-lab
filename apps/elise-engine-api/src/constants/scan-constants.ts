@@ -20,8 +20,10 @@ export const SCAN_REPORT_FILES = [
 export const OPEN_PROBLEM_CHECKS_FILE = "open-problem-checks.json";
 export const FIX_CHECK_ANSWERS_FILE = "fix-check-answers.json";
 export const STATUS_FACTS_FILE = "status-facts.json";
+export const DIFF_SCAN_LINES_FILE = "changed-lines.json";
 export const SCAN_KEPT_FILES = [
   ...SCAN_REPORT_FILES,
+  DIFF_SCAN_LINES_FILE,
   "architecture.md",
   STATUS_FACTS_FILE,
   OPEN_PROBLEM_CHECKS_FILE,

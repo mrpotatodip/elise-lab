@@ -166,6 +166,14 @@ fn git(record: &Path, args: &[String]) {
                 fs::write(path, file["text"].as_str().unwrap()).unwrap();
             }
         }
+        "-c" if args.get(2).map(String::as_str) == Some("diff") => {
+            print!("{}", fs::read_to_string(record.join("diff-output.txt")).unwrap_or_default());
+        }
+        "rev-parse" => match args.get(1).map(String::as_str) {
+            Some("HEAD") => println!("0123456789abcdef0123456789abcdef01234567"),
+            Some(_) => println!("89abcdef0123456789abcdef0123456789abcdef"),
+            None => {}
+        },
         "-C" => match (args.get(2).map(String::as_str), args.get(3).map(String::as_str)) {
             (Some("rev-parse"), Some("HEAD")) => println!("0123456789abcdef0123456789abcdef01234567"),
             (Some("rev-parse"), Some("--abbrev-ref")) => println!("main"),

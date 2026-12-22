@@ -70,6 +70,8 @@ pub struct Job {
     pub(super) priors_json: String,
     #[serde(default)]
     pub(super) verify_only: bool,
+    #[serde(default)]
+    pub(super) diff_base: Option<String>,
     #[serde(skip)]
     pub(super) new_flow: bool,
 }

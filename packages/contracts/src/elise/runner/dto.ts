@@ -186,6 +186,14 @@ export const RunnerJobSchema = z.object({
   // -----
   earlierScanIds: z.array(z.string()).optional(),
   verifyOnly: z.boolean().optional(),
+  // -----
+  // Set only on a diff Scan: the branch the pull request goes into.
+  // ref is the branch it comes from. The Runner reads the whole pull
+  // request (ref against the merge base with diffBase) and sends the
+  // changed lines as the file changed-lines.json. Only a Runner that
+  // listed diff_scan in its claim is ever handed one.
+  // -----
+  diffBase: z.string().optional(),
 });
 
 export const RunnerPhaseAgentRunsSchema = z.object({

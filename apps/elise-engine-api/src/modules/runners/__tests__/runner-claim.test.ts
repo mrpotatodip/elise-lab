@@ -251,6 +251,61 @@ describe("a Scan of a TanStack Source repo", () => {
   });
 });
 
+describe("a diff Scan of a pull request", () => {
+  const startDiffScan = async (runnerId: string) => {
+    counter += 1;
+    const scanId = `claim-scan-${counter}`;
+    const options: ScanOptions = { ...OPTIONS, diffBase: "main" };
+    await test.raw.insert(scans).values(scanValues(tenantId, repoId, scanId, NOW, { kind: "diff", ref: "feature/x" }));
+    const params: ScanParams = {
+      scanId,
+      accountId: tenantId,
+      repo: "https://github.com/octocat/Hello-World",
+      ref: "feature/x",
+      options,
+      keySource: "account",
+      runnerId,
+      kind: "diff",
+      createdAt: NOW,
+    };
+    await runnerSandbox(test.http, params, runnerId, mailboxOf, undefined, TEST_DATA_MASTER_KEY).launchAgent(options);
+    return scanId;
+  };
+
+  it("is kept from a Runner that does not list diff_scan, and handed with its base to one that does", async () => {
+    const runner = await pairedRunner();
+    const scanId = await startDiffScan(runner.id);
+
+    const withheld = await claim(runner.token, ["git", "tanstack", "verify_fix"]);
+    const handed = ClaimEnvelope.parse((await claim(runner.token, ["git", "diff_scan"])).body).data;
+
+    expect({ withheld: withheld.body, handed: handed?.scanId, ref: handed?.ref, base: handed?.diffBase }).toEqual({
+      withheld: { data: null, error: null },
+      handed: scanId,
+      ref: "feature/x",
+      base: "main",
+    });
+  });
+
+  it("is kept from a Runner that does not list diff_scan when that Scan is asked for by id", async () => {
+    const runner = await pairedRunner();
+    const scanId = await startDiffScan(runner.id);
+
+    const withheld = await claim(runner.token, ["git"], scanId);
+
+    expect(withheld.body).toEqual({ data: null, error: null });
+  });
+
+  it("gives no other Scan a base", async () => {
+    const runner = await pairedRunner();
+    const { scanId } = await startScan(runner.id);
+
+    const handed = ClaimEnvelope.parse((await claim(runner.token, ["git", "diff_scan"], scanId)).body).data;
+
+    expect(handed).not.toHaveProperty("diffBase");
+  });
+});
+
 describe("a claim with a note", () => {
   it("gets the Scan started after the Runner was told there was nothing", async () => {
     const runner = await pairedRunner();

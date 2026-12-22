@@ -412,6 +412,14 @@ describe("reporting a job", () => {
     });
   });
 
+  it("keeps the changed lines a diff Scan reports", async () => {
+    const scanId = await claimed();
+    const lines = JSON.stringify({ files: [{ path: "a.ts", added: [[1, 2]], changed: [], removed: [] }] });
+    await report(scanId, { state: "succeeded", files: { ...FILES, "changed-lines.json": lines } });
+
+    expect(JSON.parse((await jobOf(scanId)).filesJson ?? "{}")).toEqual({ ...FILES, "changed-lines.json": lines });
+  });
+
   it("stores the job's text and the Runner's files and error sealed, and still hands the Runner the plain text", async () => {
     const scanId = await claimed();
     const [queued] = await test.raw.select().from(scanRunnerJobs).where(eq(scanRunnerJobs.scanId, scanId));

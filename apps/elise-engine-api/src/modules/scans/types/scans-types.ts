@@ -39,6 +39,7 @@ export type RunnerSources = (runnerId: string) => Effect.Effect<string[] | null,
 
 export type LinkArchive = (link: ScanArchiveLink) => Effect.Effect<void, Invalid | DbError>;
 
+export type DiffScanInput = { base: string };
 export type QueuedScan = { params: ScanParams; holdUsd: number };
 export type SettleStopped = (input: {
   accountId: string;

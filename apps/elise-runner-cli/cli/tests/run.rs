@@ -446,7 +446,7 @@ fn a_passing_branch_list_prints_nothing_new_and_the_clone_goes_on() {
 
 // The Runner tells Elise which job sources it reads, so Elise hands it upload Scans.
 #[test]
-fn a_claim_reports_that_this_runner_reads_git_archives_and_cross_checks() {
+fn a_claim_reports_that_this_runner_reads_git_archives_cross_checks_and_diff_scans() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     runner.stub_tools(&["claude", "node"]);
@@ -455,7 +455,7 @@ fn a_claim_reports_that_this_runner_reads_git_archives_and_cross_checks() {
 
     assert_eq!(
         engine.claims(),
-        [serde_json::json!({ "sources": ["git", "archive", "cross_check", "verify_fix", "tanstack"], "ownModel": true })]
+        [serde_json::json!({ "sources": ["git", "archive", "cross_check", "verify_fix", "tanstack", "diff_scan"], "ownModel": true })]
     );
 }
 

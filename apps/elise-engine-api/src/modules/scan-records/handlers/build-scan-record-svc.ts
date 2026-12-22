@@ -112,7 +112,7 @@ const readProfileScan = (
     const openProblemChecks = yield* openProblemChecksOf(
       yield* readText(reports, params, OPEN_PROBLEM_CHECKS_FILE, unsealer),
     );
-    const scoped = (params.options.scopePaths?.length ?? 0) > 0;
+    const scoped = (params.options.scopePaths?.length ?? 0) > 0 || params.options.diffBase !== undefined;
     const check =
       params.runnerId && !scoped
         ? checkRunnerProfile(params.options.profile, { report, ledger, metadata, findings: findingsText })
