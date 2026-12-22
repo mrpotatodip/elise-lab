@@ -237,11 +237,12 @@ export const verifyOnlyScanEffect = (
     catch: toDbError,
   }).pipe(Effect.map(([row]) => row?.verifyOnly ?? false));
 
-export const findingRepoIdEffect = (
+const repoIdOfFinding = (
   db: Pick<AppDbType, "select">,
   tenantId: string,
   repoName: string,
   fingerprint: string,
+  kind: "full" | "diff",
 ): Effect.Effect<string | null, DbError> =>
   Effect.tryPromise({
     try: () =>
@@ -254,7 +255,7 @@ export const findingRepoIdEffect = (
           and(
             eq(scanFindings.tenantId, tenantId),
             ne(scans.status, "running"),
-            ne(scans.kind, "diff"),
+            kind === "diff" ? eq(scans.kind, "diff") : ne(scans.kind, "diff"),
             sameRepoNamed(tenantId, repoName),
             eq(scanFindings.fingerprint, fingerprint),
           ),
@@ -262,6 +263,20 @@ export const findingRepoIdEffect = (
         .limit(1),
     catch: toDbError,
   }).pipe(Effect.map((rows) => rows[0]?.repoId ?? null));
+
+export const findingRepoIdEffect = (
+  db: Pick<AppDbType, "select">,
+  tenantId: string,
+  repoName: string,
+  fingerprint: string,
+): Effect.Effect<string | null, DbError> => repoIdOfFinding(db, tenantId, repoName, fingerprint, "full");
+
+export const diffFindingRepoIdEffect = (
+  db: Pick<AppDbType, "select">,
+  tenantId: string,
+  repoName: string,
+  fingerprint: string,
+): Effect.Effect<string | null, DbError> => repoIdOfFinding(db, tenantId, repoName, fingerprint, "diff");
 
 const DAY_MS = 86_400_000;
 
@@ -358,7 +373,8 @@ const isUnproven = (
   tenantId: string,
   repoId: string,
   fingerprint: string,
-): Effect.Effect<boolean, DbError> =>
+  kind: "full" | "diff",
+): Effect.Effect<boolean | null, DbError> =>
   Effect.tryPromise({
     try: () =>
       db
@@ -370,7 +386,7 @@ const isUnproven = (
             eq(scanFindings.tenantId, tenantId),
             eq(scans.repoId, repoId),
             ne(scans.status, "running"),
-            ne(scans.kind, "diff"),
+            kind === "diff" ? eq(scans.kind, "diff") : ne(scans.kind, "diff"),
             eq(scanFindings.fingerprint, fingerprint),
           ),
         )
@@ -379,6 +395,7 @@ const isUnproven = (
   }).pipe(
     Effect.map((records) => {
       const [latest] = records;
+      if (!latest) return null;
       const newest = records.filter((record) =>
         latest.commit === null ? record.scanId === latest.scanId : record.commit === latest.commit,
       );
@@ -403,8 +420,12 @@ export const setTriageEffect = (
     const note = body.note?.trim() ? body.note : null;
     if (accepting && (body.acceptDays === undefined || !note))
       return yield* new Invalid({ message: "An accepted risk needs a reason and a number of days" });
-    if (body.status === "false_positive" && !note && (yield* isUnproven(db, tenantId, repoId, body.fingerprint)))
-      return yield* new Invalid({ message: UNPROVEN_DISMISSAL_MESSAGE, code: FINDING_NEEDS_NOTE_CODE });
+    if (body.status === "false_positive" && !note) {
+      const unproven =
+        (yield* isUnproven(db, tenantId, repoId, body.fingerprint, "full")) ??
+        (yield* isUnproven(db, tenantId, repoId, body.fingerprint, "diff"));
+      if (unproven) return yield* new Invalid({ message: UNPROVEN_DISMISSAL_MESSAGE, code: FINDING_NEEDS_NOTE_CODE });
+    }
     const duplicateOf = body.status === "duplicate" ? (body.duplicateOf ?? null) : null;
     if (body.status === "duplicate" && !duplicateOf)
       return yield* new Invalid({ message: "A duplicate needs the Finding it duplicates" });

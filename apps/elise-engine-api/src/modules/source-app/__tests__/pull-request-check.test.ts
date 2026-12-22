@@ -14,7 +14,7 @@ import {
   tenantSourceRepoChecks,
   tenantSubscriptions,
 } from "@repo/db-elise";
-import type { FindingTriageBody } from "@repo/contracts/elise";
+import { FINDING_NEEDS_NOTE_CODE, type FindingTriageBody } from "@repo/contracts/elise";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
@@ -568,13 +568,13 @@ describe("a decision on an introduced Finding", () => {
   beforeAll(async () => {
     await giveDataKey(test, accountId);
   });
-  const critical = (scanId: string) => ({
+  const critical = (scanId: string, status: "confirmed" | "needs_validation" = "confirmed") => ({
     tenantId: accountId,
     scanId,
     findingId: `${scanId}-1`,
     fingerprint: FP,
-    status: "confirmed" as const,
-    severity: "critical" as const,
+    status,
+    severity: status === "confirmed" ? ("critical" as const) : null,
     title: "problem",
     class: "authz",
     file: "src/a.ts",
@@ -582,7 +582,10 @@ describe("a decision on an introduced Finding", () => {
     origin: "new" as const,
   });
 
-  const withIntroduced = async () => {
+  const withIntroduced = async (
+    found: { alsoInFullScan?: boolean; status?: "confirmed" | "needs_validation" } = {},
+  ) => {
+    const { alsoInFullScan = true, status = "confirmed" } = found;
     await turnOn();
     await pullRequest();
     const [pull] = await pullScans();
@@ -592,13 +595,15 @@ describe("a decision on an introduced Finding", () => {
       .set({ status: "succeeded", partial: false, finishedAt: NOW, commitSha: "sha-1" })
       .where(eq(scans.id, scanId));
     await keepChangedLines(scanId, [{ path: "src/a.ts", changed: [[10, 10]] }]);
-    await test.raw.insert(scanFindings).values(critical(scanId));
-    const diffScan = await scanRow(scanId);
-    const baseId = `${scanId}-base`;
-    await test.raw
-      .insert(scans)
-      .values(scanValues(accountId, diffScan.repoId ?? "", baseId, "2026-12-01T00:00:00Z", { repo: diffScan.repo }));
-    await test.raw.insert(scanFindings).values(critical(baseId));
+    await test.raw.insert(scanFindings).values(critical(scanId, status));
+    if (alsoInFullScan) {
+      const diffScan = await scanRow(scanId);
+      const baseId = `${scanId}-base`;
+      await test.raw
+        .insert(scans)
+        .values(scanValues(accountId, diffScan.repoId ?? "", baseId, "2026-12-01T00:00:00Z", { repo: diffScan.repo }));
+      await test.raw.insert(scanFindings).values(critical(baseId));
+    }
     await syncOf(scanId);
     return scanId;
   };
@@ -643,5 +648,37 @@ describe("a decision on an introduced Finding", () => {
     );
 
     expect([accepted.status, whileOpen, state()]).toEqual([200, "success", "failure"]);
+  });
+
+  describe("when only the diff Scan found it", () => {
+    beforeEach(async () => {
+      await test.raw.delete(scanFindingTriage);
+      await test.raw.delete(scanFindings).where(eq(scanFindings.fingerprint, FP));
+    });
+
+    it("takes a false positive and an accepted risk, and the status follows each", async () => {
+      await withIntroduced({ alsoInFullScan: false });
+
+      const dismissed = await decide({ status: "false_positive" });
+      const afterDismissal = state();
+      await decide({ status: "open" });
+      const accepted = await decide({ status: "accepted_risk", note: "behind the VPN", acceptDays: 30 });
+
+      expect([dismissed.status, afterDismissal, accepted.status, state()]).toEqual([200, "success", 200, "success"]);
+    });
+
+    it("asks what was checked before it dismisses an unproven one, and then takes the note", async () => {
+      await withIntroduced({ alsoInFullScan: false, status: "needs_validation" });
+
+      const bare = await decide({ status: "false_positive" });
+      const withNote = await decide({ status: "false_positive", note: "the guard is in the gateway" });
+
+      expect([bare.status, await bare.json(), withNote.status, state()]).toEqual([
+        400,
+        expect.objectContaining({ error: expect.objectContaining({ code: FINDING_NEEDS_NOTE_CODE }) }),
+        200,
+        "success",
+      ]);
+    });
   });
 });

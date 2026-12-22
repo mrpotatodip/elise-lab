@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
 import type { CommitTotals } from "@repo/contracts/elise";
 import { Button as AgentButton } from "@ui-sdk/react/button";
@@ -11,7 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { cn } from "#/lib/utils";
 import { SCAN_FINDING_STATE_COPY } from "../constants";
-import { scanFindingsQuery } from "../hooks";
+import { scanFindingsQuery, scanKeys } from "../hooks";
 import type { Finding } from "../schemas";
 import { byExposureThenSeverity, scanFindingsPrompt, scanFixCopiedText, scanPlural, scanReportedLabel } from "../utils";
 import { ScanFindingCopy } from "./scan-finding-copy";
@@ -102,9 +102,18 @@ function ScanFindingDecisionLink({ repoId }: { repoId: string | undefined }) {
   );
 }
 
+export type DiffFindingDecision = (input: {
+  finding: Finding;
+  repo: string;
+  repoId: string;
+  onSaved: () => void;
+}) => ReactNode;
+
 type ScanFindingsTableProps = {
   scanId: string;
   repoId?: string;
+  repo?: string;
+  diffDecision?: DiffFindingDecision;
   repoLabel?: string;
   commit?: string;
   commitTotals?: CommitTotals;
@@ -113,7 +122,9 @@ type ScanFindingsTableProps = {
 };
 
 export function ScanFindingsTable(props: ScanFindingsTableProps) {
-  const { scanId, repoId, repoLabel, commit, commitTotals, live = false, searchIncomplete = false } = props;
+  const { scanId, repoId, repo, diffDecision, repoLabel, commit, commitTotals } = props;
+  const queryClient = useQueryClient();
+  const { live = false, searchIncomplete = false } = props;
   const { data } = useSuspenseQuery(scanFindingsQuery(scanId, live));
   const [selected, setSelected] = useState<string | undefined>();
   const sorted = data.toSorted((a, b) =>
@@ -186,7 +197,19 @@ export function ScanFindingsTable(props: ScanFindingsTableProps) {
         finding={selected === undefined ? undefined : sorted[Number(selected)]}
         selected={selected}
         onSelect={setSelected}
-        decision={live ? undefined : <ScanFindingDecisionLink repoId={repoId} />}
+        decision={
+          live ? undefined : diffDecision && repo && repoId ? (
+            sorted[Number(selected)] &&
+            diffDecision({
+              finding: sorted[Number(selected)],
+              repo,
+              repoId,
+              onSaved: () => void queryClient.invalidateQueries({ queryKey: scanKeys.findings(scanId) }),
+            })
+          ) : (
+            <ScanFindingDecisionLink repoId={repoId} />
+          )
+        }
       />
     </>
   );

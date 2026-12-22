@@ -5,6 +5,7 @@ import { Forbidden, Invalid, NotFound, type DbError, type ExternalError } from "
 import { sealerEffect, unsealerEffect } from "#/modules/sealed-data";
 import {
   defaultBranchScannedEffect,
+  diffFindingRepoIdEffect,
   findingRepoIdEffect,
   listFindingsEffect,
   setTriageEffect,
@@ -42,7 +43,9 @@ export const setFindingTriageSvc = (
   masterKey: string | undefined,
 ): Effect.Effect<FindingTriage, NotFound | Forbidden | Invalid | ExternalError | DbError> =>
   Effect.gen(function* () {
-    const repoId = yield* findingRepoIdEffect(db, accountId, body.repo, body.fingerprint);
+    const repoId =
+      (yield* findingRepoIdEffect(db, accountId, body.repo, body.fingerprint)) ??
+      (yield* diffFindingRepoIdEffect(db, accountId, body.repo, body.fingerprint));
     if (!repoId) return yield* new NotFound({ message: "Finding not found" });
     const sealer = yield* sealerEffect(db, masterKey, accountId);
     return yield* setTriageEffect(db, accountId, repoId, body, userId, new Date(), sealer);
