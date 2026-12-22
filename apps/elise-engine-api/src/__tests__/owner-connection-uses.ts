@@ -87,6 +87,11 @@ export const OWNER_CONNECTION_USES = {
     uses: 2,
     reason: "A Workflow step with no request: reads the Plan and settles the Scan's credit hold for the Scan's Account",
   },
+  "modules/source-app/lib/report-pull-status.ts": {
+    uses: 3,
+    reason:
+      "A Workflow step with no request: when a Scan ends, writes the status of its pull request, read by the Scan's ID and Account",
+  },
   "modules/team/api/accept-team-invite.ts": {
     uses: 2,
     reason: "An invite token is looked up before its Account is known",

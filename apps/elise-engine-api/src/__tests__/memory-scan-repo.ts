@@ -181,6 +181,7 @@ export function memoryScanRepo() {
           error: row.error,
           ref: row.ref ?? null,
           fixCheckOf: row.fixCheckOf ?? null,
+          kind: row.kind ?? "full",
           maxBudgetUsd: row.maxBudgetUsd,
           profile: row.profile,
           repoUrl,

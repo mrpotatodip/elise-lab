@@ -56,6 +56,8 @@ export const RESUME_PROFILE_REMOVED_MESSAGE =
   "The quick and deep profiles were removed, so this Scan cannot be resumed. Start a new Scan.";
 export const RESUME_ARCHIVE_MESSAGE =
   "A Scan of an uploaded zip cannot be resumed, because the Runner resumes only a Scan of a git repository. Upload the zip again as a new Scan.";
+export const RESUME_DIFF_MESSAGE =
+  "A diff Scan of a pull request cannot be resumed, because a resumed Scan would lose the base it compares against. Scan the pull request again.";
 export const RESUME_RUNNER_GONE_MESSAGE =
   "A Scan can only resume on the Runner that ran it, and only that Runner's owner can start it. That Runner was removed or belongs to someone else. Start a new Scan on your own Runner.";
 

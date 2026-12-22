@@ -19,6 +19,7 @@ import type { ScanOptions } from "#/schemas";
 import {
   RESUME_ACTIVE_MESSAGE,
   RESUME_CLOUD_MESSAGE,
+  RESUME_DIFF_MESSAGE,
   RESUME_POOL_SPENT_MESSAGE,
   RESUME_SUCCEEDED_MESSAGE,
 } from "#/modules/scans/constants";
@@ -70,10 +71,15 @@ const newRunner = async (name: string) => {
   return created.id;
 };
 
-type Seeded = { status?: "failed" | "stopped" | "succeeded" | "running"; error?: string | null; withJob?: boolean };
+type Seeded = {
+  status?: "failed" | "stopped" | "succeeded" | "running";
+  error?: string | null;
+  withJob?: boolean;
+  kind?: "full" | "diff";
+};
 
 const seedScan = async (
-  { status = "failed", error = "the agent crashed", withJob = true }: Seeded = {},
+  { status = "failed", error = "the agent crashed", withJob = true, kind = "full" }: Seeded = {},
   on = runnerId,
 ) => {
   counter += 1;
@@ -88,6 +94,7 @@ const seedScan = async (
       profile: "standard",
       maxBudgetUsd: "7.00",
       ref: "main",
+      kind,
       error,
       costUsd: "3.2000",
       updatedAt: NOW,
@@ -255,6 +262,12 @@ describe("resuming a Scan", () => {
       message: RESUME_POOL_SPENT_MESSAGE,
     },
     { name: "a cloud Scan", seed: { withJob: false }, code: 400, message: RESUME_CLOUD_MESSAGE },
+    {
+      name: "a diff Scan, which would lose its base",
+      seed: { kind: "diff" as const },
+      code: 400,
+      message: RESUME_DIFF_MESSAGE,
+    },
   ])("refuses $name and creates no Scan", async ({ seed, code, message }) => {
     const old = await seedScan(seed);
     const before = await test.raw.select({ id: scans.id }).from(scans).where(eq(scans.tenantId, tenantId));

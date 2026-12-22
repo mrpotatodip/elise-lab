@@ -74,12 +74,17 @@ describe("writing a scan record", () => {
 describe("the partial flag on a Runner scan's row", () => {
   const RUNNER_ID = "3f2a9c1e-5b7d-4e86-9a0c-1d2e3f4a5b6c";
 
-  const recordRunnerScan = async (scanId: string, files: Record<string, string>, scopePaths?: string[]) => {
+  const recordRunnerScan = async (
+    scanId: string,
+    files: Record<string, string>,
+    scopePaths?: string[],
+    diffBase?: string,
+  ) => {
     const params: ScanParams = {
       scanId,
       accountId: tenantId,
       repo: REPO,
-      options: { ...options, skill: "full", scopePaths },
+      options: { ...options, skill: "full", scopePaths, diffBase },
       runnerId: RUNNER_ID,
       createdAt: new Date().toISOString(),
     };
@@ -134,6 +139,14 @@ describe("the partial flag on a Runner scan's row", () => {
 
     expect(await recordRunnerScan("runner-scoped", files, ["one"])).toBe(true);
     expect(await recordRunnerScan("runner-scoped-empty", files, [])).toBe(false);
+  });
+
+  it("stores a diff Scan that ran its whole work as not partial, and one that ran out of money as partial", async () => {
+    const done = { "findings.json": "[]", "REPORT.md": "# Report" };
+    const broke = { "findings.json": "[]", "REPORT.md": "PARTIAL: money ran out; 2 units were not covered." };
+
+    expect(await recordRunnerScan("runner-diff-done", done, undefined, "main")).toBe(false);
+    expect(await recordRunnerScan("runner-diff-broke", broke, undefined, "main")).toBe(true);
   });
 });
 

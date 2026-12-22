@@ -313,6 +313,24 @@ export const CROSS_ACCOUNT_CASES = {
   "GET /runners": { kind: "run", path: "/runners", expect: "empty" },
   "GET /source-app/installs": { kind: "run", path: "/source-app/installs", expect: "empty" },
   "POST /source-app/installs": serviceTest("modules/source-app/__tests__/source-app-install.test.ts"),
+  "GET /source-app/installs/:installId/included-repos": {
+    kind: "run",
+    path: "/source-app/installs/guard-install/included-repos",
+    expect: "not-found",
+  },
+  "PUT /source-app/checks": {
+    kind: "run",
+    path: "/source-app/checks",
+    method: "PUT",
+    body: { installId: "guard-install", repo: "theirs/repo", runnerId: OTHER_RUNNER_ID },
+    expect: "not-found",
+  },
+  "DELETE /source-app/checks/:checkId": {
+    kind: "run",
+    path: "/source-app/checks/00000000-0000-4000-8000-0000000000e1",
+    method: "DELETE",
+    expect: "not-found",
+  },
   "DELETE /runners/:runnerId": {
     kind: "run",
     path: `/runners/${OTHER_RUNNER_ID}`,

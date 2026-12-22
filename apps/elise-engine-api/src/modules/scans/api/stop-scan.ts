@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
 import { runnerMailboxesOf } from "#/lib/runner-of";
@@ -6,6 +7,7 @@ import type { AppEnv } from "#/types/variables";
 import { jobTakenSvc } from "#/modules/runners/handlers";
 import { settleScanSvc } from "#/modules/scan-settlement";
 import { stopScanSvc } from "#/modules/scans/handlers";
+import { syncPullStatusSvc } from "#/modules/source-app/handlers";
 import { stopScanDoc } from "#/modules/scans/openapi";
 import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 
@@ -31,6 +33,12 @@ app.post(
           (id) => deps.teardownScan(c.env, id),
           (input) => settleScanSvc(db, { ...input, source: { by: "stop" } }),
           (tokenHash) => jobTakenSvc(mailboxOf(tokenHash), scanId),
+        ).pipe(
+          Effect.tap(() =>
+            c.env.SOURCE_APP_SECRET
+              ? syncPullStatusSvc(db, () => deps.sourceApp(c.env), accountId, scanId).pipe(Effect.ignore)
+              : Effect.void,
+          ),
         ),
       ),
     );
