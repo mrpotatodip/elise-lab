@@ -306,7 +306,7 @@ const activeConflictOf =
             db
               .select({ id: scans.id })
               .from(scans)
-              .where(and(eq(scans.repoId, repoId), liveScanStateSql()))
+              .where(and(eq(scans.repoId, repoId), eq(scans.kind, "full"), liveScanStateSql()))
               .limit(1),
           catch: toDbError,
         }).pipe(

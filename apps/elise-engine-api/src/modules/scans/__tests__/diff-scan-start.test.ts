@@ -44,18 +44,23 @@ afterAll(async () => {
   await test.close();
 });
 
-const start = (sources: string[], repo = INPUT.repo, diff = { base: "main" }) => {
+const start = (
+  sources: string[],
+  repo = INPUT.repo,
+  diff: { base: string } | null = { base: "main" },
+  ref = INPUT.ref,
+) => {
   const bindings = fakeBindings();
   const queued = createScanSvc(
     bindings.env,
     neonScanRepo(test.http),
     tenantId,
-    { ...INPUT, repo },
+    { ...INPUT, repo, ref },
     SPEND,
     undefined,
     () => Effect.succeed(sources),
     undefined,
-    diff,
+    diff ?? undefined,
   );
   return { bindings, queued };
 };
@@ -79,5 +84,19 @@ describe("a diff Scan started from engine code", () => {
 
     expect(refused).toMatchObject({ _tag: "Invalid", message: RUNNER_DIFF_SCAN_UNSUPPORTED });
     expect(bindings.createdFull).toEqual([]);
+  });
+});
+
+describe("a diff Scan beside other Scans of the same Repo", () => {
+  const SHARED = "https://github.com/octocat/Shared-Repo";
+
+  it("starts while a full Scan runs, and beside another pull request's diff Scan, but two full Scans still conflict", async () => {
+    await Effect.runPromise(start(["git"], SHARED, null, "main").queued);
+
+    const first = await Effect.runPromise(start(["git", "diff_scan"], SHARED, { base: "main" }, "pr-one").queued);
+    const second = await Effect.runPromise(start(["git", "diff_scan"], SHARED, { base: "main" }, "pr-two").queued);
+    const secondFull = await Effect.runPromise(Effect.flip(start(["git"], SHARED, null, "other").queued));
+
+    expect([first.status, second.status, secondFull._tag]).toEqual(["queued", "queued", "Conflict"]);
   });
 });

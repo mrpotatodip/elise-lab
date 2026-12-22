@@ -247,10 +247,10 @@ export const scans = pgTable(
     uqResumesScan: uniqueIndex("uq_scans_resumes_scan_id")
       .on(t.resumesScanId)
       .where(sql`${t.resumesScanId} is not null`),
-    // One active scan per repo. A scan that stalls is expired before a new one is queued.
+    // One active full scan per repo. A scan that stalls is expired before a new one is queued. A diff Scan of a pull request is not counted: pull requests of one repo run side by side, and beside a full Scan.
     uqActivePerRepo: uniqueIndex("uq_scans_active_per_repo")
       .on(t.repoId)
-      .where(sql`${t.status} in ('queued', 'running')`),
+      .where(sql`${t.status} in ('queued', 'running') and ${t.kind} = 'full'`),
   }),
 );
 

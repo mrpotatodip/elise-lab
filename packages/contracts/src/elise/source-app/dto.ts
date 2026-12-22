@@ -25,6 +25,67 @@ export const SourceAppInstallationEventSchema = z.object({
   installation: z.object({ id: z.union([z.string(), z.number()]).transform(String) }),
 });
 
+// -----
+// The pull request check of one repo (spec #1150). `repo` is Source's
+// full name, `owner/name`. The Budget cap starts at the one Scan cap and
+// the Runner owner can only lower it.
+// -----
+export const SOURCE_REPO_CHECK_MAX_CAP_USD = 24;
+
+export const SourceRepoNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[\w.-]{1,100}\/[\w.-]{1,100}$/, "repo: must be owner/name");
+
+export const SourceRepoCheckBodySchema = z.object({
+  installId: z.string().trim().min(1).max(100),
+  repo: SourceRepoNameSchema,
+  runnerId: z.uuid(),
+  budgetCapUsd: z.number().min(1).max(SOURCE_REPO_CHECK_MAX_CAP_USD).optional(),
+});
+
+export const SourceRepoCheckParamSchema = z.object({ checkId: z.uuid() });
+export const SourceInstallParamSchema = z.object({ installId: z.string().trim().min(1).max(100) });
+
+export const SourceRepoCheckSchema = z.object({
+  id: z.uuid(),
+  installId: z.string(),
+  repo: z.string(),
+  runnerId: z.uuid(),
+  budgetCapUsd: z.number(),
+  enabled: z.boolean(),
+});
+
+export const SourceInstallReposSchema = z.object({
+  repos: z.array(z.object({ repo: z.string(), check: SourceRepoCheckSchema.nullable() })),
+});
+
+// -----
+// The part of Source's `pull_request` webhook that Elise reads. The
+// fork and draft fields are not documented by Source: a missing `draft` means
+// not a draft, and a pull request is a fork when `fork` is true or its head
+// repository differs from the base repository.
+// -----
+export const SourcePullRequestEventSchema = z.object({
+  action: z.string(),
+  installation: z.object({ id: z.union([z.string(), z.number()]).transform(String) }),
+  repository: z.object({ full_name: z.string() }),
+  pull_request: z.object({
+    number: z.number().int(),
+    head_sha: z.string().min(1),
+    head_ref: z.string().min(1),
+    base_ref: z.string().min(1),
+    draft: z.boolean().optional(),
+    fork: z.boolean().optional(),
+    head_repo_full_name: z.string().optional(),
+  }),
+});
+
+export type SourceRepoCheckBody = z.infer<typeof SourceRepoCheckBodySchema>;
+export type SourceRepoCheck = z.infer<typeof SourceRepoCheckSchema>;
+export type SourceInstallRepos = z.infer<typeof SourceInstallReposSchema>;
+export type SourcePullRequestEvent = z.infer<typeof SourcePullRequestEventSchema>;
 export type SourceAppInstallBody = z.infer<typeof SourceAppInstallBodySchema>;
 export type SourceAppInstall = z.infer<typeof SourceAppInstallSchema>;
 export type SourceAppInstalls = z.infer<typeof SourceAppInstallsSchema>;
