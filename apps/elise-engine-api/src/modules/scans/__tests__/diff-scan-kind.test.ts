@@ -1,8 +1,11 @@
 import { Effect } from "effect";
 import { scanFiles, scanFindings, scans } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TEST_DATA_MASTER_KEY } from "#/__tests__/fake-bindings";
 import { neonScanRepo } from "#/__tests__/keyed-test-deps";
-import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { giveDataKey } from "#/__tests__/sealed-test-helpers";
+import { asTenantEffect, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { setFindingTriageSvc } from "#/modules/findings/handlers";
 import { newerScansEffect } from "#/modules/cross-check/queries";
 import { checkedScansEffect } from "#/modules/checked-statuses/queries";
 import { findingRepoIdEffect } from "#/modules/findings/queries";
@@ -96,5 +99,31 @@ describe("a diff Scan", () => {
     expect(await run(findingRepoIdEffect(test.http, tenantId, "https://github.com/octocat/Hello-World", fp("z")))).toBe(
       null,
     );
+  });
+
+  it("takes a person's decision on its Finding, and still counts nowhere", async () => {
+    await giveDataKey(test, tenantId);
+    const decided = await run(
+      asTenantEffect(test, tenantId, (db) =>
+        setFindingTriageSvc(
+          db,
+          tenantId,
+          {
+            repo: "https://github.com/octocat/Hello-World",
+            fingerprint: fp("z"),
+            status: "false_positive",
+            note: null,
+          },
+          undefined,
+          TEST_DATA_MASTER_KEY,
+        ),
+      ),
+    );
+    const evidence = await run(commitEvidenceEffect(test.http, tenantId, repoId, SHA));
+    const [repo] = await run(listReposEffect(test.http, tenantId));
+
+    expect(decided).toMatchObject({ status: "false_positive" });
+    expect(evidence.findings.map((one) => one.fingerprint)).not.toContain(fp("z"));
+    expect(repo).toMatchObject({ scans: 2, lastScanId: "full-2" });
   });
 });
