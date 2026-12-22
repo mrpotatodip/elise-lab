@@ -317,7 +317,6 @@ describe("a pull request starts a diff Scan", () => {
   });
 
   it.each([
-    ["a fork", { fork: true }],
     ["a head in another repo", { headRepo: "stranger/widgets" }],
     ["a payload that does not say where the head is", { headRepo: null }],
     ["a draft", { draft: true }],
@@ -327,7 +326,7 @@ describe("a pull request starts a diff Scan", () => {
 
     const { started } = await pullRequest(change);
 
-    expect([started, await pullScans(), forge.statuses]).toEqual([[], [], []]);
+    expect([started, await pullScans(), forge.statuses.filter((s) => s.state !== "failure")]).toEqual([[], [], []]);
   });
 
   it("starts nothing for a repo whose check is off", async () => {

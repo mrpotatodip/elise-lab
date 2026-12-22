@@ -181,8 +181,8 @@ export const beginPullScanSvc = (
     return started;
   });
 
-const WAITING_FOR_OWNER =
-  "Elise did not scan this pull request by itself, because its code does not come from this repo. Only the Runner owner can start it.";
+export const FORK_NOT_SCANNED =
+  "Elise does not scan pull requests from forks, so this one was not read. A fork controls its own branches, so a diff against its base cannot be trusted";
 
 export const handlePullRequestSvc = (
   run: PullRequestRun,
@@ -215,10 +215,18 @@ export const handlePullRequestSvc = (
     });
     if (pull.draft === true) return { handled: false };
     if (!sameRepo) {
+      yield* gateway.setPullStatus({
+        installId: key.installId,
+        repo,
+        prNumber: pull.number,
+        sha: pull.head_sha,
+        state: "failure",
+        text: FORK_NOT_SCANNED.slice(0, SOURCE_STATUS_TEXT_MAX),
+      });
       yield* writePullCardSvc(
         gateway,
         { installId: key.installId, repo, prNumber: pull.number },
-        { state: null, text: WAITING_FOR_OWNER, introduced: null, scanId: null },
+        { state: "failure", text: FORK_NOT_SCANNED, introduced: null, scanId: null, offerScan: false },
       );
       return { handled: false };
     }

@@ -11,6 +11,7 @@ export type PullCardInput = {
   text: string;
   introduced: readonly ScannedFinding[] | null;
   scanId: string | null;
+  offerScan?: boolean;
   dashboardUrl: string;
   install: string;
   repo: string;
@@ -51,10 +52,11 @@ export const pullCardOf = (input: PullCardInput): PullCardBody => {
   const buttons: PullCardButton[] = [];
   if (input.scanId !== null)
     buttons.push({ id: "open-scan", label: "Open Scan", url: `${input.dashboardUrl}/scans/${input.scanId}` });
-  buttons.push({
-    id: "scan",
-    label: input.scanId === null ? "Scan" : "Scan again",
-    url: pullPageUrl(input),
-  });
+  if (input.offerScan !== false)
+    buttons.push({
+      id: "scan",
+      label: input.scanId === null ? "Scan" : "Scan again",
+      url: pullPageUrl(input),
+    });
   return { markdown, buttons };
 };

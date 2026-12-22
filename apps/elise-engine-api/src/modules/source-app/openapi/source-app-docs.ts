@@ -170,7 +170,7 @@ export const startSourcePullScanDoc = describeRoute({
   summary: "Start or repeat the diff Scan of a pull request",
   description: routeText({
     context:
-      "The way in for a pull request the webhook never scans, such as a fork's, and the way to scan again. The Scan runs on the check's Runner and counts against its owner's plan.",
+      "The way to scan a pull request of the repo again. A fork's pull request is refused (400): its branches are the fork author's, so a diff against its base cannot be trusted. The Scan runs on the check's Runner and counts against its owner's plan.",
     steps: [
       "The Worker checks that the login holds a Role in the account named by `x-account-id`.",
       "Only the Runner's owner may start it, while the check is on (403 otherwise).",
