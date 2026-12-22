@@ -55,10 +55,10 @@ export const parsePullRequestEventSvc = (rawBody: string): Effect.Effect<SourceP
     catch: () => new Invalid({ message: "The event is not a pull request event" }),
   }).pipe(Effect.catchTag("Invalid", () => Effect.succeed(null)));
 
-const isFork = ({ repository, pull_request: pull }: SourcePullRequestEvent): boolean =>
-  pull.fork === true ||
-  (pull.head_repo_full_name !== undefined &&
-    pull.head_repo_full_name.toLowerCase() !== repository.full_name.toLowerCase());
+const headIsInSameRepo = ({ repository, pull_request: pull }: SourcePullRequestEvent): boolean =>
+  pull.fork !== true &&
+  pull.head_repo_full_name !== undefined &&
+  pull.head_repo_full_name.toLowerCase() === repository.full_name.toLowerCase();
 
 const stopLiveScansSvc = (run: PullRequestRun, key: PullKey, exceptClaimId?: string): Effect.Effect<void, DbError> =>
   Effect.gen(function* () {
@@ -131,7 +131,7 @@ export const handlePullRequestSvc = (
       yield* dropPullEffect(db, key);
       return { handled: true };
     }
-    if (!SOURCE_PULL_START_ACTIONS.includes(event.action) || pull.draft === true || isFork(event))
+    if (!SOURCE_PULL_START_ACTIONS.includes(event.action) || pull.draft === true || !headIsInSameRepo(event))
       return { handled: false };
     const check = yield* findRepoCheckEffect(db, accountId, key.installId, repo);
     if (check === null || !check.enabled) return { handled: false };

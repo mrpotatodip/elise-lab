@@ -63,9 +63,10 @@ export const SourceInstallReposSchema = z.object({
 
 // -----
 // The part of Source's `pull_request` webhook that Elise reads. The
-// fork and draft fields are not documented by Source: a missing `draft` means
-// not a draft, and a pull request is a fork when `fork` is true or its head
-// repository differs from the base repository.
+// `draft` is documented; `fork` and `head_repo_full_name` are not. A missing
+// `draft` means not a draft. A pull request is scanned only when
+// `head_repo_full_name` is there and equals the base repository (and `fork`
+// is not true): a payload that does not say fails closed.
 // -----
 export const SourcePullRequestEventSchema = z.object({
   action: z.string(),

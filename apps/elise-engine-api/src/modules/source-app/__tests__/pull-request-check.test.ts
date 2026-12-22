@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import {
   authUser,
   platformMasterPlans,
+  scanFiles,
   scanFindings,
   scans,
   tenantRunners,
@@ -76,7 +77,15 @@ const turnOn = (body: CheckBody = {}, as = OWNER, using = app) =>
 
 const checkIdOf = async () => (await test.raw.select().from(tenantSourceRepoChecks))[0]?.id ?? "";
 
-type PullBody = { action?: string; sha?: string; base?: string; draft?: boolean; fork?: boolean; number?: number };
+type PullBody = {
+  action?: string;
+  sha?: string;
+  base?: string;
+  draft?: boolean;
+  fork?: boolean;
+  headRepo?: string | null;
+  number?: number;
+};
 
 const pullRequest = async ({
   action = "opened",
@@ -84,13 +93,22 @@ const pullRequest = async ({
   base = "main",
   draft,
   fork,
+  headRepo = "acme/WIDGETS",
   number = 7,
 }: PullBody = {}) => {
   const raw = JSON.stringify({
     action,
     installation: { id: INSTALL },
     repository: { full_name: "Acme/Widgets" },
-    pull_request: { number, head_sha: sha, head_ref: "feature/login", base_ref: base, draft, fork },
+    pull_request: {
+      number,
+      head_sha: sha,
+      head_ref: "feature/login",
+      base_ref: base,
+      draft,
+      fork,
+      head_repo_full_name: headRepo ?? undefined,
+    },
   });
   const bindings = fakeBindings({ SOURCE_APP_WEBHOOK_SECRET: WEBHOOK_SECRET });
   const headers = new Headers({
@@ -113,8 +131,44 @@ const pullScans = async () =>
   );
 const scanRow = async (scanId: string) => (await test.raw.select().from(scans).where(eq(scans.id, scanId)))[0];
 
+const reportsBucket = fakeBindings().env.REPORTS;
+
 const syncOf = (scanId: string) =>
-  Effect.runPromise(syncPullStatusSvc(test.http, () => forge.gateway, accountId, scanId));
+  Effect.runPromise(
+    syncPullStatusSvc(
+      test.http,
+      () => forge.gateway,
+      { reports: reportsBucket, masterKey: undefined },
+      accountId,
+      scanId,
+    ),
+  );
+
+type Removal = { from: number; to: number; after: number };
+type FileChange = {
+  path: string;
+  added?: readonly (readonly [number, number])[];
+  changed?: readonly (readonly [number, number])[];
+  removed?: readonly Removal[];
+};
+
+const keepChangedLines = async (scanId: string, files: FileChange[]) => {
+  const body = JSON.stringify({
+    base: "b",
+    head: "h",
+    files: files.map((file) => ({ added: [], changed: [], removed: [], ...file })),
+  });
+  const r2Key = `accounts/${accountId}/scans/${scanId}/changed-lines.json`;
+  await reportsBucket.put(r2Key, body);
+  await test.raw.insert(scanFiles).values({
+    tenantId: accountId,
+    scanId,
+    name: "changed-lines.json",
+    r2Key,
+    sizeBytes: body.length,
+    contentType: "application/json",
+  });
+};
 
 const newRunner = async (name: string, owner: string, sources: string[]) => {
   const created = await Effect.runPromise(
@@ -260,6 +314,8 @@ describe("a pull request starts a diff Scan", () => {
 
   it.each([
     ["a fork", { fork: true }],
+    ["a head in another repo", { headRepo: "stranger/widgets" }],
+    ["a payload that does not say where the head is", { headRepo: null }],
     ["a draft", { draft: true }],
     ["a pull request nobody asked a Scan for (labeled)", { action: "labeled" }],
   ] as const)("starts nothing for %s", async (_name, change) => {
@@ -360,7 +416,81 @@ describe("the status of a pull request once its Scan ends", () => {
     title: `problem ${index}`,
     class: "authz",
     file: "src/a.ts",
+    line: 10,
     origin: "new" as const,
+  });
+
+  const unproven = (scanId: string, estimatedSeverity: "high" | "low" | null) => ({
+    tenantId: accountId,
+    scanId,
+    findingId: `${scanId}-unproven`,
+    fingerprint: "u".repeat(64),
+    status: "needs_validation" as const,
+    severity: null,
+    estimatedSeverity,
+    title: "maybe a problem",
+    class: "authz",
+    file: "src/a.ts",
+    line: 10,
+    origin: "new" as const,
+  });
+
+  const endedScan = async (
+    rows: (scanId: string) => (typeof scanFindings.$inferInsert)[],
+    diff: FileChange[] | null,
+  ) => {
+    await turnOn();
+    await pullRequest();
+    const [pull] = await pullScans();
+    const scanId = pull.scanId ?? "";
+    await test.raw
+      .update(scans)
+      .set({ status: "succeeded", partial: false, finishedAt: NOW })
+      .where(eq(scans.id, scanId));
+    if (diff !== null) await keepChangedLines(scanId, diff);
+    const found = rows(scanId);
+    if (found.length > 0) await test.raw.insert(scanFindings).values(found);
+    await syncOf(scanId);
+    return forge.statusOf(REPO, 7, "sha-1");
+  };
+
+  const touchesA: FileChange[] = [{ path: "src/a.ts", changed: [[10, 10]] }];
+
+  it.each([
+    ["a critical finding the pull request does not touch", [{ path: "src/other.ts", changed: [[1, 1]] }], "success"],
+    ["a critical finding on a line the pull request changed", touchesA, "failure"],
+    [
+      "a critical finding whose guard the pull request removed",
+      [{ path: "src/a.ts", removed: [{ from: 9, to: 9, after: 9 }] }],
+      "failure",
+    ],
+    ["a critical finding in a file that was only renamed", [], "success"],
+  ] as const)("judges only what the pull request introduced: %s", async (_name, diff, state) => {
+    const status = await endedScan((scanId) => [finding(scanId, 1, "critical")], [...diff]);
+
+    expect(status).toMatchObject({ state });
+  });
+
+  it.each([
+    ["an introduced finding no one proved, estimated high", "high", "failure"],
+    ["an introduced finding no one proved, with no estimate", null, "failure"],
+    ["an introduced finding no one proved, estimated low", "low", "success"],
+  ] as const)("is failure or success for %s", async (_name, estimate, state) => {
+    const status = await endedScan((scanId) => [unproven(scanId, estimate)], touchesA);
+
+    expect(status).toMatchObject({ state });
+  });
+
+  it("passes an unproven finding the pull request did not touch", async () => {
+    const status = await endedScan((scanId) => [unproven(scanId, "high")], [{ path: "src/b.ts", added: [[1, 2]] }]);
+
+    expect(status).toMatchObject({ state: "success" });
+  });
+
+  it("fails, and says so, when the Scan kept no list of changed lines", async () => {
+    const status = await endedScan(() => [], null);
+
+    expect(status).toMatchObject({ state: "failure", text: expect.stringContaining("which lines") });
   });
 
   it.each([
@@ -387,6 +517,7 @@ describe("the status of a pull request once its Scan ends", () => {
       .update(scans)
       .set({ ...ended, finishedAt: ended.status === "running" ? null : NOW })
       .where(eq(scans.id, scanId));
+    await keepChangedLines(scanId, touchesA);
     if (severities.length > 0)
       await test.raw
         .insert(scanFindings)
