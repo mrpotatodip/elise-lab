@@ -119,6 +119,7 @@ pub fn new_repo(name: &RepoName) -> Option<NewRepo> {
             };
             Some(NewRepo { provider, url: format!("https://{host}/{path}") })
         }
+        RepoName::Tanstack(path) => Some(NewRepo { provider: "tanstack", url: format!("https://source.tanstack.com/@{path}") }),
         RepoName::Id(_) | RepoName::Current => None,
     }
 }
@@ -340,6 +341,10 @@ mod tests {
         assert_eq!(new_repo(&RepoName::Github("o/n".into())), Some(NewRepo { provider: "github", url: "https://github.com/o/n".into() }));
         assert_eq!(new_repo(&url("gitlab.com")).map(|repo| repo.provider), Some("gitlab"));
         assert_eq!(new_repo(&url("git.example.com")).map(|repo| repo.provider), Some("gitlab-sh"));
+        assert_eq!(
+            new_repo(&RepoName::Tanstack("o/n".into())),
+            Some(NewRepo { provider: "tanstack", url: "https://source.tanstack.com/@o/n".into() })
+        );
         assert_eq!(new_repo(&RepoName::Id("x".into())), None);
     }
 }
