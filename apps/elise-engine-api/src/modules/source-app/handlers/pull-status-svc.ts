@@ -13,6 +13,7 @@ import {
   scannedFindingsEffect,
 } from "#/modules/source-app/queries";
 import type { PullStatusVerdict, SourceAppGateway } from "#/modules/source-app/types";
+import { writePullCardSvc } from "./pull-card-svc";
 import {
   ChangedLinesSchema,
   introducedFindingsOf,
@@ -92,6 +93,16 @@ export const syncPullStatusSvc = (
       state,
       text: text.slice(0, SOURCE_STATUS_TEXT_MAX),
     });
+    yield* writePullCardSvc(
+      gatewayOf(),
+      { installId: pull.installId, repo: pull.repo, prNumber: pull.prNumber },
+      {
+        state,
+        text,
+        introduced: pull.status === "succeeded" && pull.partial === false && readHead ? introduced : null,
+        scanId,
+      },
+    );
     return true;
   });
 

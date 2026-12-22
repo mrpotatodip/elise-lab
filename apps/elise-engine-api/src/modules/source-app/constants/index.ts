@@ -21,5 +21,9 @@ export const SOURCE_PULL_START_ACTIONS: readonly string[] = [
 ];
 export const SOURCE_PULL_END_ACTIONS: readonly string[] = ["closed", "merged"];
 export const SOURCE_STATUS_TEXT_MAX = 140;
+export const SOURCE_PULL_NOT_FOUND = "Pull request not found. It may be closed, or its repo has no check turned on";
+export const SOURCE_PULL_START_FORBIDDEN =
+  "Only the signed-in Runner owner of this repo's check can start a Scan of this pull request";
+export const SOURCE_PULL_HEAD_UNKNOWN = "Source did not say where this pull request's code is, so it cannot be scanned";
 export const SOURCE_APP_SETUP_CODE_INVALID =
   "The setup code is not valid, or it was already used. Install the app again.";

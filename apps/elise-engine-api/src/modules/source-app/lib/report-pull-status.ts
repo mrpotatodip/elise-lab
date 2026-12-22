@@ -5,7 +5,7 @@ import { sourceAppGateway } from "./source-gateway";
 import type { Bindings } from "#/types/variables";
 
 export const reportPullStatus = async (
-  env: Pick<Bindings, "DATABASE_URL" | "SOURCE_APP_SECRET" | "REPORTS" | "DATA_MASTER_KEY">,
+  env: Pick<Bindings, "DATABASE_URL" | "SOURCE_APP_SECRET" | "DASHBOARD_URL" | "REPORTS" | "DATA_MASTER_KEY">,
   accountId: string,
   scanId: string,
 ): Promise<void> => {
@@ -16,7 +16,7 @@ export const reportPullStatus = async (
     await runEffect(
       syncPullStatusSvc(
         db,
-        () => sourceAppGateway(secret),
+        () => sourceAppGateway(secret, env.DASHBOARD_URL),
         { reports: env.REPORTS, masterKey: env.DATA_MASTER_KEY },
         accountId,
         scanId,

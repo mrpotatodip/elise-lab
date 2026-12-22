@@ -27,6 +27,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as SourceAppSetupRouteImport } from './routes/source-app.setup'
+import { Route as SourceAppPullRouteImport } from './routes/source-app.pull'
 import { Route as AppReposIndexRouteImport } from './routes/_app/repos/index'
 import { Route as AppReposRepoIdRouteImport } from './routes/_app/repos/$repoId'
 import { Route as AppScansIndexRouteImport } from './routes/_app/scans/index'
@@ -125,6 +126,11 @@ const AppTeamRoute = AppTeamRouteImport.update({
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SourceAppPullRoute = SourceAppPullRouteImport.update({
+  id: '/source-app/pull',
+  path: '/source-app/pull',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SourceAppSetupRoute = SourceAppSetupRouteImport.update({
@@ -226,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRouteWithChildren
   '/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/source-app/pull': typeof SourceAppPullRoute
   '/source-app/setup': typeof SourceAppSetupRoute
   '/repos/$repoId': typeof AppReposRepoIdRoute
   '/scans/$scanId': typeof AppScansScanIdRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/overview': typeof AppOverviewRoute
   '/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/source-app/pull': typeof SourceAppPullRoute
   '/source-app/setup': typeof SourceAppSetupRoute
   '/repos/$repoId': typeof AppReposRepoIdRoute
   '/scans/$scanId': typeof AppScansScanIdRoute
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/source-app/pull': typeof SourceAppPullRoute
   '/source-app/setup': typeof SourceAppSetupRoute
   '/_app/repos/$repoId': typeof AppReposRepoIdRoute
   '/_app/scans/$scanId': typeof AppScansScanIdRoute
@@ -331,6 +340,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/team'
     | '/invite/$token'
+    | '/source-app/pull'
     | '/source-app/setup'
     | '/repos/$repoId'
     | '/scans/$scanId'
@@ -364,6 +374,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/team'
     | '/invite/$token'
+    | '/source-app/pull'
     | '/source-app/setup'
     | '/repos/$repoId'
     | '/scans/$scanId'
@@ -399,6 +410,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/team'
     | '/invite/$token'
+    | '/source-app/pull'
     | '/source-app/setup'
     | '/_app/repos/$repoId'
     | '/_app/scans/$scanId'
@@ -430,6 +442,7 @@ export interface RootRouteChildren {
   TwoFactorSetupRoute: typeof TwoFactorSetupRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  SourceAppPullRoute: typeof SourceAppPullRoute
   SourceAppSetupRoute: typeof SourceAppSetupRoute
 }
 
@@ -552,6 +565,13 @@ declare module '@tanstack/react-router' {
       path: '/invite/$token'
       fullPath: '/invite/$token'
       preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/source-app/pull': {
+      id: '/source-app/pull'
+      path: '/source-app/pull'
+      fullPath: '/source-app/pull'
+      preLoaderRoute: typeof SourceAppPullRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/source-app/setup': {
@@ -742,6 +762,7 @@ const rootRouteChildren: RootRouteChildren = {
   TwoFactorSetupRoute: TwoFactorSetupRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   InviteTokenRoute: InviteTokenRoute,
+  SourceAppPullRoute: SourceAppPullRoute,
   SourceAppSetupRoute: SourceAppSetupRoute,
 }
 export const routeTree = rootRouteImport
