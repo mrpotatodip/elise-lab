@@ -66,13 +66,11 @@ export const claimJobSvc = (
   Effect.gen(function* () {
     const sources = claimSourcesOf(reported);
     yield* recordRunnerSourcesEffect(db, runnerId, sources);
-    const readsArchive = sources.includes("archive");
     return yield* claimNextJob({
       db,
       mailbox,
       runnerId,
-      readsArchive,
-      readsTanstack: sources.includes("tanstack"),
+      sources,
       readsOwnModel: ownModel,
       verifiesFixes: sources.includes("verify_fix"),
       previousMaps,
@@ -143,10 +141,9 @@ const failClaimed = (
 
 const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbError | ExternalError> =>
   Effect.gen(function* () {
-    const { db, mailbox, runnerId, readsArchive, readsTanstack, readsOwnModel, previousMaps, masterKey, onlyScanId } =
-      claim;
+    const { db, mailbox, runnerId, sources, readsOwnModel, previousMaps, masterKey, onlyScanId } = claim;
     const now = new Date();
-    const claimed = yield* claimRunnerJobEffect(db, runnerId, now, readsArchive, onlyScanId, readsTanstack);
+    const claimed = yield* claimRunnerJobEffect(db, runnerId, now, { sources, onlyScanId });
     if (claimed === null) return null;
     yield* jobTakenSvc(mailbox, claimed.scanId);
     const sealer = yield* sealerEffect(db, masterKey, claimed.tenantId).pipe(

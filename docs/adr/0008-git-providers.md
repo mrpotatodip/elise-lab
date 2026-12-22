@@ -44,7 +44,7 @@ Where the code of a Scan comes from, for Scans that run on a Runner (`apps/elise
 
 Amended by spec #1131. TanStack Source (source.tanstack.com) is a git forge, so `tanstack` follows the git rules above: the Runner clones on the person's computer with their own git login, and Elise stores no token.
 
-- **Address.** `https://source.tanstack.com/@owner/name`, with or without `.git` or a trailing slash. A pasted page of the repo (a pull request, a file) still names the repo: whatever follows the name after a `/` is ignored. Only `https` and only that host; no user, password or port; a query, a fragment or a space is refused. The `@` belongs to the address, not to the identity. Other TanStack Source hosts are out of scope.
+- **Address.** `https://source.tanstack.com/@owner/name`, with or without `.git` or a trailing slash. A pasted page of the repo (a pull request, a file) still names the repo: whatever follows the name after a `/`, `?` or `#` is ignored, so `/@o/n/pulls/3?tab=files` names `o/n`. Only `https` and only that host; no user, password or port; a space is refused. The `@` belongs to the address, not to the identity. Other TanStack Source hosts are out of scope.
 - **Identity** is `(tanstack, source.tanstack.com, owner/name)`, lowercased, with no `@`. `gitlab-sh` refuses `source.tanstack.com`, so the two patterns never overlap.
 - **Shape.** Like `gitlab-sh`: branches and a default branch, no repo list (`canListRepos` false), no cloud Scans.
 - **Login.** The person signs git in once with `src auth login --web` and `src auth setup-git`; the dashboard's Scan help says so. Private repos are not proven here either: nothing may claim private TanStack Source support until a real Scan of one passes on a Runner.

@@ -117,7 +117,7 @@ const BAD_KINDS = {
   github: GIT_KINDS,
   gitlab: [...GIT_KINDS, "dotPart"],
   "gitlab-sh": [...GIT_KINDS, "dotPart"],
-  tanstack: GIT_KINDS.filter((kind) => kind !== "tooManyParts"),
+  tanstack: GIT_KINDS.filter((kind) => !["tooManyParts", "query", "fragment"].includes(kind)),
   upload: ["empty", "slash", "leadingSpace", "trailingSpace", "tooLong", "dotPart"],
 } satisfies Record<Provider, BadKind[]>;
 const badArb: fc.Arbitrary<Bad> = fc.record({
@@ -151,7 +151,7 @@ const addressOf = ({ provider, host, parts }: Repo, { shout, git, tail }: Spelli
   const suffix = git ? (shout ? ".GIT" : ".git") : "";
   if (provider === "github") return `https://github.com/${path}${suffix}${tail === "slash" ? "/" : ""}`;
   if (provider === "tanstack")
-    return `https://source.tanstack.com/@${path}${suffix}${tail === "slash" ? "/" : ""}${tail === "view" ? "/pulls/3" : ""}`;
+    return `https://source.tanstack.com/@${path}${suffix}${tail === "slash" ? "/" : ""}${tail === "view" ? "/pulls/3?tab=files#top" : ""}`;
   const where = provider === "gitlab" ? "gitlab.com" : host.map(cased).join(".");
   return `https://${where}/${path}${suffix}${tail === "slash" ? "/" : ""}${tail === "view" ? "/-/tree/main" : ""}`;
 };

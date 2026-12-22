@@ -120,6 +120,8 @@ fn a_failing_check_prints_its_fix_the_others_still_run_and_the_exit_is_1() {
         ("github.com", "gh auth login"),
         ("gitlab.com", "glab auth login"),
         ("git.acme.dev", "credential helper"),
+        ("source.tanstack.com", "src auth login --web"),
+        ("source.tanstack.com", "src auth setup-git"),
         ("git.unlisted.example", "gitlabHosts"),
     ] {
         let engine = Engine::start();

@@ -22,7 +22,7 @@ pub const TAKES: [(&str, About); 27] = [
     ("--zip", || "the path of a .zip file".to_string()),
     ("--app", || "an upload app's name or ID".to_string()),
     ("--timeout", || "a time such as 90, 30m or 2h".to_string()),
-    ("--repo", || "a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
+    ("--repo", || "a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`".to_string()),
     ("--dir", || "a folder path".to_string()),
     ("--parallel", || format!("a number from 1 to {}", table::MAX_PARALLEL)),
     ("--out", || "a file path".to_string()),

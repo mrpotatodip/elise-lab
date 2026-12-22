@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { repoSiteName } from "#/lib/repo-site-name";
+import { repoCommitUrl, repoSiteName } from "#/lib/repo-site-name";
+
+describe("repoCommitUrl", () => {
+  it.each([
+    ["GitHub", "https://github.com/acme/app", "https://github.com/acme/app/commit/abc123"],
+    ["a GitLab server", "https://git.example.com/team/app.git", "https://git.example.com/team/app/commit/abc123"],
+    [
+      "TanStack Source, which opens a commit as a tree",
+      "https://source.tanstack.com/@acme/app",
+      "https://source.tanstack.com/@acme/app/tree/abc123",
+    ],
+  ])("links a commit on %s", (_, url, link) => {
+    expect(repoCommitUrl(url, "abc123")).toBe(link);
+  });
+});
 
 describe("repoSiteName", () => {
   it.each([

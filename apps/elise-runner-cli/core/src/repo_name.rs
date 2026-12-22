@@ -70,7 +70,7 @@ pub fn url_parts(text: &str) -> Option<(String, String)> {
     Some((host, path))
 }
 
-const TANSTACK_HOST: &str = "source.tanstack.com";
+use crate::providers::TANSTACK_HOST;
 
 fn tanstack_path(path: &str) -> Option<String> {
     let path = path.trim_matches('/');
@@ -175,6 +175,8 @@ mod tests {
             ("https://source.tanstack.com/@Acme/Widgets", RepoName::Tanstack("acme/widgets".into())),
             ("https://source.tanstack.com/@acme/widgets.git", RepoName::Tanstack("acme/widgets".into())),
             ("source.tanstack.com/@acme/widgets/tree/main", RepoName::Tanstack("acme/widgets".into())),
+            ("https://source.tanstack.com/@acme/widgets/pulls/3?tab=files#top", RepoName::Tanstack("acme/widgets".into())),
+            ("https://source.tanstack.com/@acme/widgets?tab=files", RepoName::Tanstack("acme/widgets".into())),
             ("git@source.tanstack.com:@acme/widgets.git", RepoName::Tanstack("acme/widgets".into())),
             ("https://github.com/acme/widgets", RepoName::Url { host: "github.com".into(), path: "acme/widgets".into() }),
             ("https://github.com/Acme/Widgets.git", RepoName::Url { host: "github.com".into(), path: "acme/widgets".into() }),

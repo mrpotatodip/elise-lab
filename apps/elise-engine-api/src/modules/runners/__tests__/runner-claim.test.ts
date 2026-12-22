@@ -236,6 +236,19 @@ describe("a Scan of a TanStack Source repo", () => {
       source: { kind: "git" },
     });
   });
+
+  it("is kept from a Runner that does not list tanstack when that Scan is asked for by id", async () => {
+    const runner = await pairedRunner();
+    const scanId = await startTanstackScan(runner.id);
+
+    const withheld = await claim(runner.token, ["git"], scanId);
+    const handed = ClaimEnvelope.parse((await claim(runner.token, ["git", "tanstack"], scanId)).body).data;
+
+    expect({ withheld: withheld.body, handed: handed?.scanId }).toEqual({
+      withheld: { data: null, error: null },
+      handed: scanId,
+    });
+  });
 });
 
 describe("a claim with a note", () => {

@@ -172,7 +172,9 @@ pub fn parse(args: &[String]) -> Parsed {
         },
         ("runners", []) => Parsed::Command(Command::Runners { json: has("--json") }),
         ("repo", [repo]) => Parsed::Command(Command::Repo { repo: repo.to_string(), json: has("--json") }),
-        ("repo", []) => Parsed::Usage("`repo` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
+        ("repo", []) => {
+            Parsed::Usage("`repo` needs a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`".to_string())
+        }
         ("scan", [] | [_]) => {
             Parsed::Command(Command::Scan(Box::new(ScanArgs::from_line(&line, positional.first().map(|repo| repo.to_string())))))
         }

@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 
 pub use address::Address;
 
+pub const TANSTACK_HOST: &str = tanstack::HOST;
+
 // The Runner's own settings, from a file on this computer that only the person edits. The server
 // cannot add to them: a `gitlab-sh` host is cloned from only when it is listed here.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -59,8 +61,8 @@ impl Settings {
 }
 
 // The address a job names, checked by the provider its host belongs to: github.com is `github`,
-// gitlab.com is `gitlab`, and any other host is `gitlab-sh`, which takes only a host the person
-// listed in their own settings. Every Err is a sentence for the dashboard.
+// gitlab.com `gitlab`, source.tanstack.com `tanstack`, any other host `gitlab-sh` (only a host the
+// person listed in their own settings). Every Err is a sentence for the dashboard.
 pub fn clone_address(repo: &str, settings: &Settings) -> Result<Address, String> {
     let (host, rest) = address::split(repo)?;
     match host.as_str() {
@@ -85,8 +87,8 @@ pub fn login_fix(address: &Address) -> String {
     }
 }
 
-// The job sources this Runner reads, sent with every claim: Elise hands an `archive` job (an
-// upload Scan) only to a Runner that lists it.
+// The job sources this Runner reads, sent with every claim: Elise hands an `archive` or a
+// `tanstack` job only to a Runner that lists it.
 pub const JOB_SOURCES: [&str; 5] = ["git", "archive", "cross_check", "verify_fix", "tanstack"];
 
 // An `archive` job (`upload`): the zip of the job this Runner claimed, downloaded into the work
@@ -242,6 +244,20 @@ mod tests {
                 "tanner/router",
                 "https://source.tanstack.com/@tanner/router.git",
             ),
+            (
+                "https://source.tanstack.com/@tanner/router/pulls/3?tab=files#top",
+                "tanstack",
+                "source.tanstack.com",
+                "tanner/router",
+                "https://source.tanstack.com/@tanner/router.git",
+            ),
+            (
+                "https://source.tanstack.com/@tanner/router?x=1",
+                "tanstack",
+                "source.tanstack.com",
+                "tanner/router",
+                "https://source.tanstack.com/@tanner/router.git",
+            ),
         ] {
             let address = clone_address(pasted, &settings).unwrap_or_else(|error| panic!("{pasted}: {error}"));
             assert_eq!(
@@ -297,7 +313,6 @@ mod tests {
             ("https://source.tanstack.com/@tanner/..", "@owner/name"),
             ("https://source.tanstack.com/@tanner/router.git.git", "@owner/name"),
             ("https://source.tanstack.com/@tanner/rou;ter", "@owner/name"),
-            ("https://source.tanstack.com/@tanner/router?x=1", "@owner/name"),
         ] {
             let error = clone_address(forged, &settings).err().unwrap_or_else(|| panic!("{forged} was accepted"));
             assert!(error.contains(says), "{forged}: {error}");

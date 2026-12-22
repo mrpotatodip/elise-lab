@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, ExternalLink, FileArchive, FolderGit2, GitBranch } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { repoSiteName } from "#/lib/repo-site-name";
+import { repoCommitUrl, repoSiteName } from "#/lib/repo-site-name";
 import { useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
 import { SCAN_PROFILE_NAMES } from "../constants";
@@ -182,7 +182,7 @@ function ScanStatusLine({ scan }: { scan: ScanStatus }) {
         <span>
           Commit{" "}
           <a
-            href={`${githubUrl(scan.repo)}/commit/${scan.commitSha}`}
+            href={repoCommitUrl(scan.repo, scan.commitSha ?? commit)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-6 items-center rounded-sm font-mono text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

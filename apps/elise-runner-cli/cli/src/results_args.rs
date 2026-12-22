@@ -120,7 +120,7 @@ fn build(spec: &Spec, line: &Line) -> Result<Request, String> {
         ("diff", [scan]) => Ok(Request::Diff { scan: scan.to_string(), json }),
         ("diff", []) => Err("`diff` needs a Scan: a Scan ID, a prefix of 8 or more characters, or `latest`".to_string()),
         ("verdict", [repo]) => Ok(Request::Verdict { repo: repo.to_string(), commit: commit_of(line)?, json }),
-        ("verdict", []) => Err("`verdict` needs a repo: a URL, owner/name, gitlab:owner/name, an ID or `.`".to_string()),
+        ("verdict", []) => Err("`verdict` needs a repo: a URL, owner/name, gitlab:owner/name, tanstack:owner/name, an ID or `.`".to_string()),
         _ => Err(line::too_many(spec, &positional)),
     }
 }

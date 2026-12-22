@@ -291,13 +291,14 @@ export const GITLAB_SH_ADDRESS_PATTERN =
 // to the address, not to the identity. Owner and name are letters,
 // digits, '.', '_' or '-', neither of them '.' or '..'. One trailing
 // '.git' (any case) is stripped; a name that still ends in '.git'
-// is refused. Anything after the name that starts with '/' is a page
-// of the repo (a pull request, a file) and is ignored; a query, a
-// fragment or a space is refused. https only, that host only: no
+// is refused. Anything after the name that starts with '/', '?' or
+// '#' is a page of the repo (a pull request, a file, with or without
+// a query or fragment) and is ignored; a space is refused. https
+// only, that host only: no
 // user, password or port. Group 1 is the owner, group 2 the name.
 // Twin of the Runner's core/src/providers/tanstack.rs.
 // -----
 export const TANSTACK_HOST = "source.tanstack.com";
 export const TANSTACK_ADDRESS_MESSAGE = "A TanStack Source address looks like https://source.tanstack.com/@owner/name";
 export const TANSTACK_ADDRESS_PATTERN =
-  /^https:\/\/source\.tanstack\.com\/@(?!\.{1,2}\/)([\w.-]+)\/(?!\.{1,2}(?:\.git)?(?:\/|$))([\w.-]+?(?<!\.git))(?:\.git)?(?:\/[^\s?#]*)?$/i;
+  /^https:\/\/source\.tanstack\.com\/@(?!\.{1,2}\/)([\w.-]+)\/(?!\.{1,2}(?:\.git)?(?:[/?#]|$))([\w.-]+?(?<!\.git))(?:\.git)?(?:[/?#]\S*)?$/i;

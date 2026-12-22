@@ -12,6 +12,7 @@ import {
 } from "@repo/db-elise";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import { SOURCE_PROVIDER_IDS, sourceProviderOf } from "#/providers/registry";
 import type { JobReport, NewRunnerJob } from "#/modules/runners/types";
 
 export const insertRunnerJobEffect = (db: DbConnectType, job: NewRunnerJob): Effect.Effect<void, DbError> =>
@@ -55,22 +56,25 @@ export const claimRunnerJobEffect = (
   db: DbConnectType,
   runnerId: string,
   now: Date,
-  readsArchive = false,
-  onlyScanId?: string,
-  readsTanstack = false,
+  { sources = [], onlyScanId }: { sources?: readonly RunnerJobSourceValue[]; onlyScanId?: string } = {},
 ): Effect.Effect<TScanRunnerJob | null, DbError> =>
   Effect.tryPromise({
     try: () => {
-      const readableRepo = readsTanstack
-        ? undefined
-        : notExists(
-            db
-              .select({ id: scans.id })
-              .from(scans)
-              .innerJoin(scanRepos, eq(scanRepos.id, scans.repoId))
-              .where(and(eq(scans.id, scanRunnerJobs.scanId), eq(scanRepos.provider, "tanstack"))),
-          );
-      const readable = readsArchive
+      const heldBack = SOURCE_PROVIDER_IDS.filter((id) => {
+        const needed = sourceProviderOf(id).runnerSource;
+        return needed !== undefined && !sources.includes(needed);
+      });
+      const readableRepo =
+        heldBack.length === 0
+          ? undefined
+          : notExists(
+              db
+                .select({ id: scans.id })
+                .from(scans)
+                .innerJoin(scanRepos, eq(scanRepos.id, scans.repoId))
+                .where(and(eq(scans.id, scanRunnerJobs.scanId), inArray(scanRepos.provider, heldBack))),
+            );
+      const readable = sources.includes("archive")
         ? undefined
         : notExists(
             db
