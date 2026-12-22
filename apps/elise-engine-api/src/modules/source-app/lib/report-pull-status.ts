@@ -5,7 +5,7 @@ import { sourceAppGateway } from "./source-gateway";
 import type { Bindings } from "#/types/variables";
 
 export const reportPullStatus = async (
-  env: Pick<Bindings, "DATABASE_URL" | "SOURCE_APP_SECRET">,
+  env: Pick<Bindings, "DATABASE_URL" | "SOURCE_APP_SECRET" | "REPORTS" | "DATA_MASTER_KEY">,
   accountId: string,
   scanId: string,
 ): Promise<void> => {
@@ -13,7 +13,15 @@ export const reportPullStatus = async (
   if (!secret) return;
   const { db, close } = poolConnect(env.DATABASE_URL);
   try {
-    await runEffect(syncPullStatusSvc(db, () => sourceAppGateway(secret), accountId, scanId));
+    await runEffect(
+      syncPullStatusSvc(
+        db,
+        () => sourceAppGateway(secret),
+        { reports: env.REPORTS, masterKey: env.DATA_MASTER_KEY },
+        accountId,
+        scanId,
+      ),
+    );
   } finally {
     await close();
   }

@@ -36,7 +36,13 @@ app.post(
         ).pipe(
           Effect.tap(() =>
             c.env.SOURCE_APP_SECRET
-              ? syncPullStatusSvc(db, () => deps.sourceApp(c.env), accountId, scanId).pipe(Effect.ignore)
+              ? syncPullStatusSvc(
+                  db,
+                  () => deps.sourceApp(c.env),
+                  { reports: c.env.REPORTS, masterKey: c.env.DATA_MASTER_KEY },
+                  accountId,
+                  scanId,
+                ).pipe(Effect.ignore)
               : Effect.void,
           ),
         ),
