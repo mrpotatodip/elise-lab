@@ -1,4 +1,5 @@
 use super::agent::{Access, Agent, End, NotReady, Readiness, Trace, AGENT_TIMEOUT};
+use super::changed_lines::{self, CHANGED_LINES_FILE};
 use super::checks::{validate_full, CheckFailure};
 use super::clone::{clone_repo, safe_ref};
 use super::control::{OnEvent, Stop, STOPPED};
@@ -48,6 +49,15 @@ pub(super) async fn execute(
         skill_dir_of(job)?;
         return execute_resume(place, &places.old, on_event).await;
     }
+    if let Some(base) = &job.diff_base {
+        let head_named = job.git_ref.as_deref().is_some_and(|name| !name.is_empty());
+        if !matches!(job.source, Source::Git) || !head_named || !safe_ref(base) {
+            return Err(
+                "This runner cannot read that pull request: it needs the branch the pull request comes from and the branch it goes into."
+                    .into(),
+            );
+        }
+    }
     let clone = match job.source {
         Source::Git => {
             let address = clone_address(&job.repo, settings)?;
@@ -78,13 +88,26 @@ pub(super) async fn execute(
     }
 
     match clone {
-        Some((clone_url, git_ref, helper)) => clone_repo(work, &clone_url, &git_ref, helper.as_ref(), stop).await?,
+        Some((clone_url, git_ref, helper)) => {
+            clone_repo(work, &clone_url, &git_ref, job.diff_base.as_deref(), helper.as_ref(), stop).await?
+        }
         None => tokio::select! {
             read = read_archive(token, &job.scan_id, work) => read?,
             _ = stop.stopped() => return Err(STOPPED.to_string()),
         },
     }
-    audit(place, phase_minute(), on_event).await
+    let changed = match job.diff_base {
+        Some(_) => Some(changed_lines::read(&work.join("repo"), changed_lines::BASE_REF).await?),
+        None => None,
+    };
+    if let Some(lines) = &changed {
+        fs::write(work.join("out").join(CHANGED_LINES_FILE), lines).map_err(|e| format!("Could not save the changed lines: {e}"))?;
+    }
+    let mut report = audit(place, phase_minute(), on_event).await?;
+    if let Some(lines) = changed {
+        report.files.insert(CHANGED_LINES_FILE.to_string(), lines);
+    }
+    Ok(report)
 }
 
 fn skill_dir_of(job: &Job) -> Result<&'static str, String> {

@@ -267,6 +267,29 @@ describe("buildAgentPrompt", () => {
   });
 });
 
+describe("a diff Scan's prompts", () => {
+  const diff: ScanOptions = { ...options, skill: "full", diffBase: "main" };
+
+  it.each(SCAN_PHASES_ORDER)("points the %s Phase at changed-lines.json and the pull request's code", (phase) => {
+    const prompt = buildPhasePrompt(diff, phase, RUNNER_PROMPT_PLACE);
+
+    expect(prompt).toContain("diff Scan of one pull request");
+    expect(prompt).toContain("changed-lines.json");
+  });
+
+  it("keeps the hunt inside the changed code and its callers and callees, and the report partial", () => {
+    expect(buildPhasePrompt(diff, "hunt", RUNNER_PROMPT_PLACE)).toContain("Hunt only the changed code");
+    expect(buildPhasePrompt(diff, "report", RUNNER_PROMPT_PLACE)).toContain("partial coverage and not a full audit");
+    expect(buildAgentPrompt(diff, RUNNER_PLACE)).toContain("changed-lines.json");
+  });
+
+  it.each([...SCAN_PHASES_ORDER])("leaves the %s prompt of any other Scan as it was", (phase) => {
+    expect(buildPhasePrompt({ ...diff, diffBase: undefined }, phase, RUNNER_PROMPT_PLACE)).toBe(
+      buildPhasePrompt(options, phase, RUNNER_PROMPT_PLACE),
+    );
+  });
+});
+
 describe("a scoped Scan's prompts", () => {
   const scoped: ScanOptions = { ...options, skill: "full", scopePaths: ["one", "two/sub"] };
   const folders = "`one`, `two/sub`";

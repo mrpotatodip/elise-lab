@@ -7,6 +7,7 @@ mod agent_runs;
 mod answer;
 mod audit;
 mod candidates;
+mod changed_lines;
 mod check;
 mod checker_prompt;
 mod checks;

@@ -271,6 +271,7 @@ const createStatements = (db: AppDbType, params: ScanParams, repoId: string, now
       ref: params.ref ?? null,
       resumesScanId: params.resumesScanId ?? null,
       fixCheckOf: params.fixCheckOf ?? null,
+      kind: params.kind ?? "full",
       status: "queued",
       skill: params.options.skill,
       model: recordedModelOf(params),

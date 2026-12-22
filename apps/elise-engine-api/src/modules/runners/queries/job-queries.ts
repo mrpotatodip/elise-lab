@@ -82,6 +82,14 @@ export const claimRunnerJobEffect = (
               .from(scanArchiveLinks)
               .where(eq(scanArchiveLinks.scanId, scanRunnerJobs.scanId)),
           );
+      const diffReadable = sources.includes("diff_scan")
+        ? undefined
+        : notExists(
+            db
+              .select({ id: scans.id })
+              .from(scans)
+              .where(and(eq(scans.id, scanRunnerJobs.scanId), eq(scans.kind, "diff"))),
+          );
       const stillWanted = notExists(
         db
           .select({ id: scans.id })
@@ -99,6 +107,7 @@ export const claimRunnerJobEffect = (
             asked,
             readable,
             readableRepo,
+            diffReadable,
             stillWanted,
           ),
         )

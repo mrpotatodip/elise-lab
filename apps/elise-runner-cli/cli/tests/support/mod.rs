@@ -1831,6 +1831,10 @@ impl Stubs {
         writeln!(files, "{}", serde_json::json!({ "path": path, "text": text })).unwrap();
     }
 
+    pub fn script_diff(&self, text: &str) {
+        std::fs::write(self.record.join("diff-output.txt"), text).unwrap();
+    }
+
     pub fn script_agents(&self, rules: &[serde_json::Value]) {
         std::fs::write(self.record.join("agent-script.json"), serde_json::Value::from(rules.to_vec()).to_string()).unwrap();
     }

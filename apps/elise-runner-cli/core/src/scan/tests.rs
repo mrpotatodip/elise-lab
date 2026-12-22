@@ -92,6 +92,7 @@ pub(super) fn test_job() -> Job {
         handover_files: Vec::new(),
         priors_json: String::new(),
         verify_only: false,
+        diff_base: None,
         new_flow: false,
     }
 }

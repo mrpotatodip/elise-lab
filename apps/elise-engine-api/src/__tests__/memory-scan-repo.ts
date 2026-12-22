@@ -71,6 +71,7 @@ export function memoryScanRepo() {
           ref: params.ref ?? null,
           resumesScanId: params.resumesScanId ?? null,
           fixCheckOf: params.fixCheckOf ?? null,
+          kind: params.kind ?? "full",
           branch: null,
           branchId: null,
           untrackedReason: null,
