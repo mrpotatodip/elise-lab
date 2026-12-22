@@ -85,5 +85,37 @@ export const tenantSourcePullScans = pgTable(
   }),
 );
 
+// -----
+// A pull request of a repo with the check on, as the last webhook said it:
+// the head, the base and where the head lives. The Elise page behind the
+// card's buttons starts a Scan from this row, so a link carries no head
+// of its own. head_repo is empty when the payload did not say; same_repo is
+// true only when it said the head is in the base repository. Dropped when
+// the pull request closes.
+// -----
+export const tenantSourcePulls = pgTable(
+  "tenant_source_pulls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    installId: text("install_id").notNull(),
+    repo: text("repo").notNull(),
+    prNumber: integer("pr_number").notNull(),
+    headSha: text("head_sha").notNull(),
+    headRef: text("head_ref").notNull(),
+    baseRef: text("base_ref").notNull(),
+    headRepo: text("head_repo"),
+    sameRepo: boolean("same_repo").notNull(),
+    draft: boolean("draft").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({
+    uqPull: uniqueIndex("uq_tenant_source_pulls_pull").on(t.tenantId, t.installId, t.repo, t.prNumber),
+  }),
+);
+
 export type TTenantSourceRepoCheck = typeof tenantSourceRepoChecks.$inferSelect;
 export type TTenantSourcePullScan = typeof tenantSourcePullScans.$inferSelect;
+export type TTenantSourcePull = typeof tenantSourcePulls.$inferSelect;

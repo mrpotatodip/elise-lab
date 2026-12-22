@@ -6,6 +6,7 @@ import { unsealerEffect, type Unsealer } from "#/modules/sealed-data";
 import { SOURCE_STATUS_TEXT_MAX } from "#/modules/source-app/constants";
 import { changedLinesFileEffect, pullOfScanEffect, scannedFindingsEffect } from "#/modules/source-app/queries";
 import type { SourceAppGateway } from "#/modules/source-app/types";
+import { writePullCardSvc } from "./pull-card-svc";
 import {
   ChangedLinesSchema,
   introducedFindingsOf,
@@ -62,5 +63,10 @@ export const syncPullStatusSvc = (
       state,
       text: text.slice(0, SOURCE_STATUS_TEXT_MAX),
     });
+    yield* writePullCardSvc(
+      gatewayOf(),
+      { installId: pull.installId, repo: pull.repo, prNumber: pull.prNumber },
+      { state, text, introduced: pull.status === "succeeded" && pull.partial === false ? introduced : null, scanId },
+    );
     return true;
   });

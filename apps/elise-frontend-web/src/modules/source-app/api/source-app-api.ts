@@ -8,9 +8,13 @@ import {
   SourceAppInstallsSchema,
   SourceInstallParamSchema,
   SourceInstallReposSchema,
+  SourcePullScanStartedSchema,
+  SourcePullSchema,
+  SourcePullSearchSchema,
   SourceRepoCheckBodySchema,
   SourceRepoCheckParamSchema,
   SourceRepoCheckSchema,
+  type SourcePullSearch,
 } from "../schemas";
 
 export const fetchSourceInstallRepos = createServerFn({ method: "GET" })
@@ -44,6 +48,19 @@ export const turnOffSourceRepoCheck = createServerFn({ method: "POST" })
       { method: "DELETE" },
       await engineAuth(),
     ),
+  );
+
+const pullPath = ({ install, repo, pr }: SourcePullSearch) =>
+  `/source-app/pulls/${encodeURIComponent(install)}/${repo.split("/").map(encodeURIComponent).join("/")}/${pr}`;
+
+export const fetchSourcePull = createServerFn({ method: "GET" })
+  .validator(SourcePullSearchSchema)
+  .handler(async ({ data }) => engineJson(SourcePullSchema, pullPath(data), {}, await engineAuth()));
+
+export const startSourcePullScan = createServerFn({ method: "POST" })
+  .validator(SourcePullSearchSchema)
+  .handler(async ({ data }) =>
+    engineJson(SourcePullScanStartedSchema, `${pullPath(data)}/scan`, { method: "POST" }, await engineAuth()),
   );
 
 export const fetchSourceAppInstalls = createServerFn({ method: "GET" }).handler(async () =>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ScanStateSchema } from "../scan/dto";
 
 export const SOURCE_APP_SETUP_CODE_MAX = 200;
 
@@ -83,6 +84,36 @@ export const SourcePullRequestEventSchema = z.object({
   }),
 });
 
+// -----
+// The Elise page behind the card's Scan buttons: one pull request of an
+// install, by repo and number. `canStart` is true only for the signed-in
+// Runner owner of an enabled check. `sameRepo` is false for a fork or a
+// payload that did not say where the head is.
+// -----
+export const SourcePullParamSchema = z.object({
+  installId: z.string().trim().min(1).max(100),
+  owner: z.string().trim().toLowerCase().min(1).max(100),
+  name: z.string().trim().toLowerCase().min(1).max(100),
+  prNumber: z.coerce.number().int().positive(),
+});
+
+export const SourcePullSchema = z.object({
+  installId: z.string(),
+  repo: z.string(),
+  prNumber: z.number().int(),
+  headSha: z.string(),
+  headRepo: z.string().nullable(),
+  sameRepo: z.boolean(),
+  draft: z.boolean(),
+  checkEnabled: z.boolean(),
+  canStart: z.boolean(),
+  scan: z.object({ scanId: z.string(), status: ScanStateSchema, text: z.string() }).nullable(),
+});
+
+export const SourcePullScanStartedSchema = z.object({ scanId: z.string() });
+
+export type SourcePull = z.infer<typeof SourcePullSchema>;
+export type SourcePullScanStarted = z.infer<typeof SourcePullScanStartedSchema>;
 export type SourceRepoCheckBody = z.infer<typeof SourceRepoCheckBodySchema>;
 export type SourceRepoCheck = z.infer<typeof SourceRepoCheckSchema>;
 export type SourceInstallRepos = z.infer<typeof SourceInstallReposSchema>;

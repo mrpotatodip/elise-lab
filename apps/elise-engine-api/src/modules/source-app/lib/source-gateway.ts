@@ -40,7 +40,17 @@ const installToken = (appSecret: string, installId: string) =>
     return yield* Effect.try({ try: () => TokenResponseSchema.parse(body), catch: toExternalError });
   });
 
-export const sourceAppGateway = (appSecret: string): SourceAppGateway => ({
+export const sourceAppGateway = (appSecret: string, dashboardUrl: string): SourceAppGateway => ({
+  dashboardUrl,
+  setPullCard: ({ installId, repo, prNumber, key, title, markdown, buttons }) =>
+    Effect.gen(function* () {
+      const { token } = yield* installToken(appSecret, installId);
+      yield* sourceRequest(`${SOURCE_API_BASE_URL}/repos/${repo}/pulls/${prNumber}/app-card/sections/${key}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ title, markdown, buttons }),
+      });
+    }),
   installRepos: (installId) =>
     installToken(appSecret, installId).pipe(Effect.map(({ repos }) => repos.map((repo) => repo.toLowerCase()))),
   setPullStatus: ({ installId, repo, prNumber, sha, state, text }) =>

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { Invalid } from "#/lib/effect-query";
-import type { PullStatus, SourceAppGateway } from "#/modules/source-app/types";
+import type { PullCard, PullStatus, SourceAppGateway } from "#/modules/source-app/types";
 
 export const fakeSourceForge = () => {
   const codes = new Map<string, string>();
@@ -12,7 +12,13 @@ export const fakeSourceForge = () => {
     repos.set(installId, includedRepos);
     return code;
   };
+  const cards: PullCard[] = [];
   const gateway: SourceAppGateway = {
+    dashboardUrl: "https://elise.test",
+    setPullCard: (card) =>
+      Effect.sync(() => {
+        cards.push(card);
+      }),
     redeemSetupCode: (code) => {
       const installId = codes.get(code);
       if (installId === undefined) return Effect.fail(new Invalid({ message: "The setup code is not valid" }));
@@ -27,5 +33,7 @@ export const fakeSourceForge = () => {
   };
   const statusOf = (repo: string, prNumber: number, sha: string) =>
     statuses.findLast((status) => status.repo === repo && status.prNumber === prNumber && status.sha === sha);
-  return { install, gateway, statuses, statusOf };
+  const cardOf = (repo: string, prNumber: number) =>
+    cards.findLast((card) => card.repo === repo && card.prNumber === prNumber);
+  return { install, gateway, statuses, statusOf, cards, cardOf };
 };

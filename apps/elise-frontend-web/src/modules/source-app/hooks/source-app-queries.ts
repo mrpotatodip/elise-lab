@@ -1,12 +1,17 @@
 import { queryOptions } from "@tanstack/react-query";
-import { fetchSourceAppInstalls, fetchSourceAppSlug, fetchSourceInstallRepos } from "../api";
+import { fetchSourceAppInstalls, fetchSourceAppSlug, fetchSourceInstallRepos, fetchSourcePull } from "../api";
+import type { SourcePullSearch } from "../schemas";
 
 export const sourceAppKeys = {
   all: ["source-app"] as const,
   repos: (installId: string) => [...sourceAppKeys.all, "repos", installId] as const,
   installs: () => [...sourceAppKeys.all, "installs"] as const,
   slug: () => [...sourceAppKeys.all, "slug"] as const,
+  pull: (search: SourcePullSearch) => [...sourceAppKeys.all, "pull", search.install, search.repo, search.pr] as const,
 };
+
+export const sourcePullQuery = (search: SourcePullSearch) =>
+  queryOptions({ queryKey: sourceAppKeys.pull(search), queryFn: () => fetchSourcePull({ data: search }) });
 
 export const sourceAppInstallsQuery = () =>
   queryOptions({ queryKey: sourceAppKeys.installs(), queryFn: () => fetchSourceAppInstalls() });

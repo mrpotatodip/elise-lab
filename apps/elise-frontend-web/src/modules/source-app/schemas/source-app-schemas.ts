@@ -6,6 +6,8 @@ export {
   SourceAppInstallsSchema,
   SourceInstallParamSchema,
   SourceInstallReposSchema,
+  SourcePullScanStartedSchema,
+  SourcePullSchema,
   SourceRepoCheckBodySchema,
   SourceRepoCheckParamSchema,
   SourceRepoCheckSchema,
@@ -17,6 +19,18 @@ export type {
   SourceRepoCheck,
   SourceRepoCheckBody,
 } from "@repo/contracts/elise";
+
+export const SourcePullSearchSchema = z.object({
+  install: z.string().trim().min(1).max(100),
+  repo: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[\w.-]{1,100}\/[\w.-]{1,100}$/),
+  pr: z.coerce.number().int().positive(),
+});
+
+export type SourcePullSearch = z.infer<typeof SourcePullSearchSchema>;
 
 export const SourceAppInstalledSchema = z.object({ installId: z.string() });
 

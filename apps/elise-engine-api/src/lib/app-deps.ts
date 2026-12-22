@@ -85,6 +85,6 @@ export const realAppDeps: AppDeps = {
   typesafe: (env) => (env.TYPESAFE_API_KEY ? typesafeGateway(env.TYPESAFE_API_KEY) : null),
   sourceApp: (env) => {
     if (!env.SOURCE_APP_SECRET) throw new InternalServiceError(SOURCE_APP_NOT_CONFIGURED_MESSAGE);
-    return sourceAppGateway(env.SOURCE_APP_SECRET);
+    return sourceAppGateway(env.SOURCE_APP_SECRET, env.DASHBOARD_URL);
   },
 };
