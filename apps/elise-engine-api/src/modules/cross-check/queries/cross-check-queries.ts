@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, max, ne, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { CrossCheckRepoName } from "@repo/contracts/elise";
 import {
@@ -139,6 +139,7 @@ export const newerScansEffect = (
             eq(scans.tenantId, tenantId),
             inArray(scans.repoId, [...repoIds]),
             eq(scans.status, "succeeded"),
+            ne(scans.kind, "diff"),
             isNotNull(scans.commitSha),
             gt(scans.createdAt, since),
           ),

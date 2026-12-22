@@ -23,6 +23,14 @@ pub struct ScanRow {
     pub profile: Option<String>,
     pub created_at: String,
     pub finished_at: Option<String>,
+    #[serde(default)]
+    pub kind: Option<String>,
+}
+
+impl ScanRow {
+    pub fn is_diff(&self) -> bool {
+        self.kind.as_deref() == Some("diff")
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -118,6 +126,7 @@ mod tests {
             profile: None,
             created_at: "2026-01-01T00:00:00Z".into(),
             finished_at: None,
+            kind: None,
         }
     }
 

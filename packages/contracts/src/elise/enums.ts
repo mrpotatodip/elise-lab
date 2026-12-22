@@ -53,6 +53,7 @@ export type OwnerTransferResolutionValue = (typeof OWNER_TRANSFER_RESOLUTION_VAL
 // change both together.
 // -----
 export const SCAN_STATE_VALUES = ["queued", "running", "succeeded", "failed", "stopped"] as const;
+export const SCAN_KIND_VALUES = ["full", "diff"] as const;
 export const FINDING_STATUS_VALUES = ["confirmed", "needs_validation"] as const;
 export const FINDING_SEVERITY_VALUES = ["critical", "high", "medium", "low", "informational"] as const;
 // -----
@@ -153,6 +154,7 @@ export const TRIAL_STATUS_VALUES = ["active", "used"] as const;
 export const CREDIT_ENTRY_KIND_VALUES = ["grant", "topup", "scan_hold", "scan_settle", "expiry", "adjustment"] as const;
 
 export type ScanStateValue = (typeof SCAN_STATE_VALUES)[number];
+export type ScanKindValue = (typeof SCAN_KIND_VALUES)[number];
 export type AttackPathKindValue = (typeof ATTACK_PATH_KIND_VALUES)[number];
 export type FindingOriginValue = (typeof FINDING_ORIGIN_VALUES)[number];
 export type RepoFindingStateValue = (typeof REPO_FINDING_STATE_VALUES)[number];

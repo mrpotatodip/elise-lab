@@ -43,6 +43,7 @@ export const checkedScansEffect = (
             eq(scans.repoId, current.repoId),
             ne(scans.id, scanId),
             eq(scans.status, "succeeded"),
+            ne(scans.kind, "diff"),
             eq(scans.skill, SCAN_RECORDS_PROFILE_SKILL),
             isNotNull(scans.commitSha),
           ),
