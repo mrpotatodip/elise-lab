@@ -1,6 +1,36 @@
 import { Suspense } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { prefetchScanReport, ScanDetail, ScanDetailSkeleton, scanQuery, scanRepoName } from "#/modules/scan";
+import { FindingTriageSelect } from "#/modules/finding";
+import {
+  prefetchScanReport,
+  type DiffFindingDecision,
+  ScanDetail,
+  ScanDetailSkeleton,
+  scanQuery,
+  scanRepoName,
+} from "#/modules/scan";
+
+const DIFF_SCAN_DECISIONS = ["open", "false_positive", "accepted_risk"] as const;
+
+const diffDecision: DiffFindingDecision = ({ finding, repo, repoId, onSaved }) =>
+  finding.fingerprint &&
+  finding.detail && (
+    <div className="flex items-center gap-3">
+      <span className="text-sm font-medium">Your decision</span>
+      <FindingTriageSelect
+        finding={{
+          repo,
+          fingerprint: finding.fingerprint,
+          title: finding.title,
+          status: finding.state === "needs_validation" ? "needs_validation" : "confirmed",
+          triage: finding.detail.triage,
+        }}
+        repoId={repoId}
+        options={DIFF_SCAN_DECISIONS}
+        onSaved={onSaved}
+      />
+    </div>
+  );
 
 export const Route = createFileRoute("/_app/scans/$scanId")({
   loader: async ({ context, params }) => {
@@ -25,7 +55,7 @@ function ScanPage() {
   const { scanId } = Route.useParams();
   return (
     <Suspense fallback={<ScanDetailSkeleton />}>
-      <ScanDetail scanId={scanId} />
+      <ScanDetail scanId={scanId} diffDecision={diffDecision} />
     </Suspense>
   );
 }

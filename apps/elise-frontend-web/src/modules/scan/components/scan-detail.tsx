@@ -32,7 +32,7 @@ import { ScanBranchScans } from "./scan-branch-scans";
 import { ScanChangeAlerts } from "./scan-change-alerts";
 import { ScanDiffSkeleton, ScanFindingsTableSkeleton } from "./scan-detail-skeleton";
 import { ScanDiffCard } from "./scan-diff-card";
-import { ScanFindingsTable } from "./scan-findings-table";
+import { ScanFindingsTable, type DiffFindingDecision } from "./scan-findings-table";
 import { ScanFixCheckCard } from "./scan-fix-check-card";
 import { ScanHeaderMeta } from "./scan-header-meta";
 import { ScanMarkdown } from "./scan-markdown";
@@ -176,7 +176,7 @@ function findingsDescription(scan: ScanStatus) {
 // Whether the commit can ship is the branch page's answer, not one scan's, so
 // it is not repeated here.
 // -----
-export function ScanDetail({ scanId }: { scanId: string }) {
+export function ScanDetail({ scanId, diffDecision }: { scanId: string; diffDecision?: DiffFindingDecision }) {
   const { data: scan } = useSuspenseQuery(scanQuery(scanId));
   const [picked, setPicked] = useState(DEFAULT_FILE);
   const files = scan.files ?? [];
@@ -290,6 +290,8 @@ export function ScanDetail({ scanId }: { scanId: string }) {
                   <ScanFindingsTable
                     scanId={scanId}
                     repoId={scan.repoId}
+                    repo={scan.repo}
+                    diffDecision={scan.kind === "diff" ? diffDecision : undefined}
                     repoLabel={owner ? `${owner}/${name}` : name}
                     commit={scan.commitSha ?? undefined}
                     commitTotals={scan.commitTotals}
