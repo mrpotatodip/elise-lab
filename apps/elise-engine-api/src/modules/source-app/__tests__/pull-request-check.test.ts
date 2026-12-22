@@ -5,6 +5,8 @@ import {
   platformMasterPlans,
   scanFiles,
   scanFindings,
+  scanFindingTriage,
+  scanRepos,
   scans,
   tenantRunners,
   tenantSourceAppInstalls,
@@ -12,15 +14,17 @@ import {
   tenantSourceRepoChecks,
   tenantSubscriptions,
 } from "@repo/db-elise";
+import type { FindingTriageBody } from "@repo/contracts/elise";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
 import { fakeSourceForge } from "#/__tests__/fake-source-forge";
+import { giveDataKey } from "#/__tests__/sealed-test-helpers";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
-import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { openTestDb, scanValues, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { realAppDeps } from "#/lib/app-deps";
 import { claimPairingEffect, createRunnerEffect } from "#/modules/runners/queries";
-import { syncPullStatusSvc } from "#/modules/source-app/handlers";
+import { recheckPullStatusesSvc, syncPullStatusSvc } from "#/modules/source-app/handlers";
 
 const WEBHOOK_SECRET = "source-webhook-secret";
 const REPO = "acme/widgets";
@@ -445,7 +449,7 @@ describe("the status of a pull request once its Scan ends", () => {
     const scanId = pull.scanId ?? "";
     await test.raw
       .update(scans)
-      .set({ status: "succeeded", partial: false, finishedAt: NOW })
+      .set({ status: "succeeded", partial: false, finishedAt: NOW, commitSha: "sha-1" })
       .where(eq(scans.id, scanId));
     if (diff !== null) await keepChangedLines(scanId, diff);
     const found = rows(scanId);
@@ -515,7 +519,7 @@ describe("the status of a pull request once its Scan ends", () => {
     const scanId = pull.scanId ?? "";
     await test.raw
       .update(scans)
-      .set({ ...ended, finishedAt: ended.status === "running" ? null : NOW })
+      .set({ ...ended, finishedAt: ended.status === "running" ? null : NOW, commitSha: "sha-1" })
       .where(eq(scans.id, scanId));
     await keepChangedLines(scanId, touchesA);
     if (severities.length > 0)
@@ -526,5 +530,118 @@ describe("the status of a pull request once its Scan ends", () => {
     await syncOf(scanId);
 
     expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({ state });
+  });
+});
+
+describe("a Scan that did not read the pull request's head", () => {
+  const readCommit = async (commitSha: string | null) => {
+    await turnOn();
+    await pullRequest();
+    const [pull] = await pullScans();
+    const scanId = pull.scanId ?? "";
+    await test.raw
+      .update(scans)
+      .set({ status: "succeeded", partial: false, finishedAt: NOW, commitSha })
+      .where(eq(scans.id, scanId));
+    await keepChangedLines(scanId, []);
+    await syncOf(scanId);
+    return forge.statusOf(REPO, 7, "sha-1");
+  };
+
+  it.each([
+    ["the head", "sha-1", "success"],
+    ["the head in capitals", "SHA-1", "success"],
+    ["another commit, as when the branch moved", "sha-0", "failure"],
+    ["no commit at all", null, "failure"],
+  ] as const)("reads %s", async (_name, commitSha, state) => {
+    expect(await readCommit(commitSha)).toMatchObject({ state });
+  });
+
+  it("says why it failed", async () => {
+    expect(await readCommit("sha-0")).toMatchObject({ text: expect.stringContaining("head") });
+  });
+});
+
+describe("a decision on an introduced Finding", () => {
+  const FP = "d".repeat(64);
+
+  beforeAll(async () => {
+    await giveDataKey(test, accountId);
+  });
+  const critical = (scanId: string) => ({
+    tenantId: accountId,
+    scanId,
+    findingId: `${scanId}-1`,
+    fingerprint: FP,
+    status: "confirmed" as const,
+    severity: "critical" as const,
+    title: "problem",
+    class: "authz",
+    file: "src/a.ts",
+    line: 10,
+    origin: "new" as const,
+  });
+
+  const withIntroduced = async () => {
+    await turnOn();
+    await pullRequest();
+    const [pull] = await pullScans();
+    const scanId = pull.scanId ?? "";
+    await test.raw
+      .update(scans)
+      .set({ status: "succeeded", partial: false, finishedAt: NOW, commitSha: "sha-1" })
+      .where(eq(scans.id, scanId));
+    await keepChangedLines(scanId, [{ path: "src/a.ts", changed: [[10, 10]] }]);
+    await test.raw.insert(scanFindings).values(critical(scanId));
+    const diffScan = await scanRow(scanId);
+    const baseId = `${scanId}-base`;
+    await test.raw
+      .insert(scans)
+      .values(scanValues(accountId, diffScan.repoId ?? "", baseId, "2026-12-01T00:00:00Z", { repo: diffScan.repo }));
+    await test.raw.insert(scanFindings).values(critical(baseId));
+    await syncOf(scanId);
+    return scanId;
+  };
+
+  const decide = async (body: Omit<FindingTriageBody, "repo" | "fingerprint">) => {
+    const [repo] = await test.raw.select().from(scanRepos).where(eq(scanRepos.tenantId, accountId));
+    return callAs(app, accountId, "/findings/triage", {
+      method: "PUT",
+      userId: OWNER,
+      env: { SOURCE_APP_SECRET: "secret", REPORTS: reportsBucket },
+      body: { repo: repo.url, fingerprint: FP, ...body },
+    });
+  };
+
+  const state = () => forge.statusOf(REPO, 7, "sha-1")?.state;
+
+  it("turns the status to success at once for a false positive, and back to failure when it is undone", async () => {
+    await withIntroduced();
+    const before = state();
+
+    const marked = await decide({ status: "false_positive" });
+    const dismissed = state();
+    const undone = await decide({ status: "open" });
+
+    expect([before, marked.status, dismissed, undone.status, state()]).toEqual([
+      "failure",
+      200,
+      "success",
+      200,
+      "failure",
+    ]);
+  });
+
+  it("turns the status to success for an accepted risk, and to failure again once it expires", async () => {
+    await withIntroduced();
+
+    const accepted = await decide({ status: "accepted_risk", note: "behind the VPN", acceptDays: 30 });
+    const whileOpen = state();
+    await test.raw.update(scanFindingTriage).set({ acceptedUntil: new Date("2026-12-01T00:00:00Z") });
+    await Effect.runPromise(
+      recheckPullStatusesSvc(test.http, () => forge.gateway, { reports: reportsBucket, masterKey: undefined }),
+    );
+
+    expect([accepted.status, whileOpen, state()]).toEqual([200, "success", "failure"]);
   });
 });

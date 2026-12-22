@@ -9,6 +9,8 @@ import {
   turnOffRepoCheckAPI,
 } from "./api";
 
+export { recheckPullStatuses } from "./lib";
+
 const app = new Hono<AppEnv>();
 
 app.route("/", installSourceAppAPI);
