@@ -279,8 +279,25 @@ export const UPLOAD_APP_CODES = {
 export const GITLAB_ADDRESS_MESSAGE =
   "A GitLab address looks like https://gitlab.com/group/name (groups inside groups are fine)";
 export const GITLAB_SH_ADDRESS_MESSAGE =
-  "A GitLab server address looks like https://git.example.com/group/name, on a host other than github.com or gitlab.com";
+  "A GitLab server address looks like https://git.example.com/group/name, on a host other than github.com, gitlab.com or source.tanstack.com";
 export const GITLAB_ADDRESS_PATTERN =
   /^https:\/\/(gitlab\.com)\/((?:[a-z0-9_][\w.-]*\/){1,19}[a-z0-9_][\w.-]*?(?<!\.git))(?:\.git)?\/?(?:\/-\/.*)?$/i;
 export const GITLAB_SH_ADDRESS_PATTERN =
-  /^https:\/\/(?!(?:github|gitlab)\.com\/)((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/((?:[a-z0-9_][\w.-]*\/){1,19}[a-z0-9_][\w.-]*?(?<!\.git))(?:\.git)?\/?(?:\/-\/.*)?$/i;
+  /^https:\/\/(?!(?:github\.com|gitlab\.com|source\.tanstack\.com)\/)((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/((?:[a-z0-9_][\w.-]*\/){1,19}[a-z0-9_][\w.-]*?(?<!\.git))(?:\.git)?\/?(?:\/-\/.*)?$/i;
+
+// -----
+// TanStack Source addresses (docs/adr/0008-git-providers.md). The
+// address is https://source.tanstack.com/@owner/name: the '@' belongs
+// to the address, not to the identity. Owner and name are letters,
+// digits, '.', '_' or '-', neither of them '.' or '..'. One trailing
+// '.git' (any case) is stripped; a name that still ends in '.git'
+// is refused. Anything after the name that starts with '/' is a page
+// of the repo (a pull request, a file) and is ignored; a query, a
+// fragment or a space is refused. https only, that host only: no
+// user, password or port. Group 1 is the owner, group 2 the name.
+// Twin of the Runner's core/src/providers/tanstack.rs.
+// -----
+export const TANSTACK_HOST = "source.tanstack.com";
+export const TANSTACK_ADDRESS_MESSAGE = "A TanStack Source address looks like https://source.tanstack.com/@owner/name";
+export const TANSTACK_ADDRESS_PATTERN =
+  /^https:\/\/source\.tanstack\.com\/@(?!\.{1,2}\/)([\w.-]+)\/(?!\.{1,2}(?:\.git)?(?:\/|$))([\w.-]+?(?<!\.git))(?:\.git)?(?:\/[^\s?#]*)?$/i;

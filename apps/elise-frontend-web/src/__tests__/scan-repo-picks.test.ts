@@ -70,6 +70,9 @@ describe("scanRepoLinkPick", () => {
       "https://git.example.com/team/api",
       "git.example.com/team/api",
     ],
+    ["tanstack", "https://source.tanstack.com/@Acme/api", "https://source.tanstack.com/@Acme/api", "Acme/api"],
+    ["tanstack", "source.tanstack.com/@acme/api.git/", "https://source.tanstack.com/@acme/api", "acme/api"],
+    ["tanstack", "https://source.tanstack.com/@acme/api/pulls/3", "https://source.tanstack.com/@acme/api", "acme/api"],
   ] as const)("reads a %s link %s as that provider's repository", (provider, text, url, label) => {
     expect(scanRepoLinkPick(text, provider)).toMatchObject({ provider, url, label, isPrivate: false, fromLink: true });
   });
@@ -79,6 +82,10 @@ describe("scanRepoLinkPick", () => {
     ["gitlab", "https://git.example.com/acme/api"],
     ["gitlab-sh", "https://gitlab.com/acme/api"],
     ["gitlab-sh", "ssh://git.example.com/acme/api"],
+    ["gitlab-sh", "https://source.tanstack.com/acme/api"],
+    ["tanstack", "https://gitlab.com/acme/api"],
+    ["tanstack", "https://source.tanstack.com/acme/api"],
+    ["tanstack", "https://source.tanstack.com:8443/@acme/api"],
     ["upload", "https://gitlab.com/acme/api"],
   ] as const)("does not read a link under %s when it belongs elsewhere: %s", (provider, text) => {
     expect(scanRepoLinkPick(text, provider)).toBeNull();

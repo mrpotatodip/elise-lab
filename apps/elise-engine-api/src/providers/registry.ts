@@ -3,12 +3,14 @@ import type { SourceProvider } from "#/providers/port";
 import { githubProvider } from "#/providers/github";
 import { gitlabProvider } from "#/providers/gitlab";
 import { gitlabShProvider } from "#/providers/gitlab-sh";
+import { tanstackProvider } from "#/providers/tanstack";
 import { uploadProvider } from "#/providers/upload";
 
 export const SOURCE_PROVIDERS = {
   github: githubProvider,
   gitlab: gitlabProvider,
   "gitlab-sh": gitlabShProvider,
+  tanstack: tanstackProvider,
   upload: uploadProvider,
 } as const satisfies Readonly<Partial<Record<SourceProvider["id"], SourceProvider>>>;
 

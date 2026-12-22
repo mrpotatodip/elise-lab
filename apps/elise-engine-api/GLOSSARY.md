@@ -223,7 +223,7 @@ A Repo a person took off the list. Its History stays, but it is not in the Repo 
 _Avoid_: Deleted Repo, soft delete, archived Repo
 
 **Provider**:
-Where the code of a Scan comes from: `github`, `gitlab`, `gitlab-sh` or `upload`. The user picks it first, and each Provider is its own flow with its own address or file rules, contract schemas and dashboard screens. Core knows only the `SourceProvider` port and one registry, and lint fails when core reads a Provider's folder or one Provider reads another. A request with no `provider` means `github`. On a Runner the clone happens on the user's computer with their own git login, so EliseLAB stores no token for any Provider. `gitlab-sh` takes only hosts the user listed in their own Runner settings: a host that only the job names is refused. ADR 0008 (git providers) holds the rules.
+Where the code of a Scan comes from: `github`, `gitlab`, `gitlab-sh`, `tanstack` (shown as **TanStack Source**, `https://source.tanstack.com/@owner/name`, cloned with the login that `src auth setup-git` gives git) or `upload`. The user picks it first, and each Provider is its own flow with its own address or file rules, contract schemas and dashboard screens. Core knows only the `SourceProvider` port and one registry, and lint fails when core reads a Provider's folder or one Provider reads another. A request with no `provider` means `github`. On a Runner the clone happens on the user's computer with their own git login, so EliseLAB stores no token for any Provider. `gitlab-sh` takes only hosts the user listed in their own Runner settings: a host that only the job names is refused. ADR 0008 (git providers) holds the rules.
 _Avoid_: Source (too loose), host (that is the server inside an address)
 
 **Git login**:

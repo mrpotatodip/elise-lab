@@ -22,6 +22,7 @@ export * from "./verdict";
 export * from "./file";
 export * from "./gitlab";
 export * from "./gitlab-sh";
+export * from "./tanstack";
 export * from "./cli-access";
 export * from "./runner";
 export * from "./trace";

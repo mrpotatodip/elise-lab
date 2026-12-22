@@ -51,6 +51,7 @@ export type NextJobClaim = {
   mailbox: RunnerMailbox;
   runnerId: string;
   readsArchive: boolean;
+  readsTanstack: boolean;
   readsOwnModel: boolean;
   verifiesFixes: boolean;
   previousMaps?: PreviousMapStore;

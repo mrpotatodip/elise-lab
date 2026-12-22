@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { Effect } from "effect";
 import {
   platformMasterPlans,
   scanRepos,
@@ -169,7 +170,11 @@ describe("POST /scans as one Account", () => {
 
 const RUNNER_ID = "3f1c2b8e-5d4a-4c6b-9e7f-0a1b2c3d4e5f";
 
-const postToRunner = async (body: Record<string, string>) => {
+const tanstackRunnerApp = tenantRouteApp(() => test, {
+  connectedRunnerSources: () => Effect.succeed(["git", "archive", "tanstack"]),
+});
+
+const postToRunner = async (body: Record<string, string>, on: TenantRouteApp = app) => {
   const { env, createdFull } = fakeBindings();
   const accountId = accountOf.get("runner") ?? "";
   const headers = {
@@ -178,7 +183,7 @@ const postToRunner = async (body: Record<string, string>) => {
     "content-type": "application/json",
   };
   const before = await test.raw.select({ id: scans.id }).from(scans).where(eq(scans.tenantId, accountId));
-  const res = await app.fetch(
+  const res = await on.fetch(
     new Request("http://localhost/scans", { method: "POST", headers, body: JSON.stringify(body) }),
     env,
     testExecutionContext,
@@ -209,10 +214,20 @@ describe("POST /scans for a GitLab provider", () => {
         url: "https://git.acme.dev/infra/deployer",
       },
     ],
+    [
+      "a TanStack Source page of the repo, on a Runner that reads it",
+      { provider: "tanstack", repo: "https://source.tanstack.com/@Acme/Deployer/pulls/3" },
+      {
+        provider: "tanstack",
+        host: "source.tanstack.com",
+        canonical: "acme/deployer",
+        url: "https://source.tanstack.com/@Acme/Deployer",
+      },
+    ],
   ])(
     "files %s under the provider's own identity and sends the Runner the clean address",
     async (_name, body, identity) => {
-      const { res, jobRepo } = await postToRunner({ ...body, runner_id: RUNNER_ID });
+      const { res, jobRepo } = await postToRunner({ ...body, runner_id: RUNNER_ID }, tanstackRunnerApp);
 
       const stored = await test.raw
         .select({
@@ -233,6 +248,26 @@ describe("POST /scans for a GitLab provider", () => {
   );
 
   it.each([
+    [
+      "source.tanstack.com sent as gitlab-sh",
+      { provider: "gitlab-sh", repo: "https://source.tanstack.com/o/app", runner_id: RUNNER_ID },
+      "repo",
+    ],
+    [
+      "a TanStack Source address with a port",
+      { provider: "tanstack", repo: "https://source.tanstack.com:8443/@o/app", runner_id: RUNNER_ID },
+      "repo",
+    ],
+    [
+      "a TanStack Source address with a user",
+      { provider: "tanstack", repo: "https://me@source.tanstack.com/@o/app", runner_id: RUNNER_ID },
+      "repo",
+    ],
+    [
+      "a TanStack Source address on a Runner that cannot read it",
+      { provider: "tanstack", repo: "https://source.tanstack.com/@o/app", runner_id: RUNNER_ID },
+      "Update the Runner",
+    ],
     ["a gitlab Scan off a Runner", { provider: "gitlab", repo: "https://gitlab.com/acme/app" }, "Runner"],
     [
       "a github address sent as gitlab",

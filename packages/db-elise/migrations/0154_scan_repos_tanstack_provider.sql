@@ -1,0 +1,2 @@
+ALTER TABLE "scan_repos" DROP CONSTRAINT "scan_repos_provider";--> statement-breakpoint
+ALTER TABLE "scan_repos" ADD CONSTRAINT "scan_repos_provider" CHECK ("scan_repos"."provider" in ('github', 'gitlab', 'gitlab-sh', 'tanstack', 'upload'));

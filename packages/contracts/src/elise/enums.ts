@@ -229,7 +229,7 @@ export type TraceLabelValue = (typeof TRACE_LABEL_VALUES)[number];
 // request without a provider means github. Twin of the CHECK on
 // scan_repos.provider.
 // -----
-export const SOURCE_PROVIDER_VALUES = ["github", "gitlab", "gitlab-sh", "upload"] as const;
+export const SOURCE_PROVIDER_VALUES = ["github", "gitlab", "gitlab-sh", "tanstack", "upload"] as const;
 
 export type SourceProviderValue = (typeof SOURCE_PROVIDER_VALUES)[number];
 
@@ -240,10 +240,14 @@ export const DEFAULT_SOURCE_PROVIDER = "github" satisfies SourceProviderValue;
 // archive). cross_check is not a source but a job kind: a Runner
 // that lists it in its claim knows how to run a Cross-check, and
 // the engine starts one only on such a Runner. verify_fix likewise:
-// the Runner can run a fix check that only verifies. Not a database
-// enum: only the job carries it.
+// the Runner can run a fix check that only verifies. tanstack: the
+// Runner clones a TanStack Source repo (provider `tanstack`); the
+// job's `source` stays `git`, and its `repo` is the address
+// https://source.tanstack.com/@owner/name. The engine hands such a
+// job only to a Runner that lists it. Not a database enum: only the
+// job carries it.
 // -----
-export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive", "cross_check", "verify_fix"] as const;
+export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive", "cross_check", "verify_fix", "tanstack"] as const;
 
 export type RunnerJobSourceValue = (typeof RUNNER_JOB_SOURCE_VALUES)[number];
 

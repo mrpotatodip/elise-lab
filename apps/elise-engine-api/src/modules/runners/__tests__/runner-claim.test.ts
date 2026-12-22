@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { scans, tenantRunners } from "@repo/db-elise";
+import { scanRepos, scans, tenantRunners } from "@repo/db-elise";
 import { RUNNER_IDLE_WAIT_HEADER, RUNNER_JOB_QUEUE_TIMEOUT_MS, RunnerJobSchema } from "@repo/contracts/elise";
 import { fakeBindings, TEST_DATA_MASTER_KEY, testExecutionContext } from "#/__tests__/fake-bindings";
 import { memoryRunnerMailboxes } from "#/__tests__/memory-runner-mailbox";
@@ -187,6 +187,54 @@ describe("a claim for one Scan", () => {
     expect(first).toBe(wanted.scanId);
     expect(again).toEqual(IDLE);
     expect(await claimedScan(runner.token)).toBe(older.scanId);
+  });
+});
+
+describe("a Scan of a TanStack Source repo", () => {
+  const startTanstackScan = async (runnerId: string) => {
+    const [repo] = await test.raw
+      .insert(scanRepos)
+      .values({
+        tenantId,
+        provider: "tanstack",
+        host: "source.tanstack.com",
+        canonical: "acme/app",
+        url: "https://source.tanstack.com/@acme/app",
+        defaultBranch: "main",
+      })
+      .onConflictDoNothing()
+      .returning();
+    const tanstackRepoId =
+      repo?.id ?? (await test.raw.select().from(scanRepos).where(eq(scanRepos.canonical, "acme/app")))[0]?.id ?? "";
+    counter += 1;
+    const scanId = `claim-scan-${counter}`;
+    await test.raw.insert(scans).values(scanValues(tenantId, tanstackRepoId, scanId, NOW));
+    const params: ScanParams = {
+      scanId,
+      accountId: tenantId,
+      repo: "https://source.tanstack.com/@acme/app",
+      options: OPTIONS,
+      keySource: "account",
+      runnerId,
+      createdAt: NOW,
+    };
+    await runnerSandbox(test.http, params, runnerId, mailboxOf, undefined, TEST_DATA_MASTER_KEY).launchAgent(OPTIONS);
+    return scanId;
+  };
+
+  it("is kept from a Runner that does not list tanstack, and handed to one that does", async () => {
+    const runner = await pairedRunner();
+    const scanId = await startTanstackScan(runner.id);
+
+    const withheld = await claim(runner.token, ["git", "archive"]);
+    const handed = ClaimEnvelope.parse((await claim(runner.token, ["git", "tanstack"])).body).data;
+
+    expect({ withheld: withheld.body, handed: handed?.scanId, repo: handed?.repo, source: handed?.source }).toEqual({
+      withheld: { data: null, error: null },
+      handed: scanId,
+      repo: "https://source.tanstack.com/@acme/app",
+      source: { kind: "git" },
+    });
   });
 });
 

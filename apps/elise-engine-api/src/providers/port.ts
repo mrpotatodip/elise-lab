@@ -1,4 +1,4 @@
-import type { SourceProviderValue } from "@repo/contracts/elise";
+import type { RunnerJobSourceValue, SourceProviderValue } from "@repo/contracts/elise";
 
 export type SourceProviderCapabilities = {
   canListRepos: boolean;
@@ -13,6 +13,7 @@ export type SourceProvider = {
   addressPattern: RegExp;
   addressMessage: string;
   fixedBranch: string | null;
+  runnerSource?: RunnerJobSourceValue;
   host: (address: string) => string | null;
   canonical: (address: string) => string;
   display: (address: string) => string;

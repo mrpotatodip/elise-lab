@@ -3,6 +3,7 @@ import type { GitSourceProvider, SourceProvider } from "#/providers/port";
 import { githubProvider } from "#/providers/github";
 import { gitlabProvider } from "#/providers/gitlab";
 import { gitlabShProvider } from "#/providers/gitlab-sh";
+import { tanstackProvider } from "#/providers/tanstack";
 import { uploadProvider } from "#/providers/upload";
 
 // -----
@@ -16,6 +17,7 @@ export const SOURCE_PROVIDERS = {
   github: githubProvider,
   gitlab: gitlabProvider,
   "gitlab-sh": gitlabShProvider,
+  tanstack: tanstackProvider,
   upload: uploadProvider,
 } as const satisfies Readonly<Record<SourceProviderValue, SourceProvider>>;
 
@@ -38,7 +40,7 @@ export const isGitSourceProvider = (provider: SourceProvider): provider is GitSo
 // -----
 // The git provider whose strict pattern an address meets, or
 // null. The patterns do not overlap: gitlab-sh refuses
-// github.com and gitlab.com.
+// github.com, gitlab.com and source.tanstack.com.
 // -----
 export const sourceProviderOfAddress = (address: string): GitSourceProvider | null =>
   SOURCE_PROVIDER_LIST.filter(isGitSourceProvider).find((provider) => provider.address.pattern.test(address)) ?? null;

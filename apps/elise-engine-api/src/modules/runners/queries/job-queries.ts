@@ -1,7 +1,15 @@
 import { and, asc, eq, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { RunnerJobSourceValue } from "@repo/contracts/elise";
-import { authUser, scanArchiveLinks, scanRunnerJobs, scans, tenantRunners, type TScanRunnerJob } from "@repo/db-elise";
+import {
+  authUser,
+  scanArchiveLinks,
+  scanRepos,
+  scanRunnerJobs,
+  scans,
+  tenantRunners,
+  type TScanRunnerJob,
+} from "@repo/db-elise";
 import type { AppDbType, DbConnectType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import type { JobReport, NewRunnerJob } from "#/modules/runners/types";
@@ -49,9 +57,19 @@ export const claimRunnerJobEffect = (
   now: Date,
   readsArchive = false,
   onlyScanId?: string,
+  readsTanstack = false,
 ): Effect.Effect<TScanRunnerJob | null, DbError> =>
   Effect.tryPromise({
     try: () => {
+      const readableRepo = readsTanstack
+        ? undefined
+        : notExists(
+            db
+              .select({ id: scans.id })
+              .from(scans)
+              .innerJoin(scanRepos, eq(scanRepos.id, scans.repoId))
+              .where(and(eq(scans.id, scanRunnerJobs.scanId), eq(scanRepos.provider, "tanstack"))),
+          );
       const readable = readsArchive
         ? undefined
         : notExists(
@@ -71,7 +89,14 @@ export const claimRunnerJobEffect = (
         .select({ scanId: scanRunnerJobs.scanId })
         .from(scanRunnerJobs)
         .where(
-          and(eq(scanRunnerJobs.runnerId, runnerId), eq(scanRunnerJobs.state, "queued"), asked, readable, stillWanted),
+          and(
+            eq(scanRunnerJobs.runnerId, runnerId),
+            eq(scanRunnerJobs.state, "queued"),
+            asked,
+            readable,
+            readableRepo,
+            stillWanted,
+          ),
         )
         .orderBy(asc(scanRunnerJobs.createdAt))
         .limit(1)
