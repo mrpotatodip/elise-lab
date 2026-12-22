@@ -26,6 +26,7 @@ import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as SourceAppSetupRouteImport } from './routes/source-app.setup'
 import { Route as AppReposIndexRouteImport } from './routes/_app/repos/index'
 import { Route as AppReposRepoIdRouteImport } from './routes/_app/repos/$repoId'
 import { Route as AppScansIndexRouteImport } from './routes/_app/scans/index'
@@ -37,6 +38,7 @@ import { Route as AppSettingsPlanRouteImport } from './routes/_app/settings.plan
 import { Route as AppSettingsProvidersRouteImport } from './routes/_app/settings.providers'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings.security'
 import { Route as AppSettingsSignalsRouteImport } from './routes/_app/settings.signals'
+import { Route as AppSettingsSourceAppRouteImport } from './routes/_app/settings.source-app'
 import { Route as AppSummaryIndexRouteImport } from './routes/_app/summary.index'
 import { Route as AppSummaryRepoIdRouteImport } from './routes/_app/summary.$repoId'
 import { Route as AppReposRepoIdBranchesBranchIdRouteImport } from './routes/_app/repos/$repoId_.branches.$branchId'
@@ -125,6 +127,11 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SourceAppSetupRoute = SourceAppSetupRouteImport.update({
+  id: '/source-app/setup',
+  path: '/source-app/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppReposIndexRoute = AppReposIndexRouteImport.update({
   id: '/repos/',
   path: '/repos/',
@@ -180,6 +187,11 @@ const AppSettingsSignalsRoute = AppSettingsSignalsRouteImport.update({
   path: '/signals',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppSettingsSourceAppRoute = AppSettingsSourceAppRouteImport.update({
+  id: '/source-app',
+  path: '/source-app',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSummaryIndexRoute = AppSummaryIndexRouteImport.update({
   id: '/summary/',
   path: '/summary/',
@@ -214,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRouteWithChildren
   '/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/source-app/setup': typeof SourceAppSetupRoute
   '/repos/$repoId': typeof AppReposRepoIdRoute
   '/scans/$scanId': typeof AppScansScanIdRoute
   '/settings/budget': typeof AppSettingsBudgetRoute
@@ -222,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/settings/providers': typeof AppSettingsProvidersRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/signals': typeof AppSettingsSignalsRoute
+  '/settings/source-app': typeof AppSettingsSourceAppRoute
   '/summary/$repoId': typeof AppSummaryRepoIdRoute
   '/repos/': typeof AppReposIndexRoute
   '/scans/': typeof AppScansIndexRoute
@@ -245,6 +259,7 @@ export interface FileRoutesByTo {
   '/overview': typeof AppOverviewRoute
   '/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/source-app/setup': typeof SourceAppSetupRoute
   '/repos/$repoId': typeof AppReposRepoIdRoute
   '/scans/$scanId': typeof AppScansScanIdRoute
   '/settings/budget': typeof AppSettingsBudgetRoute
@@ -253,6 +268,7 @@ export interface FileRoutesByTo {
   '/settings/providers': typeof AppSettingsProvidersRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/signals': typeof AppSettingsSignalsRoute
+  '/settings/source-app': typeof AppSettingsSourceAppRoute
   '/summary/$repoId': typeof AppSummaryRepoIdRoute
   '/repos': typeof AppReposIndexRoute
   '/scans': typeof AppScansIndexRoute
@@ -279,6 +295,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/team': typeof AppTeamRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/source-app/setup': typeof SourceAppSetupRoute
   '/_app/repos/$repoId': typeof AppReposRepoIdRoute
   '/_app/scans/$scanId': typeof AppScansScanIdRoute
   '/_app/settings/budget': typeof AppSettingsBudgetRoute
@@ -287,6 +304,7 @@ export interface FileRoutesById {
   '/_app/settings/providers': typeof AppSettingsProvidersRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/settings/signals': typeof AppSettingsSignalsRoute
+  '/_app/settings/source-app': typeof AppSettingsSourceAppRoute
   '/_app/summary/$repoId': typeof AppSummaryRepoIdRoute
   '/_app/repos/': typeof AppReposIndexRoute
   '/_app/scans/': typeof AppScansIndexRoute
@@ -313,6 +331,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/team'
     | '/invite/$token'
+    | '/source-app/setup'
     | '/repos/$repoId'
     | '/scans/$scanId'
     | '/settings/budget'
@@ -321,6 +340,7 @@ export interface FileRouteTypes {
     | '/settings/providers'
     | '/settings/security'
     | '/settings/signals'
+    | '/settings/source-app'
     | '/summary/$repoId'
     | '/repos/'
     | '/scans/'
@@ -344,6 +364,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/team'
     | '/invite/$token'
+    | '/source-app/setup'
     | '/repos/$repoId'
     | '/scans/$scanId'
     | '/settings/budget'
@@ -352,6 +373,7 @@ export interface FileRouteTypes {
     | '/settings/providers'
     | '/settings/security'
     | '/settings/signals'
+    | '/settings/source-app'
     | '/summary/$repoId'
     | '/repos'
     | '/scans'
@@ -377,6 +399,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/team'
     | '/invite/$token'
+    | '/source-app/setup'
     | '/_app/repos/$repoId'
     | '/_app/scans/$scanId'
     | '/_app/settings/budget'
@@ -385,6 +408,7 @@ export interface FileRouteTypes {
     | '/_app/settings/providers'
     | '/_app/settings/security'
     | '/_app/settings/signals'
+    | '/_app/settings/source-app'
     | '/_app/summary/$repoId'
     | '/_app/repos/'
     | '/_app/scans/'
@@ -406,6 +430,7 @@ export interface RootRouteChildren {
   TwoFactorSetupRoute: typeof TwoFactorSetupRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  SourceAppSetupRoute: typeof SourceAppSetupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -529,6 +554,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/source-app/setup': {
+      id: '/source-app/setup'
+      path: '/source-app/setup'
+      fullPath: '/source-app/setup'
+      preLoaderRoute: typeof SourceAppSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/repos/': {
       id: '/_app/repos/'
       path: '/repos'
@@ -606,6 +638,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsSignalsRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/settings/source-app': {
+      id: '/_app/settings/source-app'
+      path: '/source-app'
+      fullPath: '/settings/source-app'
+      preLoaderRoute: typeof AppSettingsSourceAppRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/summary/': {
       id: '/_app/summary/'
       path: '/summary'
@@ -637,6 +676,7 @@ interface AppSettingsRouteChildren {
   AppSettingsProvidersRoute: typeof AppSettingsProvidersRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
   AppSettingsSignalsRoute: typeof AppSettingsSignalsRoute
+  AppSettingsSourceAppRoute: typeof AppSettingsSourceAppRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
@@ -647,6 +687,7 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsProvidersRoute: AppSettingsProvidersRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
   AppSettingsSignalsRoute: AppSettingsSignalsRoute,
+  AppSettingsSourceAppRoute: AppSettingsSourceAppRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 
@@ -701,6 +742,7 @@ const rootRouteChildren: RootRouteChildren = {
   TwoFactorSetupRoute: TwoFactorSetupRoute,
   VerifyEmailRoute: VerifyEmailRoute,
   InviteTokenRoute: InviteTokenRoute,
+  SourceAppSetupRoute: SourceAppSetupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

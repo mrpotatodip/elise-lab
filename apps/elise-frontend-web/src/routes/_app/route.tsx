@@ -7,6 +7,7 @@ import { runnerShownState, runnersQuery } from "#/modules/runner";
 import { ScanNewDialog, scansQuery, scanSidebarItems } from "#/modules/scan";
 import { hasAccessPower, isWatcher } from "@repo/contracts/elise";
 import { ShellFrame } from "#/modules/shell";
+import { SOURCE_APP_POWER } from "#/modules/source-app";
 import { groupsQuery, teamQuery, TeamOwnershipOffer } from "#/modules/team";
 
 export const Route = createFileRoute("/_app")({
@@ -66,6 +67,7 @@ function AppLayout() {
       showRunners={showRunners}
       showPlan={showDashboard && hasAccessPower(user?.powers ?? [], "company:plan:read")}
       showSignals={showDashboard && hasAccessPower(user?.powers ?? [], "company:signals:update")}
+      showSourceApp={showDashboard && hasAccessPower(user?.powers ?? [], SOURCE_APP_POWER)}
       runnersPaired={pairedRunners.length}
       runnersRunning={runnersRunning}
       showDashboard={showDashboard}
