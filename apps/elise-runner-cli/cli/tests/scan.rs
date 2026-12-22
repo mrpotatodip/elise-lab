@@ -89,16 +89,20 @@ fn scan_sends_the_branch_and_budget_and_takes_the_one_profile_by_either_name() {
 }
 
 #[test]
-fn a_fix_check_on_this_computer_tells_elise_it_can_verify_before_it_starts() {
-    let (engine, runner) = seeded();
-    paired(&engine, &runner);
-    engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
+fn a_scan_on_this_computer_tells_elise_what_this_runner_reads_before_it_starts() {
+    let plain: &[&str] = &["scan", "acme/widgets", "--yes"];
+    let fix_check: &[&str] = &["scan", "acme/widgets", "--fix-check", "0abcdef1", "--runner", RUNNER_ID, "--yes"];
+    for args in [plain, fix_check] {
+        let (engine, runner) = seeded();
+        paired(&engine, &runner);
+        engine.add_scan(support::scan_json("0abcdef12-1111-4111-8111-111111111111", WIDGETS, "acme/widgets", "succeeded"));
 
-    let output = runner.run(&["scan", "acme/widgets", "--fix-check", "0abcdef1", "--runner", RUNNER_ID, "--yes"], "");
+        let output = runner.run(args, "");
 
-    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
-    let sources = engine.claims().iter().map(|claim| claim["sources"].to_string()).collect::<String>();
-    assert!(sources.contains("verify_fix"), "{sources}");
+        assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+        let sources = engine.claims().iter().map(|claim| claim["sources"].to_string()).collect::<String>();
+        assert!(sources.contains("tanstack"), "{args:?}: {sources}");
+    }
 }
 
 #[test]
@@ -499,7 +503,7 @@ fn run_keeps_claiming_a_scan_whose_job_is_not_there_yet_and_runs_it() {
     paired(&engine, &runner);
     runner.stub_tools(&["claude", "node"]);
     engine.queue_job(job(NEW_SCAN_ID, PLAIN));
-    engine.answer_no_job_to_claims(2);
+    engine.answer_no_job_to_claims(3);
 
     let output = runner.run(&["scan", "acme/widgets", "--run", "--yes", "--timeout", "2"], "");
 
