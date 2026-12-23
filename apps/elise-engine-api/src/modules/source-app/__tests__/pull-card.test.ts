@@ -80,7 +80,7 @@ const pullRequest = async ({
   headRef = "feature/login",
   number = 7,
 }: PullBody = {}) => {
-  forge.heads.set(`${REPO}#${number}`, { headSha: sha, headRepo });
+  forge.heads.set(`${REPO}#${number}`, { headSha: sha, headRepo, baseRef: "main" });
   const raw = JSON.stringify({
     action,
     installation: { id: INSTALL },

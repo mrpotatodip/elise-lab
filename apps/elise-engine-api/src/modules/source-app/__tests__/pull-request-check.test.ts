@@ -19,14 +19,18 @@ import {
 import { FINDING_NEEDS_NOTE_CODE, type FindingTriageBody } from "@repo/contracts/elise";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fakeBindings, testExecutionContext } from "#/__tests__/fake-bindings";
+import { fakeBindings, TEST_DATA_MASTER_KEY, testExecutionContext } from "#/__tests__/fake-bindings";
 import { fakeSourceForge } from "#/__tests__/fake-source-forge";
 import { giveDataKey } from "#/__tests__/sealed-test-helpers";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
-import { openTestDb, scanValues, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { asTenant, openTestDb, scanValues, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { testDeps } from "#/__tests__/test-deps";
 import { realAppDeps } from "#/lib/app-deps";
+import { effectInCallback } from "#/lib/effect-query";
 import { claimPairingEffect, createRunnerEffect } from "#/modules/runners/queries";
-import { recheckPullStatusesSvc, syncPullStatusSvc } from "#/modules/source-app/handlers";
+import { tenantScanRepo } from "#/modules/scan-ledger";
+import { recheckPullBasesSvc, recheckPullStatusesSvc, syncPullStatusSvc } from "#/modules/source-app/handlers";
+import { openKnownPullsEffect } from "#/modules/source-app/queries";
 
 const WEBHOOK_SECRET = "source-webhook-secret";
 const REPO = "acme/widgets";
@@ -103,7 +107,7 @@ const pullRequest = async ({
   currentSha = sha,
 }: PullBody = {}) => {
   if (currentSha === null) forge.heads.delete(`${REPO}#${number}`);
-  else forge.heads.set(`${REPO}#${number}`, { headSha: currentSha, headRepo });
+  else forge.heads.set(`${REPO}#${number}`, { headSha: currentSha, headRepo, baseRef: base });
   const raw = JSON.stringify({
     action,
     installation: { id: INSTALL },
@@ -858,6 +862,70 @@ describe("a status that was never written, or a Scan that ended without a webhoo
       "stopped",
       { state: "failure", text: expect.stringContaining("stopped") },
     ]);
+  });
+});
+
+const tickBases = async () => {
+  const bindings = fakeBindings();
+  const cronDeps = testDeps({
+    scanRepo: (_env, db) => tenantScanRepo(db, TEST_DATA_MASTER_KEY),
+    monthSpend: realAppDeps.monthSpend,
+    holdCredit: realAppDeps.holdCredit,
+    releaseCredit: realAppDeps.releaseCredit,
+    connectedRunnerSources: realAppDeps.connectedRunnerSources,
+  });
+  await Effect.runPromise(
+    recheckPullBasesSvc(await Effect.runPromise(openKnownPullsEffect(test.http)), (tenantId) => ({
+      env: bindings.env,
+      deps: cronDeps,
+      gateway: forge.gateway,
+      accountId: tenantId,
+      now: new Date(),
+      mailboxOf: (tokenHash) => cronDeps.runnerMailbox(bindings.env, tokenHash),
+      tenant: (run) => effectInCallback((callback) => asTenant(test, tenantId, callback), run),
+    })),
+  );
+  return bindings.createdFull;
+};
+
+const retarget = (baseRef: string) => forge.heads.set(`${REPO}#7`, { headSha: "sha-1", headRepo: REPO, baseRef });
+
+describe("a pull request that moves to another base, which Source does not announce", () => {
+  beforeEach(async () => {
+    await test.raw.delete(tenantSourcePulls);
+  });
+
+  it("takes the old status away and scans against the new base, once", async () => {
+    await turnOn();
+    await pullRequest();
+    const [old] = await pullScans();
+    retarget("release");
+
+    const started = await tickBases();
+    const again = await tickBases();
+
+    expect(started[0]?.params).toMatchObject({ kind: "diff", options: { diffBase: "release" } });
+    expect([again, (await scanRow(old.scanId ?? "")).status]).toEqual([[], "stopped"]);
+    expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({ state: "pending" });
+  });
+
+  it("scans again when it moves back to a base it was scanned against", async () => {
+    await turnOn();
+    await pullRequest();
+    retarget("release");
+    await tickBases();
+    retarget("main");
+
+    const started = await tickBases();
+
+    expect(started[0]?.params).toMatchObject({ options: { diffBase: "main" } });
+  });
+
+  it("does nothing while the base is the same", async () => {
+    await turnOn();
+    await pullRequest();
+
+    expect(await tickBases()).toEqual([]);
   });
 });
 

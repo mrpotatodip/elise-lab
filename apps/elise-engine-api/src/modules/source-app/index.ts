@@ -11,7 +11,8 @@ import {
   turnOffRepoCheckAPI,
 } from "./api";
 
-export { recheckPullStatuses } from "./lib";
+export { SOURCE_PULL_BASE_CHECK_CRON } from "./constants";
+export { recheckPullBases, recheckPullStatuses } from "./lib";
 export {
   pullScanIdsOfRunnerLoggedSvc,
   syncFindingPullStatusesSvc,

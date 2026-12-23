@@ -30,6 +30,7 @@ import {
   claimedHeadsEffect,
   claimPullScanEffect,
   closeKnownPullEffect,
+  dropHeadClaimsEffect,
   dropPullEffect,
   findKnownPullEffect,
   findRepoCheckEffect,
@@ -243,6 +244,10 @@ export const handlePullRequestSvc = (
         { state: "failure", text: SOURCE_PULL_FORK_STATUS_TEXT, introduced: null, scanId: null, offerScan: false },
       );
       return { handled: false };
+    }
+    if (known !== null && known.baseRef !== pull.base_ref) {
+      yield* stopLiveScansSvc(run, key);
+      yield* tenant((db) => dropHeadClaimsEffect(db, key, { headSha: pull.head_sha, baseRef: pull.base_ref }));
     }
     const started = yield* beginPullScanSvc(run, key, check, {
       scanRepo: event.repository.full_name,

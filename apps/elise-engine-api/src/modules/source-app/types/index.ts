@@ -139,5 +139,5 @@ export type SourceAppGateway = {
     installId: string;
     repo: string;
     prNumber: number;
-  }) => Effect.Effect<{ headSha: string; headRepo: string | null }, ExternalError>;
+  }) => Effect.Effect<{ headSha: string; headRepo: string | null; baseRef: string }, ExternalError>;
 };

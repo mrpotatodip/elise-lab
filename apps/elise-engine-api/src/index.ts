@@ -28,7 +28,11 @@ import runnersRoutes from "#/modules/runners";
 import scansRoutes from "#/modules/scans";
 import scanTraceRoutes from "#/modules/scan-trace";
 import signUpRoutes from "#/modules/sign-up";
-import sourceAppRoutes, { recheckPullStatuses } from "#/modules/source-app";
+import sourceAppRoutes, {
+  recheckPullBases,
+  recheckPullStatuses,
+  SOURCE_PULL_BASE_CHECK_CRON,
+} from "#/modules/source-app";
 import stripeRoutes from "#/modules/stripe";
 import teamRoutes from "#/modules/team";
 import { handleEmailQueue, recordInviteStatusOf, type QueueBody } from "#/modules/email";
@@ -174,7 +178,15 @@ export default {
         recordInviteStatusOf(env, (promise) => ctx.waitUntil(promise)),
       ),
     ),
-  scheduled: (_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
+  scheduled: (controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
+    if (controller.cron === SOURCE_PULL_BASE_CHECK_CRON) {
+      ctx.waitUntil(
+        backgroundRun(env, ctx, "pull request base check failed", () =>
+          recheckPullBases(env, realAppDeps, (promise) => ctx.waitUntil(promise)),
+        ),
+      );
+      return;
+    }
     ctx.waitUntil(
       backgroundRun(env, ctx, "upload retention failed", () =>
         runUploadRetention(env, (promise) => ctx.waitUntil(promise)),

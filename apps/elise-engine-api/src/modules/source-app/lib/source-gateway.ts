@@ -72,11 +72,11 @@ export const sourceAppGateway = (appSecret: string, dashboardUrl: string): Sourc
         headers: { authorization: `Bearer ${token}` },
       });
       const body = yield* Effect.tryPromise({ try: () => response.json(), catch: toExternalError });
-      const { headSha, headRepo } = yield* Effect.try({
+      const { headSha, headRepo, base } = yield* Effect.try({
         try: () => PullHeadSchema.parse(body),
         catch: toExternalError,
       });
-      return { headSha, headRepo: headRepo ?? null };
+      return { headSha, headRepo: headRepo ?? null, baseRef: base };
     }),
   redeemSetupCode: (code) =>
     Effect.gen(function* () {

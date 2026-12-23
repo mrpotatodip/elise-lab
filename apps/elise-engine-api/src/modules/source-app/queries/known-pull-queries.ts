@@ -47,27 +47,47 @@ export const closeKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
+const knownColumns = {
+  tenantId: tenantSourcePulls.tenantId,
+  installId: tenantSourcePulls.installId,
+  repo: tenantSourcePulls.repo,
+  prNumber: tenantSourcePulls.prNumber,
+  headSha: tenantSourcePulls.headSha,
+  headRef: tenantSourcePulls.headRef,
+  baseRef: tenantSourcePulls.baseRef,
+  headRepo: tenantSourcePulls.headRepo,
+  sameRepo: tenantSourcePulls.sameRepo,
+  draft: tenantSourcePulls.draft,
+  closed: tenantSourcePulls.closed,
+};
+
 export const findKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<KnownPull | null, DbError> =>
+  Effect.tryPromise({
+    try: () => db.select(knownColumns).from(tenantSourcePulls).where(knownOf(key)),
+    catch: toDbError,
+  }).pipe(Effect.map(([row]) => row ?? null));
+
+export const openKnownPullsEffect = (db: AppDbType): Effect.Effect<KnownPull[], DbError> =>
   Effect.tryPromise({
     try: () =>
       db
-        .select({
-          tenantId: tenantSourcePulls.tenantId,
-          installId: tenantSourcePulls.installId,
-          repo: tenantSourcePulls.repo,
-          prNumber: tenantSourcePulls.prNumber,
-          headSha: tenantSourcePulls.headSha,
-          headRef: tenantSourcePulls.headRef,
-          baseRef: tenantSourcePulls.baseRef,
-          headRepo: tenantSourcePulls.headRepo,
-          sameRepo: tenantSourcePulls.sameRepo,
-          draft: tenantSourcePulls.draft,
-          closed: tenantSourcePulls.closed,
-        })
+        .select(knownColumns)
         .from(tenantSourcePulls)
-        .where(knownOf(key)),
+        .where(
+          and(
+            eq(tenantSourcePulls.closed, false),
+            eq(tenantSourcePulls.draft, false),
+            eq(tenantSourcePulls.sameRepo, true),
+          ),
+        ),
     catch: toDbError,
-  }).pipe(Effect.map(([row]) => row ?? null));
+  });
+
+export const setKnownBaseEffect = (db: AppDbType, key: PullKey, baseRef: string): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () => db.update(tenantSourcePulls).set({ baseRef, updatedAt: new Date() }).where(knownOf(key)),
+    catch: toDbError,
+  }).pipe(Effect.asVoid);
 
 export const newestPullScanEffect = (
   db: AppDbType,
