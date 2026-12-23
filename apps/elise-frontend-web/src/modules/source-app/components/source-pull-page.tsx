@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Badge } from "#/components/ui/badge";
 import { Button, buttonVariants } from "#/components/ui/button";
 import { Card, CardContent, CardHeader } from "#/components/ui/card";
 import { toastWriteProblem } from "#/lib/write-toast";
+import { ScanStatusBadge } from "#/modules/scan";
 import { ShellPublicBrand, ShellPublicThemeSwitch } from "#/modules/shell";
 import { startSourcePullScan } from "../api";
 import { SOURCE_PULL_COPY } from "../constants";
@@ -39,7 +39,7 @@ export function SourcePullPage({ search }: { search: SourcePullSearch }) {
           {pull.draft && <p className="text-muted-foreground">{SOURCE_PULL_COPY.draft}</p>}
           {pull.scan ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="neutral">{pull.scan.status}</Badge>
+              <ScanStatusBadge status={pull.scan.status} />
               <span>{pull.scan.text}</span>
               <Link
                 to="/scans/$scanId"

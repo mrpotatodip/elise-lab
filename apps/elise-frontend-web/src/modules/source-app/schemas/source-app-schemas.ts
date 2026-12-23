@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SOURCE_APP_SETUP_CODE_MAX } from "@repo/contracts/elise";
+import { SOURCE_APP_SETUP_CODE_MAX, SourceRepoNameSchema } from "@repo/contracts/elise";
 
 export {
   SourceAppInstallBodySchema,
@@ -22,11 +22,7 @@ export type {
 
 export const SourcePullSearchSchema = z.object({
   install: z.string().trim().min(1).max(100),
-  repo: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[\w.-]{1,100}\/[\w.-]{1,100}$/),
+  repo: SourceRepoNameSchema,
   pr: z.coerce.number().int().positive(),
 });
 

@@ -19,7 +19,7 @@ export const SOURCE_PULL_COPY = {
 export const SOURCE_APP_COPY = {
   title: "TanStack Source app",
   description:
-    "Install the Elise app on TanStack Source to tie its repositories to this account. Elise keeps only the install ID: it asks for no read access to your code.",
+    "Install the Elise app on TanStack Source to tie its repositories to this account. Elise keeps only the install ID and asks for no read access to your code.",
   installAction: "Install on TanStack Source",
   noSlug: "The install link is not set up yet. Set SOURCE_APP_SLUG for this dashboard to the app's slug.",
   none: "No installs yet.",
@@ -37,7 +37,7 @@ export const SOURCE_APP_COPY = {
   missingAction: "Go to the installs",
   checksTitle: (installId: string) => `Pull request check, install ${installId}`,
   checksHint:
-    "Turn it on for a repo and each pull request gets a Scan on the Runner you pick. Only you can turn on your own check; you or an admin can turn it off. The Budget cap is in dollars, at most 24.",
+    "Turn it on for a repo and each pull request gets a Scan on the Runner you pick. Only you can turn on your own check. You or an admin can turn it off. The Budget cap is in dollars, at most 24.",
   noRepos: "No repositories in this install.",
   noRunner: "No connected Runner of yours",
   checkOn: "On",
