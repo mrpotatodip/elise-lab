@@ -23,6 +23,8 @@ export type KnownPull = PullKey & {
   closed: boolean;
 };
 
+export type OpenPull = KnownPull & { updatedAt: Date };
+
 export type PullOfScan = PullKey & {
   headSha: string;
   commitSha: string | null;

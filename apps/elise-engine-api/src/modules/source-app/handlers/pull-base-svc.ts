@@ -1,20 +1,25 @@
 import { Effect } from "effect";
 import type { DbError } from "#/lib/effect-query";
 import { log } from "#/lib/log";
-import { SOURCE_PULL_PENDING_TEXT } from "#/modules/source-app/constants";
+import { SOURCE_PULL_PENDING_TEXT, SOURCE_PULL_UNSTARTED_RETRY_MS } from "#/modules/source-app/constants";
 import { dropHeadClaimsEffect, findRepoCheckEffect, setKnownBaseEffect } from "#/modules/source-app/queries";
-import type { KnownPull, PullScanRun } from "#/modules/source-app/types";
+import type { OpenPull, PullScanRun } from "#/modules/source-app/types";
 import { beginPullScanSvc, stopLiveScansSvc } from "./pull-request-svc";
 
-const restartOnNewBaseSvc = (run: PullScanRun, known: KnownPull) =>
+const recheckPullSvc = (run: PullScanRun, known: OpenPull) =>
   Effect.gen(function* () {
     const { tenant, gateway } = run;
     const { installId, repo, prNumber } = known;
     const check = yield* tenant((db) => findRepoCheckEffect(db, known.tenantId, installId, repo));
     if (check === null || !check.enabled) return;
     const current = yield* gateway.pullHead({ installId, repo, prNumber });
-    if (current.baseRef === known.baseRef) return;
     if (current.headSha.toLowerCase() !== known.headSha.toLowerCase()) return;
+    if (current.baseRef === known.baseRef) {
+      if (run.now.getTime() - known.updatedAt.getTime() > SOURCE_PULL_UNSTARTED_RETRY_MS) return;
+      const unstarted = { scanRepo: repo, headSha: known.headSha, headRef: known.headRef, baseRef: known.baseRef };
+      yield* beginPullScanSvc(run, known, check, unstarted);
+      return;
+    }
 
     yield* gateway.setPullStatus({
       installId,
@@ -32,13 +37,13 @@ const restartOnNewBaseSvc = (run: PullScanRun, known: KnownPull) =>
   });
 
 export const recheckPullBasesSvc = (
-  pulls: readonly KnownPull[],
+  pulls: readonly OpenPull[],
   runOf: (accountId: string) => PullScanRun,
 ): Effect.Effect<void> =>
   Effect.forEach(
     pulls,
     (known) =>
-      restartOnNewBaseSvc(runOf(known.tenantId), known).pipe(
+      recheckPullSvc(runOf(known.tenantId), known).pipe(
         Effect.catchTags({
           DbError: (error: DbError) =>
             Effect.sync(() =>
