@@ -7,7 +7,7 @@ mod tests;
 mod tests_servlet_react;
 mod tokens;
 
-pub use cover::add_forgotten_routes;
+pub use cover::{add_changed_files, add_forgotten_routes};
 
 use crate::repo_files::{list_files, RepoFile};
 use crate::repo_index::in_scope;

@@ -1,5 +1,6 @@
 use super::answer::{distinct, from_the_root, in_repo, Refusals};
 use super::candidates::candidates;
+use super::diff_scope::{self, Askee};
 use super::files::agent_text;
 use super::job::Job;
 use super::runner_phase::{listed, short};
@@ -107,6 +108,7 @@ impl Critic<'_> {
                 self.job.scope_paths.join(", ")
             ));
         }
+        parts.extend(diff_scope::note(self.job, self.work, &Askee::Critic));
         parts.push(skill.principles.clone());
         if let Some(architecture) = agent_text(&out.join("architecture.md")) {
             parts.push(format!("The architecture notes of this audit:\n{}", architecture.trim()));

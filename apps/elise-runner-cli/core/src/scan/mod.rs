@@ -17,6 +17,7 @@ mod control;
 mod critic;
 mod cross_check;
 mod details;
+mod diff_scope;
 mod facts;
 #[cfg(test)]
 mod fake_agent;

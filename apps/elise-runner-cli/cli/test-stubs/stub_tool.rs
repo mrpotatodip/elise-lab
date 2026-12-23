@@ -152,19 +152,7 @@ fn git(record: &Path, args: &[String]) {
             }
         }
         "clone" => {
-            let target = PathBuf::from(args.last().unwrap());
-            fs::create_dir_all(&target).unwrap();
-            fs::write(target.join("README"), "hello\n").unwrap();
-            fs::create_dir_all(target.join("src")).unwrap();
-            for name in ["upload", "api", "authz", "new", "second"] {
-                fs::write(target.join(format!("src/{name}.ts")), format!("export const {name} = 1;\n").repeat(5)).unwrap();
-            }
-            for line in fs::read_to_string(record.join("repo-files.jsonl")).unwrap_or_default().lines() {
-                let file: serde_json::Value = serde_json::from_str(line).unwrap();
-                let path = target.join(file["path"].as_str().unwrap());
-                fs::create_dir_all(path.parent().unwrap()).unwrap();
-                fs::write(path, file["text"].as_str().unwrap()).unwrap();
-            }
+            fill_repo(record, &PathBuf::from(args.last().unwrap()));
         }
         "-c" if args.get(2).map(String::as_str) == Some("diff") => {
             print!("{}", fs::read_to_string(record.join("diff-output.txt")).unwrap_or_default());
@@ -175,11 +163,31 @@ fn git(record: &Path, args: &[String]) {
             None => {}
         },
         "-C" => match (args.get(2).map(String::as_str), args.get(3).map(String::as_str)) {
+            (Some("checkout"), _)
+                if record.join("repo-files.jsonl").is_file() && args.get(1).is_some_and(|folder| Path::new(folder).is_dir()) =>
+            {
+                fill_repo(record, &PathBuf::from(&args[1]));
+            }
             (Some("rev-parse"), Some("HEAD")) => println!("0123456789abcdef0123456789abcdef01234567"),
             (Some("rev-parse"), Some("--abbrev-ref")) => println!("main"),
             _ => {}
         },
         _ => {}
+    }
+}
+
+fn fill_repo(record: &Path, target: &Path) {
+    fs::create_dir_all(target).unwrap();
+    fs::write(target.join("README"), "hello\n").unwrap();
+    fs::create_dir_all(target.join("src")).unwrap();
+    for name in ["upload", "api", "authz", "new", "second"] {
+        fs::write(target.join(format!("src/{name}.ts")), format!("export const {name} = 1;\n").repeat(5)).unwrap();
+    }
+    for line in fs::read_to_string(record.join("repo-files.jsonl")).unwrap_or_default().lines() {
+        let file: serde_json::Value = serde_json::from_str(line).unwrap();
+        let path = target.join(file["path"].as_str().unwrap());
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, file["text"].as_str().unwrap()).unwrap();
     }
 }
 
