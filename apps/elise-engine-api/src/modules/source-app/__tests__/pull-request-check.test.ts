@@ -88,9 +88,9 @@ type PullBody = {
   sha?: string;
   base?: string;
   draft?: boolean;
-  fork?: boolean;
   headRepo?: string | null;
   number?: number;
+  currentSha?: string | null;
 };
 
 const pullRequest = async ({
@@ -98,10 +98,12 @@ const pullRequest = async ({
   sha = "sha-1",
   base = "main",
   draft,
-  fork,
   headRepo = "acme/WIDGETS",
   number = 7,
+  currentSha = sha,
 }: PullBody = {}) => {
+  if (currentSha === null) forge.heads.delete(`${REPO}#${number}`);
+  else forge.heads.set(`${REPO}#${number}`, { headSha: currentSha, headRepo });
   const raw = JSON.stringify({
     action,
     installation: { id: INSTALL },
@@ -112,8 +114,6 @@ const pullRequest = async ({
       head_ref: "feature/login",
       base_ref: base,
       draft,
-      fork,
-      head_repo_full_name: headRepo ?? undefined,
     },
   });
   const bindings = fakeBindings({ SOURCE_APP_WEBHOOK_SECRET: WEBHOOK_SECRET });
@@ -327,7 +327,7 @@ describe("a pull request starts a diff Scan", () => {
 
   it.each([
     ["a head in another repo", { headRepo: "stranger/widgets" }],
-    ["a payload that does not say where the head is", { headRepo: null }],
+    ["a pull request whose head repo Source does not name", { headRepo: null }],
     ["a draft", { draft: true }],
     ["a pull request nobody asked a Scan for (labeled)", { action: "labeled" }],
   ] as const)("starts nothing for %s", async (_name, change) => {
@@ -342,6 +342,14 @@ describe("a pull request starts a diff Scan", () => {
     const { started } = await pullRequest();
 
     expect(started).toEqual([]);
+  });
+
+  it("asks Source to deliver again, and marks nothing, when it cannot read where the head is", async () => {
+    await turnOn();
+
+    const { res, started } = await pullRequest({ currentSha: null });
+
+    expect([res.ok, started, forge.statuses]).toEqual([false, [], []]);
   });
 
   it("starts a Scan when a draft is marked ready", async () => {
@@ -427,7 +435,7 @@ describe("a webhook that arrives out of order", () => {
     await pullRequest({ action: "synchronize", sha: "sha-2" });
     const [, fresh] = await pullScans();
 
-    const { started } = await pullRequest({ action: "synchronize", sha: "sha-1" });
+    const { started } = await pullRequest({ action: "synchronize", sha: "sha-1", currentSha: "sha-2" });
 
     expect([started, await knownHead(), (await scanRow(fresh.scanId ?? "")).status]).toEqual([[], "sha-2", "queued"]);
   });
@@ -435,10 +443,9 @@ describe("a webhook that arrives out of order", () => {
   it("leaves the Scan of the real head running when the event of an older head arrives late", async () => {
     await turnOn();
     await pullRequest({ sha: "sha-2" });
-    forge.heads.set(`${REPO}#7`, "sha-2");
     const [fresh] = await pullScans();
 
-    const { started } = await pullRequest({ action: "synchronize", sha: "sha-1" });
+    const { started } = await pullRequest({ action: "synchronize", sha: "sha-1", currentSha: "sha-2" });
 
     expect([started, await knownHead(), (await scanRow(fresh.scanId ?? "")).status]).toEqual([[], "sha-2", "queued"]);
   });

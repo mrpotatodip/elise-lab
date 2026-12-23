@@ -13,7 +13,7 @@ export const fakeSourceForge = () => {
     return code;
   };
   const cards: PullCard[] = [];
-  const heads = new Map<string, string>();
+  const heads = new Map<string, { headSha: string; headRepo: string | null }>();
   const writes = { failing: false };
   const refuseWrites = () =>
     writes.failing ? Effect.fail(new ExternalError({ cause: new Error("Source is down") })) : Effect.void;
@@ -27,7 +27,12 @@ export const fakeSourceForge = () => {
           }),
         ),
       ),
-    pullHead: ({ repo, prNumber }) => Effect.succeed(heads.get(`${repo}#${prNumber}`) ?? null),
+    pullHead: ({ repo, prNumber }) => {
+      const head = heads.get(`${repo}#${prNumber}`);
+      return head === undefined
+        ? Effect.fail(new ExternalError({ cause: new Error("Source is down") }))
+        : Effect.succeed(head);
+    },
     redeemSetupCode: (code) => {
       const installId = codes.get(code);
       if (installId === undefined) return Effect.fail(new Invalid({ message: "The setup code is not valid" }));

@@ -10,7 +10,4 @@ const RepoEntrySchema = z.union([
 
 export const TokenResponseSchema = z.object({ token: z.string(), repos: z.array(RepoEntrySchema).default([]) });
 
-export const PullHeadSchema = z.union([
-  z.object({ head: z.object({ sha: z.string().min(1) }) }).transform((pull) => pull.head.sha),
-  z.object({ head_sha: z.string().min(1) }).transform((pull) => pull.head_sha),
-]);
+export const PullHeadSchema = z.object({ headSha: z.string().min(1), headRepo: z.string().nullish() });

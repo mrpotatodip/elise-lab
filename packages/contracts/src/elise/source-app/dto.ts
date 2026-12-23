@@ -60,11 +60,9 @@ export const SourceInstallReposSchema = z.object({
 });
 
 // -----
-// The part of Source's `pull_request` webhook that Elise reads. The
-// `draft` is documented; `fork` and `head_repo_full_name` are not. A missing
-// `draft` means not a draft. A pull request is scanned only when
-// `head_repo_full_name` is there and equals the base repository (and `fork`
-// is not true): a payload that does not say fails closed.
+// The part of Source's `pull_request` webhook that Elise reads. It does not
+// say which repository the head is in: the engine asks Source for that. A
+// missing `draft` means not a draft.
 // -----
 export const SourcePullRequestEventSchema = z.object({
   action: z.string(),
@@ -76,16 +74,14 @@ export const SourcePullRequestEventSchema = z.object({
     head_ref: z.string().min(1),
     base_ref: z.string().min(1),
     draft: z.boolean().optional(),
-    fork: z.boolean().optional(),
-    head_repo_full_name: z.string().optional(),
   }),
 });
 
 // -----
 // The Elise page behind the card's Scan buttons: one pull request of an
 // install, by repo and number. `canStart` is true only for the signed-in
-// Runner owner of an enabled check. `sameRepo` is false for a fork or a
-// payload that did not say where the head is.
+// Runner owner of an enabled check. `sameRepo` is false for a fork or when
+// Source does not name the head's repository.
 // -----
 export const SourcePullParamSchema = z.object({
   installId: z.string().trim().min(1).max(100),

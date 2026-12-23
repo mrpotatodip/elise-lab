@@ -68,7 +68,6 @@ const turnOn = () =>
 type PullBody = {
   action?: string;
   sha?: string;
-  fork?: boolean;
   headRepo?: string | null;
   headRef?: string;
   number?: number;
@@ -77,11 +76,11 @@ type PullBody = {
 const pullRequest = async ({
   action = "opened",
   sha = "sha-1",
-  fork,
   headRepo = "acme/widgets",
   headRef = "feature/login",
   number = 7,
 }: PullBody = {}) => {
+  forge.heads.set(`${REPO}#${number}`, { headSha: sha, headRepo });
   const raw = JSON.stringify({
     action,
     installation: { id: INSTALL },
@@ -91,8 +90,6 @@ const pullRequest = async ({
       head_sha: sha,
       head_ref: headRef,
       base_ref: "main",
-      fork,
-      head_repo_full_name: headRepo ?? undefined,
     },
   });
   const bindings = fakeBindings({ SOURCE_APP_WEBHOOK_SECRET: WEBHOOK_SECRET });
@@ -357,7 +354,7 @@ describe("the Elise page behind the card's buttons", () => {
   it("knows a fork's pull request, starts no Scan for it, and says on the card that forks are not scanned", async () => {
     await turnOn();
 
-    const { started } = await pullRequest({ fork: true, headRepo: "stranger/widgets" });
+    const { started } = await pullRequest({ headRepo: "stranger/widgets" });
 
     const page = await pageOf(OWNER);
     expect([started, await pullScans()]).toEqual([[], []]);
@@ -370,7 +367,7 @@ describe("the Elise page behind the card's buttons", () => {
 
   it("refuses a fork's Scan, also for the owner, because the fork's own base branch cannot be trusted", async () => {
     await turnOn();
-    await pullRequest({ fork: true, headRepo: "stranger/widgets", headRef: "evil" });
+    await pullRequest({ headRepo: "stranger/widgets", headRef: "evil" });
 
     const { res, started } = await onPage(`${PAGE}/scan`, OWNER, "POST");
     const page = await pageOf(OWNER);
@@ -382,7 +379,7 @@ describe("the Elise page behind the card's buttons", () => {
   it("fails the status of a fork's pull request and never passes it", async () => {
     await turnOn();
 
-    await pullRequest({ fork: true, headRepo: "stranger/widgets", sha: "fork-sha" });
+    await pullRequest({ headRepo: "stranger/widgets", sha: "fork-sha" });
 
     expect(forge.statusOf(REPO, 7, "fork-sha")).toMatchObject({ state: "failure" });
   });

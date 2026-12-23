@@ -39,7 +39,6 @@ import {
 } from "#/modules/source-app/queries";
 import type {
   DiffTarget,
-  KnownPull,
   PullKey,
   PullRequestRun,
   PullScanRun,
@@ -53,11 +52,6 @@ export const parsePullRequestEventSvc = (rawBody: string): Effect.Effect<SourceP
     try: () => SourcePullRequestEventSchema.parse(JSON.parse(rawBody)),
     catch: () => new Invalid({ message: "The event is not a pull request event" }),
   }).pipe(Effect.catchTag("Invalid", () => Effect.succeed(null)));
-
-const headIsInSameRepo = ({ repository, pull_request: pull }: SourcePullRequestEvent): boolean =>
-  pull.fork !== true &&
-  pull.head_repo_full_name !== undefined &&
-  pull.head_repo_full_name.toLowerCase() === repository.full_name.toLowerCase();
 
 export const stopLiveScansSvc = (
   run: PullScanRun,
@@ -182,17 +176,13 @@ export const beginPullScanSvc = (
     return started;
   });
 
-const eventIsStaleSvc = (run: PullRequestRun, key: PullKey, known: KnownPull | null): Effect.Effect<boolean, DbError> =>
+const eventIsStaleSvc = (run: PullRequestRun, key: PullKey, currentSha: string): Effect.Effect<boolean, DbError> =>
   Effect.gen(function* () {
-    const { tenant, gateway, event } = run;
+    const { tenant, event } = run;
     const head = event.pull_request.head_sha;
     const claimed = yield* tenant((db) => claimedHeadsEffect(db, key));
     if (claimed.length > 0 && claimed[0] !== head && claimed.includes(head)) return true;
-    if (event.action !== "synchronize" || known === null || known.headSha === head) return false;
-    const current = yield* gateway
-      .pullHead({ installId: key.installId, repo: key.repo, prNumber: key.prNumber })
-      .pipe(Effect.catchTag("ExternalError", () => Effect.succeed(null)));
-    return current !== null && current.toLowerCase() !== head.toLowerCase();
+    return currentSha.toLowerCase() !== head.toLowerCase();
   });
 
 export const handlePullRequestSvc = (
@@ -217,16 +207,18 @@ export const handlePullRequestSvc = (
     const known = yield* tenant((db) => findKnownPullEffect(db, key));
     if (known?.closed && event.action !== "reopened") return { handled: false };
     if (event.action === "edited" && (known === null || known.baseRef === pull.base_ref)) return { handled: false };
-    if (yield* eventIsStaleSvc(run, key, known)) return { handled: false };
+    const current = yield* gateway.pullHead({ installId: key.installId, repo, prNumber: pull.number });
+    if (yield* eventIsStaleSvc(run, key, current.headSha)) return { handled: false };
 
-    const sameRepo = headIsInSameRepo(event);
+    const headRepo = current.headRepo?.toLowerCase() ?? null;
+    const sameRepo = headRepo === repo;
     yield* tenant((db) =>
       upsertKnownPullEffect(db, {
         ...key,
         headSha: pull.head_sha,
         headRef: pull.head_ref,
         baseRef: pull.base_ref,
-        headRepo: pull.head_repo_full_name?.toLowerCase() ?? null,
+        headRepo,
         sameRepo,
         draft: pull.draft === true,
         closed: false,
