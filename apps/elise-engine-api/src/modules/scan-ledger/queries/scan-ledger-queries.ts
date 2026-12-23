@@ -271,6 +271,7 @@ const createStatements = (db: AppDbType, params: ScanParams, repoId: string, now
       ref: params.ref ?? null,
       resumesScanId: params.resumesScanId ?? null,
       fixCheckOf: params.fixCheckOf ?? null,
+      kind: params.kind ?? "full",
       status: "queued",
       skill: params.options.skill,
       model: recordedModelOf(params),
@@ -305,7 +306,7 @@ const activeConflictOf =
             db
               .select({ id: scans.id })
               .from(scans)
-              .where(and(eq(scans.repoId, repoId), liveScanStateSql()))
+              .where(and(eq(scans.repoId, repoId), eq(scans.kind, "full"), liveScanStateSql()))
               .limit(1),
           catch: toDbError,
         }).pipe(

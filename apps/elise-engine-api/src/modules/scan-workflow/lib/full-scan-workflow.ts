@@ -8,6 +8,7 @@ import { realAppDeps } from "#/lib/app-deps";
 import { handoverFilesSvc } from "#/modules/decided-problems";
 import { previousMapFilesSvc, r2TextStore } from "#/modules/previous-map";
 import { detectDuplicateSignalsSvc } from "#/modules/signals";
+import { reportPullStatus } from "#/modules/source-app/lib";
 import { findSealedKeyEffect } from "#/modules/anthropic-key";
 import { sealerEffect } from "#/modules/sealed-data";
 import { runnerSandbox } from "#/modules/runners/lib";
@@ -84,6 +85,7 @@ export class FullScanWorkflow extends WorkflowEntrypoint<Bindings, ScanParams> {
               this.env.DATA_MASTER_KEY,
             ),
           ),
+        reportPullStatus: (params) => reportPullStatus(this.env, params.accountId, params.scanId),
         settleCredit: (params, status, usage) => settleScanCredit(this.env, params, status, usage),
       },
       event.payload,

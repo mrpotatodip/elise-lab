@@ -149,6 +149,8 @@ describe("a fix check on the Scan page", () => {
   it.each([
     [{ skill: "full" as const, verifyOnly: true }, "Fix check"],
     [{ skill: "full" as const, verifyOnly: false }, "Full audit"],
+    [{ skill: "full" as const, kind: "full" as const }, "Full audit"],
+    [{ skill: "full" as const, kind: "diff" as const }, "Diff Scan"],
   ])("names the kind of review of %o", (over, expected) => {
     expect(scanReviewKind(over)).toBe(expected);
   });

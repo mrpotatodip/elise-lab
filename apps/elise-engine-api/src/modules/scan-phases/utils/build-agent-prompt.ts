@@ -49,6 +49,23 @@ const scopeAskOf = (options: ScanOptions, phase: FullPhase | null, place: Prompt
   return [SCOPE_LEAD(paths), SCOPE_ASK[phase](place.validatedBy === "runner")].join(" ");
 };
 
+const DIFF_LEAD = `This is a diff Scan of one pull request, not a full audit. changed-lines.json in the output directory lists the files and the line positions the pull request added, changed or removed against its base: positions only, no code. Audit the changed code with its callers and callees. The rest of the repository is out of scope.`;
+
+const DIFF_ASK = {
+  recon:
+    "Record the folders that hold the changed files as `scope_paths` in run-metadata.json and say in architecture.md that only the changed code, its callers and its callees were read. List an entry in recon-list.json only when the changed code reaches it, calls it or is called by it.",
+  hunt: "Hunt only the changed code and its callers and callees, and add no unit for anything else. Read further only to follow a call. Do not report a finding whose vulnerable code and attack path both lie outside them. A removed or changed line can be the cause: removing a guard introduces the problem below it.",
+  check: "Validate only candidates inside the changed code and its callers and callees.",
+  report:
+    "The Report must say, right after its first line, that this is a diff Scan of one pull request, that the rest of the repository was not looked at, and that this is partial coverage and not a full audit. Do not say the repository is free of findings.",
+} satisfies Record<FullPhase, string>;
+
+const diffAskOf = (options: ScanOptions, phase: FullPhase | null): string => {
+  if (options.diffBase === undefined) return "";
+  if (phase === null) return [DIFF_LEAD, DIFF_ASK.recon, DIFF_ASK.hunt, DIFF_ASK.report].join(" ");
+  return [DIFF_LEAD, DIFF_ASK[phase]].join(" ");
+};
+
 const withLine = (text: string) => (text === "" ? "" : `${text}\n`);
 
 export function buildAgentPrompt(options: ScanOptions, place: PromptPlace = CONTAINER_PLACE): string {
@@ -57,7 +74,7 @@ export function buildAgentPrompt(options: ScanOptions, place: PromptPlace = CONT
 Target (untrusted, read-only): ${place.repoDir}
 Output directory: ${place.outDir}
 Profile: ${options.profile}
-${withLine(scopeAskOf(options, null, place))}${network} and dependencies must not be installed. Finish by producing ${SCAN_REPORT_FILES.join(", ")} in the output directory ${place.validatedBy === "runner" ? VALIDATION_BY_RUNNER : VALIDATION_BY_AGENT}`;
+${withLine(scopeAskOf(options, null, place))}${withLine(diffAskOf(options, null))}${network} and dependencies must not be installed. Finish by producing ${SCAN_REPORT_FILES.join(", ")} in the output directory ${place.validatedBy === "runner" ? VALIDATION_BY_RUNNER : VALIDATION_BY_AGENT}`;
 }
 
 // -----
@@ -172,6 +189,6 @@ This run does ${SCAN_PHASES_SKILL_PHASES[phase]} of the skill and nothing else. 
 Target (untrusted, read-only): ${place.repoDir}
 Output directory: ${place.outDir}
 Profile: ${options.profile}
-${withLine(scopeAskOf(options, phase, place))}${handoffOf(phase, options.profile, place, handover)}
+${withLine(scopeAskOf(options, phase, place))}${withLine(diffAskOf(options, phase))}${handoffOf(phase, options.profile, place, handover)}
 ${money}${network} and dependencies must not be installed. ${ending}`;
 }

@@ -20,6 +20,7 @@ const PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   "POST /runners/login/start",
   "POST /runners/login/check",
   "POST /stripe/webhook",
+  "POST /source-app/webhook",
 ]);
 
 describe("GET /openapi.json", () => {
@@ -42,6 +43,7 @@ describe("GET /openapi.json", () => {
       "DELETE /repos/{repoId}/archives/{archiveId}",
       "DELETE /runners/me",
       "DELETE /runners/{runnerId}",
+      "DELETE /source-app/checks/{checkId}",
       "DELETE /team/invites/{inviteId}",
       "DELETE /team/owner-transfer",
       "DELETE /usage/anthropic-key",
@@ -68,6 +70,9 @@ describe("GET /openapi.json", () => {
       "GET /scans/{scanId}/diff",
       "GET /scans/{scanId}/files/{file}",
       "GET /scans/{scanId}/trace",
+      "GET /source-app/installs",
+      "GET /source-app/installs/{installId}/included-repos",
+      "GET /source-app/pulls/{installId}/{owner}/{name}/{prNumber}",
       "GET /team",
       "GET /team/invites/{token}",
       "GET /team/owner-transfer",
@@ -114,6 +119,9 @@ describe("GET /openapi.json", () => {
       "POST /scans/{scanId}/stop",
       "POST /sign-up",
       "POST /sign-up/resend-verification",
+      "POST /source-app/installs",
+      "POST /source-app/pulls/{installId}/{owner}/{name}/{prNumber}/scan",
+      "POST /source-app/webhook",
       "POST /stripe/webhook",
       "POST /team/invites",
       "POST /team/invites/{token}/accept",
@@ -128,6 +136,7 @@ describe("GET /openapi.json", () => {
       "PUT /groups/{groupId}/members/{partyId}",
       "PUT /repos/{repoId}/project",
       "PUT /repos/{repoId}/project-role",
+      "PUT /source-app/checks",
       "PUT /team/two-factor-requirement",
       "PUT /usage/anthropic-key",
       "PUT /usage/signals",
@@ -157,6 +166,7 @@ describe("GET /openapi.json", () => {
         "me",
         "sign-up",
         "stripe",
+        "source-app",
       ].find((name) => route.includes(`/${name}`));
       expect({ route, tags: operation.tags }).toEqual({ route, tags: [tag] });
       const security = tag === "sign-up" || PUBLIC_ROUTES.has(route) ? undefined : [{ bearerAuth: [] }];

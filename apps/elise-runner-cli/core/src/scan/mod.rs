@@ -7,6 +7,7 @@ mod agent_runs;
 mod answer;
 mod audit;
 mod candidates;
+mod changed_lines;
 mod check;
 mod checker_prompt;
 mod checks;
@@ -16,6 +17,7 @@ mod control;
 mod critic;
 mod cross_check;
 mod details;
+mod diff_scope;
 mod facts;
 #[cfg(test)]
 mod fake_agent;

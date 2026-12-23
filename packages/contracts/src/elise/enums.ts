@@ -53,6 +53,7 @@ export type OwnerTransferResolutionValue = (typeof OWNER_TRANSFER_RESOLUTION_VAL
 // change both together.
 // -----
 export const SCAN_STATE_VALUES = ["queued", "running", "succeeded", "failed", "stopped"] as const;
+export const SCAN_KIND_VALUES = ["full", "diff"] as const;
 export const FINDING_STATUS_VALUES = ["confirmed", "needs_validation"] as const;
 export const FINDING_SEVERITY_VALUES = ["critical", "high", "medium", "low", "informational"] as const;
 // -----
@@ -153,6 +154,7 @@ export const TRIAL_STATUS_VALUES = ["active", "used"] as const;
 export const CREDIT_ENTRY_KIND_VALUES = ["grant", "topup", "scan_hold", "scan_settle", "expiry", "adjustment"] as const;
 
 export type ScanStateValue = (typeof SCAN_STATE_VALUES)[number];
+export type ScanKindValue = (typeof SCAN_KIND_VALUES)[number];
 export type AttackPathKindValue = (typeof ATTACK_PATH_KIND_VALUES)[number];
 export type FindingOriginValue = (typeof FINDING_ORIGIN_VALUES)[number];
 export type RepoFindingStateValue = (typeof REPO_FINDING_STATE_VALUES)[number];
@@ -244,10 +246,19 @@ export const DEFAULT_SOURCE_PROVIDER = "github" satisfies SourceProviderValue;
 // Runner clones a TanStack Source repo (provider `tanstack`); the
 // job's `source` stays `git`, and its `repo` is the address
 // https://source.tanstack.com/@owner/name. The engine hands such a
-// job only to a Runner that lists it. Not a database enum: only the
-// job carries it.
+// job only to a Runner that lists it. diff_scan: the Runner can run a
+// diff Scan (the job's `diffBase`) and report its changed lines; the
+// engine hands such a job only to a Runner that lists it. Not a
+// database enum: only the job carries it.
 // -----
-export const RUNNER_JOB_SOURCE_VALUES = ["git", "archive", "cross_check", "verify_fix", "tanstack"] as const;
+export const RUNNER_JOB_SOURCE_VALUES = [
+  "git",
+  "archive",
+  "cross_check",
+  "verify_fix",
+  "tanstack",
+  "diff_scan",
+] as const;
 
 export type RunnerJobSourceValue = (typeof RUNNER_JOB_SOURCE_VALUES)[number];
 

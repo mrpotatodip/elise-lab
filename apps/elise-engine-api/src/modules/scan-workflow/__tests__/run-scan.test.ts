@@ -59,6 +59,7 @@ const setup = (options: SetupOptions = {}) => {
   const calls: string[] = [];
   const settles: string[] = [];
   const signalRuns: string[] = [];
+  const pullReports: string[] = [];
   const ledger = memoryScanRepo();
   const bindings = fakeBindings();
   const prepares: { ref?: string }[] = [];
@@ -106,8 +107,9 @@ const setup = (options: SetupOptions = {}) => {
     saveTrace: async () => ({ accepted: 0, dropped: 0 }),
     settleCredit: async (_params: ScanParams, status: "succeeded" | "failed") => void settles.push(status),
     detectSignals: async (_params: ScanParams) => void signalRuns.push(ledger.rows.get("scan-1")?.status ?? "none"),
+    reportPullStatus: async (_params: ScanParams) => void pullReports.push(ledger.rows.get("scan-1")?.status ?? "none"),
   };
-  return { names, calls, ledger, bindings, prepares, anthropicKeys, settles, signalRuns, deps };
+  return { names, calls, ledger, bindings, prepares, anthropicKeys, settles, signalRuns, pullReports, deps };
 };
 
 const failingSaveTrace = async () => Promise.reject(new Error("database down"));
@@ -384,6 +386,22 @@ describe("runScan", () => {
 
     expect(ok.signalRuns).toEqual(["succeeded"]);
     expect(bad.signalRuns).toEqual([]);
+  });
+
+  it("tells the pull request once the scan has ended, succeeded or failed, and never fails the scan over it", async () => {
+    const ok = setup();
+    await queue(ok.ledger, params());
+    await runScan(ok.deps, params(), fakeStep(ok.names));
+    const bad = setup({ agent: "failed" });
+    await queue(bad.ledger, params());
+    await expect(runScan(bad.deps, params(), fakeStep(bad.names))).rejects.toThrow("claude exited 1");
+    const broken = setup();
+    await queue(broken.ledger, params());
+    const failing = { ...broken.deps, reportPullStatus: async () => Promise.reject(new Error("Source answered 500")) };
+
+    await expect(runScan(failing, params(), fakeStep(broken.names))).resolves.toEqual({ ok: true });
+
+    expect([ok.pullReports, bad.pullReports]).toEqual([["succeeded"], ["failed"]]);
   });
 
   it("leaves the scan succeeded when the duplicate signals step fails", async () => {

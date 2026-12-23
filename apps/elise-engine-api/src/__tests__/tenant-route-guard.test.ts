@@ -22,6 +22,7 @@ import {
   tenantGroups,
   tenantProjects,
   tenantRunners,
+  tenantSourceAppInstalls,
   tenants,
   tenantSubscriptions,
   tenantTeamInviteGroups,
@@ -141,6 +142,7 @@ beforeAll(async () => {
   await test.raw
     .insert(tenantRunners)
     .values({ id: OTHER_RUNNER_ID, tenantId: otherTenantId, name: OTHER_RUNNER_NAME, createdBy: other.partyId });
+  await test.raw.insert(tenantSourceAppInstalls).values({ tenantId: otherTenantId, installId: "guard-install" });
   const stranger = await seedTenant(test, "stranger");
   strangerId = stranger.tenantId;
   await test.raw

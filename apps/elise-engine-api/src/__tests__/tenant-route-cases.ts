@@ -39,6 +39,7 @@ export const OTHER_RUNNER_NAME = "runner-of-the-other";
 export const NOT_TENANT_ROUTES: readonly string[] = [
   "GET /usage/plan/offers",
   "POST /stripe/webhook",
+  "POST /source-app/webhook",
   "GET /auth/*",
   "POST /auth/*",
   "POST /sign-up",
@@ -310,6 +311,37 @@ export const CROSS_ACCOUNT_CASES = {
     expect: "not-found",
   },
   "GET /runners": { kind: "run", path: "/runners", expect: "empty" },
+  "GET /source-app/installs": { kind: "run", path: "/source-app/installs", expect: "empty" },
+  "POST /source-app/installs": serviceTest("modules/source-app/__tests__/source-app-install.test.ts"),
+  "GET /source-app/installs/:installId/included-repos": {
+    kind: "run",
+    path: "/source-app/installs/guard-install/included-repos",
+    expect: "not-found",
+  },
+  "PUT /source-app/checks": {
+    kind: "run",
+    path: "/source-app/checks",
+    method: "PUT",
+    body: { installId: "guard-install", repo: "theirs/repo", runnerId: OTHER_RUNNER_ID },
+    expect: "not-found",
+  },
+  "GET /source-app/pulls/:installId/:owner/:name/:prNumber": {
+    kind: "run",
+    path: "/source-app/pulls/guard-install/theirs/repo/1",
+    expect: "not-found",
+  },
+  "POST /source-app/pulls/:installId/:owner/:name/:prNumber/scan": {
+    kind: "run",
+    path: "/source-app/pulls/guard-install/theirs/repo/1/scan",
+    method: "POST",
+    expect: "not-found",
+  },
+  "DELETE /source-app/checks/:checkId": {
+    kind: "run",
+    path: "/source-app/checks/00000000-0000-4000-8000-0000000000e1",
+    method: "DELETE",
+    expect: "not-found",
+  },
   "DELETE /runners/:runnerId": {
     kind: "run",
     path: `/runners/${OTHER_RUNNER_ID}`,

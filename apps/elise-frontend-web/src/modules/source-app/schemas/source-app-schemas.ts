@@ -1,0 +1,36 @@
+import { z } from "zod";
+import { SOURCE_APP_SETUP_CODE_MAX, SourceRepoNameSchema } from "@repo/contracts/elise";
+
+export {
+  SourceAppInstallBodySchema,
+  SourceAppInstallsSchema,
+  SourceInstallParamSchema,
+  SourceInstallReposSchema,
+  SourcePullScanStartedSchema,
+  SourcePullSchema,
+  SourceRepoCheckBodySchema,
+  SourceRepoCheckParamSchema,
+  SourceRepoCheckSchema,
+} from "@repo/contracts/elise";
+export type {
+  SourceAppInstall,
+  SourceAppInstalls,
+  SourceInstallRepos,
+  SourceRepoCheck,
+  SourceRepoCheckBody,
+} from "@repo/contracts/elise";
+
+export const SourcePullSearchSchema = z.object({
+  install: z.string().trim().min(1).max(100),
+  repo: SourceRepoNameSchema,
+  pr: z.coerce.number().int().positive(),
+});
+
+export type SourcePullSearch = z.infer<typeof SourcePullSearchSchema>;
+
+export const SourceAppInstalledSchema = z.object({ installId: z.string() });
+
+export const SourceAppSetupSearchSchema = z.object({
+  code: z.string().trim().min(1).max(SOURCE_APP_SETUP_CODE_MAX).optional().catch(undefined),
+  install: z.string().optional().catch(undefined),
+});

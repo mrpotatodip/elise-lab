@@ -1,5 +1,5 @@
 import type { Effect } from "effect";
-import type { ScanArtifact, ScanUsage } from "@repo/contracts/elise";
+import type { ScanArtifact, ScanKindValue, ScanUsage } from "@repo/contracts/elise";
 import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-query";
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
 import type { SourceProviderId } from "#/providers/registry";
@@ -76,6 +76,7 @@ export type ResumeSource = {
   error: string | null;
   ref: string | null;
   fixCheckOf: string | null;
+  kind: ScanKindValue;
   maxBudgetUsd: number;
   profile: string;
   repoUrl: string;

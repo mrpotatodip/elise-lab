@@ -1,3 +1,4 @@
+use super::diff_scope::{self, Askee};
 use super::files::agent_text;
 use super::job::Job;
 use super::skill_text::{between, companion_list, core_principles, part, read_file, without_more_blocks, RUNNER_RULES};
@@ -49,6 +50,7 @@ pub(super) fn recon_prompt(skill: &Path, job: &Job, work: &Path, commit: &str) -
             job.scope_paths.join(", ")
         ));
     }
+    parts.extend(diff_scope::note(job, work, &Askee::Recon));
     parts.push(core_principles(&main)?);
     parts.push(part(between(&recon, "### Phase 1:", "## Prior-run input"), "reconnaissance passes")?);
     parts.push(part(

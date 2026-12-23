@@ -1,4 +1,4 @@
-import { and, gte, inArray, lt, notInArray, type SQL } from "drizzle-orm";
+import { and, gte, inArray, lt, ne, notInArray, type SQL } from "drizzle-orm";
 import { scans } from "@repo/db-elise/schema";
 import { SCANS_STALL_WINDOW_MS } from "#/constants";
 import type { ScanState } from "#/schemas";
@@ -12,6 +12,8 @@ export const scanWritesAllowedOf = (state: ScanState): "all" | "spend" => (isLiv
 export const liveScanStateSql = (): SQL => inArray(scans.status, [...LIVE_SCAN_STATES]);
 
 export const endedScanStateSql = (): SQL => notInArray(scans.status, [...LIVE_SCAN_STATES]);
+
+export const notDiffScanSql = (): SQL => ne(scans.kind, "diff");
 
 export const lastLiveAtOf = (nowMs: number): Date => new Date(nowMs - SCANS_STALL_WINDOW_MS);
 

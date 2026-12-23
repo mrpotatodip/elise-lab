@@ -15,6 +15,7 @@ import {
   RUNNER_ARCHIVE_UNSUPPORTED,
   RUNNER_PROVIDER_UNSUPPORTED,
   RUNNER_FIX_CHECK_UNSUPPORTED,
+  RUNNER_DIFF_SCAN_UNSUPPORTED,
   RUNNER_JOB_NOT_CONNECTED,
   RUNNER_PLAN_HOSTED_MESSAGE,
 } from "#/modules/runners/constants";
@@ -23,7 +24,14 @@ import { newScanId } from "#/modules/scan-store";
 import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
 import { recordedModelOf } from "#/modules/scan-ledger/utils";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
-import type { CreateScanEnv, LinkArchive, QueuedScan, RunnerSources, SubmitScanDeps } from "#/modules/scans/types";
+import type {
+  CreateScanEnv,
+  DiffScanInput,
+  LinkArchive,
+  QueuedScan,
+  RunnerSources,
+  SubmitScanDeps,
+} from "#/modules/scans/types";
 import {
   budgetCapOf,
   budgetRefusalHintOf,
@@ -39,6 +47,7 @@ import { budgetUsdOf, reservedUsdOf, type MonthSpend } from "#/modules/usage";
 import type { TenantEffect } from "#/lib/tenant-effect";
 import { DEFAULT_SOURCE_PROVIDER_ID, sourceProviderOf } from "#/providers/registry";
 import {
+  SCANS_DIFF_NEEDS_RUNNER_AND_REF_MESSAGE,
   SCANS_FINDINGS_NEED_FIX_CHECK_MESSAGE,
   SCANS_FIX_CHECK_NO_FOLDERS_MESSAGE,
   SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE,
@@ -89,8 +98,12 @@ export const queueScanSvc = (
   linkArchive?: LinkArchive,
   actorUserId?: string,
   resumesScanId?: string,
+  diff?: DiffScanInput,
 ): Effect.Effect<QueuedScan, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
+    const diffBase = diff === undefined ? undefined : (normalizeBranchName(diff.base) ?? undefined);
+    if (diff !== undefined && (diffBase === undefined || input.runner_id === undefined || !input.ref))
+      return yield* new Invalid({ message: SCANS_DIFF_NEEDS_RUNNER_AND_REF_MESSAGE });
     const provider = sourceProviderOf(input.provider ?? DEFAULT_SOURCE_PROVIDER_ID);
     if (!provider.capabilities.cloudScans && input.runner_id === undefined)
       return yield* new Invalid({ message: SCANS_RUNNER_ONLY_MESSAGE });
@@ -127,6 +140,7 @@ export const queueScanSvc = (
         maxBudgetUsd,
         scopePaths,
         checkAgain: input.check_again === true ? true : undefined,
+        diffBase,
       }),
     ).pipe(Effect.orDie);
 
@@ -165,6 +179,8 @@ export const queueScanSvc = (
         return yield* new Invalid({ message: RUNNER_PROVIDER_UNSUPPORTED });
       if (fixCheckOf !== undefined && !sources.includes("verify_fix"))
         return yield* new Invalid({ message: RUNNER_FIX_CHECK_UNSUPPORTED });
+      if (diff !== undefined && !sources.includes("diff_scan"))
+        return yield* new Invalid({ message: RUNNER_DIFF_SCAN_UNSUPPORTED });
     }
     const onRunner = runnerId !== undefined;
 
@@ -229,6 +245,7 @@ export const queueScanSvc = (
       runnerId,
       resumesScanId,
       fixCheckOf,
+      kind: diff === undefined ? undefined : "diff",
       createdAt: new Date().toISOString(),
     };
     yield* repo.create(params, record.id, Date.now());
@@ -281,7 +298,13 @@ export const abandonScanSvc = (
   );
 
 const queuedAnswerOf = (params: ScanParams): ScanQueued => {
-  const { ownModel: _ownModel, fixCheckFindings: _named, checkAgain: _again, ...shown } = params.options;
+  const {
+    ownModel: _ownModel,
+    fixCheckFindings: _named,
+    checkAgain: _again,
+    diffBase: _base,
+    ...shown
+  } = params.options;
   return { scanId: params.scanId, status: "queued", ...shown, model: recordedModelOf(params) };
 };
 
@@ -307,8 +330,9 @@ export const createScanSvc = (
   hold?: HoldCredit,
   runnerSources?: RunnerSources,
   release?: ReleaseCredit,
+  diff?: DiffScanInput,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
-  queueScanSvc(env, repo, accountId, input, spend, hold, runnerSources).pipe(
+  queueScanSvc(env, repo, accountId, input, spend, hold, runnerSources, undefined, undefined, undefined, diff).pipe(
     Effect.flatMap((queued) => startScanSvc(env, queued, (error) => abandonScanSvc(repo, queued, error, release))),
   );
 

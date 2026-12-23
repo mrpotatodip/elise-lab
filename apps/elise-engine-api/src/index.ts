@@ -28,6 +28,7 @@ import runnersRoutes from "#/modules/runners";
 import scansRoutes from "#/modules/scans";
 import scanTraceRoutes from "#/modules/scan-trace";
 import signUpRoutes from "#/modules/sign-up";
+import sourceAppRoutes, { recheckPullStatuses } from "#/modules/source-app";
 import stripeRoutes from "#/modules/stripe";
 import teamRoutes from "#/modules/team";
 import { handleEmailQueue, recordInviteStatusOf, type QueueBody } from "#/modules/email";
@@ -61,7 +62,8 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
   // -----
   // /stripe/webhook is public: Stripe sends no
   // session, and the route checks the
-  // stripe-signature header itself.
+  // stripe-signature header itself. So does
+  // /source-app/webhook (x-source-signature-256).
   // -----
   app.use("/scans/*", requireScanAccess);
   app.use("/usage/*", requireScanAccess);
@@ -140,7 +142,8 @@ export const buildApp = (deps: AppDeps = realAppDeps) => {
     .route("/runners", claimCrossCheckAPI)
     .route("/runners", runnersRoutes)
     .route("/cli-access", cliAccessRoutes)
-    .route("/stripe", stripeRoutes);
+    .route("/stripe", stripeRoutes)
+    .route("/source-app", sourceAppRoutes);
 
   app.get(
     "/openapi.json",
@@ -179,6 +182,11 @@ export default {
     );
     ctx.waitUntil(
       backgroundRun(env, ctx, "free plan alert failed", () => runFreeAlert(env, (promise) => ctx.waitUntil(promise))),
+    );
+    ctx.waitUntil(
+      backgroundRun(env, ctx, "pull request status recheck failed", () =>
+        recheckPullStatuses(env, (promise) => ctx.waitUntil(promise)),
+      ),
     );
   },
 };

@@ -1,0 +1,2 @@
+DROP INDEX "uq_scans_active_per_repo";--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_scans_active_per_repo" ON "scans" USING btree ("repo_id") WHERE "scans"."status" in ('queued', 'running') and "scans"."kind" = 'full';

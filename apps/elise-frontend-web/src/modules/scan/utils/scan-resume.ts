@@ -4,9 +4,9 @@ import type { ScanStatus } from "../schemas";
 export type ScanResumeState = { kind: "hidden" } | { kind: "enabled" } | { kind: "disabled"; reason: string };
 
 export function scanResumeState(
-  scan: Pick<ScanStatus, "status" | "runner" | "failureCode" | "resumedByScanId" | "archive">,
+  scan: Pick<ScanStatus, "status" | "runner" | "failureCode" | "resumedByScanId" | "archive" | "kind">,
 ): ScanResumeState {
-  if (!scan.runner) return { kind: "hidden" };
+  if (!scan.runner || scan.kind === "diff") return { kind: "hidden" };
   if (scan.status !== "failed" && scan.status !== "stopped") return { kind: "hidden" };
   if (scan.resumedByScanId) return { kind: "disabled", reason: RESUME_ALREADY_RESUMED_REASON };
   if (scan.status === "failed" && scan.failureCode === "budget_spent") {

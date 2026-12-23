@@ -4,6 +4,7 @@ import type { AccessPower, CliAccessScope, RunnerIdentity, ScanUsage } from "@re
 import type { DbConnectType, PoolDbType, TenantDbType } from "#/lib/db-connection";
 import type { StripeGateway } from "#/modules/stripe/types";
 import type { TypeSafeGateway } from "#/modules/typesafe";
+import type { SourceAppGateway } from "#/modules/source-app/types";
 import type { DbError, Invalid } from "#/lib/effect-query";
 import type { LogSender } from "#/lib/log";
 import type { PlanState } from "#/modules/billing";
@@ -41,6 +42,8 @@ export type Bindings = {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   TURNSTILE_SECRET_KEY?: string;
+  SOURCE_APP_SECRET?: string;
+  SOURCE_APP_WEBHOOK_SECRET?: string;
   STRIPE_BRANDING_ICON_FILE_ID?: string;
   STRIPE_BRANDING_LOGO_FILE_ID?: string;
   SCAN_API_TOKEN: string;
@@ -121,6 +124,7 @@ export type AppDeps = {
   withOwner: <T>(c: Context<AppEnv>, run: (db: PoolDbType) => Promise<T>) => Promise<T>;
   stripe: (env: Bindings) => StripeGateway;
   typesafe: (env: Bindings) => TypeSafeGateway | null;
+  sourceApp: (env: Bindings) => SourceAppGateway;
 };
 
 export type Variables = { userId?: string; cliCaller?: CliCaller; deps: AppDeps };

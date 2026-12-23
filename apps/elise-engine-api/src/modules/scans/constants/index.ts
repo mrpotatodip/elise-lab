@@ -12,6 +12,8 @@ export const SCANS_NO_CLOUD_MESSAGE =
   "runner_id: cloud Scans are not offered. Connect a Runner and pick it to start the Scan.";
 export const SCANS_SCOPE_RUNNER_ONLY_MESSAGE =
   "scope_paths: a Scan of some folders runs only on a Runner. Pick a connected Runner, or leave the folders out.";
+export const SCANS_DIFF_NEEDS_RUNNER_AND_REF_MESSAGE =
+  "A diff Scan needs a connected Runner, the pull request's branch as ref, and a valid base branch.";
 export const SCANS_FIX_CHECK_RUNNER_ONLY_MESSAGE =
   "fix_check_of: a fix check runs only on a Runner. Pick a connected Runner.";
 export const SCANS_FIX_CHECK_NO_FOLDERS_MESSAGE =
@@ -54,6 +56,8 @@ export const RESUME_PROFILE_REMOVED_MESSAGE =
   "The quick and deep profiles were removed, so this Scan cannot be resumed. Start a new Scan.";
 export const RESUME_ARCHIVE_MESSAGE =
   "A Scan of an uploaded zip cannot be resumed, because the Runner resumes only a Scan of a git repository. Upload the zip again as a new Scan.";
+export const RESUME_DIFF_MESSAGE =
+  "A diff Scan of a pull request cannot be resumed, because a resumed Scan would lose the base it compares against. Scan the pull request again.";
 export const RESUME_RUNNER_GONE_MESSAGE =
   "A Scan can only resume on the Runner that ran it, and only that Runner's owner can start it. That Runner was removed or belongs to someone else. Start a new Scan on your own Runner.";
 

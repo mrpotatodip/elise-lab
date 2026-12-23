@@ -54,6 +54,17 @@ export const runScan = async (
     }
   };
 
+  const reportPullStatus = async (status: "succeeded" | "failed") => {
+    try {
+      await step.do(`pull-status-${status}`, SCAN_WORKFLOW_STEPS.quick, async () => {
+        await deps.reportPullStatus(params);
+        return true;
+      });
+    } catch (cause) {
+      log.error("scan: could not report the end of the Scan to its pull request", { ...ids, error: cause });
+    }
+  };
+
   const detectSignals = async () => {
     try {
       await step.do("signals-duplicate", SCAN_WORKFLOW_STEPS.signals, async () => {
@@ -205,6 +216,7 @@ export const runScan = async (
       );
     }
     await mark("status-succeeded", { status: "succeeded", error: null, usage });
+    await reportPullStatus("succeeded");
     await settle("succeeded", usage);
     await detectSignals();
     return { ok: true };
@@ -217,6 +229,7 @@ export const runScan = async (
       log.error("scan: could not write the failed status", ids);
     }
     await record("failed", error, usage);
+    await reportPullStatus("failed");
     await settle("failed", usage);
     throw cause;
   } finally {

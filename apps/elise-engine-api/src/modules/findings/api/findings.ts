@@ -8,6 +8,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { attachCrossChecksSvc } from "#/modules/cross-check";
 import { listFindingsSvc, setFindingTriageSvc } from "#/modules/findings/handlers";
 import { listFindingsDoc, setFindingTriageDoc } from "#/modules/findings/openapi";
+import { syncFindingPullStatusesSvc } from "#/modules/source-app";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
@@ -51,11 +52,14 @@ app.put(
     const body = c.req.valid("json");
     const userId =
       body.status === "accepted_risk" ? await assertPower(c, "company:findings:accepted_risk:update") : c.get("userId");
-    const data = await c
-      .get("deps")
-      .withTenant(c, accountId, (db) =>
-        runEffect(setFindingTriageSvc(db, accountId, body, userId, c.env.DATA_MASTER_KEY)),
-      );
+    const deps = c.get("deps");
+    const data = await deps.withTenant(c, accountId, (db) =>
+      runEffect(
+        setFindingTriageSvc(db, accountId, body, userId, c.env.DATA_MASTER_KEY).pipe(
+          Effect.tap(() => syncFindingPullStatusesSvc(c.env, deps, db, accountId, body.repo, body.fingerprint)),
+        ),
+      ),
+    );
     return c.json({ data, error: null });
   },
 );

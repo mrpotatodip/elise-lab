@@ -23,6 +23,7 @@ import {
   FINDING_TRIAGE_STATUS_VALUES,
   REPO_FINDING_STATE_VALUES,
   SCAN_KEY_SOURCE_VALUES,
+  SCAN_KIND_VALUES,
   SCAN_STATE_VALUES,
   SCAN_STEP_VALUES,
   SOURCE_PROVIDER_VALUES,
@@ -34,6 +35,7 @@ import {
   type RepoFindingStateValue,
   type FixCheckAnswerValue,
   type ScanKeySourceValue,
+  type ScanKindValue,
   type ScanPhaseUsage,
   type ScanStateValue,
   type ScanStepValue,
@@ -174,6 +176,7 @@ export const scans = pgTable(
     fixCheckProblems: jsonb("fix_check_problems").$type<FixCheckProblem[]>(),
     verifyOnly: boolean("verify_only").notNull().default(false),
     fixCheckAnswers: jsonb("fix_check_answers").$type<StoredFixCheckAnswer[]>(),
+    kind: text("kind").$type<ScanKindValue>().notNull().default("full"),
     status: text("status").$type<ScanStateValue>().notNull(),
     step: text("step").$type<ScanStepValue>(),
     skill: text("skill").notNull(),
@@ -204,6 +207,7 @@ export const scans = pgTable(
   },
   (t) => ({
     chkStatus: check("scans_status", sql`${t.status} in (${inList(SCAN_STATE_VALUES)})`),
+    chkKind: check("scans_kind", sql`${t.kind} in (${inList(SCAN_KIND_VALUES)})`),
     chkStep: check("scans_step", sql`${t.step} is null or ${t.step} in (${inList(SCAN_STEP_VALUES)})`),
     chkKeySource: check("scans_key_source", sql`${t.keySource} in (${inList(SCAN_KEY_SOURCE_VALUES)})`),
     // An Ended Scan (succeeded, failed or stopped) has a finished_at and no step; only a succeeded one says how much it covered.
@@ -243,10 +247,10 @@ export const scans = pgTable(
     uqResumesScan: uniqueIndex("uq_scans_resumes_scan_id")
       .on(t.resumesScanId)
       .where(sql`${t.resumesScanId} is not null`),
-    // One active scan per repo. A scan that stalls is expired before a new one is queued.
+    // One active full scan per repo. A scan that stalls is expired before a new one is queued. A diff Scan of a pull request is not counted: pull requests of one repo run side by side, and beside a full Scan.
     uqActivePerRepo: uniqueIndex("uq_scans_active_per_repo")
       .on(t.repoId)
-      .where(sql`${t.status} in ('queued', 'running')`),
+      .where(sql`${t.status} in ('queued', 'running') and ${t.kind} = 'full'`),
   }),
 );
 

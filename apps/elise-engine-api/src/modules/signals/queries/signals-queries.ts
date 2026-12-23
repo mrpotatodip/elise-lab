@@ -10,6 +10,7 @@ import { scanFindings, scanRepos, scanSignals, scans, tenants } from "@repo/db-e
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
+import { notDiffScanSql } from "#/modules/scan-lifecycle";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 
@@ -125,6 +126,7 @@ export const findReasonCheckInputEffect = (
             eq(scanFindings.tenantId, tenantId),
             sameRepoNamed(tenantId, body.repo),
             isNull(scanRepos.removedAt),
+            notDiffScanSql(),
             eq(scanFindings.fingerprint, body.fingerprint),
           ),
         )

@@ -1086,6 +1086,48 @@
       "when": 1797962486506,
       "tag": "0154_scan_repos_tanstack_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1797968004639,
+      "tag": "0155_scan_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1797968681093,
+      "tag": "0156_tenant_source_app_installs",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1797970613365,
+      "tag": "0157_scans_active_per_repo_full_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1797970711170,
+      "tag": "0158_tenant_source_pull_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797972620506,
+      "tag": "0159_overconfident_microchip",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1798049051641,
+      "tag": "0160_pull_closed",
+      "breakpoints": true
     }
   ]
 }

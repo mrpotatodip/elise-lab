@@ -18,8 +18,11 @@ import { FindingRiskDialog, type RiskInput } from "./finding-risk-dialog";
 import { FindingWeakReasonDialog } from "./finding-weak-reason-dialog";
 
 type FindingTriageSelectProps = {
-  finding: Pick<Finding, "repo" | "fingerprint" | "triage" | "title" | "status">;
+  finding: Pick<Finding, "repo" | "fingerprint" | "title" | "status"> & {
+    triage: { status: FindingTriageStatus; note: string | null; duplicateOf?: string | null } | null;
+  };
   repoId: string;
+  options?: readonly FindingTriageStatus[];
   candidates?: readonly DuplicateCandidate[];
   onSaved?: (fingerprint: string, triage: FindingTriage) => void;
   possibleDuplicate?: PossibleDuplicate;
@@ -48,6 +51,7 @@ const SAVED_COPY = {
 export function FindingTriageSelect({
   finding,
   repoId,
+  options,
   candidates = [],
   onSaved,
   possibleDuplicate,
@@ -60,6 +64,7 @@ export function FindingTriageSelect({
   const [dismissing, setDismissing] = useState(false);
 
   const [warning, setWarning] = useState<RiskWarning | null>(null);
+  const triageOptions = FINDING_TRIAGE_OPTIONS.filter((option) => !options || options.includes(option.value));
 
   const save = useMutation({
     mutationFn: ({ status, acceptDays, note, duplicateOf, signalId }: Decision) =>
@@ -118,7 +123,7 @@ export function FindingTriageSelect({
     <>
       <Select
         value={finding.triage?.status ?? "open"}
-        items={FINDING_TRIAGE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+        items={triageOptions.map((option) => ({ value: option.value, label: option.label }))}
         disabled={save.isPending}
         onValueChange={(next) => {
           const picked = FINDING_TRIAGE_OPTIONS.find((option) => option.value === next);
@@ -137,7 +142,7 @@ export function FindingTriageSelect({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {FINDING_TRIAGE_OPTIONS.map((option) => (
+          {triageOptions.map((option) => (
             <SelectItem
               key={option.value}
               value={option.value}

@@ -82,7 +82,8 @@ const answersView = (answers: readonly FixCheckEntry[]) => {
 export const scanFirstLead = (verifyOnly: boolean | undefined) =>
   verifyOnly ? "Fix check of Scan" : "Looks again at Scan";
 
-export const scanReviewKind = (scan: Pick<ScanStatus, "skill" | "verifyOnly">) => {
+export const scanReviewKind = (scan: Pick<ScanStatus, "skill" | "verifyOnly" | "kind">) => {
+  if (scan.kind === "diff") return "Diff Scan";
   if (scan.verifyOnly) return "Fix check";
   return SCAN_SKILL_OPTIONS.find((option) => option.value === scan.skill)?.label ?? scan.skill;
 };

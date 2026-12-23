@@ -217,6 +217,7 @@ const claimNextJob = (claim: NextJobClaim): Effect.Effect<RunnerJob | null, DbEr
     };
     if (handoverFiles.length > 0) job.handoverFiles = handoverFiles;
     if (verifyOnly) job.verifyOnly = true;
+    if (options.value.diffBase !== undefined) job.diffBase = options.value.diffBase;
     if (row.resumesScanId !== null) {
       job.resume = true;
       job.resumesScanId = row.resumesScanId;

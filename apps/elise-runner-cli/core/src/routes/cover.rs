@@ -68,6 +68,33 @@ fn forgotten<'a>(map: &Value, routes: &'a [Route]) -> Vec<&'a Route> {
     routes.iter().filter(|route| !answered.iter().any(|named| names(named, route, in_file[route.file.as_str()] == 1))).collect()
 }
 
+pub fn add_changed_files(map: &mut Value, files: &[String]) -> usize {
+    let list = match map {
+        Value::Array(list) => Some(list),
+        Value::Object(object) => object.get_mut("entries").and_then(Value::as_array_mut),
+        _ => None,
+    };
+    let Some(list) = list else { return 0 };
+    let covers = |file: &str| {
+        list.iter().any(|entry| {
+            entry["paths"].as_array().into_iter().flatten().filter_map(Value::as_str).any(|path| {
+                let path = path.trim_start_matches("./").trim_end_matches('/');
+                file == path || file.strip_prefix(path).is_some_and(|rest| rest.starts_with('/'))
+            })
+        })
+    };
+    let missing: Vec<&String> = files.iter().filter(|file| !covers(file)).collect();
+    let added: Vec<Value> = missing
+        .iter()
+        .map(|file| {
+            let folder = file.rsplit_once('/').map_or(".", |(folder, _)| folder);
+            entry(ascii(&format!("{file}#changed code")), folder, file)
+        })
+        .collect();
+    list.extend(added);
+    missing.len()
+}
+
 pub fn add_forgotten_routes(map: &mut Value, routes: &[Route]) -> usize {
     let missing = forgotten(map, routes);
     let added: Vec<Value> = if missing.len() <= LISTED_ONE_BY_ONE {

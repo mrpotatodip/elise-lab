@@ -13,7 +13,10 @@ export function ScanResumeButton({
   scan,
   size = "default",
 }: {
-  scan: Pick<ScanStatus, "scanId" | "repoId" | "status" | "runner" | "failureCode" | "resumedByScanId" | "archive">;
+  scan: Pick<
+    ScanStatus,
+    "scanId" | "repoId" | "status" | "runner" | "failureCode" | "resumedByScanId" | "archive" | "kind"
+  >;
   size?: "sm" | "default";
 }) {
   const state = scanResumeState(scan);

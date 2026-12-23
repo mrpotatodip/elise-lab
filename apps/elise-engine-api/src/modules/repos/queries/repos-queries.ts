@@ -19,6 +19,7 @@ import {
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { addBranchesTx, classifyBranchFailure } from "#/modules/branches";
+import { notDiffScanSql } from "#/modules/scan-lifecycle";
 import { earlierDecisionsOf, exposureRank, severityRank, triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
@@ -40,6 +41,7 @@ import {
   type Unsealer,
 } from "#/modules/sealed-data";
 import { branchStateOf, isUnresolved, latestScanOf, openCountsOf, type OpenCountRow } from "#/modules/repos/utils";
+import { REPOS_DIFF_SCAN_NOT_COMPARED_MESSAGE } from "#/modules/repos/constants";
 import { weighedScanWhere } from "#/modules/verdict/queries";
 import { diffRowsEffect, entryOf, fixCheckDiffEffect } from "./diff-rows-queries";
 
@@ -380,7 +382,7 @@ export const listReposEffect = (
         db
           .select({ repoId: scans.repoId, total: count(), lastAt: max(scans.createdAt) })
           .from(scans)
-          .where(and(eq(scans.tenantId, tenantId), repoId ? eq(scans.repoId, repoId) : undefined))
+          .where(and(eq(scans.tenantId, tenantId), notDiffScanSql(), repoId ? eq(scans.repoId, repoId) : undefined))
           .groupBy(scans.repoId),
       catch: toDbError,
     });
@@ -394,7 +396,7 @@ export const listReposEffect = (
             createdAt: scans.createdAt,
           })
           .from(scans)
-          .where(and(eq(scans.tenantId, tenantId), repoId ? eq(scans.repoId, repoId) : undefined))
+          .where(and(eq(scans.tenantId, tenantId), notDiffScanSql(), repoId ? eq(scans.repoId, repoId) : undefined))
           .orderBy(scans.repoId, desc(scans.createdAt), desc(scans.id)),
       catch: toDbError,
     });
@@ -516,7 +518,14 @@ export const listRepoBranchesEffect = (
             createdAt: scans.createdAt,
           })
           .from(scans)
-          .where(and(eq(scans.tenantId, tenantId), eq(scans.repoId, repoId), eq(scans.status, "succeeded")))
+          .where(
+            and(
+              eq(scans.tenantId, tenantId),
+              eq(scans.repoId, repoId),
+              eq(scans.status, "succeeded"),
+              notDiffScanSql(),
+            ),
+          )
           .orderBy(scans.branchId, desc(scans.createdAt), desc(scans.id)),
       catch: toDbError,
     });
@@ -561,6 +570,7 @@ export const scanDiffEffect = (
       catch: toDbError,
     });
     if (!scan) return yield* new NotFound({ message: "Scan not found" });
+    if (scan.kind === "diff") return yield* new Invalid({ message: REPOS_DIFF_SCAN_NOT_COMPARED_MESSAGE });
     const full = scan.skill === SCAN_RECORDS_PROFILE_SKILL;
     if (scan.status !== "succeeded" || (full ? scan.partial === null : scan.skill !== "lite")) {
       return yield* new Invalid({ message: "Only a succeeded scan with recorded findings can be compared" });

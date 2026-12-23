@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import { notDiffScanSql } from "#/modules/scan-lifecycle";
 import { PLAIN_ONLY, type Unsealer } from "#/modules/sealed-data";
 import { VERDICT_SCAN_FETCH_LIMIT } from "#/modules/verdict/constants";
 import type { JudgedFinding, JudgedScan, JudgedTriage } from "#/modules/verdict/types";
@@ -39,6 +40,7 @@ export const commitEvidenceEffect = (
             eq(scans.commitSha, commit),
             eq(scans.status, "succeeded"),
             eq(scans.verifyOnly, false),
+            notDiffScanSql(),
           ),
         )
         .orderBy(desc(scans.createdAt))

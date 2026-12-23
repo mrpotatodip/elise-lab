@@ -1,3 +1,4 @@
+use super::diff_scope::{self, Askee};
 use super::files::agent_text;
 use super::job::Job;
 use super::skill_text::{between, blocks_text, consolidation_rule, core_principles, fenced_after, part, read_file, RUNNER_RULES};
@@ -92,6 +93,7 @@ impl Hunt<'_> {
                 self.job.scope_paths.join(", ")
             ));
         }
+        parts.extend(diff_scope::note(self.job, self.work, &Askee::Hunt));
         parts.push(skill.principles.clone());
         if let Some(architecture) = agent_text(&out.join("architecture.md")) {
             parts.push(format!("The architecture notes of this audit:\n{}", architecture.trim()));

@@ -17,6 +17,13 @@ describe("scanResumeState", () => {
     expect(scanResumeState({ status, runner })).toEqual({ kind: "hidden" });
   });
 
+  it.each(["failed", "stopped"] as const)(
+    "shows no button on a %s diff Scan, which the engine never resumes",
+    (status) => {
+      expect(scanResumeState({ status, runner, kind: "diff" })).toEqual({ kind: "hidden" });
+    },
+  );
+
   it("shows no button on a cloud Scan", () => {
     expect(scanResumeState({ status: "failed", runner: null })).toEqual({ kind: "hidden" });
   });
