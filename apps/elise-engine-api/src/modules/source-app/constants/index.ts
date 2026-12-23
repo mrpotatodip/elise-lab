@@ -43,6 +43,8 @@ export const SOURCE_PULL_NOT_STARTED_TEXT = "Elise could not start the Scan for 
 export const SOURCE_PULL_PENDING_TEXT = "Elise is scanning this pull request";
 export const SOURCE_PULL_STALLED_TEXT = "The Elise Scan stopped reporting, so this pull request was not read";
 export const SOURCE_PULL_CLAIM_STALE_MS = 2 * 60 * 1000;
+export const SOURCE_WEBHOOK_ANSWER_MS = 8 * 1000;
+export const SOURCE_PULL_UNSTARTED_RETRY_MS = 30 * 60 * 1000;
 export const SOURCE_CHECK_TAKEN =
   "This check is already on, set up by another Runner owner. Only they or an Account admin can turn it off";
 export const SOURCE_PULL_FORK_STATUS_TEXT =

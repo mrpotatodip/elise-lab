@@ -929,6 +929,33 @@ describe("a pull request that moves to another base, which Source does not annou
   });
 });
 
+describe("a pull request whose webhook was cut off before its Scan was made", () => {
+  beforeEach(async () => {
+    await test.raw.delete(tenantSourcePulls);
+  });
+
+  const cutOff = async () => {
+    await turnOn();
+    await pullRequest();
+    await test.raw.update(tenantSourcePullScans).set({ scanId: null, createdAt: new Date(0) });
+  };
+
+  it("gets its Scan from the cron, once", async () => {
+    await cutOff();
+
+    const started = await tickBases();
+
+    expect([started.length, await tickBases()]).toEqual([1, []]);
+  });
+
+  it("is left alone when its last webhook is old", async () => {
+    await cutOff();
+    await test.raw.update(tenantSourcePulls).set({ updatedAt: new Date(0) });
+
+    expect(await tickBases()).toEqual([]);
+  });
+});
+
 describe("two Runner owners and one check", () => {
   it("refuses a second Runner owner who tries to take over a check that is on, and keeps the first", async () => {
     const { partyId } = await seedTenant(test, "second-owner-party");

@@ -4,7 +4,7 @@ import { runEffect } from "#/lib/effect-query";
 import { InternalServiceError, ValidationError } from "#/lib/errors";
 import { runnerMailboxesOf } from "#/lib/runner-of";
 import { tenantEffectOf } from "#/lib/tenant-effect";
-import { SOURCE_APP_NOT_CONFIGURED_MESSAGE } from "#/modules/source-app/constants";
+import { SOURCE_APP_NOT_CONFIGURED_MESSAGE, SOURCE_WEBHOOK_ANSWER_MS } from "#/modules/source-app/constants";
 import {
   handleInstallationEventSvc,
   handlePullRequestSvc,
@@ -13,7 +13,7 @@ import {
 } from "#/modules/source-app/handlers";
 import { sourceAppWebhookDoc } from "#/modules/source-app/openapi";
 import { installTenantEffect } from "#/modules/source-app/queries";
-import { sourceSignatureValid } from "#/modules/source-app/utils";
+import { answerWithin, sourceSignatureValid } from "#/modules/source-app/utils";
 import type { AppEnv } from "#/types/variables";
 
 const app = new Hono<AppEnv>();
@@ -47,7 +47,13 @@ app.post("/webhook", sourceAppWebhookDoc, async (c) => {
     throw new ValidationError("The Source signature is not valid");
   }
   if (c.req.header("x-source-event") === "pull_request") {
-    return c.json({ data: await pullRequestEvent(c, rawBody), error: null });
+    const data = await answerWithin(
+      pullRequestEvent(c, rawBody),
+      SOURCE_WEBHOOK_ANSWER_MS,
+      { handled: true },
+      (promise) => c.executionCtx.waitUntil(promise),
+    );
+    return c.json({ data, error: null });
   }
   const event = await runEffect(parseInstallationEventSvc(rawBody));
   if (c.req.header("x-source-event") !== "installation" || !event) {

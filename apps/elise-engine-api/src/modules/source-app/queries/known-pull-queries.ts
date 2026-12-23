@@ -4,7 +4,7 @@ import type { ScanStateValue } from "@repo/contracts/elise";
 import { scans, tenantSourcePullScans, tenantSourcePulls } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-import type { KnownPull, PullKey } from "#/modules/source-app/types";
+import type { KnownPull, OpenPull, PullKey } from "#/modules/source-app/types";
 
 const knownOf = (key: PullKey) =>
   and(
@@ -67,11 +67,11 @@ export const findKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<
     catch: toDbError,
   }).pipe(Effect.map(([row]) => row ?? null));
 
-export const openKnownPullsEffect = (db: AppDbType): Effect.Effect<KnownPull[], DbError> =>
+export const openKnownPullsEffect = (db: AppDbType): Effect.Effect<OpenPull[], DbError> =>
   Effect.tryPromise({
     try: () =>
       db
-        .select(knownColumns)
+        .select({ ...knownColumns, updatedAt: tenantSourcePulls.updatedAt })
         .from(tenantSourcePulls)
         .where(
           and(
