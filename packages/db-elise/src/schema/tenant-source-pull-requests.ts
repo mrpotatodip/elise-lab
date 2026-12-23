@@ -90,8 +90,9 @@ export const tenantSourcePullScans = pgTable(
 // the head, the base and where the head lives. The Elise page behind the
 // card's buttons starts a Scan from this row, so a link carries no head
 // of its own. head_repo is empty when the payload did not say; same_repo is
-// true only when it said the head is in the base repository. Dropped when
-// the pull request closes.
+// true only when it said the head is in the base repository. Kept and marked
+// closed when the pull request closes, so a late or repeated delivery starts
+// nothing; only reopened clears the mark.
 // -----
 export const tenantSourcePulls = pgTable(
   "tenant_source_pulls",
@@ -109,6 +110,7 @@ export const tenantSourcePulls = pgTable(
     headRepo: text("head_repo"),
     sameRepo: boolean("same_repo").notNull(),
     draft: boolean("draft").notNull().default(false),
+    closed: boolean("closed").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

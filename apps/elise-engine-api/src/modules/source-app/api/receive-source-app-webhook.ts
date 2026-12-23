@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { runEffect } from "#/lib/effect-query";
 import { InternalServiceError, ValidationError } from "#/lib/errors";
 import { runnerMailboxesOf } from "#/lib/runner-of";
+import { tenantEffectOf } from "#/lib/tenant-effect";
 import { SOURCE_APP_NOT_CONFIGURED_MESSAGE } from "#/modules/source-app/constants";
 import {
   handleInstallationEventSvc,
@@ -24,19 +25,17 @@ const pullRequestEvent = async (c: Context<AppEnv>, rawBody: string) => {
   const owner = await deps.withOwner(c, (db) => runEffect(installTenantEffect(db, event.installation.id)));
   if (!owner || owner.uninstalledAt !== null) return { handled: false };
   const gateway = deps.sourceApp(c.env);
-  return deps.withTenant(c, owner.tenantId, (db) =>
-    runEffect(
-      handlePullRequestSvc({
-        env: c.env,
-        db,
-        deps,
-        gateway,
-        mailboxOf: runnerMailboxesOf(c),
-        accountId: owner.tenantId,
-        event,
-        now: new Date(),
-      }),
-    ),
+  return runEffect(
+    handlePullRequestSvc({
+      env: c.env,
+      tenant: tenantEffectOf(c, owner.tenantId),
+      deps,
+      gateway,
+      mailboxOf: runnerMailboxesOf(c),
+      accountId: owner.tenantId,
+      event,
+      now: new Date(),
+    }),
   );
 };
 

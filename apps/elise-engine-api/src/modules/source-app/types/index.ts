@@ -5,8 +5,8 @@ import type {
   ScanStateValue,
   SourcePullRequestEvent,
 } from "@repo/contracts/elise";
-import type { TenantDbType } from "#/lib/db-connection";
 import type { ExternalError, Invalid } from "#/lib/effect-query";
+import type { TenantEffect } from "#/lib/tenant-effect";
 import type { RunnerMailboxOf } from "#/modules/runners/types";
 import type { SubmitScanDeps } from "#/modules/scans/types";
 import type { AppDeps, Bindings } from "#/types/variables";
@@ -20,6 +20,7 @@ export type KnownPull = PullKey & {
   headRepo: string | null;
   sameRepo: boolean;
   draft: boolean;
+  closed: boolean;
 };
 
 export type PullOfScan = PullKey & {
@@ -66,7 +67,7 @@ export type PullStatusStores = { reports: R2Bucket; masterKey: string | undefine
 
 export type PullScanRun = {
   env: Bindings;
-  db: TenantDbType;
+  tenant: TenantEffect;
   deps: SubmitScanDeps & Pick<AppDeps, "teardownScan">;
   gateway: SourceAppGateway;
   mailboxOf: RunnerMailboxOf;

@@ -23,7 +23,7 @@ const ownerCheckEffect = (
 ): Effect.Effect<{ known: KnownPull; check: RepoCheckRow | null }, NotFound | DbError> =>
   Effect.gen(function* () {
     const known = yield* findKnownPullEffect(db, key);
-    if (known === null) return yield* new NotFound({ message: SOURCE_PULL_NOT_FOUND });
+    if (known === null || known.closed) return yield* new NotFound({ message: SOURCE_PULL_NOT_FOUND });
     return { known, check: yield* findRepoCheckEffect(db, key.tenantId, key.installId, key.repo) };
   });
 
@@ -61,11 +61,11 @@ export const startSourcePullScanSvc = (
   key: PullKey,
 ): Effect.Effect<SourcePullScanStarted, NotFound | Forbidden | Invalid | Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
-    const { known, check } = yield* ownerCheckEffect(run.db, key);
+    const { known, check } = yield* run.tenant((db) => ownerCheckEffect(db, key));
     if (!mayStart(check, userId)) return yield* new Forbidden({ message: SOURCE_PULL_START_FORBIDDEN });
     if (!known.sameRepo) return yield* new Invalid({ message: SOURCE_PULL_FORK_REFUSED });
     yield* stopLiveScansSvc(run, key);
-    yield* dropHeadClaimsEffect(run.db, key, known);
+    yield* run.tenant((db) => dropHeadClaimsEffect(db, key, known));
     const started = yield* beginPullScanSvc(run, key, check, {
       scanRepo: key.repo,
       headSha: known.headSha,

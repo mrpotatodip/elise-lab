@@ -485,6 +485,16 @@ describe("a pull request changes while its Scan runs", () => {
     expect((await scanRow(old.scanId ?? "")).status).toBe("stopped");
     expect(reopened.started).toHaveLength(1);
   });
+
+  it.each(["opened", "synchronize"])("starts nothing for a late %s event of a closed pull request", async (action) => {
+    await turnOn();
+    await pullRequest();
+    await pullRequest({ action: "closed" });
+
+    const late = await pullRequest({ action });
+
+    expect(late.started).toHaveLength(0);
+  });
 });
 
 describe("the status of a pull request once its Scan ends", () => {
@@ -537,6 +547,15 @@ describe("the status of a pull request once its Scan ends", () => {
   };
 
   const touchesA: FileChange[] = [{ path: "src/a.ts", changed: [[10, 10]] }];
+
+  it.each([
+    ["a file the pull request changed, with no line", "src/a.ts", "failure"],
+    ["a file the pull request left alone, with no line", "src/other.ts", "success"],
+  ] as const)("does not pass a critical finding it cannot place: %s", async (_name, file, state) => {
+    const status = await endedScan((scanId) => [{ ...finding(scanId, 1, "critical"), file, line: null }], touchesA);
+
+    expect(status).toMatchObject({ state });
+  });
 
   it.each([
     ["a critical finding the pull request does not touch", [{ path: "src/other.ts", changed: [[1, 1]] }], "success"],

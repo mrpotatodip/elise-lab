@@ -34,16 +34,18 @@ export const upsertKnownPullEffect = (db: AppDbType, pull: KnownPull): Effect.Ef
             headRepo: pull.headRepo,
             sameRepo: pull.sameRepo,
             draft: pull.draft,
+            closed: pull.closed,
             updatedAt: new Date(),
           },
         }),
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-export const dropKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<void, DbError> =>
-  Effect.tryPromise({ try: () => db.delete(tenantSourcePulls).where(knownOf(key)), catch: toDbError }).pipe(
-    Effect.asVoid,
-  );
+export const closeKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<void, DbError> =>
+  Effect.tryPromise({
+    try: () => db.update(tenantSourcePulls).set({ closed: true, updatedAt: new Date() }).where(knownOf(key)),
+    catch: toDbError,
+  }).pipe(Effect.asVoid);
 
 export const findKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<KnownPull | null, DbError> =>
   Effect.tryPromise({
@@ -60,6 +62,7 @@ export const findKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<
           headRepo: tenantSourcePulls.headRepo,
           sameRepo: tenantSourcePulls.sameRepo,
           draft: tenantSourcePulls.draft,
+          closed: tenantSourcePulls.closed,
         })
         .from(tenantSourcePulls)
         .where(knownOf(key)),

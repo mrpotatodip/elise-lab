@@ -1,0 +1,1 @@
+ALTER TABLE "tenant_source_pulls" ADD COLUMN "closed" boolean DEFAULT false NOT NULL;

@@ -25,6 +25,10 @@ const spansOf = (points: PathPoint[]) => {
 
 const touches = (diff: ChangedLines, finding: ScannedFinding): boolean => {
   const points = pointsOf(finding);
+  if (points.length === 0) {
+    const { file } = finding;
+    return file !== null && diff.files.some((change) => normal(change.path) === normal(file));
+  }
   if (cannotBeMatched(points)) return true;
   const spans = spansOf(points);
   return diff.files.some((change) => {
