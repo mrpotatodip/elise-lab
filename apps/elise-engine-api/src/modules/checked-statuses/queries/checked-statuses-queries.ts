@@ -4,6 +4,7 @@ import { scanFiles, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
+import { notDiffScanSql } from "#/modules/scan-lifecycle";
 import { STATUS_FACTS_FILE } from "#/constants/scan-constants";
 import { CHECKED_STATUSES_SCANS_MAX } from "#/modules/checked-statuses/constants";
 import type { CheckedScan } from "#/modules/checked-statuses/types";
@@ -43,7 +44,7 @@ export const checkedScansEffect = (
             eq(scans.repoId, current.repoId),
             ne(scans.id, scanId),
             eq(scans.status, "succeeded"),
-            ne(scans.kind, "diff"),
+            notDiffScanSql(),
             eq(scans.skill, SCAN_RECORDS_PROFILE_SKILL),
             isNotNull(scans.commitSha),
           ),

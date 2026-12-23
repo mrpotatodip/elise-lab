@@ -12,6 +12,12 @@ import {
 } from "./api";
 
 export { recheckPullStatuses } from "./lib";
+export {
+  pullScanIdsOfRunnerLoggedSvc,
+  syncFindingPullStatusesSvc,
+  syncScanPullStatusSvc,
+  syncScansPullStatusesSvc,
+} from "./handlers";
 
 const app = new Hono<AppEnv>();
 

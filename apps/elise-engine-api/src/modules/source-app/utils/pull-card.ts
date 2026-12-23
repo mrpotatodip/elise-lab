@@ -1,32 +1,10 @@
-import type { FindingSeverityValue } from "@repo/contracts/elise";
-import type { PullCardButton, PullStatusState } from "#/modules/source-app/types";
+import { PULL_CARD_SEVERITIES, PULL_CARD_STATE_LABEL } from "#/modules/source-app/constants";
+import type { PullCardBody, PullCardButton, PullCardInput, ScannedFinding } from "#/modules/source-app/types";
 import { isUnprovenAboveLow } from "./pull-status";
-import type { ScannedFinding } from "./introduced-findings";
-
-export const PULL_CARD_KEY = "elise-check";
-export const PULL_CARD_TITLE = "Elise pull request check";
-
-export type PullCardInput = {
-  state: PullStatusState | null;
-  text: string;
-  introduced: readonly ScannedFinding[] | null;
-  scanId: string | null;
-  offerScan?: boolean;
-  dashboardUrl: string;
-  install: string;
-  repo: string;
-  prNumber: number;
-};
-
-const SEVERITIES: readonly FindingSeverityValue[] = ["critical", "high", "medium", "low", "informational"];
-const STATE_LABEL = { pending: "Pending", success: "Passed", failure: "Failed" } satisfies Record<
-  PullStatusState,
-  string
->;
 
 const countsOf = (introduced: readonly ScannedFinding[]): string => {
   const parts: string[] = [];
-  for (const severity of SEVERITIES) {
+  for (const severity of PULL_CARD_SEVERITIES) {
     const count = introduced.filter((f) => f.status === "confirmed" && f.severity === severity).length;
     if (count > 0) parts.push(`${count} ${severity}`);
   }
@@ -43,10 +21,8 @@ export const pullPageUrl = ({
 }: Pick<PullCardInput, "dashboardUrl" | "install" | "repo" | "prNumber">): string =>
   `${dashboardUrl}/source-app/pull?${new URLSearchParams({ install, repo, pr: String(prNumber) }).toString()}`;
 
-export type PullCardBody = { markdown: string; buttons: PullCardButton[] };
-
 export const pullCardOf = (input: PullCardInput): PullCardBody => {
-  const lead = input.state === null ? input.text : `**${STATE_LABEL[input.state]}.** ${input.text}`;
+  const lead = input.state === null ? input.text : `**${PULL_CARD_STATE_LABEL[input.state]}.** ${input.text}`;
   const markdown =
     input.introduced === null ? lead : `${lead}\n\nIntroduced by this pull request: ${countsOf(input.introduced)}.`;
   const buttons: PullCardButton[] = [];

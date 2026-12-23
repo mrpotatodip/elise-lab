@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { introducedFindingsOf, type ChangedLines, type ScannedFinding } from "#/modules/source-app/utils";
+import type { ChangedLines } from "#/modules/source-app/schemas";
+import type { ScannedFinding } from "#/modules/source-app/types";
+import { introducedFindingsOf } from "#/modules/source-app/utils";
 
 const changes = (files: ChangedLines["files"]): ChangedLines => ({ base: "b", head: "h", files });
 
@@ -74,6 +76,17 @@ describe("which findings a pull request introduced", () => {
     const lone: ScannedFinding = { ...finding("lone", [["src/a.ts", 7]]), path: [] };
 
     expect(idsOf(changes([file("src/a.ts", { changed: [[7, 7]] })]), [lone])).toEqual(["lone"]);
+  });
+
+  it.each([
+    ["an absolute path", "/home/runner/work/app/src/a.ts"],
+    ["a backslash path", "src\\a.ts"],
+    ["a drive path", "C:/work/src/a.ts"],
+    ["a path that leaves the repository", "../outside/a.ts"],
+  ])("introduces a finding whose attack path is %s, because no changed line could ever match it", (_name, bad) => {
+    const odd = finding("odd", [[bad, 7]]);
+
+    expect(idsOf(changes([file("src/other.ts", { changed: [[1, 5]] })]), [odd])).toEqual(["odd"]);
   });
 
   it("leaves out a finding with no location at all", () => {

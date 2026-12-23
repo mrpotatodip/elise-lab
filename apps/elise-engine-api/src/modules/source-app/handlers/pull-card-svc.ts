@@ -1,17 +1,8 @@
 import { Effect } from "effect";
 import { log } from "#/lib/log";
-import type { PullStatusState, SourceAppGateway } from "#/modules/source-app/types";
-import { PULL_CARD_KEY, PULL_CARD_TITLE, pullCardOf, type ScannedFinding } from "#/modules/source-app/utils";
-
-export type PullCardTarget = { installId: string; repo: string; prNumber: number };
-
-export type PullCardView = {
-  state: PullStatusState | null;
-  text: string;
-  introduced: readonly ScannedFinding[] | null;
-  scanId: string | null;
-  offerScan?: boolean;
-};
+import { PULL_CARD_KEY, PULL_CARD_TITLE } from "#/modules/source-app/constants";
+import type { PullCardTarget, PullCardView, SourceAppGateway } from "#/modules/source-app/types";
+import { pullCardOf } from "#/modules/source-app/utils";
 
 export const writePullCardSvc = (
   gateway: SourceAppGateway,

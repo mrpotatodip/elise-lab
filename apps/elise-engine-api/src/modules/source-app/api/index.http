@@ -1,0 +1,60 @@
+@baseUrl = http://localhost:8787
+@token = <service-token-or-session-token>
+@account = <tenant-uuid>
+
+# The installs of TanStack Source this Account redeemed.
+GET {{baseUrl}}/source-app/installs
+Authorization: Bearer {{token}}
+x-account-id: {{account}}
+
+###
+
+# Redeem Source's one-time setup code. Needs a session and company:source_app:create.
+POST {{baseUrl}}/source-app/installs
+Authorization: Bearer {{token}}
+x-account-id: {{account}}
+Content-Type: application/json
+
+{ "code": "<code-from-source>" }
+
+###
+
+# The repos an install includes, with the state of each pull request check.
+GET {{baseUrl}}/source-app/installs/<install-id>/included-repos
+Authorization: Bearer {{token}}
+x-account-id: {{account}}
+
+###
+
+# Turn the pull request check on for one repo. Needs a session: only the Runner's owner.
+PUT {{baseUrl}}/source-app/checks
+Authorization: Bearer {{token}}
+x-account-id: {{account}}
+Content-Type: application/json
+
+{ "installId": "<install-id>", "repo": "acme/widgets", "runnerId": "<runner-uuid>", "budgetCapUsd": 24 }
+
+###
+
+# Turn the check off.
+DELETE {{baseUrl}}/source-app/checks/<check-id>
+Authorization: Bearer {{token}}
+x-account-id: {{account}}
+
+###
+
+# What the check knows about one pull request.
+GET {{baseUrl}}/source-app/pulls/<install-id>/<owner>/<name>/<pr-number>
+Authorization: Bearer {{token}}
+x-account-id: {{account}}
+
+###
+
+# Start or repeat the diff Scan of one pull request. Only the check's Runner owner.
+POST {{baseUrl}}/source-app/pulls/<install-id>/<owner>/<name>/<pr-number>/scan
+Authorization: Bearer {{token}}
+x-account-id: {{account}}
+
+###
+
+# Source's webhook. Public; the signature is checked. Do not send by hand.

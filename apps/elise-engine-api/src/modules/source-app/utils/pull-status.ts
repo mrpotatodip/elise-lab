@@ -1,21 +1,13 @@
-import type { FindingSeverityValue, ScanStateValue } from "@repo/contracts/elise";
+import type { FindingSeverityValue } from "@repo/contracts/elise";
 import { VERDICT_LIMITS } from "#/modules/verdict/constants";
-import type { PullStatusVerdict } from "#/modules/source-app/types";
-import type { ScannedFinding } from "./introduced-findings";
-
-export type PullStatusInput = {
-  status: ScanStateValue;
-  partial: boolean | null;
-  introduced: readonly ScannedFinding[] | null;
-};
-
-const BELOW_BLOCKING: readonly (FindingSeverityValue | null)[] = ["low", "informational"];
+import { SOURCE_BELOW_BLOCKING_SEVERITIES } from "#/modules/source-app/constants";
+import type { PullStatusInput, PullStatusVerdict, ScannedFinding } from "#/modules/source-app/types";
 
 const countOf = (introduced: readonly ScannedFinding[], wanted: FindingSeverityValue) =>
   introduced.filter((finding) => finding.status === "confirmed" && finding.severity === wanted).length;
 
 export const isUnprovenAboveLow = (finding: ScannedFinding): boolean =>
-  finding.status === "needs_validation" && !BELOW_BLOCKING.includes(finding.estimatedSeverity);
+  finding.status === "needs_validation" && !SOURCE_BELOW_BLOCKING_SEVERITIES.includes(finding.estimatedSeverity);
 
 export const pullStatusOf = ({ status, partial, introduced }: PullStatusInput): PullStatusVerdict => {
   if (status === "queued" || status === "running")

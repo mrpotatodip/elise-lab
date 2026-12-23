@@ -1,31 +1,34 @@
 import { Effect } from "effect";
-import { z } from "zod";
 import { Invalid, toExternalError } from "#/lib/effect-query";
 import {
   SOURCE_API_BASE_URL,
   SOURCE_APP_SETUP_CODE_INVALID,
   SOURCE_REQUEST_TIMEOUT_MS,
+  SOURCE_SETUP_CODE_REFUSED_STATUSES,
 } from "#/modules/source-app/constants";
+import { PullHeadSchema, RedeemResponseSchema, TokenResponseSchema } from "#/modules/source-app/schemas";
 import type { SourceAppGateway } from "#/modules/source-app/types";
 
-const RedeemResponseSchema = z.object({ installId: z.union([z.string(), z.number()]).transform(String) });
+export class SourceStatusError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`Source answered ${status}`);
+    this.status = status;
+  }
+}
 
-const RepoEntrySchema = z.union([
-  z.string(),
-  z.object({ full_name: z.string() }).transform((entry) => entry.full_name),
-  z.object({ fullName: z.string() }).transform((entry) => entry.fullName),
-]);
-const TokenResponseSchema = z.object({ token: z.string(), repos: z.array(RepoEntrySchema).default([]) });
+const sourceFetch = (url: string, init: RequestInit) =>
+  Effect.tryPromise({
+    try: () => fetch(url, { ...init, signal: AbortSignal.timeout(SOURCE_REQUEST_TIMEOUT_MS) }),
+    catch: toExternalError,
+  });
 
 const sourceRequest = (url: string, init: RequestInit) =>
-  Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      try: () => fetch(url, { ...init, signal: AbortSignal.timeout(SOURCE_REQUEST_TIMEOUT_MS) }),
-      catch: toExternalError,
-    });
-    if (!response.ok) return yield* toExternalError(new Error(`Source answered ${response.status}`));
-    return response;
-  });
+  sourceFetch(url, init).pipe(
+    Effect.flatMap((response) =>
+      response.ok ? Effect.succeed(response) : Effect.fail(toExternalError(new SourceStatusError(response.status))),
+    ),
+  );
 
 const installToken = (appSecret: string, installId: string) =>
   Effect.gen(function* () {
@@ -62,22 +65,27 @@ export const sourceAppGateway = (appSecret: string, dashboardUrl: string): Sourc
         body: JSON.stringify({ sha, state, text }),
       });
     }),
+  pullHead: ({ installId, repo, prNumber }) =>
+    Effect.gen(function* () {
+      const { token } = yield* installToken(appSecret, installId);
+      const response = yield* sourceRequest(`${SOURCE_API_BASE_URL}/repos/${repo}/pulls/${prNumber}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const body = yield* Effect.tryPromise({ try: () => response.json(), catch: toExternalError });
+      const parsed = PullHeadSchema.safeParse(body);
+      return parsed.success ? parsed.data : null;
+    }),
   redeemSetupCode: (code) =>
     Effect.gen(function* () {
-      const response = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${SOURCE_API_BASE_URL}/app/setup-codes/redeem`, {
-            method: "POST",
-            headers: { authorization: `Bearer ${appSecret}`, "content-type": "application/json" },
-            body: JSON.stringify({ code }),
-            signal: AbortSignal.timeout(SOURCE_REQUEST_TIMEOUT_MS),
-          }),
-        catch: toExternalError,
+      const response = yield* sourceFetch(`${SOURCE_API_BASE_URL}/app/setup-codes/redeem`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${appSecret}`, "content-type": "application/json" },
+        body: JSON.stringify({ code }),
       });
-      if (response.status === 400 || response.status === 404 || response.status === 410 || response.status === 422) {
+      if (SOURCE_SETUP_CODE_REFUSED_STATUSES.includes(response.status)) {
         return yield* new Invalid({ message: SOURCE_APP_SETUP_CODE_INVALID });
       }
-      if (!response.ok) return yield* toExternalError(new Error(`Source answered ${response.status}`));
+      if (!response.ok) return yield* toExternalError(new SourceStatusError(response.status));
       const body = yield* Effect.tryPromise({ try: () => response.json(), catch: toExternalError });
       return yield* Effect.try({ try: () => RedeemResponseSchema.parse(body), catch: toExternalError });
     }),

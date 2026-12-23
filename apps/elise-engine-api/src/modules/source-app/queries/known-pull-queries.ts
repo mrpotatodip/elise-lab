@@ -4,16 +4,7 @@ import type { ScanStateValue } from "@repo/contracts/elise";
 import { scans, tenantSourcePullScans, tenantSourcePulls } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-import type { PullKey } from "./pull-queries";
-
-export type KnownPull = PullKey & {
-  headSha: string;
-  headRef: string;
-  baseRef: string;
-  headRepo: string | null;
-  sameRepo: boolean;
-  draft: boolean;
-};
+import type { KnownPull, PullKey } from "#/modules/source-app/types";
 
 const knownOf = (key: PullKey) =>
   and(

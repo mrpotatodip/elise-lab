@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   type FindingListItem,
@@ -19,6 +19,7 @@ import {
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { addBranchesTx, classifyBranchFailure } from "#/modules/branches";
+import { notDiffScanSql } from "#/modules/scan-lifecycle";
 import { earlierDecisionsOf, exposureRank, severityRank, triageView } from "#/modules/findings/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import {
@@ -381,9 +382,7 @@ export const listReposEffect = (
         db
           .select({ repoId: scans.repoId, total: count(), lastAt: max(scans.createdAt) })
           .from(scans)
-          .where(
-            and(eq(scans.tenantId, tenantId), ne(scans.kind, "diff"), repoId ? eq(scans.repoId, repoId) : undefined),
-          )
+          .where(and(eq(scans.tenantId, tenantId), notDiffScanSql(), repoId ? eq(scans.repoId, repoId) : undefined))
           .groupBy(scans.repoId),
       catch: toDbError,
     });
@@ -397,9 +396,7 @@ export const listReposEffect = (
             createdAt: scans.createdAt,
           })
           .from(scans)
-          .where(
-            and(eq(scans.tenantId, tenantId), ne(scans.kind, "diff"), repoId ? eq(scans.repoId, repoId) : undefined),
-          )
+          .where(and(eq(scans.tenantId, tenantId), notDiffScanSql(), repoId ? eq(scans.repoId, repoId) : undefined))
           .orderBy(scans.repoId, desc(scans.createdAt), desc(scans.id)),
       catch: toDbError,
     });
@@ -526,7 +523,7 @@ export const listRepoBranchesEffect = (
               eq(scans.tenantId, tenantId),
               eq(scans.repoId, repoId),
               eq(scans.status, "succeeded"),
-              ne(scans.kind, "diff"),
+              notDiffScanSql(),
             ),
           )
           .orderBy(scans.branchId, desc(scans.createdAt), desc(scans.id)),

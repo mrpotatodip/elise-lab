@@ -1,30 +1,21 @@
 import { Effect } from "effect";
-import type { ScanStateValue, SourcePull, SourcePullScanStarted } from "@repo/contracts/elise";
+import type { SourcePull, SourcePullScanStarted } from "@repo/contracts/elise";
 import type { AppDbType } from "#/lib/db-connection";
 import { Conflict, Forbidden, Invalid, NotFound, type DbError, type ExternalError } from "#/lib/effect-query";
 import {
   SOURCE_PULL_FORK_REFUSED,
   SOURCE_PULL_NOT_FOUND,
   SOURCE_PULL_START_FORBIDDEN,
+  SOURCE_SCAN_TEXT,
 } from "#/modules/source-app/constants";
 import {
   dropHeadClaimsEffect,
   findKnownPullEffect,
   findRepoCheckEffect,
   newestPullScanEffect,
-  type KnownPull,
-  type PullKey,
-  type RepoCheckRow,
 } from "#/modules/source-app/queries";
-import { beginPullScanSvc, stopLiveScansSvc, type PullScanRun } from "./pull-request-svc";
-
-const SCAN_TEXT = {
-  queued: "Waiting for the Runner to take the Scan",
-  running: "The Scan is running",
-  succeeded: "The Scan finished. Open it to see the result",
-  failed: "The Scan failed, so this pull request was not read",
-  stopped: "The Scan was stopped, so this pull request was not read",
-} satisfies Record<ScanStateValue, string>;
+import type { KnownPull, PullKey, PullScanRun, RepoCheckRow } from "#/modules/source-app/types";
+import { beginPullScanSvc, stopLiveScansSvc } from "./pull-request-svc";
 
 const ownerCheckEffect = (
   db: AppDbType,
@@ -57,7 +48,10 @@ export const getSourcePullSvc = (
       draft: known.draft,
       checkEnabled: check?.enabled ?? false,
       canStart: known.sameRepo && mayStart(check, userId),
-      scan: newest === null ? null : { scanId: newest.scanId, status: newest.status, text: SCAN_TEXT[newest.status] },
+      scan:
+        newest === null
+          ? null
+          : { scanId: newest.scanId, status: newest.status, text: SOURCE_SCAN_TEXT[newest.status] },
     };
   });
 

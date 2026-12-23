@@ -108,6 +108,15 @@ describe("POST /source-app/installs: the setup code ties an install to the admin
     expect([res.status, (await installsOf()).length]).toEqual([200, 1]);
   });
 
+  it("shows an install as installed again when its Account redeems a new code after an uninstall", async () => {
+    await install(forge.install("inst-3b"));
+    await webhook(uninstalled("inst-3b"));
+
+    const res = await install(forge.install("inst-3b"));
+
+    expect([res.status, await installsOf()]).toEqual([200, [{ installId: "inst-3b", uninstalledAt: null }]]);
+  });
+
   it("refuses a login without the Power to install", async () => {
     const res = await install(forge.install("inst-4"), accountId, memberApp);
     expect([res.status, await installsOf()]).toEqual([403, []]);

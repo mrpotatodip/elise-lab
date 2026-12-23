@@ -6,11 +6,13 @@ import {
   scanFiles,
   scanFindings,
   scanFindingTriage,
+  scanRunnerJobs,
   scanRepos,
   scans,
   tenantRunners,
   tenantSourceAppInstalls,
   tenantSourcePullScans,
+  tenantSourcePulls,
   tenantSourceRepoChecks,
   tenantSubscriptions,
 } from "@repo/db-elise";
@@ -148,6 +150,11 @@ const syncOf = (scanId: string) =>
     ),
   );
 
+const recheck = () =>
+  Effect.runPromise(
+    recheckPullStatusesSvc(test.http, () => forge.gateway, { reports: reportsBucket, masterKey: undefined }),
+  );
+
 type Removal = { from: number; to: number; after: number };
 type FileChange = {
   path: string;
@@ -210,7 +217,9 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await test.raw.delete(tenantSourcePullScans);
+  await test.raw.delete(tenantSourcePulls);
   await test.raw.delete(tenantSourceRepoChecks);
+  forge.writes.failing = false;
   await test.raw.update(scans).set({ status: "failed", finishedAt: NOW, step: null }).where(eq(scans.status, "queued"));
   forge.statuses.length = 0;
 });
@@ -352,16 +361,86 @@ describe("a pull request starts a diff Scan", () => {
     expect([one.started.length, two.started.length]).toEqual([1, 1]);
   });
 
-  it("shows failure with the reason when the Runner cannot do a diff Scan", async () => {
+  it("shows failure with fixed public text, never the reason, when the Runner cannot do a diff Scan", async () => {
     await turnOn({ runnerId: otherRunnerId });
 
     const { started } = await pullRequest();
 
+    const fixed = "Elise could not start the Scan for this pull request";
     expect(started).toEqual([]);
-    expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({
-      state: "failure",
-      text: expect.stringContaining("Elise could not start the Scan"),
+    expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({ state: "failure", text: fixed });
+    expect(forge.cardOf(REPO, 7)?.markdown).toContain(fixed);
+    expect(forge.cardOf(REPO, 7)?.markdown).not.toContain("diff_scan");
+  });
+
+  it("starts nothing for an edit that did not change the base of a pull request it never scanned", async () => {
+    await turnOn();
+
+    const { started } = await pullRequest({ action: "edited" });
+
+    expect([started, await pullScans()]).toEqual([[], []]);
+  });
+
+  it("stops the Scan of a pull request that a push turned into a draft", async () => {
+    await turnOn();
+    await pullRequest();
+    const [old] = await pullScans();
+
+    const { started } = await pullRequest({ action: "synchronize", sha: "sha-2", draft: true });
+
+    expect([started, (await scanRow(old.scanId ?? "")).status]).toEqual([[], "stopped"]);
+  });
+
+  it.each([
+    ["a claim that was never attached to a Scan and is old", 10 * 60 * 1000, 1],
+    ["a claim that is still being started", 1000, 0],
+  ] as const)("handles %s", async (_name, ageMs, expected) => {
+    await turnOn();
+    await test.raw.insert(tenantSourcePullScans).values({
+      tenantId: accountId,
+      installId: INSTALL,
+      repo: REPO,
+      prNumber: 7,
+      headSha: "sha-1",
+      baseRef: "main",
+      scanId: null,
+      createdAt: new Date(Date.now() - ageMs),
     });
+
+    const { started } = await pullRequest();
+
+    expect(started).toHaveLength(expected);
+  });
+});
+
+describe("a webhook that arrives out of order", () => {
+  const knownHead = async () => (await test.raw.select().from(tenantSourcePulls))[0]?.headSha;
+
+  beforeEach(async () => {
+    await test.raw.delete(tenantSourcePulls);
+    forge.heads.clear();
+  });
+
+  it("leaves the Scan of the real head running when the event of an older head is delivered again", async () => {
+    await turnOn();
+    await pullRequest();
+    await pullRequest({ action: "synchronize", sha: "sha-2" });
+    const [, fresh] = await pullScans();
+
+    const { started } = await pullRequest({ action: "synchronize", sha: "sha-1" });
+
+    expect([started, await knownHead(), (await scanRow(fresh.scanId ?? "")).status]).toEqual([[], "sha-2", "queued"]);
+  });
+
+  it("leaves the Scan of the real head running when the event of an older head arrives late", async () => {
+    await turnOn();
+    await pullRequest({ sha: "sha-2" });
+    forge.heads.set(`${REPO}#7`, "sha-2");
+    const [fresh] = await pullScans();
+
+    const { started } = await pullRequest({ action: "synchronize", sha: "sha-1" });
+
+    expect([started, await knownHead(), (await scanRow(fresh.scanId ?? "")).status]).toEqual([[], "sha-2", "queued"]);
   });
 });
 
@@ -679,5 +758,96 @@ describe("a decision on an introduced Finding", () => {
         "success",
       ]);
     });
+  });
+
+  it("is put right by the daily recheck when the write of an undone decision failed", async () => {
+    await withIntroduced();
+    await decide({ status: "false_positive" });
+    forge.writes.failing = true;
+    await decide({ status: "open" });
+    const stale = state();
+    forge.writes.failing = false;
+
+    await recheck();
+
+    expect([stale, state()]).toEqual(["success", "failure"]);
+  });
+});
+
+describe("a status that was never written, or a Scan that ended without a webhook", () => {
+  const startedScan = async (runner = runnerId) => {
+    await turnOn({ runnerId: runner });
+    await pullRequest();
+    const [pull] = await pullScans();
+    return pull.scanId ?? "";
+  };
+
+  it("is written by the daily recheck when the end of the Scan could not be reported", async () => {
+    const scanId = await startedScan();
+    await test.raw.update(scans).set({ status: "failed", finishedAt: NOW }).where(eq(scans.id, scanId));
+
+    await recheck();
+
+    expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({ state: "failure" });
+  });
+
+  it("fails a Scan that has stopped reporting, with its own words", async () => {
+    const scanId = await startedScan();
+    await test.raw
+      .update(scans)
+      .set({ updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+      .where(eq(scans.id, scanId));
+
+    await recheck();
+
+    expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({
+      state: "failure",
+      text: expect.stringContaining("stopped reporting"),
+    });
+  });
+
+  it("is written when the Runner of the check is removed", async () => {
+    const doomed = await newRunner("doomed-runner", OWNER, ["git", "tanstack", "diff_scan"]);
+    const scanId = await startedScan(doomed);
+    await test.raw.insert(scanRunnerJobs).values({
+      scanId,
+      tenantId: accountId,
+      runnerId: doomed,
+      state: "claimed",
+      claimedAt: NOW,
+      repoUrl: `https://source.tanstack.com/${REPO}`,
+      prompt: "",
+      optionsJson: "{}",
+      priorsJson: "{}",
+    });
+
+    const res = await callAs(app, accountId, `/runners/${doomed}`, {
+      method: "DELETE",
+      userId: OWNER,
+      env: { SOURCE_APP_SECRET: "secret", REPORTS: reportsBucket },
+    });
+
+    expect([res.status, (await scanRow(scanId)).status, forge.statusOf(REPO, 7, "sha-1")]).toMatchObject([
+      200,
+      "stopped",
+      { state: "failure", text: expect.stringContaining("stopped") },
+    ]);
+  });
+});
+
+describe("two Runner owners and one check", () => {
+  it("refuses a second Runner owner who tries to take over a check that is on, and keeps the first", async () => {
+    const { partyId } = await seedTenant(test, "second-owner-party");
+    await test.raw
+      .insert(authUser)
+      .values({ id: "second-owner", name: "Bo", email: "bo@example.com", emailVerified: true, partyId })
+      .onConflictDoNothing();
+    const secondRunner = await newRunner("second-runner", "second-owner", ["git", "tanstack", "diff_scan"]);
+    await turnOn();
+
+    const taken = await turnOn({ runnerId: secondRunner }, "second-owner");
+
+    const [kept] = await test.raw.select().from(tenantSourceRepoChecks);
+    expect([taken.status, kept?.runnerId, kept?.ownerUserId]).toEqual([403, runnerId, OWNER]);
   });
 });

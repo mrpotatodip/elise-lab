@@ -23,6 +23,7 @@ import {
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
+import { notDiffScanSql } from "#/modules/scan-lifecycle";
 import { UNPROVEN_DISMISSAL_MESSAGE } from "#/modules/findings/constants";
 import type { EarlierOf } from "#/modules/findings/types";
 import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
@@ -255,7 +256,7 @@ const repoIdOfFinding = (
           and(
             eq(scanFindings.tenantId, tenantId),
             ne(scans.status, "running"),
-            kind === "diff" ? eq(scans.kind, "diff") : ne(scans.kind, "diff"),
+            kind === "diff" ? eq(scans.kind, "diff") : notDiffScanSql(),
             sameRepoNamed(tenantId, repoName),
             eq(scanFindings.fingerprint, fingerprint),
           ),
@@ -386,7 +387,7 @@ const isUnproven = (
             eq(scanFindings.tenantId, tenantId),
             eq(scans.repoId, repoId),
             ne(scans.status, "running"),
-            kind === "diff" ? eq(scans.kind, "diff") : ne(scans.kind, "diff"),
+            kind === "diff" ? eq(scans.kind, "diff") : notDiffScanSql(),
             eq(scanFindings.fingerprint, fingerprint),
           ),
         )

@@ -3,8 +3,7 @@ import { Effect } from "effect";
 import { tenantSourceAppInstalls } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-
-export type InstallRow = { installId: string; installedAt: Date; uninstalledAt: Date | null };
+import type { InstallRow } from "#/modules/source-app/types";
 
 export const claimInstallEffect = (
   db: AppDbType,
@@ -23,6 +22,12 @@ export const claimInstallEffect = (
         .select({ tenantId: tenantSourceAppInstalls.tenantId })
         .from(tenantSourceAppInstalls)
         .where(eq(tenantSourceAppInstalls.installId, installId));
+      if (existing?.tenantId === tenantId) {
+        await db
+          .update(tenantSourceAppInstalls)
+          .set({ uninstalledAt: null })
+          .where(eq(tenantSourceAppInstalls.installId, installId));
+      }
       return { owner: existing?.tenantId ?? "", created: false };
     },
     catch: toDbError,

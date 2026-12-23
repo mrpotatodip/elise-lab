@@ -5,11 +5,9 @@ import {
   TANSTACK_HOST,
   type SourcePullRequestEvent,
 } from "@repo/contracts/elise";
-import type { TenantDbType } from "#/lib/db-connection";
 import { Conflict, Forbidden, Invalid, RateLimited, type DbError, type ExternalError } from "#/lib/effect-query";
 import { log } from "#/lib/log";
 import { jobTakenSvc } from "#/modules/runners/handlers";
-import type { RunnerMailboxOf } from "#/modules/runners/types";
 import { settleScanSvc } from "#/modules/scan-settlement";
 import {
   abandonScanSvc,
@@ -19,41 +17,36 @@ import {
   startScanSvc,
   stopScanSvc,
 } from "#/modules/scans/handlers";
-import type { SubmitScanDeps } from "#/modules/scans/types";
 import {
   SOURCE_PULL_END_ACTIONS,
+  SOURCE_PULL_FORK_STATUS_TEXT,
+  SOURCE_PULL_NOT_STARTED_TEXT,
+  SOURCE_PULL_PENDING_TEXT,
   SOURCE_PULL_START_ACTIONS,
   SOURCE_STATUS_TEXT_MAX,
 } from "#/modules/source-app/constants";
 import {
   attachPullScanEffect,
+  claimedHeadsEffect,
   claimPullScanEffect,
   dropKnownPullEffect,
   dropPullEffect,
+  findKnownPullEffect,
   findRepoCheckEffect,
   upsertKnownPullEffect,
   livePullScanIdsEffect,
   releasePullClaimEffect,
-  type PullKey,
-  type RepoCheckRow,
 } from "#/modules/source-app/queries";
-import type { SourceAppGateway } from "#/modules/source-app/types";
+import type {
+  DiffTarget,
+  KnownPull,
+  PullKey,
+  PullRequestRun,
+  PullScanRun,
+  RepoCheckRow,
+  Started,
+} from "#/modules/source-app/types";
 import { writePullCardSvc } from "./pull-card-svc";
-import type { AppDeps, Bindings } from "#/types/variables";
-
-export type PullScanRun = {
-  env: Bindings;
-  db: TenantDbType;
-  deps: SubmitScanDeps & Pick<AppDeps, "teardownScan">;
-  gateway: SourceAppGateway;
-  mailboxOf: RunnerMailboxOf;
-  accountId: string;
-  now: Date;
-};
-
-export type PullRequestRun = PullScanRun & { event: SourcePullRequestEvent };
-
-export type DiffTarget = { scanRepo: string; headSha: string; headRef: string; baseRef: string };
 
 export const parsePullRequestEventSvc = (rawBody: string): Effect.Effect<SourcePullRequestEvent | null> =>
   Effect.try({
@@ -86,8 +79,6 @@ export const stopLiveScansSvc = (
       ).pipe(Effect.catchTags({ Conflict: () => Effect.void, NotFound: () => Effect.void }));
     }
   });
-
-export type Started = { scanId: string } | { refused: string };
 
 const startDiffScanSvc = (
   run: PullScanRun,
@@ -138,7 +129,11 @@ export const beginPullScanSvc = (
 ): Effect.Effect<Started | null, DbError | ExternalError> =>
   Effect.gen(function* () {
     const { db, gateway } = run;
-    const claimId = yield* claimPullScanEffect(db, { ...key, headSha: target.headSha, baseRef: target.baseRef });
+    const claimId = yield* claimPullScanEffect(
+      db,
+      { ...key, headSha: target.headSha, baseRef: target.baseRef },
+      run.now,
+    );
     if (claimId === null) return null;
     yield* stopLiveScansSvc(run, key, claimId);
 
@@ -156,7 +151,7 @@ export const beginPullScanSvc = (
       });
     const card = { installId: key.installId, repo: key.repo, prNumber: key.prNumber };
     if ("refused" in started) {
-      const text = `Elise could not start the Scan: ${started.refused}`;
+      const text = SOURCE_PULL_NOT_STARTED_TEXT;
       yield* status("failure", text).pipe(
         Effect.tapError(() => releasePullClaimEffect(db, claimId).pipe(Effect.ignore)),
       );
@@ -164,7 +159,7 @@ export const beginPullScanSvc = (
       return started;
     }
     yield* attachPullScanEffect(db, claimId, started.scanId);
-    const pending = "Elise is scanning this pull request";
+    const pending = SOURCE_PULL_PENDING_TEXT;
     yield* status("pending", pending).pipe(
       Effect.catchTag("ExternalError", (error) =>
         Effect.sync(() =>
@@ -181,8 +176,18 @@ export const beginPullScanSvc = (
     return started;
   });
 
-export const FORK_NOT_SCANNED =
-  "Elise does not scan pull requests from forks, so this one was not read. A fork controls its own branches, so a diff against its base cannot be trusted";
+const eventIsStaleSvc = (run: PullRequestRun, key: PullKey, known: KnownPull | null): Effect.Effect<boolean, DbError> =>
+  Effect.gen(function* () {
+    const { db, gateway, event } = run;
+    const head = event.pull_request.head_sha;
+    const claimed = yield* claimedHeadsEffect(db, key);
+    if (claimed.length > 0 && claimed[0] !== head && claimed.includes(head)) return true;
+    if (event.action !== "synchronize" || known === null || known.headSha === head) return false;
+    const current = yield* gateway
+      .pullHead({ installId: key.installId, repo: key.repo, prNumber: key.prNumber })
+      .pipe(Effect.catchTag("ExternalError", () => Effect.succeed(null)));
+    return current !== null && current.toLowerCase() !== head.toLowerCase();
+  });
 
 export const handlePullRequestSvc = (
   run: PullRequestRun,
@@ -203,6 +208,10 @@ export const handlePullRequestSvc = (
     const check = yield* findRepoCheckEffect(db, accountId, key.installId, repo);
     if (check === null || !check.enabled) return { handled: false };
 
+    const known = yield* findKnownPullEffect(db, key);
+    if (event.action === "edited" && (known === null || known.baseRef === pull.base_ref)) return { handled: false };
+    if (yield* eventIsStaleSvc(run, key, known)) return { handled: false };
+
     const sameRepo = headIsInSameRepo(event);
     yield* upsertKnownPullEffect(db, {
       ...key,
@@ -213,7 +222,10 @@ export const handlePullRequestSvc = (
       sameRepo,
       draft: pull.draft === true,
     });
-    if (pull.draft === true) return { handled: false };
+    if (pull.draft === true) {
+      yield* stopLiveScansSvc(run, key);
+      return { handled: false };
+    }
     if (!sameRepo) {
       yield* gateway.setPullStatus({
         installId: key.installId,
@@ -221,12 +233,12 @@ export const handlePullRequestSvc = (
         prNumber: pull.number,
         sha: pull.head_sha,
         state: "failure",
-        text: FORK_NOT_SCANNED.slice(0, SOURCE_STATUS_TEXT_MAX),
+        text: SOURCE_PULL_FORK_STATUS_TEXT.slice(0, SOURCE_STATUS_TEXT_MAX),
       });
       yield* writePullCardSvc(
         gateway,
         { installId: key.installId, repo, prNumber: pull.number },
-        { state: "failure", text: FORK_NOT_SCANNED, introduced: null, scanId: null, offerScan: false },
+        { state: "failure", text: SOURCE_PULL_FORK_STATUS_TEXT, introduced: null, scanId: null, offerScan: false },
       );
       return { handled: false };
     }

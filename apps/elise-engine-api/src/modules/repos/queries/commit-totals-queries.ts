@@ -1,9 +1,10 @@
-import { and, count, countDistinct, eq, ne, sql } from "drizzle-orm";
+import { and, count, countDistinct, eq, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { CommitTotals } from "@repo/contracts/elise";
 import { scanFindings, scans } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import { notDiffScanSql } from "#/modules/scan-lifecycle";
 
 export const commitTotalsEffect = (
   db: AppDbType,
@@ -19,7 +20,7 @@ export const commitTotalsEffect = (
         eq(scans.commitSha, commitSha),
         eq(scans.status, "succeeded"),
         eq(scans.verifyOnly, false),
-        ne(scans.kind, "diff"),
+        notDiffScanSql(),
       );
       const [read] = await db
         .select({

@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { tenantRunners, tenantSourceAppInstalls, tenantSourceRepoChecks } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
+import type { RepoCheckRow } from "#/modules/source-app/types";
 
 const columns = {
   id: tenantSourceRepoChecks.id,
@@ -26,13 +27,11 @@ type Selected = {
   runnerRevokedAt: Date | null;
 };
 
-const rowOf = ({ runnerRevokedAt, budgetCapUsd, enabled, ...rest }: Selected) => ({
+const rowOf = ({ runnerRevokedAt, budgetCapUsd, enabled, ...rest }: Selected): RepoCheckRow => ({
   ...rest,
   budgetCapUsd: Number(budgetCapUsd),
   enabled: enabled && runnerRevokedAt === null,
 });
-
-export type RepoCheckRow = ReturnType<typeof rowOf>;
 
 export const installOfAccountEffect = (
   db: AppDbType,

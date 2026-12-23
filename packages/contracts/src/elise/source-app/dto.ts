@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { ScanStateSchema } from "../scan/dto";
-
-export const SOURCE_APP_SETUP_CODE_MAX = 200;
+import { ScanStateSchema } from "../scan";
+import { SOURCE_APP_SETUP_CODE_MAX, SOURCE_REPO_CHECK_MAX_CAP_USD, SOURCE_REPO_NAME_PATTERN } from "./constants";
 
 export const SourceAppInstallBodySchema = z.object({
   code: z.string().trim().min(1).max(SOURCE_APP_SETUP_CODE_MAX),
@@ -31,13 +30,11 @@ export const SourceAppInstallationEventSchema = z.object({
 // full name, `owner/name`. The Budget cap starts at the one Scan cap and
 // the Runner owner can only lower it.
 // -----
-export const SOURCE_REPO_CHECK_MAX_CAP_USD = 24;
-
 export const SourceRepoNameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[\w.-]{1,100}\/[\w.-]{1,100}$/, "repo: must be owner/name");
+  .regex(SOURCE_REPO_NAME_PATTERN, "repo: must be owner/name");
 
 export const SourceRepoCheckBodySchema = z.object({
   installId: z.string().trim().min(1).max(100),

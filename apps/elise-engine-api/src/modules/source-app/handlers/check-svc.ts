@@ -10,6 +10,7 @@ import { Forbidden, Invalid, NotFound, type DbError, type ExternalError } from "
 import {
   SOURCE_CHECK_NOT_FOUND,
   SOURCE_CHECK_RUNNER_NOT_YOURS,
+  SOURCE_CHECK_TAKEN,
   SOURCE_CHECK_TURN_OFF_FORBIDDEN,
   SOURCE_INSTALL_NOT_FOUND,
   SOURCE_REPO_NOT_IN_INSTALL,
@@ -17,12 +18,12 @@ import {
 import {
   disableCheckEffect,
   findCheckEffect,
+  findRepoCheckEffect,
   installOfAccountEffect,
   listChecksEffect,
   upsertCheckEffect,
-  type RepoCheckRow,
 } from "#/modules/source-app/queries";
-import type { SourceAppGateway } from "#/modules/source-app/types";
+import type { RepoCheckRow, SourceAppGateway } from "#/modules/source-app/types";
 
 const shownOf = ({ ownerUserId: _owner, ...shown }: RepoCheckRow): SourceRepoCheck => shown;
 
@@ -71,6 +72,9 @@ export const setRepoCheckSvc = (
       return yield* new Invalid({ message: SOURCE_REPO_NOT_IN_INSTALL });
     if ((yield* runnerSources(body.runnerId, userId)) === null)
       return yield* new Forbidden({ message: SOURCE_CHECK_RUNNER_NOT_YOURS });
+    const existing = yield* findRepoCheckEffect(db, accountId, body.installId, body.repo);
+    if (existing !== null && existing.enabled && existing.ownerUserId !== userId)
+      return yield* new Forbidden({ message: SOURCE_CHECK_TAKEN });
     const id = yield* upsertCheckEffect(db, {
       tenantId: accountId,
       installId: body.installId,

@@ -1,38 +1,12 @@
-import { z } from "zod";
-import type { FindingSeverityValue, FindingStatusValue } from "@repo/contracts/elise";
-
-const SpanSchema = z.tuple([z.number().int(), z.number().int()]);
-
-export const ChangedLinesSchema = z.object({
-  base: z.string(),
-  head: z.string(),
-  files: z.array(
-    z.object({
-      path: z.string(),
-      oldPath: z.string().optional(),
-      added: z.array(SpanSchema),
-      changed: z.array(SpanSchema),
-      removed: z.array(z.object({ from: z.number().int(), to: z.number().int(), after: z.number().int() })),
-    }),
-  ),
-});
-
-export type ChangedLines = z.infer<typeof ChangedLinesSchema>;
-
-export type PathPoint = { file: string; line: number };
-
-export type ScannedFinding = {
-  findingId: string;
-  status: FindingStatusValue;
-  severity: FindingSeverityValue | null;
-  estimatedSeverity: FindingSeverityValue | null;
-  title: string;
-  file: string | null;
-  line: number | null;
-  path: PathPoint[];
-};
+import type { ChangedLines } from "#/modules/source-app/schemas";
+import type { PathPoint, ScannedFinding } from "#/modules/source-app/types";
 
 const normal = (path: string) => path.replace(/^\.\//, "");
+
+const NOT_REPO_RELATIVE = /^([\\/]|[A-Za-z]:)|\\/;
+
+const cannotBeMatched = (points: PathPoint[]) =>
+  points.some(({ file }) => NOT_REPO_RELATIVE.test(file) || normal(file).split("/").includes(".."));
 
 const pointsOf = (finding: ScannedFinding): PathPoint[] => {
   if (finding.path.length > 0) return finding.path;
@@ -50,7 +24,9 @@ const spansOf = (points: PathPoint[]) => {
 };
 
 const touches = (diff: ChangedLines, finding: ScannedFinding): boolean => {
-  const spans = spansOf(pointsOf(finding));
+  const points = pointsOf(finding);
+  if (cannotBeMatched(points)) return true;
+  const spans = spansOf(points);
   return diff.files.some((change) => {
     const span = spans.get(normal(change.path));
     if (span === undefined) return false;

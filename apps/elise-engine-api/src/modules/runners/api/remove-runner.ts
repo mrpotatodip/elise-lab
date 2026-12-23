@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { Hono } from "hono";
 import { RunnerParamSchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
@@ -8,6 +9,7 @@ import { zValidator } from "#/lib/zod-validator";
 import { removeRunnerSvc } from "#/modules/runners/handlers";
 import { notifyRunnerChange } from "#/modules/runners/lib";
 import { removeRunnerDoc } from "#/modules/runners/openapi";
+import { pullScanIdsOfRunnerLoggedSvc, syncScansPullStatusesSvc } from "#/modules/source-app";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
@@ -22,8 +24,15 @@ app.delete(
   async (c) => {
     const { "x-account-id": accountId } = c.req.valid("header");
     const { runnerId } = c.req.valid("param");
+    const tenant = tenantEffectOf(c, accountId);
+    const deps = c.get("deps");
     const data = await runEffect(
-      removeRunnerSvc(tenantEffectOf(c, accountId), runnerMailboxesOf(c), accountId, runnerId),
+      Effect.gen(function* () {
+        const pullScanIds = yield* tenant((db) => pullScanIdsOfRunnerLoggedSvc(c.env, db, accountId, runnerId));
+        const removed = yield* removeRunnerSvc(tenant, runnerMailboxesOf(c), accountId, runnerId);
+        yield* tenant((db) => syncScansPullStatusesSvc(c.env, deps, db, accountId, pullScanIds));
+        return removed;
+      }),
     );
     await notifyRunnerChange(c, {
       kind: "runner-removed",

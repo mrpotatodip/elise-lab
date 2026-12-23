@@ -7,7 +7,7 @@ import type { AppEnv } from "#/types/variables";
 import { jobTakenSvc } from "#/modules/runners/handlers";
 import { settleScanSvc } from "#/modules/scan-settlement";
 import { stopScanSvc } from "#/modules/scans/handlers";
-import { syncPullStatusSvc } from "#/modules/source-app/handlers";
+import { syncScanPullStatusSvc } from "#/modules/source-app";
 import { stopScanDoc } from "#/modules/scans/openapi";
 import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 
@@ -33,19 +33,7 @@ app.post(
           (id) => deps.teardownScan(c.env, id),
           (input) => settleScanSvc(db, { ...input, source: { by: "stop" } }),
           (tokenHash) => jobTakenSvc(mailboxOf(tokenHash), scanId),
-        ).pipe(
-          Effect.tap(() =>
-            c.env.SOURCE_APP_SECRET
-              ? syncPullStatusSvc(
-                  db,
-                  () => deps.sourceApp(c.env),
-                  { reports: c.env.REPORTS, masterKey: c.env.DATA_MASTER_KEY },
-                  accountId,
-                  scanId,
-                ).pipe(Effect.ignore)
-              : Effect.void,
-          ),
-        ),
+        ).pipe(Effect.tap(() => syncScanPullStatusSvc(c.env, deps, db, accountId, scanId))),
       ),
     );
     return c.json({ data, error: null });
