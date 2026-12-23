@@ -261,6 +261,22 @@ _Avoid_: Found again
 A Fix check's answer for everything else, including code it could not find and a problem it did not reach.
 _Avoid_: Not re-checked
 
+**Pull request check**:
+What a Runner owner turns on for one Repo of an installed TanStack Source app: a pull request starts a diff Scan on the owner's Runner, and Elise writes a status and a card on the pull request. The status can be required by a branch rule. ADR 0042 holds the rules.
+_Avoid_: CI check, gate, review
+
+**Diff Scan**:
+A Scan started by a pull request, or by its Scan button, that reads the changed code with its callers and callees. It adds nothing to a Branch or History and counts toward no Verdict.
+_Avoid_: Pull request scan, incremental Scan
+
+**Introduced Finding**:
+A diff Scan's Finding whose cause the pull request's diff adds, changes or removes, judged by Elise's code from the changed line numbers and the Finding's Attack path. Only introduced Findings can fail the pull request's status.
+_Avoid_: New finding (a Finding can be new to Elise and not introduced)
+
+**Untrusted author**:
+The author of a pull request who has no write access to the Repo. Not built yet (#1160): the check scans every pull request from a branch of the Repo, whoever wrote it.
+_Avoid_: External contributor, stranger
+
 **History**:
 What the older `lite` Scans recorded about a Branch's problems (`scan_repo_findings`), one row per fingerprint. The state is `open`, `fixed_by_code` (a Scan checked and it was gone) or `regressed` (it was fixed and came back). It is frozen: no Scan writes it any more and its rows are never changed. It is read for state only: a Branch's finding that has a History row takes its state from it, even when a later Scan saw the problem again. Any other finding is `open`. The Branch's findings, not the History, are what the pages list and count (see Branch). The "not re-checked" flag stored on its rows is no longer read.
 
