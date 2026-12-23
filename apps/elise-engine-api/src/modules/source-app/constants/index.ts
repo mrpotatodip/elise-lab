@@ -59,3 +59,4 @@ export const SOURCE_SCAN_TEXT = {
 export const SOURCE_BELOW_BLOCKING_SEVERITIES: readonly (string | null)[] = ["low", "informational"];
 export const SOURCE_APP_SETUP_CODE_INVALID =
   "The setup code is not valid, or it was already used. Install the app again.";
+export const SOURCE_PULL_BASE_CHECK_CRON = "*/5 * * * *";

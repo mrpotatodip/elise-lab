@@ -13,7 +13,7 @@ export const fakeSourceForge = () => {
     return code;
   };
   const cards: PullCard[] = [];
-  const heads = new Map<string, { headSha: string; headRepo: string | null }>();
+  const heads = new Map<string, { headSha: string; headRepo: string | null; baseRef: string }>();
   const writes = { failing: false };
   const refuseWrites = () =>
     writes.failing ? Effect.fail(new ExternalError({ cause: new Error("Source is down") })) : Effect.void;
