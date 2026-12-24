@@ -3,9 +3,9 @@ import { dataTableColumns } from "#/lib/data-table";
 import { repoHasResult } from "#/lib/repo-result";
 import { GithubPrivateBadge } from "#/modules/github";
 import type { Project } from "#/modules/project";
-import { ScanStatusBadge, ScanTime } from "#/modules/scan";
 import type { Repo } from "../schemas";
 import { repoListName, repoName } from "../utils";
+import { RepoLastScanCell } from "./repo-last-scan-cell";
 import { MoveRepoDialog, RepoRoleDialog } from "./repo-project-dialogs";
 import { RepoOpenFindings } from "./repo-open-findings";
 
@@ -79,14 +79,7 @@ const last = column.display({
   id: "last",
   header: "Last scan",
   meta: { head: "w-[15%]" },
-  cell: ({ row }) => (
-    <span className="grid justify-items-start gap-1">
-      {row.original.lastScanStatus && <ScanStatusBadge status={row.original.lastScanStatus} />}
-      <span className="text-xs text-muted-foreground">
-        <ScanTime value={row.original.lastScanAt} />
-      </span>
-    </span>
-  ),
+  cell: ({ row }) => <RepoLastScanCell repo={row.original} />,
 });
 
 export const readColumns = column.columns([repository, branches, open, last]);

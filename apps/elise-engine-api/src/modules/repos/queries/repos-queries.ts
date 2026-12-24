@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, max, or, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   type FindingListItem,
@@ -420,8 +420,42 @@ export const listReposEffect = (
       defaultBranchIds.length === 0
         ? new Map<string, OpenCountRow[]>()
         : yield* repoOpenCountRowsEffect(db, tenantId, { branchIds: defaultBranchIds });
+    const latestOnDefault =
+      defaultBranchIds.length === 0
+        ? []
+        : yield* Effect.tryPromise({
+            try: () =>
+              db
+                .selectDistinctOn([scanRepoBranches.id], {
+                  branchId: scanRepoBranches.id,
+                  status: scans.status,
+                  createdAt: scans.createdAt,
+                })
+                .from(scans)
+                .innerJoin(
+                  scanRepoBranches,
+                  and(eq(scanRepoBranches.repoId, scans.repoId), eq(scanRepoBranches.tenantId, scans.tenantId)),
+                )
+                .where(
+                  and(
+                    eq(scans.tenantId, tenantId),
+                    notDiffScanSql(),
+                    inArray(scanRepoBranches.id, defaultBranchIds),
+                    or(
+                      eq(scans.branchId, scanRepoBranches.id),
+                      and(
+                        isNull(scans.branchId),
+                        sql`coalesce(${scans.branch}, ${scans.ref}, ${scanRepoBranches.name}) = ${scanRepoBranches.name}`,
+                      ),
+                    ),
+                  ),
+                )
+                .orderBy(scanRepoBranches.id, desc(scans.createdAt), desc(scans.id)),
+            catch: toDbError,
+          });
     return tracked.map(({ repo, branchNames, defaultBranch, defaultBranchId }) => {
       const last = latest.find((row) => row.repoId === repo.id);
+      const onDefault = defaultBranchId && latestOnDefault.find((row) => row.branchId === defaultBranchId);
       return {
         id: repo.id,
         provider: repo.provider,
@@ -437,6 +471,9 @@ export const listReposEffect = (
         lastScanId: last?.id ?? null,
         lastScanStatus: last?.status ?? null,
         lastScanAt: last?.createdAt.toISOString() ?? null,
+        defaultBranchScan: onDefault
+          ? { status: onDefault.status, createdAt: onDefault.createdAt.toISOString() }
+          : null,
         open: openCountsOf((defaultBranchId ? findings.get(defaultBranchId) : undefined) ?? []),
         removedAt: repo.removedAt?.toISOString() ?? null,
       };
