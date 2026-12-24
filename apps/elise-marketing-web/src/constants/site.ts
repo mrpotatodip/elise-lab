@@ -397,6 +397,17 @@ export const FACTS: readonly Fact[] = [
     text: "A scan runs in the Elise CLI on your own computer or server, with your own AI login. The Elise CLI sends us the report and the findings, not the repository. A zip file you upload is the one case where we store your code. Private repositories work when the git login on that computer can read them. We never hold that login.",
   },
   {
+    id: "supported-repositories",
+    title: "Which repositories Elise can read",
+    text: "Elise reads repositories on GitHub, GitLab.com, your own GitLab server and TanStack Source. Paste the repository's address to add it. If your code is somewhere else, upload it as a zip file.",
+  },
+  {
+    id: "pull-request-check",
+    title: "Checking pull requests",
+    text: "On TanStack Source, Elise can scan a pull request when it opens and again after each push. It reads the changed code and the code that calls it or that it calls, on your own computer. The check fails if the pull request introduces problems over the limits for a commit, or if the scan does not finish. Old problems elsewhere in the repository do not fail it. To block the merge, require the check in your branch rule. It works on public repositories only, and it fails a pull request from a fork without scanning it. GitHub and GitLab pull requests have no check yet.",
+    more: { href: "/faq#can-this-commit-ship", label: "See the limits for a commit." },
+  },
+  {
     id: "coding-assistant-actions",
     title: "What your coding agent can do with Elise",
     text: "Elise's instructions tell your coding agent to ask you before it starts a scan, commits or pushes. The CLI starts no scan without a yes. You type it in a terminal, or your coding agent passes `--yes`, which the instructions allow only after you say yes. Your coding agent cannot record decisions about risk unless you turn that on. You mark a finding fixed.",
@@ -460,4 +471,4 @@ export const FACTS: readonly Fact[] = [
 ] as const;
 
 export const FACTS_NOTE =
-  "Where your code goes, what your coding agent can do, what the audit looks for, what the results mean, how scans are counted and what Elise can't promise.";
+  "Where your code goes, which repositories Elise can read, how pull requests are checked, what your coding agent can do, what the audit looks for, what the results mean, how scans are counted and what Elise can't promise.";
