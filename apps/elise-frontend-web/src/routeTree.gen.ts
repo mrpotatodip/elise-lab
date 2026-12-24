@@ -26,8 +26,8 @@ import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
-import { Route as SourceAppSetupRouteImport } from './routes/source-app.setup'
 import { Route as SourceAppPullRouteImport } from './routes/source-app.pull'
+import { Route as SourceAppSetupRouteImport } from './routes/source-app.setup'
 import { Route as AppReposIndexRouteImport } from './routes/_app/repos/index'
 import { Route as AppReposRepoIdRouteImport } from './routes/_app/repos/$repoId'
 import { Route as AppScansIndexRouteImport } from './routes/_app/scans/index'
@@ -42,6 +42,8 @@ import { Route as AppSettingsSignalsRouteImport } from './routes/_app/settings.s
 import { Route as AppSettingsSourceAppRouteImport } from './routes/_app/settings.source-app'
 import { Route as AppSummaryIndexRouteImport } from './routes/_app/summary.index'
 import { Route as AppSummaryRepoIdRouteImport } from './routes/_app/summary.$repoId'
+import { Route as AppSettingsIntegrationsIndexRouteImport } from './routes/_app/settings.integrations.index'
+import { Route as AppSettingsIntegrationsTanstackSourceRouteImport } from './routes/_app/settings.integrations.tanstack-source'
 import { Route as AppReposRepoIdBranchesBranchIdRouteImport } from './routes/_app/repos/$repoId_.branches.$branchId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -208,6 +210,18 @@ const AppSummaryRepoIdRoute = AppSummaryRepoIdRouteImport.update({
   path: '/summary/$repoId',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppSettingsIntegrationsIndexRoute =
+  AppSettingsIntegrationsIndexRouteImport.update({
+    id: '/integrations/',
+    path: '/integrations/',
+    getParentRoute: () => AppSettingsRoute,
+  } as any)
+const AppSettingsIntegrationsTanstackSourceRoute =
+  AppSettingsIntegrationsTanstackSourceRouteImport.update({
+    id: '/integrations/tanstack-source',
+    path: '/integrations/tanstack-source',
+    getParentRoute: () => AppSettingsRoute,
+  } as any)
 const AppReposRepoIdBranchesBranchIdRoute =
   AppReposRepoIdBranchesBranchIdRouteImport.update({
     id: '/repos/$repoId_/branches/$branchId',
@@ -248,6 +262,8 @@ export interface FileRoutesByFullPath {
   '/scans/': typeof AppScansIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/summary/': typeof AppSummaryIndexRoute
+  '/settings/integrations/tanstack-source': typeof AppSettingsIntegrationsTanstackSourceRoute
+  '/settings/integrations/': typeof AppSettingsIntegrationsIndexRoute
   '/repos/$repoId/branches/$branchId': typeof AppReposRepoIdBranchesBranchIdRoute
 }
 export interface FileRoutesByTo {
@@ -282,6 +298,8 @@ export interface FileRoutesByTo {
   '/scans': typeof AppScansIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/summary': typeof AppSummaryIndexRoute
+  '/settings/integrations/tanstack-source': typeof AppSettingsIntegrationsTanstackSourceRoute
+  '/settings/integrations': typeof AppSettingsIntegrationsIndexRoute
   '/repos/$repoId/branches/$branchId': typeof AppReposRepoIdBranchesBranchIdRoute
 }
 export interface FileRoutesById {
@@ -319,6 +337,8 @@ export interface FileRoutesById {
   '/_app/scans/': typeof AppScansIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/summary/': typeof AppSummaryIndexRoute
+  '/_app/settings/integrations/tanstack-source': typeof AppSettingsIntegrationsTanstackSourceRoute
+  '/_app/settings/integrations/': typeof AppSettingsIntegrationsIndexRoute
   '/_app/repos/$repoId_/branches/$branchId': typeof AppReposRepoIdBranchesBranchIdRoute
 }
 export interface FileRouteTypes {
@@ -356,6 +376,8 @@ export interface FileRouteTypes {
     | '/scans/'
     | '/settings/'
     | '/summary/'
+    | '/settings/integrations/tanstack-source'
+    | '/settings/integrations/'
     | '/repos/$repoId/branches/$branchId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -390,6 +412,8 @@ export interface FileRouteTypes {
     | '/scans'
     | '/settings'
     | '/summary'
+    | '/settings/integrations/tanstack-source'
+    | '/settings/integrations'
     | '/repos/$repoId/branches/$branchId'
   id:
     | '__root__'
@@ -426,6 +450,8 @@ export interface FileRouteTypes {
     | '/_app/scans/'
     | '/_app/settings/'
     | '/_app/summary/'
+    | '/_app/settings/integrations/tanstack-source'
+    | '/_app/settings/integrations/'
     | '/_app/repos/$repoId_/branches/$branchId'
   fileRoutesById: FileRoutesById
 }
@@ -679,6 +705,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSummaryRepoIdRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/settings/integrations/': {
+      id: '/_app/settings/integrations/'
+      path: '/integrations'
+      fullPath: '/settings/integrations/'
+      preLoaderRoute: typeof AppSettingsIntegrationsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/integrations/tanstack-source': {
+      id: '/_app/settings/integrations/tanstack-source'
+      path: '/integrations/tanstack-source'
+      fullPath: '/settings/integrations/tanstack-source'
+      preLoaderRoute: typeof AppSettingsIntegrationsTanstackSourceRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/repos/$repoId_/branches/$branchId': {
       id: '/_app/repos/$repoId_/branches/$branchId'
       path: '/repos/$repoId/branches/$branchId'
@@ -698,6 +738,8 @@ interface AppSettingsRouteChildren {
   AppSettingsSignalsRoute: typeof AppSettingsSignalsRoute
   AppSettingsSourceAppRoute: typeof AppSettingsSourceAppRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppSettingsIntegrationsTanstackSourceRoute: typeof AppSettingsIntegrationsTanstackSourceRoute
+  AppSettingsIntegrationsIndexRoute: typeof AppSettingsIntegrationsIndexRoute
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
@@ -709,6 +751,9 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsSignalsRoute: AppSettingsSignalsRoute,
   AppSettingsSourceAppRoute: AppSettingsSourceAppRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppSettingsIntegrationsTanstackSourceRoute:
+    AppSettingsIntegrationsTanstackSourceRoute,
+  AppSettingsIntegrationsIndexRoute: AppSettingsIntegrationsIndexRoute,
 }
 
 const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(

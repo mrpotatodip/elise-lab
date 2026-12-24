@@ -38,7 +38,7 @@ export function SourceAppSetup({ code }: { code: string | undefined }) {
           <p className="text-sm text-muted-foreground">{SOURCE_APP_COPY.doneHint}</p>
         </CardHeader>
         <CardContent className="px-8 pb-8">
-          <Link to="/settings/source-app" className={buttonVariants({ variant: "outline" })}>
+          <Link to="/settings/integrations/tanstack-source" className={buttonVariants({ variant: "outline" })}>
             {SOURCE_APP_COPY.doneAction}
           </Link>
         </CardContent>
@@ -53,7 +53,7 @@ export function SourceAppSetup({ code }: { code: string | undefined }) {
           <p className="text-sm text-muted-foreground">{SOURCE_APP_COPY.missingHint}</p>
         </CardHeader>
         <CardContent className="px-8 pb-8">
-          <Link to="/settings/source-app" className={buttonVariants({ variant: "outline" })}>
+          <Link to="/settings/integrations/tanstack-source" className={buttonVariants({ variant: "outline" })}>
             {SOURCE_APP_COPY.missingAction}
           </Link>
         </CardContent>

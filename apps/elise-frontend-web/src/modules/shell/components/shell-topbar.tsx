@@ -16,7 +16,7 @@ import { cn } from "#/lib/utils";
 import { useRouteNames, type RouteNames } from "../hooks";
 type Crumb = {
   label: string;
-  to?: "/scans" | "/repos" | "/summary";
+  to?: "/scans" | "/repos" | "/summary" | "/settings/integrations";
   branch?: { repoId: string; branchId: string };
   plain?: boolean;
 };
@@ -69,7 +69,9 @@ const crumbs = (pathname: string, names: RouteNames | null, when: FormatTime): C
   if (pathname.startsWith("/settings/providers")) return [{ label: "Runners" }];
   if (pathname.startsWith("/settings/security")) return [{ label: "Security" }];
   if (pathname.startsWith("/settings/signals")) return [{ label: "Signals" }];
-  if (pathname.startsWith("/settings/source-app")) return [{ label: "TanStack Source" }];
+  if (pathname.startsWith("/settings/integrations/tanstack-source"))
+    return [{ label: "Integrations", to: "/settings/integrations" }, { label: "TanStack Source" }];
+  if (pathname.startsWith("/settings/integrations")) return [{ label: "Integrations" }];
   if (pathname.startsWith("/summary/"))
     return [{ label: "Security status", to: "/summary" }, { label: names?.name ?? "Repository" }];
   if (pathname.startsWith("/summary")) return [{ label: "Security status" }];

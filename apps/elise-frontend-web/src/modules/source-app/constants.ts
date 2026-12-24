@@ -17,6 +17,11 @@ export const SOURCE_PULL_COPY = {
 } as const;
 
 export const SOURCE_APP_COPY = {
+  name: "TanStack Source",
+  summary: "Scan each pull request on your Runner and post the result.",
+  manage: "Manage",
+  setUp: "Set up",
+  notInstalled: "Not installed",
   title: "TanStack Source app",
   description:
     "Install the Elise app on TanStack Source to tie its repositories to this account. Elise keeps only the install ID and asks for no read access to your code.",
