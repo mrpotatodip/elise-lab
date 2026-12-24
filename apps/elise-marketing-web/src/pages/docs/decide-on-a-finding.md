@@ -38,7 +38,7 @@ elise triage de694876 --status fixed
 
 ## Fixed
 
-Mark a finding fixed after the fix is merged. It leaves the branch's list of open problems right away.
+Mark a finding fixed after the fix is merged. It leaves the branch's list of open problems right away. To test the fix before you merge, [run a fix check](/docs/check-a-fix).
 
 The answer for the commit you scanned does not change. If it was Blocked, it stays Blocked, because that commit still has the bad code in it. Scan the new commit to get a new answer. If that scan finds the problem again, it counts against the new commit too, even though you marked the finding fixed.
 
