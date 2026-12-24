@@ -108,6 +108,6 @@ Clear to ship is advice. An audit can miss a vulnerability.
 
 ## After you fix something
 
-Push the fix and scan again. A new commit starts with no answer, even if the one before it was Clear to ship.
+Push the fix and [check it](/docs/check-a-fix) before you merge. Then scan again. A new commit starts with no answer, even if the one before it was Clear to ship.
 
 A finding does not close because a later scan missed it. It stays open until someone records a decision, so mark it fixed once the fix is merged. [Decide on a finding](/docs/decide-on-a-finding) explains that decision and the other three.
