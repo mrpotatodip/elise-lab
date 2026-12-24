@@ -1,0 +1,37 @@
+---
+// The list of guides. It reads the frontmatter of the Markdown files in this folder, so a new
+// guide shows up here without an edit. `order` sets its place.
+import type { MarkdownInstance } from "astro";
+import Legal from "../../layouts/Legal.astro";
+import { DOCS_PAGE } from "../../constants/site";
+
+type Guide = { title: string; description: string; order: number };
+
+const guides = Object.values(import.meta.glob<MarkdownInstance<Guide>>("./*.md", { eager: true })).sort(
+  (a, b) => a.frontmatter.order - b.frontmatter.order,
+);
+---
+
+<Legal title={DOCS_PAGE.title} description={DOCS_PAGE.description}>
+  <Fragment slot="intro">
+    <h1>{DOCS_PAGE.title}</h1>
+    <p>{DOCS_PAGE.intro}</p>
+  </Fragment>
+
+  {
+    guides.map((guide) => (
+      <section>
+        <h2>
+          <a href={guide.url}>{guide.frontmatter.title}</a>
+        </h2>
+        <p>{guide.frontmatter.description}</p>
+      </section>
+    ))
+  }
+  <section>
+    <h2>
+      <a href="/install">{DOCS_PAGE.installTitle}</a>
+    </h2>
+    <p>{DOCS_PAGE.installText}</p>
+  </section>
+</Legal>

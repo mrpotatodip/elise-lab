@@ -1,0 +1,22 @@
+---
+// A guide under /docs: a Markdown file in src/pages/docs whose frontmatter names this layout.
+// It is the inner page layout with a link back to the list of guides above the title.
+import Legal from "./Legal.astro";
+import { DOCS_PAGE } from "../constants/site";
+
+interface Props {
+  frontmatter: { title: string; description: string; intro: string };
+}
+
+const { title, description, intro } = Astro.props.frontmatter;
+---
+
+<Legal title={title} description={description}>
+  <Fragment slot="intro">
+    <p class="docs-back"><a href="/docs">{DOCS_PAGE.title}</a></p>
+    <h1>{title}</h1>
+    <p>{intro}</p>
+  </Fragment>
+
+  <slot />
+</Legal>
