@@ -69,7 +69,7 @@ function AppLayout() {
       showRunners={showRunners}
       showPlan={showDashboard && hasAccessPower(user?.powers ?? [], "company:plan:read")}
       showSignals={showDashboard && hasAccessPower(user?.powers ?? [], "company:signals:update")}
-      showSourceApp={showDashboard && hasAccessPower(user?.powers ?? [], SOURCE_APP_POWER)}
+      showIntegrations={showDashboard && hasAccessPower(user?.powers ?? [], SOURCE_APP_POWER)}
       runnersPaired={pairedRunners.length}
       runnersRunning={runnersRunning}
       showDashboard={showDashboard}

@@ -1,12 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
+  Blocks,
   Bot,
   ChevronUp,
   ClipboardCheck,
   CreditCard,
   FileText,
   FolderGit2,
-  GitBranch,
   LayoutDashboard,
   ListChecks,
   PanelLeftClose,
@@ -64,7 +64,7 @@ type ShellSidebarProps = {
   showRunners: boolean;
   showPlan: boolean;
   showSignals: boolean;
-  showSourceApp: boolean;
+  showIntegrations: boolean;
   runnersPaired: number;
   runnersRunning: number;
   showDashboard: boolean;
@@ -103,7 +103,7 @@ export function ShellSidebar({
   showRunners,
   showPlan,
   showSignals,
-  showSourceApp,
+  showIntegrations,
   runnersPaired,
   runnersRunning,
   showDashboard,
@@ -115,7 +115,7 @@ export function ShellSidebar({
 }: ShellSidebarProps) {
   const { open: reposOpen, setOpen: setReposOpen } = useSidebarSectionOpen("repos");
   const { open: teamOpen, setOpen: setTeamOpen } = useSidebarSectionOpen("team");
-  const showWorkspace = showRunners || showTeam || showSignals || showSourceApp;
+  const showWorkspace = showRunners || showTeam || showSignals || showIntegrations;
   const scansLabel = running > 0 ? `Scans, ${running} in progress` : "Scans";
   const runnersMark = runnersPaired === 0 ? null : runnersRunning > 0 ? "bg-mark-success" : "bg-mark-warning";
   const runnersLabel =
@@ -377,16 +377,16 @@ export function ShellSidebar({
             </Hint>
           )}
 
-          {showSourceApp && (
-            <Hint label="TanStack Source" collapsed={collapsed}>
+          {showIntegrations && (
+            <Hint label="Integrations" collapsed={collapsed}>
               <Link
-                to="/settings/source-app"
-                aria-label="TanStack Source"
+                to="/settings/integrations"
+                aria-label="Integrations"
                 className={cn(ROW, collapsed && "justify-center px-0")}
                 activeProps={ACTIVE}
               >
-                <GitBranch className={ICON} strokeWidth={1.5} />
-                {!collapsed && "TanStack Source"}
+                <Blocks className={ICON} strokeWidth={1.5} />
+                {!collapsed && "Integrations"}
               </Link>
             </Hint>
           )}
