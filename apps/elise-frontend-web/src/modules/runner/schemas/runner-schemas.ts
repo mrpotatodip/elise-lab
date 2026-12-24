@@ -20,7 +20,7 @@ export const RunnerDetailsSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "Give this computer a name, like “Jayson’s MacBook”.")
+    .min(1, "Give this computer a name, like “Work laptop”.")
     .max(RUNNER_NAME_MAX, `Use ${RUNNER_NAME_MAX} characters or fewer.`),
 });
 

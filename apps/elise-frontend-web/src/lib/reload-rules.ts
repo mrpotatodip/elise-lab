@@ -13,7 +13,7 @@ import {
 } from "#/lib/query-roots";
 
 export type ReloadEvent =
-  | { type: "decision-saved"; repoId: string; repo: string; fingerprint: string }
+  | { type: "decision-saved"; repoId: string; repo: string; fingerprints: readonly string[] }
   | { type: "scan-changed"; repoId?: string }
   | { type: "repo-added" | "repo-removed" | "repo-restored" | "upload-app-created" }
   | { type: "project-changed" }
@@ -37,7 +37,7 @@ const readsMadeOld = (event: ReloadEvent): readonly QueryKey[] => {
       return [
         [...REPO_QUERY_ROOT, "detail", event.repoId],
         [...REPO_QUERY_ROOT, "list"],
-        [...FINDING_COMMENT_QUERY_ROOT, "thread", event.repo, event.fingerprint],
+        ...event.fingerprints.map((fingerprint) => [...FINDING_COMMENT_QUERY_ROOT, "thread", event.repo, fingerprint]),
         [...SCAN_QUERY_ROOT, "verdict", event.repoId],
         [...SCAN_QUERY_ROOT, "overview"],
         [...FILE_QUERY_ROOT],

@@ -12,7 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -27,7 +29,7 @@ import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { writeProblem } from "#/lib/engine-timeout";
-import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { addGroupMember, createGroup, deleteGroup, removeGroupMember, renameGroup } from "../api";
 import { groupsQuery, teamKeys, teamQuery } from "../hooks";
 import { GroupNameDetailsSchema, type Group, type TeamMember } from "../schemas";
@@ -59,6 +61,7 @@ function NameForm({ id, label, initial, pending, submitLabel, onSave, onCancel, 
     defaultValues: { name: initial },
     validators: { onSubmit: GroupNameDetailsSchema },
     onSubmit: ({ value }) => onSave(value.name.trim()),
+    onSubmitInvalid: focusFirstInvalidField,
   });
 
   return (
@@ -83,7 +86,7 @@ function NameForm({ id, label, initial, pending, submitLabel, onSave, onCancel, 
                 name={field.name}
                 autoComplete="off"
                 maxLength={GROUP_NAME_MAX}
-                placeholder={compact ? undefined : "Security reviewers"}
+                placeholder={compact ? undefined : "For example: Security reviewers"}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(event) => field.handleChange(event.target.value)}
@@ -122,9 +125,10 @@ function NameForm({ id, label, initial, pending, submitLabel, onSave, onCancel, 
                 )}
               </DialogBody>
               <DialogFooter>
-                <Button type="submit" disabled={pending}>
-                  {pending ? "Creating" : submitLabel}
-                </Button>
+                <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+                <DialogAction type="submit" pending={pending}>
+                  {pending ? "Creating…" : submitLabel}
+                </DialogAction>
               </DialogFooter>
             </>
           );

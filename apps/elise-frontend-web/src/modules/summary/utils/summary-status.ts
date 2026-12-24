@@ -10,7 +10,7 @@ export type RepoStatus = "clear" | "attention" | "no_branch" | "not_scanned";
 // two are not the same thing, and the second says so. A tracked branch
 // is "clear" only once a scan of it has finished.
 // -----
-type ScannedRepo = Pick<Repo, "defaultBranch" | "open" | "scans" | "lastScanStatus">;
+type ScannedRepo = Pick<Repo, "defaultBranch" | "open" | "scans" | "lastScanStatus" | "defaultBranchScan">;
 
 export const repoStatus = (repo: ScannedRepo): RepoStatus => {
   if (repo.defaultBranch === null) return repo.scans > 0 ? "no_branch" : "not_scanned";
@@ -33,7 +33,7 @@ export const REPO_STATUS_BADGE = {
 // -----
 export const repoBadge = (repo: ScannedRepo) => {
   const status = repoStatus(repo);
-  if (status === "clear" && repo.lastScanStatus === "failed")
+  if (status === "clear" && (repo.defaultBranchScan?.status ?? repo.lastScanStatus) === "failed")
     return { label: "Nothing open, last scan failed", variant: "warning" } as const;
   return REPO_STATUS_BADGE[status];
 };

@@ -104,10 +104,13 @@ describe("overviewVerdict", () => {
     });
   });
 
-  it("names the repository of the urgent items and the failed scan", () => {
-    const repos = [repo("api", { total: 1, regressed: 1 }), repo("worker", {}, { lastScanStatus: "failed" })];
+  it("counts the urgent problems, not the groups they are listed in, and names the failed scan", () => {
+    const repos = [
+      repo("api", { total: 30, regressed: 1, severity: { ...none, critical: 10, high: 19 } }),
+      repo("worker", {}, { lastScanStatus: "failed" }),
+    ];
     expect(overviewVerdict(repos, overviewActions(repos)).line).toBe(
-      "Fix 1 urgent item in acme/api. The latest scan failed on worker.",
+      "1 fixed problem has come back in acme/api. 29 serious problems are open in acme/api. The latest scan failed on worker.",
     );
   });
 });

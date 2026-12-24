@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -54,17 +55,17 @@ export function RunnerRemoveDialog({ runner, pending, onConfirm }: RunnerRemoveD
         </DialogHeader>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Keep it</DialogClose>
-          <Button
+          <DialogAction
             variant="destructive"
-            disabled={pending}
+            pending={pending}
             onClick={() => {
               onConfirm()
                 .then(() => setOpen(false))
                 .catch(() => undefined);
             }}
           >
-            {pending ? "Removing" : "Remove runner"}
-          </Button>
+            {pending ? "Removing…" : "Remove runner"}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>

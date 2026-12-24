@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import {
   Dialog,
+  DialogAction,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -59,9 +60,9 @@ function CliAccessRevokeDialog({ row }: { row: CliAccessRow }) {
         </DialogHeader>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Keep it</DialogClose>
-          <Button
+          <DialogAction
             variant="destructive"
-            disabled={row.busy}
+            pending={row.busy}
             onClick={() => {
               row
                 .revoke()
@@ -69,8 +70,8 @@ function CliAccessRevokeDialog({ row }: { row: CliAccessRow }) {
                 .catch(() => undefined);
             }}
           >
-            {row.busy ? "Revoking" : "Revoke access"}
-          </Button>
+            {row.busy ? "Revoking…" : "Revoke access"}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>

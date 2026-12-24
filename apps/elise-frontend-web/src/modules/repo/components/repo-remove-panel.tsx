@@ -6,6 +6,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import {
   Dialog,
+  DialogAction,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -64,9 +65,14 @@ export function RepoRemovePanel({ repoId, name, isArchive, removedAt }: RepoRemo
               </DialogHeader>
               <DialogFooter>
                 <DialogClose render={<Button type="button" variant="outline" />}>Keep it</DialogClose>
-                <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
-                  {remove.isPending ? "Removing" : "Remove"}
-                </Button>
+                <DialogAction
+                  type="button"
+                  variant="destructive"
+                  pending={remove.isPending}
+                  onClick={() => remove.mutate()}
+                >
+                  {remove.isPending ? "Removing…" : "Remove"}
+                </DialogAction>
               </DialogFooter>
             </DialogContent>
           </Dialog>

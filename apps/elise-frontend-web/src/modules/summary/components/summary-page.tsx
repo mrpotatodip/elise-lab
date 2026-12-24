@@ -9,8 +9,16 @@ import { DataTable } from "#/components/ui/data-table";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Progress } from "#/components/ui/progress";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
-import { rankRepos, repoListName, reposQuery, repoTotals, RepoOpenFindings, type Repo } from "#/modules/repo";
-import { ScanSeverityDots, ScanStatusBadge, ScanTime } from "#/modules/scan";
+import {
+  rankRepos,
+  RepoLastScanCell,
+  repoListName,
+  RepoOpenFindings,
+  reposQuery,
+  repoTotals,
+  type Repo,
+} from "#/modules/repo";
+import { ScanSeverityDots } from "#/modules/scan";
 import { ShellPageHeader } from "#/modules/shell";
 import { SUMMARY_COPY } from "../constants";
 import { isListed, repoBadge, repoStatus, repoSubtitle, summaryStanding } from "../utils";
@@ -30,8 +38,7 @@ function SummaryOverview({ repos }: { repos: readonly Repo[] }) {
   const scanned = repos.filter(isListed);
   if (scanned.length === 0) return null;
   const needing = scanned.filter((repo) => repoStatus(repo) === "attention");
-  const clear = scanned.length - needing.length;
-  const percent = Math.round((clear / scanned.length) * 100);
+  const percent = Math.round((needing.length / scanned.length) * 100);
   const totals = repoTotals(repos);
   const notRated = totals.total - Object.values(totals.severity).reduce((sum, count) => sum + count, 0);
 
@@ -48,7 +55,7 @@ function SummaryOverview({ repos }: { repos: readonly Repo[] }) {
           <Progress
             value={percent}
             indicatorClassName="bg-primary/55"
-            aria-label={`Clear: ${clear} of ${scanned.length} repositories`}
+            aria-label={`Need attention: ${needing.length} of ${scanned.length} repositories`}
           />
           <p className="max-w-copy text-sm leading-relaxed text-muted-foreground">{summaryStanding(repos)}</p>
         </Column>
@@ -169,14 +176,7 @@ const columns = column.columns([
   column.display({
     id: "last",
     header: "Last scan",
-    cell: ({ row }) => (
-      <span className="grid justify-items-start gap-1">
-        {row.original.lastScanStatus && <ScanStatusBadge status={row.original.lastScanStatus} />}
-        <span className="text-xs text-muted-foreground">
-          <ScanTime value={row.original.lastScanAt} />
-        </span>
-      </span>
-    ),
+    cell: ({ row }) => <RepoLastScanCell repo={row.original} />,
   }),
 ]);
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
@@ -12,20 +12,30 @@ import {
 } from "#/components/ui/dialog";
 
 type FindingCommentDeleteDialogProps = {
+  focusAfterDelete: RefObject<HTMLElement | null>;
   onConfirm: () => void;
 };
 
 // -----
 // Asks before it deletes: the text cannot be brought back, and a
-// "deleted" note stays in its place for everyone. It closes at once;
-// the thread already shows the note and puts the comment back if the
-// delete fails.
+// "deleted" note stays in its place for everyone. It closes first, so
+// focus can move to the thread before this button goes away. The thread
+// puts the comment back if the delete fails.
 // -----
-export function FindingCommentDeleteDialog({ onConfirm }: FindingCommentDeleteDialogProps) {
+export function FindingCommentDeleteDialog({ focusAfterDelete, onConfirm }: FindingCommentDeleteDialogProps) {
   const [open, setOpen] = useState(false);
+  const confirmed = useRef(false);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(isOpen) => {
+        if (isOpen || !confirmed.current) return;
+        confirmed.current = false;
+        onConfirm();
+      }}
+    >
       <DialogTrigger
         render={
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-status-danger hover:text-status-danger" />
@@ -33,7 +43,7 @@ export function FindingCommentDeleteDialog({ onConfirm }: FindingCommentDeleteDi
       >
         Delete
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" finalFocus={() => (confirmed.current ? focusAfterDelete.current : true)}>
         <DialogHeader>
           <DialogTitle>Delete this comment?</DialogTitle>
           <DialogDescription>
@@ -46,8 +56,8 @@ export function FindingCommentDeleteDialog({ onConfirm }: FindingCommentDeleteDi
           <Button
             variant="destructive"
             onClick={() => {
+              confirmed.current = true;
               setOpen(false);
-              onConfirm();
             }}
           >
             Delete comment

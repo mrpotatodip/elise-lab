@@ -160,6 +160,51 @@ describe("listReposEffect", () => {
     ]);
   });
 
+  it("gives the default branch's own last scan beside the newest of any branch", async () => {
+    const two = (await seedTenant(test, "two-branches")).tenantId;
+    const twoRepo = await seedRepo(test, two);
+    const main = await branchIdOf(test, twoRepo);
+    const [feature] = await test.raw
+      .insert(scanRepoBranches)
+      .values({ tenantId: two, repoId: twoRepo, name: "feat/a" })
+      .returning();
+    await test.raw.insert(scans).values([
+      scanValues(two, twoRepo, "on-main", "2026-12-17T00:00:00Z", { branch: "main", branchId: main }),
+      scanValues(two, twoRepo, "on-feature", "2026-12-22T00:00:00Z", {
+        branch: "feat/a",
+        branchId: feature.id,
+      }),
+      scanValues(two, twoRepo, "feature-failed", "2026-12-23T00:00:00Z", { status: "failed", ref: "feat/a" }),
+    ]);
+
+    const [listed] = await run(listReposEffect(test.http, two));
+
+    expect(listed).toMatchObject({
+      lastScanId: "feature-failed",
+      lastScanStatus: "failed",
+      defaultBranchScan: { status: "succeeded", createdAt: "2026-12-17T00:00:00.000Z" },
+    });
+  });
+
+  it.each([
+    { asked: "the default branch by name", ref: "main" },
+    { asked: "no branch", ref: null },
+  ])("counts a failed scan that asked for $asked as the default branch's last scan", async ({ asked, ref }) => {
+    const one = (await seedTenant(test, `failed ${asked}`)).tenantId;
+    const oneRepo = await seedRepo(test, one);
+    const main = await branchIdOf(test, oneRepo);
+    await test.raw
+      .insert(scans)
+      .values([
+        scanValues(one, oneRepo, `passed ${asked}`, "2026-12-02T00:00:00Z", { branch: "main", branchId: main }),
+        scanValues(one, oneRepo, `failed ${asked}`, "2026-12-03T00:00:00Z", { status: "failed", ref }),
+      ]);
+
+    const [listed] = await run(listReposEffect(test.http, one));
+
+    expect(listed.defaultBranchScan).toEqual({ status: "failed", createdAt: "2026-12-03T00:00:00.000Z" });
+  });
+
   it("shows nothing of another account", async () => {
     const other = (await seedTenant(test, "other")).tenantId;
 

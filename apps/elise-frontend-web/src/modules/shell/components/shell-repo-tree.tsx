@@ -23,8 +23,8 @@ type ShellRepoTreeProps = {
 };
 
 // -----
-// The sidebar shows the latest scan with one small mark: a green dot for
-// succeeded, a red dot for failed, and a spinner while a scan is in progress.
+// The sidebar marks only a latest scan that failed (a red dot) or runs (a
+// spinner). One that succeeded shows nothing: green reads as "no problems".
 // -----
 function RepoBody({ repo, showOwner }: { repo: ShellRepo; showOwner: boolean }) {
   const running = repo.status === "running" || repo.status === "queued";
@@ -52,14 +52,8 @@ function RepoBody({ repo, showOwner }: { repo: ShellRepo; showOwner: boolean }) 
       )}
       {repo.status === "failed" && (
         <>
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-mark-danger" />
+          <span title="The latest scan failed" className="size-1.5 shrink-0 rounded-full bg-mark-danger" />
           <span className="sr-only">The latest scan failed</span>
-        </>
-      )}
-      {repo.status === "succeeded" && (
-        <>
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-mark-success" />
-          <span className="sr-only">The latest scan succeeded</span>
         </>
       )}
     </>
@@ -134,14 +128,8 @@ function RepoBranches({
             )}
             {branch.status === "failed" && (
               <>
-                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-mark-danger" />
+                <span title="The latest scan failed" className="size-1.5 shrink-0 rounded-full bg-mark-danger" />
                 <span className="sr-only">The latest scan failed</span>
-              </>
-            )}
-            {branch.status === "succeeded" && (
-              <>
-                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-mark-success" />
-                <span className="sr-only">The latest scan succeeded</span>
               </>
             )}
           </Link>

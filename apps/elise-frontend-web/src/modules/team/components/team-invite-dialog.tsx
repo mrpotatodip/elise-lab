@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -18,7 +20,7 @@ import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitNotice } from "#/modules/plan";
 import { createTeamInvite } from "../api";
@@ -49,6 +51,7 @@ export function TeamInviteDialog() {
     defaultValues: { email: "", role: "" },
     validators: { onSubmit: InviteDetailsSchema },
     onSubmit: ({ value }) => invite.mutate(value),
+    onSubmitInvalid: focusFirstInvalidField,
   });
 
   const reset = (next: boolean) => {
@@ -84,6 +87,7 @@ export function TeamInviteDialog() {
               <Input id="invite-link" readOnly value={sent.link} onFocus={(event) => event.target.select()} />
             </DialogBody>
             <DialogFooter>
+              <DialogClose render={<Button variant="outline" />}>Done</DialogClose>
               <Button
                 onClick={() => {
                   void navigator.clipboard.writeText(sent.link).then(() => toast.success("Link copied."));
@@ -171,9 +175,10 @@ export function TeamInviteDialog() {
                   </p>
                 )}
               </form.Subscribe>
-              <Button type="submit" disabled={invite.isPending}>
-                {invite.isPending ? "Creating" : "Create invite"}
-              </Button>
+              <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+              <DialogAction type="submit" pending={invite.isPending}>
+                {invite.isPending ? "Creating…" : "Create invite"}
+              </DialogAction>
             </DialogFooter>
           </form>
         )}

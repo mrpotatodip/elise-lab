@@ -11,3 +11,5 @@ export * from "./repo-missed-copy";
 export * from "./repo-overview-actions";
 export * from "./repo-remove-copy";
 export * from "./repo-proof-split";
+export * from "./repo-duplicate-fold";
+export * from "./repo-last-scan";

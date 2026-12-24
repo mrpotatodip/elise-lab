@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import type { RefObject } from "react";
 import { useForm } from "@tanstack/react-form";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -27,18 +28,19 @@ type FindingRiskDialogProps = {
   findingTitle: string;
   initialNote: string;
   pending: boolean;
+  finalFocus?: RefObject<HTMLElement | null>;
+  noteRef: RefObject<HTMLTextAreaElement | null>;
   onConfirm: (input: RiskInput) => void;
 };
 
-type RiskFormProps = Pick<FindingRiskDialogProps, "findingTitle" | "initialNote" | "pending" | "onConfirm">;
+type RiskFormProps = Pick<FindingRiskDialogProps, "findingTitle" | "initialNote" | "pending" | "noteRef" | "onConfirm">;
 
-function RiskForm({ findingTitle, initialNote, pending, onConfirm }: RiskFormProps) {
-  const noteField = useRef<HTMLTextAreaElement>(null);
+function RiskForm({ findingTitle, initialNote, pending, noteRef, onConfirm }: RiskFormProps) {
   const form = useForm({
     defaultValues: { note: initialNote, days: String(FINDING_ACCEPT_DAYS_DEFAULT) },
     validators: { onSubmit: RiskDetailsSchema },
     onSubmit: ({ value }) => onConfirm({ note: value.note.trim(), days: Number(value.days) }),
-    onSubmitInvalid: () => noteField.current?.focus(),
+    onSubmitInvalid: () => noteRef.current?.focus(),
   });
 
   return (
@@ -61,7 +63,7 @@ function RiskForm({ findingTitle, initialNote, pending, onConfirm }: RiskFormPro
               <Label htmlFor="risk-reason">Why is it acceptable to ship with this?</Label>
               <Textarea
                 id="risk-reason"
-                ref={noteField}
+                ref={noteRef}
                 name={field.name}
                 rows={4}
                 value={field.state.value}
@@ -117,19 +119,19 @@ function RiskForm({ findingTitle, initialNote, pending, onConfirm }: RiskFormPro
         </form.Subscribe>
         <div className="flex items-center justify-end gap-3">
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving" : "Accept risk"}
-          </Button>
+          <DialogAction type="submit" pending={pending}>
+            {pending ? "Saving…" : "Accept risk"}
+          </DialogAction>
         </div>
       </DialogFooter>
     </form>
   );
 }
 
-export function FindingRiskDialog({ open, onOpenChange, ...form }: FindingRiskDialogProps) {
+export function FindingRiskDialog({ open, onOpenChange, finalFocus, ...form }: FindingRiskDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>Accept this risk?</DialogTitle>
           <DialogDescription>
