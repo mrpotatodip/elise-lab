@@ -19,7 +19,13 @@ import {
   scannedFindingsEffect,
 } from "#/modules/source-app/queries";
 import { ChangedLinesSchema } from "#/modules/source-app/schemas";
-import type { PullStatusStores, PullStatusVerdict, ScannedFinding, SourceAppGateway } from "#/modules/source-app/types";
+import type {
+  PullOfScan,
+  PullStatusStores,
+  PullStatusVerdict,
+  ScannedFinding,
+  SourceAppGateway,
+} from "#/modules/source-app/types";
 import { introducedFindingsOf, pullStatusOf } from "#/modules/source-app/utils";
 import { writePullCardSvc } from "./pull-card-svc";
 
@@ -70,6 +76,47 @@ const undecidedIntroducedOfScanSvc = (
     return introduced.filter((finding) => !decided.has(finding.findingId));
   });
 
+const judgePullSvc = (
+  db: AppDbType,
+  stores: PullStatusStores,
+  accountId: string,
+  scanId: string,
+  pull: PullOfScan,
+): Effect.Effect<PullStatusVerdict & { introduced: ScannedFinding[] | null }, DbError | ExternalError> =>
+  Effect.gen(function* () {
+    const readHead = pull.commitSha?.toLowerCase() === pull.headSha.toLowerCase();
+    const introduced =
+      pull.status === "succeeded" && readHead ? yield* undecidedIntroducedOfScanSvc(db, stores, accountId, scanId) : [];
+    const verdict = pull.stalled
+      ? STALLED
+      : pull.status === "succeeded" && !readHead
+        ? SCANNED_OTHER_COMMIT
+        : pullStatusOf({ status: pull.status, partial: pull.partial, introduced });
+    const complete = pull.status === "succeeded" && pull.partial === false && readHead;
+    return { ...verdict, introduced: complete ? introduced : null };
+  });
+
+export const pullResultSvc = (
+  db: AppDbType,
+  stores: PullStatusStores,
+  accountId: string,
+  scanId: string,
+  headSha: string,
+): Effect.Effect<PullStatusVerdict | null, DbError> =>
+  Effect.gen(function* () {
+    const pull = yield* pullOfScanEffect(db, accountId, scanId);
+    if (pull === null || pull.headSha.toLowerCase() !== headSha.toLowerCase()) return null;
+    const { state, text } = yield* judgePullSvc(db, stores, accountId, scanId, pull);
+    return { state, text };
+  }).pipe(
+    Effect.catchTag("ExternalError", (error) =>
+      Effect.sync(() => {
+        log.warn("source app: the pull request result was not read", { scanId, accountId, error });
+        return null;
+      }),
+    ),
+  );
+
 export const syncPullStatusSvc = (
   db: AppDbType,
   gatewayOf: () => SourceAppGateway,
@@ -80,14 +127,7 @@ export const syncPullStatusSvc = (
   Effect.gen(function* () {
     const pull = yield* pullOfScanEffect(db, accountId, scanId);
     if (pull === null || !pull.newest) return false;
-    const readHead = pull.commitSha?.toLowerCase() === pull.headSha.toLowerCase();
-    const introduced =
-      pull.status === "succeeded" && readHead ? yield* undecidedIntroducedOfScanSvc(db, stores, accountId, scanId) : [];
-    const { state, text } = pull.stalled
-      ? STALLED
-      : pull.status === "succeeded" && !readHead
-        ? SCANNED_OTHER_COMMIT
-        : pullStatusOf({ status: pull.status, partial: pull.partial, introduced });
+    const { state, text, introduced } = yield* judgePullSvc(db, stores, accountId, scanId, pull);
     yield* gatewayOf().setPullStatus({
       installId: pull.installId,
       repo: pull.repo,
@@ -99,12 +139,7 @@ export const syncPullStatusSvc = (
     yield* writePullCardSvc(
       gatewayOf(),
       { installId: pull.installId, repo: pull.repo, prNumber: pull.prNumber },
-      {
-        state,
-        text,
-        introduced: pull.status === "succeeded" && pull.partial === false && readHead ? introduced : null,
-        scanId,
-      },
+      { state, text, introduced, scanId },
     );
     return true;
   });

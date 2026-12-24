@@ -14,8 +14,9 @@ import {
   findRepoCheckEffect,
   newestPullScanEffect,
 } from "#/modules/source-app/queries";
-import type { KnownPull, PullKey, PullScanRun, RepoCheckRow } from "#/modules/source-app/types";
+import type { KnownPull, PullKey, PullScanRun, PullStatusStores, RepoCheckRow } from "#/modules/source-app/types";
 import { beginPullScanSvc, stopLiveScansSvc } from "./pull-request-svc";
+import { pullResultSvc } from "./pull-status-svc";
 
 const ownerCheckEffect = (
   db: AppDbType,
@@ -32,12 +33,15 @@ const mayStart = (check: RepoCheckRow | null, userId: string): check is RepoChec
 
 export const getSourcePullSvc = (
   db: AppDbType,
+  stores: PullStatusStores,
   userId: string,
   key: PullKey,
 ): Effect.Effect<SourcePull, NotFound | DbError> =>
   Effect.gen(function* () {
     const { known, check } = yield* ownerCheckEffect(db, key);
     const newest = yield* newestPullScanEffect(db, key);
+    const result =
+      newest === null ? null : yield* pullResultSvc(db, stores, key.tenantId, newest.scanId, known.headSha);
     return {
       installId: key.installId,
       repo: key.repo,
@@ -52,6 +56,7 @@ export const getSourcePullSvc = (
         newest === null
           ? null
           : { scanId: newest.scanId, status: newest.status, text: SOURCE_SCAN_TEXT[newest.status] },
+      result,
     };
   });
 

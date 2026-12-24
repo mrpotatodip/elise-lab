@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { fetchSourceAppInstalls, fetchSourceAppSlug, fetchSourceInstallRepos, fetchSourcePull } from "../api";
+import { SOURCE_PULL_POLL_MS } from "../constants";
 import type { SourcePullSearch } from "../schemas";
 
 export const sourceAppKeys = {
@@ -11,7 +12,14 @@ export const sourceAppKeys = {
 };
 
 export const sourcePullQuery = (search: SourcePullSearch) =>
-  queryOptions({ queryKey: sourceAppKeys.pull(search), queryFn: () => fetchSourcePull({ data: search }) });
+  queryOptions({
+    queryKey: sourceAppKeys.pull(search),
+    queryFn: () => fetchSourcePull({ data: search }),
+    refetchInterval: ({ state }) => {
+      const status = state.data?.scan?.status;
+      return status === "queued" || status === "running" ? SOURCE_PULL_POLL_MS : false;
+    },
+  });
 
 export const sourceAppInstallsQuery = () =>
   queryOptions({ queryKey: sourceAppKeys.installs(), queryFn: () => fetchSourceAppInstalls() });
