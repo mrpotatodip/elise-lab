@@ -19,7 +19,7 @@ function SetupShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function SourceAppSetup({ code }: { code: string | undefined }) {
+export function SourceAppSetup({ code, accountName }: { code: string | undefined; accountName: string }) {
   const queryClient = useQueryClient();
   const connect = useMutation({
     mutationFn: (setupCode: string) => installSourceApp({ data: { code: setupCode } }),
@@ -38,7 +38,7 @@ export function SourceAppSetup({ code }: { code: string | undefined }) {
           <p className="text-sm text-muted-foreground">{SOURCE_APP_COPY.doneHint}</p>
         </CardHeader>
         <CardContent className="px-8 pb-8">
-          <Link to="/settings/integrations/tanstack-source" className={buttonVariants({ variant: "outline" })}>
+          <Link to="/settings/integrations/tanstack-source" className={buttonVariants({ size: "lg" })}>
             {SOURCE_APP_COPY.doneAction}
           </Link>
         </CardContent>
@@ -64,11 +64,13 @@ export function SourceAppSetup({ code }: { code: string | undefined }) {
     <SetupShell>
       <CardHeader className="gap-1.5 px-8 pb-6 pt-8">
         <h1 className="text-xl font-semibold leading-none tracking-tight">{SOURCE_APP_COPY.setupTitle}</h1>
-        <p className="text-sm text-muted-foreground">{SOURCE_APP_COPY.setupHint}</p>
+        <p className="text-sm text-muted-foreground">{SOURCE_APP_COPY.setupHint(accountName)}</p>
       </CardHeader>
       <CardContent className="px-8 pb-8">
-        <Button size="lg" disabled={connect.isPending} onClick={() => connect.mutate(code)}>
-          {connect.isPending ? SOURCE_APP_COPY.connecting : SOURCE_APP_COPY.connect}
+        <Button size="lg" className="max-w-full" disabled={connect.isPending} onClick={() => connect.mutate(code)}>
+          <span className="truncate">
+            {connect.isPending ? SOURCE_APP_COPY.connecting : SOURCE_APP_COPY.connect(accountName)}
+          </span>
         </Button>
       </CardContent>
     </SetupShell>

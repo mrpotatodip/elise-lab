@@ -293,7 +293,7 @@ describe("the card of a pull request", () => {
 const PAGE = `/source-app/pulls/${INSTALL}/acme/widgets/7`;
 
 const onPage = async (path: string, userId: string, method = "GET") => {
-  const bindings = fakeBindings();
+  const bindings = fakeBindings({ REPORTS: reportsBucket });
   const headers = new Headers({ "x-account-id": accountId, "x-test-user": userId });
   const res = await app.fetch(
     new Request(`http://localhost${path}`, { method, headers }),
@@ -325,6 +325,40 @@ describe("the Elise page behind the card's buttons", () => {
       scan: { status: "queued" },
     });
     expect(stranger.body.data?.data).toMatchObject({ canStart: false });
+  });
+
+  it.each([
+    ["a critical finding", "critical", "failure"],
+    ["one medium finding", "medium", "success"],
+  ] as const)("gives the same answer as the status on Source: %s", async (_name, severity, state) => {
+    await turnOn();
+    await pullRequest();
+    const [pull] = await pullScans();
+    const scanId = pull.scanId ?? "";
+    const running = await pageOf(OWNER);
+    await endScan(scanId, { status: "succeeded", partial: false });
+    await keepChangedLines(scanId, "src/secret-location.ts", [10, 10]);
+    await test.raw.insert(scanFindings).values([finding(scanId, 1, severity)]);
+    await syncOf(scanId);
+
+    const page = await pageOf(OWNER);
+
+    const status = forge.statusOf(REPO, 7, "sha-1");
+    expect(running.body.data?.data?.result).toMatchObject({ state: "pending" });
+    expect(page.body.data?.data?.result).toEqual({ state, text: status?.text });
+    expect(status).toMatchObject({ state });
+  });
+
+  it("gives no answer when the newest Scan read an older head", async () => {
+    await turnOn();
+    await pullRequest();
+    const [pull] = await pullScans();
+    await endScan(pull.scanId ?? "", { status: "succeeded", partial: false });
+    await test.raw.update(tenantSourcePulls).set({ headSha: "sha-2" });
+
+    const page = await pageOf(OWNER);
+
+    expect(page.body.data?.data).toMatchObject({ headSha: "sha-2", scan: { status: "succeeded" }, result: null });
   });
 
   it("starts nothing for a signed-in person who does not own the check's Runner", async () => {

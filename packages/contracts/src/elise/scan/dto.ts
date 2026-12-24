@@ -455,6 +455,11 @@ export const RepoOpenSchema = z.object({
 // provider and host, with canonical as the path, are the Repo's
 // identity; host is null for an upload app. Optional so an older
 // engine still parses: a Repo without them is github on github.com.
+// lastScan* is the newest Scan of any branch. defaultBranchScan is
+// the default branch's own newest, the one that belongs beside open. A
+// Scan that ended before its branch was recorded counts for the branch
+// it asked for, or for the default when it asked for none. Null when
+// there is no such Scan, absent from an older engine.
 // -----
 export const SourceProviderSchema = z.enum(SOURCE_PROVIDER_VALUES);
 
@@ -473,6 +478,7 @@ export const RepoSchema = z.object({
   lastScanId: z.string().nullable(),
   lastScanStatus: ScanStateSchema.nullable(),
   lastScanAt: z.string().nullable(),
+  defaultBranchScan: z.object({ status: ScanStateSchema, createdAt: z.string() }).nullable().optional(),
   open: RepoOpenSchema,
   removedAt: z.string().nullable().optional(),
 });

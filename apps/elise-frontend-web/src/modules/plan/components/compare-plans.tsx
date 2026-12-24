@@ -6,6 +6,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -106,8 +107,8 @@ function ChangeDialog({ target, now, after, copy, primary, busy, onSwitched }: C
         </DialogBody>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>{copy.keep}</DialogClose>
-          <Button
-            disabled={change.isPending}
+          <DialogAction
+            pending={change.isPending}
             onClick={() =>
               change.mutate(target, {
                 onSuccess: () => {
@@ -117,8 +118,8 @@ function ChangeDialog({ target, now, after, copy, primary, busy, onSwitched }: C
               })
             }
           >
-            {change.isPending ? "Switching" : copy.trigger}
-          </Button>
+            {change.isPending ? "Switching…" : copy.trigger}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>

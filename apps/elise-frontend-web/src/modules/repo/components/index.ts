@@ -10,3 +10,4 @@ export * from "./repo-remove-panel";
 export * from "./repo-removed-section";
 export * from "./repo-branch-switch";
 export * from "./repo-overview-brief";
+export * from "./repo-last-scan-cell";

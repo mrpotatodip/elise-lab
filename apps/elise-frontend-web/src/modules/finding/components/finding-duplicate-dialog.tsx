@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -22,6 +23,7 @@ type FindingDuplicateDialogProps = {
   candidates: readonly DuplicateCandidate[];
   suggested?: string | null;
   pending: boolean;
+  finalFocus?: RefObject<HTMLElement | null>;
   onConfirm: (duplicateOf: string) => void;
 };
 
@@ -32,6 +34,7 @@ export function FindingDuplicateDialog({
   candidates,
   suggested = null,
   pending,
+  finalFocus,
   onConfirm,
 }: FindingDuplicateDialogProps) {
   const [picked, setKept] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function FindingDuplicateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>Mark as a duplicate?</DialogTitle>
           <DialogDescription>
@@ -75,9 +78,14 @@ export function FindingDuplicateDialog({
         </DialogBody>
         <DialogFooter className="flex items-center justify-end gap-3">
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-          <Button type="button" disabled={pending || kept === null} onClick={() => kept && onConfirm(kept)}>
-            {pending ? "Saving" : "Mark duplicate"}
-          </Button>
+          <DialogAction
+            type="button"
+            pending={pending}
+            disabled={kept === null}
+            onClick={() => kept && onConfirm(kept)}
+          >
+            {pending ? "Saving…" : "Mark duplicate"}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>

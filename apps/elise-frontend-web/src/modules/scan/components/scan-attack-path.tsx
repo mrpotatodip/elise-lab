@@ -10,7 +10,7 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { Skeleton } from "#/components/ui/skeleton";
-import { FULL_SCREEN_DIALOG, GRAPH_OPEN_LABEL, GRAPH_TITLE } from "../constants";
+import { FULL_SCREEN_DIALOG, GRAPH_FIX_NOTE, GRAPH_OPEN_LABEL, GRAPH_TITLE } from "../constants";
 import type { Finding } from "../schemas";
 import { attackPathCardText, attackPathGraph } from "../utils";
 import { ScanAttackPathCard } from "./scan-attack-path-card";
@@ -24,9 +24,11 @@ type ScanAttackPathProps = { finding: Finding };
 export function ScanAttackPath({ finding }: ScanAttackPathProps) {
   const graph = attackPathGraph(finding);
   if (!graph) return null;
+  const showsFix = graph.cards.some((card) => card.type === "fix");
   return (
     <section className="grid content-start gap-2">
       <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{GRAPH_TITLE}</h3>
+      {showsFix && <p className="text-sm leading-relaxed text-muted-foreground">{GRAPH_FIX_NOTE}</p>}
       <ol className="sr-only">
         {graph.cards.map((card) => (
           <li key={card.id}>{attackPathCardText(card)}</li>
@@ -63,7 +65,10 @@ export function ScanAttackPath({ finding }: ScanAttackPathProps) {
         >
           <DialogHeader>
             <DialogTitle>{GRAPH_TITLE}</DialogTitle>
-            <DialogDescription>{finding.title}</DialogDescription>
+            <DialogDescription>
+              {finding.title}
+              {showsFix && <span className="block">{GRAPH_FIX_NOTE}</span>}
+            </DialogDescription>
           </DialogHeader>
           <DialogBody className="overflow-hidden p-0">
             <Suspense fallback={<Skeleton className="m-6 h-40" />}>

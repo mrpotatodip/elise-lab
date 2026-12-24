@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { useForm } from "@tanstack/react-form";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -21,13 +22,15 @@ type FindingDismissDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   findingTitle: string;
+  count?: number;
   pending: boolean;
+  finalFocus?: RefObject<HTMLElement | null>;
   onConfirm: (note: string) => void;
 };
 
-type DismissFormProps = Pick<FindingDismissDialogProps, "findingTitle" | "pending" | "onConfirm">;
+type DismissFormProps = Pick<FindingDismissDialogProps, "findingTitle" | "count" | "pending" | "onConfirm">;
 
-function DismissForm({ findingTitle, pending, onConfirm }: DismissFormProps) {
+function DismissForm({ findingTitle, count = 1, pending, onConfirm }: DismissFormProps) {
   const noteField = useRef<HTMLTextAreaElement>(null);
   const form = useForm({
     defaultValues: { note: "" },
@@ -78,22 +81,27 @@ function DismissForm({ findingTitle, pending, onConfirm }: DismissFormProps) {
       </DialogBody>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving" : "Mark false positive"}
-        </Button>
+        <DialogAction type="submit" pending={pending}>
+          {pending ? "Saving…" : count > 1 ? `Mark ${count} false positives` : "Mark false positive"}
+        </DialogAction>
       </DialogFooter>
     </form>
   );
 }
 
-export function FindingDismissDialog({ open, onOpenChange, ...form }: FindingDismissDialogProps) {
+export function FindingDismissDialog({ open, onOpenChange, finalFocus, ...form }: FindingDismissDialogProps) {
+  const { count = 1 } = form;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
-          <DialogTitle>Mark as a false positive?</DialogTitle>
+          <DialogTitle>
+            {count > 1 ? `Mark ${count} findings as false positives?` : "Mark as a false positive?"}
+          </DialogTitle>
           <DialogDescription>
-            The scan could not prove this problem. Say what you checked before you dismiss it.
+            {count > 1
+              ? "Say what you checked. The same note is saved on each finding."
+              : "Say what you checked before you dismiss it, so the next person can see why."}
           </DialogDescription>
         </DialogHeader>
         <DismissForm {...form} />

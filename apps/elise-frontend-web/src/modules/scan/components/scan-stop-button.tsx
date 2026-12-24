@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -11,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/components/ui/dialog";
+import { writeProblem } from "#/lib/engine-timeout";
 import { stopScan } from "../api";
 import { reportEvent } from "#/lib/reload-rules";
 import { isScanActive } from "../hooks";
@@ -55,20 +59,22 @@ export function ScanStopButton({
           <DialogTitle>Stop this scan?</DialogTitle>
           <DialogDescription>
             {onRunner
-              ? "The scan ends at once. No report and no findings are kept. Findings found so far are dropped. A Runner built before this change keeps running until it finishes, and its result is dropped."
+              ? "The scan ends at once, and nothing it found is kept: no report and no findings. An older Runner may work on until it finishes, but its result is dropped too."
               : "The scan ends at once and its sandbox is destroyed. No report and no findings are kept. Findings found so far are dropped. The cost so far is still charged."}
           </DialogDescription>
         </DialogHeader>
         {stop.isError && (
-          <p role="alert" className="text-sm text-status-danger">
-            {stop.error.message}
-          </p>
+          <DialogBody>
+            <Alert variant="destructive">
+              <AlertDescription>{writeProblem("We couldn't stop the scan.", stop.error)}</AlertDescription>
+            </Alert>
+          </DialogBody>
         )}
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Keep running</DialogClose>
-          <Button variant="destructive" disabled={stop.isPending} onClick={() => stop.mutate()}>
-            {stop.isPending ? "Stopping" : "Stop scan"}
-          </Button>
+          <DialogAction variant="destructive" pending={stop.isPending} onClick={() => stop.mutate()}>
+            {stop.isPending ? "Stopping…" : "Stop scan"}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>

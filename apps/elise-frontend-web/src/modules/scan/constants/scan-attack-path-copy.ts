@@ -11,6 +11,8 @@ export const HARM_END_LABEL = "What goes wrong";
 export const FIX_BADGE_LABEL = "changed";
 export const STOPPED_BADGE_LABEL = "Stopped";
 export const GRAPH_TITLE = "How it happens";
+export const GRAPH_FIX_NOTE =
+  "This picture shows what the fix does. Steps marked Stopped can't happen once it is in the code.";
 export const GRAPH_OPEN_LABEL = "Open full screen";
 export const DETAILS_BUTTON_LABEL = "Show details";
 

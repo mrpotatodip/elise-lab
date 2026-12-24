@@ -8,20 +8,14 @@ import { ScanSeverityBadge } from "./scan-severity-badge";
 type ScanFindingHeaderProps = {
   finding: Finding;
   aside?: ReactNode;
-  badges?: ReactNode;
-  titlePrefix?: string;
-  showImpact?: boolean;
 };
 
 // -----
 // What a finding's side panel says first: how severe it is, whether a scan
-// confirmed it, its title and where it is. Every panel about a finding
-// opens with this, so the reader sees the same finding in each one.
-// badges adds more (the decision), aside sits at the right end (the
-// position in a list), titlePrefix is read out before the title and not
-// shown, and showImpact adds a short summary of what could happen.
+// confirmed it, its title and where it is. aside sits at the right end (the
+// position in a list).
 // -----
-export function ScanFindingHeader({ finding, aside, badges, titlePrefix, showImpact = false }: ScanFindingHeaderProps) {
+export function ScanFindingHeader({ finding, aside }: ScanFindingHeaderProps) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -33,13 +27,9 @@ export function ScanFindingHeader({ finding, aside, badges, titlePrefix, showImp
         >
           {SCAN_FINDING_STATE_COPY[finding.state].label}
         </Badge>
-        {badges}
         {aside && <span className="ml-auto text-xs tabular-nums text-muted-foreground">{aside}</span>}
       </div>
-      <SheetTitle>
-        {titlePrefix && <span className="sr-only">{titlePrefix}</span>}
-        {finding.title}
-      </SheetTitle>
+      <SheetTitle>{finding.title}</SheetTitle>
       <SheetDescription render={<div />}>
         {finding.place ? (
           <span className="font-mono text-xs [overflow-wrap:anywhere]">
@@ -52,7 +42,6 @@ export function ScanFindingHeader({ finding, aside, badges, titlePrefix, showImp
         {finding.state !== "confirmed" && (
           <span className="mt-2 block">{SCAN_FINDING_STATE_COPY[finding.state].note}</span>
         )}
-        {showImpact && finding.detail?.impact && <span className="mt-2 line-clamp-3">{finding.detail.impact}</span>}
       </SheetDescription>
     </>
   );

@@ -1,6 +1,8 @@
+import type { RefObject } from "react";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -12,13 +14,20 @@ type FindingWeakReasonDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pending: boolean;
+  finalFocus: RefObject<HTMLElement | null>;
   onSaveAnyway: () => void;
 };
 
-export function FindingWeakReasonDialog({ open, onOpenChange, pending, onSaveAnyway }: FindingWeakReasonDialogProps) {
+export function FindingWeakReasonDialog({
+  open,
+  onOpenChange,
+  pending,
+  finalFocus,
+  onSaveAnyway,
+}: FindingWeakReasonDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>This reason may be too thin</DialogTitle>
           <DialogDescription>
@@ -31,9 +40,9 @@ export function FindingWeakReasonDialog({ open, onOpenChange, pending, onSaveAny
           <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             Edit the reason
           </Button>
-          <Button type="button" disabled={pending} onClick={onSaveAnyway}>
-            {pending ? "Saving" : "Save anyway"}
-          </Button>
+          <DialogAction type="button" pending={pending} onClick={onSaveAnyway}>
+            {pending ? "Saving…" : "Save anyway"}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>

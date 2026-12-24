@@ -13,7 +13,10 @@ import {
 const logLookupFailure = (accountId: string, error: DbError): Effect.Effect<void> =>
   Effect.sync(() => log.warn("source app: the pull requests to sync were not found", { accountId, error }));
 
-const storesOf = (env: PullSyncEnv): PullStatusStores => ({ reports: env.REPORTS, masterKey: env.DATA_MASTER_KEY });
+export const storesOf = (env: PullSyncEnv): PullStatusStores => ({
+  reports: env.REPORTS,
+  masterKey: env.DATA_MASTER_KEY,
+});
 
 export const syncScanPullStatusSvc = (
   env: PullSyncEnv,

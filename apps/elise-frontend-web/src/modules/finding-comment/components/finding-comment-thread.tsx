@@ -1,5 +1,5 @@
 import { useRouteContext } from "@tanstack/react-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { hasAccessPower } from "@repo/contracts/elise";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
@@ -24,11 +24,12 @@ type EditableCommentProps = {
   canEdit: boolean;
   canDelete: boolean;
   editPending: boolean;
+  section: RefObject<HTMLElement | null>;
   onEdit: (commentId: string, body: string) => Promise<boolean>;
   onDelete: (commentId: string) => void;
 };
 
-function EditableComment({ event, canEdit, canDelete, editPending, onEdit, onDelete }: EditableCommentProps) {
+function EditableComment({ event, canEdit, canDelete, editPending, section, onEdit, onDelete }: EditableCommentProps) {
   const [editing, setEditing] = useState(false);
   const restoreFocus = useRef(false);
   const focusEditButton = useCallback((button: HTMLButtonElement | null) => {
@@ -56,7 +57,7 @@ function EditableComment({ event, canEdit, canDelete, editPending, onEdit, onDel
             Edit
           </Button>
         )}
-        {showDelete && <FindingCommentDeleteDialog onConfirm={() => onDelete(event.id)} />}
+        {showDelete && <FindingCommentDeleteDialog focusAfterDelete={section} onConfirm={() => onDelete(event.id)} />}
       </>
     ) : undefined;
   const editor =
@@ -86,6 +87,7 @@ function ThreadEvent({
   canWrite,
   canDelete,
   editingCommentId,
+  section,
   onEdit,
   onDelete,
 }: ThreadEventProps) {
@@ -103,6 +105,7 @@ function ThreadEvent({
           }
           canDelete={event.body !== null && !isPendingComment(event.id) && canDelete(event)}
           editPending={editingCommentId === event.id}
+          section={section}
           onEdit={onEdit}
           onDelete={onDelete}
         />
@@ -121,6 +124,7 @@ export function FindingCommentThread({ repo, fingerprint }: FindingCommentThread
   const { user } = useRouteContext({ from: "/_app" });
   const canComment = hasAccessPower(user?.powers ?? [], "company:findings:comments:create");
   const canDeleteAny = hasAccessPower(user?.powers ?? [], "company:findings:comments:delete");
+  const section = useRef<HTMLElement>(null);
   const thread = useFindingThread(repo, fingerprint);
   const { create, edit, remove } = useFindingCommentActions({
     repo,
@@ -134,7 +138,7 @@ export function FindingCommentThread({ repo, fingerprint }: FindingCommentThread
     );
 
   return (
-    <section aria-label="Comments" className="grid gap-4">
+    <section ref={section} tabIndex={-1} aria-label="Comments" className="grid gap-4 focus:outline-none">
       {thread.isPending && <FindingCommentSkeleton />}
       {thread.isError && (
         <Alert variant="destructive">
@@ -157,6 +161,7 @@ export function FindingCommentThread({ repo, fingerprint }: FindingCommentThread
                   (canComment && comment.authorPartyId !== null && comment.authorPartyId === user?.partyId)
                 }
                 editingCommentId={edit.isPending ? edit.variables.commentId : null}
+                section={section}
                 onEdit={editComment}
                 onDelete={(commentId) => remove.mutate(commentId)}
               />
@@ -168,6 +173,8 @@ export function FindingCommentThread({ repo, fingerprint }: FindingCommentThread
       )}
       {canComment ? (
         <FindingCommentComposer
+          repo={repo}
+          fingerprint={fingerprint}
           onPost={(body) =>
             create.mutateAsync(body).then(
               () => true,
