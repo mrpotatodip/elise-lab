@@ -97,5 +97,24 @@
       "turns": 3,
       "durationMs": 1000
     }
+  },
+  {
+    "name": "a line with fields missing (read only: the Runner never writes one)",
+    "line": {
+      "type": "result",
+      "total_cost_usd": 0.1,
+      "usage": {
+        "output_tokens": 7
+      }
+    },
+    "scanUsage": {
+      "inputTokens": 0,
+      "outputTokens": 7,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "costUsd": 0.1,
+      "turns": null,
+      "durationMs": null
+    }
   }
 ]

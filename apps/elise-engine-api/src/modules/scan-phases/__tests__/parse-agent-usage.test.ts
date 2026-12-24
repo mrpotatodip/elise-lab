@@ -73,7 +73,7 @@ describe("parseAgentUsage", () => {
   });
 
   it.each(CASES)("reads the line the Runner writes: $name", ({ line, scanUsage }) => {
-    expect(parseAgentUsage(JSON.stringify(line))).toEqual(scanUsage);
+    expect(parseAgentUsage(JSON.stringify(line))).toStrictEqual(scanUsage);
   });
 });
 

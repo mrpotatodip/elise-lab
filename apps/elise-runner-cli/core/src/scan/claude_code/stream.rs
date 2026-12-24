@@ -138,7 +138,7 @@ mod tests {
         let cases: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         assert!(!cases.is_empty());
 
-        for case in cases {
+        for case in cases.iter().filter(|case| case.get("usage").is_some()) {
             let usage: Usage = serde_json::from_value(case["usage"].clone()).unwrap();
             let line: serde_json::Value = serde_json::from_str(&usage_line(&usage)).unwrap();
             assert_eq!(line, case["line"], "{}", case["name"]);
