@@ -28,7 +28,6 @@ import { ShellPageHeader } from "#/modules/shell";
 import { FindingDiscussionButton } from "#/modules/finding-comment";
 import {
   FindingDismissDialog,
-  FindingStatusBadge,
   FindingStatusBanner,
   FindingTriageSelect,
   findingGroup,
@@ -600,8 +599,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
             <FindingDiscussionButton
               repo={selectedFinding.repo}
               fingerprint={selectedFinding.fingerprint}
-              finding={fromRecorded(selectedFinding)}
-              status={<FindingStatusBadge state={selectedFinding.state} triage={selectedFinding.triage} />}
+              title={selectedFinding.title}
             />
           )
         }

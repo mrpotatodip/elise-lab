@@ -124,7 +124,7 @@ export function FindingTriageSelect({
       <Select
         value={finding.triage?.status ?? "open"}
         items={triageOptions.map((option) => ({ value: option.value, label: option.label }))}
-        disabled={save.isPending}
+        readOnly={save.isPending}
         onValueChange={(next) => {
           const picked = FINDING_TRIAGE_OPTIONS.find((option) => option.value === next);
           if (!picked) return;
