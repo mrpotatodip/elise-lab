@@ -71,6 +71,9 @@ export const SCAN_SPEND_LIMIT_DEFAULT_USD = SCAN_CAP_USD;
 // -----
 export const SCAN_MODEL_NAMES: readonly { value: string; label: string }[] = [
   ...SCAN_MODEL_OPTIONS,
+  { value: "claude-sonnet-5-6", label: "Claude Sonnet 5.6" },
+  { value: "claude-opus-5-6", label: "Claude Opus 5.6" },
   { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+  { value: "claude-fable-5-2", label: "Claude Fable 5.2" },
   { value: SCAN_MODEL_UNREPORTED, label: "Not reported" },
 ];

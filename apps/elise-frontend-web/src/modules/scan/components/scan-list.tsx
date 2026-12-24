@@ -99,10 +99,16 @@ const columns = column.columns([
       </span>
     ),
   }),
-  column.display({ id: "findings", header: "Findings", cell: ({ row }) => <FindingsCell scan={row.original} /> }),
+  column.display({
+    id: "findings",
+    header: "Findings",
+    meta: { cell: "min-w-44" },
+    cell: ({ row }) => <FindingsCell scan={row.original} />,
+  }),
   column.display({
     id: "review",
     header: "Review",
+    meta: { cell: "whitespace-nowrap" },
     cell: ({ row }) => (
       <>
         <span className="block text-sm">{scanReviewKind(row.original)}</span>
@@ -117,7 +123,11 @@ const columns = column.columns([
     cell: ({ row }) => (
       <>
         {row.original.usage ? scanCost(row.original.usage.costUsd) : "-"}
-        {row.original.runner && <span className="block whitespace-nowrap text-xs">on {row.original.runner.name}</span>}
+        {row.original.runner && (
+          <span title={row.original.runner.name} className="ml-auto block max-w-24 truncate text-xs">
+            on {row.original.runner.name}
+          </span>
+        )}
       </>
     ),
   }),
@@ -125,6 +135,7 @@ const columns = column.columns([
   column.display({
     id: "stop",
     header: () => <span className="sr-only">Stop</span>,
+    meta: { head: "px-0", cell: "px-0" },
     cell: ({ row }) =>
       canStopScan(row.original) ? (
         <ScanStopButton

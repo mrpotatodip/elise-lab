@@ -3,6 +3,7 @@ import { useSuspenseQueries } from "@tanstack/react-query";
 import { ArrowUpRight, Layers, LoaderCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
+import { hydratedTimeZone, useHydrated } from "#/lib/use-hydrated";
 import { ShellPageHeader } from "#/modules/shell";
 import type { ReactNode } from "react";
 import { isScanActive, overviewQuery, scansQuery } from "../hooks";
@@ -72,7 +73,7 @@ type ScanOverviewProps = {
 export function ScanOverview({ brief }: ScanOverviewProps) {
   const [{ data: overview }, { data: list }] = useSuspenseQueries({ queries: [overviewQuery(), scansQuery()] });
   const rate = scanSuccessRate(overview.byState.succeeded, overview.byState.failed);
-  const activity = scanActivity(list.scans, 14, new Date());
+  const activity = scanActivity(list.scans, 14, new Date(), hydratedTimeZone(useHydrated()));
 
   return (
     <>

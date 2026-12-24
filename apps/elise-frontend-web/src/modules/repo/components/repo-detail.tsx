@@ -76,6 +76,7 @@ import { RepoFixPrompt } from "./repo-fix-prompt";
 import { RepoRemovePanel } from "./repo-remove-panel";
 import { RepoFindingsSkeleton } from "./repo-detail-skeleton";
 import { RepoBranchSummary } from "./repo-branch-summary";
+import { RepoWhatToCheck } from "./repo-what-to-check";
 
 const RECENT_SCAN_COUNT = 3;
 
@@ -97,6 +98,8 @@ const inFilter = (f: RepoFinding, value: FindingFilter) =>
   (value === "duplicate"
     ? f.triage?.status === "duplicate"
     : f.triage?.status !== "duplicate" && findingGroup(f.state, f.triage) === value);
+
+const needsAction = (f: RepoFinding) => inFilter(f, "action");
 
 const isCoveredElsewhere = (f: RepoFinding) => f.crossCheck?.verdict === "mitigated";
 
@@ -226,11 +229,7 @@ const titleColumn = findingColumn.display({
       >
         {row.original.finding.title}
       </AgentButton>
-      {row.original.finding.severity === null && (
-        <p className="mt-1 text-sm leading-relaxed">
-          <span className="font-medium">What to check:</span> {whatToCheck(row.original.finding)}
-        </p>
-      )}
+      <RepoWhatToCheck finding={row.original.finding} />
       {row.original.finding.unchecked && (
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{repoMissedCopy(row.original.finding).row}</p>
       )}
@@ -323,9 +322,6 @@ const notProvenColumn = findingColumn.display({
 
 const findingColumns = findingColumn.columns([severityColumn, titleColumn, whereColumn, decisionColumn, openColumn]);
 const toCheckColumns = findingColumn.columns([notProvenColumn, titleColumn, whereColumn, decisionColumn, openColumn]);
-
-const whatToCheck = (finding: RepoFinding) =>
-  finding.plain?.check ?? finding.needs ?? "The scan did not say what to check. Open the row and read the evidence.";
 
 type ProofListProps = {
   title: string;
@@ -599,9 +595,9 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
             )}
           </p>
           <RepoFixPrompt
-            findings={all}
+            findings={all.filter(needsAction)}
             hasMore={hasNextPage}
-            loadAll={loadAll}
+            loadAll={async () => (await loadAll()).filter(needsAction)}
             repo={repoLabel}
             branch={isApp ? undefined : branch}
           />

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { dataTableColumns } from "#/lib/data-table";
+import { repoHasResult } from "#/lib/repo-result";
 import { GithubPrivateBadge } from "#/modules/github";
 import type { Project } from "#/modules/project";
 import { ScanStatusBadge, ScanTime } from "#/modules/scan";
@@ -13,6 +14,7 @@ const column = dataTableColumns<Repo>();
 const repository = column.display({
   id: "repository",
   header: "Repository",
+  meta: { head: "w-[26%]" },
   cell: ({ row }) => {
     const repo = row.original;
     return (
@@ -64,17 +66,19 @@ const branches = column.display({
 const open = column.display({
   id: "open",
   header: "Open findings",
+  meta: { head: "w-[24%]" },
   cell: ({ row }) =>
-    row.original.defaultBranch === null ? (
-      <span className="text-muted-foreground">Not listed</span>
-    ) : (
+    row.original.open.total > 0 || repoHasResult(row.original) ? (
       <RepoOpenFindings open={row.original.open} />
+    ) : (
+      <span className="text-muted-foreground">Not listed</span>
     ),
 });
 
 const last = column.display({
   id: "last",
   header: "Last scan",
+  meta: { head: "w-[15%]" },
   cell: ({ row }) => (
     <span className="grid justify-items-start gap-1">
       {row.original.lastScanStatus && <ScanStatusBadge status={row.original.lastScanStatus} />}
@@ -96,9 +100,9 @@ export const writeColumns = (projects: readonly Project[]) =>
     column.display({
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
-      meta: { cell: "text-right" },
+      meta: { head: "w-[18%]", cell: "text-right" },
       cell: ({ row }) => (
-        <span className="inline-flex items-center justify-end gap-1">
+        <span className="flex flex-wrap items-center justify-end gap-1">
           {row.original.projectId && (
             <RepoRoleDialog
               repoId={row.original.id}

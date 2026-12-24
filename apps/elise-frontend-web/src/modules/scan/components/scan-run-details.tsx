@@ -30,7 +30,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 // -----
 function ScanSetupColumn({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="grid content-start gap-4 p-6">
+    <section aria-label={label} className="grid grid-cols-1 content-start gap-4 p-6">
       <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
       <dl className="grid gap-4">{children}</dl>
     </section>

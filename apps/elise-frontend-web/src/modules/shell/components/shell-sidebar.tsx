@@ -38,6 +38,7 @@ import { ShellRepoTree } from "./shell-repo-tree";
 import { ShellTeamTree } from "./shell-team-tree";
 import { ShellThemeSwitch } from "./shell-theme-switch";
 
+const QUIET_ACTIVE = { className: "text-foreground" };
 const SECTION_LABEL = "px-3 pb-0.5 pt-1.5 text-xs text-muted-foreground/80";
 
 export type ShellRepo = {
@@ -83,7 +84,8 @@ const initials = (name: string) =>
     .join("");
 
 const showCurrentItem = (marker: HTMLElement | null) => {
-  marker?.parentElement?.querySelector('nav [aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  const current = marker?.parentElement?.querySelectorAll('nav [aria-current="page"]') ?? [];
+  Array.from(current).at(-1)?.scrollIntoView({ block: "nearest" });
 };
 
 export function ShellSidebar({
@@ -131,7 +133,7 @@ export function ShellSidebar({
   return (
     <aside
       className={cn(
-        "sticky top-0 flex h-svh flex-col gap-6 overflow-y-auto overflow-x-hidden border-r bg-sidebar pb-4 pt-6",
+        "sticky top-0 flex h-svh flex-col gap-6 overflow-hidden border-r bg-sidebar pb-4 pt-6",
         collapsed ? "px-2.5" : "px-3",
       )}
     >
@@ -166,263 +168,274 @@ export function ShellSidebar({
         )}
       </div>
 
-      <nav aria-label="Main" className="grid grid-cols-[minmax(0,1fr)] gap-1">
-        {showDashboard && (
-          <Hint label="Overview" collapsed={collapsed}>
-            <Link
-              to="/overview"
-              aria-label="Overview"
-              className={cn(ROW, collapsed && "justify-center px-0")}
-              activeProps={ACTIVE}
-            >
-              <LayoutDashboard className={ICON} strokeWidth={1.5} />
-              {!collapsed && "Overview"}
-            </Link>
-          </Hint>
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overflow-x-hidden py-0.5",
+          collapsed ? "-mx-2.5 px-2.5" : "-mx-3 px-3",
         )}
-
-        {showDashboard && showGettingStarted && (
-          <Hint label="Getting started" collapsed={collapsed}>
-            <Link
-              to="/overview"
-              aria-label="Getting started"
-              className={cn(ROW, collapsed && "justify-center px-0")}
-              onClick={onReopenGettingStarted}
-            >
-              <ListChecks className={ICON} strokeWidth={1.5} />
-              {!collapsed && "Getting started"}
-            </Link>
-          </Hint>
-        )}
-
-        <Hint label="Security status" collapsed={collapsed}>
-          <Link
-            to="/summary"
-            aria-label="Security status"
-            className={cn(ROW, collapsed && "justify-center px-0")}
-            activeProps={ACTIVE}
-          >
-            <ClipboardCheck className={ICON} strokeWidth={1.5} />
-            {!collapsed && "Security status"}
-          </Link>
-        </Hint>
-
-        {showDashboard && (
-          <>
-            {collapsed || !hasRepoChildren ? (
-              <Hint label="Repositories" collapsed={collapsed}>
-                <Link
-                  to="/repos"
-                  aria-label="Repositories"
-                  className={cn(ROW, collapsed && "justify-center px-0")}
-                  activeProps={ACTIVE}
-                >
-                  <FolderGit2 className={ICON} strokeWidth={1.5} />
-                  {!collapsed && "Repositories"}
-                </Link>
-              </Hint>
-            ) : (
-              <Collapsible open={reposOpen} onOpenChange={setReposOpen}>
-                <div className="relative">
-                  <Link to="/repos" activeOptions={{ exact: true }} className={cn(ROW, "pr-10")} activeProps={ACTIVE}>
-                    <FolderGit2 className={ICON} strokeWidth={1.5} />
-                    Repositories
-                  </Link>
-                  <CollapsibleTrigger
-                    aria-label={reposOpen ? "Hide recent repositories" : "Show recent repositories"}
-                    className={TOGGLE}
-                  >
-                    <ChevronUp className={CHEVRON} strokeWidth={1.5} />
-                  </CollapsibleTrigger>
-                </div>
-                <CollapsiblePanel>
-                  <ShellRepoTree repos={repos} />
-                </CollapsiblePanel>
-              </Collapsible>
-            )}
-
-            <Hint label={scansLabel} collapsed={collapsed}>
+      >
+        <nav aria-label="Main" className="grid grid-cols-[minmax(0,1fr)] gap-1">
+          {showDashboard && (
+            <Hint label="Overview" collapsed={collapsed}>
               <Link
-                to="/scans"
-                aria-label={collapsed ? scansLabel : undefined}
+                to="/overview"
+                aria-label="Overview"
                 className={cn(ROW, collapsed && "justify-center px-0")}
                 activeProps={ACTIVE}
               >
-                <ScanSearch className={ICON} strokeWidth={1.5} />
+                <LayoutDashboard className={ICON} strokeWidth={1.5} />
+                {!collapsed && "Overview"}
+              </Link>
+            </Hint>
+          )}
+
+          {showDashboard && showGettingStarted && (
+            <Hint label="Getting started" collapsed={collapsed}>
+              <Link
+                to="/overview"
+                aria-label="Getting started"
+                className={cn(ROW, collapsed && "justify-center px-0")}
+                onClick={onReopenGettingStarted}
+              >
+                <ListChecks className={ICON} strokeWidth={1.5} />
+                {!collapsed && "Getting started"}
+              </Link>
+            </Hint>
+          )}
+
+          <Hint label="Security status" collapsed={collapsed}>
+            <Link
+              to="/summary"
+              aria-label="Security status"
+              className={cn(ROW, collapsed && "justify-center px-0")}
+              activeProps={ACTIVE}
+            >
+              <ClipboardCheck className={ICON} strokeWidth={1.5} />
+              {!collapsed && "Security status"}
+            </Link>
+          </Hint>
+
+          {showDashboard && (
+            <>
+              {collapsed || !hasRepoChildren ? (
+                <Hint label="Repositories" collapsed={collapsed}>
+                  <Link
+                    to="/repos"
+                    aria-label="Repositories"
+                    className={cn(ROW, collapsed && "justify-center px-0")}
+                    activeProps={ACTIVE}
+                  >
+                    <FolderGit2 className={ICON} strokeWidth={1.5} />
+                    {!collapsed && "Repositories"}
+                  </Link>
+                </Hint>
+              ) : (
+                <Collapsible open={reposOpen} onOpenChange={setReposOpen}>
+                  <div className="relative">
+                    <Link to="/repos" activeOptions={{ exact: true }} className={cn(ROW, "pr-10")} activeProps={ACTIVE}>
+                      <FolderGit2 className={ICON} strokeWidth={1.5} />
+                      Repositories
+                    </Link>
+                    <CollapsibleTrigger
+                      aria-label={reposOpen ? "Hide recent repositories" : "Show recent repositories"}
+                      className={TOGGLE}
+                    >
+                      <ChevronUp className={CHEVRON} strokeWidth={1.5} />
+                    </CollapsibleTrigger>
+                  </div>
+                  <CollapsiblePanel>
+                    <ShellRepoTree repos={repos} />
+                  </CollapsiblePanel>
+                </Collapsible>
+              )}
+
+              <Hint label={scansLabel} collapsed={collapsed}>
+                <Link
+                  to="/scans"
+                  aria-label={collapsed ? scansLabel : undefined}
+                  className={cn(ROW, collapsed && "justify-center px-0")}
+                  activeProps={ACTIVE}
+                >
+                  <ScanSearch className={ICON} strokeWidth={1.5} />
+                  {collapsed ? (
+                    running > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-2.5 top-2 size-2 animate-pulse rounded-full bg-mark-info"
+                      />
+                    )
+                  ) : (
+                    <>
+                      <span className="flex-1">Scans</span>
+                      {running > 0 && (
+                        <>
+                          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-mark-info" />
+                          <span className="sr-only">{running} in progress</span>
+                        </>
+                      )}
+                      {scanCount > 0 && (
+                        <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 tabular-nums">
+                          {scanCount}
+                          {scansMore && "+"}
+                        </Badge>
+                      )}
+                    </>
+                  )}
+                </Link>
+              </Hint>
+
+              <Hint label="Files" collapsed={collapsed}>
+                <Link
+                  to="/files"
+                  aria-label="Files"
+                  className={cn(ROW, collapsed && "justify-center px-0")}
+                  activeProps={ACTIVE}
+                >
+                  <FileText className={ICON} strokeWidth={1.5} />
+                  {!collapsed && "Files"}
+                </Link>
+              </Hint>
+            </>
+          )}
+        </nav>
+
+        <nav aria-label="Account" className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-3 empty:hidden">
+          {showWorkspace && !collapsed && <div className={SECTION_LABEL}>Workspace</div>}
+          {showRunners && (
+            <Hint label={runnersLabel} collapsed={collapsed}>
+              <Link
+                to="/settings/providers"
+                aria-label={collapsed ? runnersLabel : undefined}
+                className={cn(ROW, collapsed && "justify-center px-0")}
+                activeProps={ACTIVE}
+              >
+                <Bot className={ICON} strokeWidth={1.5} />
                 {collapsed ? (
-                  running > 0 && (
+                  runnersMark && (
                     <span
                       aria-hidden="true"
-                      className="absolute right-2.5 top-2 size-2 animate-pulse rounded-full bg-mark-info"
+                      className={cn("absolute right-2.5 top-2 size-2 rounded-full", runnersMark)}
                     />
                   )
                 ) : (
                   <>
-                    <span className="flex-1">Scans</span>
-                    {running > 0 && (
+                    <span className="flex-1">Runners</span>
+                    {runnersMark && (
                       <>
-                        <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-mark-info" />
-                        <span className="sr-only">{running} in progress</span>
+                        <span aria-hidden="true" className={cn("size-2 rounded-full", runnersMark)} />
+                        <span className="sr-only">
+                          {runnersRunning > 0 ? `${runnersRunning} running` : "none running"}
+                        </span>
                       </>
-                    )}
-                    {scanCount > 0 && (
-                      <Badge variant="secondary" className="h-5 min-w-5 justify-center px-1.5 tabular-nums">
-                        {scanCount}
-                        {scansMore && "+"}
-                      </Badge>
                     )}
                   </>
                 )}
               </Link>
             </Hint>
+          )}
 
-            <Hint label="Files" collapsed={collapsed}>
+          {showTeam &&
+            (collapsed ? (
+              <Hint label="Team" collapsed={collapsed}>
+                <Link to="/team" aria-label="Team" className={cn(ROW, "justify-center px-0")} activeProps={ACTIVE}>
+                  <Users className={ICON} strokeWidth={1.5} />
+                </Link>
+              </Hint>
+            ) : (
+              <Collapsible open={teamOpen} onOpenChange={setTeamOpen}>
+                <div className="relative">
+                  <Link
+                    to="/team"
+                    activeOptions={{ exact: true }}
+                    className={cn(ROW, "pr-10")}
+                    activeProps={teamOpen ? QUIET_ACTIVE : ACTIVE}
+                  >
+                    <Users className={ICON} strokeWidth={1.5} />
+                    Team
+                  </Link>
+                  <CollapsibleTrigger aria-label={teamOpen ? "Hide team pages" : "Show team pages"} className={TOGGLE}>
+                    <ChevronUp className={CHEVRON} strokeWidth={1.5} />
+                  </CollapsibleTrigger>
+                </div>
+                <CollapsiblePanel>
+                  <ShellTeamTree memberCount={memberCount} groupCount={groupCount} />
+                </CollapsiblePanel>
+              </Collapsible>
+            ))}
+
+          {showSignals && (
+            <Hint label="Signals" collapsed={collapsed}>
               <Link
-                to="/files"
-                aria-label="Files"
+                to="/settings/signals"
+                aria-label="Signals"
                 className={cn(ROW, collapsed && "justify-center px-0")}
                 activeProps={ACTIVE}
               >
-                <FileText className={ICON} strokeWidth={1.5} />
-                {!collapsed && "Files"}
+                <Radio className={ICON} strokeWidth={1.5} />
+                {!collapsed && "Signals"}
               </Link>
             </Hint>
-          </>
-        )}
-      </nav>
+          )}
 
-      <nav aria-label="Account" className="grid grid-cols-[minmax(0,1fr)] gap-1 border-t pt-3 empty:hidden">
-        {showWorkspace && !collapsed && <div className={SECTION_LABEL}>Workspace</div>}
-        {showRunners && (
-          <Hint label={runnersLabel} collapsed={collapsed}>
-            <Link
-              to="/settings/providers"
-              aria-label={collapsed ? runnersLabel : undefined}
-              className={cn(ROW, collapsed && "justify-center px-0")}
-              activeProps={ACTIVE}
-            >
-              <Bot className={ICON} strokeWidth={1.5} />
-              {collapsed ? (
-                runnersMark && (
-                  <span
-                    aria-hidden="true"
-                    className={cn("absolute right-2.5 top-2 size-2 rounded-full", runnersMark)}
-                  />
-                )
-              ) : (
-                <>
-                  <span className="flex-1">Runners</span>
-                  {runnersMark && (
-                    <>
-                      <span aria-hidden="true" className={cn("size-2 rounded-full", runnersMark)} />
-                      <span className="sr-only">
-                        {runnersRunning > 0 ? `${runnersRunning} running` : "none running"}
-                      </span>
-                    </>
-                  )}
-                </>
-              )}
-            </Link>
-          </Hint>
-        )}
-
-        {showTeam &&
-          (collapsed ? (
-            <Hint label="Team" collapsed={collapsed}>
-              <Link to="/team" aria-label="Team" className={cn(ROW, "justify-center px-0")} activeProps={ACTIVE}>
-                <Users className={ICON} strokeWidth={1.5} />
+          {showSourceApp && (
+            <Hint label="TanStack Source" collapsed={collapsed}>
+              <Link
+                to="/settings/source-app"
+                aria-label="TanStack Source"
+                className={cn(ROW, collapsed && "justify-center px-0")}
+                activeProps={ACTIVE}
+              >
+                <GitBranch className={ICON} strokeWidth={1.5} />
+                {!collapsed && "TanStack Source"}
               </Link>
             </Hint>
-          ) : (
-            <Collapsible open={teamOpen} onOpenChange={setTeamOpen}>
-              <div className="relative">
-                <Link to="/team" activeOptions={{ exact: true }} className={cn(ROW, "pr-10")} activeProps={ACTIVE}>
-                  <Users className={ICON} strokeWidth={1.5} />
-                  Team
-                </Link>
-                <CollapsibleTrigger aria-label={teamOpen ? "Hide team pages" : "Show team pages"} className={TOGGLE}>
-                  <ChevronUp className={CHEVRON} strokeWidth={1.5} />
-                </CollapsibleTrigger>
-              </div>
-              <CollapsiblePanel>
-                <ShellTeamTree memberCount={memberCount} groupCount={groupCount} />
-              </CollapsiblePanel>
-            </Collapsible>
-          ))}
+          )}
 
-        {showSignals && (
-          <Hint label="Signals" collapsed={collapsed}>
-            <Link
-              to="/settings/signals"
-              aria-label="Signals"
-              className={cn(ROW, collapsed && "justify-center px-0")}
-              activeProps={ACTIVE}
-            >
-              <Radio className={ICON} strokeWidth={1.5} />
-              {!collapsed && "Signals"}
-            </Link>
-          </Hint>
+          {showPlan && !collapsed && showWorkspace && <div className={SECTION_LABEL}>Billing</div>}
+          {showPlan && (
+            <Hint label="Plan and billing" collapsed={collapsed}>
+              <Link
+                to="/settings/plan"
+                aria-label="Plan and billing"
+                className={cn(ROW, collapsed && "justify-center px-0")}
+                activeProps={ACTIVE}
+              >
+                <CreditCard className={ICON} strokeWidth={1.5} />
+                {!collapsed && "Plan and billing"}
+              </Link>
+            </Hint>
+          )}
+
+          {showDashboard && (
+            <Hint label="Security" collapsed={collapsed}>
+              <Link
+                to="/settings/security"
+                aria-label="Security"
+                className={cn(ROW, collapsed && "justify-center px-0")}
+                activeProps={ACTIVE}
+              >
+                <ShieldCheck className={ICON} strokeWidth={1.5} />
+                {!collapsed && "Security"}
+              </Link>
+            </Hint>
+          )}
+        </nav>
+        <span key={pathname} ref={showCurrentItem} className="hidden" />
+
+        {empty && !collapsed && showDashboard && !showGettingStarted && (
+          <Link
+            to="/scans"
+            className="mx-1 grid gap-1 rounded-xl border border-dashed border-input p-4 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex items-center gap-2 font-medium">
+              <Sparkles className="size-4 text-primary-ink" strokeWidth={1.5} />
+              Run your first audit
+            </span>
+            <span className="text-xs text-muted-foreground">Paste a GitHub repository link to get a report.</span>
+          </Link>
         )}
-
-        {showSourceApp && (
-          <Hint label="TanStack Source" collapsed={collapsed}>
-            <Link
-              to="/settings/source-app"
-              aria-label="TanStack Source"
-              className={cn(ROW, collapsed && "justify-center px-0")}
-              activeProps={ACTIVE}
-            >
-              <GitBranch className={ICON} strokeWidth={1.5} />
-              {!collapsed && "TanStack Source"}
-            </Link>
-          </Hint>
-        )}
-
-        {showPlan && !collapsed && showWorkspace && <div className={SECTION_LABEL}>Billing</div>}
-        {showPlan && (
-          <Hint label="Plan and billing" collapsed={collapsed}>
-            <Link
-              to="/settings/plan"
-              aria-label="Plan and billing"
-              className={cn(ROW, collapsed && "justify-center px-0")}
-              activeProps={ACTIVE}
-            >
-              <CreditCard className={ICON} strokeWidth={1.5} />
-              {!collapsed && "Plan and billing"}
-            </Link>
-          </Hint>
-        )}
-
-        {showDashboard && (
-          <Hint label="Security" collapsed={collapsed}>
-            <Link
-              to="/settings/security"
-              aria-label="Security"
-              className={cn(ROW, collapsed && "justify-center px-0")}
-              activeProps={ACTIVE}
-            >
-              <ShieldCheck className={ICON} strokeWidth={1.5} />
-              {!collapsed && "Security"}
-            </Link>
-          </Hint>
-        )}
-      </nav>
-      <span key={pathname} ref={showCurrentItem} className="hidden" />
-
-      {empty && !collapsed && showDashboard && !showGettingStarted && (
-        <Link
-          to="/scans"
-          className="mx-1 grid gap-1 rounded-xl border border-dashed border-input p-4 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="flex items-center gap-2 font-medium">
-            <Sparkles className="size-4 text-primary-ink" strokeWidth={1.5} />
-            Run your first audit
-          </span>
-          <span className="text-xs text-muted-foreground">Paste a GitHub repository link to get a report.</span>
-        </Link>
-      )}
-
-      <div className="mt-auto grid gap-3">
+      </div>
+      <div className="grid gap-3">
         {collapsed ? (
           <div className="grid justify-items-center gap-2">
             <ShellThemeSwitch collapsed />

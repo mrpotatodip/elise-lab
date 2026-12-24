@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { refreshProblem } from "#/lib/engine-failure";
 import { retryRead } from "#/lib/engine-timeout";
+import { useHydrated } from "#/lib/use-hydrated";
 import { cn } from "#/lib/utils";
 import { VERDICT_TITLES } from "#/modules/shared";
 import { Badge } from "#/components/ui/badge";
@@ -252,6 +253,7 @@ type ScanVerdictCellProps = {
 // -----
 export function ScanVerdictCell(props: ScanVerdictCellProps) {
   const { repoId, commit, repoUrl, branchOpen, findingsHref } = props;
+  const hydrated = useHydrated();
   const { data: verdict, isPending, error } = useQuery({ ...verdictQuery(repoId, commit), retry: retryRead });
   const label = (
     <h2 className="text-sm font-medium text-muted-foreground">
@@ -262,7 +264,7 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
     </h2>
   );
 
-  if (isPending) {
+  if (!hydrated || isPending) {
     return (
       <div className="grid content-start gap-3 p-6">
         {label}

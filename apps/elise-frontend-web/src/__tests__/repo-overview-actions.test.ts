@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Repo } from "#/modules/repo";
-import { overviewActions, overviewLatestScanAt, overviewVerdict } from "#/modules/repo/utils/repo-overview-actions";
+import { overviewActions, overviewVerdict } from "#/modules/repo/utils/repo-overview-actions";
 
 const none = { critical: 0, high: 0, medium: 0, low: 0, informational: 0 };
 
@@ -63,7 +63,7 @@ describe("overviewActions", () => {
   it("flags a failed latest scan and a repository never scanned, once each", () => {
     const repos = [
       repo("a", {}, { lastScanStatus: "failed" }),
-      repo("b", {}, { defaultBranch: null, lastScanStatus: null }),
+      repo("b", {}, { defaultBranch: null, scans: 0, lastScanStatus: null }),
     ];
     expect(overviewActions(repos).map((a) => a.key)).toEqual(["failed", "unscanned"]);
   });
@@ -80,33 +80,34 @@ describe("overviewVerdict", () => {
       "Ready to ship",
     ],
     ["nothing open is ready", [repo("a")], "success", "Ready to ship"],
+    [
+      "a repository never scanned is not ready",
+      [repo("a", {}, { scans: 0, lastScanStatus: null, lastScanAt: null })],
+      "neutral",
+      "Not scanned yet",
+    ],
+    [
+      "a first scan still running is not ready",
+      [repo("a", {}, { lastScanStatus: "running" })],
+      "neutral",
+      "Not scanned yet",
+    ],
   ] as const)("%s", (_case, repos, tone, word) => {
-    expect(overviewVerdict(overviewActions(repos))).toMatchObject({ tone, word });
+    expect(overviewVerdict(repos, overviewActions(repos))).toMatchObject({ tone, word });
+  });
+
+  it("limits the all-clear to the scanned repositories when one was never scanned", () => {
+    const repos = [repo("a"), repo("b", {}, { scans: 0, lastScanStatus: null, lastScanAt: null })];
+    expect(overviewVerdict(repos, overviewActions(repos))).toMatchObject({
+      word: "Ready to ship",
+      line: "Nothing needs anyone in the repositories scanned so far.",
+    });
   });
 
   it("names the repository of the urgent items and the failed scan", () => {
     const repos = [repo("api", { total: 1, regressed: 1 }), repo("worker", {}, { lastScanStatus: "failed" })];
-    expect(overviewVerdict(overviewActions(repos)).line).toBe(
+    expect(overviewVerdict(repos, overviewActions(repos)).line).toBe(
       "Fix 1 urgent item in acme/api. The latest scan failed on worker.",
-    );
-  });
-});
-
-describe("overviewLatestScanAt", () => {
-  it("is the newest scan time, or null when nothing was scanned", () => {
-    expect(
-      overviewLatestScanAt([
-        repo("a", {}, { lastScanAt: "2026-11-18T10:00:00Z" }),
-        repo("b", {}, { lastScanAt: "2026-11-19T09:00:00Z" }),
-      ]),
-    ).toBe("2026-11-19T09:00:00Z");
-    expect(overviewLatestScanAt([repo("a", {}, { lastScanAt: null })])).toBeNull();
-  });
-
-  it("skips a scan that was stopped or failed, because it read nothing", () => {
-    const stopped = repo("a", {}, { lastScanStatus: "stopped", lastScanAt: "2026-11-19T09:00:00Z" });
-    expect(overviewLatestScanAt([repo("b", {}, { lastScanAt: "2026-11-18T10:00:00Z" }), stopped])).toBe(
-      "2026-11-18T10:00:00Z",
     );
   });
 });

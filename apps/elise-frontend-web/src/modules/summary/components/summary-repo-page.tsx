@@ -4,7 +4,7 @@ import { Badge } from "#/components/ui/badge";
 import { repoName, reposQuery } from "#/modules/repo";
 import { ScanTime } from "#/modules/scan";
 import { ShellPageHeader } from "#/modules/shell";
-import { repoBadge, repoSubtitle } from "../utils";
+import { isListed, repoBadge, repoSubtitle } from "../utils";
 import { SummaryFindings } from "./summary-findings";
 import { SummaryRepoOverview } from "./summary-repo-overview";
 
@@ -31,8 +31,12 @@ export function SummaryRepoPage({ repoId }: { repoId: string }) {
         }
         badges={<Badge variant={status.variant}>{status.label}</Badge>}
       />
-      <SummaryRepoOverview repo={repo} />
-      <SummaryFindings repo={repo} />
+      {isListed(repo) && (
+        <>
+          <SummaryRepoOverview repo={repo} />
+          <SummaryFindings repo={repo} />
+        </>
+      )}
     </>
   );
 }

@@ -1,14 +1,17 @@
 import { Suspense } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { orNotFound } from "#/lib/or-not-found";
 import { FindingTriageSelect } from "#/modules/finding";
 import {
   prefetchScanReport,
   type DiffFindingDecision,
   ScanDetail,
   ScanDetailSkeleton,
+  ScanIdInputSchema,
   scanQuery,
   scanRepoName,
 } from "#/modules/scan";
+import { ShellRouteNotFound } from "#/modules/shell";
 
 const DIFF_SCAN_DECISIONS = ["open", "false_positive", "accepted_risk"] as const;
 
@@ -34,7 +37,10 @@ const diffDecision: DiffFindingDecision = ({ finding, repo, repoId, onSaved }) =
 
 export const Route = createFileRoute("/_app/scans/$scanId")({
   loader: async ({ context, params }) => {
-    const scan = await context.queryClient.query({ ...scanQuery(params.scanId), staleTime: "static" });
+    if (!ScanIdInputSchema.safeParse(params).success) throw notFound();
+    const scan = await context.queryClient
+      .query({ ...scanQuery(params.scanId), staleTime: "static" })
+      .catch(orNotFound);
     prefetchScanReport(context.queryClient, scan);
     const { owner, name } = scanRepoName(scan.repo, scan.scanId);
     return {
@@ -48,6 +54,7 @@ export const Route = createFileRoute("/_app/scans/$scanId")({
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Scan"} report · Elise` }] }),
   pendingComponent: ScanDetailSkeleton,
+  notFoundComponent: ShellRouteNotFound,
   component: ScanPage,
 });
 

@@ -8,7 +8,7 @@ type ColumnProps = { label: string; children: ReactNode };
 
 function Column({ label, children }: ColumnProps) {
   return (
-    <section aria-label={label} className="grid content-start gap-4 p-6">
+    <section aria-label={label} className="grid grid-cols-1 content-start gap-4 p-6">
       <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
       {children}
     </section>

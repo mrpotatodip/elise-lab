@@ -8,15 +8,15 @@ import { Button, buttonVariants } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Collapsible, CollapsiblePanel } from "#/components/ui/collapsible";
 import { cn } from "#/lib/utils";
-import { SEVERITIES, ScanTime, scanPlural } from "#/modules/scan";
+import { SEVERITIES, scanPlural } from "#/modules/scan";
 import type { Repo } from "../schemas";
 import {
   overviewActions,
-  overviewLatestScanAt,
   overviewVerdict,
   repoTotals,
   type OverviewAction,
   type OverviewTone,
+  type OverviewVerdict,
 } from "../utils";
 import { RepoAddDialog } from "./repo-add-dialog";
 
@@ -193,6 +193,21 @@ function KpiTile({ kpi, onJump }: { kpi: Kpi; onJump: (key: string) => void }) {
   );
 }
 
+function NotScannedYet({ verdict, next }: { verdict: OverviewVerdict; next: OverviewAction | undefined }) {
+  return (
+    <Alert className="items-center">
+      <Info aria-hidden="true" />
+      <div className="grid min-w-0 flex-1 items-center gap-x-6 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto]">
+        <AlertDescription className="max-w-copy">
+          <span className="mr-2 text-base font-semibold">{verdict.word}.</span>
+          {verdict.line}
+        </AlertDescription>
+        {next && <ActionLink action={next} />}
+      </div>
+    </Alert>
+  );
+}
+
 type RepoOverviewBriefProps = { repos: readonly Repo[]; hideWhenEmpty?: boolean };
 
 export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverviewBriefProps) {
@@ -218,15 +233,17 @@ export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverview
   }
 
   const actions = overviewActions(repos);
-  const verdict = overviewVerdict(actions);
-  const visible = showAll ? actions : actions.filter((a) => a.tone !== "info");
-  const hidden = actions.length - visible.length;
+  const verdict = overviewVerdict(repos, actions);
+  if (verdict.tone === "neutral") return <NotScannedYet verdict={verdict} next={actions[0]} />;
+
+  const pressing = actions.filter((a) => a.tone !== "info");
+  const canFold = pressing.length > 0 && pressing.length < actions.length;
+  const visible = canFold && !showAll ? pressing : actions;
   const totals = repoTotals(repos);
   const notRated = totals.total - SEVERITIES.reduce((sum, s) => sum + totals.severity[s], 0);
-  const latest = overviewLatestScanAt(repos);
   const serious = totals.severity.critical + totals.severity.high;
   const VerdictIcon = verdict.tone === "success" ? CircleCheck : CircleAlert;
-  const first = actions[0];
+  const first = pressing[0];
 
   const jumpTo = (key: string) => {
     const target = actions.find((a) => a.key === key);
@@ -249,7 +266,7 @@ export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverview
       label: "Open problems",
       value: totals.total,
       tone: serious > 0 ? "danger" : undefined,
-      target: first?.key,
+      target: totals.total > 0 ? actions[0]?.key : undefined,
       cta: `See all ${totals.total} below`,
       note:
         totals.total === 0 ? (
@@ -286,7 +303,11 @@ export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverview
       target: has("check"),
       cta: `See the ${noun(totals.needsValidation, "finding", "findings")}`,
       note:
-        totals.needsValidation > 0 ? "Likely, but nobody has confirmed them yet." : "Every open finding was verified.",
+        totals.needsValidation > 0
+          ? "Likely, but nobody has confirmed them yet."
+          : totals.total > 0
+            ? "Every open finding was verified."
+            : "Nothing is waiting.",
     },
     {
       label: "Possibly out of date",
@@ -297,7 +318,9 @@ export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverview
       note:
         totals.unchecked > 0
           ? "The latest full scan did not see them."
-          : "Every open finding is in the latest full scan.",
+          : totals.total > 0
+            ? "Every open finding is in the latest full scan."
+            : "Nothing is out of date.",
     },
   ];
 
@@ -309,12 +332,6 @@ export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverview
           <AlertDescription className="max-w-copy text-foreground">
             <span className="mr-2 text-base font-semibold">{verdict.word}.</span>
             {verdict.line}
-            {latest && (
-              <span className="text-muted-foreground">
-                {" "}
-                Based on the latest scan, <ScanTime value={latest} />.
-              </span>
-            )}
           </AlertDescription>
           {first && (
             <Button size="sm" onClick={() => jumpTo(first.key)}>
@@ -345,13 +362,13 @@ export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverview
                 <ActionRow
                   key={action.key}
                   action={action}
-                  first={index === 0}
+                  first={index === 0 && action.tone !== "info"}
                   open={openKey === action.key}
                   onOpenChange={(next) => setOpenKey(next ? action.key : null)}
                 />
               ))}
             </ol>
-            {(hidden > 0 || showAll) && (
+            {canFold && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -360,7 +377,7 @@ export function RepoOverviewBrief({ repos, hideWhenEmpty = false }: RepoOverview
               >
                 {showAll
                   ? "Show fewer actions"
-                  : `Show ${scanPlural(hidden, "lower-priority action", "lower-priority actions")}`}
+                  : `Show ${scanPlural(actions.length - pressing.length, "lower-priority action", "lower-priority actions")}`}
                 <ChevronDown
                   aria-hidden="true"
                   className={cn("transition-transform duration-200 ease-out", showAll && "rotate-180")}

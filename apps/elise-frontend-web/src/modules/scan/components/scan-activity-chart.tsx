@@ -12,9 +12,10 @@ type ScanActivityChartProps = {
 const plural = (count: number) => (count === 1 ? "scan" : "scans");
 
 export function ScanActivityChart({ days }: ScanActivityChartProps) {
-  const peak = Math.max(2, ...days.map((day) => day.total));
+  const half = Math.ceil(Math.max(2, ...days.map((day) => day.total)) / 2);
+  const peak = half * 2;
   const total = days.reduce((sum, day) => sum + day.total, 0);
-  const ticks = [peak, Math.round(peak / 2), 0];
+  const ticks = [peak, half, 0];
 
   return (
     <Card>
