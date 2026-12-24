@@ -1,6 +1,6 @@
 import { VERDICT_MIN_SCANS, VERDICT_SCAN_WEIGHTS } from "@repo/contracts/elise";
 import { Effect } from "effect";
-import { scanFindings, scanFindingTriage, scanRepoFindings, scans } from "@repo/db-elise/schema";
+import { scanFindings, scanFindingTriage, scanRepoFindings, scans, scanSignals } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { verdictSvc } from "#/modules/verdict/handlers";
@@ -310,6 +310,23 @@ describe("verdictSvc: scan weights", () => {
       counts: { critical: 1, medium: 1, needsValidation: 1 },
       scans: { ids: ["b1b1-1", "b1b1-0"] },
     });
+  });
+
+  it("still counts a finding that a Signal calls a possible duplicate", async () => {
+    const commit = "e1".repeat(20);
+    await seedCase(commit, ["standard"]);
+    await test.raw.insert(scanFindings).values([found("e1e1-0", "1", "high"), found("e1e1-0", "2", "high")]);
+    await test.raw.insert(scanSignals).values({
+      tenantId,
+      repoId,
+      fingerprint: fp("2"),
+      relatedFingerprint: fp("1"),
+      kind: "possible_duplicate",
+      probability: 0.9,
+      modelVersion: "jev-1.14.0",
+    });
+
+    expect(await run(commit)).toMatchObject({ verdict: "fail", counts: { high: 2 } });
   });
 
   it("does not read the frozen History: an open problem there changes nothing", async () => {
