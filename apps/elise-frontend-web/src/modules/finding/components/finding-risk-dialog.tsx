@@ -133,7 +133,7 @@ export function FindingRiskDialog({ open, onOpenChange, ...form }: FindingRiskDi
         <DialogHeader>
           <DialogTitle>Accept this risk?</DialogTitle>
           <DialogDescription>
-            You are saying the team will ship with this finding for now. Only account admins can do this.
+            You are saying the team will ship with this finding for now. Only admins can do this.
           </DialogDescription>
         </DialogHeader>
         <RiskForm {...form} />
