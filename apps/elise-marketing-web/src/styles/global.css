@@ -1757,6 +1757,16 @@ main :not(pre) > code {
   color: var(--muted-foreground);
 }
 
+/* The link from a guide back to the list of guides, above the guide's title. */
+.legal .legal-head .docs-back {
+  font-size: 0.875rem;
+}
+
+.docs-back a {
+  display: inline-block;
+  min-height: 1.5rem;
+}
+
 .legal-body {
   margin-top: 3rem;
 }
@@ -1876,13 +1886,15 @@ main :not(pre) > code {
   color: var(--lede);
 }
 
-.legal ul:not(.processors) {
+.legal ul:not(.processors),
+.legal ol:not(.runner-steps) {
   max-width: 80ch;
   margin: 0 0 0.75rem;
   color: var(--lede);
 }
 
-.legal ul:not(.processors) li {
+.legal ul:not(.processors) li,
+.legal ol:not(.runner-steps) li {
   margin-bottom: 0.375rem;
 }
 
@@ -1924,6 +1936,22 @@ main :not(pre) > code {
   border: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
+}
+
+/* A screenshot in a guide: the reading column's width, with the card outline and corners. */
+.legal-content p > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
+}
+
+/* A code word in a table cell stays whole: the table scrolls sideways when it runs out of room. */
+.legal-content td code {
+  overflow-wrap: normal;
 }
 
 .legal .notice {

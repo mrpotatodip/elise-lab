@@ -53,6 +53,7 @@ export const NAV = {
     { label: "How it works", href: "/#how-it-works" },
     { label: "Pricing", href: "/#pricing" },
     { label: "Install", href: "/install" },
+    { label: "Docs", href: "/docs" },
     { label: "FAQ", href: "/faq" },
   ],
   signIn: "Sign in",
@@ -85,6 +86,7 @@ export const FOOTER = {
   links: [
     { label: "Sponsors", href: "/sponsors" },
     { label: "Install", href: "/install" },
+    { label: "Docs", href: "/docs" },
     { label: "FAQ", href: "/faq" },
     { label: "Open source", href: "/open-source" },
     { label: "Self-host", href: "/self-host" },
@@ -192,6 +194,16 @@ export const CLOSING = {
 // needs no site change (the file names come from .github/workflows/release-elise-runner.yml).
 const RUNNER_RELEASES = "https://github.com/mrpotatodip/elise-lab/releases";
 const runnerFile = (asset: string) => `${RUNNER_RELEASES}/latest/download/${asset}`;
+
+// The /docs page: the list of guides. Each guide is a Markdown file in src/pages/docs.
+export const DOCS_PAGE = {
+  title: "Docs",
+  description: "Guides to the Elise dashboard and the Elise CLI.",
+  intro:
+    "Each guide covers one task, in the dashboard and in the Elise CLI. Both work on the same findings, so you can switch between them.",
+  installTitle: "Install the Elise CLI",
+  installText: "Install it on macOS, Linux or Windows, sign in and run scans on a schedule.",
+} as const;
 
 // The /self-host page. Its text is docs/self-hosting.md.
 export const SELF_HOST_PAGE = {
