@@ -41,7 +41,7 @@ export const REPO_ROLE_COPY = {
   description:
     "What this repository is in the project, like frontend or api. A cross-check uses it to tell the repositories apart. Leave it empty to clear it.",
   label: "Role",
-  placeholder: "frontend",
+  placeholder: "For example: frontend",
   save: "Save role",
   clear: "Clear role",
   saving: "Saving…",

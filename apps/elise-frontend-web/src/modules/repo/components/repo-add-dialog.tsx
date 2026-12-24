@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { GitBranch, Plus, X } from "lucide-react";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -22,7 +24,7 @@ import { Label } from "#/components/ui/label";
 import { freeLimitOf } from "#/lib/engine-failure";
 import { reportEvent } from "#/lib/reload-rules";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
-import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { PlanLimitNotice } from "#/modules/plan";
 import { moveRepoToProject, projectsQuery, useCanManageProjects } from "#/modules/project";
 import { RunnerGitLoginHint } from "#/modules/runner";
@@ -78,6 +80,7 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
         projectId: canPick ? value.projectId : null,
       });
     },
+    onSubmitInvalid: focusFirstInvalidField,
   });
 
   return (
@@ -205,9 +208,9 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
           <PlanLimitNotice error={add.error} />
         ) : (
           add.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {add.error.message}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>{writeProblem("We couldn't add the repository.", add.error)}</AlertDescription>
+            </Alert>
           )
         )}
       </DialogBody>
@@ -215,9 +218,9 @@ function RepoAddForm({ onDone }: RepoAddFormProps) {
       <DialogFooter>
         <div className="flex items-center justify-end gap-3">
           <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-          <Button type="submit" disabled={add.isPending}>
+          <DialogAction type="submit" pending={add.isPending}>
             {add.isPending ? "Adding…" : "Add repository"}
-          </Button>
+          </DialogAction>
         </div>
       </DialogFooter>
     </form>

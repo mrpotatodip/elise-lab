@@ -2,6 +2,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 
 import { cn } from "#/lib/utils";
+import { Button } from "./button";
 
 function Dialog(props: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -19,6 +20,7 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop
+        forceRender
         data-slot="dialog-backdrop"
         className="fixed inset-0 z-50 bg-black/30 backdrop-blur-md transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
       />
@@ -92,8 +94,23 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+type DialogActionProps = React.ComponentProps<typeof Button> & { pending?: boolean };
+
+function DialogAction({ pending = false, disabled = false, className, ...props }: DialogActionProps) {
+  return (
+    <Button
+      data-slot="dialog-action"
+      disabled={disabled || pending}
+      focusableWhenDisabled={pending}
+      className={cn("data-[disabled]:pointer-events-none data-[disabled]:opacity-50", className)}
+      {...props}
+    />
+  );
+}
+
 export {
   Dialog,
+  DialogAction,
   DialogTrigger,
   DialogClose,
   DialogContent,

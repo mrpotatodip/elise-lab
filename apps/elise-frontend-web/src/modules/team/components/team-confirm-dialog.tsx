@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -57,17 +58,17 @@ export function TeamConfirmDialog({
         {children && <DialogBody>{children}</DialogBody>}
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Keep it</DialogClose>
-          <Button
+          <DialogAction
             variant="destructive"
-            disabled={pending}
+            pending={pending}
             onClick={() => {
               onConfirm()
                 .then(() => setOpen(false))
                 .catch(() => undefined);
             }}
           >
-            {pending ? "Working" : confirmLabel}
-          </Button>
+            {pending ? "Working…" : confirmLabel}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>
