@@ -16,7 +16,7 @@ EliseLAB: a pnpm workspace. A Worker clones a public GitHub repo into a Cloudfla
 ## Commands
 
 ```bash
-pnpm check:apps                              # tsc, oxlint, vitest and the oxfmt format check for every project: one line on success, the tail of each failure; the pre-commit hook runs the changed ones and checks the staged files' format
+pnpm check:apps                              # tsc, oxlint, vitest and the oxfmt format check for every project: one line on success, the tail of each failure; the pre-commit hook runs the changed ones and checks the staged files' format; a project whose files are unchanged since its check last passed on this machine is skipped (`CHECK_NO_CACHE=1` runs it)
 pnpm format                                  # rewrite TS, TSX, JS, MJS and CSS with oxfmt (root `.oxfmtrc.json`); run it again if `pnpm format:check` still lists files
 pnpm format:check                            # list the files oxfmt would change, counted per project; writes nothing
 pnpm dev                                     # engine (8787), dashboard (3100) and marketing site (3200) together; first run: create `.dev.vars` in each app; `pnpm env:check <app>` names the keys to set and the app's `.env.schema` gives safe local values under `@example` (engine `DATABASE_URL`: `packages/db-elise/.env`); in a worktree, `pnpm worktree:env` links the main checkout's files instead. Up when `curl -s -o /dev/null -w "%{http_code}" localhost:8787/me` prints 401
