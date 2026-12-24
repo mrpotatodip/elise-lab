@@ -147,9 +147,11 @@ const takeLock = async () => {
 };
 
 const HEAVIEST = ["apps/elise-engine-api", "apps/elise-runner-cli"];
+// Two at a time: each project's compiler and test workers already use several cores, and five
+// side by side on a 10-core, 16 GB machine took about twice as long as two.
 const concurrency = () => {
   const set = Number.parseInt(process.env.CHECK_CONCURRENCY ?? "", 10);
-  return set > 0 ? set : Math.max(2, Math.floor(os.availableParallelism() / 2));
+  return set > 0 ? set : 2;
 };
 
 const runAll = async (dirs) => {
