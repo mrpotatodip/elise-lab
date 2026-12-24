@@ -67,6 +67,7 @@ const textOf = (line) => [
 
 const copyOf = (file, source) => {
   const lines = source.split("\n");
+  if (file.endsWith(".md")) return lines.map((line) => [line, [line]]);
   if (!file.endsWith(".astro")) return lines.map((line) => [line, stringsOf(line)]);
   let fences = 0;
   return lines.map((line) => {
@@ -108,6 +109,7 @@ for (const file of [
   "src/pages/faq.astro",
   "src/pages/install.astro",
   "src/pages/open-source.astro",
+  ...fs.readdirSync("src/pages/docs").map((name) => `src/pages/docs/${name}`),
 ])
   failures.push(...checkCopy(file, fs.readFileSync(file, "utf8")));
 
