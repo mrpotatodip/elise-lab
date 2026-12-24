@@ -33,6 +33,15 @@ export const runnerPickable = (runner: Runner): boolean => runner.mine === true 
 export const runnerCanStart = (runner: Runner, nowMs: number): boolean =>
   runnerPickable(runner) && runnerShownState(runner, nowMs) === "connected";
 
+export const runnerStartProblem = (runners: readonly Runner[], nowMs: number): string | null => {
+  const mine = runners.filter(runnerPickable);
+  if (mine.some((runner) => runnerCanStart(runner, nowMs))) return null;
+  if (mine.length === 0) return "You have no Runner connected. Connect one to start a scan.";
+  if (mine.length > 1)
+    return "None of your Runners is running. Run elise run on one of those computers to start a scan.";
+  return `${mine[0].name} is not running. Run elise run on that computer to start a scan.`;
+};
+
 // -----
 // Who added the Runner. An older engine sends no name, and a
 // person with no name on record gives null: then the line is

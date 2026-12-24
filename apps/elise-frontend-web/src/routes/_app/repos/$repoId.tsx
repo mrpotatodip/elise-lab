@@ -4,6 +4,7 @@ import { RepoParamSchema } from "@repo/contracts/elise";
 import { z } from "zod";
 import { orNotFound } from "#/lib/or-not-found";
 import { RepoDetail, RepoDetailSkeleton, repoName, repoQuery } from "#/modules/repo";
+import { scanStartOf } from "#/modules/scan";
 import { ShellRouteNotFound } from "#/modules/shell";
 
 const SearchSchema = z.object({ branch: z.string().min(1).optional() }).catch({});
@@ -40,7 +41,12 @@ export const Route = createFileRoute("/_app/repos/$repoId")({
         params: { repoId: params.repoId, branchId: target.id },
         replace: true,
       });
-    return { name: repoName(repo.url) };
+    return {
+      name: repoName(repo.url),
+      scanStart: repo.removedAt
+        ? undefined
+        : scanStartOf({ url: repo.url, isArchive: repo.provider === "upload", repoId: params.repoId }),
+    };
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Repository"} · Elise` }] }),
   pendingComponent: RepoDetailSkeleton,

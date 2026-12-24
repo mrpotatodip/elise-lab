@@ -3,19 +3,17 @@ import { Card } from "#/components/ui/card";
 import { Progress } from "#/components/ui/progress";
 import type { ScanStatus } from "../schemas";
 import { scanPlural } from "../utils";
-import { ScanNewDialog } from "./scan-new-dialog";
 import { ScanRepoLink } from "./scan-repo-link";
 import { ScanStatusBadge } from "./scan-status-badge";
 import { ScanTime } from "./scan-time";
 
-type ColumnProps = { label: string; footer?: ReactNode; children: ReactNode };
+type ColumnProps = { label: string; children: ReactNode };
 
-function Column({ label, footer, children }: ColumnProps) {
+function Column({ label, children }: ColumnProps) {
   return (
-    <section aria-label={label} className="grid grid-rows-[auto_1fr_auto] gap-4 p-6">
+    <section aria-label={label} className="grid grid-rows-[auto_1fr] gap-4 p-6">
       <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
       <div className="grid content-start gap-4">{children}</div>
-      {footer}
     </section>
   );
 }
@@ -41,7 +39,7 @@ export function ScanListSummary({ scans, more = false }: { scans: readonly ScanS
   return (
     <section aria-label="Scans summary">
       <Card className="grid overflow-hidden lg:grid-cols-3 lg:divide-x">
-        <Column label="Scans" footer={<ScanNewDialog label="New scan" size="sm" variant="outline" />}>
+        <Column label="Scans">
           <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
             {scans.length}
             {more && "+"}

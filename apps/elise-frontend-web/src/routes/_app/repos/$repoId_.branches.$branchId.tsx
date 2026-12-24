@@ -11,7 +11,7 @@ import {
   repoName,
   repoQuery,
 } from "#/modules/repo";
-import { verdictQuery } from "#/modules/scan";
+import { scanStartOf, verdictQuery } from "#/modules/scan";
 import { ShellRouteNotFound } from "#/modules/shell";
 
 export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")({
@@ -40,7 +40,21 @@ export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")(
         (a, b) =>
           Number(b.isDefault) - Number(a.isDefault) || (b.latestScanAt ?? "").localeCompare(a.latestScanAt ?? ""),
       );
-    return { name: repoName(repo.url), branch: branch.name, repoId: params.repoId, branchId: branch.id, branches };
+    return {
+      name: repoName(repo.url),
+      branch: branch.name,
+      repoId: params.repoId,
+      branchId: branch.id,
+      branches,
+      scanStart: repo.removedAt
+        ? undefined
+        : scanStartOf({
+            url: repo.url,
+            isArchive: repo.provider === "upload",
+            repoId: params.repoId,
+            branch: branch.name,
+          }),
+    };
   },
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData ? `${loaderData.name} · ${loaderData.branch}` : "Branch"} · Elise` }],
