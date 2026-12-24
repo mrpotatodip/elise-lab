@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use std::path::PathBuf;
 use support::{Engine, Runner};
@@ -30,6 +30,6 @@ fn the_readme_command_reference_is_what_the_cli_generates() {
 
     assert_eq!(
         current, wanted,
-        "the README command reference is stale: run `ELISE_UPDATE_README=1 cargo test -p elise-runner-cli --test readme` in apps/elise-runner-cli"
+        "the README command reference is stale: run `ELISE_UPDATE_README=1 cargo test -p elise-runner-cli --test it readme::` in apps/elise-runner-cli"
     );
 }

@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use serde_json::Value;
 use support::{Engine, Output, Runner, ACCOUNT_NAME, CODE, RUNNER_NAME};

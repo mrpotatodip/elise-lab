@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use support::{Engine, Runner, ACCOUNT_NAME, CODE, RUNNER_NAME};
 

@@ -6,7 +6,7 @@ The Runner: one Cargo workspace with `core` (pairing, login, the token store and
 
 ```bash
 pnpm --filter elise-runner-cli check                  # cargo fmt, clippy (-D warnings) and the core and cli tests (cargo nextest when installed, else cargo test)
-cargo test -p elise-runner-cli --test ledger          # one test file, from this folder
+cargo test -p elise-runner-cli --test it ledger::     # one test file, from this folder; list a new file in cli/tests/main/it.rs
 pnpm --filter elise-runner-cli runner:install-local   # build this checkout's `elise` and install it over ~/.local/bin/elise: ask first. `elise --version` then names the commit
 ```
 

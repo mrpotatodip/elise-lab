@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use serde_json::{json, Value};
 use support::{archive_job, job_with_profile, numbered_lines, zip_of, Engine, Runner, Stubs, CODE};

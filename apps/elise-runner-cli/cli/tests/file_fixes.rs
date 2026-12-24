@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use support::{job_with_profile, Engine, Runner, Stubs, CODE};
 
