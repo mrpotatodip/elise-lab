@@ -26,9 +26,19 @@ const makeFixture = (projects, dependencies = {}, { reads = {}, files = {} } = {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-changed-"));
   fixtures.push(root);
   fs.mkdirSync(path.join(root, "scripts"));
-  const parts = ["cache-key", "changed", "format", "oracle-skills", "output", "projects", "reads", "rules", "run"].map(
-    (part) => `check-${part}`,
-  );
+  const parts = [
+    "cache-key",
+    "changed",
+    "format",
+    "inputs",
+    "oracle-skills",
+    "output",
+    "passed",
+    "projects",
+    "reads",
+    "rules",
+    "run",
+  ].map((part) => `check-${part}`);
   for (const name of [...parts, "pick-projects"]) {
     fs.copyFileSync(path.join(scriptsDir, `${name}.mjs`), path.join(root, `scripts/${name}.mjs`));
   }
@@ -148,6 +158,41 @@ describe("check-changed", () => {
       lines.map((l) => l.split(/\s+/)[0]),
       ["apps/a", "apps/b", "apps/c", "packages/d"],
     );
+  });
+
+  describe("skipping a project that already passed", () => {
+    const skipped = /unchanged since their last pass/;
+    const passedOnce = (check = "node -e 0") => {
+      const projects = { "apps/one": check, "packages/two": "node -e 0" };
+      const root = makeFixture(projects, {}, { files: { "apps/one/a.txt": "a\n" } });
+      run(root, { ci: false });
+      return root;
+    };
+
+    it("skips it while its files are the same", () => {
+      assert.match(run(passedOnce(), { ci: false }).stdout, /2 unchanged since their last pass/);
+    });
+
+    for (const [change, file] of [
+      ["an unstaged edit", "apps/one/a.txt"],
+      ["a new untracked file", "apps/one/b.txt"],
+    ]) {
+      it(`runs it again after ${change}`, () => {
+        const root = passedOnce();
+        fs.appendFileSync(path.join(root, file), "b\n");
+        assert.match(run(root, { ci: false }).stdout, /2 projects, 1 unchanged/);
+      });
+    }
+
+    it("never remembers a failure", () => {
+      const root = passedOnce('node -e "process.exit(1)"');
+      assert.notEqual(run(root, { ci: false }).status, 0);
+    });
+
+    it("runs it when told not to use the cache", () => {
+      const { stdout } = run(passedOnce(), { ci: false, env: { CHECK_NO_CACHE: "1" } });
+      assert.doesNotMatch(stdout, skipped);
+    });
   });
 
   describe("--base", () => {

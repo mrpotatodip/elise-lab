@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { LINE_WIDTH, TAIL_LINES } from "./check-output.mjs";
+import { passCache } from "./check-passed.mjs";
 
 // A hung project fails with its name instead of holding the run forever.
 const PROJECT_TIMEOUT_MS = (Number.parseFloat(process.env.CHECK_PROJECT_TIMEOUT_MIN ?? "") || 20) * 60_000;
@@ -166,7 +167,14 @@ const runAll = async (dirs) => {
   const worker = async () => {
     while (next < order.length) {
       const { dir, index } = order[next++];
+      // Asked after the lock: a check that just ran in another session counts.
+      const cache = passCache(dir);
+      if (cache.seen()) {
+        results[index] = { dir, status: 0, output: "", ms: 0, unchanged: true };
+        continue;
+      }
       results[index] = await runCheck(dir, env);
+      if (results[index].status === 0) cache.record();
     }
   };
   await Promise.all(Array.from({ length: slots }, worker));
@@ -189,9 +197,12 @@ export const runProjects = async (dirs) => {
   const release = present.length ? await takeLock() : () => {};
   const started = Date.now();
   const results = await runAll(present).finally(release);
-  const timings = results.map((r) => `${r.dir}  ${seconds(r.ms)}  ${r.status === 0 ? "ok" : "fail"}`);
+  const timings = results.map(
+    (r) => `${r.dir}  ${seconds(r.ms)}  ${r.unchanged ? "unchanged" : r.status === 0 ? "ok" : "fail"}`,
+  );
   return {
     ran: results.length,
+    unchanged: results.filter((r) => r.unchanged).length,
     timings: [...timings, `total  ${seconds(Date.now() - started)}`],
     failures: results.filter((r) => r.status !== 0).map(failureOf),
   };
