@@ -57,7 +57,7 @@ describe("scanActivity", () => {
   const now = new Date("2026-11-08T12:00:00Z");
 
   it("returns one bucket per day ending today", () => {
-    const days = scanActivity([], 3, now);
+    const days = scanActivity([], 3, now, "UTC");
     expect(days.map((d) => d.key)).toEqual(["2026-11-06", "2026-11-07", "2026-11-08"]);
   });
 
@@ -71,9 +71,19 @@ describe("scanActivity", () => {
       ],
       3,
       now,
+      "UTC",
     );
     expect(days[2]).toMatchObject({ succeeded: 1, failed: 1, active: 1, total: 3 });
     expect(days.reduce((sum, d) => sum + d.total, 0)).toBe(3);
+  });
+
+  it("puts a scan on the reader's day, not the UTC day", () => {
+    const late = [{ createdAt: "2026-11-07T18:00:00Z", status: "succeeded" as const }];
+    const days = scanActivity(late, 2, now, "Asia/Manila");
+    expect(days.map((d) => [d.key, d.total])).toEqual([
+      ["2026-11-07", 0],
+      ["2026-11-08", 1],
+    ]);
   });
 });
 
@@ -83,6 +93,7 @@ describe("scanActivity and a stopped Scan", () => {
       [{ createdAt: "2026-11-08T01:00:00Z", status: "stopped" }],
       1,
       new Date("2026-11-08T12:00:00Z"),
+      "UTC",
     );
 
     expect(days[0]).toMatchObject({ succeeded: 0, failed: 0, active: 0, total: 0 });

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { retryRead } from "#/lib/engine-timeout";
+import { useHydrated } from "#/lib/use-hydrated";
 import { verdictBlockers } from "../utils/verdict-blockers";
 import { verdictQuery } from "./scan-queries";
 
@@ -17,5 +18,5 @@ export function useVerdictBlockers(repoId: string, commit: string | undefined): 
     select: verdictBlockers,
     retry: retryRead,
   });
-  return data ?? NONE;
+  return useHydrated() && data ? data : NONE;
 }

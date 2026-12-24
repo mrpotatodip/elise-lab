@@ -47,9 +47,10 @@ describe("repoSubtitle", () => {
 });
 
 describe("summaryStanding", () => {
-  const attention = { defaultBranch: "main", scans: 1, open: open(2) };
-  const clear = { defaultBranch: "main", scans: 1, open: open(0) };
-  const noBranch = { defaultBranch: null, scans: 2, open: open(0) };
+  const attention = { defaultBranch: "main", scans: 1, lastScanStatus: "succeeded" as const, open: open(2) };
+  const clear = { defaultBranch: "main", scans: 1, lastScanStatus: "succeeded" as const, open: open(0) };
+  const noBranch = { defaultBranch: null, scans: 2, lastScanStatus: "succeeded" as const, open: open(0) };
+  const neverScanned = { defaultBranch: "main", scans: 0, lastScanStatus: null, open: open(0) };
 
   it.each([
     [
@@ -64,7 +65,11 @@ describe("summaryStanding", () => {
       [attention, noBranch],
       "1 of 1 scanned repository has something still open. The most urgent is first.",
     ],
-    ["no repository with a branch", [noBranch], "No repository has a tracked branch yet, so nothing is listed."],
+    [
+      "no branch has a finished scan",
+      [noBranch, neverScanned],
+      "No tracked branch has a finished scan yet, so nothing is listed.",
+    ],
   ])("says it plainly when %s", (_name, repos, expected) => {
     expect(summaryStanding(repos)).toBe(expected);
   });

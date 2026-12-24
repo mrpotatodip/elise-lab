@@ -13,13 +13,13 @@ import { rankRepos, repoListName, reposQuery, repoTotals, RepoOpenFindings, type
 import { ScanSeverityDots, ScanStatusBadge, ScanTime } from "#/modules/scan";
 import { ShellPageHeader } from "#/modules/shell";
 import { SUMMARY_COPY } from "../constants";
-import { repoBadge, repoStatus, repoSubtitle, summaryStanding } from "../utils";
+import { isListed, repoBadge, repoStatus, repoSubtitle, summaryStanding } from "../utils";
 
 type ColumnProps = { label: string; children: ReactNode };
 
 function Column({ label, children }: ColumnProps) {
   return (
-    <section aria-label={label} className="grid content-start gap-4 p-6">
+    <section aria-label={label} className="grid grid-cols-1 content-start gap-4 p-6">
       <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
       {children}
     </section>
@@ -27,10 +27,11 @@ function Column({ label, children }: ColumnProps) {
 }
 
 function SummaryOverview({ repos }: { repos: readonly Repo[] }) {
-  const scanned = repos.filter((repo) => repo.defaultBranch !== null);
+  const scanned = repos.filter(isListed);
+  if (scanned.length === 0) return null;
   const needing = scanned.filter((repo) => repoStatus(repo) === "attention");
   const clear = scanned.length - needing.length;
-  const percent = scanned.length > 0 ? Math.round((clear / scanned.length) * 100) : 0;
+  const percent = Math.round((clear / scanned.length) * 100);
   const totals = repoTotals(repos);
   const notRated = totals.total - Object.values(totals.severity).reduce((sum, count) => sum + count, 0);
 
@@ -103,7 +104,9 @@ function SummaryOverview({ repos }: { repos: readonly Repo[] }) {
                       params={{ repoId: repo.id }}
                       className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <span className="truncate text-sm font-medium">{repoListName(repo.url)}</span>
+                      <span title={repoListName(repo.url)} className="min-w-0 truncate text-sm font-medium">
+                        {repoListName(repo.url)}
+                      </span>
                       <span className="flex shrink-0 items-center gap-2">
                         {repo.open.regressed > 0 && (
                           <Badge variant="destructive">{repo.open.regressed} came back</Badge>
@@ -157,10 +160,10 @@ const columns = column.columns([
     id: "open",
     header: "What is open",
     cell: ({ row }) =>
-      row.original.defaultBranch === null ? (
-        <span className="text-muted-foreground">Not listed</span>
-      ) : (
+      isListed(row.original) ? (
         <RepoOpenFindings open={row.original.open} />
+      ) : (
+        <span className="text-muted-foreground">Not listed</span>
       ),
   }),
   column.display({

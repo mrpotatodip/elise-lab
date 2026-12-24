@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { retryRead } from "#/lib/engine-timeout";
+import { useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
 import { hasOwnReport, useGettingStartedFlag } from "#/modules/getting-started";
 import { runnerShownState, runnersQuery } from "#/modules/runner";
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   const { user } = Route.useRouteContext();
+  const hydrated = useHydrated();
   const showDashboard = !isWatcher(user?.powers ?? []);
   const { data } = useQuery({ ...scansQuery(), enabled: showDashboard, retry: retryRead });
   const { repos, repoCount, running, total } = scanSidebarItems(data?.scans ?? []);
@@ -62,8 +64,8 @@ function AppLayout() {
       repos={repos}
       repoCount={repoCount}
       showTeam={showTeam}
-      memberCount={team?.members.length ?? null}
-      groupCount={groups?.length ?? null}
+      memberCount={hydrated ? (team?.members.length ?? null) : null}
+      groupCount={hydrated ? (groups?.length ?? null) : null}
       showRunners={showRunners}
       showPlan={showDashboard && hasAccessPower(user?.powers ?? [], "company:plan:read")}
       showSignals={showDashboard && hasAccessPower(user?.powers ?? [], "company:signals:update")}

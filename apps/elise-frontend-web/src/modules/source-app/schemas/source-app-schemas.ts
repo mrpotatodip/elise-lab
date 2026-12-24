@@ -26,6 +26,8 @@ export const SourcePullSearchSchema = z.object({
   pr: z.coerce.number().int().positive(),
 });
 
+export const SourcePullLinkSchema = SourcePullSearchSchema.or(z.object({ pr: z.undefined() })).catch({ pr: undefined });
+
 export type SourcePullSearch = z.infer<typeof SourcePullSearchSchema>;
 
 export const SourceAppInstalledSchema = z.object({ installId: z.string() });

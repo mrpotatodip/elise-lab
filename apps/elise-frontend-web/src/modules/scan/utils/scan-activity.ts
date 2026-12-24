@@ -14,8 +14,19 @@ type ScanActivityInput = { createdAt: string; status: ScanState };
 const DAY_MS = 86_400_000;
 const LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 
-export function scanActivity(scans: readonly ScanActivityInput[], days: number, now: Date): ScanActivityDay[] {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+const dayKeyIn = (timeZone: string | undefined) => {
+  const format = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+  return (at: Date) => format.format(at);
+};
+
+export function scanActivity(
+  scans: readonly ScanActivityInput[],
+  days: number,
+  now: Date,
+  timeZone?: string,
+): ScanActivityDay[] {
+  const dayKey = dayKeyIn(timeZone);
+  const today = Date.parse(dayKey(now));
   const buckets = Array.from({ length: days }, (_, index) => {
     const start = today - (days - 1 - index) * DAY_MS;
     return {
@@ -30,7 +41,7 @@ export function scanActivity(scans: readonly ScanActivityInput[], days: number, 
   const byKey = new Map(buckets.map((bucket) => [bucket.key, bucket]));
 
   for (const scan of scans) {
-    const bucket = byKey.get(scan.createdAt.slice(0, 10));
+    const bucket = byKey.get(dayKey(new Date(scan.createdAt)));
     if (!bucket || scan.status === "stopped") continue;
     bucket.total += 1;
     if (scan.status === "succeeded") bucket.succeeded += 1;

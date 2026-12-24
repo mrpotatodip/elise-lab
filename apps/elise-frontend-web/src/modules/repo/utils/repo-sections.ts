@@ -10,14 +10,7 @@ export type RepoSection = {
   name: string;
   repos: Repo[];
   totals: ReturnType<typeof repoTotals>;
-  lastScanAt: string | null;
 };
-
-const latest = (repos: readonly Repo[]) =>
-  repos.reduce<string | null>(
-    (best, repo) => (repo.lastScanAt !== null && (best === null || repo.lastScanAt > best) ? repo.lastScanAt : best),
-    null,
-  );
 
 export function repoSections(
   repos: readonly Repo[],
@@ -31,7 +24,6 @@ export function repoSections(
     name,
     repos: rows.filter(show),
     totals: repoTotals(rows),
-    lastScanAt: latest(rows),
   });
   const named = projects
     .toSorted((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id))

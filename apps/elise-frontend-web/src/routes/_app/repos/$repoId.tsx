@@ -1,7 +1,10 @@
 import { Suspense } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { RepoParamSchema } from "@repo/contracts/elise";
 import { z } from "zod";
+import { orNotFound } from "#/lib/or-not-found";
 import { RepoDetail, RepoDetailSkeleton, repoName, repoQuery } from "#/modules/repo";
+import { ShellRouteNotFound } from "#/modules/shell";
 
 const SearchSchema = z.object({ branch: z.string().min(1).optional() }).catch({});
 
@@ -23,7 +26,10 @@ export const Route = createFileRoute("/_app/repos/$repoId")({
   validateSearch: SearchSchema,
   loaderDeps: ({ search }) => ({ branch: search.branch }),
   loader: async ({ context, params, deps }) => {
-    const repo = await context.queryClient.query({ ...repoQuery(params.repoId), staleTime: "static" });
+    if (!RepoParamSchema.safeParse(params).success) throw notFound();
+    const repo = await context.queryClient
+      .query({ ...repoQuery(params.repoId), staleTime: "static" })
+      .catch(orNotFound);
     const target =
       repo.branches.find((branch) => branch.name === deps.branch) ??
       repo.branches.find((branch) => branch.isDefault) ??
@@ -38,6 +44,7 @@ export const Route = createFileRoute("/_app/repos/$repoId")({
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Repository"} · Elise` }] }),
   pendingComponent: RepoDetailSkeleton,
+  notFoundComponent: ShellRouteNotFound,
   component: RepoPage,
 });
 

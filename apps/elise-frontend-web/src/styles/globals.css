@@ -338,13 +338,14 @@
 }
 :root[data-theme="moonlight"] [data-slot="page-header"] {
   text-shadow:
-    0 0 22px oklch(0.12 0.03 268 / 0.9),
-    0 0 10px oklch(0.12 0.03 268 / 0.95),
-    0 1px 3px oklch(0.1 0.03 268 / 0.9);
+    0 0 26px oklch(0.12 0.03 268 / 0.95),
+    0 0 12px oklch(0.12 0.03 268),
+    0 0 6px oklch(0.12 0.03 268),
+    0 0 2px oklch(0.1 0.03 268);
 }
 :root[data-theme="moonlight"] [data-slot="page-header"] .text-muted-foreground,
 :root[data-theme="moonlight"] .text-muted-foreground[data-slot="page-header"] {
-  color: oklch(0.9 0.008 258);
+  color: oklch(0.95 0.008 258);
 }
 /* Sign-in and the other public pages speak the marketing site's hero: the
    tagline ends in its serif italic, the subline is a stronger ink than muted

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Undo2 } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { retryRead } from "#/lib/engine-timeout";
+import { useHydrated } from "#/lib/use-hydrated";
 import { scanDiffQuery } from "../hooks";
 import { scanPlural } from "../utils";
 
@@ -14,7 +15,8 @@ import { scanPlural } from "../utils";
 // -----
 export function ScanChangeAlerts({ scanId }: { scanId: string }) {
   const { data } = useQuery({ ...scanDiffQuery(scanId), retry: retryRead });
-  if (!data || data.previousScanId === null) return null;
+  const hydrated = useHydrated();
+  if (!hydrated || !data || data.previousScanId === null) return null;
 
   const back = data.regressed.length;
   const unchecked = data.notRechecked.length;

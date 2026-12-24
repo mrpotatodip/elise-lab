@@ -31,8 +31,8 @@ function RepoBody({ repo, showOwner }: { repo: ShellRepo; showOwner: boolean }) 
   return (
     <>
       <span className="flex min-w-0 flex-1" title={`${repo.owner}/${repo.name}`}>
-        {showOwner && repo.owner && <span className="min-w-0 truncate">{repo.owner}/</span>}
-        <span className="max-w-full shrink-0 truncate text-foreground">{repo.name}</span>
+        {showOwner && repo.owner && <span className="max-w-[70%] shrink-0 truncate">{repo.owner}/</span>}
+        <span className="min-w-0 truncate text-foreground">{repo.name}</span>
       </span>
       {repo.isPrivate && (
         <>

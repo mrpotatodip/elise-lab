@@ -1,3 +1,4 @@
+import { repoHasResult } from "#/lib/repo-result";
 import type { Repo, RepoFinding } from "#/modules/repo";
 import { SUMMARY_COPY } from "../constants";
 
@@ -6,12 +7,18 @@ export type RepoStatus = "clear" | "attention" | "no_branch" | "not_scanned";
 // -----
 // A repository with no default branch is either never scanned, or scanned
 // without a branch being tracked (a scan of a pasted commit, say). The
-// two are not the same thing, and the second says so.
+// two are not the same thing, and the second says so. A tracked branch
+// is "clear" only once a scan of it has finished.
 // -----
-export const repoStatus = (repo: Pick<Repo, "defaultBranch" | "open" | "scans">): RepoStatus => {
+type ScannedRepo = Pick<Repo, "defaultBranch" | "open" | "scans" | "lastScanStatus">;
+
+export const repoStatus = (repo: ScannedRepo): RepoStatus => {
   if (repo.defaultBranch === null) return repo.scans > 0 ? "no_branch" : "not_scanned";
-  return repo.open.total === 0 ? "clear" : "attention";
+  if (repo.open.total > 0) return "attention";
+  return repoHasResult(repo) ? "clear" : "not_scanned";
 };
+
+export const isListed = (repo: ScannedRepo) => ["clear", "attention"].includes(repoStatus(repo));
 
 export const REPO_STATUS_BADGE = {
   clear: { label: "Clear", variant: "success" },
@@ -24,7 +31,7 @@ export const REPO_STATUS_BADGE = {
 // "Clear" rests on earlier scans. When the newest one failed it found
 // nothing because it did not finish, so the badge does not say green.
 // -----
-export const repoBadge = (repo: Pick<Repo, "defaultBranch" | "open" | "scans" | "lastScanStatus">) => {
+export const repoBadge = (repo: ScannedRepo) => {
   const status = repoStatus(repo);
   if (status === "clear" && repo.lastScanStatus === "failed")
     return { label: "Nothing open, last scan failed", variant: "warning" } as const;
@@ -63,11 +70,11 @@ export const repoSubtitle = (repo: Pick<Repo, "defaultBranch" | "scans">): strin
 // -----
 // One sentence on where the workspace stands, for a reader who will not
 // add up the rows: how many of the scanned repositories have something
-// open. A repository with no tracked branch has nothing to count.
+// open. A repository with no finished scan has nothing to count.
 // -----
-export const summaryStanding = (repos: readonly Pick<Repo, "defaultBranch" | "open" | "scans">[]): string => {
-  const scanned = repos.filter((repo) => repo.defaultBranch !== null);
-  if (scanned.length === 0) return "No repository has a tracked branch yet, so nothing is listed.";
+export const summaryStanding = (repos: readonly ScannedRepo[]): string => {
+  const scanned = repos.filter(isListed);
+  if (scanned.length === 0) return "No tracked branch has a finished scan yet, so nothing is listed.";
   const open = scanned.filter((repo) => repoStatus(repo) === "attention").length;
   const noun = scanned.length === 1 ? "repository" : "repositories";
   if (open === 0) return `Nothing is open in the ${scanned.length} scanned ${noun}.`;

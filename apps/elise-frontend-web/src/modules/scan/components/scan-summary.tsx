@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "#/components/ui/card";
+import { useHydrated } from "#/lib/use-hydrated";
 import { retryRead } from "#/lib/engine-timeout";
 import { scanDiffQuery } from "../hooks";
 import { SEVERITIES, type ScanStatus } from "../schemas";
@@ -20,7 +21,7 @@ type ColumnProps = { label: string; children: ReactNode };
 
 function Column({ label, children }: ColumnProps) {
   return (
-    <section aria-label={label} className="grid content-start gap-4 p-6">
+    <section aria-label={label} className="grid grid-cols-1 content-start gap-4 p-6">
       <h2 className="text-sm font-medium text-muted-foreground">{label}</h2>
       {children}
     </section>
@@ -43,7 +44,8 @@ function Line({ label, value }: { label: string; value: ReactNode }) {
 export function ScanSummary({ scan }: { scan: ScanStatus }) {
   const { summary, usage, commitTotals } = scan;
   const comparable = hasScanComparison(scan);
-  const { data: diff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable, retry: retryRead });
+  const { data: loadedDiff } = useQuery({ ...scanDiffQuery(scan.scanId), enabled: comparable, retry: retryRead });
+  const diff = useHydrated() ? loadedDiff : undefined;
   if (!summary && !usage) return null;
 
   const full = scan.skill === "full";

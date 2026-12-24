@@ -53,13 +53,11 @@ describe("repoSections", () => {
     expect(sections[1]?.repos.map((r) => r.id)).toEqual(["a", "c"]);
   });
 
-  it("sums each header from its rows and takes the latest Scan time", () => {
+  it("sums each header from its rows", () => {
     const webSection = sections[1];
     expect(webSection?.totals.total).toBe(5);
     expect(webSection?.totals.severity.critical).toBe(3);
     expect(webSection?.totals.severity.high).toBe(2);
-    expect(webSection?.lastScanAt).toBe("2026-05-01T00:00:00Z");
-    expect(sections[0]?.lastScanAt).toBeNull();
   });
 
   it("lists a Repo of an unknown Project as Ungrouped and omits an empty Ungrouped", () => {

@@ -1,6 +1,8 @@
 import { Suspense } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { noop } from "@tanstack/react-query";
+import { RepoParamSchema } from "@repo/contracts/elise";
+import { orNotFound } from "#/lib/or-not-found";
 import {
   repoBranchHistory,
   RepoDetail,
@@ -10,10 +12,14 @@ import {
   repoQuery,
 } from "#/modules/repo";
 import { verdictQuery } from "#/modules/scan";
+import { ShellRouteNotFound } from "#/modules/shell";
 
 export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")({
   loader: async ({ context, params }) => {
-    const repo = await context.queryClient.query({ ...repoQuery(params.repoId), staleTime: "static" });
+    if (!RepoParamSchema.safeParse(params).success) throw notFound();
+    const repo = await context.queryClient
+      .query({ ...repoQuery(params.repoId), staleTime: "static" })
+      .catch(orNotFound);
     const branch = repo.branches.find((item) => item.id === params.branchId);
     if (!branch) throw redirect({ to: "/repos/$repoId", params: { repoId: params.repoId }, replace: true });
     await context.queryClient.infiniteQuery({
@@ -40,6 +46,7 @@ export const Route = createFileRoute("/_app/repos/$repoId_/branches/$branchId")(
     meta: [{ title: `${loaderData ? `${loaderData.name} · ${loaderData.branch}` : "Branch"} · Elise` }],
   }),
   pendingComponent: RepoDetailSkeleton,
+  notFoundComponent: ShellRouteNotFound,
   component: BranchPage,
 });
 

@@ -1,3 +1,4 @@
+import { repoHasResult } from "#/lib/repo-result";
 import type { Repo } from "../schemas";
 import { repoListName } from "./repo-name";
 
@@ -19,7 +20,7 @@ export type OverviewAction = {
 
 export type OverviewBudget = { budgetApplies?: boolean; budgetUsd: number; spentUsd: number; reservedUsd: number };
 
-export type OverviewVerdict = { tone: "danger" | "warning" | "success"; word: string; line: string };
+export type OverviewVerdict = { tone: "danger" | "warning" | "success" | "neutral"; word: string; line: string };
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const short = (name: string) => name.split("/").pop() ?? name;
@@ -140,7 +141,7 @@ export function overviewActions(repos: readonly Repo[], budget?: OverviewBudget)
     });
   }
 
-  const unscanned = sharesOf(repos, (r) => (r.defaultBranch === null && r.lastScanStatus !== "failed" ? 1 : 0));
+  const unscanned = sharesOf(repos, (r) => (r.scans === 0 ? 1 : 0));
   if (unscanned.length > 0 && top(unscanned)) {
     actions.push({
       key: "unscanned",
@@ -175,7 +176,7 @@ export function overviewActions(repos: readonly Repo[], budget?: OverviewBudget)
   return actions;
 }
 
-export function overviewVerdict(actions: readonly OverviewAction[]): OverviewVerdict {
+export function overviewVerdict(repos: readonly Repo[], actions: readonly OverviewAction[]): OverviewVerdict {
   const urgent = actions.filter((a) => a.tone === "danger");
   const failed = actions.find((a) => a.key === "failed");
   const parts = [
@@ -192,14 +193,17 @@ export function overviewVerdict(actions: readonly OverviewAction[]): OverviewVer
       word: "Almost there",
       line: parts.join(" ") || "Nothing is urgent, but some things need a look.",
     };
-  return { tone: "success", word: "Ready to ship", line: "Nothing needs anyone right now." };
+  if (!repos.some(repoHasResult))
+    return {
+      tone: "neutral",
+      word: "Not scanned yet",
+      line: "No branch has a finished scan, so there is nothing to judge.",
+    };
+  return {
+    tone: "success",
+    word: "Ready to ship",
+    line: repos.every(repoHasResult)
+      ? "Nothing needs anyone right now."
+      : "Nothing needs anyone in the repositories scanned so far.",
+  };
 }
-
-export const overviewLatestScanAt = (repos: readonly Repo[]) =>
-  repos.reduce<string | null>(
-    (latest, repo) =>
-      repo.lastScanStatus === "succeeded" && repo.lastScanAt !== null && (latest === null || repo.lastScanAt > latest)
-        ? repo.lastScanAt
-        : latest,
-    null,
-  );

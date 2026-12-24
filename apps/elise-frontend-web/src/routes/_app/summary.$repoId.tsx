@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { repoFindingsQuery, repoName, reposQuery } from "#/modules/repo";
+import { ShellRouteNotFound } from "#/modules/shell";
 import { SummaryRepoPage, SummaryRepoSkeleton } from "#/modules/summary";
 
 // -----
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/_app/summary/$repoId")({
     return { name: repoName(repo.url) };
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Repository"} · Security status · Elise` }] }),
+  notFoundComponent: ShellRouteNotFound,
   component: SummaryRepoRoute,
 });
 
