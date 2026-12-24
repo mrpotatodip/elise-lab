@@ -58,11 +58,13 @@ describe("the Budget cap typed for a repo's pull request check", () => {
     { text: "24", cap: 24 },
     { text: " 5.5 ", cap: 5.5 },
     { text: "1", cap: 1 },
+    { text: "1,5", cap: 1.5 },
+    { text: "$10", cap: 10 },
   ])("reads $text as $cap", ({ text, cap }) => {
     expect(sourceCheckCapOf(text)).toBe(cap);
   });
 
-  it.each(["", "abc", "0", "0.5", "24.01", "25", "-3", "Infinity"])(
+  it.each(["", "abc", "0", "0.5", "24.01", "25", "-3", "Infinity", "10.555", "1e1", "0x10", "1,500"])(
     "refuses %j, so the engine never gets a cap over the limit",
     (text) => {
       expect(sourceCheckCapOf(text)).toBeNull();

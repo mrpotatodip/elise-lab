@@ -150,6 +150,7 @@ export const getSourcePullDoc = describeRoute({
       "The Worker checks that the login holds a Role in the account named by `x-account-id`.",
       "The pull request must be one the app saw for a repo with the check on, and still open (404 otherwise).",
       "`canStart` is true only for the Runner's owner while the check is on. Nothing here links a Source person to an Elise login.",
+      "`result` is the state and the sentence Source shows on the pull request, judged now over the newest Scan of the current head. It is null with no such Scan, or when its files could not be read.",
     ],
     example: [
       "Read it:",

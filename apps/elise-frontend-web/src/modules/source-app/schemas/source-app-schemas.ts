@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { SOURCE_APP_SETUP_CODE_MAX, SourceRepoNameSchema } from "@repo/contracts/elise";
+import { SOURCE_CHECK_CAP_ERROR } from "../constants";
+import { sourceCheckCapOf } from "../utils/source-check";
 
 export {
   SourceAppInstallBodySchema,
@@ -16,6 +18,7 @@ export type {
   SourceAppInstall,
   SourceAppInstalls,
   SourceInstallRepos,
+  SourcePull,
   SourceRepoCheck,
   SourceRepoCheckBody,
 } from "@repo/contracts/elise";
@@ -29,6 +32,11 @@ export const SourcePullSearchSchema = z.object({
 export const SourcePullLinkSchema = SourcePullSearchSchema.or(z.object({ pr: z.undefined() })).catch({ pr: undefined });
 
 export type SourcePullSearch = z.infer<typeof SourcePullSearchSchema>;
+
+export const SourceCheckFormSchema = z.object({
+  runnerId: z.uuid(),
+  cap: z.string().refine((text) => sourceCheckCapOf(text) !== null, SOURCE_CHECK_CAP_ERROR),
+});
 
 export const SourceAppInstalledSchema = z.object({ installId: z.string() });
 

@@ -1,14 +1,6 @@
-import { Suspense } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { hasAccessPower } from "@repo/contracts/elise";
-import { ShellPageHeader } from "#/modules/shell";
-import {
-  SOURCE_APP_POWER,
-  SourceAppInstallsCard,
-  sourceAppInstallsQuery,
-  SourceRepoChecks,
-  sourceAppSlugQuery,
-} from "#/modules/source-app";
+import { SOURCE_APP_POWER, sourceAppInstallsQuery, SourceAppPage, sourceAppSlugQuery } from "#/modules/source-app";
 
 export const Route = createFileRoute("/_app/settings/integrations/tanstack-source")({
   head: () => ({ meta: [{ title: "TanStack Source · Elise" }] }),
@@ -23,20 +15,3 @@ export const Route = createFileRoute("/_app/settings/integrations/tanstack-sourc
   },
   component: SourceAppPage,
 });
-
-function SourceAppPage() {
-  return (
-    <>
-      <ShellPageHeader
-        title="TanStack Source"
-        description="Repositories on TanStack Source that Elise is installed on."
-      />
-      <Suspense fallback={null}>
-        <SourceAppInstallsCard />
-      </Suspense>
-      <Suspense fallback={null}>
-        <SourceRepoChecks />
-      </Suspense>
-    </>
-  );
-}

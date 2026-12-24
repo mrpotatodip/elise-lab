@@ -15,11 +15,13 @@ export const Route = createFileRoute("/source-app/setup")({
       throw redirect({ to: "/signin", search: { redirect: text ? `/source-app/setup?${text}` : "/source-app/setup" } });
     }
     if (!hasAccessPower(context.user.powers, SOURCE_APP_POWER)) throw redirect({ to: "/overview" });
+    return { accountName: context.user.accountName };
   },
   component: SetupPage,
 });
 
 function SetupPage() {
   const { code } = Route.useSearch();
-  return <SourceAppSetup code={code} />;
+  const { accountName } = Route.useRouteContext();
+  return <SourceAppSetup code={code} accountName={accountName} />;
 }

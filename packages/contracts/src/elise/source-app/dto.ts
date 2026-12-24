@@ -81,13 +81,20 @@ export const SourcePullRequestEventSchema = z.object({
 // The Elise page behind the card's Scan buttons: one pull request of an
 // install, by repo and number. `canStart` is true only for the signed-in
 // Runner owner of an enabled check. `sameRepo` is false for a fork or when
-// Source does not name the head's repository.
+// Source does not name the head's repository. `result` is the answer Source
+// shows on the pull request: null with no Scan of the current head, absent
+// from an engine that does not send it yet.
 // -----
 export const SourcePullParamSchema = z.object({
   installId: z.string().trim().min(1).max(100),
   owner: z.string().trim().toLowerCase().min(1).max(100),
   name: z.string().trim().toLowerCase().min(1).max(100),
   prNumber: z.coerce.number().int().positive(),
+});
+
+export const SourcePullResultSchema = z.object({
+  state: z.enum(["pending", "success", "failure"]),
+  text: z.string(),
 });
 
 export const SourcePullSchema = z.object({
@@ -101,11 +108,13 @@ export const SourcePullSchema = z.object({
   checkEnabled: z.boolean(),
   canStart: z.boolean(),
   scan: z.object({ scanId: z.string(), status: ScanStateSchema, text: z.string() }).nullable(),
+  result: SourcePullResultSchema.nullable().optional(),
 });
 
 export const SourcePullScanStartedSchema = z.object({ scanId: z.string() });
 
 export type SourcePull = z.infer<typeof SourcePullSchema>;
+export type SourcePullResult = z.infer<typeof SourcePullResultSchema>;
 export type SourcePullScanStarted = z.infer<typeof SourcePullScanStartedSchema>;
 export type SourceRepoCheckBody = z.infer<typeof SourceRepoCheckBodySchema>;
 export type SourceRepoCheck = z.infer<typeof SourceRepoCheckSchema>;
