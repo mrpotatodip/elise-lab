@@ -34,4 +34,12 @@ export const SUB_PROCESSORS = [
     receives: "Your email address and your payment details, which you enter on Stripe's own page.",
     neverReceives: "Source code, Findings or Scan records.",
   },
+  {
+    name: "TanStack Source",
+    purpose:
+      "Shows the result of the pull request check on your pull request. We send it results only if you install the Elise app there and turn the check on for a repository.",
+    receives:
+      "Whether the check is pending, passed or failed, with a short reason. How many Findings the pull request introduces at each severity, how many are not proven, and links to the Scan and the pull request in Elise. On a public repository, anyone can read these.",
+    neverReceives: "Source code from us, or the title, location or text of a Finding.",
+  },
 ] as const;

@@ -43,7 +43,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:scripts
+      - id: passed
+        uses: actions/cache@v4
+        with:
+          path: ~/.check-passed
+          key: scripts-passed-${{ hashFiles('scripts/**', 'package.json', 'pnpm-lock.yaml', '.nvmrc', '.github/workflows/check.yml') }}
+      - if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          pnpm test:scripts
+          touch ~/.check-passed
       - run: node scripts/check-changed.mjs $SELECTION --projects '[]'
       - name: Install gitleaks
         env:
@@ -83,17 +91,29 @@ jobs:
           cache: pnpm
       - if: env.RUST == 'true'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
-      - if: env.RUST == 'true'
+      - run: pnpm install --frozen-lockfile
+      # A project whose files did not change since its check last passed is skipped, like the
+      # step cache in .source/workflows/check.ts. The pass is saved only when the job passes.
+      - id: key
+        run: node scripts/check-cache-key.mjs "${{ matrix.project }}" >> "$GITHUB_OUTPUT"
+      - id: passed
+        uses: actions/cache@v4
+        with:
+          path: ~/.check-passed
+          key: check-passed-${{ steps.key.outputs.key }}
+      - if: env.RUST == 'true' && steps.passed.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@aa7c1c80a07a27a84c0aa76d0cef0aad3830e330
         with:
           workspaces: apps/elise-runner-cli
           key: ${{ hashFiles('apps/elise-runner-cli/rust-toolchain.toml') }}
-      - if: env.RUST == 'true'
+      - if: env.RUST == 'true' && steps.passed.outputs.cache-hit != 'true'
         uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347
         with:
           tool: cargo-nextest
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/check-changed.mjs $SELECTION --projects "$PROJECT"
+      - if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          node scripts/check-changed.mjs $SELECTION --projects "$PROJECT"
+          touch ~/.check-passed
         env:
           PROJECT: '["${{ matrix.project }}"]'
 
