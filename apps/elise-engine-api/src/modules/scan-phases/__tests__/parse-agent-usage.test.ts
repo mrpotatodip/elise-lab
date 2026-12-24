@@ -1,5 +1,20 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { parseAgentUsage, sumOrNull } from "#/modules/scan-phases";
+
+const FIXTURE = resolve(__dirname, "../../../../../../packages/contracts/fixtures/usage-line/cases.json");
+const CASES = z
+  .array(
+    z.object({
+      name: z.string(),
+      line: z.record(z.string(), z.unknown()),
+      scanUsage: z.record(z.string(), z.unknown()),
+    }),
+  )
+  .min(1)
+  .parse(JSON.parse(readFileSync(FIXTURE, "utf8")));
 
 const result = {
   type: "result",
@@ -55,6 +70,10 @@ describe("parseAgentUsage", () => {
 
   it.each(["", "not json", "{}", "[]", '{"result":"done"}'])("returns null for %j", (log) => {
     expect(parseAgentUsage(log)).toBeNull();
+  });
+
+  it.each(CASES)("reads the line the Runner writes: $name", ({ line, scanUsage }) => {
+    expect(parseAgentUsage(JSON.stringify(line))).toStrictEqual(scanUsage);
   });
 });
 

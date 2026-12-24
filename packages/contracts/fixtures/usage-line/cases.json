@@ -1,0 +1,120 @@
+[
+  {
+    "name": "every number is there",
+    "usage": {
+      "costUsd": 0.4132,
+      "inputTokens": 1200,
+      "outputTokens": 5400,
+      "cacheReadTokens": 250000,
+      "cacheWriteTokens": 31000,
+      "turns": 14,
+      "durationMs": 91000
+    },
+    "line": {
+      "type": "result",
+      "total_cost_usd": 0.4132,
+      "num_turns": 14,
+      "duration_ms": 91000,
+      "usage": {
+        "input_tokens": 1200,
+        "output_tokens": 5400,
+        "cache_read_input_tokens": 250000,
+        "cache_creation_input_tokens": 31000
+      }
+    },
+    "scanUsage": {
+      "inputTokens": 1200,
+      "outputTokens": 5400,
+      "cacheReadTokens": 250000,
+      "cacheWriteTokens": 31000,
+      "costUsd": 0.4132,
+      "turns": 14,
+      "durationMs": 91000
+    }
+  },
+  {
+    "name": "a run that reported no cost, turns or duration counts them as zero",
+    "usage": {
+      "costUsd": null,
+      "inputTokens": 10,
+      "outputTokens": 20,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "turns": null,
+      "durationMs": null
+    },
+    "line": {
+      "type": "result",
+      "total_cost_usd": 0.0,
+      "num_turns": 0,
+      "duration_ms": 0,
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 20,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0
+      }
+    },
+    "scanUsage": {
+      "inputTokens": 10,
+      "outputTokens": 20,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "costUsd": 0,
+      "turns": 0,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "a sum with float noise is rounded to a millionth of a dollar",
+    "usage": {
+      "costUsd": 14.059999999999999,
+      "inputTokens": 1,
+      "outputTokens": 2,
+      "cacheReadTokens": 3,
+      "cacheWriteTokens": 4,
+      "turns": 3,
+      "durationMs": 1000
+    },
+    "line": {
+      "type": "result",
+      "total_cost_usd": 14.06,
+      "num_turns": 3,
+      "duration_ms": 1000,
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 2,
+        "cache_read_input_tokens": 3,
+        "cache_creation_input_tokens": 4
+      }
+    },
+    "scanUsage": {
+      "inputTokens": 1,
+      "outputTokens": 2,
+      "cacheReadTokens": 3,
+      "cacheWriteTokens": 4,
+      "costUsd": 14.06,
+      "turns": 3,
+      "durationMs": 1000
+    }
+  },
+  {
+    "name": "a line with fields missing (read only: the Runner never writes one)",
+    "line": {
+      "type": "result",
+      "total_cost_usd": 0.1,
+      "usage": {
+        "output_tokens": 7
+      }
+    },
+    "scanUsage": {
+      "inputTokens": 0,
+      "outputTokens": 7,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "costUsd": 0.1,
+      "turns": null,
+      "durationMs": null
+    }
+  }
+]

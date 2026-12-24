@@ -133,6 +133,19 @@ mod tests {
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/trace-classifier");
 
     #[test]
+    fn the_summed_usage_line_agrees_with_the_shared_fixture() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/contracts/fixtures/usage-line/cases.json");
+        let cases: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert!(!cases.is_empty());
+
+        for case in cases.iter().filter(|case| case.get("usage").is_some()) {
+            let usage: Usage = serde_json::from_value(case["usage"].clone()).unwrap();
+            let line: serde_json::Value = serde_json::from_str(&usage_line(&usage)).unwrap();
+            assert_eq!(line, case["line"], "{}", case["name"]);
+        }
+    }
+
+    #[test]
     fn the_classifier_agrees_with_the_shared_fixture() {
         let stream = std::fs::read_to_string(format!("{FIXTURES}/agent-stream.ndjson")).unwrap();
         let expected: serde_json::Value =
