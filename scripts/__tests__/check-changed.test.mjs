@@ -184,6 +184,28 @@ describe("check-changed", () => {
       });
     }
 
+    it("runs a Rust project again after its toolchain changes", () => {
+      const bin = fs.mkdtempSync(path.join(os.tmpdir(), "check-toolchain-"));
+      fixtures.push(bin);
+      const version = path.join(bin, "version");
+      for (const [tool, script] of [
+        ["rustc", `cat '${version}'`],
+        ["cargo", "echo cargo"],
+      ]) {
+        fs.writeFileSync(path.join(bin, tool), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+      }
+      const projects = { "apps/one": "node -e 0", "packages/two": "node -e 0" };
+      const root = makeFixture(projects, {}, { files: { "apps/one/Cargo.toml": "\n" } });
+      const env = { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+      const runWith = (toolchain) => {
+        fs.writeFileSync(version, toolchain);
+        return run(root, { ci: false, env }).stdout;
+      };
+      runWith("1.0");
+      assert.match(runWith("1.0"), /2 unchanged/);
+      assert.match(runWith("2.0"), /2 projects, 1 unchanged/);
+    });
+
     it("never remembers a failure", () => {
       const root = passedOnce('node -e "process.exit(1)"');
       assert.notEqual(run(root, { ci: false }).status, 0);

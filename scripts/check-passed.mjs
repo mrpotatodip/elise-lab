@@ -12,12 +12,29 @@ const git = (args, input) => {
   return run.status === 0 ? run.stdout : undefined;
 };
 
+const RUST_TOOLS = [
+  ["rustc", "-vV"],
+  ["cargo", "clippy", "--version"],
+  ["cargo", "fmt", "--version"],
+];
+
+// `rust-toolchain.toml` names a channel, not a version, so the tools are asked in the project.
+const rustToolchain = (project) => {
+  if (!fs.existsSync(`${project}/Cargo.toml`)) return "";
+  const ask = ([tool, ...args]) => spawnSync(tool, args, { cwd: project, encoding: "utf8" });
+  const answers = RUST_TOOLS.map(ask);
+  if (answers.some((run) => run.status !== 0)) return undefined;
+  const nextest = ask(["cargo", "nextest", "--version"]);
+  return [...answers, nextest].map((run) => (run.status === 0 ? run.stdout : "missing")).join("\0");
+};
+
 // A hash of the working tree's inputs, tracked and new files alike. Undefined: do not cache.
 const workingKey = (project) => {
   const inputs = checkInputs(project);
   const listed = inputs && git(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...inputs]);
-  if (!listed) return undefined;
-  const hash = createHash("sha256").update(`${project}\0${process.version}\0`);
+  const toolchain = listed && rustToolchain(project);
+  if (toolchain === undefined || !listed) return undefined;
+  const hash = createHash("sha256").update(`${project}\0${process.version}\0${toolchain}\0`);
   const files = [];
   for (const file of new Set(listed.split("\0").filter(Boolean))) {
     const stat = fs.lstatSync(file, { throwIfNoEntry: false });
