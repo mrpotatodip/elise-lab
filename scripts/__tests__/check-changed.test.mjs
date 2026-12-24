@@ -26,7 +26,7 @@ const makeFixture = (projects, dependencies = {}, { reads = {}, files = {} } = {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-changed-"));
   fixtures.push(root);
   fs.mkdirSync(path.join(root, "scripts"));
-  const parts = ["changed", "format", "oracle-skills", "output", "projects", "reads", "rules", "run"].map(
+  const parts = ["cache-key", "changed", "format", "oracle-skills", "output", "projects", "reads", "rules", "run"].map(
     (part) => `check-${part}`,
   );
   for (const name of [...parts, "pick-projects"]) {
@@ -540,6 +540,41 @@ describe("check-changed", () => {
       });
       assert.equal(status, 0, stderr);
     });
+  });
+
+  describe("the cache key of a project's check", () => {
+    const projects = Object.fromEntries(
+      ["apps/web", "apps/other", "packages/contracts", "packages/base"].map((dir) => [dir, "node -e 0"]),
+    );
+    const dependencies = { "apps/web": ["packages/contracts"], "packages/contracts": ["packages/base"] };
+    const options = {
+      reads: { "apps/web": ["apps/other/shared"] },
+      files: { "apps/other/shared/case.json": "{}\n", "apps/other/own.ts": "export {};\n" },
+    };
+    const keyOf = (root) => {
+      const args = ["scripts/check-cache-key.mjs", "apps/web"];
+      const { status, stdout, stderr } = spawnSync("node", args, { cwd: root, encoding: "utf8" });
+      assert.equal(status, 0, stderr);
+      return stdout;
+    };
+
+    for (const [name, file, changes] of [
+      ["changes with the project's own file", "apps/web/new.ts", true],
+      ["changes with a dependency of a dependency", "packages/base/new.ts", true],
+      ["changes with a declared read", "apps/other/shared/case.json", true],
+      ["changes with the lockfile", "pnpm-lock.yaml", true],
+      ["changes with the check scripts", "scripts/check-run.mjs", true],
+      ["changes with the workflow", ".github/workflows/check.yml", true],
+      ["ignores a file the project does not read", "apps/other/own.ts", false],
+      ["ignores the docs", "docs/guide.md", false],
+    ]) {
+      it(name, () => {
+        const root = changedRepo(projects, dependencies, file, options);
+        const changed = keyOf(root);
+        spawnSync("git", ["checkout", "-q", "main~1"], { cwd: root });
+        assert.equal(keyOf(root) !== changed, changes);
+      });
+    }
   });
 
   describe("oracle skill pointers", () => {

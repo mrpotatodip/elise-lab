@@ -5,12 +5,12 @@
 // - The secret scan on a push reads the last commit, because there is no `github.event.before`.
 // - The Rust project has its own job (`runner`), because it needs a Rust image.
 // - The Windows job (off on GitHub too) is left out.
-// - Speed (GitHub has none of these):
-//   - Each project check has a step cache: a project whose files did not change since its
-//     check last passed is skipped and shows `(cached)`. The repo-wide rules still run on
-//     every push, uncached, in the `scripts` job.
-//   - The packages share one cell (`packages`), so the run asks for fewer containers.
-//   - The Runner job keeps the Rust toolchain and the cargo build between runs.
+// - The packages share one cell (`packages`), so the run asks for fewer containers.
+// - The Runner job keeps the Rust toolchain between runs. Both keep the cargo build.
+// The same on both: a project whose files did not change since its check last passed is
+// skipped. Here it is the step cache, which shows `(cached)`. On GitHub it is `actions/cache`
+// with the key of scripts/check-cache-key.mjs. The repo-wide rules still run on every push,
+// uncached, in the `scripts` job.
 import { readFileSync, statSync } from "node:fs";
 import { cache, defineWorkflow, manual, pullRequest, push, setup } from "@tanstack-source/ci";
 import type { StepContext } from "@tanstack-source/ci";
