@@ -85,7 +85,7 @@ const outsideReads = (file, tracked) => {
   return reads;
 };
 
-const workspaceDependencies = (reader, manifests) => {
+export const workspaceDependencies = (reader, manifests) => {
   const found = new Set();
   const queue = [reader];
   for (const { dependencies } of queue) {
