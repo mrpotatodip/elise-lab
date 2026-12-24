@@ -10,6 +10,7 @@ import {
   ScanIdInputSchema,
   scanQuery,
   scanRepoName,
+  scanStartOf,
 } from "#/modules/scan";
 import { ShellRouteNotFound } from "#/modules/shell";
 
@@ -50,6 +51,12 @@ export const Route = createFileRoute("/_app/scans/$scanId")({
       branchId: scan.branchId ?? undefined,
       commit: scan.commitSha?.slice(0, 7),
       startedAt: scan.createdAt,
+      scanStart: scanStartOf({
+        url: scan.repo,
+        isArchive: Boolean(scan.archive),
+        repoId: scan.repoId ?? undefined,
+        branch: scan.branch ?? undefined,
+      }),
     };
   },
   head: ({ loaderData }) => ({ meta: [{ title: `${loaderData?.name ?? "Scan"} report · Elise` }] }),

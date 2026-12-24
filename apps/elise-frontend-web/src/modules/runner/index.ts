@@ -7,4 +7,4 @@ export {
 } from "./constants";
 export * from "./hooks";
 export type { Runner } from "./schemas";
-export { runnerCanStart, runnerPickable, runnerShownState, runnerWhen } from "./utils";
+export { runnerCanStart, runnerPickable, runnerShownState, runnerStartProblem, runnerWhen } from "./utils";

@@ -1,4 +1,5 @@
 import { useRouterState } from "@tanstack/react-router";
+import { SourceProviderSchema } from "@repo/contracts/elise";
 import { z } from "zod";
 
 const SidebarBranchSchema = z.object({
@@ -17,6 +18,14 @@ const RouteNamesSchema = z.object({
   commit: z.string().optional(),
   startedAt: z.string().optional(),
   branches: z.array(SidebarBranchSchema).optional(),
+  scanStart: z
+    .object({
+      repo: z.string(),
+      startBranch: z.string().optional(),
+      provider: SourceProviderSchema.optional(),
+      repoId: z.string().optional(),
+    })
+    .optional(),
 });
 
 export type SidebarBranch = z.infer<typeof SidebarBranchSchema>;
@@ -25,6 +34,7 @@ export type RouteNames = z.infer<typeof RouteNamesSchema>;
 // -----
 // The names a repository route puts in its loader data, so the breadcrumb
 // and the sidebar can show where the reader is without a request of their own.
+// `scanStart` is the code that page is about, for the topbar's New scan.
 // A route that sends none gives null.
 // -----
 export function useRouteNames(): RouteNames | null {

@@ -1,8 +1,5 @@
 import { Fragment, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
-import { Button } from "#/components/ui/button";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -10,10 +7,10 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "#/components/ui/breadcrumb";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { hydratedTimeZone, useHydrated } from "#/lib/use-hydrated";
-import { cn } from "#/lib/utils";
 import { useRouteNames, type RouteNames } from "../hooks";
+import { ShellRefreshButton } from "./shell-refresh-button";
+
 type Crumb = {
   label: string;
   to?: "/scans" | "/repos" | "/summary" | "/settings/integrations";
@@ -85,8 +82,6 @@ type ShellTopbarProps = {
 export function ShellTopbar({ actions }: ShellTopbarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const names = useRouteNames();
-  const queryClient = useQueryClient();
-  const fetching = useIsFetching() > 0;
   const hydrated = useHydrated();
   const timeFormat = new Intl.DateTimeFormat("en", {
     month: "short",
@@ -137,22 +132,7 @@ export function ShellTopbar({ actions }: ShellTopbarProps) {
           </BreadcrumbList>
         </Breadcrumb>
         <div className="flex items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label="Refresh"
-                  onClick={() => queryClient.invalidateQueries()}
-                />
-              }
-            >
-              <RefreshCw className={cn("size-3.5", hydrated && fetching && "animate-spin")} />
-              <span className="hidden sm:inline">Refresh</span>
-            </TooltipTrigger>
-            <TooltipContent>Reload scans and findings</TooltipContent>
-          </Tooltip>
+          <ShellRefreshButton />
           {actions}
         </div>
       </div>

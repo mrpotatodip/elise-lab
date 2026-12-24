@@ -1,13 +1,13 @@
-import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { retryRead } from "#/lib/engine-timeout";
 import { useHydrated } from "#/lib/use-hydrated";
 import { useNow } from "#/lib/use-now";
 import { hasOwnReport, useGettingStartedFlag } from "#/modules/getting-started";
-import { runnerShownState, runnersQuery } from "#/modules/runner";
+import { runnerShownState, runnersQuery, runnerStartProblem } from "#/modules/runner";
 import { ScanNewDialog, scansQuery, scanSidebarItems } from "#/modules/scan";
 import { hasAccessPower, isWatcher } from "@repo/contracts/elise";
-import { ShellFrame } from "#/modules/shell";
+import { ShellFrame, useRouteNames } from "#/modules/shell";
 import { SOURCE_APP_POWER } from "#/modules/source-app";
 import { groupsQuery, teamQuery, TeamOwnershipOffer } from "#/modules/team";
 
@@ -46,12 +46,8 @@ function AppLayout() {
   const runnersRunning = pairedRunners.filter((runner) => runnerShownState(runner, now) === "connected").length;
   const [, setDismissed] = useGettingStartedFlag(user?.accountId ?? "", "dismissed");
   const showGettingStarted = showRunners && !!runners && !!data && !hasOwnReport(data.scans);
-  const pageHasOwnPrimary = useRouterState({
-    select: ({ location }) =>
-      ["/repos/", "/scans/", "/overview", "/settings/plan", "/settings/security"].some((path) =>
-        location.pathname.startsWith(path),
-      ),
-  });
+  const scanStart = useRouteNames()?.scanStart;
+  const startProblem = showRunners && runners ? runnerStartProblem(runners, now) : null;
 
   return (
     <ShellFrame
@@ -75,7 +71,7 @@ function AppLayout() {
       showDashboard={showDashboard}
       showGettingStarted={showGettingStarted}
       onReopenGettingStarted={() => setDismissed(false)}
-      actions={showDashboard ? <ScanNewDialog variant={pageHasOwnPrimary ? "outline" : "default"} /> : undefined}
+      actions={showDashboard ? <ScanNewDialog variant="outline" problem={startProblem} {...scanStart} /> : undefined}
     >
       <TeamOwnershipOffer />
       <Outlet />

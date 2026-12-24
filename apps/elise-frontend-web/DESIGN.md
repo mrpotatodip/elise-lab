@@ -94,7 +94,8 @@ All tokens are CSS variables in `src/styles/globals.css` (`:root`), mapped to Ta
   - **Show only what applies.** The credit a scan may hold appears only when the engine gives one. Rarely changed settings sit under "Advanced settings".
   - **Confirm in a sentence.** The footer always says what is about to run ("You're about to run a balanced audit of owner/name with Claude Sonnet 5.5") and what happens next.
   - **Buttons name the action.** "Start audit", not "Submit".
-- **Loading**: `Skeleton` inside `Suspense`. **Refresh** shows a spinning icon while any query is fetching.
+- **Loading**: `Skeleton` inside `Suspense`. **Refresh** (`ShellRefreshButton`) is an outline icon button in the topbar. Its tooltip says when the page was last updated. It spins only after a click, not on a background read, and a refresh that fails shows a toast.
+- **Topbar actions** look the same on every page: Refresh, then **New scan** as an outline button. It is never the filled button, because the page itself owns the one primary action.
 - **Rule** Cache is cleared on sign-out (`queryClient.clear()`), because route loaders read the cache first.
 
 ## Text and spacing
