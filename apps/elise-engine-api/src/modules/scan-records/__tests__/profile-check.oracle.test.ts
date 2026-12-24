@@ -7,7 +7,7 @@ import { checkRunnerProfile } from "#/modules/scan-records/utils";
 const LADDER = ["quick", "standard", "deep"] as const;
 const AGENTS = ["a0", "a1", "a2", "a3"] as const;
 const PRINTS = ["fp0", "fp1", "fp2", "fp3"] as const;
-const STATUSES = ["planned", "covered", "blocked", "candidate", "deferred"] as const;
+const STATUSES = ["planned", "in_progress", "covered", "blocked", "candidate", "deferred"] as const;
 const REPORTS = ["plain", "money", "time", "other-partial", "none"] as const;
 const RUN_STATES = ["complete", "incomplete", "verification", "money", "garbled"] as const;
 const LEDGERS = ["ok", "ok", "ok", "ok", "absent", "not-json"] as const;
@@ -136,10 +136,11 @@ const quickWorkDone = (h: History): boolean => {
   const hunted = h.units.some(
     (u) => u.owner !== null && ["covered", "blocked", "candidate"].includes(u.status) && isWave(u.wave),
   );
+  const finished = h.units.every((u) => u.status !== "planned" && u.status !== "in_progress");
   const candidatesChecked = h.units.filter((u) => u.status === "candidate").every(checkedByOther);
   const recordsSit = h.finals.every(({ print }) => holders(h, print).some(checkedByOther));
   const critic = h.critics.length > 0 || h.units.some((u) => u.status === "deferred" && u.reasons.includes("focus"));
-  return hunted && candidatesChecked && recordsSit && critic && h.run === "complete";
+  return hunted && finished && candidatesChecked && recordsSit && critic && h.run === "complete";
 };
 
 const ownersOf = (held: Unit[]): string[] => held.flatMap((u) => (u.owner ? [u.owner] : []));
@@ -344,6 +345,14 @@ const FIXED: { name: string; history: History }[] = [
     history: base({ critics: [], units: [unit({ reasons: ["focus"] })] }),
   },
   { name: "a covered unit nobody owns", history: base({ units: [unit({ owner: null, checks: [] })] }) },
+  {
+    name: "a unit still planned beside finished work",
+    history: base({ units: [unit({}), unit({ status: "planned" })] }),
+  },
+  {
+    name: "a unit still in progress beside finished work",
+    history: base({ units: [unit({}), unit({ status: "in_progress" })] }),
+  },
   { name: "a planned unit with an owner", history: base({ units: [unit({ status: "planned" })] }) },
   { name: "a critic pass after a wave that never ran", history: base({ critics: [{ wave: 4, accepted: 0 }] }) },
 ];
@@ -396,7 +405,7 @@ oracleProperty<History, Observed>({
   id: "profile-check",
   law: {
     statement:
-      "For a succeeded Runner Scan, `met` means the files show the asked Profile's work and every smaller Profile's; `lesser` names the largest Profile whose work they show; `unmet` means none. A ledger nobody could write honestly is unmet. A Partial Scan gets no result. A check by the Owner is not an Independent check, and another check by a new agent never lowers the result.",
+      "For a succeeded Runner Scan, `met` means the files show the asked Profile's work and every smaller Profile's; `lesser` names the largest Profile whose work they show; `unmet` means none. A ledger nobody could write honestly is unmet, and so is one with a unit still planned or in progress. A Partial Scan gets no result. A check by the Owner is not an Independent check, and another check by a new agent never lowers the result.",
     authority:
       "docs/adr/0022-verifier-adds-a-check.md: The rule, What it keeps; apps/elise-engine-api/GLOSSARY.md: Profile check, Owner, Independent check, Partial Scan",
     limits:
