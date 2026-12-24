@@ -1,5 +1,6 @@
 import { repoHasResult } from "#/lib/repo-result";
 import type { Repo } from "../schemas";
+import { repoLastScan } from "./repo-last-scan";
 import { repoListName } from "./repo-name";
 
 export type OverviewTone = "danger" | "warning" | "info";
@@ -109,7 +110,7 @@ export function overviewActions(repos: readonly Repo[], budget?: OverviewBudget)
     });
   }
 
-  const failed = sharesOf(repos, (r) => (r.lastScanStatus === "failed" ? 1 : 0));
+  const failed = sharesOf(repos, (r) => (repoLastScan(r).status === "failed" ? 1 : 0));
   if (failed.length > 0 && top(failed)) {
     actions.push({
       key: "failed",
@@ -180,9 +181,7 @@ export function overviewVerdict(repos: readonly Repo[], actions: readonly Overvi
   const urgent = actions.filter((a) => a.tone === "danger");
   const failed = actions.find((a) => a.key === "failed");
   const parts = [
-    urgent.length > 0
-      ? `Fix ${plural(urgent.length, "urgent item", "urgent items")} in ${urgent.every((a) => a.where === urgent[0]?.where) ? (urgent[0]?.where ?? "") : "several repositories"}.`
-      : null,
+    ...urgent.map(({ title, where, repos: inRepos }) => (inRepos.length > 0 ? `${title} in ${where}.` : `${title}.`)),
     failed ? `The latest scan failed on ${failed.repos.map((r) => short(r.name)).join(", ")}.` : null,
   ].filter((part): part is string => part !== null);
 

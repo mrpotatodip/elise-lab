@@ -62,7 +62,7 @@ export function FindingTriageSelect({
   const [accepting, setAccepting] = useState(false);
   const [marking, setMarking] = useState(false);
   const [dismissing, setDismissing] = useState(false);
-
+  const [used, setUsed] = useState(false);
   const [warning, setWarning] = useState<RiskWarning | null>(null);
   const triageOptions = FINDING_TRIAGE_OPTIONS.filter((option) => !options || options.includes(option.value));
 
@@ -90,7 +90,7 @@ export function FindingTriageSelect({
         type: "decision-saved",
         repoId,
         repo: finding.repo,
-        fingerprint: finding.fingerprint,
+        fingerprints: [finding.fingerprint],
       });
     },
     onError: (error) => {
@@ -126,6 +126,7 @@ export function FindingTriageSelect({
         onValueChange={(next) => {
           const picked = FINDING_TRIAGE_OPTIONS.find((option) => option.value === next);
           if (!picked) return;
+          setUsed(true);
           if (picked.value === "duplicate") {
             setMarking(true);
             return;
@@ -165,7 +166,10 @@ export function FindingTriageSelect({
             <AgentButton
               className="inline-flex min-h-6 items-center rounded-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Review possible duplicate of ${possibleDuplicate.title}`}
-              onClick={() => setMarking(true)}
+              onClick={() => {
+                setUsed(true);
+                setMarking(true);
+              }}
             >
               Review
             </AgentButton>
@@ -179,44 +183,48 @@ export function FindingTriageSelect({
           </span>
         </p>
       )}
-      <FindingDuplicateDialog
-        open={marking}
-        onOpenChange={setMarking}
-        suggested={finding.triage?.duplicateOf ?? possibleDuplicate?.fingerprint ?? null}
-        findingTitle={finding.title}
-        candidates={candidates.filter((candidate) => candidate.fingerprint !== finding.fingerprint)}
-        pending={save.isPending}
-        onConfirm={(duplicateOf) => save.mutate({ status: "duplicate", duplicateOf })}
-      />
-      <FindingDismissDialog
-        open={dismissing}
-        onOpenChange={setDismissing}
-        findingTitle={finding.title}
-        pending={save.isPending}
-        onConfirm={(note) => save.mutate({ status: "false_positive", note })}
-      />
-      <FindingRiskDialog
-        open={accepting}
-        onOpenChange={setAccepting}
-        findingTitle={finding.title}
-        initialNote={finding.triage?.note ?? ""}
-        pending={save.isPending || check.isPending}
-        onConfirm={(input: RiskInput) => check.mutate(input)}
-      />
-      <FindingWeakReasonDialog
-        open={warning !== null}
-        onOpenChange={(open) => !open && setWarning(null)}
-        pending={save.isPending}
-        onSaveAnyway={() =>
-          warning &&
-          save.mutate({
-            status: "accepted_risk",
-            note: warning.input.note,
-            acceptDays: warning.input.days,
-            signalId: warning.signalId,
-          })
-        }
-      />
+      {used && (
+        <>
+          <FindingDuplicateDialog
+            open={marking}
+            onOpenChange={setMarking}
+            suggested={finding.triage?.duplicateOf ?? possibleDuplicate?.fingerprint ?? null}
+            findingTitle={finding.title}
+            candidates={candidates.filter((candidate) => candidate.fingerprint !== finding.fingerprint)}
+            pending={save.isPending}
+            onConfirm={(duplicateOf) => save.mutate({ status: "duplicate", duplicateOf })}
+          />
+          <FindingDismissDialog
+            open={dismissing}
+            onOpenChange={setDismissing}
+            findingTitle={finding.title}
+            pending={save.isPending}
+            onConfirm={(note) => save.mutate({ status: "false_positive", note })}
+          />
+          <FindingRiskDialog
+            open={accepting}
+            onOpenChange={setAccepting}
+            findingTitle={finding.title}
+            initialNote={finding.triage?.note ?? ""}
+            pending={save.isPending || check.isPending}
+            onConfirm={(input: RiskInput) => check.mutate(input)}
+          />
+          <FindingWeakReasonDialog
+            open={warning !== null}
+            onOpenChange={(open) => !open && setWarning(null)}
+            pending={save.isPending}
+            onSaveAnyway={() =>
+              warning &&
+              save.mutate({
+                status: "accepted_risk",
+                note: warning.input.note,
+                acceptDays: warning.input.days,
+                signalId: warning.signalId,
+              })
+            }
+          />
+        </>
+      )}
     </>
   );
 }

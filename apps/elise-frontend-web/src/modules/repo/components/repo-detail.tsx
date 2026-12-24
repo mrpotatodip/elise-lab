@@ -1,4 +1,4 @@
-import { Suspense, useState, type ComponentProps } from "react";
+import { Suspense, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   useMutation,
@@ -9,40 +9,35 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTable } from "@tanstack/react-table";
-import { Button as AgentButton } from "@ui-sdk/react/button";
-import { ChevronRight, ExternalLink, GitBranch, Search, ShieldCheck, Undo2 } from "lucide-react";
+import { ChevronRight, ExternalLink, GitBranch, ShieldCheck, Undo2 } from "lucide-react";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { DataTable } from "#/components/ui/data-table";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
-import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { dataTableColumns, dataTableFeatures } from "#/lib/data-table";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
 import { repoCommitUrl, repoSiteName } from "#/lib/repo-site-name";
-import { cn } from "#/lib/utils";
 import { GithubPrivateBadge } from "#/modules/github";
 import { reportEvent } from "#/lib/reload-rules";
 import { dismissSignal, signalsQuery } from "#/modules/signal";
 import { ShellPageHeader } from "#/modules/shell";
 import { FindingDiscussionButton } from "#/modules/finding-comment";
 import {
-  FindingDecisionNote,
+  FindingDismissDialog,
   FindingStatusBadge,
   FindingStatusBanner,
   FindingTriageSelect,
   findingGroup,
-  findingStatusKey,
+  useFindingBulkDecisions,
+  type SavedDecision,
 } from "#/modules/finding";
 import {
-  ScanFindingLocation,
   ScanFindingSheet,
   ScanNewDialog,
-  ScanSeverityBadge,
   ScanSeverityDots,
   ScanStatusBadge,
   ScanTime,
@@ -63,7 +58,11 @@ import { repoFindingsQuery, repoQuery } from "../hooks";
 import type { RepoFinding } from "../schemas";
 import {
   repoBranchHistory,
+  repoDuplicateHints,
   repoEmptyCopy,
+  repoFold,
+  repoFoldLabel,
+  repoLastScan,
   repoMissedCopy,
   repoName,
   repoNotFullScanIds,
@@ -76,7 +75,10 @@ import { RepoFixPrompt } from "./repo-fix-prompt";
 import { RepoRemovePanel } from "./repo-remove-panel";
 import { RepoFindingsSkeleton } from "./repo-detail-skeleton";
 import { RepoBranchSummary } from "./repo-branch-summary";
-import { RepoWhatToCheck } from "./repo-what-to-check";
+import { RepoBulkBar } from "./repo-bulk-bar";
+import { repoFindingColumns, repoToCheckColumns, type RepoFindingRow } from "./repo-finding-columns";
+import { RepoFindingList } from "./repo-finding-list";
+import { RepoFindingSearch } from "./repo-finding-search";
 
 const RECENT_SCAN_COUNT = 3;
 
@@ -170,192 +172,6 @@ function RepoFindingFacts({
         <SheetFact label="Possible duplicate">It may repeat another finding in this repository.</SheetFact>
       )}
     </>
-  );
-}
-
-type FindingRow = {
-  finding: RepoFinding;
-  selected: boolean;
-  open: () => void;
-  repoId: string;
-  fixedOn: string | null;
-  starts: ScanStarts;
-  blocks: boolean;
-  candidates: ComponentProps<typeof FindingTriageSelect>["candidates"];
-  onSaved: ComponentProps<typeof FindingTriageSelect>["onSaved"];
-  hintOf: (fingerprint: string) => ComponentProps<typeof FindingTriageSelect>["possibleDuplicate"];
-};
-
-const findingColumn = dataTableColumns<FindingRow>();
-
-const severityColumn = findingColumn.display({
-  id: "severity",
-  header: "Severity",
-  meta: { head: "whitespace-nowrap" },
-  cell: ({ row }) => {
-    const { finding, blocks } = row.original;
-    const plainOpen = findingStatusKey(finding.state, finding.triage) === "open";
-    return (
-      <span className="grid justify-items-start gap-1.5">
-        <ScanSeverityBadge severity={finding.severity} />
-        {plainOpen ? (
-          <span className="sr-only">Open</span>
-        ) : (
-          <FindingStatusBadge state={finding.state} triage={finding.triage} />
-        )}
-        {blocks && (
-          <Badge
-            variant="destructive"
-            title="This problem is serious enough that the commit should not ship until it is fixed or a person accepts the risk."
-          >
-            Blocks shipping
-          </Badge>
-        )}
-      </span>
-    );
-  },
-});
-
-const titleColumn = findingColumn.display({
-  id: "finding",
-  header: "Finding",
-  meta: { head: "w-[36%]" },
-  cell: ({ row }) => (
-    <>
-      <AgentButton
-        aria-haspopup="dialog"
-        onClick={row.original.open}
-        className="rounded-sm text-left font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {row.original.finding.title}
-      </AgentButton>
-      <RepoWhatToCheck finding={row.original.finding} />
-      {row.original.finding.unchecked && (
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{repoMissedCopy(row.original.finding).row}</p>
-      )}
-      <p className="relative z-10 mt-1 flex flex-wrap gap-x-3 text-sm leading-relaxed text-muted-foreground">
-        {row.original.finding.firstSeenScanId === row.original.finding.scanId ? (
-          <span>
-            Seen in <ScanLink scanId={row.original.finding.scanId} starts={row.original.starts} />
-          </span>
-        ) : (
-          <>
-            <span>
-              First seen <ScanLink scanId={row.original.finding.firstSeenScanId} starts={row.original.starts} />
-            </span>
-            <span>
-              Last seen <ScanLink scanId={row.original.finding.scanId} starts={row.original.starts} />
-            </span>
-          </>
-        )}
-      </p>
-    </>
-  ),
-});
-
-const whereColumn = findingColumn.display({
-  id: "where",
-  header: "Where",
-  meta: { head: "whitespace-nowrap" },
-  cell: ({ row }) => <ScanFindingLocation file={row.original.finding.file} line={row.original.finding.line} />,
-});
-
-const decisionColumn = findingColumn.display({
-  id: "decision",
-  header: "Your decision",
-  meta: { cell: "relative z-10" },
-  cell: ({ row }) => {
-    const { finding, repoId, fixedOn, candidates, onSaved, hintOf } = row.original;
-    return (
-      <span className="grid justify-items-start gap-1.5">
-        {finding.state !== "fixed_by_code" && (
-          <FindingTriageSelect
-            finding={finding}
-            repoId={repoId}
-            candidates={candidates}
-            onSaved={onSaved}
-            possibleDuplicate={hintOf(finding.fingerprint)}
-          />
-        )}
-        <FindingDecisionNote
-          state={finding.state}
-          triage={finding.triage}
-          fixedOn={fixedOn}
-          earlierDecision={finding.earlierDecision}
-        />
-        <FindingDiscussionButton
-          repo={finding.repo}
-          fingerprint={finding.fingerprint}
-          finding={fromRecorded(finding)}
-          status={<FindingStatusBadge state={finding.state} triage={finding.triage} />}
-        />
-      </span>
-    );
-  },
-});
-
-const openColumn = findingColumn.display({
-  id: "open",
-  header: () => <span className="sr-only">Open</span>,
-  meta: { head: "w-10" },
-  cell: () => <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />,
-});
-
-const notProvenColumn = findingColumn.display({
-  id: "proof",
-  header: "Proof",
-  meta: { head: "whitespace-nowrap" },
-  cell: ({ row }) => {
-    const { finding } = row.original;
-    return (
-      <span className="grid justify-items-start gap-1.5">
-        <Badge variant="outline" className="border-dashed">
-          Not proven
-        </Badge>
-        {findingStatusKey(finding.state, finding.triage) !== "open" && (
-          <FindingStatusBadge state={finding.state} triage={finding.triage} />
-        )}
-      </span>
-    );
-  },
-});
-
-const findingColumns = findingColumn.columns([severityColumn, titleColumn, whereColumn, decisionColumn, openColumn]);
-const toCheckColumns = findingColumn.columns([notProvenColumn, titleColumn, whereColumn, decisionColumn, openColumn]);
-
-type ProofListProps = {
-  title: string;
-  note: string;
-  empty: string;
-  columns: typeof findingColumns;
-  rows: FindingRow[];
-};
-
-function ProofList({ title, note, empty, columns, rows }: ProofListProps) {
-  const table = useTable({
-    features: dataTableFeatures,
-    columns,
-    data: rows,
-    getRowId: (row) => row.finding.id,
-  });
-
-  return (
-    <section aria-label={title} className="border-t">
-      <div className="grid gap-1 bg-muted px-6 py-3">
-        <h3 className="text-sm font-semibold">
-          {title} <span className="font-normal tabular-nums text-muted-foreground">({rows.length})</span>
-        </h3>
-        <p className="text-sm leading-relaxed text-muted-foreground">{note}</p>
-      </div>
-      {rows.length === 0 ? (
-        <p className="px-6 py-4 text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <DataTable
-          table={table}
-          rowProps={(row) => ({ className: cn("relative", row.original.selected && "bg-accent") })}
-        />
-      )}
-    </section>
   );
 }
 
@@ -478,8 +294,14 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(findingsOptions);
   const [filter, setFilter] = useState<FindingFilter>("action");
   const [search, setSearch] = useState("");
+  const [searchesCleared, setSearchesCleared] = useState(0);
   const [selected, setSelected] = useState<string | undefined>();
-  const decided = (fingerprint: string, triage: RepoFinding["triage"]) =>
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const [dismissing, setDismissing] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  const decided = (saved: readonly SavedDecision[]) => {
+    const triageOf = new Map(saved.map(({ fingerprint, triage }) => [fingerprint, triage]));
     queryClient.setQueryData(
       findingsOptions.queryKey,
       (old) =>
@@ -487,10 +309,12 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
           ...old,
           pages: old.pages.map((page) => ({
             ...page,
-            findings: page.findings.map((f) => (f.fingerprint === fingerprint ? { ...f, triage } : f)),
+            findings: page.findings.map((f) => ({ ...f, triage: triageOf.get(f.fingerprint) ?? f.triage })),
           })),
         },
     );
+    setTicked((old) => new Set([...old].filter((fingerprint) => !triageOf.has(fingerprint))));
+  };
   const all = data.pages.flatMap((page) => page.findings);
   const loadAll = async () => {
     let pages = data.pages;
@@ -513,20 +337,27 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     onSuccess: () => reportEvent(queryClient, { type: "hint-dismissed" }),
     onError: (error) => toast.error(writeProblem("We couldn't dismiss that hint.", error)),
   });
+  const bulk = useFindingBulkDecisions({
+    repoId,
+    repo: all[0]?.repo ?? "",
+    onSaved: (saved) => {
+      setDismissing(false);
+      decided(saved);
+      card.current?.focus({ preventScroll: true });
+    },
+  });
+  const starts: ScanStarts = new Map(history.map((scan) => [scan.scanId, scan.createdAt]));
+  const hints = repoDuplicateHints(all.filter(needsAction), signals.data ?? [], starts);
+  const titleOf = new Map(candidates.map((candidate) => [candidate.fingerprint, candidate.title]));
   const hintOf = (fingerprint: string) => {
-    const finding = all.find((f) => f.fingerprint === fingerprint);
-    if (!finding || findingGroup(finding.state, finding.triage) !== "action" || finding.triage) return undefined;
-    const signal = signals.data?.find(
-      (s) =>
-        s.kind === "possible_duplicate" &&
-        s.fingerprint === fingerprint &&
-        s.relatedFingerprint !== null &&
-        candidates.some((c) => c.fingerprint === s.relatedFingerprint),
+    const hint = hints.get(fingerprint);
+    return (
+      hint && {
+        fingerprint: hint.of,
+        title: titleOf.get(hint.of) ?? "",
+        onDismiss: () => dismiss.mutate(hint.signalId),
+      }
     );
-    const other = candidates.find((c) => c.fingerprint === signal?.relatedFingerprint);
-    return signal && other
-      ? { fingerprint: other.fingerprint, title: other.title, onDismiss: () => dismiss.mutate(signal.id) }
-      : undefined;
   };
   const skippedPairs =
     history.find((scan) => scan.branch === branch && scan.status === "succeeded")?.signalPairsSkipped ?? 0;
@@ -548,34 +379,74 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
         Number(isCoveredElsewhere(b)) - Number(isCoveredElsewhere(a)),
     ),
   );
-  const findings = [...split.proven, ...split.toCheck];
+  const foldHints: typeof hints = filter === "action" ? hints : new Map();
+  const proven = repoFold(split.proven, foldHints);
+  const toCheck = repoFold(split.toCheck, foldHints);
+  const findings = [...proven, ...toCheck].flatMap(({ finding, folded }) => [finding, ...folded]);
   const coveredCount = findings.filter(isCoveredElsewhere).length;
   const selectedFinding = selected === undefined ? undefined : all.find((f) => f.id === selected);
   if (selected !== undefined && selectedFinding === undefined) setSelected(undefined);
   const emptyCopy = repoEmptyCopy(filter, hasNextPage);
-  const starts: ScanStarts = new Map(history.map((scan) => [scan.scanId, scan.createdAt]));
-  const rowOf = (finding: RepoFinding) => ({
+  const showFilter = (next: FindingFilter) => {
+    setFilter(next);
+    setTicked(new Set());
+  };
+  const canTick = filter === "action" || filter === "decided" || filter === "duplicate";
+  const tick = (fingerprint: string, on: boolean) =>
+    setTicked((old) => new Set(on ? [...old, fingerprint] : [...old].filter((other) => other !== fingerprint)));
+  const toggleFold = (fingerprint: string) =>
+    setUnfolded(
+      (old) =>
+        new Set(old.has(fingerprint) ? [...old].filter((other) => other !== fingerprint) : [...old, fingerprint]),
+    );
+  const rowOf = (finding: RepoFinding): RepoFindingRow => ({
     finding,
     selected: finding.id === selected,
     open: () => setSelected(finding.id),
     repoId,
     fixedOn: fixedOnOf(finding, starts),
-    starts,
+    lastSeen: starts.get(finding.scanId),
     blocks: blockers.has(finding.fingerprint),
     candidates,
-    onSaved: decided,
-    hintOf,
+    onSaved: (fingerprint, triage) => decided([{ fingerprint, triage }]),
+    hint: hintOf(finding.fingerprint),
+    ticked: canTick && ticked.has(finding.fingerprint),
+    onTick: canTick ? (on) => tick(finding.fingerprint, on) : undefined,
   });
+  const rowsOf = (groups: typeof proven): RepoFindingRow[] =>
+    groups.flatMap((group) => {
+      const parent = rowOf(group.finding);
+      if (group.folded.length === 0) return [parent];
+      const { fingerprint, title } = group.finding;
+      const expanded = unfolded.has(fingerprint);
+      const folded = group.folded.map((finding) => ({
+        ...rowOf(finding),
+        foldedUnder: {
+          title,
+          pending: bulk.isPending || dismiss.isPending,
+          confirm: () =>
+            bulk.mutate([{ fingerprint: finding.fingerprint, status: "duplicate", duplicateOf: fingerprint }]),
+        },
+      }));
+      return [
+        { ...parent, fold: { label: repoFoldLabel(group), expanded, toggle: () => toggleFold(fingerprint) } },
+        ...(expanded ? folded : []),
+      ];
+    });
+  const provenRows = rowsOf(proven);
+  const toCheckRows = rowsOf(toCheck);
+  const chosen = [...provenRows, ...toCheckRows].filter((row) => row.ticked);
+  const chosenDuplicates = chosen.filter((row) => row.foldedUnder);
   const emptyList = hasNextPage ? "None in the findings loaded so far." : "Nothing here.";
 
-  return (
+  const list = (
     <Card
+      ref={card}
       id="branch-findings"
       tabIndex={-1}
       aria-labelledby="branch-findings-title"
       className="scroll-mt-20 outline-none"
     >
-      {" "}
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-7">
         <div className="grid max-w-xl gap-1.5">
           <CardTitle id="branch-findings-title">Findings on this branch</CardTitle>
@@ -603,26 +474,8 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
           />
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <div className="relative w-full sm:w-64">
-            <Label htmlFor="repo-finding-search" className="sr-only">
-              Search this repository's findings by title, file or type
-            </Label>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              id="repo-finding-search"
-              name="search"
-              type="search"
-              autoComplete="off"
-              placeholder="Search findings"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <Select value={filter} items={filterItems} onValueChange={(next) => setFilter(asFilter(next))}>
+          <RepoFindingSearch key={searchesCleared} onSearch={setSearch} />
+          <Select value={filter} items={filterItems} onValueChange={(next) => showFilter(asFilter(next))}>
             <SelectTrigger aria-label="Show findings" className="h-9 w-64">
               <SelectValue />
             </SelectTrigger>
@@ -660,13 +513,19 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
             </EmptyHeader>
             <EmptyContent>
               {query !== "" ? (
-                <Button variant="outline" onClick={() => setSearch("")}>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearch("");
+                    setSearchesCleared((times) => times + 1);
+                  }}
+                >
                   Clear search
                 </Button>
               ) : (
                 filter !== "all" &&
                 !hasNextPage && (
-                  <Button variant="outline" onClick={() => setFilter("all")}>
+                  <Button variant="outline" onClick={() => showFilter("all")}>
                     Show every finding
                   </Button>
                 )
@@ -675,19 +534,21 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
           </Empty>
         ) : (
           <>
-            <ProofList
+            <RepoFindingList
               title="Proven problems"
               note="A scan showed each one in the code."
               empty={emptyList}
-              columns={findingColumns}
-              rows={split.proven.map(rowOf)}
+              count={split.proven.length}
+              columns={repoFindingColumns}
+              rows={provenRows}
             />
-            <ProofList
+            <RepoFindingList
               title="To check"
               note="Not proven. A person has to check each one by hand."
               empty={emptyList}
-              columns={toCheckColumns}
-              rows={split.toCheck.map(rowOf)}
+              count={split.toCheck.length}
+              columns={repoToCheckColumns}
+              rows={toCheckRows}
             />
           </>
         )}
@@ -728,7 +589,7 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
                 finding={selectedFinding}
                 repoId={repoId}
                 candidates={candidates}
-                onSaved={decided}
+                onSaved={(fingerprint, triage) => decided([{ fingerprint, triage }])}
                 possibleDuplicate={hintOf(selectedFinding.fingerprint)}
               />
             </div>
@@ -755,6 +616,59 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
       />
     </Card>
   );
+
+  return (
+    <div>
+      {list}
+      {chosen.length > 0 && (
+        <div className="sticky bottom-6 z-30 mt-4">
+          <RepoBulkBar
+            count={chosen.length}
+            duplicates={chosenDuplicates.length}
+            decided={filter !== "action"}
+            pending={bulk.isPending}
+            onFixed={() =>
+              bulk.mutate(
+                chosen.map(({ finding }) => ({
+                  fingerprint: finding.fingerprint,
+                  status: "fixed",
+                  note: finding.triage?.note ?? null,
+                })),
+              )
+            }
+            onFalsePositive={() => setDismissing(true)}
+            onDuplicates={() =>
+              bulk.mutate(
+                chosenDuplicates.map(({ finding, hint }) => ({
+                  fingerprint: finding.fingerprint,
+                  status: "duplicate",
+                  duplicateOf: hint?.fingerprint,
+                })),
+              )
+            }
+            onReopen={() =>
+              bulk.mutate(
+                chosen.map(({ finding }) => ({ fingerprint: finding.fingerprint, status: "open", note: null })),
+              )
+            }
+            onClear={() => setTicked(new Set())}
+          />
+        </div>
+      )}
+      <FindingDismissDialog
+        open={dismissing && chosen.length > 0}
+        onOpenChange={setDismissing}
+        findingTitle={chosen.length === 1 ? (chosen[0]?.finding.title ?? "") : `${chosen.length} findings selected`}
+        count={chosen.length}
+        pending={bulk.isPending}
+        onConfirm={(note) =>
+          bulk.mutate(
+            chosen.map(({ finding }) => ({ fingerprint: finding.fingerprint, status: "false_positive", note })),
+          )
+        }
+      />
+    </div>
+  );
 }
 
 type FactProps = { label: string; children: React.ReactNode };
@@ -773,6 +687,7 @@ type RepoDetailProps = { repoId: string; branchId?: string };
 export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
   const { data: repo } = useSuspenseQuery(repoQuery(repoId));
   const oldest = repo.history.at(-1);
+  const lastScan = repoLastScan(repo);
   const current = repo.branches.find((branch) => branch.id === branchId);
   const open = current?.open ?? repo.open;
   const untracked = repoUntrackedCopy(repo.history);
@@ -897,8 +812,8 @@ export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
               <Fact label="Scans">{repo.scans}</Fact>
               <Fact label="Latest scan">
                 <span className="flex flex-wrap items-center gap-2">
-                  {repo.lastScanStatus && <ScanStatusBadge status={repo.lastScanStatus} />}
-                  <ScanTime value={repo.lastScanAt} />
+                  {lastScan.status && <ScanStatusBadge status={lastScan.status} />}
+                  <ScanTime value={lastScan.at} />
                 </span>
               </Fact>
               <Fact label="First scanned">

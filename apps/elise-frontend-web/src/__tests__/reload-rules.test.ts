@@ -38,7 +38,7 @@ function seeded() {
 describe("Decision saved", () => {
   it("makes old what the Decision changed, and leaves the rest fresh", () => {
     const client = seeded();
-    reportEvent(client, { type: "decision-saved", repoId: REPO_A, repo: "o/a", fingerprint: "fp-1" });
+    reportEvent(client, { type: "decision-saved", repoId: REPO_A, repo: "o/a", fingerprints: ["fp-1"] });
 
     const old = Object.entries(sampleReads)
       .filter(([, key]) => client.getQueryState(key)?.isInvalidated === true)

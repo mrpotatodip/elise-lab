@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { notFound } from "@tanstack/react-router";
 import { Badge } from "#/components/ui/badge";
-import { repoName, reposQuery } from "#/modules/repo";
+import { repoLastScan, repoName, reposQuery } from "#/modules/repo";
 import { ScanTime } from "#/modules/scan";
 import { ShellPageHeader } from "#/modules/shell";
 import { isListed, repoBadge, repoSubtitle } from "../utils";
@@ -13,6 +13,7 @@ export function SummaryRepoPage({ repoId }: { repoId: string }) {
   const repo = data.repos.find((candidate) => candidate.id === repoId);
   if (!repo) throw notFound();
   const status = repoBadge(repo);
+  const lastScan = repoLastScan(repo);
 
   return (
     <>
@@ -21,9 +22,9 @@ export function SummaryRepoPage({ repoId }: { repoId: string }) {
         description={
           <>
             {repoSubtitle(repo)}{" "}
-            {repo.lastScanAt && (
+            {lastScan.at && (
               <>
-                Latest scan <ScanTime value={repo.lastScanAt} />.{" "}
+                Latest scan{lastScan.anyBranch && " of any branch"} <ScanTime value={lastScan.at} />.{" "}
               </>
             )}
             Nothing here changes anything.

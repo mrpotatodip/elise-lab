@@ -21,13 +21,14 @@ type FindingDismissDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   findingTitle: string;
+  count?: number;
   pending: boolean;
   onConfirm: (note: string) => void;
 };
 
-type DismissFormProps = Pick<FindingDismissDialogProps, "findingTitle" | "pending" | "onConfirm">;
+type DismissFormProps = Pick<FindingDismissDialogProps, "findingTitle" | "count" | "pending" | "onConfirm">;
 
-function DismissForm({ findingTitle, pending, onConfirm }: DismissFormProps) {
+function DismissForm({ findingTitle, count = 1, pending, onConfirm }: DismissFormProps) {
   const noteField = useRef<HTMLTextAreaElement>(null);
   const form = useForm({
     defaultValues: { note: "" },
@@ -79,7 +80,7 @@ function DismissForm({ findingTitle, pending, onConfirm }: DismissFormProps) {
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving" : "Mark false positive"}
+          {pending ? "Saving" : count > 1 ? `Mark ${count} false positives` : "Mark false positive"}
         </Button>
       </DialogFooter>
     </form>
@@ -87,13 +88,18 @@ function DismissForm({ findingTitle, pending, onConfirm }: DismissFormProps) {
 }
 
 export function FindingDismissDialog({ open, onOpenChange, ...form }: FindingDismissDialogProps) {
+  const { count = 1 } = form;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Mark as a false positive?</DialogTitle>
+          <DialogTitle>
+            {count > 1 ? `Mark ${count} findings as false positives?` : "Mark as a false positive?"}
+          </DialogTitle>
           <DialogDescription>
-            The scan could not prove this problem. Say what you checked before you dismiss it.
+            {count > 1
+              ? "Say what you checked. The same note is saved on each finding."
+              : "Say what you checked before you dismiss it, so the next person can see why."}
           </DialogDescription>
         </DialogHeader>
         <DismissForm {...form} />
