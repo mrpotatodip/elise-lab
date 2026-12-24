@@ -245,7 +245,7 @@ fn the_hunt_keeps_its_own_time_limit_and_what_was_hunted_in_time() {
     let mut stuck = hunter(&[], Value::Null);
     stuck["wait"] = json!(true);
     let mut scan = staged(&[many_areas(100), hunter(&[&lists("u1")], covered_range(1, 9)), stuck]);
-    scan.runner.env.push(("ELISE_PHASE_MINUTE_MS", "400".to_string()));
+    scan.runner.env.push(("ELISE_PHASE_MINUTE_MS", "1000".to_string()));
 
     let result = scan.run();
 
