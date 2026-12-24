@@ -96,9 +96,7 @@ export function FindingTriageSelect({
     onError: (error) => {
       if (isRefusedWithCode(error, FINDING_NEEDS_NOTE_CODE)) setDismissing(true);
       toast.error(
-        isForbidden(error)
-          ? "Only account admins can accept a risk."
-          : writeProblem("We couldn't save that decision.", error),
+        isForbidden(error) ? "Only admins can accept a risk." : writeProblem("We couldn't save that decision.", error),
       );
     },
   });
@@ -151,7 +149,7 @@ export function FindingTriageSelect({
               <span className="grid">
                 <span>{option.label}</span>
                 {option.value === "accepted_risk" && !canAcceptRisk && (
-                  <span className="text-xs text-muted-foreground">Account admins only</span>
+                  <span className="text-xs text-muted-foreground">Admins only</span>
                 )}
               </span>
             </SelectItem>
