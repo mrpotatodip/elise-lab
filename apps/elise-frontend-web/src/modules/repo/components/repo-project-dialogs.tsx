@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -20,7 +21,7 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { retryRead, writeProblem } from "#/lib/engine-timeout";
-import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { reportEvent } from "#/lib/reload-rules";
 import {
   createProject,
@@ -60,6 +61,7 @@ function NameForm({ id, initial, pending, submitLabel, onSave }: NameFormProps) 
     defaultValues: { name: initial },
     validators: { onSubmit: ProjectNameDetailsSchema },
     onSubmit: ({ value }) => onSave(value.name.trim()),
+    onSubmitInvalid: focusFirstInvalidField,
   });
 
   return (
@@ -81,7 +83,7 @@ function NameForm({ id, initial, pending, submitLabel, onSave }: NameFormProps) 
               name={field.name}
               autoComplete="off"
               maxLength={PROJECT_NAME_MAX}
-              placeholder="Payments"
+              placeholder="For example: Payments"
               value={field.state.value}
               onBlur={field.handleBlur}
               onChange={(event) => field.handleChange(event.target.value)}
@@ -99,9 +101,9 @@ function NameForm({ id, initial, pending, submitLabel, onSave }: NameFormProps) 
       </form.Field>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit" disabled={pending}>
+        <DialogAction type="submit" pending={pending}>
           {pending ? "Saving…" : submitLabel}
-        </Button>
+        </DialogAction>
       </DialogFooter>
     </form>
   );
@@ -219,9 +221,9 @@ export function DeleteProjectDialog({ project }: { project: Project }) {
         </DialogHeader>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Keep it</DialogClose>
-          <Button variant="destructive" disabled={drop.isPending} onClick={() => drop.mutate()}>
-            {drop.isPending ? "Working" : "Delete project"}
-          </Button>
+          <DialogAction variant="destructive" pending={drop.isPending} onClick={() => drop.mutate()}>
+            {drop.isPending ? "Deleting…" : "Delete project"}
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -303,9 +305,9 @@ export function MoveRepoDialog({ repoId, repoLabel, current, projects }: MoveRep
         </DialogBody>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-          <Button disabled={move.isPending || picked === current} onClick={() => move.mutate(picked)}>
+          <DialogAction pending={move.isPending} disabled={picked === current} onClick={() => move.mutate(picked)}>
             {move.isPending ? "Moving…" : "Move"}
-          </Button>
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -330,6 +332,7 @@ export function RepoRoleDialog({ repoId, repoLabel, current }: RepoRoleDialogPro
     defaultValues: { role: current ?? "" },
     validators: { onSubmit: RepoRoleDetailsSchema },
     onSubmit: ({ value }) => save.mutate(value.role.trim() === "" ? null : value.role.trim()),
+    onSubmitInvalid: focusFirstInvalidField,
   });
 
   return (
@@ -387,9 +390,13 @@ export function RepoRoleDialog({ repoId, repoLabel, current }: RepoRoleDialogPro
             <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
             <form.Subscribe selector={(state) => state.values.role.trim()}>
               {(role) => (
-                <Button type="submit" disabled={save.isPending || role === (current ?? "")}>
-                  {save.isPending ? REPO_ROLE_COPY.saving : role === "" ? REPO_ROLE_COPY.clear : REPO_ROLE_COPY.save}
-                </Button>
+                <DialogAction type="submit" pending={save.isPending} disabled={role === (current ?? "")}>
+                  {save.isPending
+                    ? REPO_ROLE_COPY.saving
+                    : role === "" && current
+                      ? REPO_ROLE_COPY.clear
+                      : REPO_ROLE_COPY.save}
+                </DialogAction>
               )}
             </form.Subscribe>
           </DialogFooter>
@@ -441,7 +448,7 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
           {runners !== undefined && runner === undefined ? (
             <p className="text-sm text-muted-foreground">{REPO_CROSS_CHECK_COPY.noComputer}</p>
           ) : (
-            connected.length > 1 && (
+            runner !== undefined && (
               <>
                 <Label htmlFor={`cross-check-${project.id}`}>{REPO_CROSS_CHECK_COPY.computer}</Label>
                 <Select
@@ -467,9 +474,13 @@ export function CrossCheckDialog({ project, repoCount }: CrossCheckDialogProps) 
         </DialogBody>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-          <Button disabled={start.isPending || runner === undefined} onClick={() => runner && start.mutate(runner.id)}>
+          <DialogAction
+            pending={start.isPending}
+            disabled={runner === undefined}
+            onClick={() => runner && start.mutate(runner.id)}
+          >
             {start.isPending ? REPO_CROSS_CHECK_COPY.starting : REPO_CROSS_CHECK_COPY.start}
-          </Button>
+          </DialogAction>
         </DialogFooter>
       </DialogContent>
     </Dialog>

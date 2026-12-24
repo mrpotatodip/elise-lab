@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button as AgentButton } from "@ui-sdk/react/button";
@@ -59,6 +59,8 @@ export function FindingTriageSelect({
   const { user } = useRouteContext({ from: "/_app" });
   const canAcceptRisk = hasAccessPower(user?.powers ?? [], "company:findings:accepted_risk:update");
   const queryClient = useQueryClient();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const riskNote = useRef<HTMLTextAreaElement>(null);
   const [accepting, setAccepting] = useState(false);
   const [marking, setMarking] = useState(false);
   const [dismissing, setDismissing] = useState(false);
@@ -122,7 +124,7 @@ export function FindingTriageSelect({
       <Select
         value={finding.triage?.status ?? "open"}
         items={triageOptions.map((option) => ({ value: option.value, label: option.label }))}
-        disabled={save.isPending}
+        readOnly={save.isPending}
         onValueChange={(next) => {
           const picked = FINDING_TRIAGE_OPTIONS.find((option) => option.value === next);
           if (!picked) return;
@@ -137,7 +139,7 @@ export function FindingTriageSelect({
           else save.mutate({ status: picked.value, note: picked.value === "open" ? null : undefined });
         }}
       >
-        <SelectTrigger aria-label="Your decision" className="h-8 w-40">
+        <SelectTrigger ref={trigger} aria-label="Your decision" className="h-8 w-40">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -186,6 +188,7 @@ export function FindingTriageSelect({
       {used && (
         <>
           <FindingDuplicateDialog
+            finalFocus={trigger}
             open={marking}
             onOpenChange={setMarking}
             suggested={finding.triage?.duplicateOf ?? possibleDuplicate?.fingerprint ?? null}
@@ -195,6 +198,7 @@ export function FindingTriageSelect({
             onConfirm={(duplicateOf) => save.mutate({ status: "duplicate", duplicateOf })}
           />
           <FindingDismissDialog
+            finalFocus={trigger}
             open={dismissing}
             onOpenChange={setDismissing}
             findingTitle={finding.title}
@@ -202,6 +206,8 @@ export function FindingTriageSelect({
             onConfirm={(note) => save.mutate({ status: "false_positive", note })}
           />
           <FindingRiskDialog
+            finalFocus={trigger}
+            noteRef={riskNote}
             open={accepting}
             onOpenChange={setAccepting}
             findingTitle={finding.title}
@@ -210,6 +216,7 @@ export function FindingTriageSelect({
             onConfirm={(input: RiskInput) => check.mutate(input)}
           />
           <FindingWeakReasonDialog
+            finalFocus={accepting ? riskNote : trigger}
             open={warning !== null}
             onOpenChange={(open) => !open && setWarning(null)}
             pending={save.isPending}

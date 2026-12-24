@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -17,7 +19,7 @@ import {
 import { FieldError } from "#/components/ui/field-error";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { fieldAria, fieldMessage } from "#/lib/form-field";
+import { fieldAria, fieldMessage, focusFirstInvalidField } from "#/lib/form-field";
 import { toastWriteProblem } from "#/lib/write-toast";
 import { PlanLimitNotice } from "#/modules/plan";
 import { CopyCommand } from "#/modules/shared";
@@ -48,6 +50,7 @@ export function RunnerAddDialog() {
     defaultValues: { name: "" },
     validators: { onSubmit: RunnerDetailsSchema },
     onSubmit: ({ value }) => add.mutate({ name: value.name.trim() }),
+    onSubmitInvalid: focusFirstInvalidField,
   });
 
   const reset = (next: boolean) => {
@@ -70,20 +73,6 @@ export function RunnerAddDialog() {
           <DialogTitle>Add a runner</DialogTitle>
           <DialogDescription>A runner is a computer that runs scans for this account.</DialogDescription>
         </DialogHeader>
-        {created ? null : (
-          <div className="grid gap-2 px-6 pb-2">
-            <p className="text-sm font-medium leading-none">On the computer, run this in a terminal</p>
-            <CopyCommand command={RUNNER_LOGIN_COMMAND} />
-            <p className="text-xs text-muted-foreground">
-              It opens this site so you can approve the computer. For CI and containers with no browser, make a pairing
-              code below.
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Do you use a coding agent such as Claude Code? On the computer where it works, also run:
-            </p>
-            <CopyCommand command={RUNNER_SKILL_INSTALL_COMMAND} />
-          </div>
-        )}
         {created ? (
           <>
             <DialogBody className="grid gap-3">
@@ -127,47 +116,59 @@ export function RunnerAddDialog() {
             }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <DialogBody className="grid gap-4">
-              <form.Field name="name">
-                {(field) => (
-                  <div className="grid gap-2">
-                    <Label htmlFor={NAME_ID}>What is this computer called?</Label>
-                    <Input
-                      id={NAME_ID}
-                      name={field.name}
-                      type="text"
-                      autoComplete="off"
-                      placeholder="Jayson’s MacBook"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.target.value)}
-                      {...fieldAria(field, NAME_ID, NAME_HELP_ID)}
-                    />
-                    {fieldMessage(field) ? (
-                      <FieldError id={NAME_ID} message={fieldMessage(field)} />
-                    ) : (
-                      <p id={NAME_HELP_ID} className="text-xs text-muted-foreground">
-                        Pick a name you will recognise in this list.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </form.Field>
-              <PlanLimitNotice error={add.error} />
+            <DialogBody className="grid content-start gap-6">
+              <section className="grid gap-2">
+                <h3 className="text-sm font-medium">On the computer, run this in a terminal</h3>
+                <CopyCommand command={RUNNER_LOGIN_COMMAND} />
+                <p className="text-xs text-muted-foreground">It opens this site so you can approve the computer.</p>
+              </section>
+              <section className="grid gap-2">
+                <h3 className="text-sm font-medium">Do you use a coding agent such as Claude Code?</h3>
+                <CopyCommand command={RUNNER_SKILL_INSTALL_COMMAND} />
+                <p className="text-xs text-muted-foreground">Run this too, on the computer where the agent works.</p>
+              </section>
+              <section className="grid gap-4 border-t pt-6">
+                <div className="grid gap-1">
+                  <h3 className="text-sm font-medium">No browser there, such as CI or a container?</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Make a pairing code instead. It works once and is good for 10 minutes.
+                  </p>
+                </div>
+                <form.Field name="name">
+                  {(field) => (
+                    <div className="grid gap-2">
+                      <Label htmlFor={NAME_ID}>What is this computer called?</Label>
+                      <div className="flex items-center gap-3">
+                        <Input
+                          id={NAME_ID}
+                          name={field.name}
+                          type="text"
+                          autoComplete="off"
+                          placeholder="For example: Build server"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          {...fieldAria(field, NAME_ID, NAME_HELP_ID)}
+                        />
+                        <DialogAction type="submit" variant="outline" pending={add.isPending}>
+                          {add.isPending ? "Making the code…" : "Make a pairing code"}
+                        </DialogAction>
+                      </div>
+                      {fieldMessage(field) ? (
+                        <FieldError id={NAME_ID} message={fieldMessage(field)} />
+                      ) : (
+                        <p id={NAME_HELP_ID} className="text-xs text-muted-foreground">
+                          Pick a name you will recognise in this list.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </form.Field>
+                <PlanLimitNotice error={add.error} />
+              </section>
             </DialogBody>
             <DialogFooter>
-              <form.Subscribe selector={(state) => state.values.name}>
-                {(name) => (
-                  <p className="mr-auto text-xs text-muted-foreground">
-                    {name.trim() === ""
-                      ? "We make a one-time code, good for 10 minutes."
-                      : `You're about to add ${name.trim()}. We make a one-time code, good for 10 minutes.`}
-                  </p>
-                )}
-              </form.Subscribe>
-              <Button type="submit" disabled={add.isPending}>
-                {add.isPending ? "Making the code" : "Make a pairing code for CI or a container"}
-              </Button>
+              <DialogClose render={<Button type="button" variant="outline" />}>Close</DialogClose>
             </DialogFooter>
           </form>
         )}

@@ -114,12 +114,21 @@ export function ScanFindingSheet({
                   variant="outline"
                   size="sm"
                   disabled={previous === undefined}
+                  focusableWhenDisabled
+                  className="data-[disabled]:opacity-50"
                   onClick={() => onSelect(previous)}
                 >
                   <ArrowLeft aria-hidden="true" />
                   Previous
                 </Button>
-                <Button variant="outline" size="sm" disabled={next === undefined} onClick={() => onSelect(next)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={next === undefined}
+                  focusableWhenDisabled
+                  className="data-[disabled]:opacity-50"
+                  onClick={() => onSelect(next)}
+                >
                   Next
                   <ArrowRight aria-hidden="true" />
                 </Button>

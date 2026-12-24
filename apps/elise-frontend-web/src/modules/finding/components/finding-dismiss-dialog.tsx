@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { useForm } from "@tanstack/react-form";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
+  DialogAction,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -23,6 +24,7 @@ type FindingDismissDialogProps = {
   findingTitle: string;
   count?: number;
   pending: boolean;
+  finalFocus?: RefObject<HTMLElement | null>;
   onConfirm: (note: string) => void;
 };
 
@@ -79,19 +81,19 @@ function DismissForm({ findingTitle, count = 1, pending, onConfirm }: DismissFor
       </DialogBody>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving" : count > 1 ? `Mark ${count} false positives` : "Mark false positive"}
-        </Button>
+        <DialogAction type="submit" pending={pending}>
+          {pending ? "Saving…" : count > 1 ? `Mark ${count} false positives` : "Mark false positive"}
+        </DialogAction>
       </DialogFooter>
     </form>
   );
 }
 
-export function FindingDismissDialog({ open, onOpenChange, ...form }: FindingDismissDialogProps) {
+export function FindingDismissDialog({ open, onOpenChange, finalFocus, ...form }: FindingDismissDialogProps) {
   const { count = 1 } = form;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>
             {count > 1 ? `Mark ${count} findings as false positives?` : "Mark as a false positive?"}
