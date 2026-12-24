@@ -89,8 +89,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - if: env.RUST == 'true'
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - run: pnpm install --frozen-lockfile
       # A project whose files did not change since its check last passed is skipped, like the
       # step cache in .source/workflows/check.ts. The pass is saved only when the job passes.
@@ -101,6 +99,8 @@ jobs:
         with:
           path: ~/.check-passed
           key: check-passed-${{ steps.key.outputs.key }}
+      - if: env.RUST == 'true' && steps.passed.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - if: env.RUST == 'true' && steps.passed.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@aa7c1c80a07a27a84c0aa76d0cef0aad3830e330
         with:
