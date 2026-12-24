@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use serde_json::{json, Value};
 use support::{clean_critic, hunted_unit, job_at, recon_entry, recon_rule, AgentRunGiven, Engine, Runner, Stubs, CODE, REPO_URL};

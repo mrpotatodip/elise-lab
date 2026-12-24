@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use std::time::Duration;
 use support::{alive, archive_job, job, job_at, until, zip_of, Engine, Runner, ARCHIVE_REMOVED, CODE, IDLE_WAIT_HEADER};

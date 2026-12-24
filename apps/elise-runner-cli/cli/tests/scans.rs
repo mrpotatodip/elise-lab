@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use serde_json::{json, Value};
 use support::{repo_json, scan_json, Engine, Output, Runner};

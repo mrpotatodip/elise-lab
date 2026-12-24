@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use elise_runner_cli::args::{self, Parsed};
 use elise_runner_cli::help;

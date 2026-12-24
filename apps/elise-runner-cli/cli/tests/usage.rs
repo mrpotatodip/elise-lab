@@ -1,4 +1,4 @@
-mod support;
+use crate::support;
 
 use serde_json::{json, Value};
 use support::usage_stub::{usage_json, REJECTED_KEY_PREFIX};

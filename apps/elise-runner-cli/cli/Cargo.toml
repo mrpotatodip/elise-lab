@@ -3,10 +3,16 @@ name = "elise-runner-cli"
 version = "0.27.0"
 description = "The Elise Runner: pairs and runs Scans from a terminal"
 edition = "2021"
+# One test binary (below): each file under tests/ linked its own, which cost build time and disk.
+autotests = false
 
 [[bin]]
 name = "elise"
 path = "src/main.rs"
+
+[[test]]
+name = "it"
+path = "tests/main/it.rs"
 
 # The stand-in for git, claude, node and the browser openers in the integration tests (see its header).
 [[bin]]
