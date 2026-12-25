@@ -16,9 +16,9 @@ type ScanVerdictRunProps = { repoId: string; repoUrl: string; branch: string };
 
 // -----
 // One click starts the scan the verdict is waiting for: the Branch by name,
-// which reads its newest commit (ADR 0004). The engine allows one live scan per repository, so it is one scan at a
-// time; the button is off while one runs, and when the month's budget is
-// used up.
+// which reads its newest commit (ADR 0004). The engine allows one live scan
+// per repository, so it is one scan at a time; the button is off while one
+// runs, and when the month's budget is used up.
 // -----
 export function ScanVerdictRun({ repoId, repoUrl, branch }: ScanVerdictRunProps) {
   const queryClient = useQueryClient();

@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ChevronRight, CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import { refreshProblem } from "#/lib/engine-failure";
 import { retryRead } from "#/lib/engine-timeout";
@@ -18,10 +20,19 @@ import {
 } from "#/components/ui/dialog";
 import { Skeleton } from "#/components/ui/skeleton";
 import { scansQuery, verdictQuery } from "../hooks";
-import type { Verdict } from "../schemas";
+import type { ScanStatus, Verdict } from "../schemas";
 import { ScanNewDialog } from "./scan-new-dialog";
+import { ScanTime } from "./scan-time";
 import { ScanVerdictRun } from "./scan-verdict-run";
-import { openCheckState, openProblemsSummary, scanPlural, verdictBlockers, verdictScansToRun } from "../utils";
+import {
+  openCheckState,
+  openProblemsSummary,
+  scanPlural,
+  verdictBlockers,
+  verdictBranchGap,
+  verdictScansToRun,
+} from "../utils";
+import type { BranchFindingSet } from "../utils";
 
 export const VERDICT_COPY = {
   pass: {
@@ -121,7 +132,7 @@ const CHECK_ICON = {
   wait: { Icon: CircleDashed, className: "text-status-warning", label: "Waiting" },
 } as const;
 
-type VerdictChecklistProps = { verdict: Verdict; next: string; extra: string };
+type VerdictChecklistProps = { verdict: Verdict; next: string; extra: ReactNode };
 
 function VerdictChecklist({ verdict, next, extra }: VerdictChecklistProps) {
   const checks = verdictChecks(verdict);
@@ -175,10 +186,8 @@ function VerdictChecklist({ verdict, next, extra }: VerdictChecklistProps) {
 // block shipping, and, when the commit and the branch disagree, why the list
 // below holds more or fewer.
 // -----
-function openProblemsWhy(verdict: Verdict, branchOpen: number) {
+function openProblemsWhy(verdict: Verdict, older: number) {
   const count = verdict.open.length;
-  const older = Math.max(0, branchOpen - count);
-  const oneOff = Math.max(0, count - branchOpen);
   const toCheck = verdict.counts.needsValidation;
   const blockers = verdictBlockers(verdict);
   const provenBlocking = verdict.open.filter((f) => f.severity !== null && blockers.has(f.fingerprint)).length;
@@ -190,11 +199,37 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
     older === 0
       ? ""
       : `The findings list also holds ${older === 1 ? "1 older finding that is" : `${older} older findings that are`} still open on this branch. `;
-  const oneOffHint =
-    oneOff === 0
-      ? ""
-      : `${oneOff === 1 ? "1 came from a one-off scan of this commit and is" : `${oneOff} came from a one-off scan of this commit and are`} not in the branch's findings.`;
-  return `${head}${olderHint}${oneOffHint}`.trim();
+  return `${head}${olderHint}`.trim();
+}
+
+function OneOffHint({
+  count,
+  scanIds,
+  scans,
+}: {
+  count: number;
+  scanIds: readonly string[];
+  scans: readonly ScanStatus[];
+}) {
+  return (
+    <>
+      {count === 1 ? "1 is" : `${count} are`} not in this branch's findings. {count === 1 ? "It is" : "They are"} in{" "}
+      {scanIds.length === 1 ? "a one-off scan" : "one-off scans"} of this commit:{" "}
+      {scanIds.map((scanId, index) => (
+        <span key={scanId}>
+          {index > 0 && ", "}
+          <Link
+            to="/scans/$scanId"
+            params={{ scanId }}
+            className="inline-flex min-h-6 items-center underline underline-offset-2"
+          >
+            <ScanTime value={scans.find((scan) => scan.scanId === scanId)?.createdAt} />
+          </Link>
+        </span>
+      ))}
+      .
+    </>
+  );
 }
 
 // -----
@@ -207,11 +242,13 @@ function VerdictRescan({
   repoId,
   repoUrl,
   branch,
+  isApp,
 }: {
   verdict: Verdict;
   repoId: string;
   repoUrl: string;
   branch: string;
+  isApp: boolean;
 }) {
   const { scans } = verdict;
   const needsScan = scans.required - scans.counted > 0;
@@ -222,7 +259,7 @@ function VerdictRescan({
   // An upload app's commit is a zip's hash, which no ref can name: the
   // missing scan starts from the app's zip list instead.
   // -----
-  if (last?.archive)
+  if (isApp)
     return (
       <ScanNewDialog
         label="Run the missing scan"
@@ -237,7 +274,7 @@ function VerdictRescan({
     <div className="flex flex-wrap items-start gap-3">
       {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} branch={branch} />}
       <ScanNewDialog
-        label={last ? "Choose options" : "Run the missing scan"}
+        label={last ? "Choose options" : "Scan this branch"}
         size="sm"
         variant="outline"
         repo={repoUrl}
@@ -251,8 +288,11 @@ type ScanVerdictCellProps = {
   repoId: string;
   commit: string;
   repoUrl: string;
-  branch: string;
-  branchOpen: number;
+  isApp: boolean;
+  branchId: string;
+  branchName: string;
+  branchFindings: BranchFindingSet | null;
+  scans: readonly ScanStatus[];
   findingsHref: string;
 };
 
@@ -263,7 +303,7 @@ type ScanVerdictCellProps = {
 // the cell itself is not tinted), then a way to the list and to the checks.
 // -----
 export function ScanVerdictCell(props: ScanVerdictCellProps) {
-  const { repoId, commit, repoUrl, branch, branchOpen, findingsHref } = props;
+  const { repoId, commit, repoUrl, isApp, branchId, branchName, branchFindings, scans, findingsHref } = props;
   const hydrated = useHydrated();
   const { data: verdict, isPending, error } = useQuery({ ...verdictQuery(repoId, commit), retry: retryRead });
   const label = (
@@ -295,6 +335,9 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
 
   const copy = VERDICT_COPY[verdict.verdict];
   const open = verdict.open.length;
+  const gap = verdictBranchGap({ verdict, branchId, branch: branchFindings, scans });
+  const text = openProblemsWhy(verdict, gap?.older ?? 0);
+  const oneOff = gap?.oneOff ? <OneOffHint count={gap.oneOff} scanIds={gap.oneOffScanIds} scans={scans} /> : null;
 
   return (
     <div className="grid content-start gap-3 p-6">
@@ -328,10 +371,18 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
         <VerdictChecklist
           verdict={verdict}
           next={verdict.verdict === "pass" ? copy.note : verdictNextSteps(verdict)}
-          extra={openProblemsWhy(verdict, branchOpen)}
+          extra={
+            text || oneOff ? (
+              <>
+                {text}
+                {text && oneOff ? " " : ""}
+                {oneOff}
+              </>
+            ) : null
+          }
         />
       </div>
-      <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} branch={branch} />
+      <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} branch={branchName} isApp={isApp} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { Suspense, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   useMutation,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
   useSuspenseInfiniteQuery,
@@ -688,6 +689,18 @@ export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
   const lastScan = repoLastScan(repo);
   const current = repo.branches.find((branch) => branch.id === branchId);
   const open = current?.open ?? repo.open;
+  const branchFindings = useInfiniteQuery({
+    ...repoFindingsQuery(repoId, { branch: current?.name }),
+    enabled: current !== undefined,
+  });
+  const loadedFindings = branchFindings.data?.pages.flatMap((page) => page.findings);
+  const branchSet =
+    loadedFindings && !branchFindings.hasNextPage
+      ? {
+          all: new Set(loadedFindings.map((f) => f.fingerprint)),
+          open: new Set(loadedFindings.filter(needsAction).map((f) => f.fingerprint)),
+        }
+      : null;
   const untracked = repoUntrackedCopy(repo.history);
   const branchScans = current ? repoBranchHistory(repo.history, current) : repo.history;
   const otherScans = repo.history.length - branchScans.length;
@@ -860,8 +873,11 @@ export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
                 repoId={repoId}
                 commit={current.latestCommit}
                 repoUrl={repo.url}
-                branch={current.name}
-                branchOpen={open.total}
+                isApp={isApp}
+                branchId={current.id}
+                branchName={current.name}
+                branchFindings={branchSet}
+                scans={repo.history}
                 findingsHref="#branch-findings"
               />
             )
