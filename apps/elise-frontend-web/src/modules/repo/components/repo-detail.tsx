@@ -860,6 +860,7 @@ export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
                 repoId={repoId}
                 commit={current.latestCommit}
                 repoUrl={repo.url}
+                branch={current.name}
                 branchOpen={open.total}
                 findingsHref="#branch-findings"
               />

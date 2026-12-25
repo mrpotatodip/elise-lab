@@ -202,7 +202,17 @@ function openProblemsWhy(verdict: Verdict, branchOpen: number) {
 // scan, and the other opens the options. A verdict with every scan it needs
 // has no button.
 // -----
-function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId: string; repoUrl: string }) {
+function VerdictRescan({
+  verdict,
+  repoId,
+  repoUrl,
+  branch,
+}: {
+  verdict: Verdict;
+  repoId: string;
+  repoUrl: string;
+  branch: string;
+}) {
   const { scans } = verdict;
   const needsScan = scans.required - scans.counted > 0;
   const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
@@ -225,13 +235,13 @@ function VerdictRescan({ verdict, repoId, repoUrl }: { verdict: Verdict; repoId:
     );
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} commit={verdict.commit} />}
+      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} branch={branch} />}
       <ScanNewDialog
         label={last ? "Choose options" : "Run the missing scan"}
         size="sm"
         variant="outline"
         repo={repoUrl}
-        startRef={verdict.commit}
+        startBranch={branch}
       />
     </div>
   );
@@ -241,6 +251,7 @@ type ScanVerdictCellProps = {
   repoId: string;
   commit: string;
   repoUrl: string;
+  branch: string;
   branchOpen: number;
   findingsHref: string;
 };
@@ -252,7 +263,7 @@ type ScanVerdictCellProps = {
 // the cell itself is not tinted), then a way to the list and to the checks.
 // -----
 export function ScanVerdictCell(props: ScanVerdictCellProps) {
-  const { repoId, commit, repoUrl, branchOpen, findingsHref } = props;
+  const { repoId, commit, repoUrl, branch, branchOpen, findingsHref } = props;
   const hydrated = useHydrated();
   const { data: verdict, isPending, error } = useQuery({ ...verdictQuery(repoId, commit), retry: retryRead });
   const label = (
@@ -320,7 +331,7 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
           extra={openProblemsWhy(verdict, branchOpen)}
         />
       </div>
-      <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} />
+      <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} branch={branch} />
     </div>
   );
 }
