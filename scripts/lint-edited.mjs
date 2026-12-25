@@ -91,9 +91,9 @@ const rewritesTrackedFile = (command) => {
   const dirs = workDirs(code);
   // An inline script (`python3 - <<EOF`, `node -e`) that opens a file for writing does the same.
   const scripted =
-    /\b(?:python3?|node|ruby|perl|deno|bun)\b/.test(command) &&
-    /open\([^)]*['"][wa]\+?['"]|writeFileSync|writeFile\(|write_text|File\.write/.test(command);
-  const named = scripted ? (command.match(/[\w@./~-]+\.[A-Za-z]{1,5}\b/g) ?? []) : [];
+    /\b(?:python3?|node|ruby|perl|deno|bun)\b/.test(code) &&
+    /open\([^)]*['"][wa]\+?['"]|writeFileSync|writeFile\(|write_text|File\.write/.test(code);
+  const named = scripted ? (code.match(/[\w@./~-]+\.[A-Za-z]{1,5}\b/g) ?? []) : [];
   return (
     (inPlace && words.some((word) => isTracked(word, dirs))) ||
     redirected.some((target) => isTracked(target, dirs)) ||

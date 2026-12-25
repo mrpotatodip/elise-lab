@@ -28,15 +28,15 @@ Use your own tab (`new_page`) and pass its `pageId` to every call, `navigate_pag
 | 6 | `list_console_messages` with `types` set to `["error","warn","issue"]` | none: note each message | every error and warning accounted for |
 | 7 | `lighthouse_audit`, desktop and mobile, with `outputDirPath` set to `lh-<width>/`, then read only `report.json` audits that failed | scores and failed audits | D7, D11, PUBLIC-PAGES speed (CLS) |
 | 8 | Keyboard: `press_key` Tab twice, then `take_screenshot` of the viewport once | `home-focus.webp` | WCAG 2.4.7 |
+| 9 | Open what the route opens, at the desktop width: every dialog, sheet, menu, select and inner page, plus each form's invalid, saving and failed state and each list's empty state. List them from the module's `components/` first, then `take_snapshot` and one `take_screenshot` for each. On the dashboard, `pnpm screen:check` reaches the states real data does not have, and saves nothing | `home-opens.md` (each one: its files, or why it was not opened), `home-<what>-1440.*` | the same checks as the page itself |
 
 Notes:
 
 - Network: on a static page the console and Lighthouse already show a failing request. Call `list_network_requests` only with `resourceTypes` set to `["document","fetch","xhr"]`, and only on a page that calls an API.
-- Walk a flow (`click`, `fill`) only when the route has one and a criterion needs it.
 - Lighthouse can count Astro, Vite or other dev-server tools as page defects. Run it on a production build when one exists (`astro build` then `astro preview`), and say which you ran.
 - The phone width is the narrowest the browser window allows (about 500). Say if 390 and 320 were not tested.
 - For an app screen add the theme loop `chrome-review` describes (call 2 and one screenshot per theme).
 
 ## Done when
 
-`<route>-evidence-<width>.json`, `<route>-snapshot-<width>.txt`, the screenshots, the Lighthouse folders and the console note exist for every route and width, and `start-diff.txt` was written first.
+`<route>-evidence-<width>.json`, `<route>-snapshot-<width>.txt`, the screenshots, the Lighthouse folders and the console note exist for every route and width, `<route>-opens.md` accounts for everything the route opens, and `start-diff.txt` was written first.

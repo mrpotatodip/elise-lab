@@ -13,6 +13,7 @@
     "dev:stop": "node scripts/dev-stop.mjs",
     "engine:probe": "node scripts/engine-probe.mjs",
     "scan:run": "node scripts/scan-run.mjs",
+    "screen:check": "node scripts/screen-check.mjs",
     "rls:latency": "node scripts/rls-latency.mjs",
     "test:scripts": "node --test \"scripts/__tests__/*.test.mjs\"",
     "check:apps": "node scripts/check-changed.mjs --all",
