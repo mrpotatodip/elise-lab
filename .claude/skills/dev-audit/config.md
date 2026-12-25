@@ -20,12 +20,12 @@ This file belongs to the repo whose `git remote get-url origin` (or, with no rem
 
 ## Writes
 
-`db:migrate`, `db:seed`, `db:set-password`, `db:exec`, `db:add-superuser`, `db:sync-powers`, `db:target dev` and `reset-dev`, sign-up or any form or button that saves, any non-GET request to `localhost:8787` (`scan:run --local` too), a Stripe test checkout, a Runner Scan.
+`db:migrate`, `db:seed`, `db:set-password`, `db:exec`, `db:add-superuser`, `db:sync-powers`, `db:target dev` and `reset-dev`, sign-up or any form or button that saves, any non-GET request to `localhost:8787`, a Stripe test checkout, a Runner Scan.
 
 ## Reaches production
 
 - `deploy` scripts, `scripts/deploy-clean.mjs`, `wrangler` with `--remote`, `wrangler secret`, `wrangler r2`.
-- `pnpm engine:probe` and `pnpm scan:run` without `--local`; `scan:run` also costs money.
+- `pnpm engine:probe` without `--local`. `elise scan <repo> --wait --json` starts a Scan and costs money.
 - The installed `elise`, any release build and `runner:install-local`: production is hard-coded.
 - A debug `elise` without `ELISE_ENGINE_URL` (calls production) or without `ELISE_RUNNER_HOME` (uses the real keychain).
 - The marketing site's "Sign in" and "Create an account" links.

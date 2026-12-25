@@ -1,4 +1,4 @@
-// Shared by engine-probe.mjs and scan-run.mjs: one call to the engine as the
+// Shared by engine-probe.mjs, rls-latency.mjs and screen-check.mjs: one call to the engine as the
 // service token, the deployed Worker by default (scans only run there).
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
