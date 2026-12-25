@@ -19,8 +19,9 @@ import {
   DialogTrigger,
 } from "#/components/ui/dialog";
 import { Skeleton } from "#/components/ui/skeleton";
+import { sourceProviderOf } from "#/providers/registry";
 import { scansQuery, verdictQuery } from "../hooks";
-import type { ScanStatus, Verdict } from "../schemas";
+import type { ScanStatus, SourceProviderValue, Verdict } from "../schemas";
 import { ScanNewDialog } from "./scan-new-dialog";
 import { ScanTime } from "./scan-time";
 import { ScanVerdictRun } from "./scan-verdict-run";
@@ -242,13 +243,13 @@ function VerdictRescan({
   repoId,
   repoUrl,
   branch,
-  isApp,
+  provider,
 }: {
   verdict: Verdict;
   repoId: string;
   repoUrl: string;
   branch: string;
-  isApp: boolean;
+  provider: SourceProviderValue;
 }) {
   const { scans } = verdict;
   const needsScan = scans.required - scans.counted > 0;
@@ -259,20 +260,20 @@ function VerdictRescan({
   // An upload app's commit is a zip's hash, which no ref can name: the
   // missing scan starts from the app's zip list instead.
   // -----
-  if (isApp)
+  if (sourceProviderOf(provider).capabilities.isArchive)
     return (
       <ScanNewDialog
         label="Run the missing scan"
         size="sm"
         variant="outline"
         repo={repoUrl}
-        provider="upload"
+        provider={provider}
         repoId={repoId}
       />
     );
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} branch={branch} />}
+      {last && <ScanVerdictRun repoId={repoId} repoUrl={repoUrl} branch={branch} provider={provider} />}
       <ScanNewDialog
         label={last ? "Choose options" : "Scan this branch"}
         size="sm"
@@ -288,7 +289,7 @@ type ScanVerdictCellProps = {
   repoId: string;
   commit: string;
   repoUrl: string;
-  isApp: boolean;
+  provider: SourceProviderValue;
   branchId: string;
   branchName: string;
   branchFindings: BranchFindingSet | null;
@@ -303,7 +304,7 @@ type ScanVerdictCellProps = {
 // the cell itself is not tinted), then a way to the list and to the checks.
 // -----
 export function ScanVerdictCell(props: ScanVerdictCellProps) {
-  const { repoId, commit, repoUrl, isApp, branchId, branchName, branchFindings, scans, findingsHref } = props;
+  const { repoId, commit, repoUrl, provider, branchId, branchName, branchFindings, scans, findingsHref } = props;
   const hydrated = useHydrated();
   const { data: verdict, isPending, error } = useQuery({ ...verdictQuery(repoId, commit), retry: retryRead });
   const label = (
@@ -382,7 +383,7 @@ export function ScanVerdictCell(props: ScanVerdictCellProps) {
           }
         />
       </div>
-      <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} branch={branchName} isApp={isApp} />
+      <VerdictRescan verdict={verdict} repoId={repoId} repoUrl={repoUrl} branch={branchName} provider={provider} />
     </div>
   );
 }

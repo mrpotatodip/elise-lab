@@ -873,7 +873,7 @@ export function RepoDetail({ repoId, branchId }: RepoDetailProps) {
                 repoId={repoId}
                 commit={current.latestCommit}
                 repoUrl={repo.url}
-                isApp={isApp}
+                provider={source.id}
                 branchId={current.id}
                 branchName={current.name}
                 branchFindings={branchSet}

@@ -10,9 +10,9 @@ import { usageQuery } from "#/modules/usage";
 import { createScan } from "../api";
 import { reportEvent } from "#/lib/reload-rules";
 import { isScanActive, scansQuery } from "../hooks";
-import type { CreateScanInput } from "../schemas";
+import type { CreateScanInput, SourceProviderValue } from "../schemas";
 
-type ScanVerdictRunProps = { repoId: string; repoUrl: string; branch: string };
+type ScanVerdictRunProps = { repoId: string; repoUrl: string; branch: string; provider: SourceProviderValue };
 
 // -----
 // One click starts the scan the verdict is waiting for: the Branch by name,
@@ -20,7 +20,7 @@ type ScanVerdictRunProps = { repoId: string; repoUrl: string; branch: string };
 // per repository, so it is one scan at a time; the button is off while one
 // runs, and when the month's budget is used up.
 // -----
-export function ScanVerdictRun({ repoId, repoUrl, branch }: ScanVerdictRunProps) {
+export function ScanVerdictRun({ repoId, repoUrl, branch, provider }: ScanVerdictRunProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
@@ -50,7 +50,7 @@ export function ScanVerdictRun({ repoId, repoUrl, branch }: ScanVerdictRunProps)
         variant="outline"
         size="sm"
         disabled={start.isPending || reason !== null}
-        onClick={() => start.mutate({ repo: repoUrl, ref: branch })}
+        onClick={() => start.mutate({ provider, repo: repoUrl, ref: branch })}
       >
         <Play className="size-3.5" />
         {start.isPending ? "Starting…" : "Scan this branch again"}
