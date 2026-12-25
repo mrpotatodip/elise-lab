@@ -22,7 +22,14 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 - **No-ops**: look for instructions in steering files that don't modify the agent's behavior. _Use when_ the steering files are large and unwieldy.
 - **Information access**: look for opportunities to increase the agent's access to information. Teeing dev server logs, readonly access to third-party services. _Use when_ a crucial piece of information was not available to the agent.
 
-4. Present these candidates to the user, in order of severity.
+4. Present the **findings** to the user, costliest first. A candidate is a finding when it has all four:
+
+   - **Evidence**: the session and the `file:line` where it happened.
+   - **Cost**: what it took, in time, money, tokens or risk.
+   - **Current state**: checked against the repo as it is now, so fixed problems drop out.
+   - **One fix**: the file to change and the change.
+
+5. Apply the findings the user approves. Work in a new worktree under `.claude/worktrees/`. A new check is done when it fails on the original mistake and passes on the fix. Then open one PR listing each finding and how its fix was verified.
 
 ## Reference
 
