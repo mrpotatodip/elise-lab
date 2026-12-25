@@ -347,7 +347,7 @@ export function ScanNewForm({
             )}
           </div>
         ) : (
-          <div className="grid gap-6 animate-in fade-in-0 duration-200">
+          <div className="grid gap-6">
             <div className="grid gap-3">
               <div className="grid gap-3 rounded-xl border bg-card p-3 shadow-control">
                 <div className="flex items-center gap-3">

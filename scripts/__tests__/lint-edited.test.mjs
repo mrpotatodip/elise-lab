@@ -77,6 +77,10 @@ describe("rewrites of a tracked file", () => {
       ["heredoc text that names a tracked file", `cd ${outside} && cat > run.sh <<'E'\necho b > Cargo.toml\nE`],
       ["the same written by full path", `cat > ${outside}/run.sh <<'E'\necho b > Cargo.toml\nE`],
       ["a new file in the repo", "echo b > new.txt"],
+      [
+        "a new script whose text writes a tracked file",
+        "cat > new.mjs <<'E'\nfs.writeFileSync('Cargo.toml', '')\nE\nnode --version",
+      ],
     ],
     0,
   );

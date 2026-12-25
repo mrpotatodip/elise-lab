@@ -35,7 +35,7 @@ Read the file for a check before judging it, and put the matching block ("Core d
 
 ## 1. Evidence
 
-Take the route(s) from the user, and the widths they name (default: desktop and the narrowest phone width). Run the recipe in [EVIDENCE.md](EVIDENCE.md) on each route and width, saving every result under `.review/uiux-audit/` and reading from the saved files. It is a fixed list of about eight calls, with one script (`evidence.js`) for all the numbers, so it is cheap and the same each time. Do not run `chrome-review` as well: the recipe covers its passes, and it points to the app's `DESIGN.md` for the rules.
+Take the route(s) from the user, and the widths they name (default: desktop and the narrowest phone width). Run the recipe in [EVIDENCE.md](EVIDENCE.md) on each route and width, saving every result under `.review/uiux-audit/` and reading from the saved files. It is a fixed list, from the page itself to everything it opens, with one script (`evidence.js`) for all the numbers, so it is cheap and the same each time. Do not run `chrome-review` as well: the recipe covers its passes, and it points to the app's `DESIGN.md` for the rules.
 
 Record `git diff --stat` and `git status --short` in `.review/uiux-audit/start-diff.txt` before any run step, because the tree may already hold other work.
 

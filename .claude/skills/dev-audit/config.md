@@ -56,6 +56,8 @@ The second sign-in step answers 403 unless the engine's `AUTH_TRUSTED_ORIGINS` h
 
 ## Observe
 
+- **A dashboard screen in any state, no login:** `pnpm screen:check --account <id> [--stubs <file.mjs>]`, in the background, needs only `db:target dev`. It serves this checkout on port 3110 with real `dev` data, signs in as an Account admin, refuses every save a stub does not answer, and has slow and failing modes; the header of `scripts/screen-check.mjs` has the stub shape. Test a real save with **Run** and **Test logins** instead.
+- **Coverage:** a review or a rating of a screen includes what it opens: dialogs, sheets, menus, inner pages, form errors, failed saves and empty states. Name the ones you did not open.
 - **Screens:** `browse` (`~/.local/bin/browse`, the user's Brave), not chrome-devtools or playwright. `http://localhost:3100`, desktop width only, own tabs. Cookies ignore ports: if another session uses `localhost`, open `http://[::1]:3100` and add that origin to the trusted list.
 - **Background tab:** a tab that is not in front paints nothing and pauses animation timers, so screenshots come back stale. Bring the tab to the front before a screenshot; for a still of an animated picture, set reduced motion.
 - **Signed-out pages:** the user's Brave is signed in, so `/signin` redirects to Overview. Use a private window. A page that only needs `/me` to answer `401` (the public sign-in pages) needs the engine from **Run** and no login.

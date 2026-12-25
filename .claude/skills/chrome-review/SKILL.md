@@ -33,7 +33,7 @@ Reload a signed-out or isolated tab after any server restart: it keeps the 500 i
 
 Work in your own tab: `new_page` with the URL, then pass its `pageId` to every call. The person may be using the shared window and will navigate it under you. The `measure.js` result carries `path` and `theme`, so a measurement of the wrong page shows at once.
 
-The Elise dashboard has three themes (`default`, `daylight`, `moonlight`). Review each: `localStorage.setItem('elise.theme', '<name>')` then reload the page, and read `theme` in the `measure.js` result to confirm it took.
+The Elise dashboard's themes are `THEMES` in `apps/elise-frontend-web/src/modules/shell/hooks/use-theme.ts`. Review each: `localStorage.setItem('elise.theme', '<name>')` then reload the page, and read `theme` in the `measure.js` result to confirm it took.
 
 A page that answers 500 hides its cause in the server's log, and the log file is whichever one the running server's stdout points to. Find it with `lsof -p $(lsof -ti tcp:3100 | head -1) | grep ' 1w'` (port 3100 is the dashboard), then read its tail. On the Elise dashboard the log names the failing engine call (`engine: GET /scans answered 500`).
 
