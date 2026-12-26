@@ -220,7 +220,7 @@ impl<'a> On<'a> {
             scope: &phase.job.scope_paths,
         };
         let prompt = about.check(&records);
-        self.runs.ask(Ask { key: key.clone(), job, prompt, schema: CHECK_ANSWER });
+        self.runs.ask(Ask { key: key.clone(), job, prompt, schema: CHECK_ANSWER, files: true });
         self.asked.insert(key, Asked { fingerprint: fingerprint.to_string(), records });
     }
 

@@ -8,7 +8,7 @@ use std::io::Read;
 use std::path::Path;
 
 pub const HUNT_PACKS_DIR: &str = "hunt-packs";
-const NO_TEXT: &str = "No file text in this pack: every file is listed by path only. Read the files from the repository.";
+pub const NO_TEXT: &str = "No file text in this pack: every file is listed by path only. Read the files from the repository.";
 const MAX_LINES: u64 = 1800;
 const MAX_FILE_BYTES: u64 = 400_000;
 const MAX_LINE_CHARS: usize = 2000;

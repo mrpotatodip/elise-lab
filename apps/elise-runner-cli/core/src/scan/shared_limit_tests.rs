@@ -103,7 +103,7 @@ fn runs_of<'a>(
     let mut runs = AgentRuns::new(place, limits, hub);
     for number in 0..count {
         let key = format!("{phase}-{number}");
-        runs.ask(Ask { key: key.clone(), job: json!({ "kind": key }), prompt: format!("{tag} {key}"), schema: "{}" });
+        runs.ask(Ask { key: key.clone(), job: json!({ "kind": key }), prompt: format!("{tag} {key}"), schema: "{}", files: true });
     }
     runs
 }

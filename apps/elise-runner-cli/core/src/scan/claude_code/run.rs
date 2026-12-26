@@ -54,7 +54,7 @@ fn args_of(run: &AgentRun<'_>) -> Vec<String> {
             let offered = if sub_agents { SUB_AGENT_TOOLS } else { ONE_AGENT_TOOLS };
             agent_args(run.model, run.effort, offered, run.prompt, run.budget_usd)
         }
-        Access::ReadOnly { answer_schema } => read_only_args(run.model, run.effort, answer_schema, run.budget_usd),
+        Access::ReadOnly { answer_schema, files } => read_only_args(run.model, run.effort, answer_schema, files, run.budget_usd),
     }
 }
 

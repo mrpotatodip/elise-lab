@@ -44,7 +44,7 @@ pub(super) enum StoppedBy<'a> {
 #[derive(Clone, Copy)]
 pub(super) enum Access {
     EditWork { sub_agents: bool },
-    ReadOnly { answer_schema: &'static str },
+    ReadOnly { answer_schema: &'static str, files: bool },
 }
 
 #[derive(Clone, Copy)]

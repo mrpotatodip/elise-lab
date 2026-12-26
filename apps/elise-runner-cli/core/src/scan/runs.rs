@@ -136,6 +136,7 @@ pub(super) struct Ask {
     pub(super) job: Value,
     pub(super) prompt: String,
     pub(super) schema: &'static str,
+    pub(super) files: bool,
 }
 
 pub(super) struct Limits {
@@ -592,7 +593,7 @@ async fn run_once(
     let prompt = prompt_of(&waiting);
     let ran = match fs::write(&held_file, reserved.to_string()) {
         Ok(()) => {
-            let access = Access::ReadOnly { answer_schema: waiting.ask.schema };
+            let access = Access::ReadOnly { answer_schema: waiting.ask.schema, files: waiting.ask.files };
             place.agent.run(place.agent_run(access, &prompt, reserved, limit, &name, Trace::InPhase(phase))).await
         }
         Err(e) => Err(format!("Could not save the money held for an Agent run: {e}")),

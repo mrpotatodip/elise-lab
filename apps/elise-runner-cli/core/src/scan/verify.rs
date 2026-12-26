@@ -224,7 +224,7 @@ async fn verify_groups(
         let key = runs.kept_key(&job).unwrap_or_else(|| ids.take("verifier"));
         let prompt = prompt(&skill, file.as_deref(), problems)?;
         asked.insert(key.clone(), problems);
-        runs.ask(Ask { key, job, prompt, schema: VERIFY_ANSWER });
+        runs.ask(Ask { key, job, prompt, schema: VERIFY_ANSWER, files: true });
     }
     let mut answered = HashMap::new();
     let mut partial_line = None;

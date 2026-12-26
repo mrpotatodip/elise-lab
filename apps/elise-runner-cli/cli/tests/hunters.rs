@@ -109,7 +109,8 @@ fn recon_and_each_hunter_are_read_only_runs_and_the_runner_builds_the_ledger_fro
     let runs = scan.stubs.agent_runs();
     assert_eq!(runs.len(), 3, "one recon, one hunter and one critic, nothing to check");
     for run in &runs {
-        assert_eq!(run.value_of("--tools"), Some("Read,Glob,Grep"), "{:?}", run.args);
+        let tools = if run.prompt.starts_with(HUNTER) { "" } else { "Read,Glob,Grep" };
+        assert_eq!(run.value_of("--tools"), Some(tools), "{:?}", run.args);
         assert_eq!(run.value_of("--permission-mode"), Some("dontAsk"), "{:?}", run.args);
         assert!(run.has("--json-schema"), "{:?}", run.args);
     }
@@ -160,6 +161,78 @@ fn a_hunter_is_given_the_skills_rules_its_areas_their_code_and_the_earlier_probl
         assert!(prompt.contains(part), "no {part:?} in the hunter's prompt: {prompt}");
     }
     assert!(!prompt.contains("%2Fupload"), "the hunter sees short IDs only: {prompt}");
+}
+
+const NO_FILES: &str = "You have no tool to open files";
+const MORE_CODE: &str = "The earlier run asked for more code";
+const GRANTED: &str = "Read,Glob,Grep";
+
+fn needs_more_code(reason: &str) -> Value {
+    json!({ "needs_more_code": { "reason": reason } })
+}
+
+fn tools_of_hunters(scan: &Scan) -> Vec<String> {
+    scan.hunters().iter().map(|run| run.value_of("--tools").unwrap_or("none").to_string()).collect()
+}
+
+#[test]
+fn a_hunter_that_needs_more_code_gets_one_more_run_that_may_read_and_search_files() {
+    let mut scan = staged(&[
+        two_areas(0.0),
+        hunter(&[NO_FILES], needs_more_code("the guard is in a file that is not in the prompt")),
+        hunter(&[MORE_CODE], covered(&["u1", "u2"])),
+    ]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(tools_of_hunters(&scan), ["", GRANTED]);
+    let second = &scan.hunters()[1].prompt;
+    assert!(second.contains("the guard is in a file that is not in the prompt"), "{second}");
+    assert!(second.contains("export const upload = 1;"), "{second}");
+    assert_eq!(statuses(&result), ["covered", "covered"]);
+}
+
+#[test]
+fn the_run_with_files_that_follows_a_request_for_more_code_still_has_its_retry_for_a_bad_answer() {
+    let mut scan = staged(&[
+        two_areas(0.0),
+        hunter(&[NO_FILES], needs_more_code("one more file")),
+        hunter(&[MORE_CODE, "was refused"], covered(&["u1", "u2"])),
+        hunter(&[MORE_CODE], json!({"units": []})),
+    ]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(tools_of_hunters(&scan), ["", GRANTED, GRANTED], "one run without files, one with files, and its retry");
+    assert_eq!(statuses(&result), ["covered", "covered"]);
+}
+
+#[test]
+fn a_place_whose_run_with_files_gives_no_usable_answer_twice_is_not_covered() {
+    let mut scan =
+        staged(&[two_areas(0.0), hunter(&[NO_FILES], needs_more_code("one more file")), hunter(&[MORE_CODE], json!({"units": []}))]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.hunters().len(), 3);
+    assert_eq!(statuses(&result), ["deferred", "deferred"]);
+    assert_eq!(json_file(&result, "run-metadata.json")["incomplete_reason"], "area_not_checked");
+}
+
+#[test]
+fn code_that_does_not_fit_the_prompt_goes_straight_to_a_run_with_files() {
+    let mut scan = staged(&[two_areas(0.0), hunter(&[], covered(&["u1", "u2"]))]);
+    scan.stubs.repo_file("src/upload.ts", &"export const upload = 1;\n".repeat(2000));
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(tools_of_hunters(&scan), [GRANTED]);
+    assert!(!scan.hunters()[0].prompt.contains(NO_FILES), "{}", scan.hunters()[0].prompt);
+    assert_eq!(statuses(&result), ["covered", "covered"]);
 }
 
 #[test]
