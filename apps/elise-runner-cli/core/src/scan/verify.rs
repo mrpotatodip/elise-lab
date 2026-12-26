@@ -5,7 +5,7 @@ use super::partial::{PARTIAL_MONEY, PARTIAL_TIME};
 use super::phases::{Halt, ScanPlace, PHASES, VALIDATED_AFTER};
 use super::resume::{write_checkpoint, Resume};
 use super::runner_phase::{short, write_out, Ids, RunnerPhase, MONEY};
-use super::runs::{Ask, Turn};
+use super::runs::{Ask, Hub, Turn};
 use super::skill_text::{core_principles, read_file, RUNNER_RULES};
 use super::spend::{budget_for, money, Spent};
 use serde::{Deserialize, Serialize};
@@ -182,7 +182,8 @@ pub(super) async fn verify_fixes(
         None => write_checkpoint(work, job, &[], 0.0),
     }
     let (phase, minutes) = PHASES.into_iter().find(|(name, _)| *name == VALIDATED_AFTER).unwrap_or(PHASES[0]);
-    let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event };
+    let hub = Hub::new();
+    let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event, hub: &hub };
     let groups = groups_of(job);
     let shown = step.begin(phase, &spent);
     let ran = verify_groups(&step, phase, &groups, &mut spent).await;

@@ -8,6 +8,7 @@ use super::control::Stop;
 use super::job::Job;
 use super::phases::{phase_minute, Halt, PHASES, VALIDATED_AFTER};
 use super::runner_phase::RunnerPhase;
+use super::runs::Hub;
 use super::saved::{copy_without_following_links, only_for_the_person};
 use super::spend::Spent;
 use super::tools::Tools;
@@ -93,7 +94,9 @@ async fn check_once(
     copy_set(replay.set, &work).map_err(|e| format!("Could not copy the saved set: {e}"))?;
     let checked = async {
         prepare(agent, &job, &work)?;
+        let hub = Hub::new();
         let phase = RunnerPhase {
+            hub: &hub,
             tools,
             agent,
             job: &job,
