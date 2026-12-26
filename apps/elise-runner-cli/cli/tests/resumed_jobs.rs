@@ -189,7 +189,11 @@ fn a_resume_runs_only_the_checker_that_gave_no_answer_and_counts_what_was_spent(
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.started_but_critics(), ["check fp-2", "merge"], "the early check stopped the Scan before the merge");
     let check = scan.new_runs().into_iter().find(|run| run.prompt.starts_with(CHECKER)).unwrap();
-    assert_eq!(check.value_of("--max-budget-usd"), Some("5.5"), "of $12, $6 was spent and $0.50 is held back for a retry");
+    assert_eq!(
+        check.value_of("--max-budget-usd"),
+        Some("3.1"),
+        "an early check spends from the $3.60 of $12 that hunt leaves, less $0.50 held for a retry"
+    );
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected"), ("fp-2", "rejected")]));
     assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
 }

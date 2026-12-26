@@ -27,6 +27,8 @@ struct Share {
     owner: usize,
     pool_usd: f64,
     used_usd: f64,
+    apart: bool,
+    left: bool,
 }
 
 #[derive(Default)]
@@ -35,7 +37,13 @@ struct HubState {
     ending: Option<String>,
     held_until: Option<Instant>,
     shares: Vec<Share>,
+    queues: Vec<Queue>,
     owners: usize,
+}
+
+struct Queue {
+    owner: usize,
+    first: usize,
 }
 
 pub(super) struct Hub {
@@ -66,9 +74,41 @@ impl Hub {
     fn leave(&self, owner: usize, running: usize) {
         let mut state = self.state();
         state.running = state.running.saturating_sub(running);
-        state.shares.retain(|share| share.owner != owner);
+        state.queues.retain(|queue| queue.owner != owner);
+        for share in state.shares.iter_mut().filter(|share| share.owner == owner) {
+            share.left = true;
+        }
         drop(state);
         self.changed.notify_waiters();
+    }
+
+    fn forget(&self, owner: usize) {
+        self.state().shares.retain(|share| share.owner != owner);
+    }
+
+    fn queued(&self, owner: usize, waiting: usize, first: usize) {
+        let mut state = self.state();
+        state.queues.retain(|queue| queue.owner != owner);
+        if waiting > 0 {
+            state.queues.push(Queue { owner, first });
+        }
+    }
+
+    fn first_wanted_by_others(&self, owner: usize) -> usize {
+        let wanted: usize = self.state().queues.iter().filter(|queue| queue.owner != owner).map(|queue| queue.first).sum();
+        wanted.min(self.at_once.saturating_sub(1))
+    }
+
+    fn others_wait(&self, owner: usize) -> bool {
+        self.state().queues.iter().any(|queue| queue.owner != owner)
+    }
+
+    pub(super) fn settle(&self) {
+        self.state().shares.retain(|share| !share.left);
+    }
+
+    pub(super) fn spent_apart(&self) -> f64 {
+        self.state().shares.iter().filter(|share| share.apart).map(|share| share.used_usd).sum()
     }
 
     fn running(&self) -> usize {
@@ -107,11 +147,11 @@ impl Hub {
         self.state().held_until = until;
     }
 
-    fn publish(&self, owner: usize, pool_usd: f64, used_usd: f64) {
+    fn publish(&self, owner: usize, pool_usd: f64, used_usd: f64, apart: bool) {
         let mut state = self.state();
         match state.shares.iter_mut().find(|share| share.owner == owner) {
             Some(share) => share.used_usd = used_usd,
-            None => state.shares.push(Share { owner, pool_usd, used_usd }),
+            None => state.shares.push(Share { owner, pool_usd, used_usd, apart, left: false }),
         }
     }
 
@@ -217,6 +257,10 @@ pub(super) struct AgentRuns<'a> {
     reserved: f64,
     out_of_time: bool,
     spare_shares: usize,
+    apart: bool,
+    run_ceiling_usd: Option<f64>,
+    asks_first: bool,
+    own_limit_usd: Option<f64>,
     suspected: Vec<(String, String)>,
     hub: &'a Hub,
     owner: usize,
@@ -244,12 +288,58 @@ impl<'a> AgentRuns<'a> {
             reserved: 0.0,
             out_of_time: false,
             spare_shares: 1,
+            apart: false,
+            run_ceiling_usd: None,
+            asks_first: false,
+            own_limit_usd: None,
             suspected: Vec::new(),
         }
     }
 
     pub(super) fn hold_nothing_back(&mut self) {
         self.spare_shares = 0;
+    }
+
+    pub(super) fn asks_slots_first(&mut self) {
+        self.asks_first = true;
+    }
+
+    pub(super) fn leaves_the_queue(&self) {
+        self.hub.queued(self.owner, 0, 0);
+    }
+
+    fn has_its_fair_share(&self) -> bool {
+        self.running.len() >= (self.hub.at_once / 2).max(1)
+    }
+
+    fn publish_queue(&self) {
+        let first = if self.asks_first && !self.has_its_fair_share() && !self.is_closing() { self.waiting.len() } else { 0 };
+        self.hub.queued(self.owner, self.waiting.len(), first);
+    }
+
+    pub(super) fn start_now(&mut self, spent: &Spent) -> Result<(), Halt> {
+        if self.is_closing() {
+            return Ok(());
+        }
+        let started = self.start_waiting(spent);
+        self.publish_queue();
+        started
+    }
+
+    pub(super) fn spend_at_most(&mut self, usd: f64) {
+        self.own_limit_usd = Some(usd);
+    }
+
+    pub(super) fn keep_each_run_within(&mut self, usd: f64) {
+        self.run_ceiling_usd = Some(usd);
+    }
+
+    pub(super) fn spends_apart(&mut self) {
+        self.apart = true;
+    }
+
+    pub(super) fn is_counted_elsewhere(&self) {
+        self.hub.forget(self.owner);
     }
 
     pub(super) fn kept_keys(&self) -> impl Iterator<Item = &str> {
@@ -269,6 +359,7 @@ impl<'a> AgentRuns<'a> {
             Some((answer, _)) => self.ready.push_back(Turn::Answered(Reply { answer, waiting })),
             None => self.waiting.push_back(waiting),
         }
+        self.publish_queue();
     }
 
     pub(super) async fn next(&mut self, spent: &mut Spent) -> Result<Option<Turn>, Halt> {
@@ -285,7 +376,9 @@ impl<'a> AgentRuns<'a> {
             tokio::pin!(changed);
             changed.as_mut().enable();
             if !self.is_closing() {
-                self.start_waiting(spent)?;
+                let started = self.start_waiting(spent);
+                self.publish_queue();
+                started?;
             }
             if !self.ready.is_empty() {
                 continue;
@@ -306,11 +399,12 @@ impl<'a> AgentRuns<'a> {
                 }
                 return if self.out_of_time { Err(self.time_limit()) } else { Ok(None) };
             }
+            let wants_room = !self.waiting.is_empty() && !self.is_closing() && !self.out_of_time;
             let finished = tokio::select! {
                 Some(finished) = self.running.next() => finished,
                 _ = sleep_until(pause.unwrap_or(self.deadline)), if pause.is_some() => continue,
                 _ = self.place.stop.stopped() => continue,
-                _ = &mut changed, if blocked => continue,
+                _ = &mut changed, if blocked || wants_room => continue,
                 _ = sleep_until(self.deadline), if blocked => continue,
             };
             if let Some(turn) = self.finished(finished, spent)? {
@@ -354,7 +448,10 @@ impl<'a> AgentRuns<'a> {
     }
 
     fn start_waiting(&mut self, spent: &Spent) -> Result<(), Halt> {
-        while self.hub.room() > 0 {
+        while self.hub.room() > self.hub.first_wanted_by_others(self.owner) {
+            if self.asks_first && self.has_its_fair_share() && self.hub.others_wait(self.owner) {
+                return Ok(());
+            }
             let Some(capped_at) = self.waiting.front().map(|waiting| waiting.capped_at) else {
                 return Ok(());
             };
@@ -368,7 +465,20 @@ impl<'a> AgentRuns<'a> {
             }
             self.hub.hold_until(None);
             let others = self.hub.used_by_others(self.owner, self.limits.pool_usd);
-            let free = money(self.limits.pool_usd - spent.used() - self.reserved - others);
+            let mut free = money(self.limits.pool_usd - spent.used() - self.reserved - others);
+            if let Some(limit) = self.own_limit_usd {
+                let own_left = money(limit - (spent.used() - spent.before) - self.reserved);
+                if own_left < LEAST_USD {
+                    if self.reserved > 0.0 {
+                        return Ok(());
+                    }
+                    if let Some(waiting) = self.waiting.pop_front() {
+                        self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
+                    }
+                    continue;
+                }
+                free = free.min(own_left);
+            }
             let alone = self.hub.running() == 0;
             if free > 0.0 && free < LEAST_USD && !alone {
                 return Ok(());
@@ -379,6 +489,10 @@ impl<'a> AgentRuns<'a> {
                 free - for_a_retry
             } else {
                 free / (startable + self.spare_shares) as f64
+            };
+            let share = match (self.run_ceiling_usd, capped_at) {
+                (Some(ceiling), None) => share.min(ceiling),
+                _ => share,
             };
             let mut take = share.max(LEAST_USD.min(free));
             if let Some(before) = capped_at {
@@ -412,8 +526,8 @@ impl<'a> AgentRuns<'a> {
         Ok(())
     }
 
-    fn publish(&self, spent: &Spent) {
-        self.hub.publish(self.owner, self.limits.pool_usd, spent.used() - spent.before + self.reserved);
+    pub(super) fn publish(&self, spent: &Spent) {
+        self.hub.publish(self.owner, self.limits.pool_usd, spent.used() - spent.before + self.reserved, self.apart);
     }
 
     fn time_limit(&self) -> Halt {
@@ -434,12 +548,12 @@ impl<'a> AgentRuns<'a> {
         }
         let held = match outcome.and_then(|outcome| outcome.usage.as_ref()).filter(|usage| usage.cost_usd.is_some()) {
             Some(usage) => {
-                spent.add(usage);
+                spent.add_in(self.limits.phase, usage);
                 false
             }
             None if outcome.is_some_and(|outcome| !outcome.may_have_spent) => false,
             None => {
-                spent.hold(finished.reserved);
+                spent.hold(self.limits.phase, finished.reserved);
                 true
             }
         };

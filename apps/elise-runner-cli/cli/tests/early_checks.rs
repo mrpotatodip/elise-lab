@@ -65,10 +65,10 @@ fn staged(first_answer: Value, checker: Value) -> Scan {
     Scan { engine, runner, stubs }
 }
 
-fn end_of_the_slow_hunter(stubs: &Stubs) -> u128 {
+fn ended_at(stubs: &Stubs, rule: u64) -> u128 {
     let events = stubs.agent_events();
-    let slow = events.iter().find(|event| event["event"] == "start" && event["rule"] == 2).expect("the slow hunter started");
-    let end = events.iter().find(|event| event["event"] == "end" && event["pid"] == slow["pid"]).expect("the slow hunter ended");
+    let run = events.iter().find(|event| event["event"] == "start" && event["rule"] == rule).expect("the rule's run started");
+    let end = events.iter().find(|event| event["event"] == "end" && event["pid"] == run["pid"]).expect("the rule's run ended");
     end["at"].as_u64().unwrap().into()
 }
 
@@ -87,8 +87,99 @@ fn a_checked_finding_reaches_the_engine_while_the_hunt_still_runs() {
     assert_eq!(result["state"], "succeeded", "{result}");
     let sent = scan.engine.finding_times();
     assert!(!sent.is_empty(), "no finding reached the engine before the result");
-    let hunt_ended = end_of_the_slow_hunter(&scan.stubs);
+    let hunt_ended = ended_at(&scan.stubs, 2);
     assert!(sent[0] < hunt_ended, "the first finding arrived at {} and the hunt ended at {hunt_ended}", sent[0]);
+}
+
+fn started_at(stubs: &Stubs, rule: u64) -> u128 {
+    let events = stubs.agent_events();
+    let found = events.iter().find(|seen| seen["event"] == "start" && seen["rule"] == rule).expect("the rule's run started");
+    found["at"].as_u64().unwrap().into()
+}
+
+#[test]
+fn a_waiting_early_check_gets_the_next_free_slot_before_the_hunters_still_in_the_queue() {
+    let engine = Engine::start();
+    let mut runner = Runner::new(&engine);
+    let paired = runner.run(&["pair", CODE, "--yes"], "");
+    assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
+    runner.new_flow();
+    let stubs = runner.stub_tools(&["claude", "real-node"]);
+    let files: Vec<String> = (0..8).map(|n| format!("src/p{n}.ts")).collect();
+    for file in &files {
+        stubs.repo_file(file, &numbered_lines());
+    }
+    let entries: Vec<Value> =
+        files.iter().map(|file| recon_entry(&format!("{file}#POST /u"), file, "Resource and file handling")).collect();
+    let checker = json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": facts_answer(record("confirmed", "fp-1")) });
+    let first_answer = json!({ "units": [hunted_unit("u1", &files[0], &["fp-1"])], "candidates": [candidate("fp-1")] });
+    let mut rules = vec![recon_rule(&entries), json!({ "when": [HUNTER, files[0]], "answer": first_answer })];
+    for (at, file) in files.iter().enumerate().skip(1) {
+        let answer = json!({ "units": [hunted_unit(&format!("u{}", at + 1), file, &[])], "candidates": [] });
+        rules.push(json!({ "when": [HUNTER, file], "answer": answer, "holdUntilStarted": [10] }));
+    }
+    rules.extend([clean_critic(), checker]);
+    stubs.script_agents(&rules);
+    engine.queue_job(job_with_profile("scan_q", "standard", PHASES));
+
+    runner.run(&["run", "--once"], "");
+
+    let result = engine.results().remove(0).1;
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let checked = started_at(&stubs, 10);
+    let first_queued = started_at(&stubs, 7);
+    assert!(checked <= first_queued, "the check started at {checked}, after the first queued hunter at {first_queued}");
+}
+
+fn budget_of_run(stubs: &Stubs, rule: u64) -> f64 {
+    let events = stubs.agent_events();
+    let found = events.iter().find(|seen| seen["event"] == "start" && seen["rule"] == rule).expect("the rule's run started");
+    found["budget"].as_f64().unwrap()
+}
+
+#[test]
+fn an_early_check_is_given_money_only_from_the_part_of_the_cap_that_hunt_leaves_for_check() {
+    let checker = json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": facts_answer(record("confirmed", "fp-1")) });
+    let scan = staged(found_by_the_first_hunter("fp-1"), checker);
+
+    scan.runner.run(&["run", "--once"], "");
+
+    let result = scan.engine.results().remove(0).1;
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let budget = budget_of_run(&scan.stubs, 4);
+    assert!(budget <= 3.6 + 1e-9, "an early check was given ${budget}, and 30% of the cap of $12 is $3.60");
+}
+
+#[test]
+fn a_check_that_does_not_fit_in_the_part_for_check_waits_for_the_check_phase() {
+    let engine = Engine::start();
+    let mut runner = Runner::new(&engine);
+    let paired = runner.run(&["pair", CODE, "--yes"], "");
+    assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
+    runner.new_flow();
+    let stubs = runner.stub_tools(&["claude", "real-node"]);
+    stubs.repo_file("src/api.ts", "export const users = 1;\n");
+    stubs.repo_file("src/upload.ts", &numbered_lines());
+    let entries = [
+        recon_entry("src/api.ts#GET /a", "src/api.ts", "Access control"),
+        recon_entry("src/upload.ts#POST /u", "src/upload.ts", "Resource and file handling"),
+    ];
+    let first = json!({ "when": [HUNTER, "src/api.ts#GET /a"], "answer": found_by_the_first_hunter("fp-1") });
+    let second_answer = json!({ "units": [hunted_unit("u2", "src/upload.ts", &["fp-2"])], "candidates": [candidate("fp-2")] });
+    let second = json!({ "when": [HUNTER, "src/upload.ts#POST /u"], "answer": second_answer, "holdUntilEnded": [4] });
+    let check = |print: &str, cost: f64| json!({ "when": [format!("Candidate fingerprint: {print}\n")], "answer": facts_answer(record("confirmed", print)), "cost": cost });
+    stubs.script_agents(&[recon_rule(&entries), first, second, clean_critic(), check("fp-1", 3.3), check("fp-2", 0.0)]);
+    engine.queue_job(job_with_profile("scan_fit", "standard", PHASES));
+
+    runner.run(&["run", "--once"], "");
+
+    let result = engine.results().remove(0).1;
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let hunt_ended = ended_at(&stubs, 3);
+    assert!(started_at(&stubs, 5) >= hunt_ended, "the second check started in the hunt, with no money left in the part for check");
+    let findings: Vec<Value> = serde_json::from_str(result["files"]["findings.json"].as_str().unwrap()).unwrap();
+    let verdicts: Vec<&str> = findings.iter().map(|finding| finding["verdict"].as_str().unwrap()).collect();
+    assert_eq!(verdicts, ["confirmed", "confirmed"], "{findings:?}");
 }
 
 #[test]

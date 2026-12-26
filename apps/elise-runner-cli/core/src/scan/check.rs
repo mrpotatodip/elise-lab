@@ -43,7 +43,7 @@ struct Findings {
 }
 
 pub(super) async fn check_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
-    let shown = phase.begin(VALIDATED_AFTER, spent);
+    let shown = phase.begin(VALIDATED_AFTER);
     let live_file = phase.work.join("out").join(LIVE_FINDINGS_FILE);
     let pushing = live::follow(&live_file);
     let ran = check_candidates(&phase, spent).await;

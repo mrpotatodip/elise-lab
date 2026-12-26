@@ -53,19 +53,13 @@ impl Scan {
     }
 
     fn hunters(&self) -> Vec<support::AgentRunGiven> {
-        self.first_looks_apart().into_iter().filter(|run| run.prompt.starts_with(HUNTER)).collect()
-    }
-
-    fn first_looks_apart(&self) -> Vec<support::AgentRunGiven> {
-        self.stubs.agent_runs().into_iter().filter(|run| !run.prompt.contains(FIRST_LOOK)).collect()
+        let hunts = self.stubs.agent_runs().into_iter().filter(|run| run.prompt.starts_with(HUNTER));
+        hunts.filter(|run| !run.prompt.contains(FIRST_LOOK)).collect()
     }
 }
 
-fn recon(entries: &[Value], sleep_ms: u64) -> Value {
-    let mut rule = recon_rule(entries);
-    if sleep_ms > 0 {
-        rule["sleepMs"] = json!(sleep_ms);
-    }
+fn held(mut rule: Value, field: &str, others: &[u64]) -> Value {
+    rule[field] = json!(others);
     rule
 }
 
@@ -109,14 +103,74 @@ fn time_of(stubs: &Stubs, event: &str, rule: u64) -> u128 {
 #[test]
 fn the_first_look_starts_before_recon_has_answered() {
     let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
-    let mut scan = routed(&[recon(&entries, SLOW_RECON_MS), first_look(five_classes(None)), clean_critic()]);
+    let mut scan = routed(&[held(recon_rule(&entries), "holdUntilStarted", &[1]), first_look(five_classes(None)), clean_critic()]);
 
     let result = scan.run();
 
     assert_eq!(result["state"], "succeeded", "{result}");
     let started = time_of(&scan.stubs, "start", 1);
     let recon_ended = time_of(&scan.stubs, "end", 0);
-    assert!(started < recon_ended, "the first look started at {started}, recon ended at {recon_ended}");
+    assert!(started <= recon_ended, "the first look started at {started}, recon ended at {recon_ended}");
+}
+
+fn costing(mut rule: Value, usd: f64) -> Value {
+    rule["cost"] = json!(usd);
+    rule
+}
+
+fn six_places() -> Scan {
+    let route_file = format!("{ROUTE_FILE}{}", numbered_lines());
+    let names: Vec<String> = (0..6).map(|n| format!("src/f{n}.ts")).collect();
+    let files: Vec<(&str, &str)> = names.iter().map(|name| (name.as_str(), route_file.as_str())).collect();
+    let entries: Vec<Value> = names.iter().map(|name| recon_entry(&format!("{name}#GET /a"), name, "Access control")).collect();
+    let mut rules = vec![costing(held(recon_rule(&entries), "holdUntilStarted", &[1, 2, 3, 4, 5]), 1.0)];
+    for name in &names {
+        let answer = five_classes_in(name, None);
+        let rule = json!({ "when": [HUNTER, FIRST_LOOK, format!("{name}#GET /a")], "answer": answer });
+        rules.push(costing(held(rule, "holdUntilStarted", &[0]), 1.0));
+    }
+    rules.push(clean_critic());
+    staged(&files, &rules)
+}
+
+#[test]
+fn recon_starts_first_with_a_share_of_the_cap_and_all_six_places_are_asked_while_it_runs() {
+    let mut scan = six_places();
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let recon_started = time_of(&scan.stubs, "start", 0);
+    for place in 1..=6 {
+        let ended = time_of(&scan.stubs, "end", place);
+        assert!(recon_started <= ended, "a first look ended at {ended} before recon started at {recon_started}");
+    }
+    let events = scan.stubs.agent_events();
+    let recon = events.iter().find(|seen| seen["event"] == "start" && seen["rule"] == 0).unwrap();
+    let budget = recon["budget"].as_f64().unwrap();
+    assert!((2.0..=3.0).contains(&budget), "recon was given ${budget} of a cap of $12");
+    assert_eq!(scan.first_looks().len(), 6);
+}
+
+#[test]
+fn each_phase_reports_what_its_own_runs_spent_the_first_look_in_hunt_and_the_early_check_in_check() {
+    let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
+    let recon = costing(held(recon_rule(&entries), "holdUntilEnded", &[1, 2]), 1.0);
+    let look = costing(first_look(five_classes(Some(("u2", "fp-1")))), 2.0);
+    let checker = costing(json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": facts_answer(record("confirmed", "fp-1")) }), 0.5);
+    let scan = routed(&[recon, look, checker, clean_critic()]);
+    scan.engine.queue_job(scan.job.to_string());
+
+    let output = scan.runner.run(&["run", "--once", "--json"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let events: Vec<Value> = output.stdout.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let ended: Vec<(&str, f64, f64)> = events
+        .iter()
+        .filter(|event| event["event"] == "phase_finished")
+        .map(|event| (event["phase"].as_str().unwrap(), event["costUsd"].as_f64().unwrap(), event["poolLeftUsd"].as_f64().unwrap()))
+        .collect();
+    assert_eq!(ended, [("recon", 1.0, 8.5), ("hunt", 2.0, 8.5), ("check", 0.5, 8.5), ("report", 0.0, 8.5)]);
 }
 
 #[test]
@@ -163,7 +217,7 @@ fn an_answer_covers_the_units_of_its_place_and_class_and_the_hunt_asks_only_the_
     let entries =
         [recon_entry(SURFACE, "src/upload.ts", "Access control"), recon_entry(SURFACE, "src/upload.ts", "Feature abuse and data leakage")];
     let hunter = json!({ "when": [HUNTER], "answer": { "units": [hunted_unit("u1", "src/upload.ts", &[])], "candidates": [] } });
-    let mut scan = routed(&[recon(&entries, 0), first_look(five_classes(None)), hunter, clean_critic()]);
+    let mut scan = routed(&[recon_rule(&entries), first_look(five_classes(None)), hunter, clean_critic()]);
 
     let result = scan.run();
 
@@ -186,7 +240,7 @@ fn an_answer_covers_the_units_of_its_place_and_class_and_the_hunt_asks_only_the_
 #[test]
 fn one_place_is_one_question_with_its_code_and_the_repo_index_in_the_prompt_and_no_file_access() {
     let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
-    let mut scan = routed(&[recon(&entries, 0), first_look(five_classes(None)), clean_critic()]);
+    let mut scan = routed(&[recon_rule(&entries), first_look(five_classes(None)), clean_critic()]);
 
     let result = scan.run();
 
@@ -206,7 +260,9 @@ fn a_problem_the_first_look_found_is_checked_and_sent_while_recon_still_runs() {
     let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
     let checker = json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": facts_answer(record("confirmed", "fp-1")) });
     let found = five_classes(Some(("u2", "fp-1")));
-    let mut scan = routed(&[recon(&entries, SLOW_RECON_MS), first_look(found), checker, clean_critic()]);
+    let mut slow_recon = recon_rule(&entries);
+    slow_recon["sleepMs"] = json!(SLOW_RECON_MS);
+    let mut scan = routed(&[slow_recon, first_look(found), checker, clean_critic()]);
 
     let result = scan.run();
 
@@ -231,7 +287,7 @@ fn a_problem_from_a_place_with_no_unit_is_still_checked_and_the_runner_adds_its_
     let marked = "export function run(code) {\n  return eval(code);\n}\n";
     let mut scan = staged(
         &[("src/api.ts", marked), ("src/upload.ts", &numbered_lines())],
-        &[recon(&entries, 0), found, others, checker, clean_critic()],
+        &[recon_rule(&entries), found, others, checker, clean_critic()],
     );
 
     let result = scan.run();
@@ -263,14 +319,14 @@ fn only_the_chosen_folders_are_looked_at() {
 #[test]
 fn a_resume_does_not_ask_the_first_look_again() {
     let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
-    let mut limited = recon(&entries, 3000);
+    let mut limited = held(recon_rule(&entries), "holdUntilEnded", &[1]);
     limited["fails"] = json!({"api_error_status": 429, "result": "You've hit your 5-hour limit · resets 5:40pm (Pacific/Auckland)"});
     let mut scan = routed(&[limited, first_look(five_classes(None)), clean_critic()]);
     let failed = scan.run();
     assert_eq!(failed["state"], "failed", "{failed}");
     assert_eq!(scan.first_looks().len(), 1);
     let seen = scan.stubs.agent_runs().len();
-    scan.stubs.script_agents(&[recon(&entries, 0), first_look(five_classes(None)), clean_critic()]);
+    scan.stubs.script_agents(&[recon_rule(&entries), first_look(five_classes(None)), clean_critic()]);
     scan.job = {
         let mut job: Value = serde_json::from_str(&job_with_profile("scan_fl2", "standard", PHASES)).unwrap();
         job["resume"] = true.into();

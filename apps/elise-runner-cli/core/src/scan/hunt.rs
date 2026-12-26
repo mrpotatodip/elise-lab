@@ -25,7 +25,7 @@ pub(super) const SHARE_KEPT_FOR_CHECK: f64 = 0.3;
 const LEDGER: &str = "coverage-ledger.json";
 
 pub(super) async fn hunt_phase(phase: RunnerPhase<'_>, spent: &mut Spent, carried: Option<Ids>) -> Result<(), Halt> {
-    let shown = phase.begin(HUNT, spent);
+    let shown = phase.begin(HUNT);
     let live_file = phase.work.join("out").join(LIVE_FINDINGS_FILE);
     let pushing = live::follow(&live_file);
     let mut early = EarlyChecks::new(&phase, spent);

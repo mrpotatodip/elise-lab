@@ -35,7 +35,6 @@ pub(super) struct RunnerPhase<'a> {
 
 pub(super) struct Shown {
     name: &'static str,
-    before: f64,
     traced: Option<trace::Follow>,
 }
 
@@ -49,10 +48,10 @@ impl<'a> RunnerPhase<'a> {
         )
     }
 
-    pub(super) fn begin(&self, name: &'static str, spent: &Spent) -> Shown {
+    pub(super) fn begin(&self, name: &'static str) -> Shown {
         (self.on_event)(Event::PhaseStarted { phase: name.to_string() });
         let traced = trace::follow(Some(name), None);
-        Shown { name, before: spent.used(), traced }
+        Shown { name, traced }
     }
 
     pub(super) async fn end(&self, shown: Shown, spent: &Spent) {
@@ -61,8 +60,8 @@ impl<'a> RunnerPhase<'a> {
         }
         (self.on_event)(Event::PhaseEnded {
             phase: shown.name.to_string(),
-            cost_usd: Some(money(spent.used() - shown.before)),
-            pool_left_usd: money(self.cap - spent.used()).max(0.0),
+            cost_usd: Some(spent.cost_in(shown.name)),
+            pool_left_usd: money(self.cap - spent.used() - self.hub.spent_apart()).max(0.0),
         });
     }
 }

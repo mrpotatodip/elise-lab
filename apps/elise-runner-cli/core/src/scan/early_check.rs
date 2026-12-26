@@ -1,6 +1,7 @@
 use super::check::{append_live, holds, is_final, prior_records, read_answer, tell, CHECKER_MINUTES};
 use super::checker_prompt::{About, Skill, CHECK_ANSWER};
 use super::files::{agent_text, read_trimmed};
+use super::hunt::SHARE_KEPT_FOR_CHECK;
 use super::merge::match_key;
 use super::model;
 use super::open_checks::{problems_in, OpenProblems};
@@ -9,7 +10,7 @@ use super::reuse::{Earlier, Same};
 use super::runner_phase::{write_out, Ids, RunnerPhase};
 use super::runner_phase::{MONEY, NOT_CHECKED};
 use super::runs::{AgentRuns, Ask, GaveUp, Turn};
-use super::spend::Spent;
+use super::spend::{money, Spent};
 use crate::scan_start::EFFORT;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -57,6 +58,9 @@ impl<'a> EarlyChecks<'a> {
     }
 
     pub(super) fn into_spent(self) -> Spent {
+        if let Some(on) = &self.on {
+            on.runs.is_counted_elsewhere();
+        }
         self.spent
     }
 
@@ -74,9 +78,16 @@ impl<'a> EarlyChecks<'a> {
     ) -> Result<Option<Turn>, Halt> {
         loop {
             let Some(on) = self.on.as_mut().filter(|on| !on.asked.is_empty() && self.halt.is_none()) else {
+                if let Some(on) = &self.on {
+                    on.runs.leaves_the_queue();
+                }
                 let turn = runs.next(spent).await;
                 return self.after_hunt(phase, turn).await;
             };
+            if let Err(halt) = on.runs.start_now(&self.spent) {
+                self.halt = Some(halt);
+                continue;
+            }
             let got = tokio::select! {
                 turn = runs.next(spent) => Got::Hunt(turn),
                 turn = on.runs.next(&mut self.spent) => Got::Early(turn),
@@ -130,8 +141,12 @@ impl<'a> On<'a> {
         let architecture = agent_text(&work.join("out").join("architecture.md")).unwrap_or_default();
         let decided = problems_in(work, "decided-problems.json");
         let checked_before = EarlyResults::read(work).checked();
+        let mut runs = phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES);
+        runs.spends_apart();
+        runs.asks_slots_first();
+        runs.spend_at_most(money(phase.cap * SHARE_KEPT_FOR_CHECK));
         Some(On {
-            runs: phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES),
+            runs,
             skill,
             model: model::named_or_reported(work, &phase.job.model),
             architecture: format!("Commit: {commit}\n{architecture}"),
@@ -235,11 +250,9 @@ impl<'a> On<'a> {
             None => self.asked.clear(),
             Some(Turn::GaveUp { key, why }) => {
                 let Some(asked) = self.asked.remove(&key) else { return Ok(()) };
-                let (gap, said) = match why {
-                    GaveUp::NoMoney => (MONEY, String::new()),
-                    GaveUp::Unusable(why) => (NOT_CHECKED, format!("Two tries gave no usable answer. The last: {why}")),
-                };
-                let unchecked = json!({ "gap": gap, "why": said });
+                let GaveUp::Unusable(why) = why else { return Ok(()) };
+                let said = format!("Two tries gave no usable answer. The last: {why}");
+                let unchecked = json!({ "gap": NOT_CHECKED, "why": said });
                 self.remember(phase, &key, &asked, json!({ "unchecked": unchecked }))?;
             }
             Some(Turn::Answered(reply)) => {

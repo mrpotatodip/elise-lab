@@ -132,6 +132,23 @@ fn append(path: &Path, line: &str) {
     file.write_all(format!("{line}\n").as_bytes()).unwrap();
 }
 
+fn hold_until(events: &Path, rule: u64, event: &str) {
+    for _ in 0..500 {
+        let lines: Vec<serde_json::Value> =
+            fs::read_to_string(events).unwrap_or_default().lines().filter_map(|line| serde_json::from_str(line).ok()).collect();
+        let started = lines.iter().find(|seen| seen["event"] == "start" && seen["rule"] == rule);
+        let happened = match (event, started) {
+            ("start", started) => started.is_some(),
+            (_, Some(started)) => lines.iter().any(|seen| seen["event"] == event && seen["pid"] == started["pid"]),
+            (_, None) => false,
+        };
+        if happened {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 fn git(record: &Path, args: &[String]) {
     append(&record.join("git.txt"), &args.join(" "));
     if let Ok(count) = std::env::var("GIT_CONFIG_COUNT") {
@@ -510,6 +527,11 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
         append(&record.join("waiting-all.txt"), &pid.to_string());
         std::thread::sleep(std::time::Duration::from_secs(600));
         return;
+    }
+    for (field, event) in [("holdUntilStarted", "start"), ("holdUntilEnded", "end")] {
+        for other in rule[field].as_array().into_iter().flatten().filter_map(|other| other.as_u64()) {
+            hold_until(&events, other, event);
+        }
     }
     if let Some(millis) = rule["sleepMs"].as_u64() {
         std::thread::sleep(std::time::Duration::from_millis(millis));

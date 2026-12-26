@@ -185,7 +185,7 @@ pub(super) async fn verify_fixes(
     let hub = Hub::new();
     let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event, hub: &hub };
     let groups = groups_of(job);
-    let shown = step.begin(phase, &spent);
+    let shown = step.begin(phase);
     let ran = verify_groups(&step, phase, &groups, &mut spent).await;
     step.end(shown, &spent).await;
     if let Some(total) = spent.total() {

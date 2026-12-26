@@ -224,6 +224,7 @@ async fn run_each_phase(
             }
             .instrument(span)
             .await;
+            hub.settle();
             ran?;
             done.push(phase.to_string());
             write_checkpoint(work, job, &done, spent.used());

@@ -178,6 +178,22 @@ async fn two_phases_together_keep_the_budget_cap_and_the_share_hunt_leaves_for_c
 }
 
 #[tokio::test]
+async fn what_a_phase_spent_still_counts_for_the_other_after_the_first_has_ended() {
+    let setup = setup("departed");
+    let agent = SlowAgent::new(true);
+    let hub = Hub::new();
+    let (mut first_spent, mut second_spent) = (Spent::default(), Spent::default());
+    let first = runs_of(&setup, &agent, &hub, "recon", 10.0, "recon", 1);
+    let second = runs_of(&setup, &agent, &hub, "hunt", 10.0, "hunt", 12);
+
+    let _ = answered(first, &mut first_spent).await;
+    let _ = answered(second, &mut second_spent).await;
+
+    let all = first_spent.used() + second_spent.used();
+    assert!(all <= 10.0 + 1e-9, "the two spent {all} of a pool of 10");
+}
+
+#[tokio::test]
 async fn a_refused_login_in_one_phase_ends_the_other_phase_too() {
     let setup = setup("signed-out");
     let agent = SlowAgent::new(false);

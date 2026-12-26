@@ -60,8 +60,9 @@ fn rank(routes: &[Route], marks: &[Mark]) -> Vec<Spot> {
         spots.push(Spot { surface: format!("{file}#{FILE_PLACE}"), file: file.to_string(), package, marks: marks_in(file), writes: false });
     }
     spots.sort_by(|a, b| b.marks.cmp(&a.marks).then(b.writes.cmp(&a.writes)).then_with(|| a.surface.cmp(&b.surface)));
-    spots.truncate(MOST_PLACES);
-    spots
+    let mut files = BTreeSet::new();
+    let (firsts, rest): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| files.insert(spot.file.clone()));
+    firsts.into_iter().chain(rest).take(MOST_PLACES).collect()
 }
 
 fn encoded(text: &str) -> String {
@@ -171,6 +172,7 @@ async fn look_at(phase: RunnerPhase<'_>, spent: &mut Spent, chosen: Vec<Chosen>)
     let skill = HunterSkill::read(&phase.tools.skills.join("security-audit"))?;
     let index = agent_text(&phase.work.join("out").join(REPO_INDEX_FILE)).unwrap_or_default();
     let mut runs = phase.runs(HUNT, money(phase.cap * (1.0 - SHARE_KEPT_FOR_CHECK)), HUNTER_MINUTES);
+    runs.spends_apart();
     ids.reserve(runs.kept_keys());
     let mut early = EarlyChecks::new(&phase, spent);
     let mut looks = Looks { phase: &phase, skill: &skill, index: &index, asked: HashMap::new() };
@@ -220,6 +222,7 @@ async fn look_at(phase: RunnerPhase<'_>, spent: &mut Spent, chosen: Vec<Chosen>)
     };
     let finished = early.finish(&phase).await;
     spent.absorb(early.into_spent());
+    runs.publish(spent);
     ended.or_else(|halt| if matches!(halt, Halt::Limit { .. }) { Ok(()) } else { Err(halt) })?;
     finished.or_else(|halt| if matches!(halt, Halt::Limit { .. }) { Ok(()) } else { Err(halt) })?;
     Ok(ids)
@@ -245,6 +248,7 @@ pub(super) async fn recon_and_first_look(recon: RunnerPhase<'_>, hunt_minutes: u
         let mut looked = None;
         let mapped = loop {
             tokio::select! {
+                biased;
                 mapped = &mut mapping => break mapped,
                 done = &mut first, if looked.is_none() => looked = Some(done),
             }
@@ -337,6 +341,17 @@ mod tests {
         assert_eq!(files, ["src/r7.ts", "lib/loose.ts", "src/r6.ts", "src/r5.ts", "src/r0.ts", "src/r1.ts"]);
         assert_eq!(first, again);
         assert_eq!(first[1].surface, "lib/loose.ts#marked code");
+    }
+
+    #[test]
+    fn a_second_route_of_one_file_comes_after_every_other_file_has_a_place() {
+        let mut routes: Vec<Route> = (0..4).map(|n| route("src/big.ts", "GET", &format!("/r{n}"))).collect();
+        routes.extend([route("src/b.ts", "GET", "/b"), route("src/c.ts", "GET", "/c")]);
+        let marks = [mark("src/big.ts"), mark("src/big.ts"), mark("src/big.ts"), mark("src/b.ts"), mark("lib/loose.ts")];
+
+        let files: Vec<String> = rank(&routes, &marks).into_iter().map(|spot| spot.file).collect();
+
+        assert_eq!(files, ["src/big.ts", "lib/loose.ts", "src/b.ts", "src/c.ts", "src/big.ts", "src/big.ts"]);
     }
 
     #[test]
