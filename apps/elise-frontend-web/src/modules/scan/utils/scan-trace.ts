@@ -22,14 +22,26 @@ export function groupTraceByPhase(entries: TraceEntry[]): TracePhaseGroup[] {
   return [...groups.values()];
 }
 
-export function runningTracePhases(entries: TraceEntry[]): Set<NonNullable<TraceEntry["phase"]>> {
-  const open = new Map<NonNullable<TraceEntry["phase"]>, number>();
+export type TracePhase = NonNullable<TraceEntry["phase"]>;
+
+export function runningTracePhases(entries: TraceEntry[]): Set<TracePhase> {
+  const open = new Map<TracePhase, number>();
+  const ended = new Set<TracePhase>();
+  const seen = new Set<TracePhase>();
+  let hasMarkers = false;
   for (const { phase, label } of entries) {
+    if (label === "phase_started" || label === "phase_ended") hasMarkers = true;
     if (!phase) continue;
+    seen.add(phase);
     if (label === "phase_started") open.set(phase, (open.get(phase) ?? 0) + 1);
-    if (label === "phase_ended") open.set(phase, (open.get(phase) ?? 0) - 1);
+    if (label === "phase_ended") {
+      open.set(phase, (open.get(phase) ?? 0) - 1);
+      ended.add(phase);
+    }
   }
-  return new Set([...open].filter(([, count]) => count > 0).map(([phase]) => phase));
+  const running = new Set([...open].filter(([, count]) => count > 0).map(([phase]) => phase));
+  if (hasMarkers) for (const phase of seen) if (!open.has(phase) && !ended.has(phase)) running.add(phase);
+  return running;
 }
 
 export function summarizeTraceGroup(entries: TraceEntry[]) {

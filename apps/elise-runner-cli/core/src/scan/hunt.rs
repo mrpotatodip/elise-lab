@@ -9,14 +9,15 @@ use super::hunt_answer::{more_code_asked, read_hunt_answer};
 use super::hunter_prompt::{pack_fits_prompt, Hunt, HunterSkill, Hunting, HUNT_ANSWER, HUNT_FROM_PROMPT_ANSWER};
 use super::phases::{leave_hunt_packs, Halt};
 use super::runner_phase::{
-    listed, metadata_of, note_gaps, note_refused, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
+    listed, metadata_of, note_gaps, note_refused, note_unused, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED,
+    NO_INDEPENDENCE,
 };
 use super::runs::{AgentRuns, Ask, GaveUp, Turn};
 use super::spend::{money, Spent};
 use crate::ledger::defer_planned;
 use crate::live;
 use serde_json::{json, Value};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 pub(super) const HUNT: &str = "hunt";
@@ -62,10 +63,36 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyCheck
 
 async fn apply_first_look(phase: &RunnerPhase<'_>, mut ledger: Vec<Value>) -> Result<(), Halt> {
     let results = first_look::read(phase.work);
-    if !results.is_empty() && first_look::apply(&mut ledger, &results) && ledger_refusal(phase, "first-look", &ledger).await?.is_none() {
+    let mut all = ledger.clone();
+    if !first_look::apply(&mut all, &results) {
+        return Ok(());
+    }
+    if ledger_refusal(phase, "first-look", &all).await?.is_none() {
+        return write_out(phase.work, LEDGER, &Value::Array(all)).map_err(Halt::Failed);
+    }
+    let mut unused = Vec::new();
+    let mut by_place: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for result in results {
+        by_place.entry(result["surface"].as_str().unwrap_or_default().to_string()).or_default().push(result);
+    }
+    let mut changed = false;
+    for (surface, results) in by_place {
+        let mut next = ledger.clone();
+        if !first_look::apply(&mut next, &results) {
+            continue;
+        }
+        match ledger_refusal(phase, "first-look", &next).await? {
+            None => {
+                ledger = next;
+                changed = true;
+            }
+            Some(why) => unused.push(format!("First look: the answers for {surface} were not used. {why}")),
+        }
+    }
+    if changed {
         write_out(phase.work, LEDGER, &Value::Array(ledger))?;
     }
-    Ok(())
+    note_unused(phase.work, &unused).map_err(Halt::Failed)
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -71,7 +71,7 @@ The ordered list of Trace entries of one Scan, kept for as long as the Scan. It 
 _Avoid_: Activity (the dashboard uses that for the per-day Scan count), log, event stream
 
 **Trace entry**:
-One line of a Trace: a label such as Reasoning, Reading files, Searching, Running a command or Writing, or the start or end of a Phase. Consecutive entries with the same label merge into one with a count and a time span. It holds no text, path, pattern, command or tool result from the agent. A Trace entry is never a Step, and a Phase is never a Trace entry.
+One line of a Trace: a label such as Reasoning, Reading files, Searching, Running a command or Writing, or the start or end of a Phase. Consecutive entries of one Phase with the same label merge into one with a count and a time span; entries of Phases that overlap do not merge with each other. It holds no text, path, pattern, command or tool result from the agent. A Trace entry is never a Step, and a Phase is never a Trace entry.
 _Avoid_: Event, log line
 
 **Telemetry trace**:

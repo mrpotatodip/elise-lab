@@ -222,7 +222,7 @@ fn a_login_claude_refuses_ends_the_scan_at_once_and_resume_keeps_the_finished_wo
 fn money_held_for_a_run_that_never_reported_is_still_held_after_a_resume() {
     let mut scan = paired("standard");
     scan.killed_while_waiting(
-        &[recon(0.0), two_candidates(5.0), clean_critic(), costing(rejected("fp-1"), 1.0), waits(rejected("fp-2"))],
+        &[recon(0.0), two_candidates(7.0), clean_critic(), costing(rejected("fp-1"), 1.0), waits(rejected("fp-2"))],
         &["checker-1"],
     );
 
@@ -231,7 +231,7 @@ fn money_held_for_a_run_that_never_reported_is_still_held_after_a_resume() {
     assert_eq!(result["state"], "succeeded", "{result}");
     let check = scan.new_runs().into_iter().find(|run| run.prompt.starts_with(CHECKER)).unwrap();
     let budget: f64 = check.value_of("--max-budget-usd").unwrap().parse().unwrap();
-    assert!(budget < 5.0, "of $12, $6 was spent and the killed run's money is not given back: {budget}");
+    assert_eq!(budget, 2.3, "of $12, $8 was spent and $1.20 is still held for the killed run, less $0.50 kept for a retry");
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn a_usage_limit_starts_no_more_runs_saves_those_still_working_and_resume_runs_t
     let error = first["error"].as_str().unwrap();
     assert!(error.contains("usage limit reached") && error.contains(LIMIT_WORDS), "{error}");
     let first_checks: Vec<String> = scan.started().into_iter().filter(|run| run.starts_with("check ")).collect();
-    assert!((5..=6).contains(&first_checks.len()), "no run after the limit, and the critic may hold the sixth place: {:?}", scan.started());
+    assert_eq!(first_checks.len(), 6, "no run after the limit: {:?}", scan.started());
 
     let result = scan.run(&held.iter().map(|name| rejected(name)).collect::<Vec<_>>());
 

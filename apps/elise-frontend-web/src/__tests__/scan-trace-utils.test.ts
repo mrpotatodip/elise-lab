@@ -72,6 +72,26 @@ describe("runningTracePhases", () => {
     expect([...runningTracePhases(entries)]).toEqual(["hunt"]);
   });
 
+  it("names a Phase that has entries before its start marker, as the First look and early checks write them", () => {
+    const entries = [
+      entry("a", "phase_started", "recon"),
+      entry("b", "reasoning", "hunt"),
+      entry("c", "reasoning", "check"),
+      entry("d", "phase_ended", "recon"),
+    ];
+    expect([...runningTracePhases(entries)].toSorted()).toEqual(["check", "hunt"]);
+  });
+
+  it("does not name a Phase that has ended again because it also had entries before its marker", () => {
+    const entries = [
+      entry("a", "reasoning", "hunt"),
+      entry("b", "phase_started", "hunt"),
+      entry("c", "reasoning", "hunt"),
+      entry("d", "phase_ended", "hunt"),
+    ];
+    expect(runningTracePhases(entries).size).toBe(0);
+  });
+
   it("names none for a Scan from an older Runner that left out the markers", () => {
     expect(runningTracePhases([entry("a", "reasoning", "hunt")]).size).toBe(0);
   });

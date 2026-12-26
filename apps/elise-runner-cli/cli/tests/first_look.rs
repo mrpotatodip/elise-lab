@@ -174,6 +174,106 @@ fn each_phase_reports_what_its_own_runs_spent_the_first_look_in_hunt_and_the_ear
 }
 
 #[test]
+fn a_first_look_answer_the_ledger_check_refuses_is_named_and_does_not_cost_the_other_places_their_answers() {
+    let colon = "src/a:b.ts";
+    let place = format!("{colon}#marked code");
+    let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
+    let bad = json!({ "when": [HUNTER, FIRST_LOOK, place], "answer": five_classes_in(colon, Some(("u2", "fp-1"))) });
+    let checker = json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": facts_answer(record("confirmed", "fp-1")) });
+    let marked = "export function run(code) {\n  return eval(code);\n}\n";
+    let route_file = format!("{ROUTE_FILE}{}", numbered_lines());
+    let mut scan = staged(
+        &[("src/upload.ts", &route_file), (colon, marked)],
+        &[recon_rule(&entries), first_look(five_classes(None)), bad, checker, clean_critic()],
+    );
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let owners: Vec<String> = ledger(&result).iter().map(|unit| unit["agent_id"].as_str().unwrap_or_default().to_string()).collect();
+    assert!(owners.iter().any(|owner| owner.starts_with("first-look")), "the good answer was dropped with the refused one: {owners:?}");
+    let refused = json_file(&result, "run-metadata.json")["refused_items"].to_string();
+    assert!(refused.contains("First look") && refused.contains(&place), "the refused answer is not named: {refused}");
+}
+
+#[test]
+fn a_problem_a_person_decided_reaches_the_first_look_prompt() {
+    let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
+    let mut scan = routed(&[recon_rule(&entries), first_look(five_classes(None)), clean_critic()]);
+    let problem =
+        json!({"problems": [{"fingerprint": "fp-old", "title": "A person accepted this one", "class": "x", "file": "src/upload.ts"}]});
+    scan.job["handoverFiles"] = json!([{"name": "decided-problems.json", "content": problem.to_string()}]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let asked = scan.first_looks();
+    assert_eq!(asked.len(), 1);
+    assert!(asked[0].prompt.contains("A person accepted this one"), "{}", asked[0].prompt);
+}
+
+#[test]
+fn a_first_look_that_needs_more_code_gets_one_more_run_that_may_read_files() {
+    const NO_FILES: &str = "You have no tool to open files";
+    const MORE_CODE: &str = "The earlier run asked for more code";
+    let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
+    let more = json!({ "needs_more_code": { "reason": "the guard is in another file" } });
+    let rules = [
+        recon_rule(&entries),
+        json!({ "when": [HUNTER, FIRST_LOOK, MORE_CODE], "answer": five_classes(None) }),
+        json!({ "when": [HUNTER, FIRST_LOOK, NO_FILES], "answer": more }),
+        clean_critic(),
+    ];
+    let mut scan = routed(&rules);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let tools: Vec<String> = scan.first_looks().iter().map(|run| run.value_of("--tools").unwrap_or("none").to_string()).collect();
+    assert_eq!(tools, ["", "Read,Glob,Grep"]);
+    assert!(scan.first_looks()[1].prompt.contains("the guard is in another file"));
+    assert!(ledger(&result).iter().any(|unit| unit["agent_id"].as_str().is_some_and(|id| id.starts_with("first-look"))));
+}
+
+#[test]
+fn a_zip_repo_gets_a_first_look_like_a_git_repo() {
+    let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
+    let route_file = format!("{ROUTE_FILE}{}", numbered_lines());
+    let mut scan = staged(&[], &[recon_rule(&entries), first_look(five_classes(None)), clean_critic()]);
+    scan.engine.serve_archive("scan_zip", support::zip_of(&[("app/src/upload.ts", &route_file)]));
+    scan.job = serde_json::from_str(&support::archive_job("scan_zip", "My app", PHASES)).unwrap();
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let asked = scan.first_looks();
+    assert_eq!(asked.len(), 1);
+    assert!(asked[0].prompt.contains("app.get('/a', handler);"), "{}", asked[0].prompt);
+}
+
+#[cfg(unix)]
+#[test]
+fn stopping_the_scan_stops_the_first_look_runs_with_recon() {
+    let entries = [recon_entry(SURFACE, "src/upload.ts", "Access control")];
+    let waiting = |mut rule: Value| {
+        rule["wait"] = json!(true);
+        rule
+    };
+    let scan = routed(&[waiting(recon_rule(&entries)), waiting(first_look(five_classes(None))), clean_critic()]);
+    scan.engine.queue_job(scan.job.to_string());
+    let running = scan.runner.start(&["run", "--once"]);
+    let pids = scan.stubs.waiting_agents(2);
+
+    running.signal("INT");
+    running.finish();
+
+    for pid in pids {
+        assert!(support::until(|| !support::alive(pid)), "stub {pid} still runs");
+    }
+    assert_eq!(scan.engine.results().remove(0).1["state"], "failed");
+}
+
+#[test]
 fn a_repo_with_no_route_and_no_marked_line_gets_no_first_look() {
     let mut scan = staged(
         &[("src/api.ts", "export const users = 1;\n"), ("src/upload.ts", &numbered_lines())],

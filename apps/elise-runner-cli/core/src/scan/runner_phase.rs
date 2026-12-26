@@ -132,15 +132,28 @@ pub(super) fn write_metadata(work: &Path, metadata: Map<String, Value>) -> Resul
     write_out(work, METADATA, &Value::Object(metadata))
 }
 
+fn list_refused(metadata: &mut Map<String, Value>, items: &[String]) {
+    let mut refused = metadata.get("refused_items").and_then(Value::as_array).cloned().unwrap_or_default();
+    refused.extend(items.iter().map(|item| Value::from(short(item))));
+    metadata.insert("refused_items".to_string(), refused.into());
+}
+
 pub(super) fn note_refused(work: &Path, items: Vec<String>) -> Result<(), String> {
     if items.is_empty() {
         return Ok(());
     }
     let mut metadata = metadata_of(work);
-    let mut refused = metadata.get("refused_items").and_then(Value::as_array).cloned().unwrap_or_default();
-    refused.extend(items.iter().map(|item| Value::from(short(item))));
-    metadata.insert("refused_items".to_string(), refused.into());
+    list_refused(&mut metadata, &items);
     note_gaps(&mut metadata, &BTreeSet::from([NOT_CHECKED]), false);
+    write_metadata(work, metadata)
+}
+
+pub(super) fn note_unused(work: &Path, items: &[String]) -> Result<(), String> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let mut metadata = metadata_of(work);
+    list_refused(&mut metadata, items);
     write_metadata(work, metadata)
 }
 

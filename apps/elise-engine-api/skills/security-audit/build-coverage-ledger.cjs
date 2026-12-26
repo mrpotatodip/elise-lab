@@ -321,8 +321,6 @@ function groupCount(units, groupSize, atOnce) {
   return rounded <= units && units / rounded >= groupSize / 2 ? rounded : wanted;
 }
 
-// A place is one surface (a route). Its units go to one hunter; a place over the group size is cut
-// into even parts of at most that size. Places never share a group.
 function groupsByPlace(planned, groupSize) {
   const places = new Map();
   for (const unit of planned) {
@@ -388,7 +386,7 @@ function run(args) {
   else if (command === "assign" && first && second && third && fourth) errors = assign(first, second, third, fourth, fifth);
   else {
     console.error(
-      "Usage: node build-coverage-ledger.cjs build <list> <ledger> | merge <ledger> <updates> | assign <ledger> <assignments> <group-size> <hunters-at-once>",
+      "Usage: node build-coverage-ledger.cjs build <list> <ledger> | merge <ledger> <updates> | assign <ledger> <assignments> <group-size> <hunters-at-once> [place]",
     );
     return 1;
   }

@@ -7,6 +7,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/
 import { cn } from "#/lib/utils";
 import {
   SCAN_STEP_COPY,
+  TRACE_CANDIDATES_COPY,
   TRACE_LABEL_COPY,
   TRACE_NO_PHASE_COPY,
   TRACE_QUIET_MS,
@@ -176,9 +177,9 @@ export function TraceView({ entries, candidateFindings, now, active, failed, qui
           </p>
           {candidateFindings !== null && (
             <p className="text-xs text-muted-foreground/70">
-              <span className="tabular-nums">{candidateFindings}</span> possible{" "}
-              {candidateFindings === 1 ? "problem" : "problems"} found so far. Each is checked before it shows as a
-              Finding.
+              <span className="tabular-nums">{candidateFindings}</span> {TRACE_CANDIDATES_COPY.lead}{" "}
+              {candidateFindings === 1 ? TRACE_CANDIDATES_COPY.one : TRACE_CANDIDATES_COPY.many}{" "}
+              {TRACE_CANDIDATES_COPY.tail}
             </p>
           )}
         </div>

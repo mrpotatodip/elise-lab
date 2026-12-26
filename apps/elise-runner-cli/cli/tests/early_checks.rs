@@ -183,6 +183,25 @@ fn a_check_that_does_not_fit_in_the_part_for_check_waits_for_the_check_phase() {
 }
 
 #[test]
+fn candidates_of_one_class_file_and_function_are_checked_once() {
+    let same = |print: &str| {
+        let mut copy = candidate(print);
+        copy["function"] = json!("save");
+        copy
+    };
+    let answer = json!({ "units": [hunted_unit("u1", "src/api.ts", &["fp-1", "fp-2"])], "candidates": [same("fp-1"), same("fp-2")] });
+    let checker = json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": facts_answer(record("confirmed", "fp-1")) });
+    let scan = staged(answer, checker);
+
+    scan.runner.run(&["run", "--once"], "");
+
+    let result = scan.engine.results().remove(0).1;
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let checks = scan.stubs.agent_runs().into_iter().filter(|run| run.prompt.contains("Candidate fingerprint:")).count();
+    assert_eq!(checks, 1);
+}
+
+#[test]
 fn a_rejected_candidate_never_reaches_the_engine() {
     let checker = json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": facts_answer(record("rejected", "fp-1")) });
     let scan = staged(found_by_the_first_hunter("fp-1"), checker);
