@@ -49,6 +49,15 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
     Ok(())
 }
 
+pub fn place_pack(repo: &Path, files: &[RepoFile], marks: &[Mark], starts: &[&str]) -> String {
+    let mine: Vec<Mark> = marks.iter().filter(|mark| starts.iter().any(|start| under(&mark.file, start))).cloned().collect();
+    format!("{}{}", pack_text(repo, files, starts), marks_text(&mine))
+}
+
+pub fn pack_is_whole_text(pack: &str, most: usize) -> bool {
+    pack.len() <= most && !pack.starts_with(NO_TEXT) && !pack.contains(" (path only)\n")
+}
+
 fn under(path: &str, start: &str) -> bool {
     let start = start.trim_start_matches("./").trim_end_matches('/');
     path == start || path.strip_prefix(start).is_some_and(|rest| rest.starts_with('/'))

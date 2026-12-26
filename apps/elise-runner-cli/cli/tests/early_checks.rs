@@ -10,7 +10,7 @@ const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=re
 const HUNTER: &str = "You are one hunter";
 const SLOW_HUNTER_MS: u64 = 8000;
 
-fn record(verdict: &str, fingerprint: &str) -> Value {
+pub(crate) fn record(verdict: &str, fingerprint: &str) -> Value {
     let mut record = json!({
         "verdict": verdict, "fingerprint": fingerprint, "title": "Upload accepts any type", "description": "Any file is stored.",
         "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],

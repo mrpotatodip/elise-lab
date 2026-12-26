@@ -23,6 +23,7 @@ mod facts;
 #[cfg(test)]
 mod fake_agent;
 mod files;
+mod first_look;
 mod fixes;
 mod hunt;
 mod hunt_answer;

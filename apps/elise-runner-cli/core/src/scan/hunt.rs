@@ -4,6 +4,7 @@ use super::checks::{add_more_blocks_to_packs, ledger_values, write_hunter_assign
 use super::critic::{deferral, Critic, CriticSkill, Review, CRITIC_ANSWER};
 use super::early_check::EarlyChecks;
 use super::files::{agent_text, LIVE_FINDINGS_FILE};
+use super::first_look;
 use super::hunt_answer::{more_code_asked, read_hunt_answer};
 use super::hunter_prompt::{pack_fits_prompt, Hunt, HunterSkill, Hunting, HUNT_ANSWER, HUNT_FROM_PROMPT_ANSWER};
 use super::phases::{leave_hunt_packs, Halt};
@@ -18,17 +19,17 @@ use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
-const HUNT: &str = "hunt";
-const HUNTER_MINUTES: u64 = 15;
-const SHARE_KEPT_FOR_CHECK: f64 = 0.3;
+pub(super) const HUNT: &str = "hunt";
+pub(super) const HUNTER_MINUTES: u64 = 15;
+pub(super) const SHARE_KEPT_FOR_CHECK: f64 = 0.3;
 const LEDGER: &str = "coverage-ledger.json";
 
-pub(super) async fn hunt_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
+pub(super) async fn hunt_phase(phase: RunnerPhase<'_>, spent: &mut Spent, carried: Option<Ids>) -> Result<(), Halt> {
     let shown = phase.begin(HUNT, spent);
     let live_file = phase.work.join("out").join(LIVE_FINDINGS_FILE);
     let pushing = live::follow(&live_file);
     let mut early = EarlyChecks::new(&phase, spent);
-    let ran = hunt(&phase, spent, &mut early).await;
+    let ran = hunt(&phase, spent, &mut early, carried).await;
     if let Some(pushing) = pushing {
         pushing.finish().await;
     }
@@ -37,12 +38,15 @@ pub(super) async fn hunt_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Res
     ran
 }
 
-async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyChecks<'_>) -> Result<(), Halt> {
+async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyChecks<'_>, carried: Option<Ids>) -> Result<(), Halt> {
     let skill = HunterSkill::read(&phase.tools.skills.join("security-audit"))?;
     let critic = CriticSkill::read(&phase.tools.skills.join("security-audit"))?;
     let mut runs = phase.runs(HUNT, money(phase.cap * (1.0 - SHARE_KEPT_FOR_CHECK)), HUNTER_MINUTES);
-    let mut ids = Ids::unused_in(&ledger_values(phase.work));
+    let ledger = ledger_values(phase.work);
+    let mut ids = carried.unwrap_or_else(|| Ids::unused_in(&[]));
+    ids.reserve_in(&ledger);
     ids.reserve(runs.kept_keys());
+    apply_first_look(phase, ledger).await?;
     let mut why_open = HashMap::new();
     let mut earlier_passes = 0;
     loop {
@@ -54,6 +58,14 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyCheck
         }
         earlier_passes += 1;
     }
+}
+
+async fn apply_first_look(phase: &RunnerPhase<'_>, mut ledger: Vec<Value>) -> Result<(), Halt> {
+    let results = first_look::read(phase.work);
+    if !results.is_empty() && first_look::apply(&mut ledger, &results) && ledger_refusal(phase, "first-look", &ledger).await?.is_none() {
+        write_out(phase.work, LEDGER, &Value::Array(ledger))?;
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -274,6 +286,7 @@ impl Hunters<'_> {
             units: &place.units,
             why_open: self.why_open,
             hunting: &hunting,
+            first_look: None,
         }
         .prompt();
         let (schema, files) = if place.from_prompt { (HUNT_FROM_PROMPT_ANSWER, false) } else { (HUNT_ANSWER, true) };

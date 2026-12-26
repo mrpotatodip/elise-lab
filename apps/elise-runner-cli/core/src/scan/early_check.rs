@@ -129,6 +129,7 @@ impl<'a> On<'a> {
         let commit = read_trimmed(work.join("repo.sha")).unwrap_or_default();
         let architecture = agent_text(&work.join("out").join("architecture.md")).unwrap_or_default();
         let decided = problems_in(work, "decided-problems.json");
+        let checked_before = EarlyResults::read(work).checked();
         Some(On {
             runs: phase.runs(VALIDATED_AFTER, phase.cap, CHECKER_MINUTES),
             skill,
@@ -138,9 +139,14 @@ impl<'a> On<'a> {
             earlier: Earlier::read(work),
             open: OpenProblems::read(work),
             decided: decided.iter().filter_map(|problem| problem["fingerprint"].as_str()).map(str::to_string).collect(),
-            seen: BTreeSet::new(),
+            seen: checked_before
+                .iter()
+                .flat_map(|entry| entry["identities"].as_array().into_iter().flatten())
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect(),
             asked: HashMap::new(),
-            done: Vec::new(),
+            done: checked_before,
             closed: false,
         })
     }
@@ -294,6 +300,10 @@ impl EarlyResults {
     pub(super) fn read(work: &Path) -> EarlyResults {
         let entries = agent_text(&work.join("out").join(EARLY_FILE)).and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok());
         EarlyResults(entries.unwrap_or_default())
+    }
+
+    fn checked(self) -> Vec<Value> {
+        self.0.into_iter().filter(|entry| !entry["record"].is_null()).collect()
     }
 
     pub(super) fn pick(&self, fingerprint: &str, records: &[Value], open: &OpenProblems) -> Option<Picked> {

@@ -3,10 +3,10 @@ use super::check::check_phase;
 use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
 use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
+use super::first_look::recon_and_first_look;
 use super::hunt::hunt_phase;
 use super::job::Job;
 use super::partial::partial_scan;
-use super::recon::recon_phase;
 use super::report::write_report;
 use super::reruns::{hunt_again, repair, verify_again};
 use super::resume::{restart_prompt, restore_checkpoint, write_checkpoint, Resume};
@@ -191,6 +191,7 @@ async fn run_each_phase(
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
     let hub = Hub::new();
+    let mut carried = None;
     if !restarting && !job.new_flow {
         leave_repo_index(job, work, stop).await;
     }
@@ -207,8 +208,12 @@ async fn run_each_phase(
             let span = tracing::info_span!("phase", phase, cost_usd = tracing::field::Empty, ok = tracing::field::Empty);
             let ran = async {
                 let ran = match phase {
-                    "recon" => recon_phase(step, spent).await,
-                    "hunt" => hunt_phase(step, spent).await,
+                    "recon" => {
+                        leave_repo_index(job, work, stop).await;
+                        let hunt_minutes = PHASES[1].1;
+                        recon_and_first_look(step, hunt_minutes, spent).await.map(|ids| carried = ids)
+                    }
+                    "hunt" => hunt_phase(step, spent, carried.take()).await,
                     VALIDATED_AFTER => check_phase(step, spent).await,
                     _ => report_in_code(job, work, phase, money(cap - spent.used()), on_event).await.map_err(Halt::from),
                 };

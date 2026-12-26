@@ -24,6 +24,8 @@ mod early_checks;
 mod file_fixes;
 #[path = "../finding.rs"]
 mod finding;
+#[path = "../first_look.rs"]
+mod first_look;
 #[path = "../fix_check.rs"]
 mod fix_check;
 #[path = "../help.rs"]

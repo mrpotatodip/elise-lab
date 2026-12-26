@@ -2,7 +2,7 @@ use super::diff_scope::{self, Askee};
 use super::files::agent_text;
 use super::job::Job;
 use super::skill_text::{between, blocks_text, consolidation_rule, core_principles, fenced_after, part, read_file, RUNNER_RULES};
-use crate::hunt_packs::{HUNT_PACKS_DIR, NO_TEXT};
+use crate::hunt_packs::{pack_is_whole_text, HUNT_PACKS_DIR};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -20,7 +20,11 @@ pub(super) enum Hunting {
 
 pub(super) fn pack_fits_prompt(work: &Path, group: usize) -> bool {
     let pack = agent_text(&work.join("out").join(HUNT_PACKS_DIR).join(format!("group-{group}.md")));
-    pack.is_some_and(|pack| pack.len() <= PACK_MAX && !pack.starts_with(NO_TEXT) && !pack.contains(" (path only)\n"))
+    pack.is_some_and(|pack| pack_is_whole_text(&pack, PACK_MAX))
+}
+
+pub(super) fn text_fits_prompt(pack: &str) -> bool {
+    pack_is_whole_text(pack, PACK_MAX)
 }
 
 const UNIT_FIELDS: [&str; 10] = [
@@ -93,6 +97,13 @@ pub(super) struct Hunt<'a> {
     pub(super) units: &'a [(String, Value)],
     pub(super) why_open: &'a HashMap<String, String>,
     pub(super) hunting: &'a Hunting,
+    pub(super) first_look: Option<FirstLookCode<'a>>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct FirstLookCode<'a> {
+    pub(super) code: &'a str,
+    pub(super) index: &'a str,
 }
 
 impl Hunt<'_> {
@@ -108,7 +119,13 @@ impl Hunt<'_> {
         }
         parts.extend(diff_scope::note(self.job, self.work, &Askee::Hunt));
         parts.push(skill.principles.clone());
-        if let Some(architecture) = agent_text(&out.join("architecture.md")) {
+        if let Some(first) = self.first_look {
+            parts.push("This is the First look: the mapping of the repository is not finished, and you judge one risky place of it with every attack class below. Other hunters judge the rest later.".to_string());
+            parts.push(format!(
+                "The files of the repository, with their sizes (the architecture notes do not exist yet):\n{}",
+                first.index.trim()
+            ));
+        } else if let Some(architecture) = agent_text(&out.join("architecture.md")) {
             parts.push(format!("The architecture notes of this audit:\n{}", architecture.trim()));
         }
         parts.push(skill.method.clone());
@@ -152,7 +169,11 @@ impl Hunt<'_> {
             .collect();
         parts.push(format!("Your assigned units, one on each line. Other hunters own every other unit.\n{}", units.join("\n")));
         parts.extend(blocks_text(&skill.folder, &blocks_of(self.units)));
-        if let Some(pack) = agent_text(&out.join(HUNT_PACKS_DIR).join(format!("group-{}.md", self.group))) {
+        let pack = match self.first_look {
+            Some(first) => Some(first.code.to_string()),
+            None => agent_text(&out.join(HUNT_PACKS_DIR).join(format!("group-{}.md", self.group))),
+        };
+        if let Some(pack) = pack {
             let use_of_it = match self.hunting {
                 Hunting::FromPrompt => "Judge your units from it.",
                 Hunting::WithFiles { .. } => "Read it first and open other files only to follow a call.",
@@ -162,7 +183,8 @@ impl Hunt<'_> {
                 capped(&pack)
             ));
         }
-        if let Some(more) = agent_text(&out.join(HUNT_PACKS_DIR).join(format!("group-{}.more.md", self.group))) {
+        let more = self.first_look.is_none().then(|| agent_text(&out.join(HUNT_PACKS_DIR).join(format!("group-{}.more.md", self.group))));
+        if let Some(more) = more.flatten() {
             parts.push(more.trim().to_string());
         }
         parts.push(format!(
@@ -196,7 +218,18 @@ mod tests {
         let first = vec![("u1".to_string(), json!({ "surface": "FIRST-SURFACE" }))];
         let second = vec![("u1".to_string(), json!({ "surface": "SECOND-SURFACE" }))];
         let build = |agent_id, group, units| {
-            Hunt { skill: &skill, job: &job, work: &work, agent_id, group, units, why_open: &why, hunting: &Hunting::FromPrompt }.prompt()
+            Hunt {
+                skill: &skill,
+                job: &job,
+                work: &work,
+                agent_id,
+                group,
+                units,
+                why_open: &why,
+                hunting: &Hunting::FromPrompt,
+                first_look: None,
+            }
+            .prompt()
         };
 
         let (a, b) = (build("agent-AAA", 1, &first), build("agent-BBB", 2, &second));

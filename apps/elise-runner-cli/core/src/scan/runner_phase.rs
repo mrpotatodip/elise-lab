@@ -19,6 +19,7 @@ pub(super) const NO_INDEPENDENCE: &str = "verification_unavailable";
 const TEXT_MAX: usize = 1500;
 const METADATA: &str = "run-metadata.json";
 
+#[derive(Clone, Copy)]
 pub(super) struct RunnerPhase<'a> {
     pub(super) tools: &'a Tools,
     pub(super) agent: &'a dyn Agent,
@@ -94,6 +95,10 @@ pub(super) struct Ids {
 impl Ids {
     pub(super) fn unused_in(ledger: &[Value]) -> Ids {
         Ids { taken: agent_ids(ledger), next: HashMap::new() }
+    }
+
+    pub(super) fn reserve_in(&mut self, ledger: &[Value]) {
+        self.taken.extend(agent_ids(ledger));
     }
 
     pub(super) fn reserve<'k>(&mut self, keys: impl Iterator<Item = &'k str>) {
