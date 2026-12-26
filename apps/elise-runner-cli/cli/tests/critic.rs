@@ -47,7 +47,7 @@ impl Scan {
 fn recon(cost: f64) -> Value {
     let mut rule = recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
-        recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+        recon_entry("src/api.ts#POST /users", "src/upload.ts", "Resource and file handling"),
     ]);
     rule["cost"] = json!(cost);
     rule
@@ -87,7 +87,12 @@ fn json_file(result: &Value, name: &str) -> Value {
 
 fn unit(result: &Value, surface: &str) -> Value {
     let ledger = json_file(result, "coverage-ledger.json");
-    let found = ledger.as_array().unwrap().iter().find(|unit| unit["surface"] == surface);
+    let boundary = if surface == UPLOADS { "src/upload.ts#guard" } else { "" };
+    let found = ledger
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|unit| unit["surface"] == surface && unit["boundary"].as_str().unwrap().starts_with(boundary));
     found.cloned().unwrap_or_else(|| panic!("no unit for {surface}: {ledger}"))
 }
 
@@ -99,7 +104,7 @@ fn state(unit: &Value) -> (&str, u64, Option<&str>) {
     (unit["status"].as_str().unwrap(), unit["wave"].as_u64().unwrap(), unit["agent_id"].as_str())
 }
 
-const UPLOADS: &str = "src/upload.ts#POST /upload";
+const UPLOADS: &str = "src/api.ts#POST /users";
 const ADMIN: &str = "src/admin.ts#GET /admin";
 const EXPORT: &str = "src/admin.ts#GET /export";
 
@@ -135,7 +140,8 @@ fn standard_hunts_the_critics_gaps_once_and_a_last_critic_defers_what_is_left() 
             recon(0.0),
             first_hunter(),
             critic_after(1, found(&[missing(ADMIN)], &[UPLOAD])),
-            later_hunter("hunter-2", &["u1", "u2"]),
+            later_hunter("hunter-2", &["u1"]),
+            later_hunter("hunter-3", &["u2"]),
             critic_after(2, found(&[missing(EXPORT)], &[])),
         ],
     );
@@ -143,10 +149,10 @@ fn standard_hunts_the_critics_gaps_once_and_a_last_critic_defers_what_is_left() 
     let result = scan.run();
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (2, 2));
+    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (3, 2));
     assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 2}, {"wave": 2, "accepted": 1}]));
     let reopened = unit(&result, UPLOADS);
-    assert_eq!(state(&reopened), ("covered", 2, Some("hunter-2")));
+    assert_eq!(state(&reopened), ("covered", 2, Some("hunter-3")));
     assert_eq!(reopened["attempts"][0]["agent_id"], "hunter-1");
     assert_eq!(reopened["local_checks"].as_array().unwrap().len(), 1, "only the new attempt's check is live: {reopened}");
     assert_eq!(state(&unit(&result, ADMIN)), ("covered", 2, Some("hunter-2")));
@@ -156,7 +162,7 @@ fn standard_hunts_the_critics_gaps_once_and_a_last_critic_defers_what_is_left() 
         (Some("deferred"), Some("standard_profile_last_critic")),
         "{left}"
     );
-    let asked = scan.runs_of(HUNTER).remove(1).prompt;
+    let asked: String = scan.runs_of(HUNTER).into_iter().skip(1).map(|run| run.prompt).collect();
     assert!(asked.contains("the size limit was never read") && asked.contains("no unit covers the admin route"), "{asked}");
 }
 

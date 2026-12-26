@@ -96,6 +96,17 @@ fn big_list() -> String {
     format!(r#"{{"entries":[{}]}}"#, entries.join(","))
 }
 
+fn wide_list() -> String {
+    let entries: Vec<String> = (0..4)
+        .map(|n| {
+            format!(
+                r#"{{"surface":"packages/api/wide.ts#POST /wide","boundary":"packages/api/guard-{n}.ts#check","subsystem":"packages/api","paths":["packages/api/wide.ts"]}}"#
+            )
+        })
+        .collect();
+    format!(r#"{{"entries":[{}]}}"#, entries.join(","))
+}
+
 fn list_of_units(count: usize) -> String {
     let entries: Vec<String> = (0..count)
         .map(|n| {
@@ -344,6 +355,10 @@ fn claude(record: &Path, args: &[String]) {
     if prompt.contains("phase=recon") && prompt.contains("list=big") {
         fs::write("out/recon-list.json", big_list()).unwrap();
         put_listed_files_in_repo(&big_list());
+    }
+    if prompt.contains("phase=recon") && prompt.contains("list=wide") {
+        fs::write("out/recon-list.json", wide_list()).unwrap();
+        put_listed_files_in_repo(&wide_list());
     }
     if let Some(count) = prompt.split("list=units").nth(1).and_then(|rest| rest.split_whitespace().next()).and_then(|n| n.parse().ok()) {
         fs::write("out/recon-list.json", list_of_units(count)).unwrap();

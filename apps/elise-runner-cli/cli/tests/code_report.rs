@@ -6,7 +6,7 @@ use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_ru
 fn scripted(recon_cost: f64, mut hunter: Value) -> [Value; 3] {
     let mut recon = recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
-        recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+        recon_entry("src/api.ts#POST /users", "src/upload.ts", "Resource and file handling"),
     ]);
     recon["cost"] = json!(recon_cost);
     hunter["when"] = json!(["You are one hunter"]);

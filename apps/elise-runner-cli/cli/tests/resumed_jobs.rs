@@ -112,7 +112,7 @@ fn what(prompt: &str) -> String {
 fn recon(cost: f64) -> Value {
     let mut rule = recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
-        recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+        recon_entry("src/api.ts#POST /users", "src/upload.ts", "Resource and file handling"),
     ]);
     rule["cost"] = json!(cost);
     rule
@@ -333,7 +333,13 @@ fn a_resume_repeats_neither_the_merge_run_nor_a_short_check_that_answered() {
 #[cfg(unix)]
 #[test]
 fn a_scan_killed_while_hunting_and_killed_again_runs_each_hunter_once_it_answered() {
-    let entries: Vec<Value> = (100..120).map(|n| recon_entry(&format!("src/api.ts#GET /r{n}"), "src/api.ts", "Access control")).collect();
+    let entries: Vec<Value> = (100..120)
+        .map(|n| {
+            let mut entry = recon_entry(&format!("src/api.ts#GET /r{}", n / 10), "src/api.ts", "Access control");
+            entry["boundary"] = json!(format!("src/api.ts#guard{n}"));
+            entry
+        })
+        .collect();
     let group = |agent: &str, from: usize| {
         let units: Vec<Value> = (from..from + 10).map(|n| hunted_unit(&format!("u{n}"), "src/api.ts", &[])).collect();
         json!({ "when": [HUNTER, format!("Your agent ID is {agent}.")], "answer": { "units": units, "candidates": [] } })
