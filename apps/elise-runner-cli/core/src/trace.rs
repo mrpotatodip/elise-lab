@@ -46,9 +46,27 @@ struct State {
     entries: Vec<Entry>,
     changed: BTreeSet<usize>,
     last_of: HashMap<Option<String>, usize>,
+    found: Option<u32>,
+    found_changed: bool,
+}
+
+fn batch_body(entries: &[Entry], found: Option<u32>) -> serde_json::Value {
+    let mut body = serde_json::json!({ "entries": entries });
+    if let Some(found) = found {
+        body["candidateFindings"] = found.into();
+    }
+    body
 }
 
 impl State {
+    fn raise_found(&mut self, count: u32) {
+        if self.found.is_some_and(|before| before >= count) {
+            return;
+        }
+        self.found = Some(count);
+        self.found_changed = true;
+    }
+
     fn record(&mut self, phase: Option<&str>, label: Label) {
         let now = now_iso();
         let phase = phase.map(str::to_string);
@@ -100,7 +118,8 @@ impl TraceSink {
 
     async fn flush(&self) {
         let mut guard = Unsent { sink: self, places: self.with_state(|state| std::mem::take(&mut state.changed).into_iter().collect()) };
-        while !guard.places.is_empty() {
+        let mut found = self.with_state(|state| std::mem::take(&mut state.found_changed).then_some(state.found).flatten());
+        while !guard.places.is_empty() || found.is_some() {
             let take = guard.places.len().min(BATCH_MAX);
             let batch: Vec<Entry> =
                 self.with_state(|state| guard.places[..take].iter().filter_map(|at| state.entries.get(*at).cloned()).collect());
@@ -108,7 +127,7 @@ impl TraceSink {
                 .post(format!("{}/runners/jobs/{}/trace", engine_url(), self.scan_id))
                 .bearer_auth(&self.token)
                 .timeout(UPLOAD_TIMEOUT)
-                .json(&serde_json::json!({ "entries": batch }))
+                .json(&batch_body(&batch, found.take()))
                 .send()
                 .await;
             guard.places.drain(..take);
@@ -126,6 +145,10 @@ impl Drop for Unsent<'_> {
         let places = std::mem::take(&mut self.places);
         self.sink.with_state(|state| state.changed.extend(places));
     }
+}
+
+pub fn report_found(count: usize) {
+    let _ = SINK.try_with(|sink| sink.with_state(|state| state.raise_found(u32::try_from(count).unwrap_or(u32::MAX))));
 }
 
 pub async fn scope<F: std::future::Future>(sink: TraceSink, work: F) -> F::Output {
@@ -278,6 +301,22 @@ mod tests {
             seen,
             [(Some("hunt"), Label::ReadingFiles, 2), (Some("check"), Label::Reasoning, 2), (Some("hunt"), Label::Searching, 1)]
         );
+    }
+
+    #[test]
+    fn the_found_count_never_goes_down() {
+        let mut state = State::default();
+        for count in [2, 5, 3] {
+            state.raise_found(count);
+        }
+
+        assert_eq!(state.found, Some(5));
+    }
+
+    #[test]
+    fn a_zero_count_is_sent_and_a_count_never_reported_is_left_out() {
+        assert_eq!(batch_body(&[], Some(0))["candidateFindings"], 0);
+        assert!(batch_body(&[], None).get("candidateFindings").is_none());
     }
 
     #[test]
