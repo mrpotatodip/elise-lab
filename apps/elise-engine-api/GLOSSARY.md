@@ -114,6 +114,10 @@ _Avoid_: Attack class, companion class
 The routes a Runner finds in a Repo's code for Hono, Express, Next.js and TanStack Start (server routes and server functions), only inside the scope. It is a floor for `recon`: each route is in the agent's map or left out with a reason, and the Runner adds the others to the map, so each gets Coverage units. The new flow makes it, behind the Runner setting. It is not a Scan file, and a Repo of another framework has none.
 _Avoid_: Map (that is `architecture.md`), sitemap, endpoint inventory
 
+**First look**:
+The questions a full Scan asks about its riskiest places while `recon` still maps the Repo, so the first Finding shows early. It is part of the full Scan: its answers are kept, and its problems get an Independent check like any other. It gives no Verdict by itself. Decided, not built yet.
+_Avoid_: Quick scan, pre-scan, preview, lite Scan
+
 **Runner**:
 A program on a person's computer (`apps/elise-runner-cli`) that claims a Scan and runs it there: it clones the repo (or unpacks the Archive of an Upload app, which only a Runner that reports it can read), runs `claude` on the person's own login under its own permission rules, and sends back what the agent wrote. It is the Elise CLI's `elise run`, a command line for a laptop, a server or a terminal, on macOS, Linux and Windows x64, and a computer has one Runner. It shows in the Runners list and is picked in the dashboard. A Runner gets its Runner token one of three ways: a Runner login (the Elise CLI's `elise login`, approved on the dashboard), a pairing code (`pair <code>`), or `ELISE_RUNNER_TOKEN` set from outside, for CI and containers. A Runner Scan takes no credit. It has no server meter: the Runner holds the Pool itself, through the agent's own `--max-budget-usd`. ADR 0006 holds the rules.
 _Avoid_: Worker (that is the Cloudflare Worker), agent (that is the program it starts)
