@@ -17,6 +17,7 @@ pub(super) fn keep_candidates(work: &Path, more: Vec<Value>) -> Result<(), Strin
             all.push(record);
         }
     }
+    crate::trace::report_found(all.len());
     write_out(work, KEPT_FILE, &Value::Array(all))
 }
 

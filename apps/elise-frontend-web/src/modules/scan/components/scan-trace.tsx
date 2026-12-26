@@ -175,7 +175,11 @@ export function TraceView({ entries, candidateFindings, now, active, failed, qui
             <Time>{traceAgo(newest.endedAt, now)}</Time>
           </p>
           {candidateFindings !== null && (
-            <p className="text-xs tabular-nums text-muted-foreground/70">{candidateFindings} candidates</p>
+            <p className="text-xs text-muted-foreground/70">
+              <span className="tabular-nums">{candidateFindings}</span> possible{" "}
+              {candidateFindings === 1 ? "problem" : "problems"} found so far. Each is checked before it shows as a
+              Finding.
+            </p>
           )}
         </div>
       )}
