@@ -395,7 +395,7 @@ async fn run_checkers(
             scope: &job.scope_paths,
         };
         let prompt = about.check(candidate);
-        runs.ask(Ask { key: key.clone(), job: job_of_run, prompt, schema: CHECK_ANSWER });
+        runs.ask(Ask { key: key.clone(), job: job_of_run, prompt, schema: CHECK_ANSWER, files: true });
         asked.insert(key, fingerprint.clone());
     }
 

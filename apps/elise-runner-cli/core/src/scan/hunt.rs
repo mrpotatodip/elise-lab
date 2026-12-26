@@ -3,8 +3,8 @@ use super::candidates::keep_candidates;
 use super::checks::{add_more_blocks_to_packs, ledger_values, write_hunter_assignments, CheckFailure, HUNTER_ASSIGNMENTS_FILE};
 use super::critic::{deferral, Critic, CriticSkill, Review, CRITIC_ANSWER};
 use super::files::agent_text;
-use super::hunt_answer::read_hunt_answer;
-use super::hunter_prompt::{Hunt, HunterSkill, HUNT_ANSWER};
+use super::hunt_answer::{more_code_asked, read_hunt_answer};
+use super::hunter_prompt::{pack_fits_prompt, Hunt, HunterSkill, Hunting, HUNT_ANSWER, HUNT_FROM_PROMPT_ANSWER};
 use super::phases::{leave_hunt_packs, Halt};
 use super::runner_phase::{
     listed, metadata_of, note_gaps, note_refused, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
@@ -64,7 +64,7 @@ async fn critic_pass(
     let asked = json!({ "kind": "critic", "wave": wave, "ledger": judged });
     let key = runs.kept_key(&asked).unwrap_or_else(|| ids.take("critic"));
     let prompt = Critic { skill, job: phase.job, work, wave, ledger: &ledger, uncovered }.prompt();
-    runs.ask(Ask { key: key.clone(), job: asked, prompt, schema: CRITIC_ANSWER });
+    runs.ask(Ask { key: key.clone(), job: asked, prompt, schema: CRITIC_ANSWER, files: true });
     let review = Review { skill, job: phase.job, repo: &work.join("repo"), wave, deferral };
     while let Some(turn) = runs.next(spent).await? {
         match turn {
@@ -148,7 +148,7 @@ pub(super) async fn hunt_wave(
     if ledger.is_empty() {
         return Err(Halt::Failed("The hunt phase has no coverage ledger to work from.".to_string()));
     }
-    let mut asked: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    let mut hunters = Hunters { phase, skill, why_open, asked: HashMap::new() };
     let mut numbered = 0;
     for (at, group) in groups_of(phase).into_iter().enumerate() {
         let units: Vec<(String, Value)> = group
@@ -159,19 +159,27 @@ pub(super) async fn hunt_wave(
                 (format!("u{numbered}"), unit.clone())
             })
             .collect();
-        let hunted: Vec<Value> = units.iter().map(|(_, unit)| json!([unit["coverage_id"], unit["wave"]])).collect();
-        let job = json!({ "kind": "hunter", "units": hunted });
-        let agent_id = runs.kept_key(&job).unwrap_or_else(|| ids.take("hunter"));
-        let prompt = Hunt { skill, job: phase.job, work, agent_id: &agent_id, group: at + 1, units: &units, why_open }.prompt();
-        let named = units.iter().map(|(short, unit)| (short.clone(), unit["coverage_id"].as_str().unwrap_or_default().to_string()));
-        asked.insert(agent_id.clone(), named.collect());
-        runs.ask(Ask { key: agent_id, job, prompt, schema: HUNT_ANSWER });
+        let from_prompt = phase.job.diff_base.is_none() && pack_fits_prompt(work, at + 1);
+        let hunting = if from_prompt { Hunting::FromPrompt } else { Hunting::WithFiles { reason: None } };
+        hunters.ask(runs, ids, Place { units, group: at + 1, from_prompt }, hunting);
     }
 
     while let Some(turn) = runs.next(spent).await? {
         match turn {
             Turn::Answered(reply) => {
-                let Some(units) = asked.get(reply.key()) else { continue };
+                let Some(place) = hunters.asked.get(reply.key()).cloned() else { continue };
+                if let Some(more) = place.from_prompt.then(|| more_code_asked(&reply.answer)).flatten() {
+                    match more {
+                        Ok(reason) => {
+                            runs.keep(&reply)?;
+                            let place = Place { from_prompt: false, ..place };
+                            hunters.ask(runs, ids, place, Hunting::WithFiles { reason: Some(reason) });
+                        }
+                        Err(why) => runs.refuse(reply, why),
+                    }
+                    continue;
+                }
+                let units = &place.named();
                 let refusals = Refusals::new(reply.may_keep_part());
                 let hunted = match read_hunt_answer(&work.join("repo"), reply.key(), units, &ledger, &reply.answer, refusals) {
                     Ok(hunted) => hunted,
@@ -192,7 +200,7 @@ pub(super) async fn hunt_wave(
                 note_refused(work, hunted.refused)?;
             }
             Turn::GaveUp { key, why } => {
-                let Some(units) = asked.get(&key) else { continue };
+                let Some(place) = hunters.asked.get(&key) else { continue };
                 let (gap, reason) = match why {
                     GaveUp::NoMoney => {
                         wave.out_of_money = true;
@@ -202,7 +210,7 @@ pub(super) async fn hunt_wave(
                         (NOT_CHECKED, short(&format!("{NOT_CHECKED}: two tries gave no usable answer. The last: {why}")))
                     }
                 };
-                let lost: Vec<String> = units.iter().map(|(_, id)| id.clone()).collect();
+                let lost: Vec<String> = place.named().into_iter().map(|(_, id)| id).collect();
                 defer_planned(&mut ledger, &lost, &reason);
                 write_out(work, LEDGER, &Value::Array(ledger.clone()))?;
                 note_gap(work, gap)?;
@@ -210,6 +218,54 @@ pub(super) async fn hunt_wave(
         }
     }
     Ok(wave)
+}
+
+#[derive(Clone)]
+struct Place {
+    units: Vec<(String, Value)>,
+    group: usize,
+    from_prompt: bool,
+}
+
+impl Place {
+    fn named(&self) -> Vec<(String, String)> {
+        let id = |unit: &Value| unit["coverage_id"].as_str().unwrap_or_default().to_string();
+        self.units.iter().map(|(short, unit)| (short.clone(), id(unit))).collect()
+    }
+}
+
+struct Hunters<'a> {
+    phase: &'a RunnerPhase<'a>,
+    skill: &'a HunterSkill,
+    why_open: &'a HashMap<String, String>,
+    asked: HashMap<String, Place>,
+}
+
+impl Hunters<'_> {
+    fn ask(&mut self, runs: &mut AgentRuns<'_>, ids: &mut Ids, place: Place, hunting: Hunting) {
+        let hunted: Vec<Value> = place.units.iter().map(|(_, unit)| json!([unit["coverage_id"], unit["wave"]])).collect();
+        let mut job = json!({ "kind": "hunter", "units": hunted });
+        match &hunting {
+            Hunting::FromPrompt => job["from_prompt"] = json!(true),
+            Hunting::WithFiles { reason: Some(_) } => job["more_code"] = json!(true),
+            Hunting::WithFiles { reason: None } => {}
+        }
+        let agent_id = runs.kept_key(&job).unwrap_or_else(|| ids.take("hunter"));
+        let prompt = Hunt {
+            skill: self.skill,
+            job: self.phase.job,
+            work: self.phase.work,
+            agent_id: &agent_id,
+            group: place.group,
+            units: &place.units,
+            why_open: self.why_open,
+            hunting: &hunting,
+        }
+        .prompt();
+        let (schema, files) = if place.from_prompt { (HUNT_FROM_PROMPT_ANSWER, false) } else { (HUNT_ANSWER, true) };
+        self.asked.insert(agent_id.clone(), place);
+        runs.ask(Ask { key: agent_id, job, prompt, schema, files });
+    }
 }
 
 #[derive(Default)]

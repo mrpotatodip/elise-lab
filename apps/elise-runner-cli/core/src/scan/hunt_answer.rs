@@ -128,6 +128,25 @@ fn fill(repo: &Path, owner: &str, entry: &Value, lost: &[String], candidates: &[
     Ok(())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MoreCode {
+    reason: String,
+}
+
+pub(super) fn more_code_asked(answer: &Value) -> Option<Result<String, String>> {
+    let asked = answer.get("needs_more_code").filter(|asked| !asked.is_null())?;
+    let others = ["units", "candidates", "hardening", "uncovered"];
+    if others.iter().any(|field| answer.get(field).is_some()) {
+        return Some(Err("answer with needs_more_code alone, or with units and candidates, not both".to_string()));
+    }
+    let parsed = serde_json::from_value::<MoreCode>(asked.clone()).map_err(|why| format!("needs_more_code: {why}"));
+    Some(parsed.and_then(|asked| match short(&asked.reason) {
+        reason if reason.is_empty() => Err("needs_more_code needs a reason".to_string()),
+        reason => Ok(reason),
+    }))
+}
+
 pub(super) fn read_hunt_answer(
     repo: &Path,
     owner: &str,
@@ -170,4 +189,31 @@ pub(super) fn read_hunt_answer(
         }
     }
     Ok(Hunted { ledger, candidates, uncovered, refused: refusals.list })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_for_more_code_is_read_and_every_wrong_shape_of_it_is_refused() {
+        let asked = more_code_asked(&json!({ "needs_more_code": { "reason": "  the guard\nis elsewhere " } }));
+        assert_eq!(asked, Some(Ok("the guard is elsewhere".to_string())));
+        assert_eq!(more_code_asked(&json!({ "units": [], "candidates": [] })), None);
+
+        let wrong = [
+            json!({ "needs_more_code": {} }),
+            json!({ "needs_more_code": { "reason": "" } }),
+            json!({ "needs_more_code": { "reason": "   " } }),
+            json!({ "needs_more_code": { "reason": 5 } }),
+            json!({ "needs_more_code": { "reason": "x", "files": ["a.ts"] } }),
+            json!({ "needs_more_code": "x" }),
+            json!({ "needs_more_code": true }),
+            json!({ "needs_more_code": { "reason": "x" }, "units": [] }),
+            json!({ "needs_more_code": { "reason": "x" }, "candidates": [] }),
+        ];
+        for answer in wrong {
+            assert!(matches!(more_code_asked(&answer), Some(Err(_))), "{answer}");
+        }
+    }
 }

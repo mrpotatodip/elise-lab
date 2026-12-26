@@ -362,7 +362,7 @@ pub(super) async fn merge_close(
     let job = json!({ "kind": "merge", "candidates": asked_about });
     let key = runs.kept_key(&job).unwrap_or_else(|| ids.take("merge"));
     let prompt = prompt(&phase.tools.skills.join("security-audit"), &close, candidates)?;
-    runs.ask(Ask { key: key.clone(), job: job.clone(), prompt, schema: MERGE_ANSWER });
+    runs.ask(Ask { key: key.clone(), job: job.clone(), prompt, schema: MERGE_ANSWER, files: true });
     while let Some(turn) = runs.next(spent).await? {
         match turn {
             Turn::Answered(reply) if reply.is_saved() && reply.answer[NO_ANSWER] == true => {
