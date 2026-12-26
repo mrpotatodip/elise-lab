@@ -48,6 +48,8 @@ mod route_map;
 mod runner_phase;
 mod runs;
 mod saved;
+#[cfg(test)]
+mod shared_limit_tests;
 mod skill_text;
 mod spend;
 #[cfg(test)]

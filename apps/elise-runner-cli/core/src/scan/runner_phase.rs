@@ -3,7 +3,7 @@ use super::control::{Event, OnEvent, Stop};
 use super::files::agent_text;
 use super::job::Job;
 use super::phases::ScanPlace;
-use super::runs::{AgentRuns, Limits};
+use super::runs::{AgentRuns, Hub, Limits};
 use super::spend::{money, Spent};
 use super::tools::Tools;
 use crate::trace;
@@ -29,6 +29,7 @@ pub(super) struct RunnerPhase<'a> {
     pub(super) cap: f64,
     pub(super) stop: &'a Stop,
     pub(super) on_event: OnEvent<'a>,
+    pub(super) hub: &'a Hub,
 }
 
 pub(super) struct Shown {
@@ -40,7 +41,11 @@ pub(super) struct Shown {
 impl<'a> RunnerPhase<'a> {
     pub(super) fn runs(&self, phase: &'static str, pool_usd: f64, run_minutes: u64) -> AgentRuns<'a> {
         let limits = Limits { phase, pool_usd, minute: self.minute, run_minutes, phase_minutes: self.minutes };
-        AgentRuns::new(ScanPlace { tools: self.tools, agent: self.agent, job: self.job, work: self.work, stop: self.stop }, limits)
+        AgentRuns::new(
+            ScanPlace { tools: self.tools, agent: self.agent, job: self.job, work: self.work, stop: self.stop },
+            limits,
+            self.hub,
+        )
     }
 
     pub(super) fn begin(&self, name: &'static str, spent: &Spent) -> Shown {

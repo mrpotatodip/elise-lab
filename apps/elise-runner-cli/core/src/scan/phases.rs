@@ -11,6 +11,7 @@ use super::report::write_report;
 use super::reruns::{hunt_again, repair, verify_again};
 use super::resume::{restart_prompt, restore_checkpoint, write_checkpoint, Resume};
 use super::runner_phase::RunnerPhase;
+use super::runs::Hub;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
 use crate::hunt_packs::write_hunt_packs;
@@ -189,6 +190,7 @@ async fn run_each_phase(
     let cap = budget_for(job);
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
+    let hub = Hub::new();
     if !restarting && !job.new_flow {
         leave_repo_index(job, work, stop).await;
     }
@@ -200,7 +202,7 @@ async fn run_each_phase(
             if std::mem::take(&mut restarting) {
                 restore_checkpoint(work)?;
             }
-            let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event };
+            let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event, hub: &hub };
             let before = spent.used();
             let span = tracing::info_span!("phase", phase, cost_usd = tracing::field::Empty, ok = tracing::field::Empty);
             let ran = async {
