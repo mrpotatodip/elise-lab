@@ -18,6 +18,8 @@ mod critic;
 mod diff_scan;
 #[path = "../doctor.rs"]
 mod doctor;
+#[path = "../early_checks.rs"]
+mod early_checks;
 #[path = "../file_fixes.rs"]
 mod file_fixes;
 #[path = "../finding.rs"]

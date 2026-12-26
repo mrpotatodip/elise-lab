@@ -176,7 +176,7 @@ fn decision(by: &str, fingerprints: &[String], same: impl Serialize, reason: &st
     json!({ "by": by, "fingerprints": fingerprints, "same": same, "reason": reason, "candidates": compared(fingerprints, candidates) })
 }
 
-fn match_key(identity: &Value) -> String {
+pub(super) fn match_key(identity: &Value) -> String {
     let mut key = identity.clone();
     if key["function"].is_string() {
         if let Some(fields) = key.as_object_mut() {

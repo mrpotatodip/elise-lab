@@ -101,6 +101,18 @@ impl Spent {
         self.before + self.cost + self.held
     }
 
+    pub(super) fn absorb(&mut self, other: Spent) {
+        self.cost += other.cost;
+        self.turns += other.turns;
+        self.duration_ms += other.duration_ms;
+        self.input += other.input;
+        self.output += other.output;
+        self.cache_read += other.cache_read;
+        self.cache_write += other.cache_write;
+        self.reported |= other.reported;
+        self.held += other.held;
+    }
+
     pub(super) fn hold(&mut self, usd: f64) {
         self.held += usd;
     }

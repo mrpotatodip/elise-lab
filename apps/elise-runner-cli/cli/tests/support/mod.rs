@@ -33,6 +33,7 @@ pub struct State {
     remove_after_result: bool,
     spend_only: bool,
     findings: Vec<(String, String)>,
+    findings_at_ms: Vec<u128>,
     findings_answer: Option<u16>,
     findings_failures: usize,
     findings_before_result: Vec<usize>,
@@ -196,6 +197,10 @@ impl Engine {
     pub fn finding_batches(&self) -> Vec<Vec<serde_json::Value>> {
         let state = self.state.lock().unwrap();
         state.findings.iter().map(|(_, body)| batch_of(body)).collect()
+    }
+
+    pub fn finding_times(&self) -> Vec<u128> {
+        self.state.lock().unwrap().findings_at_ms.clone()
     }
 
     pub fn batches_before_results(&self) -> Vec<usize> {
@@ -865,6 +870,8 @@ fn answer(request: &Request, state: &mut State) -> (u16, String) {
             }
             let scan_id = path.trim_start_matches("/runners/jobs/").trim_end_matches("/findings").to_string();
             state.findings.push((scan_id, request.body.clone()));
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+            state.findings_at_ms.push(now);
             match state.findings_answer {
                 Some(status @ (0 | 400..=599)) => (status, r#"{"data":null,"error":{"code":"conflict"}}"#.to_string()),
                 _ => (200, format!(r#"{{"data":{{"accepted":{},"dropped":0}},"error":null}}"#, batch_of(&request.body).len())),

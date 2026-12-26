@@ -85,6 +85,10 @@ impl Scan {
         started
     }
 
+    fn started_but_critics(&self) -> Vec<String> {
+        self.started().into_iter().filter(|run| run != "critic").collect()
+    }
+
     fn answer_file(&self, key: &str) -> PathBuf {
         self.stubs.work_folder(self.earlier.last().unwrap()).join("answers").join(format!("{key}.json"))
     }
@@ -180,11 +184,12 @@ fn stopped_in_check(profile: &'static str) -> Scan {
 fn a_resume_runs_only_the_checker_that_gave_no_answer_and_counts_what_was_spent() {
     let mut scan = stopped_in_check("standard");
 
-    let result = scan.run(&[rejected("fp-2")]);
+    let result = scan.run(&[rejected("fp-2"), clean_critic()]);
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started(), ["check fp-2"]);
-    assert_eq!(scan.new_runs()[0].value_of("--max-budget-usd"), Some("5.5"), "of $12, $6 was spent and $0.50 is held back for a retry");
+    assert_eq!(scan.started_but_critics(), ["check fp-2", "merge"], "the early check stopped the Scan before the merge");
+    let check = scan.new_runs().into_iter().find(|run| run.prompt.starts_with(CHECKER)).unwrap();
+    assert_eq!(check.value_of("--max-budget-usd"), Some("5.5"), "of $12, $6 was spent and $0.50 is held back for a retry");
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected"), ("fp-2", "rejected")]));
     assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
 }
@@ -202,10 +207,10 @@ fn a_login_claude_refuses_ends_the_scan_at_once_and_resume_keeps_the_finished_wo
     assert!(error.contains("Please run /login") && error.contains("claude auth login") && error.contains("Resume"), "{error}");
     assert_eq!(scan.started().iter().filter(|run| *run == "check fp-2").count(), 1, "no retry: {:?}", scan.started());
 
-    let result = scan.run(&[rejected("fp-2")]);
+    let result = scan.run(&[rejected("fp-2"), clean_critic()]);
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started(), ["check fp-2"]);
+    assert_eq!(scan.started_but_critics(), ["check fp-2", "merge"]);
 }
 
 #[test]
@@ -217,11 +222,12 @@ fn money_held_for_a_run_that_never_reported_is_still_held_after_a_resume() {
         &["checker-1"],
     );
 
-    let result = scan.run(&[rejected("fp-2")]);
+    let result = scan.run(&[rejected("fp-2"), clean_critic()]);
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    let budget: f64 = scan.new_runs()[0].value_of("--max-budget-usd").unwrap().parse().unwrap();
-    assert!(budget < 3.7, "of $12, $6 was spent and over $2 is held for the killed run: {budget}");
+    let check = scan.new_runs().into_iter().find(|run| run.prompt.starts_with(CHECKER)).unwrap();
+    let budget: f64 = check.value_of("--max-budget-usd").unwrap().parse().unwrap();
+    assert!(budget < 5.0, "of $12, $6 was spent and the killed run's money is not given back: {budget}");
 }
 
 #[test]
@@ -246,12 +252,17 @@ fn a_usage_limit_starts_no_more_runs_saves_those_still_working_and_resume_runs_t
     assert_eq!(first["state"], "failed", "{first}");
     let error = first["error"].as_str().unwrap();
     assert!(error.contains("usage limit reached") && error.contains(LIMIT_WORDS), "{error}");
-    assert_eq!(scan.started().iter().filter(|run| run.starts_with("check ")).count(), 6, "no run after the limit: {:?}", scan.started());
+    let first_checks: Vec<String> = scan.started().into_iter().filter(|run| run.starts_with("check ")).collect();
+    assert!((5..=6).contains(&first_checks.len()), "no run after the limit, and the critic may hold the sixth place: {:?}", scan.started());
 
     let result = scan.run(&held.iter().map(|name| rejected(name)).collect::<Vec<_>>());
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started(), ["check fp-10", "check fp-16", "check fp-17"]);
+    let mut left: Vec<String> = names.iter().map(|name| format!("check {name}")).filter(|run| !first_checks.contains(run)).collect();
+    left.push("check fp-10".to_string());
+    left.sort();
+    let again: Vec<String> = scan.started().into_iter().filter(|run| run.starts_with("check ")).collect();
+    assert_eq!(again, left);
 }
 
 #[test]
@@ -266,10 +277,10 @@ fn three_outages_in_a_row_end_the_scan_and_resume_keeps_the_finished_work() {
     assert!(error.contains("three times in a row") && error.contains("529 Overloaded") && error.contains("Resume"), "{error}");
     assert_eq!(scan.started().iter().filter(|run| *run == "check fp-2").count(), 3);
 
-    let result = scan.run(&[rejected("fp-2")]);
+    let result = scan.run(&[rejected("fp-2"), clean_critic()]);
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started(), ["check fp-2"]);
+    assert_eq!(scan.started_but_critics(), ["check fp-2", "merge"]);
 }
 
 #[test]
@@ -288,10 +299,10 @@ fn a_damaged_or_untrue_saved_answer_is_asked_for_again() {
             _ => std::fs::write(&path, saved.replace("fp-1", "fp-9")).unwrap(),
         }
 
-        let result = scan.run(&[rejected("fp-1"), rejected("fp-2")]);
+        let result = scan.run(&[rejected("fp-1"), rejected("fp-2"), clean_critic()]);
 
         assert_eq!(result["state"], "succeeded", "{damage}: {result}");
-        assert_eq!(scan.started(), ["check fp-1", "check fp-2"], "{damage}");
+        assert_eq!(scan.started_but_critics(), ["check fp-1", "check fp-2", "merge"], "{damage}");
         assert!(scan.new_runs().iter().all(|run| !run.prompt.contains("was refused")), "{damage}: it still has its retry");
         assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected"), ("fp-2", "rejected")]), "{damage}");
     }

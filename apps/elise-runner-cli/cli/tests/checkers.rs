@@ -184,14 +184,18 @@ fn decision(by: &str, same: &str, fingerprints: &[&str]) -> (String, String, Vec
 fn candidates_on_the_same_code_path_are_checked_once_and_the_scan_records_it() {
     let candidates =
         json!([at_one_place("fp-1", "confirmed"), at_one_place("fp-2", "confirmed"), at_one_place("fp-3", "needs_validation")]);
-    let rules = [checked("fp-1", confirmed("fp-1", 1)), checked("fp-3", rejected("fp-3"))];
+    let rules = [checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", confirmed("fp-2", 1)), checked("fp-3", rejected("fp-3"))];
     let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-3"]), hunted(ACCESS, &["fp-2"])], candidates, &rules);
     scan.merge = judged(&["fp-1", "fp-3"], "no");
 
     let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.checker_runs().len(), 2, "another proposed verdict is left to the merge run");
+    assert_eq!(
+        scan.checker_runs().len(),
+        3,
+        "only exact copies wait for one check: close candidates are checked at once and folded at the end"
+    );
     assert_eq!(unit(&result, ACCESS)["result_fingerprints"], json!(["fp-1"]));
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "rejected")]));
     assert_eq!(decisions(&result), [decision("code", "yes", &["fp-1", "fp-2"]), decision("merge-1", "no", &["fp-1", "fp-3"])]);
@@ -224,13 +228,14 @@ fn candidates_of_one_class_file_and_function_are_one_finding_with_every_location
 #[test]
 fn a_copy_of_a_decided_problem_takes_its_id() {
     let candidates = json!([at_one_place("fp-1", "confirmed"), at_one_place("fp-2", "confirmed")]);
-    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], candidates, &[checked("fp-2", confirmed("fp-2", 1))]);
+    let rules = [checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", confirmed("fp-2", 1))];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1", "fp-2"])], candidates, &rules);
     scan.decided = vec!["fp-2"];
 
     let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.checker_runs().len(), 1);
+    assert_eq!(scan.checker_runs().len(), 2);
     assert_eq!(verdicts(&result), pairs(&[("fp-2", "confirmed")]));
 }
 
@@ -359,7 +364,7 @@ fn candidates_that_share_a_file_are_judged_by_one_run_and_the_same_problem_is_ch
     let mut scan = staged(
         vec![hunted(UPLOAD, &["fp-1", "fp-3"]), hunted(ACCESS, &["fp-2"])],
         json!([candidate("fp-1"), candidate("fp-2"), apart]),
-        &[checked("fp-1", confirmed("fp-1", 1)), checked("fp-3", rejected("fp-3"))],
+        &[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", confirmed("fp-2", 1)), checked("fp-3", rejected("fp-3"))],
     );
     scan.merge = judged(&["fp-1", "fp-2"], "yes");
 
@@ -373,9 +378,7 @@ fn candidates_that_share_a_file_are_judged_by_one_run_and_the_same_problem_is_ch
     assert!(!merges[0].prompt.contains("fp-3"), "it shares no file: {}", merges[0].prompt);
     assert!(merges[0].prompt.contains("Related but independent missing controls use separate fingerprints"), "{}", merges[0].prompt);
     let checkers = scan.checker_runs();
-    assert_eq!(checkers.len(), 2);
-    let kept = checkers.iter().find(|run| run.prompt.contains(&about("fp-1"))).unwrap();
-    assert!(kept.prompt.contains(r#""fingerprint":"fp-2""#), "the checker is given every copy: {}", kept.prompt);
+    assert_eq!(checkers.len(), 3, "fp-2 was checked on its own before the merge run folded it into fp-1");
     assert_eq!(verdicts(&result), pairs(&[("fp-1", "confirmed"), ("fp-3", "rejected")]));
     assert_eq!(unit(&result, ACCESS)["result_fingerprints"], json!(["fp-1"]));
     assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
@@ -844,23 +847,24 @@ fn a_stuck_checker_is_stopped_and_its_area_deferred() {
 
 #[test]
 fn the_check_phase_keeps_its_own_time_limit() {
-    let rules: Vec<Value> = (10..40)
+    let rules: Vec<Value> = (10..60)
         .map(|n| {
-            let millis = if n == 10 { 0 } else { 1200 };
+            let millis = if n == 10 { 0 } else { 700 };
             with(checked(&format!("fp-{n}"), confirmed(&format!("fp-{n}"), 1)), "sleepMs", json!(millis))
         })
         .collect();
-    let mut scan = many_candidates(30, &rules);
-    scan.runner.env.push(("ELISE_PHASE_MINUTE_MS", "200".to_string()));
+    let mut scan = many_candidates(50, &rules);
+    scan.runner.env.push(("ELISE_PHASE_MINUTE_MS", "100".to_string()));
+    scan.runner.env.push(("ELISE_AGENTS_AT_ONCE", "2".to_string()));
 
     let result = scan.run("standard");
 
     assert_eq!(result["state"], "succeeded", "{result}");
     let report = result["files"]["REPORT.md"].as_str().unwrap();
     assert!(report.starts_with("PARTIAL: a phase ran out of time;"), "{report}");
-    assert!(report.contains("Candidates that were not validated") && report.contains("`fp-39`"), "{report}");
+    assert!(report.contains("Candidates that were not validated") && report.contains("`fp-59`"), "{report}");
     let kept: Vec<String> = verdicts(&result).into_iter().map(|(fingerprint, _)| fingerprint).collect();
-    assert!(kept.contains(&"fp-10".to_string()) && kept.len() < 30, "{kept:?}");
+    assert!(kept.contains(&"fp-10".to_string()) && kept.len() < 50, "{kept:?}");
     let verifiers = json_file(&result, "run-metadata.json")["final_verifiers"].as_array().unwrap().len();
     assert_eq!(verifiers, kept.len(), "every finding that was kept names who checked it");
 }

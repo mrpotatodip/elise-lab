@@ -2,7 +2,8 @@ use super::answer::{check_ledger, Refusals, Refused};
 use super::candidates::keep_candidates;
 use super::checks::{add_more_blocks_to_packs, ledger_values, write_hunter_assignments, CheckFailure, HUNTER_ASSIGNMENTS_FILE};
 use super::critic::{deferral, Critic, CriticSkill, Review, CRITIC_ANSWER};
-use super::files::agent_text;
+use super::early_check::EarlyChecks;
+use super::files::{agent_text, LIVE_FINDINGS_FILE};
 use super::hunt_answer::read_hunt_answer;
 use super::hunter_prompt::{Hunt, HunterSkill, HUNT_ANSWER};
 use super::phases::{leave_hunt_packs, Halt};
@@ -12,6 +13,7 @@ use super::runner_phase::{
 use super::runs::{AgentRuns, Ask, GaveUp, Turn};
 use super::spend::{money, Spent};
 use crate::ledger::defer_planned;
+use crate::live;
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -23,12 +25,19 @@ const LEDGER: &str = "coverage-ledger.json";
 
 pub(super) async fn hunt_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let shown = phase.begin(HUNT, spent);
-    let ran = hunt(&phase, spent).await;
+    let live_file = phase.work.join("out").join(LIVE_FINDINGS_FILE);
+    let pushing = live::follow(&live_file);
+    let mut early = EarlyChecks::new(&phase, spent);
+    let ran = hunt(&phase, spent, &mut early).await;
+    if let Some(pushing) = pushing {
+        pushing.finish().await;
+    }
     phase.end(shown, spent).await;
+    spent.absorb(early.into_spent());
     ran
 }
 
-async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
+async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyChecks<'_>) -> Result<(), Halt> {
     let skill = HunterSkill::read(&phase.tools.skills.join("security-audit"))?;
     let critic = CriticSkill::read(&phase.tools.skills.join("security-audit"))?;
     let mut runs = phase.runs(HUNT, money(phase.cap * (1.0 - SHARE_KEPT_FOR_CHECK)), HUNTER_MINUTES);
@@ -37,16 +46,17 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let mut why_open = HashMap::new();
     let mut earlier_passes = 0;
     loop {
-        let wave = hunt_wave(phase, &skill, &mut runs, &mut ids, &why_open, spent).await?;
+        let wave = hunt_wave(phase, &skill, &mut runs, &mut ids, &why_open, spent, early).await?;
         let deferral = if wave.out_of_money { Some(MONEY) } else { deferral(earlier_passes) };
-        why_open = critic_pass(phase, &critic, &mut runs, &mut ids, &wave.uncovered, deferral, spent).await?;
+        why_open = critic_pass(phase, &critic, &mut runs, &mut ids, &wave.uncovered, deferral, spent, early).await?;
         if why_open.is_empty() {
-            return Ok(());
+            return early.finish(phase).await;
         }
         earlier_passes += 1;
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn critic_pass(
     phase: &RunnerPhase<'_>,
     skill: &CriticSkill,
@@ -55,6 +65,7 @@ async fn critic_pass(
     uncovered: &[Value],
     deferral: Option<&'static str>,
     spent: &mut Spent,
+    early: &mut EarlyChecks<'_>,
 ) -> Result<HashMap<String, String>, Halt> {
     let work = phase.work;
     let ledger = ledger_values(work);
@@ -66,7 +77,7 @@ async fn critic_pass(
     let prompt = Critic { skill, job: phase.job, work, wave, ledger: &ledger, uncovered }.prompt();
     runs.ask(Ask { key: key.clone(), job: asked, prompt, schema: CRITIC_ANSWER });
     let review = Review { skill, job: phase.job, repo: &work.join("repo"), wave, deferral };
-    while let Some(turn) = runs.next(spent).await? {
+    while let Some(turn) = early.next_turn(phase, runs, spent).await? {
         match turn {
             Turn::Answered(reply) => {
                 let reviewed = match review.read(&ledger, &reply.answer, Refusals::new(reply.may_keep_part())) {
@@ -138,6 +149,7 @@ pub(super) async fn hunt_wave(
     ids: &mut Ids,
     why_open: &HashMap<String, String>,
     spent: &mut Spent,
+    early: &mut EarlyChecks<'_>,
 ) -> Result<Wave, Halt> {
     let work = phase.work;
     let mut wave = Wave::default();
@@ -168,7 +180,7 @@ pub(super) async fn hunt_wave(
         runs.ask(Ask { key: agent_id, job, prompt, schema: HUNT_ANSWER });
     }
 
-    while let Some(turn) = runs.next(spent).await? {
+    while let Some(turn) = early.next_turn(phase, runs, spent).await? {
         match turn {
             Turn::Answered(reply) => {
                 let Some(units) = asked.get(reply.key()) else { continue };
@@ -186,9 +198,11 @@ pub(super) async fn hunt_wave(
                 }
                 runs.keep(&reply)?;
                 wave.uncovered.extend(hunted.uncovered);
+                let found = hunted.candidates.clone();
                 keep_candidates(work, hunted.candidates).map_err(Halt::Failed)?;
                 ledger = hunted.ledger;
                 write_out(work, LEDGER, &Value::Array(ledger.clone()))?;
+                early.start(phase, ids, &found, &ledger);
                 note_refused(work, hunted.refused)?;
             }
             Turn::GaveUp { key, why } => {
