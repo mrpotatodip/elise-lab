@@ -41,15 +41,20 @@ impl Scan {
 fn two_areas(cost: f64) -> Value {
     let mut rule = recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
-        recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+        recon_entry("src/api.ts#POST /users", "src/upload.ts", "Resource and file handling"),
     ]);
     rule["cost"] = json!(cost);
     rule
 }
 
 fn many_areas(count: usize) -> Value {
-    let entries: Vec<Value> =
-        (100..100 + count).map(|n| recon_entry(&format!("src/api.ts#GET /r{n}"), "src/api.ts", "Access control")).collect();
+    let entries: Vec<Value> = (100..100 + count)
+        .map(|n| {
+            let mut entry = recon_entry(&format!("src/api.ts#GET /r{}", n / 10), "src/api.ts", "Access control");
+            entry["boundary"] = json!(format!("src/api.ts#guard{n}"));
+            entry
+        })
+        .collect();
     recon_rule(&entries)
 }
 
@@ -145,7 +150,7 @@ fn a_hunter_is_given_the_skills_rules_its_areas_their_code_and_the_earlier_probl
         "## Structured hunter result",
         "Verify that a caller cannot do something outside its authority",
         "An API with uploads.",
-        "src/upload.ts#POST /upload",
+        "src/api.ts#POST /users",
         "export const upload = 1;",
         "A person accepted this one",
         "This one is still open",

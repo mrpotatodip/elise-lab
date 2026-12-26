@@ -42,7 +42,7 @@ impl Scan {
 fn recon() -> Value {
     recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
-        recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+        recon_entry("src/api.ts#POST /users", "src/upload.ts", "Resource and file handling"),
     ])
 }
 
@@ -132,7 +132,13 @@ fn runs_that_keep_crashing_with_no_answer_between_end_the_scan_as_resumable() {
 
 #[test]
 fn a_hunter_that_crashes_twice_defers_its_areas_and_keeps_the_other_results() {
-    let entries: Vec<Value> = (100..120).map(|n| recon_entry(&format!("src/api.ts#GET /r{n}"), "src/api.ts", "Access control")).collect();
+    let entries: Vec<Value> = (100..120)
+        .map(|n| {
+            let mut entry = recon_entry(&format!("src/api.ts#GET /r{}", n / 10), "src/api.ts", "Access control");
+            entry["boundary"] = json!(format!("src/api.ts#guard{n}"));
+            entry
+        })
+        .collect();
     let one = json!({ "when": [HUNTER, "\"coverage_id\":\"u1\","], "answer": covered(1, 10) });
     let other = crashes(json!({ "when": [HUNTER, "\"coverage_id\":\"u11\","] }));
     let mut scan = staged(&[recon_rule(&entries), one, other]);

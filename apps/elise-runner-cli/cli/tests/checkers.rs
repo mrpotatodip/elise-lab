@@ -102,7 +102,7 @@ impl Scan {
     fn queue(&mut self, profile: &str, recon_cost: f64, hunt_cost: f64) {
         let mut recon = recon_rule(&[
             recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
-            recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+            recon_entry("src/api.ts#POST /users", "src/upload.ts", "Resource and file handling"),
         ]);
         recon["cost"] = json!(recon_cost);
         let hunter = json!({ "when": ["You are one hunter"], "answer": self.answer, "cost": hunt_cost });
@@ -493,7 +493,7 @@ fn json_file(result: &Value, name: &str) -> Value {
 
 fn unit(result: &Value, which: &str) -> Value {
     let (surface, class) = if which == UPLOAD {
-        ("src/upload.ts#POST /upload", "Resource and file handling")
+        ("src/api.ts#POST /users", "Resource and file handling")
     } else {
         ("src/api.ts#POST /users", "Access control")
     };

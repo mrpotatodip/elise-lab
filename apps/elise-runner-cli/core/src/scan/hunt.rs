@@ -141,7 +141,7 @@ pub(super) async fn hunt_wave(
 ) -> Result<Wave, Halt> {
     let work = phase.work;
     let mut wave = Wave::default();
-    write_hunter_assignments(phase.tools, work, phase.stop).await.map_err(CheckFailure::message)?;
+    write_hunter_assignments(phase.tools, phase.job, work, phase.stop).await.map_err(CheckFailure::message)?;
     leave_hunt_packs(phase.job, work, phase.stop).await;
     add_more_blocks_to_packs(phase.tools, work, phase.stop).await;
     let mut ledger = ledger_values(work);
