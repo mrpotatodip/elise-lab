@@ -172,7 +172,7 @@ async fn run_claude(claude: &ClaudeCode, run: AgentRun<'_>) -> Result<AgentOutco
 
     let following = match run.trace {
         Trace::Phase(phase) => trace::follow(phase, Some((&log_path, super::stream::classify))),
-        Trace::InOpenPhase => trace::follow_within(&log_path, super::stream::classify),
+        Trace::InPhase(phase) => trace::follow_within(phase, &log_path, super::stream::classify),
     };
     let ran = async {
         if let Some(mut stdin) = stdin {

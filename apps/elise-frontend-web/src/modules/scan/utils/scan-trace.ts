@@ -2,17 +2,34 @@ import { TRACE_LABEL_VALUES, type TraceLabelValue } from "@repo/contracts/elise"
 import { TRACE_PHASE_COPY } from "../constants";
 import type { TraceEntry } from "../schemas";
 
-export type TracePhaseGroup = { key: string; title: string | null; entries: TraceEntry[] };
+export type TracePhaseGroup = {
+  key: string;
+  phase: TraceEntry["phase"];
+  title: string | null;
+  entries: TraceEntry[];
+};
 
 export function groupTraceByPhase(entries: TraceEntry[]): TracePhaseGroup[] {
-  const groups: TracePhaseGroup[] = [];
+  const groups = new Map<TraceEntry["phase"], TracePhaseGroup>();
   for (const entry of entries) {
-    const last = groups.at(-1);
-    const title = entry.phase ? TRACE_PHASE_COPY[entry.phase] : null;
-    if (last && last.title === title) last.entries.push(entry);
-    else groups.push({ key: entry.id, title, entries: [entry] });
+    const group = groups.get(entry.phase);
+    if (group) group.entries.push(entry);
+    else {
+      const title = entry.phase ? TRACE_PHASE_COPY[entry.phase] : null;
+      groups.set(entry.phase, { key: entry.id, phase: entry.phase, title, entries: [entry] });
+    }
   }
-  return groups;
+  return [...groups.values()];
+}
+
+export function runningTracePhases(entries: TraceEntry[]): Set<NonNullable<TraceEntry["phase"]>> {
+  const open = new Map<NonNullable<TraceEntry["phase"]>, number>();
+  for (const { phase, label } of entries) {
+    if (!phase) continue;
+    if (label === "phase_started") open.set(phase, (open.get(phase) ?? 0) + 1);
+    if (label === "phase_ended") open.set(phase, (open.get(phase) ?? 0) - 1);
+  }
+  return new Set([...open].filter(([, count]) => count > 0).map(([phase]) => phase));
 }
 
 export function summarizeTraceGroup(entries: TraceEntry[]) {

@@ -50,7 +50,7 @@ pub(super) enum Access {
 #[derive(Clone, Copy)]
 pub(super) enum Trace<'a> {
     Phase(Option<&'a str>),
-    InOpenPhase,
+    InPhase(&'a str),
 }
 
 pub(super) struct AgentRun<'a> {

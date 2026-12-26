@@ -229,6 +229,32 @@ fn trace_summary_totals_each_phase() {
 }
 
 #[test]
+fn trace_summary_gives_the_first_start_and_last_end_of_phases_that_overlap() {
+    let (engine, runner) = seeded("read");
+    let entry = |id: &str, label: &str, phase: &str, from: u8, to: u8| json!({ "id": id, "label": label, "phase": phase, "startedAt": format!("2026-11-20T10:00:0{from}.000Z"), "endedAt": format!("2026-11-20T10:00:0{to}.000Z"), "count": 1 });
+    engine.set_trace(
+        DONE,
+        json!({ "entries": [
+            entry("a", "phase_started", "hunt", 1, 1),
+            entry("b", "reasoning", "hunt", 2, 2),
+            entry("c", "phase_started", "check", 3, 3),
+            entry("d", "reasoning", "check", 4, 4),
+            entry("e", "reading", "hunt", 5, 6),
+            entry("f", "phase_ended", "check", 7, 7),
+            entry("g", "phase_ended", "hunt", 8, 8),
+        ], "candidateFindings": null }),
+    );
+
+    let shown = json_of(&runner.run(&["trace", DONE, "--summary", "--json"], ""));
+
+    let span = |phase: &str| {
+        shown["phases"].as_array().unwrap().iter().find(|p| p["phase"] == phase).map(|p| (p["startedAt"].clone(), p["endedAt"].clone()))
+    };
+    assert_eq!(span("hunt"), Some((json!("2026-11-20T10:00:01.000Z"), json!("2026-11-20T10:00:08.000Z"))));
+    assert_eq!(span("check"), Some((json!("2026-11-20T10:00:03.000Z"), json!("2026-11-20T10:00:07.000Z"))));
+}
+
+#[test]
 fn trace_of_a_scan_with_no_entries_says_so() {
     let (_engine, runner) = seeded("read");
 

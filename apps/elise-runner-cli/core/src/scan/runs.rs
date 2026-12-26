@@ -406,7 +406,7 @@ impl<'a> AgentRuns<'a> {
             let run = self.limits.minute * (self.limits.run_minutes as u32);
             let limit = run.min(left);
             let phase_was_over = left <= run;
-            self.running.push(Box::pin(run_once(self.place, waiting, name, take, limit, phase_was_over)));
+            self.running.push(Box::pin(run_once(self.place, waiting, self.limits.phase, name, take, limit, phase_was_over)));
         }
         Ok(())
     }
@@ -579,13 +579,21 @@ fn prompt_of(waiting: &Waiting) -> String {
     }
 }
 
-async fn run_once(place: ScanPlace<'_>, waiting: Waiting, name: String, reserved: f64, limit: Duration, phase_was_over: bool) -> Finished {
+async fn run_once(
+    place: ScanPlace<'_>,
+    waiting: Waiting,
+    phase: &str,
+    name: String,
+    reserved: f64,
+    limit: Duration,
+    phase_was_over: bool,
+) -> Finished {
     let held_file = place.work.join(format!("{name}.{HELD_EXTENSION}"));
     let prompt = prompt_of(&waiting);
     let ran = match fs::write(&held_file, reserved.to_string()) {
         Ok(()) => {
             let access = Access::ReadOnly { answer_schema: waiting.ask.schema };
-            place.agent.run(place.agent_run(access, &prompt, reserved, limit, &name, Trace::InOpenPhase)).await
+            place.agent.run(place.agent_run(access, &prompt, reserved, limit, &name, Trace::InPhase(phase))).await
         }
         Err(e) => Err(format!("Could not save the money held for an Agent run: {e}")),
     };
