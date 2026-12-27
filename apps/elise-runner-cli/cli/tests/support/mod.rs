@@ -66,6 +66,7 @@ pub struct State {
     scans: Vec<serde_json::Value>,
     runners: Vec<serde_json::Value>,
     scan_posts: Vec<serde_json::Value>,
+    start_hints: Vec<(String, Option<String>)>,
     repo_posts: Vec<serde_json::Value>,
     cross_check_posts: Vec<(String, serde_json::Value)>,
     cross_check_jobs: VecDeque<String>,
@@ -325,6 +326,10 @@ impl Engine {
             "pairedAt": "2026-11-01T00:00:00.000Z",
             "lastSeenAt": null,
         }));
+    }
+
+    pub fn start_hints(&self) -> Vec<(String, Option<String>)> {
+        self.state.lock().unwrap().start_hints.clone()
     }
 
     pub fn scan_posts(&self) -> Vec<serde_json::Value> {
@@ -591,6 +596,7 @@ pub struct Request {
     path: String,
     bearer: Option<String>,
     account: Option<String>,
+    start_hint: Option<String>,
     body: String,
     raw: Vec<u8>,
     content_type: Option<String>,
@@ -607,6 +613,7 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
     let mut length = 0;
     let mut bearer = None;
     let mut account = None;
+    let mut start_hint = None;
     let mut content_type = None;
     let mut declared_length = None;
     loop {
@@ -626,6 +633,7 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
             "content-type" => content_type = Some(value.to_string()),
             "authorization" => bearer = value.strip_prefix("Bearer ").map(str::to_string),
             "x-account-id" => account = Some(value.to_string()),
+            "x-elise-start-hint" => start_hint = Some(value.to_string()),
             _ => {}
         }
     }
@@ -636,6 +644,7 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
         path,
         bearer,
         account,
+        start_hint,
         body: String::from_utf8_lossy(&body).into_owned(),
         raw: body,
         content_type,
@@ -1046,6 +1055,9 @@ fn cli_answer(request: &Request, state: &mut State) -> (u16, String) {
         return (REJECTED.0, REJECTED.1.to_string());
     }
     state.access_requests.push(format!("{} {}", request.method, request.path));
+    if request.method == "POST" && (route == "/scans" || (route.starts_with("/scans/") && route.ends_with("/resume"))) {
+        state.start_hints.push((route.to_string(), request.start_hint.clone()));
+    }
     if request.method == "DELETE" && route == "/cli-access/me" {
         if state.access_revokes_fail {
             return refusal(503, "unavailable");
@@ -1568,6 +1580,8 @@ impl Runner {
             .env_remove("ELISE_RUNNER_TOKEN")
             .env_remove("ELISE_TOKEN")
             .env_remove("NO_COLOR")
+            .env_remove("CLAUDECODE")
+            .env_remove("GEMINI_CLI")
             .env_remove("GIT_DIR")
             .env_remove("GIT_WORK_TREE")
             .env_remove("GIT_INDEX_FILE")

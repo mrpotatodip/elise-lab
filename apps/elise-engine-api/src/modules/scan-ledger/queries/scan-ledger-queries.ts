@@ -267,6 +267,7 @@ const startColumnsOf = (start: ScanStart | undefined) => ({
       ? null
       : sql<string | null>`(select ${authUser.partyId} from ${authUser} where ${authUser.id} = ${start.userId})`,
   cliAccessId: start?.cliAccessId ?? null,
+  startHint: start?.channel === "cli" ? (start.hint ?? null) : null,
 });
 
 const createStatements = (

@@ -5,7 +5,7 @@ import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
 import { submitScanSvc } from "#/modules/scans/handlers";
 import { createScanDoc } from "#/modules/scans/openapi";
-import { scanStartOf } from "#/modules/scans/utils";
+import { scanStartOf, START_HINT_HEADER } from "#/modules/scans/utils";
 import { CreateScanBodySchema } from "#/modules/scans/schemas";
 import { AccountHeaderSchema } from "#/schemas";
 
@@ -27,7 +27,7 @@ app.post(
         accountId,
         body,
         c.get("userId"),
-        scanStartOf(c.get("userId"), c.get("cliCaller")?.id),
+        scanStartOf(c.get("userId"), c.get("cliCaller")?.id, c.req.header(START_HINT_HEADER)),
       ),
     );
     return c.json({ data, error: null }, 201);

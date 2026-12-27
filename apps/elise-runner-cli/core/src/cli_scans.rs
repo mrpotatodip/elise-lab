@@ -118,6 +118,6 @@ pub async fn stop(client: &EngineClient<'_>, scan_id: &str) -> Result<ScanDetail
     client.post(&format!("/scans/{scan_id}/stop"), &json!({})).await
 }
 
-pub async fn resume(client: &EngineClient<'_>, scan_id: &str) -> Result<Queued, Denied> {
-    client.post(&format!("/scans/{scan_id}/resume"), &json!({})).await
+pub async fn resume(client: &EngineClient<'_>, scan_id: &str, start_hint: &str) -> Result<Queued, Denied> {
+    client.post_with_start_hint(&format!("/scans/{scan_id}/resume"), &json!({}), start_hint).await
 }

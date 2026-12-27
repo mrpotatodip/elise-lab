@@ -76,6 +76,8 @@ mod shape;
 mod skill;
 #[path = "../spans.rs"]
 mod spans;
+#[path = "../start_hint.rs"]
+mod start_hint;
 #[path = "../support/mod.rs"]
 mod support;
 #[path = "../triage.rs"]
