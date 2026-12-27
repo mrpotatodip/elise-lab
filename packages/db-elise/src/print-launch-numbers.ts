@@ -16,6 +16,16 @@ async function main() {
         `Accounts that scanned again in a later week: ${numbers.scannedInALaterWeek}`,
         `Paying Accounts: ${numbers.paying}`,
         `Own Accounts left out: ${numbers.ownAccountsLeftOut}`,
+        ...(["last4Weeks", "total"] as const).flatMap((window) => {
+          const starts = numbers.starts[window];
+          const label = window === "total" ? "total" : "last 4 weeks";
+          return [
+            `Scans started through the CLI, ${label}: ${starts.cli} (${starts.cliWithoutHint} with no hint)`,
+            `  of those, a Coding agent looks to have started: ${starts.agentLike}`,
+            `  Accounts with such a Scan: ${starts.agentAccounts.length}, first Scans on ${starts.agentAccounts.join(", ") || "none"}`,
+            `Fix checks, ${label}: ${starts.fixChecks}`,
+          ];
+        }),
       ].join("\n"),
     );
   } finally {
