@@ -18,6 +18,8 @@ mod critic;
 mod diff_scan;
 #[path = "../doctor.rs"]
 mod doctor;
+#[path = "../early_checks.rs"]
+mod early_checks;
 #[path = "../file_fixes.rs"]
 mod file_fixes;
 #[path = "../finding.rs"]
@@ -74,6 +76,8 @@ mod shape;
 mod skill;
 #[path = "../spans.rs"]
 mod spans;
+#[path = "../start_hint.rs"]
+mod start_hint;
 #[path = "../support/mod.rs"]
 mod support;
 #[path = "../triage.rs"]

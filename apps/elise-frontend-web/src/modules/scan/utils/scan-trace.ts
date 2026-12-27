@@ -2,17 +2,46 @@ import { TRACE_LABEL_VALUES, type TraceLabelValue } from "@repo/contracts/elise"
 import { TRACE_PHASE_COPY } from "../constants";
 import type { TraceEntry } from "../schemas";
 
-export type TracePhaseGroup = { key: string; title: string | null; entries: TraceEntry[] };
+export type TracePhaseGroup = {
+  key: string;
+  phase: TraceEntry["phase"];
+  title: string | null;
+  entries: TraceEntry[];
+};
 
 export function groupTraceByPhase(entries: TraceEntry[]): TracePhaseGroup[] {
-  const groups: TracePhaseGroup[] = [];
+  const groups = new Map<TraceEntry["phase"], TracePhaseGroup>();
   for (const entry of entries) {
-    const last = groups.at(-1);
-    const title = entry.phase ? TRACE_PHASE_COPY[entry.phase] : null;
-    if (last && last.title === title) last.entries.push(entry);
-    else groups.push({ key: entry.id, title, entries: [entry] });
+    const group = groups.get(entry.phase);
+    if (group) group.entries.push(entry);
+    else {
+      const title = entry.phase ? TRACE_PHASE_COPY[entry.phase] : null;
+      groups.set(entry.phase, { key: entry.id, phase: entry.phase, title, entries: [entry] });
+    }
   }
-  return groups;
+  return [...groups.values()];
+}
+
+export type TracePhase = NonNullable<TraceEntry["phase"]>;
+
+export function runningTracePhases(entries: TraceEntry[]): Set<TracePhase> {
+  const open = new Map<TracePhase, number>();
+  const ended = new Set<TracePhase>();
+  const seen = new Set<TracePhase>();
+  let hasMarkers = false;
+  for (const { phase, label } of entries) {
+    if (label === "phase_started" || label === "phase_ended") hasMarkers = true;
+    if (!phase) continue;
+    seen.add(phase);
+    if (label === "phase_started") open.set(phase, (open.get(phase) ?? 0) + 1);
+    if (label === "phase_ended") {
+      open.set(phase, (open.get(phase) ?? 0) - 1);
+      ended.add(phase);
+    }
+  }
+  const running = new Set([...open].filter(([, count]) => count > 0).map(([phase]) => phase));
+  if (hasMarkers) for (const phase of seen) if (!open.has(phase) && !ended.has(phase)) running.add(phase);
+  return running;
 }
 
 export function summarizeTraceGroup(entries: TraceEntry[]) {

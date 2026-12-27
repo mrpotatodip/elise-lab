@@ -65,3 +65,9 @@ export const RESUME_RUNNER_GONE_MESSAGE =
 // Listing and limits
 // -----
 export const SCANS_PAGE_SIZE = 50;
+
+// -----
+// Start hint
+// -----
+export const START_HINT_HEADER = "x-elise-start-hint";
+export const START_HINT_MAX_LENGTH = 200;

@@ -15,12 +15,24 @@ pub(super) enum Refused {
 
 pub(super) struct Refusals {
     keep_the_rest: bool,
-    pub(super) list: Vec<String>,
+    list: Vec<String>,
 }
 
 impl Refusals {
     pub(super) fn new(keep_the_rest: bool) -> Refusals {
         Refusals { keep_the_rest, list: Vec::new() }
+    }
+
+    pub(super) fn note(&mut self, whys: impl IntoIterator<Item = String>) {
+        self.list.extend(whys);
+    }
+
+    pub(super) fn joined(&self) -> String {
+        self.list.join(" ")
+    }
+
+    pub(super) fn into_list(self) -> Vec<String> {
+        self.list
     }
 
     pub(super) fn refuse(&mut self, why: String) -> Result<(), String> {

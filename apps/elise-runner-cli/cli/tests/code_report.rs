@@ -6,7 +6,7 @@ use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_ru
 fn scripted(recon_cost: f64, mut hunter: Value) -> [Value; 3] {
     let mut recon = recon_rule(&[
         recon_entry("src/api.ts#POST /users", "src/api.ts", "Access control"),
-        recon_entry("src/upload.ts#POST /upload", "src/upload.ts", "Resource and file handling"),
+        recon_entry("src/api.ts#POST /users", "src/upload.ts", "Resource and file handling"),
     ]);
     recon["cost"] = json!(recon_cost);
     hunter["when"] = json!(["You are one hunter"]);
@@ -60,7 +60,7 @@ fn the_report_is_written_with_no_agent_run_and_no_money_left() {
     assert!(file(&result, "FINDINGS-DETAIL.md").contains("No confirmed finding of medium severity or higher"));
     assert!(file(&result, "NEEDS-VALIDATION.md").contains("Nothing needs validation"));
     let spent: Vec<&str> = result["usage"].as_array().unwrap().iter().map(|phase| phase["phase"].as_str().unwrap()).collect();
-    assert_eq!(spent, ["recon", "hunt"]);
+    assert_eq!(spent, ["recon", "hunt", "check"], "the run that names leads is part of the check");
 }
 
 #[test]

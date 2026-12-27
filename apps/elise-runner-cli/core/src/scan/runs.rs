@@ -2,6 +2,7 @@ use super::agent::{Access, AgentOutcome, End, FailureKind, StoppedBy, Trace};
 use super::agent_runs::record_agent_run;
 use super::control::STOPPED;
 use super::files::tail;
+use super::hub::Hub;
 use super::kept_answers::{drop_answer, keep_answer, KeptAnswers};
 use super::phases::{Halt, Limit, ScanPlace};
 use super::runner_phase::{MONEY, NOT_CHECKED};
@@ -16,7 +17,6 @@ use std::pin::Pin;
 use std::time::Duration;
 use tokio::time::{sleep_until, Instant};
 
-pub(super) const AT_ONCE: usize = 6;
 pub(super) const HELD_EXTENSION: &str = "held";
 const OUTAGES_IN_A_ROW: u32 = 3;
 const LEAST_USD: f64 = 0.5;
@@ -26,6 +26,7 @@ pub(super) struct Ask {
     pub(super) job: Value,
     pub(super) prompt: String,
     pub(super) schema: &'static str,
+    pub(super) files: bool,
 }
 
 pub(super) struct Limits {
@@ -106,14 +107,26 @@ pub(super) struct AgentRuns<'a> {
     reserved: f64,
     out_of_time: bool,
     spare_shares: usize,
-    held_until: Option<Instant>,
-    ending: Option<String>,
+    apart: bool,
+    asks_first: bool,
+    own_limit_usd: Option<f64>,
+    run_ceiling_usd: Option<f64>,
     suspected: Vec<(String, String)>,
+    hub: &'a Hub,
+    owner: usize,
+}
+
+impl Drop for AgentRuns<'_> {
+    fn drop(&mut self) {
+        self.hub.leave(self.owner, self.running.len());
+    }
 }
 
 impl<'a> AgentRuns<'a> {
-    pub(super) fn new(place: ScanPlace<'a>, limits: Limits) -> AgentRuns<'a> {
+    pub(super) fn new(place: ScanPlace<'a>, limits: Limits, hub: &'a Hub) -> AgentRuns<'a> {
         AgentRuns {
+            hub,
+            owner: hub.join(),
             place,
             deadline: Instant::now() + limits.minute * (limits.phase_minutes as u32),
             limits,
@@ -125,14 +138,62 @@ impl<'a> AgentRuns<'a> {
             reserved: 0.0,
             out_of_time: false,
             spare_shares: 1,
-            held_until: None,
-            ending: None,
+            apart: false,
+            asks_first: false,
+            own_limit_usd: None,
+            run_ceiling_usd: None,
             suspected: Vec::new(),
         }
     }
 
     pub(super) fn hold_nothing_back(&mut self) {
         self.spare_shares = 0;
+    }
+
+    pub(super) fn asks_slots_first(&mut self) {
+        self.asks_first = true;
+    }
+
+    pub(super) fn leaves_the_queue(&self) {
+        self.hub.queued(self.owner, 0, 0);
+    }
+
+    fn has_its_fair_share(&self) -> bool {
+        self.running.len() >= (self.hub.at_once / 2).max(1)
+    }
+
+    fn publish_queue(&self) {
+        let first = if self.asks_first && !self.has_its_fair_share() && !self.is_closing() { self.waiting.len() } else { 0 };
+        self.hub.queued(self.owner, self.waiting.len(), first);
+    }
+
+    pub(super) fn start_now(&mut self, spent: &Spent) -> Result<(), Halt> {
+        if self.is_closing() {
+            return Ok(());
+        }
+        let started = self.start_waiting(spent);
+        self.publish_queue();
+        started
+    }
+
+    pub(super) fn spend_at_most(&mut self, usd: f64) {
+        self.own_limit_usd = Some(usd);
+    }
+
+    pub(super) fn keep_each_run_within(&mut self, usd: f64) {
+        self.run_ceiling_usd = Some(usd);
+    }
+
+    pub(super) fn has_a_ready_turn(&self) -> bool {
+        !self.ready.is_empty()
+    }
+
+    pub(super) fn spends_apart(&mut self) {
+        self.apart = true;
+    }
+
+    pub(super) fn stops_counting_its_spend(&self) {
+        self.hub.forget(self.owner);
     }
 
     pub(super) fn kept_keys(&self) -> impl Iterator<Item = &str> {
@@ -152,6 +213,7 @@ impl<'a> AgentRuns<'a> {
             Some((answer, _)) => self.ready.push_back(Turn::Answered(Reply { answer, waiting })),
             None => self.waiting.push_back(waiting),
         }
+        self.publish_queue();
     }
 
     pub(super) async fn next(&mut self, spent: &mut Spent) -> Result<Option<Turn>, Halt> {
@@ -163,15 +225,27 @@ impl<'a> AgentRuns<'a> {
             if let Some(turn) = self.ready.pop_front() {
                 return Ok(Some(turn));
             }
+            let hub = self.hub;
+            let changed = hub.changed.notified();
+            tokio::pin!(changed);
+            changed.as_mut().enable();
             if !self.is_closing() {
-                self.start_waiting(spent)?;
+                let started = self.start_waiting(spent);
+                self.publish_queue();
+                started?;
             }
             if !self.ready.is_empty() {
                 continue;
             }
             let pause = self.pause();
-            if self.running.is_empty() && pause.is_none() {
-                if let Some(why) = self.ending.take() {
+            let blocked = self.running.is_empty()
+                && pause.is_none()
+                && !self.waiting.is_empty()
+                && !self.is_closing()
+                && !self.out_of_time
+                && hub.running() > 0;
+            if self.running.is_empty() && pause.is_none() && !blocked {
+                if let Some(why) = self.hub.ending() {
                     return Err(Halt::Failed(why));
                 }
                 if let Some((_, said)) = self.suspected.last() {
@@ -179,10 +253,13 @@ impl<'a> AgentRuns<'a> {
                 }
                 return if self.out_of_time { Err(self.time_limit()) } else { Ok(None) };
             }
+            let wants_room = !self.waiting.is_empty() && !self.is_closing() && !self.out_of_time;
             let finished = tokio::select! {
                 Some(finished) = self.running.next() => finished,
                 _ = sleep_until(pause.unwrap_or(self.deadline)), if pause.is_some() => continue,
                 _ = self.place.stop.stopped() => continue,
+                _ = &mut changed, if blocked || wants_room => continue,
+                _ = sleep_until(self.deadline), if blocked => continue,
             };
             if let Some(turn) = self.finished(finished, spent)? {
                 return Ok(Some(turn));
@@ -191,12 +268,12 @@ impl<'a> AgentRuns<'a> {
     }
 
     fn is_closing(&self) -> bool {
-        self.ending.is_some() || !self.suspected.is_empty()
+        self.hub.ending().is_some() || !self.suspected.is_empty()
     }
 
     fn pause(&self) -> Option<Instant> {
         let wanted = !self.is_closing() && !self.out_of_time && !self.waiting.is_empty();
-        self.held_until.filter(|_| wanted).map(|until| until.min(self.deadline))
+        self.hub.held_until().filter(|_| wanted).map(|until| until.min(self.deadline))
     }
 
     pub(super) fn keep(&self, reply: &Reply) -> Result<(), String> {
@@ -225,7 +302,10 @@ impl<'a> AgentRuns<'a> {
     }
 
     fn start_waiting(&mut self, spent: &Spent) -> Result<(), Halt> {
-        while self.running.len() < AT_ONCE {
+        while self.hub.room() > self.hub.first_wanted_by_others(self.owner) {
+            if self.asks_first && self.has_its_fair_share() && self.hub.others_wait(self.owner) {
+                return Ok(());
+            }
             let Some(capped_at) = self.waiting.front().map(|waiting| waiting.capped_at) else {
                 return Ok(());
             };
@@ -234,21 +314,39 @@ impl<'a> AgentRuns<'a> {
                 self.out_of_time = true;
                 return Ok(());
             }
-            if self.held_until.is_some_and(|until| until > Instant::now()) {
+            if self.hub.held_until().is_some_and(|until| until > Instant::now()) {
                 return Ok(());
             }
-            self.held_until = None;
-            let free = money(self.limits.pool_usd - spent.used() - self.reserved);
-            let alone = self.running.is_empty();
+            self.hub.hold_until(None);
+            let others = self.hub.used_by_others(self.owner, self.limits.pool_usd);
+            let mut free = money(self.limits.pool_usd - spent.used() - self.reserved - others);
+            if let Some(limit) = self.own_limit_usd {
+                let own_left = money(limit - (spent.used() - spent.before) - self.reserved);
+                if own_left < LEAST_USD {
+                    if self.reserved > 0.0 {
+                        return Ok(());
+                    }
+                    if let Some(waiting) = self.waiting.pop_front() {
+                        self.ready.push_back(Turn::GaveUp { key: waiting.ask.key, why: GaveUp::NoMoney });
+                    }
+                    continue;
+                }
+                free = free.min(own_left);
+            }
+            let alone = self.hub.running() == 0;
             if free > 0.0 && free < LEAST_USD && !alone {
                 return Ok(());
             }
-            let startable = (AT_ONCE - self.running.len()).min(self.waiting.len());
+            let startable = self.hub.room().min(self.waiting.len());
             let share = if alone && self.waiting.len() == 1 {
                 let for_a_retry = if capped_at.is_some() { 0.0 } else { self.spare_shares as f64 * LEAST_USD };
                 free - for_a_retry
             } else {
                 free / (startable + self.spare_shares) as f64
+            };
+            let share = match (self.run_ceiling_usd, capped_at) {
+                (Some(ceiling), None) => share.min(ceiling),
+                _ => share,
             };
             let mut take = share.max(LEAST_USD.min(free));
             if let Some(before) = capped_at {
@@ -272,12 +370,18 @@ impl<'a> AgentRuns<'a> {
             *number += 1;
             let name = format!("agent-{}-{}-{number}", self.limits.phase, waiting.ask.key);
             self.reserved += take;
+            self.hub.started();
+            self.publish(spent);
             let run = self.limits.minute * (self.limits.run_minutes as u32);
             let limit = run.min(left);
             let phase_was_over = left <= run;
-            self.running.push(Box::pin(run_once(self.place, waiting, name, take, limit, phase_was_over)));
+            self.running.push(Box::pin(run_once(self.place, waiting, self.limits.phase, name, take, limit, phase_was_over)));
         }
         Ok(())
+    }
+
+    fn publish(&self, spent: &Spent) {
+        self.hub.publish(self.owner, self.limits.pool_usd, spent.used() - spent.before + self.reserved, self.apart);
     }
 
     fn time_limit(&self) -> Halt {
@@ -291,24 +395,26 @@ impl<'a> AgentRuns<'a> {
 
     fn account(&mut self, finished: &Finished, spent: &mut Spent) {
         self.reserved = money(self.reserved - finished.reserved).max(0.0);
+        self.hub.finished();
         let outcome = finished.ran.as_ref().ok();
         if let Some(outcome) = outcome {
             record_agent_run(self.place.work, self.limits.phase, outcome);
         }
         let held = match outcome.and_then(|outcome| outcome.usage.as_ref()).filter(|usage| usage.cost_usd.is_some()) {
             Some(usage) => {
-                spent.add(usage);
+                spent.add_in(self.limits.phase, usage);
                 false
             }
             None if outcome.is_some_and(|outcome| !outcome.may_have_spent) => false,
             None => {
-                spent.hold(finished.reserved);
+                spent.hold(self.limits.phase, finished.reserved);
                 true
             }
         };
         if !held {
             let _ = fs::remove_file(&finished.held_file);
         }
+        self.publish(spent);
     }
 
     async fn drain(&mut self, spent: &mut Spent) {
@@ -329,22 +435,22 @@ impl<'a> AgentRuns<'a> {
         let agent = self.place.agent;
         match kind {
             FailureKind::SignedOut => {
-                self.ending.get_or_insert_with(|| agent.stop_message(phase, StoppedBy::SignedOut, &said));
+                self.hub.end_with(|| agent.stop_message(phase, StoppedBy::SignedOut, &said));
             }
             FailureKind::LimitReached { resets_at } => {
                 let why = StoppedBy::LimitReached { resets_at: resets_at.as_deref() };
-                self.ending.get_or_insert_with(|| agent.stop_message(phase, why, &said));
+                self.hub.end_with(|| agent.stop_message(phase, why, &said));
             }
             FailureKind::UnfitModel => {
-                self.ending.get_or_insert(said);
+                self.hub.end_with(|| said);
             }
             FailureKind::Overloaded => {
                 waiting.outages += 1;
                 if waiting.outages >= OUTAGES_IN_A_ROW {
                     let why = StoppedBy::Overloaded { times: waiting.outages };
-                    self.ending.get_or_insert_with(|| agent.stop_message(phase, why, &said));
+                    self.hub.end_with(|| agent.stop_message(phase, why, &said));
                 } else {
-                    self.held_until = Some(Instant::now() + outage_wait(self.limits.minute) * waiting.outages);
+                    self.hub.hold_until(Some(Instant::now() + outage_wait(self.limits.minute) * waiting.outages));
                     self.waiting.push_front(waiting);
                 }
             }
@@ -442,13 +548,21 @@ fn prompt_of(waiting: &Waiting) -> String {
     }
 }
 
-async fn run_once(place: ScanPlace<'_>, waiting: Waiting, name: String, reserved: f64, limit: Duration, phase_was_over: bool) -> Finished {
+async fn run_once(
+    place: ScanPlace<'_>,
+    waiting: Waiting,
+    phase: &str,
+    name: String,
+    reserved: f64,
+    limit: Duration,
+    phase_was_over: bool,
+) -> Finished {
     let held_file = place.work.join(format!("{name}.{HELD_EXTENSION}"));
     let prompt = prompt_of(&waiting);
     let ran = match fs::write(&held_file, reserved.to_string()) {
         Ok(()) => {
-            let access = Access::ReadOnly { answer_schema: waiting.ask.schema };
-            place.agent.run(place.agent_run(access, &prompt, reserved, limit, &name, Trace::InOpenPhase)).await
+            let access = Access::ReadOnly { answer_schema: waiting.ask.schema, files: waiting.ask.files };
+            place.agent.run(place.agent_run(access, &prompt, reserved, limit, &name, Trace::InPhase(phase))).await
         }
         Err(e) => Err(format!("Could not save the money held for an Agent run: {e}")),
     };

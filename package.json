@@ -12,7 +12,6 @@
     "check": "pnpm --filter @repo/contracts --filter @repo/db-elise --filter elise-engine-api --filter elise-frontend-web check",
     "dev:stop": "node scripts/dev-stop.mjs",
     "engine:probe": "node scripts/engine-probe.mjs",
-    "scan:run": "node scripts/scan-run.mjs",
     "screen:check": "node scripts/screen-check.mjs",
     "rls:latency": "node scripts/rls-latency.mjs",
     "test:scripts": "node --test \"scripts/__tests__/*.test.mjs\"",

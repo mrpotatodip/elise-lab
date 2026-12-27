@@ -148,7 +148,7 @@ pub async fn scan(client: &EngineClient<'_>, text: &str, repo: Option<&RepoRow>,
     let wanted: ScanRef = scan_ref::parse(text).map_err(|message| fail(json, Exit::Usage, "bad_scan_id", &message, "elise help ids"))?;
     let repo_id = repo.map(|repo| repo.id.as_str());
     match scan_ref::resolve(client, &wanted, repo_id).await.map_err(|why| denied(json, why))? {
-        FoundScan::One(scan) => Ok(scan),
+        FoundScan::One(scan) => Ok(*scan),
         FoundScan::None => {
             Err(fail(json, Exit::Error, "scan_not_found", &format!("No Scan matches `{text}`. `elise scans` lists them."), "elise scans"))
         }

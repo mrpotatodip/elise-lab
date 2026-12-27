@@ -18,17 +18,21 @@ mod critic;
 mod cross_check;
 mod details;
 mod diff_scope;
+mod early_check;
 mod facts;
 #[cfg(test)]
 mod fake_agent;
 mod files;
 mod fixes;
+mod hub;
 mod hunt;
 mod hunt_answer;
 mod hunter_prompt;
 mod identity;
 mod job;
 mod kept_answers;
+mod lead_code;
+mod leads;
 mod markdown;
 mod merge;
 mod model;
@@ -48,6 +52,8 @@ mod route_map;
 mod runner_phase;
 mod runs;
 mod saved;
+#[cfg(test)]
+mod shared_limit_tests;
 mod skill_text;
 mod spend;
 #[cfg(test)]

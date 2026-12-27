@@ -13,7 +13,7 @@ pub(super) const CRITIC_ANSWER: &str = r#"{"type":"object","properties":{"missin
 
 const LAST_CRITIC: &str = "standard_profile_last_critic";
 const CRITIC_GAP: &str = "coverage_critic_gap";
-const CLASS_PREFIX: &str = "ATTACK-CLASSES.md#";
+pub(super) const CLASS_PREFIX: &str = "ATTACK-CLASSES.md#";
 const REOPENABLE: [&str; 3] = ["blocked", "covered", "candidate"];
 
 const SHOWN_FIELDS: [&str; 13] = [
@@ -156,7 +156,7 @@ pub(super) struct Review<'a> {
     pub(super) deferral: Option<&'static str>,
 }
 
-fn encoded(reference: &str) -> String {
+pub(super) fn encoded(reference: &str) -> String {
     reference
         .bytes()
         .map(|byte| match byte {
@@ -199,7 +199,7 @@ impl Review<'_> {
             }
         }
         reviewed.ledger.sort_by(|a, b| a["coverage_id"].as_str().cmp(&b["coverage_id"].as_str()));
-        reviewed.refused = refusals.list;
+        reviewed.refused = refusals.into_list();
         Ok(reviewed)
     }
 

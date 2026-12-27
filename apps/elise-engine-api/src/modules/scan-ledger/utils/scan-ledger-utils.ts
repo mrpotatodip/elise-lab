@@ -21,6 +21,9 @@ const phasesOf = (stored: ScanRow["phaseUsage"]) => {
   return parsed.success ? parsed.data : null;
 };
 
+export const personNameOf = (firstName: string | null, lastName: string | null): string | null =>
+  `${firstName ?? ""} ${lastName ?? ""}`.trim() || null;
+
 export const recordedModelOf = ({ options, runnerId }: Pick<ScanParams, "options" | "runnerId">) =>
   options.ownModel === true && runnerId !== undefined ? SCAN_MODEL_UNREPORTED : options.model;
 
@@ -50,8 +53,11 @@ export const scanRowToStatus = (
   archive: ScanArchiveRef | null = null,
   optionsJson?: string,
   resumedByScanId: string | null = null,
+  starterName: string | null = null,
 ): ScanStatus =>
   ScanStatusSchema.parse({
+    startChannel: row.startChannel,
+    startedBy: row.startChannel === "dashboard" || row.startChannel === "cli" ? { name: starterName } : null,
     resumesScanId: row.resumesScanId,
     resumedByScanId,
     fixCheckOf: row.fixCheckOf,

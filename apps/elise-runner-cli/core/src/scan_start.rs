@@ -139,6 +139,7 @@ pub struct Request<'a> {
     pub fix_check_of: Option<&'a str>,
     pub fix_check_findings: &'a [String],
     pub settings: &'a Settings,
+    pub start_hint: &'a str,
 }
 
 #[derive(Debug, Deserialize)]
@@ -183,7 +184,7 @@ pub async fn start(client: &EngineClient<'_>, request: &Request<'_>) -> Result<Q
     if request.settings.check_again {
         body["check_again"] = json!(true);
     }
-    client.post("/scans", &body).await
+    client.post_with_start_hint("/scans", &body, request.start_hint).await
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]

@@ -113,6 +113,10 @@ impl<'a> EngineClient<'a> {
         self.send(Method::POST, path, Some(body)).await
     }
 
+    pub async fn post_with_start_hint<T: DeserializeOwned>(&self, path: &str, body: &Value, hint: &str) -> Result<T, Denied> {
+        self.send_hinted(Method::POST, path, Some(body), Some(hint)).await
+    }
+
     pub async fn put<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, Denied> {
         self.send(Method::PUT, path, Some(body)).await
     }
@@ -157,15 +161,25 @@ impl<'a> EngineClient<'a> {
         let path = with_query(path, query);
         let path = path.as_str();
         self.across(|id| async move {
-            let response = self.once_raw(&Method::GET, path, None, Some(&id)).await?;
+            let response = self.once_raw(&Method::GET, path, None, Some(&id), None).await?;
             response.bytes().await.map(|bytes| bytes.to_vec()).map_err(|_| Denied::Offline)
         })
         .await
     }
 
     async fn send<T: DeserializeOwned>(&self, method: Method, path: &str, body: Option<&Value>) -> Result<T, Denied> {
+        self.send_hinted(method, path, body, None).await
+    }
+
+    async fn send_hinted<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+        start_hint: Option<&str>,
+    ) -> Result<T, Denied> {
         let method = &method;
-        self.across(|id| async move { self.once::<T>(method, path, body, Some(&id)).await }).await
+        self.across(|id| async move { self.once::<T>(method, path, body, Some(&id), start_hint).await }).await
     }
 
     async fn across<T, F, Fut>(&self, attempt: F) -> Result<T, Denied>
@@ -186,7 +200,7 @@ impl<'a> EngineClient<'a> {
     }
 
     async fn own_account(&self) -> Result<String, Denied> {
-        let me: Me = self.once(&Method::GET, "/me", None, None).await?;
+        let me: Me = self.once(&Method::GET, "/me", None, None, None).await?;
         match <[MeAccount; 1]>::try_from(me.accounts) {
             Ok([account]) => Ok(account.id),
             Err(_) => Err(Denied::Refused(OTHER_ACCOUNT.to_string())),
@@ -199,8 +213,9 @@ impl<'a> EngineClient<'a> {
         path: &str,
         body: Option<&Value>,
         account: Option<&str>,
+        start_hint: Option<&str>,
     ) -> Result<T, Denied> {
-        let response = self.once_raw(method, path, body, account).await?;
+        let response = self.once_raw(method, path, body, account, start_hint).await?;
         response.json::<Envelope<T>>().await.map(|envelope| envelope.data).map_err(|_| Denied::Unreadable)
     }
 
@@ -210,10 +225,14 @@ impl<'a> EngineClient<'a> {
         path: &str,
         body: Option<&Value>,
         account: Option<&str>,
+        start_hint: Option<&str>,
     ) -> Result<reqwest::Response, Denied> {
         let mut request = self.http.request(method.clone(), format!("{}{path}", engine_url())).bearer_auth(&self.held.token);
         if let Some(account) = account {
             request = request.header("x-account-id", account);
+        }
+        if let Some(hint) = start_hint {
+            request = request.header(crate::start_hint::HEADER, hint);
         }
         if let Some(body) = body {
             request = request.json(body);

@@ -3,7 +3,8 @@ use super::candidates::candidates;
 use super::checker_prompt::{About, Skill, CHECK_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
 use super::control::{Event, OnEvent};
-use super::critic::is_critic_gap;
+use super::critic::{encoded, is_critic_gap, CLASS_PREFIX};
+use super::early_check::{EarlyResults, Picked};
 use super::facts::decide;
 use super::files::agent_text;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
@@ -18,7 +19,6 @@ use super::runner_phase::{
 use super::runs::{AgentRuns, Ask, GaveUp, Reply, Turn};
 use super::spend::Spent;
 use crate::ledger::{apply_check_updates, defer_candidates, Check, Method};
-use crate::live;
 use crate::scan_start::EFFORT;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -26,7 +26,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-const CHECKER_MINUTES: u64 = 8;
+pub(super) const CHECKER_MINUTES: u64 = 8;
 const STATUS_FACTS_FILE: &str = "status-facts.json";
 
 #[derive(Default)]
@@ -42,23 +42,22 @@ struct Findings {
 }
 
 pub(super) async fn check_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
-    let shown = phase.begin(VALIDATED_AFTER, spent);
-    let live_file = phase.work.join("out").join(LIVE_FINDINGS_FILE);
-    let _ = fs::remove_file(&live_file);
-    let pushing = live::follow(&live_file);
+    let shown = phase.begin(VALIDATED_AFTER);
     let ran = check_candidates(&phase, spent).await;
-    if let Some(pushing) = pushing {
-        pushing.finish().await;
-    }
     phase.end(shown, spent).await;
     ran
 }
 
-fn is_final(record: &Value) -> bool {
+pub(super) fn is_final(record: &Value) -> bool {
     matches!(record["verdict"].as_str(), Some("confirmed" | "needs_validation"))
 }
 
-fn holds(unit: &Value, fingerprint: &str) -> bool {
+pub(super) fn append_live(work: &Path, record: &Value) {
+    let path = work.join("out").join(LIVE_FINDINGS_FILE);
+    let _ = fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut file| writeln!(file, "{record}"));
+}
+
+pub(super) fn holds(unit: &Value, fingerprint: &str) -> bool {
     unit["agent_id"].is_string() && ["result_fingerprints", "unresolved"].iter().any(|field| listed(unit, field).any(|v| v == fingerprint))
 }
 
@@ -66,7 +65,7 @@ fn covers(unit: &Value, field: &str, file: &str) -> bool {
     listed(unit, field).any(|path| file == path || file.strip_prefix(path).is_some_and(|rest| rest.starts_with('/')))
 }
 
-fn link(ledger: &mut [Value], fingerprint: &str, candidate: &[Value]) {
+fn link(ledger: &mut Vec<Value>, fingerprint: &str, candidate: &[Value]) {
     if ledger.iter().any(|unit| holds(unit, fingerprint)) {
         return;
     }
@@ -82,7 +81,39 @@ fn link(ledger: &mut [Value], fingerprint: &str, candidate: &[Value]) {
     });
     if let Some(at) = found {
         name_in(&mut ledger[at], fingerprint);
+    } else if let Some(mut unit) = candidate.iter().find_map(unit_of_a_lead) {
+        name_in(&mut unit, fingerprint);
+        ledger.push(unit);
+        ledger.sort_by(|a, b| a["coverage_id"].as_str().cmp(&b["coverage_id"].as_str()));
     }
+}
+
+fn unit_of_a_lead(lead: &Value) -> Option<Value> {
+    let reader = lead["read_by"].as_str()?;
+    let file = lead["trace"][0]["file"].as_str()?;
+    let folder = file.rsplit_once('/').map_or(".", |(folder, _)| folder);
+    let class = format!("{CLASS_PREFIX}Obvious things");
+    let refs = [file, file, folder, &class];
+    let read = Check {
+        agent_id: reader.to_string(),
+        reviewed_paths: vec![file.to_string()],
+        invariant: "The code of this file holds no obvious problem".to_string(),
+        method: Method::Source,
+        result: short(lead["title"].as_str().unwrap_or_default()),
+        artifact: None,
+    };
+    Some(json!({
+        "coverage_id": refs.map(encoded).join("::"),
+        "canonical_refs": { "surface": file, "boundary": file, "subsystem": folder, "attack_class": class },
+        "surface": file, "boundary": file, "subsystem": folder, "attack_class": class,
+        "starting_paths": [file], "ordinary_attack_class_block": class, "selected_companion_blocks": [], "excluded_blocks": [],
+        "prior_status": "none", "attempts": [], "wave": 1, "status": "candidate", "agent_id": reader,
+        "reviewed_paths": [file], "local_checks": [read], "result_fingerprints": [], "unresolved": []
+    }))
+}
+
+fn is_unit_of_a_lead(unit: &Value) -> bool {
+    unit["agent_id"].as_str().is_some_and(|id| id.starts_with("lead-"))
 }
 
 fn name_in(unit: &mut Value, fingerprint: &str) {
@@ -94,7 +125,7 @@ fn name_in(unit: &mut Value, fingerprint: &str) {
     unit["status"] = json!("candidate");
 }
 
-fn prior_records(work: &Path, fingerprint: &str) -> Vec<Value> {
+pub(super) fn prior_records(work: &Path, fingerprint: &str) -> Vec<Value> {
     fn find(value: &Value, fingerprint: &str, found: &mut Vec<Value>) {
         match value {
             Value::Object(map) if map.get("fingerprint").and_then(Value::as_str) == Some(fingerprint) => found.push(value.clone()),
@@ -123,7 +154,50 @@ fn set_advice(record: &mut Value, decision: &str, repo: &Value) {
     }
 }
 
-async fn read_answer(
+fn whole_places(record: &Value, list: &str, texts: &[&str]) -> Vec<Value> {
+    let whole = |place: &Value| {
+        let mut kept = json!({ "line": place["line"].as_u64().filter(|line| *line > 0)? });
+        for field in texts {
+            kept[*field] = json!(place[*field].as_str().map(short).filter(|text| !text.is_empty())?);
+        }
+        Some(kept)
+    };
+    let mut places: Vec<Value> = Vec::new();
+    for place in record[list].as_array().into_iter().flatten().filter_map(whole) {
+        if !places.contains(&place) {
+            places.push(place);
+        }
+    }
+    places
+}
+
+fn whole_rejection(asked: &str, given: &Value, candidate: &[Value], row: &str, facts: &Value) -> Value {
+    let hunted = candidate.first().unwrap_or(&Value::Null);
+    let text = |field: &str| [given, hunted].iter().filter_map(|record| record[field].as_str()).map(short).find(|text| !text.is_empty());
+    let places = |record: &Value, list: &str, texts: &[&str]| Some(whole_places(record, list, texts)).filter(|places| !places.is_empty());
+    let step = ["kind", "file", "scope", "description"];
+    let seen = ["file", "description"];
+    let trace = places(given, "trace", &step).or_else(|| places(hunted, "trace", &step)).unwrap_or_default();
+    let evidence = places(given, "evidence", &seen).unwrap_or_else(|| whole_places(&json!({ "trace": trace }), "trace", &seen));
+    let title = text("title").unwrap_or_else(|| asked.to_string());
+    let looked_for = facts["guard"]["looked_for"].as_str().unwrap_or_default();
+    let found = match row {
+        "no_entry" => format!("The checker found no place where an untrusted value enters. It looked for this guard: {looked_for}"),
+        "no_reach" => {
+            format!("The checker found no way for the untrusted value to reach the harmful place. It looked for this guard: {looked_for}")
+        }
+        _ => format!("The checker found a guard that stops it: {looked_for}"),
+    };
+    json!({
+        "verdict": "rejected", "fingerprint": asked, "title": title,
+        "description": text("description").unwrap_or_else(|| title.clone()),
+        "claimed_root_cause": text("claimed_root_cause").unwrap_or(title),
+        "trace": trace, "evidence": evidence,
+        "reason": given["reason"].as_str().map(short).filter(|text| !text.is_empty()).unwrap_or_else(|| short(&found)),
+    })
+}
+
+pub(super) async fn read_answer(
     phase: &RunnerPhase<'_>,
     asked: &str,
     candidate: &[Value],
@@ -148,17 +222,33 @@ async fn read_answer(
         return Ok(Err(format!("the record's blocker must be {blocker}, the one the facts name")));
     }
     let basis = json!({ "fingerprint": asked, "status": decision, "row": decided.row, "facts": decided.facts });
-    if record["fingerprint"].as_str() != Some(asked) {
-        return Ok(Err(format!("the record's fingerprint must be {asked}")));
-    }
     clean_places(&phase.work.join("repo"), &mut record);
     set_advice(&mut record, decision, &decided.facts["missing"]["repo"]);
-    if let Some(identity) = candidate.iter().map(|hunted| &hunted["identity"]).find(|identity| identity.is_object()) {
+    let identity = candidate.iter().map(|hunted| &hunted["identity"]).find(|identity| identity.is_object());
+    let mut refused = refusal_of(phase, asked, identity, reply.key(), &mut record).await?;
+    if refused.is_some() && decision == "rejected" && reply.may_keep_part() {
+        record = whole_rejection(asked, &record, candidate, decided.row, &decided.facts);
+        refused = refusal_of(phase, asked, identity, reply.key(), &mut record).await?;
+    }
+    Ok(refused.map_or(Ok((record, basis)), Err))
+}
+
+async fn refusal_of(
+    phase: &RunnerPhase<'_>,
+    asked: &str,
+    identity: Option<&Value>,
+    key: &str,
+    record: &mut Value,
+) -> Result<Option<String>, Halt> {
+    if record["fingerprint"].as_str() != Some(asked) {
+        return Ok(Some(format!("the record's fingerprint must be {asked}")));
+    }
+    if let Some(identity) = identity {
         record["identity"] = identity.clone();
     }
-    match check_record(phase.tools, phase.work, phase.stop, reply.key(), &record).await {
-        Ok(()) => Ok(Ok((record, basis))),
-        Err(Refused::Answer(why)) => Ok(Err(why)),
+    match check_record(phase.tools, phase.work, phase.stop, key, record).await {
+        Ok(()) => Ok(None),
+        Err(Refused::Answer(why)) => Ok(Some(why)),
         Err(Refused::Environment(why)) => Err(Halt::Failed(why)),
     }
 }
@@ -219,16 +309,20 @@ impl Findings {
             }
             unit["result_fingerprints"] = json!(left);
         }
+        self.ledger.retain(|unit| !(is_unit_of_a_lead(unit) && unit["status"] == "covered"));
     }
 
     fn decide(&mut self, work: &Path, record: Value) -> Result<(), String> {
+        self.decide_as(work, record, true)
+    }
+
+    fn decide_as(&mut self, work: &Path, record: Value, send_live: bool) -> Result<(), String> {
         let Some(fingerprint) = record["fingerprint"].as_str().map(str::to_string) else {
             return Ok(());
         };
         self.settle_units(&fingerprint, is_final(&record));
-        if is_final(&record) {
-            let path = work.join("out").join(LIVE_FINDINGS_FILE);
-            let _ = fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut file| writeln!(file, "{record}"));
+        if is_final(&record) && send_live {
+            append_live(work, &record);
         }
         self.records.insert(fingerprint, record);
         self.write(work)
@@ -368,6 +462,8 @@ async fn run_checkers(
     let commit_sha = read_trimmed(work.join("repo.sha")).unwrap_or_default();
     let same = Same { commit: &commit_sha, skill: &skill_version, model: &model, effort: EFFORT };
     let mut reused: Vec<Reused> = Vec::new();
+    let early = EarlyResults::read(work);
+    let mut checked_early: Vec<(String, Picked)> = Vec::new();
     let hunted = found.ledger.clone();
     let architecture = agent_text(&work.join("out").join("architecture.md")).unwrap_or_default();
     let commit = read_trimmed(work.join("repo.sha")).unwrap_or_default();
@@ -378,6 +474,10 @@ async fn run_checkers(
         let identity = candidate.iter().map(|hunted| &hunted["identity"]).find(|identity| identity.is_object());
         if let Some(kept) = identity.and_then(|identity| earlier.find(&work.join("repo"), &same, fingerprint, identity)) {
             reused.push(kept);
+            continue;
+        }
+        if let Some(picked) = early.pick(fingerprint, candidate, &found.open) {
+            checked_early.push((fingerprint.clone(), picked));
             continue;
         }
         let job_of_run = json!({ "kind": "checker", "fingerprint": fingerprint, "judged": candidate });
@@ -394,8 +494,8 @@ async fn run_checkers(
             open: open.get(fingerprint.as_str()),
             scope: &job.scope_paths,
         };
-        let prompt = about.check(candidate);
-        runs.ask(Ask { key: key.clone(), job: job_of_run, prompt, schema: CHECK_ANSWER });
+        let prompt = about.check(&work.join("repo"), candidate);
+        runs.ask(Ask { key: key.clone(), job: job_of_run, prompt, schema: CHECK_ANSWER, files: true });
         asked.insert(key, fingerprint.clone());
     }
 
@@ -409,6 +509,20 @@ async fn run_checkers(
         }
         found.bases.insert(fingerprint, basis);
         found.decide(work, record)?;
+    }
+
+    for (fingerprint, picked) in checked_early {
+        match picked {
+            Picked::Unchecked { gap, why } => found.leave_unchecked(work, &fingerprint, gap, &why)?,
+            Picked::Checked { key, record, basis, sent } => {
+                found.add_check(&key, &record);
+                if is_final(&record) {
+                    found.final_verifiers.push(json!({ "fingerprint": fingerprint, "agent_id": key }));
+                }
+                found.bases.insert(fingerprint, basis);
+                found.decide_as(work, record, !sent)?;
+            }
+        }
     }
 
     while let Some(turn) = runs.next(spent).await? {
@@ -449,7 +563,7 @@ async fn run_checkers(
     Ok(())
 }
 
-fn tell(on_event: OnEvent<'_>, record: &Value) {
+pub(super) fn tell(on_event: OnEvent<'_>, record: &Value) {
     if !is_final(record) {
         return;
     }

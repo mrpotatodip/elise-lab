@@ -1,12 +1,13 @@
 use super::answer::{distinct, from_the_root, in_repo, Refusals, Refused};
 use super::checks::{check_after, CheckFailure};
+use super::early_check::EarlyChecks;
 use super::files::read_trimmed;
 use super::phases::{leave_repo_index, phase_cap_halt, Halt};
 use super::recon_prompt::{recon_prompt, RECON_ANSWER};
 use super::route_map::RECON_LIST_FILE;
 use super::runner_phase::{note_refused, write_metadata, RunnerPhase};
 use super::runs::{Ask, GaveUp, Turn};
-use super::spend::Spent;
+use super::spend::{money, Spent};
 use crate::providers::label_of;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -15,22 +16,27 @@ use std::path::Path;
 
 const RECON: &str = "recon";
 
-pub(super) async fn recon_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
-    let shown = phase.begin(RECON, spent);
-    let ran = map_repo(&phase, spent).await;
+const SHARE_BESIDE_EARLY_CHECKS: f64 = 0.4;
+
+pub(super) async fn recon_phase(phase: RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyChecks<'_>) -> Result<(), Halt> {
+    let shown = phase.begin(RECON);
+    let ran = map_repo(&phase, spent, early).await;
     phase.end(shown, spent).await;
     ran
 }
 
-async fn map_repo(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
+async fn map_repo(phase: &RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyChecks<'_>) -> Result<(), Halt> {
     let (job, work) = (phase.job, phase.work);
     leave_repo_index(job, work, phase.stop).await;
     let commit = read_trimmed(work.join("repo.sha")).unwrap_or_default();
     let prompt = recon_prompt(&phase.tools.skills.join("security-audit"), job, work, &commit)?;
     let mut runs = phase.runs(RECON, phase.cap, phase.minutes);
     runs.hold_nothing_back();
-    runs.ask(Ask { key: RECON.to_string(), job: json!({ "kind": RECON }), prompt, schema: RECON_ANSWER });
-    while let Some(turn) = runs.next(spent).await? {
+    if early.run_beside() {
+        runs.keep_each_run_within(money(phase.cap * SHARE_BESIDE_EARLY_CHECKS));
+    }
+    runs.ask(Ask { key: RECON.to_string(), job: json!({ "kind": RECON }), prompt, schema: RECON_ANSWER, files: true });
+    while let Some(turn) = early.next_turn(phase, &mut runs, spent).await? {
         match turn {
             Turn::Answered(reply) => match take(phase, &reply.answer, Refusals::new(reply.may_keep_part())).await {
                 Ok(()) => {
@@ -109,7 +115,7 @@ fn entries_of(repo: &Path, answer: &Value, refusals: &mut Refusals) -> Result<Ve
         }
     }
     if kept.is_empty() {
-        return Err(refusals.list.join(" "));
+        return Err(refusals.joined());
     }
     Ok(kept)
 }
@@ -143,5 +149,5 @@ async fn take(phase: &RunnerPhase<'_>, answer: &Value, mut refusals: Refusals) -
         CheckFailure::Content(why) => Refused::Answer(why),
         CheckFailure::Environment(why) => Refused::Environment(why),
     })?;
-    note_refused(work, refusals.list).map_err(Refused::Environment)
+    note_refused(work, refusals.into_list()).map_err(Refused::Environment)
 }

@@ -2,7 +2,9 @@ use super::agent::{Access, Agent, AgentOutcome, AgentRun, Trace};
 use super::check::check_phase;
 use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
+use super::early_check::EarlyChecks;
 use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
+use super::hub::Hub;
 use super::hunt::hunt_phase;
 use super::job::Job;
 use super::partial::partial_scan;
@@ -13,7 +15,7 @@ use super::resume::{restart_prompt, restore_checkpoint, write_checkpoint, Resume
 use super::runner_phase::RunnerPhase;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
-use crate::hunt_packs::write_hunt_packs;
+use crate::hunt_packs::{write_hunt_packs, Groups};
 use crate::live;
 use crate::repo_index::write_repo_index;
 use crate::routes::write_route_list;
@@ -26,6 +28,7 @@ use tracing::Instrument;
 // The four Phases in order, each with the time slot the cloud gives it, in minutes: 90 in all. The
 // clone, the validators and the repair run are outside these 90 minutes.
 pub(super) const PHASES: [(&str, u64); 4] = [("recon", 10), ("hunt", 45), ("check", 25), ("report", 10)];
+const EARLY_CHECK_MINUTES: u64 = PHASES[0].1 + PHASES[1].1;
 // What a minute of a Phase's slot is. A test shortens it to outrun a Phase without waiting.
 pub(super) const MINUTE: Duration = Duration::from_secs(60);
 pub(super) fn phase_minute() -> Duration {
@@ -189,6 +192,8 @@ async fn run_each_phase(
     let cap = budget_for(job);
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
+    let hub = Hub::new();
+    let mut early: Option<EarlyChecks<'_>> = None;
     if !restarting && !job.new_flow {
         leave_repo_index(job, work, stop).await;
     }
@@ -200,13 +205,21 @@ async fn run_each_phase(
             if std::mem::take(&mut restarting) {
                 restore_checkpoint(work)?;
             }
-            let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event };
+            let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event, hub: &hub };
             let before = spent.used();
             let span = tracing::info_span!("phase", phase, cost_usd = tracing::field::Empty, ok = tracing::field::Empty);
+            let spent_before = spent.before;
+            let new_early = || EarlyChecks::new(&RunnerPhase { minutes: EARLY_CHECK_MINUTES, ..step }, spent_before);
             let ran = async {
                 let ran = match phase {
-                    "recon" => recon_phase(step, spent).await,
-                    "hunt" => hunt_phase(step, spent).await,
+                    "recon" => {
+                        let early = early.get_or_insert_with(new_early);
+                        recon_phase(step, spent, early).await
+                    }
+                    "hunt" => {
+                        let early = early.get_or_insert_with(new_early);
+                        hunt_phase(step, spent, early).await
+                    }
                     VALIDATED_AFTER => check_phase(step, spent).await,
                     _ => report_in_code(job, work, phase, money(cap - spent.used()), on_event).await.map_err(Halt::from),
                 };
@@ -217,6 +230,10 @@ async fn run_each_phase(
             }
             .instrument(span)
             .await;
+            if phase != "recon" || ran.is_err() {
+                spent.absorb(early.take().map(EarlyChecks::into_spent).unwrap_or_default());
+            }
+            hub.settle();
             ran?;
             done.push(phase.to_string());
             write_checkpoint(work, job, &done, spent.used());
@@ -286,7 +303,8 @@ pub(super) async fn leave_repo_index(job: &Job, work: &Path, stop: &Stop) {
 
 pub(super) async fn leave_hunt_packs(job: &Job, work: &Path, stop: &Stop) {
     let (repo, out, scope) = (work.join("repo"), work.join("out"), job.scope_paths.clone());
-    walk_apart(stop, move || write_hunt_packs(&repo, &out, &scope)).await;
+    let groups = if job.is_diff_scan() { Groups::AsAssigned } else { Groups::SplitWhenTooLong };
+    walk_apart(stop, move || write_hunt_packs(&repo, &out, &scope, groups)).await;
 }
 
 async fn walk_apart(stop: &Stop, walk: impl FnOnce() -> std::io::Result<()> + Send + 'static) {

@@ -52,6 +52,8 @@ pub const EXIT_CODES: &[(i32, &str, &str)] = &[
 
 pub const GROUPS: &[&str] = &["Connect this computer", "Run Scans", "Repos", "Results", "Check", "Help"];
 
+const START_HINT_VARIABLE: &str = "Read only for whether it is set, never its value: a Coding agent sets it, and the start hint names that agent. The hint sent to Elise with a start or a resume holds the CLI version, whether a terminal is attached, whether --json is used and the agent name (`unknown` when no known variable is set), for counting only.";
+
 const NO_FLAGS: &[Flag] = &[];
 
 const JSON_FLAG: Flag = Flag {
@@ -300,6 +302,8 @@ pub const COMMANDS: &[Spec] = &[
         env: &[
             ("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it."),
             ("ELISE_RUNNER_TOKEN", "With --run, the Runner's token, read only."),
+            ("CLAUDECODE", START_HINT_VARIABLE),
+            ("GEMINI_CLI", START_HINT_VARIABLE),
         ],
         examples: &[
             "elise scan",
@@ -384,7 +388,7 @@ pub const COMMANDS: &[Spec] = &[
         group: "Run Scans",
         summary: "List the newest Scans of this Account, newest first.",
         usage: "elise scans [--repo <repo>] [--fields <a,b,c>] [--limit <n>] [--json]",
-        about: "One line per Scan with its repo, branch, profile, status and start day, up to 100. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, `tanstack:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).",
+        about: "One line per Scan with its repo, branch, profile, status and start day, up to 100. A STARTED BY column shows who started the Scan when Elise says for at least one listed Scan. With `--repo` only that repo's Scans (a URL, `owner/name`, `gitlab:owner/name`, `tanstack:owner/name`, upload app name, ID or `.`). Uses CLI access (scope read is enough).",
         flags: &[
             Flag {
                 name: "--repo",
@@ -403,7 +407,7 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise scans", "elise scans --repo acme/widgets --json", "elise scans --json | jq -r '.scans[0].id'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scans (id: the full Scan ID, repo, repoId, branch or null, status queued|running|succeeded|failed|stopped, profile or null, createdAt, finishedAt or null), newest first. With --limit it adds total (Scans before the cut) and truncated, absent without it. With --fields each Scan keeps only the named fields (`short`: id, repo, branch, status, createdAt); an unknown name exits 2. Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scans (id: the full Scan ID, repo, repoId, branch or null, status queued|running|succeeded|failed|stopped, profile or null, createdAt, finishedAt or null, startChannel: dashboard, cli, pull_request or null (a channel this CLI does not know is passed through as sent), startedBy: {name: the person's name or null} or null when no person or Elise did not say), newest first. With --limit it adds total (Scans before the cut) and truncated, absent without it. With --fields each Scan keeps only the named fields (`short`: id, repo, branch, status, createdAt); an unknown name exits 2. Failure codes: bad_repo_name, not_a_checkout, repo_not_found, ambiguous_repo (with matches: [{id, name, provider, host}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "scan-show",
@@ -417,7 +421,7 @@ pub const COMMANDS: &[Spec] = &[
         env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
         examples: &["elise scan show latest", "elise scan show 0abc1234 --json", "elise scan show \"$SCAN_ID\" --json | jq -r '.scan.status'   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
-        json: "schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, commit, status queued|running|succeeded|failed|stopped, step, profile, profileMet, model, effort, budgetUsd, createdAt, updatedAt, finishedAt, error, failureCode: each or null; runner: {id, name} or null; resumes: the Scan this one resumes or null; resumedBy: the Scan that resumed it or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null; workFolder: the Scan's work folder when this computer has it, or null), cost ({costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, turns, durationMs, phases: [{phase, costUsd, durationMs}]} or null when no usage is recorded), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried} or null). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
+        json: "schemaVersion, ok, exitCode, scan (id, repo, repoId, branch, commit, status queued|running|succeeded|failed|stopped, step, profile, profileMet, model, effort, budgetUsd, createdAt, updatedAt, finishedAt, error, failureCode: each or null; runner: {id, name, ownerName: the name of the person who owns the Runner or null} or null; startChannel: dashboard, cli, pull_request or null (a channel this CLI does not know is passed through as sent); startedBy: {name: the person's name or null} or null; resumes: the Scan this one resumes or null; resumedBy: the Scan that resumed it or null; partial: true for a Partial Scan, null when it is not known; partialReason: money, time or null; workFolder: the Scan's work folder when this computer has it, or null), cost ({costUsd, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, turns, durationMs, phases: [{phase, costUsd, durationMs}]} or null when no usage is recorded), summary ({total, severity: {critical, high, medium, low, informational}, needsValidation, new, carried} or null). Failure codes: bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), no_cli_access, needs_scope, revoked, offline, not_found, refused, unreadable, usage",
     },
     Spec {
         name: "trace",
@@ -466,7 +470,11 @@ pub const COMMANDS: &[Spec] = &[
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without it, the work folder the Scan kept on this computer.",
-        env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
+        env: &[
+            ("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it."),
+            ("CLAUDECODE", START_HINT_VARIABLE),
+            ("GEMINI_CLI", START_HINT_VARIABLE),
+        ],
         examples: &["elise resume latest", "elise resume 0abc1234 --json", "elise resume \"$SCAN_ID\" --json   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
         json: "schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage",

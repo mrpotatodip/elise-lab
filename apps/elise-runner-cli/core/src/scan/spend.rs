@@ -4,6 +4,7 @@ use super::control::{Event, OnEvent, STOPPED};
 use super::files::tail;
 use super::job::Job;
 use super::phases::{capitalized, run_label, Halt, Limit};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -93,6 +94,7 @@ pub(super) struct Spent {
     pub(super) repaired: bool,
     pub(super) before: f64,
     held: f64,
+    by_phase: BTreeMap<String, f64>,
     pub(super) crashed_out: bool,
 }
 
@@ -101,8 +103,33 @@ impl Spent {
         self.before + self.cost + self.held
     }
 
-    pub(super) fn hold(&mut self, usd: f64) {
+    pub(super) fn absorb(&mut self, other: Spent) {
+        self.cost += other.cost;
+        self.turns += other.turns;
+        self.duration_ms += other.duration_ms;
+        self.input += other.input;
+        self.output += other.output;
+        self.cache_read += other.cache_read;
+        self.cache_write += other.cache_write;
+        self.reported |= other.reported;
+        self.held += other.held;
+        for (phase, cost) in other.by_phase {
+            *self.by_phase.entry(phase).or_default() += cost;
+        }
+    }
+
+    pub(super) fn hold(&mut self, phase: &str, usd: f64) {
         self.held += usd;
+        *self.by_phase.entry(phase.to_string()).or_default() += usd;
+    }
+
+    pub(super) fn add_in(&mut self, phase: &str, usage: &Usage) {
+        self.add(usage);
+        *self.by_phase.entry(phase.to_string()).or_default() += usage.cost_usd.unwrap_or(0.0);
+    }
+
+    pub(super) fn cost_in(&self, phase: &str) -> f64 {
+        money(self.by_phase.get(phase).copied().unwrap_or(0.0))
     }
 
     pub(super) fn add(&mut self, usage: &Usage) {

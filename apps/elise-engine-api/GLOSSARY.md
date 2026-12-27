@@ -71,7 +71,7 @@ The ordered list of Trace entries of one Scan, kept for as long as the Scan. It 
 _Avoid_: Activity (the dashboard uses that for the per-day Scan count), log, event stream
 
 **Trace entry**:
-One line of a Trace: a label such as Reasoning, Reading files, Searching, Running a command or Writing, or the start or end of a Phase. Consecutive entries with the same label merge into one with a count and a time span. It holds no text, path, pattern, command or tool result from the agent. A Trace entry is never a Step, and a Phase is never a Trace entry.
+One line of a Trace: a label such as Reasoning, Reading files, Searching, Running a command or Writing, or the start or end of a Phase. Consecutive entries of one Phase with the same label merge into one with a count and a time span; entries of Phases that overlap do not merge with each other. It holds no text, path, pattern, command or tool result from the agent. A Trace entry is never a Step, and a Phase is never a Trace entry.
 _Avoid_: Event, log line
 
 **Telemetry trace**:
@@ -140,6 +140,14 @@ _Avoid_: elise-runner (the old command name), desktop app (it was deleted)
 What a person lets one Elise CLI do for them in one Account: a scope of `read` (list and read), `start` (read, plus start, stop and resume a Scan, add repos and Branches, upload and delete Archives) or `admin` (`start`, plus managing repos, Projects, the budget, the Anthropic key and the Signals settings; given only to a person whose Role holds all those Powers, and never preselected). It is its own credential, an `elc_` token the approval on the dashboard's `/device` page hands the CLI once, stored hashed and tied to one person and one Account. Whether it **may record decisions** (set or change a decision on a Finding, dismiss a Signal) is a separate choice at that approval, off by default and offered only with `start` or `admin`. Without it Elise refuses and says to record it in the dashboard; Comments still work. CLI access approved before the choice existed kept it. It works only on the repos, projects, Scans, findings, files, usage and current-user routes, acts as that person so their Role limits it (a Watcher gets `read` at most), and an admin can revoke it from the Runners area, where it is listed with who approved it and when. It can also revoke itself, at any scope and never another: a computer holds one at a time, so a new `elise login` that stores one revokes the one it held, and `elise unpair` revokes it. One given through `ELISE_TOKEN` is never revoked by the CLI. It is not behind the two-factor gate, because it is created from an approval by a signed-in member. ADR 0019 holds the reason, as an exception to ADR 0007.
 _Avoid_: token (that is the Runner token), API key, session (a CLI never holds a person's session)
 
+**Start channel**:
+How a Scan was started: from the dashboard, through a CLI access, or by a pull request (`scans.start_channel`: `dashboard`, `cli`, `pull_request`). It says nothing about whether a person or their Coding agent ran the CLI, because a Coding agent uses the person's own CLI access. A Scan started through a CLI access also keeps which one (`scans.cli_access_id`). A Scan started before Elise kept it, or by the shared API token with no person, has no Start channel: not known. The engine takes it from the caller it checked, never from a request.
+_Avoid_: source (where the code comes from), origin
+
+**Starter**:
+The Person who started a Scan (`scans.started_by`). A Scan that a push to a pull request started has none, and a member who presses start on the pull request page is the Starter of that Scan. A Resume and a Fix check carry the member who started them, never the first Scan's Starter. Not the Runner owner, although for a Runner Scan started by a person they are the same.
+_Avoid_: creator, author, owner
+
 **Runner login**:
 How a Runner is connected from the terminal with no code to copy: `elise login` starts a login with the engine (`POST /runners/login/start`), which returns a user code, a link to the dashboard's `/device` page and a device code. A signed-in member opens the link, sees the computer's name, OS, CPU, version and the IP that asked, picks an Account and a Runner name, and approves or denies. The Runner checks (`/runners/login/check`) until it is approved, then collects its own Runner token, once. It never holds a person's session. The user code and the device code are stored as hashes, both work once and both expire after 10 minutes (`RUNNER_LOGIN_TTL_MS`). A check sooner than the interval (5 seconds) is answered `slow_down` and lengthens the interval it must keep, as RFC 8628 says. Starts are limited per IP and in total. A login is in one state: `pending`, `approved`, `denied` or `collected`, and an expired one is read as `expired`. Approving writes an Audit trail entry and the Runners list shows who added the Runner. `pair <code>` and `ELISE_RUNNER_TOKEN` stay for CI and containers. ADR 0007 holds the reason.
 _Avoid_: device login (a login of a person from a device is a different thing, and is not built), session (a Runner never gets one)
@@ -179,6 +187,10 @@ _Avoid_: Task, item, entry
 **Candidate unit**:
 A Coverage unit where an agent found a possible problem that is not yet verified. It is not a Finding until the check Phase decides it.
 _Avoid_: Candidate finding, draft finding
+
+**Early lead**:
+A place in the code that a short Agent run names as a likely problem while `recon` still maps the Repo: a file, a line, a class and one sentence. It goes straight to its Independent check, and nobody sees it unless that check confirms it. When no hunted Coverage unit covers its file, the Runner adds one for it.
+_Avoid_: Lead (alone, that is a Finding that needs validation), First look, candidate
 
 **Owner**:
 The agent a Coverage unit is assigned to; for a hunted unit, the hunter. A verifier does not take a unit over: it adds a check and the Owner stays. A prior record carried into a new Scan is the one case where its verifier becomes the Owner.

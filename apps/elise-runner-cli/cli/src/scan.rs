@@ -14,6 +14,7 @@ use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::repo_name::{self, RepoName};
 use elise_runner_core::scan;
 use elise_runner_core::scan_start::{self, Choice, Progress, RunnerRow};
+use elise_runner_core::start_hint;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
@@ -371,6 +372,7 @@ pub async fn scan(store: &Store, args: &ScanArgs, interactive: bool) -> Exit {
         fix_check_of: fix_check.as_deref(),
         fix_check_findings: &args.findings,
         settings: &choices.settings,
+        start_hint: &start_hint::here(env!("CARGO_PKG_VERSION"), json),
     };
     let queued = match scan_start::start(&client, &request).await {
         Ok(queued) => queued,

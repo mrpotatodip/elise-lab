@@ -1,12 +1,13 @@
 use super::agent::Agent;
 use super::control::{Event, OnEvent, Stop};
-use super::files::agent_text;
+use super::files::{agent_text, LIVE_FINDINGS_FILE};
+use super::hub::Hub;
 use super::job::Job;
 use super::phases::ScanPlace;
 use super::runs::{AgentRuns, Limits};
 use super::spend::{money, Spent};
 use super::tools::Tools;
-use crate::trace;
+use crate::{live, trace};
 use serde_json::{Map, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
@@ -19,6 +20,7 @@ pub(super) const NO_INDEPENDENCE: &str = "verification_unavailable";
 const TEXT_MAX: usize = 1500;
 const METADATA: &str = "run-metadata.json";
 
+#[derive(Clone, Copy)]
 pub(super) struct RunnerPhase<'a> {
     pub(super) tools: &'a Tools,
     pub(super) agent: &'a dyn Agent,
@@ -29,34 +31,43 @@ pub(super) struct RunnerPhase<'a> {
     pub(super) cap: f64,
     pub(super) stop: &'a Stop,
     pub(super) on_event: OnEvent<'a>,
+    pub(super) hub: &'a Hub,
 }
 
 pub(super) struct Shown {
     name: &'static str,
-    before: f64,
+    pushing: Option<live::Follow>,
     traced: Option<trace::Follow>,
 }
 
 impl<'a> RunnerPhase<'a> {
     pub(super) fn runs(&self, phase: &'static str, pool_usd: f64, run_minutes: u64) -> AgentRuns<'a> {
         let limits = Limits { phase, pool_usd, minute: self.minute, run_minutes, phase_minutes: self.minutes };
-        AgentRuns::new(ScanPlace { tools: self.tools, agent: self.agent, job: self.job, work: self.work, stop: self.stop }, limits)
+        AgentRuns::new(
+            ScanPlace { tools: self.tools, agent: self.agent, job: self.job, work: self.work, stop: self.stop },
+            limits,
+            self.hub,
+        )
     }
 
-    pub(super) fn begin(&self, name: &'static str, spent: &Spent) -> Shown {
+    pub(super) fn begin(&self, name: &'static str) -> Shown {
         (self.on_event)(Event::PhaseStarted { phase: name.to_string() });
         let traced = trace::follow(Some(name), None);
-        Shown { name, before: spent.used(), traced }
+        let pushing = live::follow(&self.work.join("out").join(LIVE_FINDINGS_FILE));
+        Shown { name, pushing, traced }
     }
 
     pub(super) async fn end(&self, shown: Shown, spent: &Spent) {
+        if let Some(pushing) = shown.pushing {
+            pushing.finish().await;
+        }
         if let Some(traced) = shown.traced {
             traced.finish().await;
         }
         (self.on_event)(Event::PhaseEnded {
             phase: shown.name.to_string(),
-            cost_usd: Some(money(spent.used() - shown.before)),
-            pool_left_usd: money(self.cap - spent.used()).max(0.0),
+            cost_usd: Some(spent.cost_in(shown.name)),
+            pool_left_usd: money(self.cap - spent.used() - self.hub.spent_apart()).max(0.0),
         });
     }
 }
@@ -132,6 +143,15 @@ pub(super) fn note_refused(work: &Path, items: Vec<String>) -> Result<(), String
     refused.extend(items.iter().map(|item| Value::from(short(item))));
     metadata.insert("refused_items".to_string(), refused.into());
     note_gaps(&mut metadata, &BTreeSet::from([NOT_CHECKED]), false);
+    write_metadata(work, metadata)
+}
+
+pub(super) fn note_leads_left_out(work: &Path, whys: &[String]) -> Result<(), String> {
+    if whys.is_empty() {
+        return Ok(());
+    }
+    let mut metadata = metadata_of(work);
+    metadata.insert("leads_left_out".to_string(), whys.iter().map(|why| Value::from(short(why))).collect());
     write_metadata(work, metadata)
 }
 

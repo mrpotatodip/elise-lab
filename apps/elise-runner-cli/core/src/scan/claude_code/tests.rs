@@ -188,7 +188,7 @@ fn a_cap_is_read_from_the_result_object_and_not_from_echoed_text() {
 }
 
 const SCHEMA: &str = r#"{"type":"object"}"#;
-const READ_ONLY: Access = Access::ReadOnly { answer_schema: SCHEMA };
+const READ_ONLY: Access = Access::ReadOnly { answer_schema: SCHEMA, files: true };
 const EDIT: Access = Access::EditWork { sub_agents: true };
 
 const INIT: &str = r#"{"type":"system","subtype":"init","session_id":"s","tools":["Read","Glob","Grep"],"model":"claude-sonnet-4-5"}"#;

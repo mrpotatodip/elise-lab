@@ -21,7 +21,7 @@ import {
 } from "#/modules/runners/constants";
 import { SCAN_EFFORT, SCAN_PROFILE } from "#/constants";
 import { newScanId } from "#/modules/scan-store";
-import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
+import { repoPlacesOf, type ScanRepo, type ScanStart } from "#/modules/scan-ledger";
 import { recordedModelOf } from "#/modules/scan-ledger/utils";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
 import type {
@@ -75,6 +75,13 @@ export const requireFreeStarterEffect = (
   );
 };
 
+type QueueScanOptions = {
+  actorUserId?: string;
+  resumesScanId?: string;
+  diff?: DiffScanInput;
+  start?: ScanStart;
+};
+
 export const queueScanSvc = (
   env: CreateScanEnv,
   repo: Pick<
@@ -96,9 +103,7 @@ export const queueScanSvc = (
   hold?: HoldCredit,
   runnerSources?: RunnerSources,
   linkArchive?: LinkArchive,
-  actorUserId?: string,
-  resumesScanId?: string,
-  diff?: DiffScanInput,
+  { actorUserId, resumesScanId, diff, start }: QueueScanOptions = {},
 ): Effect.Effect<QueuedScan, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
     const diffBase = diff === undefined ? undefined : (normalizeBranchName(diff.base) ?? undefined);
@@ -248,7 +253,7 @@ export const queueScanSvc = (
       kind: diff === undefined ? undefined : "diff",
       createdAt: new Date().toISOString(),
     };
-    yield* repo.create(params, record.id, Date.now());
+    yield* repo.create(params, record.id, Date.now(), start);
     const { fixedBranch } = provider;
     if (fixedBranch !== null || input.archive_id !== undefined) {
       if (!linkArchive || fixedBranch === null || input.archive_id === undefined)
@@ -332,7 +337,7 @@ export const createScanSvc = (
   release?: ReleaseCredit,
   diff?: DiffScanInput,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
-  queueScanSvc(env, repo, accountId, input, spend, hold, runnerSources, undefined, undefined, undefined, diff).pipe(
+  queueScanSvc(env, repo, accountId, input, spend, hold, runnerSources, undefined, { diff }).pipe(
     Effect.flatMap((queued) => startScanSvc(env, queued, (error) => abandonScanSvc(repo, queued, error, release))),
   );
 
@@ -360,6 +365,7 @@ export const submitScanSvc = (
   accountId: string,
   input: CreateScanBody,
   actorUserId?: string,
+  start?: ScanStart,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | Forbidden | DbError | ExternalError> =>
   (input.runner_id === undefined && !deps.cloudScansOffered
     ? Effect.fail(new Invalid({ message: SCANS_NO_CLOUD_MESSAGE }))
@@ -376,7 +382,7 @@ export const submitScanSvc = (
               (scanId, holdUsd) => deps.holdCredit(db, accountId, scanId, holdUsd),
               (runnerId) => deps.connectedRunnerSources(db, accountId, runnerId, actorUserId),
               (link) => deps.linkArchive(db, accountId, link),
-              actorUserId,
+              { actorUserId, start },
             ),
           ),
         ),

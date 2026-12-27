@@ -6,7 +6,7 @@
  * Usage:
  *   node build-coverage-ledger.cjs build <short-list.json> <coverage-ledger.json>
  *   node build-coverage-ledger.cjs merge <coverage-ledger.json> <ledger-updates.json>
- *   node build-coverage-ledger.cjs assign <coverage-ledger.json> <hunter-assignments.json> <group-size> <hunters-at-once>
+ *   node build-coverage-ledger.cjs assign <coverage-ledger.json> <hunter-assignments.json> <group-size> <hunters-at-once> [place]
  * `build` turns the agent's short list into the full coverage ledger (RECONNAISSANCE.md, "Deterministic
  * coverage ledger"). `merge` applies the units a later run changed. `assign` splits the planned units
  * into even hunter groups. `build` and `merge` print errors in the words of the file the agent wrote,
@@ -321,7 +321,39 @@ function groupCount(units, groupSize, atOnce) {
   return rounded <= units && units / rounded >= groupSize / 2 ? rounded : wanted;
 }
 
-function assign(ledgerFile, assignmentsFile, groupSizeText, atOnceText) {
+// A place is one surface (a route). Whole places go to one group in order while the group stays
+// within the group size; a place over the group size is cut into even parts of at most that size,
+// and its parts stand alone.
+function groupsByPlace(planned, groupSize) {
+  const places = new Map();
+  for (const unit of planned) {
+    const key = String(unit.surface);
+    if (!places.has(key)) places.set(key, []);
+    places.get(key).push(unit);
+  }
+  const groups = [];
+  let sharing = null;
+  for (const units of places.values()) {
+    if (units.length > groupSize) {
+      const parts = Math.ceil(units.length / groupSize);
+      let start = 0;
+      for (let index = 0; index < parts; index += 1) {
+        const size = Math.floor(units.length / parts) + (index < units.length % parts ? 1 : 0);
+        groups.push(units.slice(start, start + size));
+        start += size;
+      }
+      sharing = null;
+    } else if (sharing && sharing.length + units.length <= groupSize) {
+      sharing.push(...units);
+    } else {
+      sharing = [...units];
+      groups.push(sharing);
+    }
+  }
+  return groups;
+}
+
+function assign(ledgerFile, assignmentsFile, groupSizeText, atOnceText, mode) {
   const groupSize = Number(groupSizeText);
   const atOnce = Number(atOnceText);
   if (!Number.isInteger(groupSize) || groupSize < 1 || !Number.isInteger(atOnce) || atOnce < 1) {
@@ -337,32 +369,36 @@ function assign(ledgerFile, assignmentsFile, groupSizeText, atOnceText) {
   const planned = ledger
     .filter((unit) => isObject(unit) && unit.status === "planned" && typeof unit.coverage_id === "string")
     .sort((a, b) => compare(String(a.subsystem), String(b.subsystem)) || compare(a.coverage_id, b.coverage_id));
-  const count = planned.length === 0 ? 0 : groupCount(planned.length, groupSize, atOnce);
-  const groups = [];
-  let start = 0;
-  for (let index = 0; index < count; index += 1) {
-    const size = Math.floor(planned.length / count) + (index < planned.length % count ? 1 : 0);
-    const units = planned.slice(start, start + size);
-    start += size;
-    groups.push({
-      group: index + 1,
-      subsystems: [...new Set(units.map((unit) => unit.subsystem))],
-      coverage_ids: units.map((unit) => unit.coverage_id),
-    });
+  let parts = [];
+  if (mode === "place") {
+    parts = groupsByPlace(planned, groupSize);
+  } else {
+    const count = planned.length === 0 ? 0 : groupCount(planned.length, groupSize, atOnce);
+    let start = 0;
+    for (let index = 0; index < count; index += 1) {
+      const size = Math.floor(planned.length / count) + (index < planned.length % count ? 1 : 0);
+      parts.push(planned.slice(start, start + size));
+      start += size;
+    }
   }
+  const groups = parts.map((units, index) => ({
+    group: index + 1,
+    subsystems: [...new Set(units.map((unit) => unit.subsystem))],
+    coverage_ids: units.map((unit) => unit.coverage_id),
+  }));
   writeJson(assignmentsFile, { groups });
   return [];
 }
 
 function run(args) {
-  const [command, first, second, third, fourth] = args;
+  const [command, first, second, third, fourth, fifth] = args;
   let errors;
   if (command === "build" && first && second) errors = build(first, second);
   else if (command === "merge" && first && second) errors = merge(first, second);
-  else if (command === "assign" && first && second && third && fourth) errors = assign(first, second, third, fourth);
+  else if (command === "assign" && first && second && third && fourth) errors = assign(first, second, third, fourth, fifth);
   else {
     console.error(
-      "Usage: node build-coverage-ledger.cjs build <list> <ledger> | merge <ledger> <updates> | assign <ledger> <assignments> <group-size> <hunters-at-once>",
+      "Usage: node build-coverage-ledger.cjs build <list> <ledger> | merge <ledger> <updates> | assign <ledger> <assignments> <group-size> <hunters-at-once> [place]",
     );
     return 1;
   }

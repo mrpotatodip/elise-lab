@@ -95,6 +95,12 @@ export const FINDING_LATEST_SCAN_VALUES = ["seen", "checked_not_found", "not_rec
 export const SCAN_KEY_SOURCE_VALUES = ["platform", "account"] as const;
 
 // -----
+// How a Scan was started (the Start channel). Twin of the CHECK on
+// scans.start_channel. A Scan from before it was kept has none.
+// -----
+export const SCAN_START_CHANNEL_VALUES = ["dashboard", "cli", "pull_request"] as const;
+
+// -----
 // Where a Scan that runs on a Runner has got to. queued: waiting for
 // the Runner to claim it. claimed: the Runner is working. cancelled:
 // the Scan ended (timed out or failed) before the Runner reported.
@@ -163,6 +169,7 @@ export type FindingSeverityValue = (typeof FINDING_SEVERITY_VALUES)[number];
 export type FindingTriageStatusValue = (typeof FINDING_TRIAGE_STATUS_VALUES)[number];
 export type FindingLatestScanValue = (typeof FINDING_LATEST_SCAN_VALUES)[number];
 export type ScanKeySourceValue = (typeof SCAN_KEY_SOURCE_VALUES)[number];
+export type ScanStartChannelValue = (typeof SCAN_START_CHANNEL_VALUES)[number];
 export type RunnerLoginStateValue = (typeof RUNNER_LOGIN_STATE_VALUES)[number];
 export type CliAccessScopeValue = (typeof CLI_ACCESS_SCOPE_VALUES)[number];
 export type RunnerJobStateValue = (typeof RUNNER_JOB_STATE_VALUES)[number];

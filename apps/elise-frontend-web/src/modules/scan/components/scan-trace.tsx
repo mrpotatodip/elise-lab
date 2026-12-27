@@ -7,6 +7,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/
 import { cn } from "#/lib/utils";
 import {
   SCAN_STEP_COPY,
+  TRACE_CANDIDATES_COPY,
   TRACE_LABEL_COPY,
   TRACE_NO_PHASE_COPY,
   TRACE_QUIET_MS,
@@ -17,6 +18,7 @@ import type { ScanStatus, TraceEntry } from "../schemas";
 import {
   groupTraceByPhase,
   isTraceWork,
+  runningTracePhases,
   summarizeTraceGroup,
   tallyTraceLabels,
   traceAgo,
@@ -151,6 +153,9 @@ export function TraceView({ entries, candidateFindings, now, active, failed, qui
   const newest = entries.find(isTraceWork) ?? entries[0];
   if (!newest) return <div className="grid gap-2 text-sm text-muted-foreground">{empty}</div>;
   const groups = groupTraceByPhase(entries);
+  const open = runningTracePhases(entries);
+  const isOpen = (group: TracePhaseGroup, index: number) =>
+    open.size > 0 ? !!group.phase && open.has(group.phase) : index === 0;
 
   return (
     <div className="grid gap-5">
@@ -171,7 +176,10 @@ export function TraceView({ entries, candidateFindings, now, active, failed, qui
             <Time>{traceAgo(newest.endedAt, now)}</Time>
           </p>
           {candidateFindings !== null && (
-            <p className="text-xs tabular-nums text-muted-foreground/70">{candidateFindings} candidates</p>
+            <p className="text-xs text-muted-foreground/70">
+              <span className="tabular-nums">{candidateFindings}</span>{" "}
+              {candidateFindings === 1 ? TRACE_CANDIDATES_COPY.one : TRACE_CANDIDATES_COPY.many}
+            </p>
           )}
         </div>
       )}
@@ -190,8 +198,8 @@ export function TraceView({ entries, candidateFindings, now, active, failed, qui
             group={group}
             now={now}
             last={index === groups.length - 1}
-            running={active && index === 0}
-            stopped={failed && index === 0}
+            running={active && isOpen(group, index)}
+            stopped={failed && isOpen(group, index)}
           />
         ))}
       </ol>

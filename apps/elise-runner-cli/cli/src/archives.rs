@@ -11,6 +11,7 @@ use elise_runner_core::cli_repos::RepoRow;
 use elise_runner_core::engine_client::{EngineClient, Scope};
 use elise_runner_core::repo_name::{self, RepoName};
 use elise_runner_core::scan_start;
+use elise_runner_core::start_hint;
 use serde_json::json;
 use std::path::Path;
 
@@ -136,6 +137,7 @@ pub(crate) async fn scan_zip(
         fix_check_of: fix_check,
         fix_check_findings: &args.findings,
         settings: &choices.settings,
+        start_hint: &start_hint::here(env!("CARGO_PKG_VERSION"), json),
     };
     let queued = match scan_start::start(client, &request).await {
         Ok(queued) => queued,
