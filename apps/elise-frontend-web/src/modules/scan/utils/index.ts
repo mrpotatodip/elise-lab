@@ -21,6 +21,7 @@ export * from "./scan-scope-paths";
 export * from "./scan-sidebar";
 export * from "./scan-spend-limit";
 export * from "./scan-start";
+export * from "./scan-starter";
 export * from "./scan-success-rate";
 export * from "./scan-trace";
 export * from "./scan-format";

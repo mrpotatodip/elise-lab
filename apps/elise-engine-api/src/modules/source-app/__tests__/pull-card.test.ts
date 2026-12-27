@@ -385,6 +385,26 @@ describe("the Elise page behind the card's buttons", () => {
     expect(forge.statusOf(REPO, 7, "sha-1")).toMatchObject({ state: "pending" });
   });
 
+  it("records the member who presses start on the page as the starter, on the dashboard channel", async () => {
+    await turnOn();
+    await pullRequest();
+    const [first] = await pullScans();
+    await endScan(first.scanId ?? "", { status: "failed", partial: null });
+    const [owner] = await test.raw.select({ partyId: authUser.partyId }).from(authUser).where(eq(authUser.id, OWNER));
+
+    await onPage(`${PAGE}/scan`, OWNER, "POST");
+
+    const [second] = await pullScans();
+    const startOf = async (scanId: string) =>
+      (await test.raw.select().from(scans).where(eq(scans.id, scanId)))
+        .map(({ startedBy, startChannel }) => ({ startedBy, startChannel }))
+        .at(0);
+    expect([await startOf(first.scanId ?? ""), await startOf(second.scanId ?? "")]).toEqual([
+      { startedBy: null, startChannel: "pull_request" },
+      { startedBy: owner.partyId, startChannel: "dashboard" },
+    ]);
+  });
+
   it("knows a fork's pull request, starts no Scan for it, and says on the card that forks are not scanned", async () => {
     await turnOn();
 

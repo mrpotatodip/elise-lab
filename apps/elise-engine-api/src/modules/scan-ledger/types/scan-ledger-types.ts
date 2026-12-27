@@ -1,5 +1,6 @@
 import type { Effect } from "effect";
-import type { ScanArtifact, ScanKindValue, ScanUsage } from "@repo/contracts/elise";
+import type { ScanStartHint } from "@repo/db-elise";
+import type { ScanArtifact, ScanKindValue, ScanStartChannelValue, ScanUsage } from "@repo/contracts/elise";
 import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-query";
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
 import type { SourceProviderId } from "#/providers/registry";
@@ -16,6 +17,13 @@ export type ScanPatch = {
   commitSha?: string | null;
   branch?: string | null;
   resumesScanId?: null;
+};
+
+export type ScanStart = {
+  channel: ScanStartChannelValue;
+  userId?: string;
+  cliAccessId?: string;
+  hint?: ScanStartHint;
 };
 
 export type RepoRecord = { id: string; canonical: string; url: string };
@@ -42,7 +50,12 @@ export type ScanRepo = {
     places: RepoPlaces,
   ) => Effect.Effect<void, Conflict | DbError>;
   lockFreePlaces: (accountId: string) => Effect.Effect<void, DbError>;
-  create: (params: ScanParams, repoId: string, nowMs: number) => Effect.Effect<void, DbError | Conflict>;
+  create: (
+    params: ScanParams,
+    repoId: string,
+    nowMs: number,
+    start?: ScanStart,
+  ) => Effect.Effect<void, DbError | Conflict>;
   mark: (accountId: string, scanId: string, patch: ScanPatch) => Effect.Effect<void, DbError | ExternalError>;
   heartbeat: (accountId: string, scanId: string) => Effect.Effect<void, DbError>;
   addFiles: (accountId: string, scanId: string, files: NewScanFile[]) => Effect.Effect<void, DbError>;

@@ -34,13 +34,21 @@ export const callAs = (
   app: TenantRouteApp,
   accountId: string,
   path: string,
-  init: { method?: string; body?: unknown; env?: Partial<Bindings>; userId?: string; bearer?: string } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    env?: Partial<Bindings>;
+    userId?: string;
+    bearer?: string;
+    headers?: Record<string, string>;
+  } = {},
 ) => {
   const { env } = fakeBindings(init.env);
   const headers = new Headers({ "x-account-id": accountId });
   const bearer = init.bearer ?? (init.userId === undefined ? TEST_TOKEN : undefined);
   if (bearer !== undefined) headers.set("authorization", `Bearer ${bearer}`);
   if (init.userId !== undefined) headers.set(TEST_USER_HEADER, init.userId);
+  for (const [name, value] of Object.entries(init.headers ?? {})) headers.set(name, value);
   if (init.body !== undefined) headers.set("content-type", "application/json");
   const body = init.body === undefined ? undefined : JSON.stringify(init.body);
   return app.fetch(

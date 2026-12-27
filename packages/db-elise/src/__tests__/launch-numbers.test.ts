@@ -90,6 +90,8 @@ async function seedPlan(accountId: string, overrides: Partial<typeof tenantSubsc
   });
 }
 
+const noStarts = { cli: 0, cliWithoutHint: 0, agentLike: 0, agentAccounts: [], fixChecks: 0 };
+
 describe("launch numbers", () => {
   it("counts a signup for each person whose email is verified", async () => {
     const acme = await seedAccount("acme");
@@ -158,6 +160,38 @@ describe("launch numbers", () => {
       scannedInALaterWeek: 1,
       paying: 1,
       ownAccountsLeftOut: 1,
+      starts: { last4Weeks: noStarts, total: noStarts },
+    });
+  });
+
+  it("counts CLI Scans, those a Coding agent looks to have started, their Accounts' first dates and Fix checks, for 4 weeks and in total", async () => {
+    const own = await seedAccount("own");
+    const ada = await seedAccount("ada");
+    const bob = await seedAccount("bob");
+    const cli = { startChannel: "cli" } as const;
+    const hint = (terminal: boolean, agent: string) => ({ cliVersion: "0.28.0", terminal, json: false, agent });
+    await seedScan(own.accountId, "2026-12-20T10:00:00Z", { ...cli, startHint: hint(false, "unknown") });
+    await seedScan(ada.accountId, "2026-12-12T10:00:00Z", { ...cli, startHint: hint(true, "unknown") });
+    await seedScan(ada.accountId, "2026-12-10T10:00:00Z", { ...cli, startHint: hint(false, "unknown") });
+    await seedScan(ada.accountId, "2026-12-15T10:00:00Z", { ...cli, startHint: hint(false, "unknown") });
+    await seedScan(bob.accountId, "2026-10-01T10:00:00Z", { ...cli, startHint: hint(true, "claude-code") });
+    await seedScan(bob.accountId, "2026-08-01T10:00:00Z", { id: "parent" });
+    await seedScan(bob.accountId, "2026-12-11T10:00:00Z", { ...cli, startHint: null });
+    await seedScan(bob.accountId, "2026-12-11T11:00:00Z", { startChannel: "dashboard" });
+    await seedScan(bob.accountId, "2026-12-12T10:00:00Z", { startChannel: "dashboard", fixCheckOf: "parent" });
+    await seedScan(bob.accountId, "2026-09-12T10:00:00Z", { startChannel: "pull_request", fixCheckOf: "parent" });
+
+    const { starts } = await readLaunchNumbers(test.db, [own.email], new Date("2026-12-28T12:00:00Z"));
+
+    expect(starts).toEqual({
+      last4Weeks: { cli: 4, cliWithoutHint: 1, agentLike: 2, agentAccounts: ["2026-12-10"], fixChecks: 1 },
+      total: {
+        cli: 5,
+        cliWithoutHint: 1,
+        agentLike: 3,
+        agentAccounts: ["2026-10-01", "2026-12-10"],
+        fixChecks: 2,
+      },
     });
   });
 

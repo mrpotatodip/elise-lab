@@ -25,6 +25,10 @@ pub struct ScanRow {
     pub finished_at: Option<String>,
     #[serde(default)]
     pub kind: Option<String>,
+    #[serde(default)]
+    pub start_channel: Option<String>,
+    #[serde(default)]
+    pub started_by: Option<crate::cli_scans::StartedBy>,
 }
 
 impl ScanRow {
@@ -35,7 +39,7 @@ impl ScanRow {
 
 #[derive(Debug, PartialEq)]
 pub enum FoundScan {
-    One(ScanRow),
+    One(Box<ScanRow>),
     Many(Vec<ScanRow>),
     None,
 }
@@ -63,7 +67,7 @@ pub fn pick(prefix: &str, scans: Vec<ScanRow>) -> FoundScan {
     let mut matches: Vec<ScanRow> = scans.into_iter().filter(|scan| scan.scan_id.to_ascii_lowercase().starts_with(prefix)).collect();
     match matches.len() {
         0 => FoundScan::None,
-        1 => FoundScan::One(matches.remove(0)),
+        1 => FoundScan::One(Box::new(matches.remove(0))),
         _ => FoundScan::Many(matches),
     }
 }
@@ -92,7 +96,7 @@ pub async fn resolve(client: &EngineClient<'_>, wanted: &ScanRef, repo_id: Optio
     let prefix = match wanted {
         ScanRef::Latest => {
             return Ok(match list_scans(client, repo_id, 1).await?.into_iter().next() {
-                Some(scan) => FoundScan::One(scan),
+                Some(scan) => FoundScan::One(Box::new(scan)),
                 None => FoundScan::None,
             });
         }
@@ -127,6 +131,8 @@ mod tests {
             created_at: "2026-01-01T00:00:00Z".into(),
             finished_at: None,
             kind: None,
+            start_channel: None,
+            started_by: None,
         }
     }
 
@@ -142,9 +148,9 @@ mod tests {
     fn a_prefix_names_one_scan_or_lists_the_matches() {
         let scans = vec![scan("0abc1234x-1"), scan("0abc1234y-2"), scan("0zzz9999a-3")];
 
-        assert_eq!(pick("0zzz9999", scans.clone()), FoundScan::One(scan("0zzz9999a-3")));
+        assert_eq!(pick("0zzz9999", scans.clone()), FoundScan::One(Box::new(scan("0zzz9999a-3"))));
         assert_eq!(pick("0abc1234", scans.clone()), FoundScan::Many(vec![scan("0abc1234x-1"), scan("0abc1234y-2")]));
-        assert_eq!(pick("0abc1234y", scans.clone()), FoundScan::One(scan("0abc1234y-2")));
+        assert_eq!(pick("0abc1234y", scans.clone()), FoundScan::One(Box::new(scan("0abc1234y-2"))));
         assert_eq!(pick("0nope000", scans), FoundScan::None);
     }
 

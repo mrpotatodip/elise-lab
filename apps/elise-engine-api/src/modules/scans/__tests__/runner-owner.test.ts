@@ -4,6 +4,7 @@ import {
   platformMasterPlans,
   scanRunnerJobs,
   scans,
+  tenantCliAccess,
   tenantRunners,
   tenantSubscriptions,
 } from "@repo/db-elise";
@@ -30,13 +31,14 @@ let strangerRunnerId: string;
 let counter = 0;
 
 const CLI_USERS: Record<string, string> = {};
+const CLI_ACCESS_IDS: Record<string, string> = {};
 const app = tenantRouteApp(() => test, {
   connectedRunnerSources: realAppDeps.connectedRunnerSources,
   cliAccess: async (_c, token) => {
     const userId = CLI_USERS[token];
     return userId === undefined
       ? null
-      : { id: `cli-${token}`, userId, accountId: tenantId, scope: "start", mayRecordDecisions: false };
+      : { id: CLI_ACCESS_IDS[token], userId, accountId: tenantId, scope: "start", mayRecordDecisions: false };
   },
 });
 
@@ -119,6 +121,16 @@ beforeAll(async () => {
   strangerRunnerId = await newRunner(otherTenantId, ada.partyId, "stranger-laptop");
   CLI_USERS["elc_ada"] = adaId;
   CLI_USERS["elc_bob"] = bobId;
+  for (const [token, personId] of [
+    ["elc_ada", ada.partyId],
+    ["elc_bob", bob.partyId],
+  ] as const) {
+    const [access] = await test.raw
+      .insert(tenantCliAccess)
+      .values({ tenantId, personId, name: token, scope: "start", tokenHash: `${token}-hash`, approvedAt: NOW })
+      .returning();
+    CLI_ACCESS_IDS[token] = access.id;
+  }
 });
 
 afterEach(async () => {

@@ -18,6 +18,7 @@ import {
   spendStartingTrialEffect,
   startScanSvc,
 } from "./create-scan-svc";
+import type { ScanStart } from "#/modules/scan-ledger";
 import type { ScanQueued } from "#/modules/scans/schemas";
 import type { SubmitScanDeps } from "#/modules/scans/types";
 import { resumeRefusalOf } from "#/modules/scans/utils";
@@ -30,6 +31,7 @@ export const submitResumeSvc = (
   accountId: string,
   scanId: string,
   actorUserId?: string,
+  start?: ScanStart,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | Forbidden | NotFound | DbError | ExternalError> =>
   tenant((db) =>
     Effect.gen(function* () {
@@ -69,8 +71,7 @@ export const submitResumeSvc = (
         (newScanId, holdUsd) => deps.holdCredit(db, accountId, newScanId, holdUsd),
         ownedSourcesOf,
         undefined,
-        actorUserId,
-        scanId,
+        { actorUserId, resumesScanId: scanId, start },
       );
     }),
   ).pipe(
