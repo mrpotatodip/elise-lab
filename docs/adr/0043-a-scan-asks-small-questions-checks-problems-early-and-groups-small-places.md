@@ -28,10 +28,11 @@ One Scan each of the same 14-unit app, same model. One Scan is a sample, not an 
 | Small places together, no First look | 108 s | 492 s | $2.02 |
 | Early leads, short answers, repair | 41 s | 197 s | $1.50 |
 | The same, and the comparison beside the critic | 39 s | 126 s | $1.16 |
+| The same, with the code review's fixes | 39 s | 126 s | $1.15 |
 
-The fourth Scan was incomplete: a checker rejected a candidate but gave an empty record twice, so the candidate counted as not checked. The Runner now completes such a rejection from its facts. The fifth Scan met its Profile, but no checker gave an empty record in it, so only tests cover that fix. The code review after the fifth Scan changed the leads, the hunt and that fix again. No Scan has measured the result.
+The fourth Scan was incomplete: a checker rejected a candidate but gave an empty record twice, so the candidate counted as not checked. The Runner now completes such a rejection from its facts. The fifth Scan met its Profile, but no checker gave an empty record in it, so only tests cover that fix. The code review after the fifth Scan changed the leads, the hunt and that fix again. The sixth Scan measured the result and met its Profile too.
 
-Most of the time between the last two Scans is the coverage critic: it opened a second wave in the fourth and none in the fifth. The comparison itself takes about 10 seconds.
+Most of the time between the fourth and the fifth Scan is the coverage critic: it opened a second wave in the fourth and none in the fifth. In the sixth it opened a second wave for one unit, and the Scan took no longer than the fifth. The comparison itself takes about 10 seconds.
 
 ## Considered options
 
