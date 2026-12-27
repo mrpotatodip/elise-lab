@@ -34,7 +34,7 @@ pnpm -s --filter @repo/db-elise db:query "..." [--table]  # read-only SQL on the
 pnpm -s --filter @repo/db-elise db:launch-numbers --own <email|accountId>  # launch counts from the live Neon database, read only; repeat `--own` for each of the operator's own logins or Accounts to leave out
 pnpm -s --filter elise-engine-api live:get /repos <accountId>   # GET one route of the app in-process against the live database: read only, no token
 pnpm engine:probe /repos                     # the raw JSON the DEPLOYED Worker sends (`--local` for port 8787); needs its SCAN_API_TOKEN secret in the env
-pnpm scan:run https://github.com/o/n --ref BRANCH   # start a lite scan on the deployed Worker, wait, print status, cost and findings: costs real money, ask first. Needs the DEPLOYED Worker's SCAN_API_TOKEN in the env: the one in `.dev.vars` is not it, and gives a 401
+elise scan https://github.com/o/n --branch BRANCH --wait --json   # start a Scan, wait, print status, cost and summary as JSON: costs real money, ask first. Needs CLI access with scope start (`elise login`) and a connected Runner
 pnpm --filter @repo/db-elise db:rehearse     # pending migrations in a rolled-back transaction
 pnpm --filter @repo/db-elise db:migrate      # live Neon database: ask first
 pnpm --filter @repo/db-elise db:exec "..."   # one write statement in a transaction (--dry rolls back): live database, ask first
