@@ -236,6 +236,42 @@ fn code_that_does_not_fit_the_prompt_goes_straight_to_a_run_with_files() {
 }
 
 #[test]
+fn places_that_fit_the_prompt_one_by_one_but_not_together_keep_their_own_hunter_without_files() {
+    let places = recon_rule(&[
+        recon_entry("src/a.ts#GET /a", "src/a.ts", "Access control"),
+        recon_entry("src/b.ts#GET /b", "src/b.ts", "Access control"),
+    ]);
+    let answer = |id: &str, file: &str| json!({ "units": [hunted_unit(id, file, &[])], "candidates": [] });
+    let mut scan =
+        staged(&[places, hunter(&[NO_FILES, "GET /a"], answer("u1", "src/a.ts")), hunter(&[NO_FILES, "GET /b"], answer("u2", "src/b.ts"))]);
+    scan.stubs.repo_file("src/a.ts", &"export const a = 1;\n".repeat(1000));
+    scan.stubs.repo_file("src/b.ts", &"export const b = 1;\n".repeat(1000));
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(tools_of_hunters(&scan), ["", ""], "one hunter for each place, none with files");
+}
+
+#[test]
+fn small_places_share_one_hunter_that_has_no_files() {
+    let places = recon_rule(&[
+        recon_entry("src/a.ts#GET /a", "src/a.ts", "Access control"),
+        recon_entry("src/b.ts#GET /b", "src/b.ts", "Access control"),
+    ]);
+    let both = json!({ "units": [hunted_unit("u1", "src/a.ts", &[]), hunted_unit("u2", "src/b.ts", &[])], "candidates": [] });
+    let mut scan = staged(&[places, hunter(&[NO_FILES], both)]);
+    scan.stubs.repo_file("src/a.ts", "export const a = 1;\n");
+    scan.stubs.repo_file("src/b.ts", "export const b = 1;\n");
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(tools_of_hunters(&scan), [""]);
+    assert_eq!(statuses(&result), ["covered", "covered"]);
+}
+
+#[test]
 fn an_unknown_short_id_is_a_bad_answer_that_is_asked_for_again() {
     let mut scan = staged(&[two_areas(0.0), hunter(&["was refused", "u9"], covered(&["u1", "u2"])), hunter(&[], covered(&["u1", "u9"]))]);
 

@@ -86,8 +86,8 @@ fn each_hunter_group_gets_a_hunt_pack_of_its_starting_files_and_the_packs_are_no
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
     let section = |name: &str| format!("## src/{name}.ts\n{}\n", format!("export const {name} = 1;\n").repeat(5));
-    let seen = result["files"]["seen-group-2.md"].as_str().unwrap();
-    assert!(seen.contains(&section("upload")), "{seen}");
+    let seen = result["files"]["seen-group-1.md"].as_str().unwrap();
+    assert!(seen.contains(&section("api")) && seen.contains(&section("upload")), "{seen}");
     assert!(result["files"].get("hunt-packs").is_none(), "{result}");
 }
 
@@ -113,7 +113,7 @@ fn a_small_ledger_is_one_group_holding_every_planned_unit_once() {
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
     let groups = assignments_of(result);
-    assert_eq!(groups.len(), 2, "two routes, two hunters: {groups:?}");
+    assert_eq!(groups.len(), 1, "two small routes, one hunter: {groups:?}");
     let mut assigned: Vec<String> = groups.iter().flat_map(ids_of).collect();
     assigned.sort();
     let mut all: Vec<String> = ledger_of(result).iter().map(|unit| unit["coverage_id"].as_str().unwrap().to_string()).collect();
@@ -122,7 +122,7 @@ fn a_small_ledger_is_one_group_holding_every_planned_unit_once() {
 }
 
 #[test]
-fn a_full_scan_gives_each_hunter_every_unit_of_one_place_and_never_units_of_two() {
+fn a_full_scan_gives_a_hunter_whole_places_up_to_fifteen_units_and_never_part_of_one() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     runner.stub_tools(&["claude", "real-node"]);
@@ -140,12 +140,17 @@ fn a_full_scan_gives_each_hunter_every_unit_of_one_place_and_never_units_of_two(
     let ledger = ledger_of(result);
     assert_eq!(ledger.len(), 250);
     let groups = assignments_of(result);
-    assert_eq!(groups.len(), 50, "one hunter per route");
+    let sizes: Vec<usize> = groups.iter().map(|group| ids_of(group).len()).collect();
+    assert_eq!(sizes, [[15].repeat(16), vec![10]].concat(), "three places of five units to a hunter");
     let surface_of = |id: &str| ledger.iter().find(|unit| unit["coverage_id"] == id).unwrap()["surface"].as_str().unwrap().to_string();
+    let mut places_seen = std::collections::BTreeSet::new();
     for group in &groups {
         let surfaces: std::collections::BTreeSet<String> = ids_of(group).iter().map(|id| surface_of(id)).collect();
-        assert_eq!(surfaces.len(), 1, "one place per hunter: {surfaces:?}");
-        assert_eq!(ids_of(group).len(), 5, "all its attack classes");
+        for surface in surfaces {
+            assert!(places_seen.insert(surface.clone()), "{surface} is in two hunters");
+            let in_group = ids_of(group).iter().filter(|id| surface_of(id) == surface).count();
+            assert_eq!(in_group, 5, "all attack classes of {surface} with one hunter");
+        }
     }
     let mut assigned: Vec<String> = groups.iter().flat_map(ids_of).collect();
     assigned.sort();

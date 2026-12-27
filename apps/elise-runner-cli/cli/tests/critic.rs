@@ -140,8 +140,7 @@ fn standard_hunts_the_critics_gaps_once_and_a_last_critic_defers_what_is_left() 
             recon(0.0),
             first_hunter(),
             critic_after(1, found(&[missing(ADMIN)], &[UPLOAD])),
-            later_hunter("hunter-2", &["u1"]),
-            later_hunter("hunter-3", &["u2"]),
+            later_hunter("hunter-2", &["u1", "u2"]),
             critic_after(2, found(&[missing(EXPORT)], &[])),
         ],
     );
@@ -149,10 +148,10 @@ fn standard_hunts_the_critics_gaps_once_and_a_last_critic_defers_what_is_left() 
     let result = scan.run();
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (3, 2));
+    assert_eq!((scan.runs_of(HUNTER).len(), scan.runs_of(CRITIC).len()), (2, 2), "the admin place and the reopened place share one hunter");
     assert_eq!(passes(&result), json!([{"wave": 1, "accepted": 2}, {"wave": 2, "accepted": 1}]));
     let reopened = unit(&result, UPLOADS);
-    assert_eq!(state(&reopened), ("covered", 2, Some("hunter-3")));
+    assert_eq!(state(&reopened), ("covered", 2, Some("hunter-2")));
     assert_eq!(reopened["attempts"][0]["agent_id"], "hunter-1");
     assert_eq!(reopened["local_checks"].as_array().unwrap().len(), 1, "only the new attempt's check is live: {reopened}");
     assert_eq!(state(&unit(&result, ADMIN)), ("covered", 2, Some("hunter-2")));

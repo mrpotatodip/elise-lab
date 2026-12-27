@@ -72,7 +72,7 @@ describe("runningTracePhases", () => {
     expect([...runningTracePhases(entries)]).toEqual(["hunt"]);
   });
 
-  it("names a Phase that has entries before its start marker, as the First look and early checks write them", () => {
+  it("names a Phase that has entries before its start marker, as early checks write them", () => {
     const entries = [
       entry("a", "phase_started", "recon"),
       entry("b", "reasoning", "hunt"),

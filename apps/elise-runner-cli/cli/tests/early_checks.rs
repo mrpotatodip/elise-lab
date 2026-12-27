@@ -10,7 +10,7 @@ const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=re
 const HUNTER: &str = "You are one hunter";
 const SLOW_HUNTER_MS: u64 = 8000;
 
-pub(crate) fn record(verdict: &str, fingerprint: &str) -> Value {
+fn record(verdict: &str, fingerprint: &str) -> Value {
     let mut record = json!({
         "verdict": verdict, "fingerprint": fingerprint, "title": "Upload accepts any type", "description": "Any file is stored.",
         "trace": [{"kind": "sink", "label": "File is saved", "file": "src/upload.ts", "line": 1, "scope": "upload", "description": "the write"}],
@@ -37,6 +37,10 @@ pub(crate) fn record(verdict: &str, fingerprint: &str) -> Value {
     record
 }
 
+fn big_file() -> String {
+    format!("{}{}", numbered_lines(), "export {};\n".repeat(1000))
+}
+
 struct Scan {
     engine: Engine,
     runner: Runner,
@@ -50,8 +54,8 @@ fn staged(first_answer: Value, checker: Value) -> Scan {
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
     runner.new_flow();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
-    stubs.repo_file("src/api.ts", "export const users = 1;\n");
-    stubs.repo_file("src/upload.ts", &numbered_lines());
+    stubs.repo_file("src/api.ts", &big_file());
+    stubs.repo_file("src/upload.ts", &big_file());
     let recon = recon_rule(&[
         recon_entry("src/api.ts#GET /a", "src/api.ts", "Access control"),
         recon_entry("src/upload.ts#POST /u", "src/upload.ts", "Resource and file handling"),
@@ -107,7 +111,7 @@ fn a_waiting_early_check_gets_the_next_free_slot_before_the_hunters_still_in_the
     let stubs = runner.stub_tools(&["claude", "real-node"]);
     let files: Vec<String> = (0..8).map(|n| format!("src/p{n}.ts")).collect();
     for file in &files {
-        stubs.repo_file(file, &numbered_lines());
+        stubs.repo_file(file, &big_file());
     }
     let entries: Vec<Value> =
         files.iter().map(|file| recon_entry(&format!("{file}#POST /u"), file, "Resource and file handling")).collect();
@@ -158,8 +162,8 @@ fn a_check_that_does_not_fit_in_the_part_for_check_waits_for_the_check_phase() {
     assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
     runner.new_flow();
     let stubs = runner.stub_tools(&["claude", "real-node"]);
-    stubs.repo_file("src/api.ts", "export const users = 1;\n");
-    stubs.repo_file("src/upload.ts", &numbered_lines());
+    stubs.repo_file("src/api.ts", &big_file());
+    stubs.repo_file("src/upload.ts", &big_file());
     let entries = [
         recon_entry("src/api.ts#GET /a", "src/api.ts", "Access control"),
         recon_entry("src/upload.ts#POST /u", "src/upload.ts", "Resource and file handling"),

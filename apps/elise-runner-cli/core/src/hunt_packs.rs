@@ -13,7 +13,17 @@ const MAX_LINES: u64 = 1800;
 const MAX_FILE_BYTES: u64 = 400_000;
 const MAX_LINE_CHARS: usize = 2000;
 
+pub const PROMPT_PACK_MAX: usize = 300_000;
+
 pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std::io::Result<()> {
+    write_packs(repo, out, scope_paths, false)
+}
+
+pub fn write_hunt_packs_splitting_unfit_groups(repo: &Path, out: &Path, scope_paths: &[String]) -> std::io::Result<()> {
+    write_packs(repo, out, scope_paths, true)
+}
+
+fn write_packs(repo: &Path, out: &Path, scope_paths: &[String], keep_places_fitting: bool) -> std::io::Result<()> {
     let folder = out.join(HUNT_PACKS_DIR);
     let _ = fs::remove_dir_all(&folder);
     let read = |name: &str| fs::read_to_string(out.join(name)).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
@@ -21,10 +31,12 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
         return Ok(());
     };
     let mut paths_of: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut unit_of: HashMap<&str, &Value> = HashMap::new();
     for unit in ledger.as_array().into_iter().flatten() {
         let paths = unit["starting_paths"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
         if let Some(id) = unit["coverage_id"].as_str() {
             paths_of.insert(id, paths);
+            unit_of.insert(id, unit);
         }
     }
     let files: Vec<RepoFile> =
@@ -35,23 +47,47 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
         folder.join("marks.json"),
         serde_json::json!({ "marked": found.marks.len() + found.left_out, "left_out": found.left_out }).to_string(),
     )?;
-    for (at, group) in assignments["groups"].as_array().into_iter().flatten().enumerate() {
-        let starts: Vec<&str> = group["coverage_ids"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .flat_map(|id| paths_of.get(id).cloned().unwrap_or_default())
-            .collect();
+    let pack_of = |ids: &[&str]| {
+        let starts: Vec<&str> = ids.iter().flat_map(|id| paths_of.get(id).cloned().unwrap_or_default()).collect();
         let mine: Vec<Mark> = found.marks.iter().filter(|mark| starts.iter().any(|start| under(&mark.file, start))).cloned().collect();
-        fs::write(folder.join(format!("group-{}.md", at + 1)), format!("{}{}", pack_text(repo, &files, &starts), marks_text(&mine)))?;
+        format!("{}{}", pack_text(repo, &files, &starts), marks_text(&mine))
+    };
+    let mut groups: Vec<Vec<&str>> = Vec::new();
+    let mut changed = false;
+    for group in assignments["groups"].as_array().into_iter().flatten() {
+        let ids: Vec<&str> = group["coverage_ids"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let mut places: Vec<(&str, Vec<&str>)> = Vec::new();
+        for id in &ids {
+            let surface = unit_of.get(id).and_then(|unit| unit["surface"].as_str()).unwrap_or_default();
+            match places.iter_mut().find(|(seen, _)| *seen == surface) {
+                Some((_, in_place)) => in_place.push(id),
+                None => places.push((surface, vec![id])),
+            }
+        }
+        if keep_places_fitting && places.len() > 1 && !pack_is_whole_text(&pack_of(&ids), PROMPT_PACK_MAX) {
+            groups.extend(places.into_iter().map(|(_, in_place)| in_place));
+            changed = true;
+        } else {
+            groups.push(ids);
+        }
+    }
+    for (at, ids) in groups.iter().enumerate() {
+        fs::write(folder.join(format!("group-{}.md", at + 1)), pack_of(ids))?;
+    }
+    if changed {
+        let listed: Vec<Value> = groups
+            .iter()
+            .enumerate()
+            .map(|(at, ids)| {
+                let mut subsystems: Vec<&str> =
+                    ids.iter().filter_map(|id| unit_of.get(id).and_then(|unit| unit["subsystem"].as_str())).collect();
+                subsystems.dedup();
+                serde_json::json!({ "group": at + 1, "subsystems": subsystems, "coverage_ids": ids })
+            })
+            .collect();
+        fs::write(out.join("hunter-assignments.json"), serde_json::json!({ "groups": listed }).to_string())?;
     }
     Ok(())
-}
-
-pub fn place_pack(repo: &Path, files: &[RepoFile], marks: &[Mark], starts: &[&str]) -> String {
-    let mine: Vec<Mark> = marks.iter().filter(|mark| starts.iter().any(|start| under(&mark.file, start))).cloned().collect();
-    format!("{}{}", pack_text(repo, files, starts), marks_text(&mine))
 }
 
 pub fn pack_is_whole_text(pack: &str, most: usize) -> bool {

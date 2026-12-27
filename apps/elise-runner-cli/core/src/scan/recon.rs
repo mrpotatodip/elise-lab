@@ -1,12 +1,12 @@
 use super::answer::{distinct, from_the_root, in_repo, Refusals, Refused};
 use super::checks::{check_after, CheckFailure};
 use super::files::read_trimmed;
-use super::phases::{phase_cap_halt, Halt};
+use super::phases::{leave_repo_index, phase_cap_halt, Halt};
 use super::recon_prompt::{recon_prompt, RECON_ANSWER};
 use super::route_map::RECON_LIST_FILE;
 use super::runner_phase::{note_refused, write_metadata, RunnerPhase};
 use super::runs::{Ask, GaveUp, Turn};
-use super::spend::{money, Spent};
+use super::spend::Spent;
 use crate::providers::label_of;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -14,25 +14,21 @@ use std::fs;
 use std::path::Path;
 
 const RECON: &str = "recon";
-const RECON_SHARE_BESIDE_FIRST_LOOK: f64 = 0.25;
 
-pub(super) async fn recon_phase(phase: RunnerPhase<'_>, spent: &mut Spent, alone: bool) -> Result<(), Halt> {
+pub(super) async fn recon_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let shown = phase.begin(RECON);
-    let ran = map_repo(&phase, spent, alone).await;
+    let ran = map_repo(&phase, spent).await;
     phase.end(shown, spent).await;
     ran
 }
 
-async fn map_repo(phase: &RunnerPhase<'_>, spent: &mut Spent, alone: bool) -> Result<(), Halt> {
+async fn map_repo(phase: &RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
     let (job, work) = (phase.job, phase.work);
+    leave_repo_index(job, work, phase.stop).await;
     let commit = read_trimmed(work.join("repo.sha")).unwrap_or_default();
     let prompt = recon_prompt(&phase.tools.skills.join("security-audit"), job, work, &commit)?;
     let mut runs = phase.runs(RECON, phase.cap, phase.minutes);
-    if alone {
-        runs.hold_nothing_back();
-    } else {
-        runs.keep_each_run_within(money(phase.cap * RECON_SHARE_BESIDE_FIRST_LOOK));
-    }
+    runs.hold_nothing_back();
     runs.ask(Ask { key: RECON.to_string(), job: json!({ "kind": RECON }), prompt, schema: RECON_ANSWER, files: true });
     while let Some(turn) = runs.next(spent).await? {
         match turn {

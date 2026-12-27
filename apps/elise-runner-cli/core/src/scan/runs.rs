@@ -258,7 +258,6 @@ pub(super) struct AgentRuns<'a> {
     out_of_time: bool,
     spare_shares: usize,
     apart: bool,
-    run_ceiling_usd: Option<f64>,
     asks_first: bool,
     own_limit_usd: Option<f64>,
     suspected: Vec<(String, String)>,
@@ -289,7 +288,6 @@ impl<'a> AgentRuns<'a> {
             out_of_time: false,
             spare_shares: 1,
             apart: false,
-            run_ceiling_usd: None,
             asks_first: false,
             own_limit_usd: None,
             suspected: Vec::new(),
@@ -328,10 +326,6 @@ impl<'a> AgentRuns<'a> {
 
     pub(super) fn spend_at_most(&mut self, usd: f64) {
         self.own_limit_usd = Some(usd);
-    }
-
-    pub(super) fn keep_each_run_within(&mut self, usd: f64) {
-        self.run_ceiling_usd = Some(usd);
     }
 
     pub(super) fn spends_apart(&mut self) {
@@ -489,10 +483,6 @@ impl<'a> AgentRuns<'a> {
                 free - for_a_retry
             } else {
                 free / (startable + self.spare_shares) as f64
-            };
-            let share = match (self.run_ceiling_usd, capped_at) {
-                (Some(ceiling), None) => share.min(ceiling),
-                _ => share,
             };
             let mut take = share.max(LEAST_USD.min(free));
             if let Some(before) = capped_at {

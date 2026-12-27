@@ -321,6 +321,9 @@ function groupCount(units, groupSize, atOnce) {
   return rounded <= units && units / rounded >= groupSize / 2 ? rounded : wanted;
 }
 
+// A place is one surface (a route). Whole places go to one group in order while the group stays
+// within the group size; a place over the group size is cut into even parts of at most that size,
+// and its parts stand alone.
 function groupsByPlace(planned, groupSize) {
   const places = new Map();
   for (const unit of planned) {
@@ -329,13 +332,22 @@ function groupsByPlace(planned, groupSize) {
     places.get(key).push(unit);
   }
   const groups = [];
+  let sharing = null;
   for (const units of places.values()) {
-    const parts = Math.ceil(units.length / groupSize);
-    let start = 0;
-    for (let index = 0; index < parts; index += 1) {
-      const size = Math.floor(units.length / parts) + (index < units.length % parts ? 1 : 0);
-      groups.push(units.slice(start, start + size));
-      start += size;
+    if (units.length > groupSize) {
+      const parts = Math.ceil(units.length / groupSize);
+      let start = 0;
+      for (let index = 0; index < parts; index += 1) {
+        const size = Math.floor(units.length / parts) + (index < units.length % parts ? 1 : 0);
+        groups.push(units.slice(start, start + size));
+        start += size;
+      }
+      sharing = null;
+    } else if (sharing && sharing.length + units.length <= groupSize) {
+      sharing.push(...units);
+    } else {
+      sharing = [...units];
+      groups.push(sharing);
     }
   }
   return groups;

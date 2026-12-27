@@ -45,8 +45,7 @@ fn a_route_the_agent_forgot_becomes_a_coverage_unit_and_one_left_out_keeps_its_r
     assert_eq!(surfaces(&result), ["src/api.ts#POST /users", "src/upload.ts#DELETE /files/:id", "src/upload.ts#POST /upload"]);
     assert!(result["files"]["recon-list.applied.json"].as_str().unwrap().contains("answers with a fixed text"), "{result}");
     assert!(result["files"].get("route-list.json").is_none(), "{result}");
-    let runs = stubs.agent_runs();
-    let asked = &runs.iter().find(|run| run.prompt.starts_with("You are the reconnaissance run")).unwrap().prompt;
+    let asked = &stubs.agent_runs()[0].prompt;
     assert!(asked.contains("routes_left_out") && asked.contains("src/upload.ts#DELETE /files/:id"), "{asked}");
     assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("src/upload.ts#DELETE /files/:id"), "{result}");
 }
