@@ -10,17 +10,17 @@ import { usageQuery } from "#/modules/usage";
 import { createScan } from "../api";
 import { reportEvent } from "#/lib/reload-rules";
 import { isScanActive, scansQuery } from "../hooks";
-import type { CreateScanInput } from "../schemas";
+import type { CreateScanInput, SourceProviderValue } from "../schemas";
 
-type ScanVerdictRunProps = { repoId: string; repoUrl: string; commit: string };
+type ScanVerdictRunProps = { repoId: string; repoUrl: string; branch: string; provider: SourceProviderValue };
 
 // -----
-// One click starts the scan the verdict is waiting for: this exact commit.
-// The engine allows one live scan per repository, so it is one scan at a
-// time; the button is off while one runs, and when the month's budget is
-// used up.
+// One click starts the scan the verdict is waiting for: the Branch by name,
+// which reads its newest commit (ADR 0004). The engine allows one live scan
+// per repository, so it is one scan at a time; the button is off while one
+// runs, and when the month's budget is used up.
 // -----
-export function ScanVerdictRun({ repoId, repoUrl, commit }: ScanVerdictRunProps) {
+export function ScanVerdictRun({ repoId, repoUrl, branch, provider }: ScanVerdictRunProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: list } = useQuery({ ...scansQuery(), retry: retryRead });
@@ -50,10 +50,10 @@ export function ScanVerdictRun({ repoId, repoUrl, commit }: ScanVerdictRunProps)
         variant="outline"
         size="sm"
         disabled={start.isPending || reason !== null}
-        onClick={() => start.mutate({ repo: repoUrl, ref: commit })}
+        onClick={() => start.mutate({ provider, repo: repoUrl, ref: branch })}
       >
         <Play className="size-3.5" />
-        {start.isPending ? "Starting…" : "Run the missing scan"}
+        {start.isPending ? "Starting…" : "Scan this branch again"}
       </Button>
       {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
       <PlanLimitNotice error={start.error} />

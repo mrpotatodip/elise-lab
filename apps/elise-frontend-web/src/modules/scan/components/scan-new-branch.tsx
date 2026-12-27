@@ -52,6 +52,7 @@ export function ScanNewBranch({ branches, branchPick, onBranchPick }: ScanNewBra
   if (branches.isPending) return <Skeleton className="h-[3.4rem] w-full" />;
 
   const defaultLabel = branches.defaultBranch === null ? "Default branch" : `${branches.defaultBranch} (default)`;
+  const shown = branchPick === branches.defaultBranch ? SCAN_DEFAULT_BRANCH : branchPick;
   const items = [
     { value: SCAN_DEFAULT_BRANCH, label: defaultLabel },
     ...branches.names.map((name) => ({ value: name, label: name })),
@@ -63,10 +64,10 @@ export function ScanNewBranch({ branches, branchPick, onBranchPick }: ScanNewBra
       <Label htmlFor="scan-branch" className="text-xs text-muted-foreground">
         Branch
       </Label>
-      <Select value={branchPick} items={items} onValueChange={(next) => next !== null && onBranchPick(next)}>
+      <Select value={shown} items={items} onValueChange={(next) => next !== null && onBranchPick(next)}>
         <SelectTrigger
           id="scan-branch"
-          title={items.find((item) => item.value === branchPick)?.label}
+          title={items.find((item) => item.value === shown)?.label}
           className="h-9 w-full min-w-0 font-mono text-[13px] [&>[data-slot=select-icon]]:shrink-0"
         >
           <SelectValue />
