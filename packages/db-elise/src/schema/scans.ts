@@ -50,12 +50,6 @@ import { tenantProjects } from "./tenant-projects";
 
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
 
-// -----
-// What the CLI said about itself when it started a Scan. A claim by the
-// caller, kept for counting only: nothing reads it for a limit, a
-// permission or a screen. agent is a name from the CLI's fixed list, or
-// "unknown".
-// -----
 export type ScanStartHint = { cliVersion: string; terminal: boolean; json: boolean; agent: string };
 
 export type FixCheckProblem = { fingerprint: string; given: boolean };
@@ -198,12 +192,9 @@ export const scans = pgTable(
     maxBudgetUsd: numeric("max_budget_usd", { precision: 10, scale: 2 }).notNull(),
     // Which Anthropic key paid. A scan from before this column was the platform's.
     keySource: text("key_source").$type<ScanKeySourceValue>().notNull().default("platform"),
-    // Who started the Scan and how, written once when the Scan is created and never changed. Null on a Scan from before these columns, and on one the shared API token started. A push to a pull request has a channel and no starter. The starter's name stays (it is the Person's own row); if that row is ever deleted the starter goes null and the channel stays.
     startedBy: uuid("started_by").references(() => partyPersons.partyId, { onDelete: "set null" }),
     startChannel: text("start_channel").$type<ScanStartChannelValue>(),
-    // The CLI access that started it, on the cli channel only. The access row is kept when revoked; if it is ever deleted the Scan keeps its starter and channel and loses only the link.
     cliAccessId: uuid("cli_access_id").references(() => tenantCliAccess.id, { onDelete: "set null" }),
-    // The CLI's hint, cli channel only. Nothing reads it but the launch numbers.
     startHint: jsonb("start_hint").$type<ScanStartHint>(),
     error: text("error"),
     inputTokens: bigint("input_tokens", { mode: "number" }),

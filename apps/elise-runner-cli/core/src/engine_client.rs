@@ -114,12 +114,7 @@ impl<'a> EngineClient<'a> {
     }
 
     pub async fn post_with_start_hint<T: DeserializeOwned>(&self, path: &str, body: &Value, hint: &str) -> Result<T, Denied> {
-        let method = &Method::POST;
-        self.across(|id| async move {
-            let response = self.once_raw(method, path, Some(body), Some(&id), Some(hint)).await?;
-            response.json::<Envelope<T>>().await.map(|envelope| envelope.data).map_err(|_| Denied::Unreadable)
-        })
-        .await
+        self.send_hinted(Method::POST, path, Some(body), Some(hint)).await
     }
 
     pub async fn put<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, Denied> {
@@ -173,8 +168,18 @@ impl<'a> EngineClient<'a> {
     }
 
     async fn send<T: DeserializeOwned>(&self, method: Method, path: &str, body: Option<&Value>) -> Result<T, Denied> {
+        self.send_hinted(method, path, body, None).await
+    }
+
+    async fn send_hinted<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+        start_hint: Option<&str>,
+    ) -> Result<T, Denied> {
         let method = &method;
-        self.across(|id| async move { self.once::<T>(method, path, body, Some(&id)).await }).await
+        self.across(|id| async move { self.once::<T>(method, path, body, Some(&id), start_hint).await }).await
     }
 
     async fn across<T, F, Fut>(&self, attempt: F) -> Result<T, Denied>
@@ -195,7 +200,7 @@ impl<'a> EngineClient<'a> {
     }
 
     async fn own_account(&self) -> Result<String, Denied> {
-        let me: Me = self.once(&Method::GET, "/me", None, None).await?;
+        let me: Me = self.once(&Method::GET, "/me", None, None, None).await?;
         match <[MeAccount; 1]>::try_from(me.accounts) {
             Ok([account]) => Ok(account.id),
             Err(_) => Err(Denied::Refused(OTHER_ACCOUNT.to_string())),
@@ -208,8 +213,9 @@ impl<'a> EngineClient<'a> {
         path: &str,
         body: Option<&Value>,
         account: Option<&str>,
+        start_hint: Option<&str>,
     ) -> Result<T, Denied> {
-        let response = self.once_raw(method, path, body, account, None).await?;
+        let response = self.once_raw(method, path, body, account, start_hint).await?;
         response.json::<Envelope<T>>().await.map(|envelope| envelope.data).map_err(|_| Denied::Unreadable)
     }
 

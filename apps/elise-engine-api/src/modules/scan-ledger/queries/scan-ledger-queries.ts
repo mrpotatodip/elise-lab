@@ -26,6 +26,7 @@ import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modu
 import type { ScanPage, ScanPatch, ScanReads, ScanRepo, ScanStart } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
+  personNameOf,
   recordedModelOf,
   repoIdentityOf,
   sameRepoIdentity,
@@ -63,7 +64,7 @@ const runnersOf = (db: AppDbType, ids: string[]) =>
     catch: toDbError,
   });
 
-const startersOf = (db: AppDbType, rows: ScanRow[]): Effect.Effect<Map<string, string>, DbError> => {
+const startersOf = (db: AppDbType, rows: ScanRow[]): Effect.Effect<Map<string, string | null>, DbError> => {
   const ids = [...new Set(rows.flatMap((row) => (row.startedBy === null ? [] : [row.startedBy])))];
   return ids.length === 0
     ? Effect.succeed(new Map())
@@ -75,7 +76,7 @@ const startersOf = (db: AppDbType, rows: ScanRow[]): Effect.Effect<Map<string, s
             .where(inArray(partyPersons.partyId, ids)),
         catch: toDbError,
       }).pipe(
-        Effect.map((people) => new Map(people.map((p) => [p.id, `${p.firstName} ${p.lastName}`.trim()] as const))),
+        Effect.map((people) => new Map(people.map((p) => [p.id, personNameOf(p.firstName, p.lastName)] as const))),
       );
 };
 
@@ -108,7 +109,7 @@ const runnerOfJob = (job: RunnerJob | undefined) =>
     ? {
         id: job.id,
         name: job.name,
-        ownerName: job.ownerFirstName === null ? null : `${job.ownerFirstName} ${job.ownerLastName}`.trim(),
+        ownerName: personNameOf(job.ownerFirstName, job.ownerLastName),
       }
     : null;
 
@@ -136,9 +137,19 @@ export const activeScansEffect = (
             found.map((row) => row.id),
           );
     const { rows, jobs: runners } = yield* openStatusText(unsealer, found, foundJobs);
+    const starters = yield* startersOf(db, found);
     return rows.map((row) => {
       const job = runners.find((runner) => runner.scanId === row.id);
-      return scanRowToStatus(row, [], null, runnerOfJob(job), null, job?.optionsJson);
+      return scanRowToStatus(
+        row,
+        [],
+        null,
+        runnerOfJob(job),
+        null,
+        job?.optionsJson,
+        null,
+        row.startedBy === null ? null : (starters.get(row.startedBy) ?? null),
+      );
     });
   });
 

@@ -132,8 +132,7 @@ export const ScanSummarySchema = z.object({
 // -----
 // The Runner a scan ran on: its ID and the name the account gave
 // it. The name stays after the Runner is removed. Absent for a
-// scan that ran in EliseLAB's cloud. ownerName is the Runner
-// owner's name, null when the name is gone.
+// scan that ran in EliseLAB's cloud.
 // -----
 export const ScanRunnerSchema = z.object({
   id: z.uuid(),
@@ -141,11 +140,6 @@ export const ScanRunnerSchema = z.object({
   ownerName: z.string().nullish(),
 });
 
-// -----
-// Who started a Scan (the Starter): the person's name, null inside
-// when the name is gone. The email, the CLI access and the hint
-// never appear. A Scan with no Starter answers null for the whole.
-// -----
 export const ScanStarterSchema = z.object({ name: z.string().nullable() });
 
 export const CommitTotalsSchema = z.object({

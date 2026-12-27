@@ -71,10 +71,7 @@ export const submitResumeSvc = (
         (newScanId, holdUsd) => deps.holdCredit(db, accountId, newScanId, holdUsd),
         ownedSourcesOf,
         undefined,
-        actorUserId,
-        scanId,
-        undefined,
-        start,
+        { actorUserId, resumesScanId: scanId, start },
       );
     }),
   ).pipe(

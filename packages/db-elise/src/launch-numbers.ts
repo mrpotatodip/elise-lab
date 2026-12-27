@@ -69,7 +69,6 @@ function summarizeStarts(rows: StartRow[]) {
   };
 }
 
-// A Scan with no hint is never an agent's. A terminal-less Scan or a known agent name is.
 async function countStarts(db: LaunchNumbersDb, accounts: string[], now: Date) {
   const hint = sql`${scans.startHint}`;
   const rows: StartRow[] = await db

@@ -231,6 +231,10 @@ describe("neonScanRepo", () => {
     const repo = neonScanRepo(test.http);
     await queue(repo, paramsFor(acme, "act-cloud"));
     await queue(repo, paramsFor(acme, "act-on-runner"));
+    await test.raw
+      .update(scans)
+      .set({ startedBy: acmePartyId, startChannel: "dashboard" })
+      .where(eq(scans.id, "act-on-runner"));
     const [runner] = await test.raw
       .insert(tenantRunners)
       .values({ tenantId: acme, name: "desk", createdBy: acmePartyId })
@@ -248,10 +252,9 @@ describe("neonScanRepo", () => {
 
     const active = await Effect.runPromise(repo.activeSince(acme, Date.now()));
 
-    expect(active.find((scan) => scan.scanId === "act-on-runner")?.runner).toMatchObject({
-      id: runner.id,
-      name: "desk",
-    });
+    const onRunner = active.find((scan) => scan.scanId === "act-on-runner");
+    expect(onRunner?.runner).toEqual({ id: runner.id, name: "desk", ownerName: "Ada Rossi" });
+    expect(onRunner?.startedBy).toEqual({ name: "Ada Rossi" });
     expect(active.find((scan) => scan.scanId === "act-cloud")?.runner ?? null).toBeNull();
   });
 

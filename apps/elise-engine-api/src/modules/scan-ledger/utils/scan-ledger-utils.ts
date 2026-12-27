@@ -21,6 +21,9 @@ const phasesOf = (stored: ScanRow["phaseUsage"]) => {
   return parsed.success ? parsed.data : null;
 };
 
+export const personNameOf = (firstName: string | null, lastName: string | null): string | null =>
+  `${firstName ?? ""} ${lastName ?? ""}`.trim() || null;
+
 export const recordedModelOf = ({ options, runnerId }: Pick<ScanParams, "options" | "runnerId">) =>
   options.ownModel === true && runnerId !== undefined ? SCAN_MODEL_UNREPORTED : options.model;
 

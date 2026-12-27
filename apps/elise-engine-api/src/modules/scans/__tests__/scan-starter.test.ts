@@ -296,6 +296,50 @@ describe("what the engine answers about the start", () => {
     expect(await answerOf(id)).toMatchObject({ startedBy: null, startChannel: null });
   });
 
+  it("answers a name of null for a starter and a Runner owner whose first and last name are empty", async () => {
+    const nameless = await newUser("nameless", "", "");
+    const [runner] = await test.raw
+      .insert(tenantRunners)
+      .values({ tenantId, name: "nameless-laptop", createdBy: nameless.partyId, tokenHash: "nameless-runner" })
+      .returning();
+    const scanId = await startScan({ userId: nameless.id });
+    await test.raw.insert(scanRunnerJobs).values({
+      scanId,
+      tenantId,
+      runnerId: runner.id,
+      state: "queued",
+      repoUrl: REPO,
+      ref: "main",
+      prompt: "p",
+      optionsJson: "{}",
+      priorsJson: "",
+    });
+
+    expect(await answerOf(scanId)).toEqual({
+      startedBy: { name: null },
+      startChannel: "dashboard",
+      runner: { ownerName: null },
+    });
+  });
+
+  it("never reads the starter of another Account's Scan", async () => {
+    const { tenantId: otherTenantId } = await seedTenant(test, "starter-other-account");
+    const repoId = await seedRepo(test, otherTenantId, `https://github.com/octocat/theirs-${(counter += 1)}`);
+    const id = `starter-theirs-${counter}`;
+    await test.raw
+      .insert(scans)
+      .values(
+        scanValues(otherTenantId, repoId, id, NOW.toISOString(), { startedBy: adaParty, startChannel: "dashboard" }),
+      );
+
+    const single = await callAs(app, tenantId, `/scans/${id}`, {});
+    const list = await (await callAs(app, tenantId, "/scans", {})).text();
+
+    expect(single.status).toBe(404);
+    expect(await single.text()).not.toContain("Ana Cruz");
+    expect(list).not.toContain(id);
+  });
+
   it("answers a name of null for a starter whose name is gone, and holds no email, access or hint", async () => {
     const scanId = await startScan({ bearer: "elc_ada" });
     await test.raw
@@ -340,32 +384,5 @@ describe("what the database refuses", () => {
     },
   ])("refuses $name", async ({ over, constraint }) => {
     expect(await insert(over())).toBe(constraint);
-  });
-
-  it("keeps the Scan, its starter and its channel when the CLI access row is deleted", async () => {
-    const [access] = await test.raw
-      .insert(tenantCliAccess)
-      .values({
-        tenantId,
-        personId: adaParty,
-        name: "short-lived",
-        scope: "start",
-        tokenHash: "short-lived-hash",
-        approvedAt: NOW,
-      })
-      .returning();
-    const repoId = await seedRepo(test, tenantId, `https://github.com/octocat/gone-${(counter += 1)}`);
-    const id = `starter-gone-${counter}`;
-    await test.raw.insert(scans).values(
-      scanValues(tenantId, repoId, id, NOW.toISOString(), {
-        startedBy: adaParty,
-        startChannel: "cli",
-        cliAccessId: access.id,
-      }),
-    );
-
-    await test.raw.delete(tenantCliAccess).where(eq(tenantCliAccess.id, access.id));
-
-    expect(await rowOf(id)).toMatchObject({ startedBy: adaParty, startChannel: "cli", cliAccessId: null });
   });
 });

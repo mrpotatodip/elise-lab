@@ -75,6 +75,13 @@ export const requireFreeStarterEffect = (
   );
 };
 
+type QueueScanOptions = {
+  actorUserId?: string;
+  resumesScanId?: string;
+  diff?: DiffScanInput;
+  start?: ScanStart;
+};
+
 export const queueScanSvc = (
   env: CreateScanEnv,
   repo: Pick<
@@ -96,10 +103,7 @@ export const queueScanSvc = (
   hold?: HoldCredit,
   runnerSources?: RunnerSources,
   linkArchive?: LinkArchive,
-  actorUserId?: string,
-  resumesScanId?: string,
-  diff?: DiffScanInput,
-  start?: ScanStart,
+  { actorUserId, resumesScanId, diff, start }: QueueScanOptions = {},
 ): Effect.Effect<QueuedScan, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
     const diffBase = diff === undefined ? undefined : (normalizeBranchName(diff.base) ?? undefined);
@@ -333,7 +337,7 @@ export const createScanSvc = (
   release?: ReleaseCredit,
   diff?: DiffScanInput,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
-  queueScanSvc(env, repo, accountId, input, spend, hold, runnerSources, undefined, undefined, undefined, diff).pipe(
+  queueScanSvc(env, repo, accountId, input, spend, hold, runnerSources, undefined, { diff }).pipe(
     Effect.flatMap((queued) => startScanSvc(env, queued, (error) => abandonScanSvc(repo, queued, error, release))),
   );
 
@@ -378,10 +382,7 @@ export const submitScanSvc = (
               (scanId, holdUsd) => deps.holdCredit(db, accountId, scanId, holdUsd),
               (runnerId) => deps.connectedRunnerSources(db, accountId, runnerId, actorUserId),
               (link) => deps.linkArchive(db, accountId, link),
-              actorUserId,
-              undefined,
-              undefined,
-              start,
+              { actorUserId, start },
             ),
           ),
         ),
