@@ -5,7 +5,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "#/components/
 import { retryRead } from "#/lib/engine-timeout";
 import { SCAN_EFFORT_NAMES, SCAN_MODEL_NAMES, SCAN_PROFILE_NAMES } from "../constants";
 import type { ScanStatus } from "../schemas";
-import { scanDuration, scanReviewKind } from "../utils";
+import { scanDuration, scanReviewKind, scanStarterFact } from "../utils";
 import { ScanTime } from "./scan-time";
 import { useQuery } from "@tanstack/react-query";
 import { creditQuery } from "#/modules/credit";
@@ -45,6 +45,8 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
   ) : null;
   const folders =
     scan.scopePaths && scan.scopePaths.length > 0 ? <Fact label="Folders">{scan.scopePaths.join(", ")}</Fact> : null;
+  const starter = scanStarterFact(scan);
+  const startedBy = starter ? <Fact label="Started by">{starter}</Fact> : null;
   const profile = scan.skill === "full" ? `, ${labelOf(SCAN_PROFILE_NAMES, scan.profile).toLowerCase()}` : "";
   const kind = scan.verifyOnly ? scanReviewKind(scan) : `${scanReviewKind(scan)}${profile}`;
   if (scan.status !== "succeeded") {
@@ -76,6 +78,7 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
           <Fact label="Started">
             <ScanTime value={scan.createdAt} />
           </Fact>
+          {startedBy}
           <Fact label="Ran for">{took ?? "Not recorded"}</Fact>
         </ScanSetupColumn>
       </Card>
@@ -107,6 +110,7 @@ export function ScanRunDetails({ scan }: { scan: ScanStatus }) {
               <Fact label="Effort">{labelOf(SCAN_EFFORT_NAMES, scan.effort)}</Fact>
               {spendLimit}
               {folders}
+              {startedBy}
             </dl>
           </CardContent>
         </CollapsiblePanel>
