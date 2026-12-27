@@ -20,6 +20,11 @@ export const TRACE_PHASE_COPY = {
 
 export const TRACE_NO_PHASE_COPY = "Scan";
 
+export const TRACE_CANDIDATES_COPY = {
+  one: "possible problem found so far. Each is checked before it shows as a Finding.",
+  many: "possible problems found so far. Each is checked before it shows as a Finding.",
+};
+
 // -----
 // The notice shows when nothing new arrived for this long. It only informs:
 // the Scan is not stopped or failed by it.

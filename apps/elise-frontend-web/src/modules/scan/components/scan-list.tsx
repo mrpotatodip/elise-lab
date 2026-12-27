@@ -14,7 +14,7 @@ import { fetchScans } from "../api";
 import { SCAN_MODEL_NAMES } from "../constants";
 import { scansQuery } from "../hooks";
 import type { ScanState, ScanStatus } from "../schemas";
-import { scanCost, scanNoSummaryText, scanPlural, scanReviewKind } from "../utils";
+import { scanCost, scanNoSummaryText, scanPlural, scanReviewKind, scanStarterInList } from "../utils";
 import { ScanListSummary } from "./scan-list-summary";
 import { INLINE_LINK_CLASS } from "#/modules/shared";
 import { ScanNewDialog } from "./scan-new-dialog";
@@ -131,7 +131,23 @@ const columns = column.columns([
       </>
     ),
   }),
-  column.display({ id: "started", header: "Started", cell: ({ row }) => <ScanTime value={row.original.createdAt} /> }),
+  column.display({
+    id: "started",
+    header: "Started",
+    cell: ({ row }) => {
+      const starter = scanStarterInList(row.original);
+      return (
+        <>
+          <ScanTime value={row.original.createdAt} />
+          {starter && (
+            <span title={starter} className="block max-w-40 truncate text-xs text-muted-foreground">
+              {starter}
+            </span>
+          )}
+        </>
+      );
+    },
+  }),
   column.display({
     id: "stop",
     header: () => <span className="sr-only">Stop</span>,

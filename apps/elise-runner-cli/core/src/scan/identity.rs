@@ -25,7 +25,7 @@ pub(super) const CLASSES: [&str; 19] = [
     "desktop_mobile_and_local_ipc",
 ];
 
-const QUOTE_MAX: usize = 500;
+pub(super) const QUOTE_MAX: usize = 500;
 const FUNCTION_MAX: usize = 200;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -82,7 +82,7 @@ impl Ord for Identity {
     }
 }
 
-fn squashed(text: &str) -> String {
+pub(super) fn squashed(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

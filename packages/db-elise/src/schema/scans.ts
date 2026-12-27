@@ -24,6 +24,7 @@ import {
   REPO_FINDING_STATE_VALUES,
   SCAN_KEY_SOURCE_VALUES,
   SCAN_KIND_VALUES,
+  SCAN_START_CHANNEL_VALUES,
   SCAN_STATE_VALUES,
   SCAN_STEP_VALUES,
   SOURCE_PROVIDER_VALUES,
@@ -36,16 +37,20 @@ import {
   type FixCheckAnswerValue,
   type ScanKeySourceValue,
   type ScanKindValue,
+  type ScanStartChannelValue,
   type ScanPhaseUsage,
   type ScanStateValue,
   type ScanStepValue,
   type SourceProviderValue,
 } from "@repo/contracts/elise";
-import { parties } from "./party";
+import { parties, partyPersons } from "./party";
 import { tenants } from "./tenant";
+import { tenantCliAccess } from "./tenant-cli-access";
 import { tenantProjects } from "./tenant-projects";
 
 const inList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
+
+export type ScanStartHint = { cliVersion: string; terminal: boolean; json: boolean; agent: string };
 
 export type FixCheckProblem = { fingerprint: string; given: boolean };
 
@@ -187,6 +192,10 @@ export const scans = pgTable(
     maxBudgetUsd: numeric("max_budget_usd", { precision: 10, scale: 2 }).notNull(),
     // Which Anthropic key paid. A scan from before this column was the platform's.
     keySource: text("key_source").$type<ScanKeySourceValue>().notNull().default("platform"),
+    startedBy: uuid("started_by").references(() => partyPersons.partyId, { onDelete: "set null" }),
+    startChannel: text("start_channel").$type<ScanStartChannelValue>(),
+    cliAccessId: uuid("cli_access_id").references(() => tenantCliAccess.id, { onDelete: "set null" }),
+    startHint: jsonb("start_hint").$type<ScanStartHint>(),
     error: text("error"),
     inputTokens: bigint("input_tokens", { mode: "number" }),
     outputTokens: bigint("output_tokens", { mode: "number" }),
@@ -214,6 +223,22 @@ export const scans = pgTable(
     chkFinishedAt: check(
       "scans_finished_at",
       sql`(${t.finishedAt} is not null) = (${t.status} in ('succeeded', 'failed', 'stopped'))`,
+    ),
+    chkStartChannel: check(
+      "scans_start_channel",
+      sql`${t.startChannel} is null or ${t.startChannel} in (${inList(SCAN_START_CHANNEL_VALUES)})`,
+    ),
+    chkStartStarterChannel: check(
+      "scans_start_starter_channel",
+      sql`${t.startedBy} is null or ${t.startChannel} is not null`,
+    ),
+    chkStartCliAccessChannel: check(
+      "scans_start_cli_access_channel",
+      sql`${t.cliAccessId} is null or ${t.startChannel} = 'cli'`,
+    ),
+    chkStartPullRequestStarter: check(
+      "scans_start_pull_request_starter",
+      sql`${t.startedBy} is null or ${t.startChannel} is distinct from 'pull_request'`,
     ),
     chkEndedStep: check("scans_ended_step", sql`${t.step} is null or ${t.status} in ('queued', 'running')`),
     chkSucceededResult: check(

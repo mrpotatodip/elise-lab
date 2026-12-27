@@ -30,7 +30,7 @@ const RULES: [(&str, &[&str]); 6] = [
     ("reads an object from bytes", &["ObjectInputStream", "pickle.loads(", "yaml.load("]),
 ];
 
-fn skipped(path: &str) -> bool {
+pub fn holds_test_or_built_code(path: &str) -> bool {
     path.split('/').any(|part| matches!(part, "node_modules" | "test" | "tests" | "__tests__" | "target" | "build" | "dist"))
         || [".test.", ".spec.", ".min."].iter().any(|part| path.contains(part))
 }
@@ -42,7 +42,7 @@ fn is_comment(line: &str) -> bool {
 
 pub fn find_marks(repo: &Path, files: &[RepoFile]) -> Marks {
     let mut sorted: Vec<&RepoFile> =
-        files.iter().filter(|file| !file.binary && file.bytes <= MAX_FILE_BYTES && !skipped(&file.path)).collect();
+        files.iter().filter(|file| !file.binary && file.bytes <= MAX_FILE_BYTES && !holds_test_or_built_code(&file.path)).collect();
     sorted.sort_by(|a, b| a.path.cmp(&b.path));
     let mut all = Vec::new();
     for file in sorted {
@@ -74,7 +74,7 @@ pub fn marks_text(marks: &[Mark]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hunt_packs::write_hunt_packs;
+    use crate::hunt_packs::{write_hunt_packs, Groups};
     use crate::repo_files::list_files;
     use std::fs;
 
@@ -126,7 +126,7 @@ mod tests {
         fs::write(out.join("coverage-ledger.json"), r#"[{"coverage_id":"u1","starting_paths":["src/a.js"]}]"#).unwrap();
         fs::write(out.join("hunter-assignments.json"), r#"{"groups":[{"coverage_ids":["u1"]}]}"#).unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert!(pack.contains("never a Finding"), "{pack}");

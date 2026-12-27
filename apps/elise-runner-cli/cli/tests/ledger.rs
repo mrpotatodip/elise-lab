@@ -13,6 +13,21 @@ fn paired(engine: &Engine) -> Runner {
     runner
 }
 
+const DIFF: &str = "diff --git a/src/guard.ts b/src/guard.ts
+--- a/src/guard.ts
++++ b/src/guard.ts
+@@ -9,0 +9,2 @@
++launchTheMissiles();
++andMore();
+";
+
+fn diff_job(scan_id: &str, phase_prompts: [&str; 4]) -> String {
+    let mut job: serde_json::Value = serde_json::from_str(&job_with_profile(scan_id, "standard", phase_prompts)).unwrap();
+    job["ref"] = "feature/login".into();
+    job["diffBase"] = "main".into();
+    job.to_string()
+}
+
 fn ledger_of(result: &serde_json::Value) -> Vec<serde_json::Value> {
     serde_json::from_str(result["files"]["coverage-ledger.json"].as_str().unwrap()).unwrap()
 }
@@ -72,7 +87,7 @@ fn each_hunter_group_gets_a_hunt_pack_of_its_starting_files_and_the_packs_are_no
     assert_eq!(result["state"], "succeeded", "{result}");
     let section = |name: &str| format!("## src/{name}.ts\n{}\n", format!("export const {name} = 1;\n").repeat(5));
     let seen = result["files"]["seen-group-1.md"].as_str().unwrap();
-    assert!(seen.contains(&section("upload")), "{seen}");
+    assert!(seen.contains(&section("api")) && seen.contains(&section("upload")), "{seen}");
     assert!(result["files"].get("hunt-packs").is_none(), "{result}");
 }
 
@@ -98,20 +113,81 @@ fn a_small_ledger_is_one_group_holding_every_planned_unit_once() {
     let (_, result) = &engine.results()[0];
     assert_eq!(result["state"], "succeeded", "{result}");
     let groups = assignments_of(result);
-    assert_eq!(groups.len(), 1, "{groups:?}");
+    assert_eq!(groups.len(), 1, "two small routes, one hunter: {groups:?}");
+    let mut assigned: Vec<String> = groups.iter().flat_map(ids_of).collect();
+    assigned.sort();
     let mut all: Vec<String> = ledger_of(result).iter().map(|unit| unit["coverage_id"].as_str().unwrap().to_string()).collect();
     all.sort();
-    assert_eq!(ids_of(&groups[0]), all);
+    assert_eq!(assigned, all);
 }
 
 #[test]
-fn a_large_ledger_is_split_into_even_groups_a_multiple_of_the_hunters_at_once_with_subsystems_kept_together() {
+fn a_full_scan_gives_a_hunter_whole_places_up_to_ten_units_and_never_part_of_one() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     runner.stub_tools(&["claude", "real-node"]);
     engine.queue_job(job_with_profile(
         "scan_b",
         "standard",
+        ["phase=recon list=big cost=1", "phase=hunt cost=1", "phase=check real=1 cost=1", "phase=report cost=1"],
+    ));
+
+    let output = runner.run(&["run", "--once"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let ledger = ledger_of(result);
+    assert_eq!(ledger.len(), 250);
+    let groups = assignments_of(result);
+    let sizes: Vec<usize> = groups.iter().map(|group| ids_of(group).len()).collect();
+    assert_eq!(sizes, [10].repeat(25), "two places of five units to a hunter");
+    let surface_of = |id: &str| ledger.iter().find(|unit| unit["coverage_id"] == id).unwrap()["surface"].as_str().unwrap().to_string();
+    let mut places_seen = std::collections::BTreeSet::new();
+    for group in &groups {
+        let surfaces: std::collections::BTreeSet<String> = ids_of(group).iter().map(|id| surface_of(id)).collect();
+        for surface in surfaces {
+            assert!(places_seen.insert(surface.clone()), "{surface} is in two hunters");
+            let in_group = ids_of(group).iter().filter(|id| surface_of(id) == surface).count();
+            assert_eq!(in_group, 5, "all attack classes of {surface} with one hunter");
+        }
+    }
+    let mut assigned: Vec<String> = groups.iter().flat_map(ids_of).collect();
+    assigned.sort();
+    let mut all: Vec<String> = ledger.iter().map(|unit| unit["coverage_id"].as_str().unwrap().to_string()).collect();
+    all.sort();
+    assert_eq!(assigned, all, "every unit once");
+}
+
+#[test]
+fn a_place_of_more_than_ten_units_is_split_evenly_and_stays_one_place() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    runner.stub_tools(&["claude", "real-node"]);
+    engine.queue_job(job_with_profile(
+        "scan_w",
+        "standard",
+        ["phase=recon list=wide cost=1", "phase=hunt cost=1", "phase=check real=1 cost=1", "phase=report cost=1"],
+    ));
+
+    let output = runner.run(&["run", "--once"], "");
+
+    assert_eq!(output.code, 0, "{}{}", output.stdout, output.stderr);
+    let (_, result) = &engine.results()[0];
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(ledger_of(result).len(), 20);
+    let sizes: Vec<usize> = assignments_of(result).iter().map(|group| ids_of(group).len()).collect();
+    assert_eq!(sizes, [10, 10]);
+}
+
+#[test]
+fn a_large_ledger_of_a_diff_scan_is_split_into_even_groups_a_multiple_of_the_hunters_at_once_with_subsystems_kept_together() {
+    let engine = Engine::start();
+    let mut runner = paired(&engine);
+    let stubs = runner.stub_tools(&["claude", "real-node"]);
+    stubs.script_diff(DIFF);
+    engine.queue_job(diff_job(
+        "scan_b",
         ["phase=recon list=big cost=1", "phase=hunt cost=1", "phase=check real=1 cost=1", "phase=report cost=1"],
     ));
 
@@ -144,13 +220,10 @@ fn the_group_count_rounds_up_to_the_hunters_at_once_unless_that_leaves_groups_un
     for (units, groups) in [(43, 3), (44, 3), (45, 6)] {
         let engine = Engine::start();
         let mut runner = paired(&engine);
-        runner.stub_tools(&["claude", "real-node"]);
+        let stubs = runner.stub_tools(&["claude", "real-node"]);
+        stubs.script_diff(DIFF);
         let recon = format!("phase=recon list=units{units} cost=1");
-        engine.queue_job(job_with_profile(
-            "scan_h",
-            "standard",
-            [&recon, "phase=hunt cost=1", "phase=check real=1 cost=1", "phase=report cost=1"],
-        ));
+        engine.queue_job(diff_job("scan_h", [&recon, "phase=hunt cost=1", "phase=check real=1 cost=1", "phase=report cost=1"]));
 
         let output = runner.run(&["run", "--once"], "");
 

@@ -57,7 +57,7 @@ export function memoryScanRepo() {
         return found;
       }),
     restoreRepo: () => Effect.void,
-    create: (params, repoId, nowMs) =>
+    create: (params, repoId, nowMs, start) =>
       Effect.suspend(() => {
         const live = [...rows.values()].find((row) => row.repoId === repoId && isLive(row, nowMs));
         if (live) return Effect.fail(new Conflict({ message: `This repo already has an active scan: ${live.scanId}` }));
@@ -72,6 +72,8 @@ export function memoryScanRepo() {
           resumesScanId: params.resumesScanId ?? null,
           fixCheckOf: params.fixCheckOf ?? null,
           kind: params.kind ?? "full",
+          startChannel: start?.channel ?? null,
+          startedBy: start?.channel === "dashboard" || start?.channel === "cli" ? { name: null } : null,
           branch: null,
           branchId: null,
           untrackedReason: null,

@@ -43,9 +43,17 @@ pub struct Summary {
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct RunnerRef {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub owner_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct StartedBy {
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -74,6 +82,10 @@ pub struct ScanDetail {
     pub verify_only: bool,
     #[serde(default)]
     pub kind: Option<String>,
+    #[serde(default)]
+    pub start_channel: Option<String>,
+    #[serde(default)]
+    pub started_by: Option<StartedBy>,
     pub resumes_scan_id: Option<String>,
     pub resumed_by_scan_id: Option<String>,
     pub usage: Option<Spend>,
@@ -118,6 +130,6 @@ pub async fn stop(client: &EngineClient<'_>, scan_id: &str) -> Result<ScanDetail
     client.post(&format!("/scans/{scan_id}/stop"), &json!({})).await
 }
 
-pub async fn resume(client: &EngineClient<'_>, scan_id: &str) -> Result<Queued, Denied> {
-    client.post(&format!("/scans/{scan_id}/resume"), &json!({})).await
+pub async fn resume(client: &EngineClient<'_>, scan_id: &str, start_hint: &str) -> Result<Queued, Denied> {
+    client.post_with_start_hint(&format!("/scans/{scan_id}/resume"), &json!({}), start_hint).await
 }

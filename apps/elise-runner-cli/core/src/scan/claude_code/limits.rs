@@ -111,11 +111,12 @@ pub(in super::super) fn agent_args(model: &str, effort: &str, offered: &[&str], 
     args
 }
 
-pub(super) fn read_only_args(model: &str, effort: &str, answer_schema: &str, budget_usd: f64) -> Vec<String> {
+pub(super) fn read_only_args(model: &str, effort: &str, answer_schema: &str, files: bool, budget_usd: f64) -> Vec<String> {
     let mut args = base_args(model, effort, budget_usd);
     args.extend(["--permission-mode".to_string(), "dontAsk".to_string()]);
     args.extend(["--json-schema".to_string(), answer_schema.to_string()]);
-    args.extend(["--tools".to_string(), READ_ONLY_TOOLS.join(",")]);
+    let offered = if files { READ_ONLY_TOOLS.join(",") } else { String::new() };
+    args.extend(["--tools".to_string(), offered]);
     args
 }
 

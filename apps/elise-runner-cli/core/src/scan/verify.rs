@@ -1,5 +1,6 @@
 use super::answer::{check_places, from_the_root};
 use super::files::{append_to_log, collect, Report};
+use super::hub::Hub;
 use super::job::Job;
 use super::partial::{PARTIAL_MONEY, PARTIAL_TIME};
 use super::phases::{Halt, ScanPlace, PHASES, VALIDATED_AFTER};
@@ -182,9 +183,10 @@ pub(super) async fn verify_fixes(
         None => write_checkpoint(work, job, &[], 0.0),
     }
     let (phase, minutes) = PHASES.into_iter().find(|(name, _)| *name == VALIDATED_AFTER).unwrap_or(PHASES[0]);
-    let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event };
+    let hub = Hub::new();
+    let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event, hub: &hub };
     let groups = groups_of(job);
-    let shown = step.begin(phase, &spent);
+    let shown = step.begin(phase);
     let ran = verify_groups(&step, phase, &groups, &mut spent).await;
     step.end(shown, &spent).await;
     if let Some(total) = spent.total() {
@@ -223,7 +225,7 @@ async fn verify_groups(
         let key = runs.kept_key(&job).unwrap_or_else(|| ids.take("verifier"));
         let prompt = prompt(&skill, file.as_deref(), problems)?;
         asked.insert(key.clone(), problems);
-        runs.ask(Ask { key, job, prompt, schema: VERIFY_ANSWER });
+        runs.ask(Ask { key, job, prompt, schema: VERIFY_ANSWER, files: true });
     }
     let mut answered = HashMap::new();
     let mut partial_line = None;

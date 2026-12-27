@@ -7,4 +7,5 @@ export * from "./scan-full-screen-dialog";
 export * from "./scan-report-copy";
 export * from "./scan-resume-copy";
 export * from "./scan-source-copy";
+export * from "./scan-starter-copy";
 export * from "./scan-trace-copy";
