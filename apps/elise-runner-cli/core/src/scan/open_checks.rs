@@ -114,7 +114,7 @@ pub(super) async fn look_again(
         let key = runs.kept_key(&job).unwrap_or_else(|| ids.take("open-checker"));
         let prompt = prompt(&skill, phase.job, phase.work, fingerprint, problem)?;
         asked.insert(key.clone(), fingerprint.clone());
-        runs.ask(Ask { key, job, prompt, schema: LOOK_ANSWER });
+        runs.ask(Ask { key, job, prompt, schema: LOOK_ANSWER, files: true });
     }
     while let Some(turn) = runs.next(spent).await? {
         let reply = match turn {

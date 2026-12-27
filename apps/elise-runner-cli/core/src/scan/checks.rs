@@ -25,6 +25,7 @@ const VALIDATE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(super) const HUNTER_ASSIGNMENTS_FILE: &str = "hunter-assignments.json";
 const HUNTER_GROUP_UNITS: usize = 15;
+const PLACES_GROUP_UNITS: usize = 10;
 const AGENTS_AT_ONCE: usize = 6;
 
 pub(super) async fn check_after(
@@ -48,7 +49,7 @@ pub(super) async fn check_after(
             .await?;
     }
     if phase == "recon" && ledger.is_file() {
-        write_hunter_assignments(tools, work, stop).await?;
+        write_hunter_assignments(tools, job, work, stop).await?;
         leave_hunt_packs(job, work, stop).await;
     }
     Ok(())
@@ -78,15 +79,18 @@ pub(super) async fn apply_phase_files(tools: &Tools, job: &Job, work: &Path, pha
     Ok(changed)
 }
 
-pub(super) async fn write_hunter_assignments(tools: &Tools, work: &Path, stop: &Stop) -> Result<(), CheckFailure> {
+pub(super) async fn write_hunter_assignments(tools: &Tools, job: &Job, work: &Path, stop: &Stop) -> Result<(), CheckFailure> {
     let out = work.join("out");
-    let args = [
+    let mut args = vec![
         PathBuf::from("assign"),
         out.join("coverage-ledger.json"),
         out.join(HUNTER_ASSIGNMENTS_FILE),
-        PathBuf::from(HUNTER_GROUP_UNITS.to_string()),
+        PathBuf::from(if job.is_diff_scan() { HUNTER_GROUP_UNITS } else { PLACES_GROUP_UNITS }.to_string()),
         PathBuf::from(AGENTS_AT_ONCE.to_string()),
     ];
+    if !job.is_diff_scan() {
+        args.push(PathBuf::from("place"));
+    }
     match skill_script_said(tools, work, stop, "build-coverage-ledger.cjs", &args, HUNTER_ASSIGNMENTS_FILE).await? {
         Ok(()) => Ok(()),
         Err(said) => Err(CheckFailure::Environment(format!(

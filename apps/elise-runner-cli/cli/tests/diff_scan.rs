@@ -98,5 +98,12 @@ fn the_new_flow_hunts_only_the_changed_code_and_covers_every_changed_file_that_h
     assert!(surfaces.iter().all(|surface| !surface.contains("DELETE")), "no route of an unchanged file is added: {surfaces:?}");
     let hunters: Vec<_> = runs.iter().filter(|run| run.prompt.starts_with("You are one hunter")).collect();
     assert!(!hunters.is_empty() && hunters.iter().all(|run| run.prompt.contains("Hunt only the changed code")), "{}", hunters.len());
+    assert!(hunters.iter().all(|run| run.value_of("--tools") == Some("Read,Glob,Grep")), "a diff Scan's hunters keep file access");
+    for asked in ["## Structured hunter result", "report-schema.json, whose confirmed and needs_validation branches"] {
+        assert!(hunters.iter().all(|run| run.prompt.contains(asked)), "a diff Scan's hunters write whole records: {asked}");
+    }
+    assert!(hunters.iter().all(|run| !run.prompt.contains("has no trace, evidence, severity or description")));
+    let spent: Vec<&str> = result["usage"].as_array().unwrap().iter().map(|phase| phase["phase"].as_str().unwrap()).collect();
+    assert_eq!(spent, ["recon", "hunt"], "no run reads the code for leads");
     assert_eq!(result["state"], "succeeded", "{result}");
 }

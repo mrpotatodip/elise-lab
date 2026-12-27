@@ -96,6 +96,17 @@ fn big_list() -> String {
     format!(r#"{{"entries":[{}]}}"#, entries.join(","))
 }
 
+fn wide_list() -> String {
+    let entries: Vec<String> = (0..4)
+        .map(|n| {
+            format!(
+                r#"{{"surface":"packages/api/wide.ts#POST /wide","boundary":"packages/api/guard-{n}.ts#check","subsystem":"packages/api","paths":["packages/api/wide.ts"]}}"#
+            )
+        })
+        .collect();
+    format!(r#"{{"entries":[{}]}}"#, entries.join(","))
+}
+
 fn list_of_units(count: usize) -> String {
     let entries: Vec<String> = (0..count)
         .map(|n| {
@@ -119,6 +130,23 @@ fn put_listed_files_in_repo(list: &str) {
 fn append(path: &Path, line: &str) {
     let mut file = OpenOptions::new().create(true).append(true).open(path).unwrap();
     file.write_all(format!("{line}\n").as_bytes()).unwrap();
+}
+
+fn hold_until(events: &Path, rule: u64, event: &str) {
+    for _ in 0..500 {
+        let lines: Vec<serde_json::Value> =
+            fs::read_to_string(events).unwrap_or_default().lines().filter_map(|line| serde_json::from_str(line).ok()).collect();
+        let started = lines.iter().find(|seen| seen["event"] == "start" && seen["rule"] == rule);
+        let happened = match (event, started) {
+            ("start", started) => started.is_some(),
+            (_, Some(started)) => lines.iter().any(|seen| seen["event"] == event && seen["pid"] == started["pid"]),
+            (_, None) => false,
+        };
+        if happened {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 fn git(record: &Path, args: &[String]) {
@@ -254,6 +282,8 @@ fn chef_claude(record: &Path, args: &[String]) {
     }
 }
 
+const LEAD_READER: &str = "You are the first reader";
+
 fn claude(record: &Path, args: &[String]) {
     if args.iter().any(|arg| arg == "mcp__chef") {
         return chef_claude(record, args);
@@ -291,6 +321,12 @@ fn claude(record: &Path, args: &[String]) {
         std::io::stdin().read_to_string(&mut given).unwrap();
     }
     let prompt = if one_answer { given.as_str() } else { args.last().map_or("", String::as_str) };
+    if one_answer && prompt.contains(LEAD_READER) && !fs::read_to_string(record.join("agent-script.json")).unwrap().contains(LEAD_READER) {
+        println!(
+            r#"{{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0,"num_turns":1,"duration_ms":10,"usage":{{}},"structured_output":{{"leads":[]}}}}"#
+        );
+        return;
+    }
     let options = &args[..args.iter().position(|arg| arg == "--").unwrap_or(args.len())];
     let connectors = std::env::var("ENABLE_CLAUDEAI_MCP_SERVERS").unwrap_or_default();
     let short_cache = std::env::var("FORCE_PROMPT_CACHING_5M").unwrap_or_default();
@@ -344,6 +380,10 @@ fn claude(record: &Path, args: &[String]) {
     if prompt.contains("phase=recon") && prompt.contains("list=big") {
         fs::write("out/recon-list.json", big_list()).unwrap();
         put_listed_files_in_repo(&big_list());
+    }
+    if prompt.contains("phase=recon") && prompt.contains("list=wide") {
+        fs::write("out/recon-list.json", wide_list()).unwrap();
+        put_listed_files_in_repo(&wide_list());
     }
     if let Some(count) = prompt.split("list=units").nth(1).and_then(|rest| rest.split_whitespace().next()).and_then(|n| n.parse().ok()) {
         fs::write("out/recon-list.json", list_of_units(count)).unwrap();
@@ -495,6 +535,11 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
         append(&record.join("waiting-all.txt"), &pid.to_string());
         std::thread::sleep(std::time::Duration::from_secs(600));
         return;
+    }
+    for (field, event) in [("holdUntilStarted", "start"), ("holdUntilEnded", "end")] {
+        for other in rule[field].as_array().into_iter().flatten().filter_map(|other| other.as_u64()) {
+            hold_until(&events, other, event);
+        }
     }
     if let Some(millis) = rule["sleepMs"].as_u64() {
         std::thread::sleep(std::time::Duration::from_millis(millis));

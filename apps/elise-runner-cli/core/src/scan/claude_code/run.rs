@@ -54,7 +54,7 @@ fn args_of(run: &AgentRun<'_>) -> Vec<String> {
             let offered = if sub_agents { SUB_AGENT_TOOLS } else { ONE_AGENT_TOOLS };
             agent_args(run.model, run.effort, offered, run.prompt, run.budget_usd)
         }
-        Access::ReadOnly { answer_schema } => read_only_args(run.model, run.effort, answer_schema, run.budget_usd),
+        Access::ReadOnly { answer_schema, files } => read_only_args(run.model, run.effort, answer_schema, files, run.budget_usd),
     }
 }
 
@@ -172,7 +172,7 @@ async fn run_claude(claude: &ClaudeCode, run: AgentRun<'_>) -> Result<AgentOutco
 
     let following = match run.trace {
         Trace::Phase(phase) => trace::follow(phase, Some((&log_path, super::stream::classify))),
-        Trace::InOpenPhase => trace::follow_within(&log_path, super::stream::classify),
+        Trace::InPhase(phase) => trace::follow_within(phase, &log_path, super::stream::classify),
     };
     let ran = async {
         if let Some(mut stdin) = stdin {

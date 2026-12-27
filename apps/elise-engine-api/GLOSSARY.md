@@ -71,7 +71,7 @@ The ordered list of Trace entries of one Scan, kept for as long as the Scan. It 
 _Avoid_: Activity (the dashboard uses that for the per-day Scan count), log, event stream
 
 **Trace entry**:
-One line of a Trace: a label such as Reasoning, Reading files, Searching, Running a command or Writing, or the start or end of a Phase. Consecutive entries with the same label merge into one with a count and a time span. It holds no text, path, pattern, command or tool result from the agent. A Trace entry is never a Step, and a Phase is never a Trace entry.
+One line of a Trace: a label such as Reasoning, Reading files, Searching, Running a command or Writing, or the start or end of a Phase. Consecutive entries of one Phase with the same label merge into one with a count and a time span; entries of Phases that overlap do not merge with each other. It holds no text, path, pattern, command or tool result from the agent. A Trace entry is never a Step, and a Phase is never a Trace entry.
 _Avoid_: Event, log line
 
 **Telemetry trace**:
@@ -179,6 +179,10 @@ _Avoid_: Task, item, entry
 **Candidate unit**:
 A Coverage unit where an agent found a possible problem that is not yet verified. It is not a Finding until the check Phase decides it.
 _Avoid_: Candidate finding, draft finding
+
+**Early lead**:
+A place in the code that a short Agent run names as a likely problem while `recon` still maps the Repo: a file, a line, a class and one sentence. It goes straight to its Independent check, and nobody sees it unless that check confirms it. When no hunted Coverage unit covers its file, the Runner adds one for it.
+_Avoid_: Lead (alone, that is a Finding that needs validation), First look, candidate
 
 **Owner**:
 The agent a Coverage unit is assigned to; for a hunted unit, the hunter. A verifier does not take a unit over: it adds a check and the Owner stays. A prior record carried into a new Scan is the one case where its verifier becomes the Owner.

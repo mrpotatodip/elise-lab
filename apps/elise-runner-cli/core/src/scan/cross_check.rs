@@ -399,7 +399,7 @@ async fn execute(job: &CrossCheckJob, checkouts: &[Checkout], agent: &dyn Agent,
 
     let prompt = prompt_of(job);
     let run = super::agent::AgentRun {
-        access: Access::ReadOnly { answer_schema: ANSWER_SCHEMA },
+        access: Access::ReadOnly { answer_schema: ANSWER_SCHEMA, files: true },
         prompt: &prompt,
         budget_usd: job.max_budget_usd,
         budget_is_a_limit: true,

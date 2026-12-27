@@ -8,12 +8,20 @@ use std::io::Read;
 use std::path::Path;
 
 pub const HUNT_PACKS_DIR: &str = "hunt-packs";
-const NO_TEXT: &str = "No file text in this pack: every file is listed by path only. Read the files from the repository.";
+pub const NO_TEXT: &str = "No file text in this pack: every file is listed by path only. Read the files from the repository.";
 const MAX_LINES: u64 = 1800;
 const MAX_FILE_BYTES: u64 = 400_000;
 const MAX_LINE_CHARS: usize = 2000;
 
-pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std::io::Result<()> {
+pub const PROMPT_PACK_MAX: usize = 300_000;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Groups {
+    AsAssigned,
+    SplitWhenTooLong,
+}
+
+pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String], how: Groups) -> std::io::Result<()> {
     let folder = out.join(HUNT_PACKS_DIR);
     let _ = fs::remove_dir_all(&folder);
     let read = |name: &str| fs::read_to_string(out.join(name)).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
@@ -21,10 +29,12 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
         return Ok(());
     };
     let mut paths_of: HashMap<&str, Vec<&str>> = HashMap::new();
+    let mut unit_of: HashMap<&str, &Value> = HashMap::new();
     for unit in ledger.as_array().into_iter().flatten() {
         let paths = unit["starting_paths"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
         if let Some(id) = unit["coverage_id"].as_str() {
             paths_of.insert(id, paths);
+            unit_of.insert(id, unit);
         }
     }
     let files: Vec<RepoFile> =
@@ -35,18 +45,51 @@ pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std:
         folder.join("marks.json"),
         serde_json::json!({ "marked": found.marks.len() + found.left_out, "left_out": found.left_out }).to_string(),
     )?;
-    for (at, group) in assignments["groups"].as_array().into_iter().flatten().enumerate() {
-        let starts: Vec<&str> = group["coverage_ids"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .flat_map(|id| paths_of.get(id).cloned().unwrap_or_default())
-            .collect();
+    let pack_of = |ids: &[&str]| {
+        let starts: Vec<&str> = ids.iter().flat_map(|id| paths_of.get(id).cloned().unwrap_or_default()).collect();
         let mine: Vec<Mark> = found.marks.iter().filter(|mark| starts.iter().any(|start| under(&mark.file, start))).cloned().collect();
-        fs::write(folder.join(format!("group-{}.md", at + 1)), format!("{}{}", pack_text(repo, &files, &starts), marks_text(&mine)))?;
+        format!("{}{}", pack_text(repo, &files, &starts), marks_text(&mine))
+    };
+    let mut groups: Vec<Vec<&str>> = Vec::new();
+    let mut changed = false;
+    for group in assignments["groups"].as_array().into_iter().flatten() {
+        let ids: Vec<&str> = group["coverage_ids"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let mut places: Vec<(&str, Vec<&str>)> = Vec::new();
+        for id in &ids {
+            let surface = unit_of.get(id).and_then(|unit| unit["surface"].as_str()).unwrap_or_default();
+            match places.iter_mut().find(|(seen, _)| *seen == surface) {
+                Some((_, in_place)) => in_place.push(id),
+                None => places.push((surface, vec![id])),
+            }
+        }
+        if how == Groups::SplitWhenTooLong && places.len() > 1 && !pack_is_whole_text(&pack_of(&ids), PROMPT_PACK_MAX) {
+            groups.extend(places.into_iter().map(|(_, in_place)| in_place));
+            changed = true;
+        } else {
+            groups.push(ids);
+        }
+    }
+    for (at, ids) in groups.iter().enumerate() {
+        fs::write(folder.join(format!("group-{}.md", at + 1)), pack_of(ids))?;
+    }
+    if changed {
+        let listed: Vec<Value> = groups
+            .iter()
+            .enumerate()
+            .map(|(at, ids)| {
+                let mut subsystems: Vec<&str> =
+                    ids.iter().filter_map(|id| unit_of.get(id).and_then(|unit| unit["subsystem"].as_str())).collect();
+                subsystems.dedup();
+                serde_json::json!({ "group": at + 1, "subsystems": subsystems, "coverage_ids": ids })
+            })
+            .collect();
+        fs::write(out.join("hunter-assignments.json"), serde_json::json!({ "groups": listed }).to_string())?;
     }
     Ok(())
+}
+
+pub fn pack_is_whole_text(pack: &str, most: usize) -> bool {
+    pack.len() <= most && !pack.starts_with(NO_TEXT) && !pack.contains(" (path only)\n")
 }
 
 fn under(path: &str, start: &str) -> bool {
@@ -117,7 +160,7 @@ mod tests {
         fs::write(repo.join("c.ts"), "c\n").unwrap();
         fs::write(repo.join("other.ts"), "no\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = |n: u32| fs::read_to_string(out.join(format!("hunt-packs/group-{n}.md"))).unwrap();
         assert_eq!(pack(1), "## b.ts\nb\n\n## src/a.ts\na\n\n## src/z.ts\nz\n\n");
@@ -133,7 +176,7 @@ mod tests {
         fs::write(repo.join("min.js"), "x".repeat(5000)).unwrap();
         fs::write(repo.join("ok.ts"), "ok\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert_eq!(pack, "## big.ts (path only)\n\n## bin.png (path only)\n\n## min.js (path only)\n\n## ok.ts\nok\n\n");
@@ -147,7 +190,7 @@ mod tests {
         fs::write(repo.join("b.ts"), "x\n".repeat(900)).unwrap();
         fs::write(repo.join("c.ts"), "x\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert!(pack.starts_with("## a.ts\n"));
@@ -160,7 +203,7 @@ mod tests {
         let (root, repo, out) = clone_with("no-text", r#"[{"coverage_id":"u1","starting_paths":["big.ts"]}]"#);
         fs::write(repo.join("big.ts"), "x\n".repeat(1801)).unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert_eq!(pack, format!("{NO_TEXT}\n\n## big.ts (path only)\n\n"));
@@ -172,7 +215,7 @@ mod tests {
         let (root, repo, out) = clone_with("bytes", r#"[{"coverage_id":"u1","starting_paths":["wide.ts"]}]"#);
         fs::write(repo.join("wide.ts"), format!("{}\n", "x".repeat(300)).repeat(1500)).unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         assert!(fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap().ends_with("## wide.ts (path only)\n\n"));
         let _ = fs::remove_dir_all(&root);
@@ -184,7 +227,7 @@ mod tests {
         fs::write(repo.join("src/a.ts"), "a\n").unwrap();
         fs::write(repo.join("b.ts"), "b\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &["src".to_string()]).unwrap();
+        write_hunt_packs(&repo, &out, &["src".to_string()], Groups::AsAssigned).unwrap();
 
         assert_eq!(fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap(), "## src/a.ts\na\n\n");
         let _ = fs::remove_dir_all(&root);
