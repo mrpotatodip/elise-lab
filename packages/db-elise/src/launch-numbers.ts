@@ -1,4 +1,4 @@
-import { and, count, countDistinct, eq, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, count, countDistinct, eq, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { authUser, finishedScanSql, partyRoles, scans, tenants, tenantSubscriptions } from "./schema";
 
@@ -43,7 +43,60 @@ async function findOwn(db: LaunchNumbersDb, own: string[]) {
   return { accounts: [...accounts], parties: [...new Set([...loginParties, ...members.map((row) => row.partyId)])] };
 }
 
-async function countLaunchNumbers(db: LaunchNumbersDb, own: string[]) {
+const FOUR_WEEKS_MS = 28 * 24 * 60 * 60 * 1000;
+
+type StartRow = {
+  tenantId: string;
+  createdAt: Date;
+  cli: boolean;
+  hasHint: boolean;
+  agentLike: boolean;
+  fixCheck: boolean;
+};
+
+function summarizeStarts(rows: StartRow[]) {
+  const firsts = new Map<string, Date>();
+  for (const row of rows) {
+    const first = firsts.get(row.tenantId);
+    if (row.cli && row.agentLike && (!first || row.createdAt < first)) firsts.set(row.tenantId, row.createdAt);
+  }
+  return {
+    cli: rows.filter((row) => row.cli).length,
+    cliWithoutHint: rows.filter((row) => row.cli && !row.hasHint).length,
+    agentLike: rows.filter((row) => row.cli && row.agentLike).length,
+    agentAccounts: [...firsts.values()].map((date) => date.toISOString().slice(0, 10)).sort(),
+    fixChecks: rows.filter((row) => row.fixCheck).length,
+  };
+}
+
+// A Scan with no hint is never an agent's. A terminal-less Scan or a known agent name is.
+async function countStarts(db: LaunchNumbersDb, accounts: string[], now: Date) {
+  const hint = sql`${scans.startHint}`;
+  const rows: StartRow[] = await db
+    .select({
+      tenantId: scans.tenantId,
+      createdAt: scans.createdAt,
+      cli: sql<boolean>`${scans.startChannel} = 'cli'`,
+      hasHint: sql<boolean>`${scans.startHint} is not null`,
+      agentLike: sql<boolean>`coalesce((${hint}->>'terminal') = 'false' or (${hint}->>'agent') <> 'unknown', false)`,
+      fixCheck: sql<boolean>`${scans.fixCheckOf} is not null`,
+    })
+    .from(scans)
+    .where(
+      and(
+        eq(scans.isDemo, false),
+        notInArray(scans.tenantId, accounts),
+        or(eq(scans.startChannel, "cli"), isNotNull(scans.fixCheckOf)),
+      ),
+    );
+  const since = new Date(now.getTime() - FOUR_WEEKS_MS);
+  return {
+    last4Weeks: summarizeStarts(rows.filter((row) => row.createdAt >= since)),
+    total: summarizeStarts(rows),
+  };
+}
+
+async function countLaunchNumbers(db: LaunchNumbersDb, own: string[], now: Date) {
   const mine = await findOwn(db, own);
   const [signups] = await db
     .select({ n: count() })
@@ -71,8 +124,12 @@ async function countLaunchNumbers(db: LaunchNumbersDb, own: string[]) {
     scannedInALaterWeek: scanned.filter((account) => account.weeks > 1).length,
     paying: paying.n,
     ownAccountsLeftOut: mine.accounts.length,
+    starts: await countStarts(db, mine.accounts, now),
   };
 }
 
-export const readLaunchNumbers = (db: LaunchNumbersDb, own: string[]) =>
-  db.transaction((tx) => countLaunchNumbers(tx, own), { accessMode: "read only", isolationLevel: "repeatable read" });
+export const readLaunchNumbers = (db: LaunchNumbersDb, own: string[], now = new Date()) =>
+  db.transaction((tx) => countLaunchNumbers(tx, own, now), {
+    accessMode: "read only",
+    isolationLevel: "repeatable read",
+  });
