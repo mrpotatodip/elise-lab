@@ -25,6 +25,7 @@ const VALIDATE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(super) const HUNTER_ASSIGNMENTS_FILE: &str = "hunter-assignments.json";
 const HUNTER_GROUP_UNITS: usize = 15;
+const PLACES_GROUP_UNITS: usize = 10;
 const AGENTS_AT_ONCE: usize = 6;
 
 pub(super) async fn check_after(
@@ -84,7 +85,7 @@ pub(super) async fn write_hunter_assignments(tools: &Tools, job: &Job, work: &Pa
         PathBuf::from("assign"),
         out.join("coverage-ledger.json"),
         out.join(HUNTER_ASSIGNMENTS_FILE),
-        PathBuf::from(HUNTER_GROUP_UNITS.to_string()),
+        PathBuf::from(if job.diff_base.is_none() { PLACES_GROUP_UNITS } else { HUNTER_GROUP_UNITS }.to_string()),
         PathBuf::from(AGENTS_AT_ONCE.to_string()),
     ];
     if job.diff_base.is_none() {

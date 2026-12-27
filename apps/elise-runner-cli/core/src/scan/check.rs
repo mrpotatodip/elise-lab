@@ -3,11 +3,12 @@ use super::candidates::candidates;
 use super::checker_prompt::{About, Skill, CHECK_ANSWER};
 use super::checks::{ledger_values, validate_full, CheckFailure};
 use super::control::{Event, OnEvent};
-use super::critic::is_critic_gap;
+use super::critic::{encoded, is_critic_gap, CLASS_PREFIX};
 use super::early_check::{EarlyResults, Picked};
 use super::facts::decide;
 use super::files::agent_text;
 use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
+use super::leads::is_lead;
 use super::merge::merge_close;
 use super::model;
 use super::open_checks::{look_again, OpenProblems};
@@ -29,6 +30,7 @@ use std::path::Path;
 
 pub(super) const CHECKER_MINUTES: u64 = 8;
 const STATUS_FACTS_FILE: &str = "status-facts.json";
+const LEAD_READER: &str = "lead-1";
 
 #[derive(Default)]
 struct Findings {
@@ -71,7 +73,7 @@ fn covers(unit: &Value, field: &str, file: &str) -> bool {
     listed(unit, field).any(|path| file == path || file.strip_prefix(path).is_some_and(|rest| rest.starts_with('/')))
 }
 
-fn link(ledger: &mut [Value], fingerprint: &str, candidate: &[Value]) {
+fn link(ledger: &mut Vec<Value>, fingerprint: &str, candidate: &[Value]) {
     if ledger.iter().any(|unit| holds(unit, fingerprint)) {
         return;
     }
@@ -87,7 +89,34 @@ fn link(ledger: &mut [Value], fingerprint: &str, candidate: &[Value]) {
     });
     if let Some(at) = found {
         name_in(&mut ledger[at], fingerprint);
+    } else if let Some(mut unit) = candidate.iter().find(|record| is_lead(record)).and_then(unit_of_a_lead) {
+        name_in(&mut unit, fingerprint);
+        ledger.push(unit);
+        ledger.sort_by(|a, b| a["coverage_id"].as_str().cmp(&b["coverage_id"].as_str()));
     }
+}
+
+fn unit_of_a_lead(lead: &Value) -> Option<Value> {
+    let file = lead["trace"][0]["file"].as_str()?;
+    let folder = file.rsplit_once('/').map_or(".", |(folder, _)| folder);
+    let class = format!("{CLASS_PREFIX}Obvious things");
+    let refs = [file, file, folder, &class];
+    let read = Check {
+        agent_id: LEAD_READER.to_string(),
+        reviewed_paths: vec![file.to_string()],
+        invariant: "The code of this file holds no obvious problem".to_string(),
+        method: Method::Source,
+        result: short(lead["title"].as_str().unwrap_or_default()),
+        artifact: None,
+    };
+    Some(json!({
+        "coverage_id": refs.map(encoded).join("::"),
+        "canonical_refs": { "surface": file, "boundary": file, "subsystem": folder, "attack_class": class },
+        "surface": file, "boundary": file, "subsystem": folder, "attack_class": class,
+        "starting_paths": [file], "ordinary_attack_class_block": class, "selected_companion_blocks": [], "excluded_blocks": [],
+        "prior_status": "none", "attempts": [], "wave": 1, "status": "candidate", "agent_id": LEAD_READER,
+        "reviewed_paths": [file], "local_checks": [read], "result_fingerprints": [], "unresolved": []
+    }))
 }
 
 fn name_in(unit: &mut Value, fingerprint: &str) {
@@ -128,6 +157,36 @@ fn set_advice(record: &mut Value, decision: &str, repo: &Value) {
     }
 }
 
+fn whole_rejection(asked: &str, given: &Value, candidate: &[Value], row: &str, facts: &Value) -> Value {
+    let hunted = candidate.first().unwrap_or(&Value::Null);
+    let text = |field: &str| [given, hunted].iter().find_map(|record| record[field].as_str()).map(short).filter(|text| !text.is_empty());
+    let list =
+        |field: &str| [given, hunted].iter().map(|record| &record[field]).find(|list| list.as_array().is_some_and(|all| !all.is_empty()));
+    let title = text("title").unwrap_or_else(|| asked.to_string());
+    let looked_for = facts["guard"]["looked_for"].as_str().unwrap_or_default();
+    let found = match row {
+        "no_entry" => format!("The checker found no place where an untrusted value enters. It looked for this guard: {looked_for}"),
+        "no_reach" => {
+            format!("The checker found no way for the untrusted value to reach the harmful place. It looked for this guard: {looked_for}")
+        }
+        _ => format!("The checker found a guard that stops it: {looked_for}"),
+    };
+    let trace = list("trace").cloned().unwrap_or_else(|| json!([]));
+    let seen: Vec<Value> = trace
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|step| json!({ "file": step["file"], "line": step["line"], "description": step["description"] }))
+        .collect();
+    json!({
+        "verdict": "rejected", "fingerprint": asked, "title": title,
+        "description": text("description").unwrap_or_else(|| title.clone()),
+        "claimed_root_cause": text("claimed_root_cause").unwrap_or(title),
+        "trace": trace, "evidence": list("evidence").cloned().unwrap_or_else(|| json!(seen)),
+        "reason": given["reason"].as_str().map(short).filter(|text| !text.is_empty()).unwrap_or_else(|| short(&found)),
+    })
+}
+
 pub(super) async fn read_answer(
     phase: &RunnerPhase<'_>,
     asked: &str,
@@ -158,6 +217,9 @@ pub(super) async fn read_answer(
     }
     clean_places(&phase.work.join("repo"), &mut record);
     set_advice(&mut record, decision, &decided.facts["missing"]["repo"]);
+    if decision == "rejected" && reply.may_keep_part() {
+        record = whole_rejection(asked, &record, candidate, decided.row, &decided.facts);
+    }
     if let Some(identity) = candidate.iter().map(|hunted| &hunted["identity"]).find(|identity| identity.is_object()) {
         record["identity"] = identity.clone();
     }
@@ -408,7 +470,7 @@ async fn run_checkers(
             open: open.get(fingerprint.as_str()),
             scope: &job.scope_paths,
         };
-        let prompt = about.check(candidate);
+        let prompt = about.check(&work.join("repo"), candidate);
         runs.ask(Ask { key: key.clone(), job: job_of_run, prompt, schema: CHECK_ANSWER, files: true });
         asked.insert(key, fingerprint.clone());
     }

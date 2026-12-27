@@ -2,8 +2,8 @@ use crate::support;
 
 use serde_json::{json, Value};
 use support::{
-    candidate, clean_critic, facts_answer, hunted_unit, job_with_profile, numbered_lines, recon_entry, recon_rule, Engine, Runner, Stubs,
-    CODE,
+    apart_rule, candidate, clean_critic, facts_answer, hunted_unit, job_with_profile, numbered_lines, recon_entry, recon_rule, Engine,
+    Runner, Stubs, CODE,
 };
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
@@ -203,6 +203,82 @@ fn candidates_of_one_class_file_and_function_are_checked_once() {
     assert_eq!(result["state"], "succeeded", "{result}");
     let checks = scan.stubs.agent_runs().into_iter().filter(|run| run.prompt.contains("Candidate fingerprint:")).count();
     assert_eq!(checks, 1);
+}
+
+#[test]
+fn close_candidates_are_compared_once_while_the_critic_still_reads() {
+    let engine = Engine::start();
+    let mut runner = Runner::new(&engine);
+    let paired = runner.run(&["pair", CODE, "--yes"], "");
+    assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
+    runner.new_flow();
+    let stubs = runner.stub_tools(&["claude", "real-node"]);
+    for file in ["src/api.ts", "src/upload.ts"] {
+        stubs.repo_file(file, &numbered_lines());
+    }
+    let mut slow_critic = clean_critic();
+    slow_critic["sleepMs"] = json!(3000);
+    let found =
+        json!({ "units": [hunted_unit("u1", "src/upload.ts", &["fp-1", "fp-2"])], "candidates": [candidate("fp-1"), candidate("fp-2")] });
+    let check =
+        |print: &str| json!({ "when": [format!("Candidate fingerprint: {print}\n")], "answer": facts_answer(record("rejected", print)) });
+    stubs.script_agents(&[
+        recon_rule(&[recon_entry("src/upload.ts#POST /u", "src/upload.ts", "Access control")]),
+        json!({ "when": [HUNTER], "answer": found }),
+        slow_critic,
+        apart_rule(&["fp-1", "fp-2"]),
+        check("fp-1"),
+        check("fp-2"),
+    ]);
+    engine.queue_job(job_with_profile("scan_m", "standard", PHASES));
+
+    runner.run(&["run", "--once"], "");
+
+    let result = engine.results().remove(0).1;
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert!(started_at(&stubs, 3) < ended_at(&stubs, 2), "the merge run waited for the critic");
+    let compared = stubs.agent_events().iter().filter(|event| event["event"] == "start" && event["rule"] == 3).count();
+    assert_eq!(compared, 1, "the check phase uses the kept answer");
+}
+
+const LEAD_READER: &str = "You are the first reader";
+
+#[test]
+fn a_finding_from_a_lead_reaches_the_engine_while_recon_still_runs_and_has_its_place_in_the_ledger() {
+    let engine = Engine::start();
+    let mut runner = Runner::new(&engine);
+    let paired = runner.run(&["pair", CODE, "--yes"], "");
+    assert_eq!(paired.code, 0, "{}{}", paired.stdout, paired.stderr);
+    runner.new_flow();
+    let stubs = runner.stub_tools(&["claude", "real-node"]);
+    for file in ["src/api.ts", "src/upload.ts", "src/no-unit.ts"] {
+        stubs.repo_file(file, &numbered_lines());
+    }
+    let mut slow_recon = recon_rule(&[recon_entry("src/api.ts#GET /a", "src/api.ts", "Access control")]);
+    slow_recon["sleepMs"] = json!(5000);
+    let lead = json!({ "fingerprint": "fp-1", "class": "injection", "file": "src/no-unit.ts", "line": 1, "quote": "line1 = 1", "why": "Any type is stored" });
+    let mut confirmed = record("confirmed", "fp-1");
+    confirmed["trace"][0]["file"] = json!("src/no-unit.ts");
+    confirmed["evidence"][0]["file"] = json!("src/no-unit.ts");
+    stubs.script_agents(&[
+        slow_recon,
+        json!({ "when": [LEAD_READER, "## src/no-unit.ts"], "answer": { "leads": [lead] } }),
+        json!({ "when": ["Candidate fingerprint: fp-1\n", "export const line1 = 1;"], "answer": facts_answer(confirmed) }),
+        json!({ "when": [HUNTER], "answer": { "units": [hunted_unit("u1", "src/api.ts", &[])], "candidates": [] } }),
+        clean_critic(),
+    ]);
+    engine.queue_job(job_with_profile("scan_l", "standard", PHASES));
+
+    runner.run(&["run", "--once"], "");
+
+    let result = engine.results().remove(0).1;
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let sent = engine.finding_times();
+    let recon_ended = ended_at(&stubs, 0);
+    assert!(sent.first().is_some_and(|at| *at < recon_ended), "sent at {sent:?}, recon ended at {recon_ended}");
+    let ledger: Vec<Value> = serde_json::from_str(result["files"]["coverage-ledger.json"].as_str().unwrap()).unwrap();
+    let holder = ledger.iter().find(|unit| unit["result_fingerprints"] == json!(["fp-1"])).unwrap_or_else(|| panic!("{ledger:?}"));
+    assert_eq!((holder["surface"].as_str(), holder["status"].as_str()), (Some("src/no-unit.ts"), Some("candidate")));
 }
 
 #[test]

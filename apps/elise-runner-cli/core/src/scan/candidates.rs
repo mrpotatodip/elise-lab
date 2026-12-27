@@ -1,6 +1,6 @@
 use super::files::agent_text;
 use super::runner_phase::write_out;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -19,6 +19,19 @@ pub(super) fn keep_candidates(work: &Path, more: Vec<Value>) -> Result<(), Strin
     }
     crate::trace::report_found(all.len());
     write_out(work, KEPT_FILE, &Value::Array(all))
+}
+
+pub(super) fn found_so_far(work: &Path) -> Vec<String> {
+    kept(&work.join("out")).iter().filter_map(|record| record["fingerprint"].as_str()).map(str::to_string).collect()
+}
+
+pub(super) fn found_briefly(work: &Path) -> Vec<String> {
+    let brief = |record: &Value| {
+        let sink = record["trace"].as_array().and_then(|trace| trace.last()).cloned().unwrap_or_default();
+        json!({ "fingerprint": record["fingerprint"], "class": record["class"], "file": sink["file"], "line": sink["line"], "why": record["title"] })
+            .to_string()
+    };
+    kept(&work.join("out")).iter().map(brief).collect()
 }
 
 pub(super) fn usable(fingerprint: &str) -> bool {

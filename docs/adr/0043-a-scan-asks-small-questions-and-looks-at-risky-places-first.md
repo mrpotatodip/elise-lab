@@ -4,26 +4,47 @@ status: accepted
 
 # A Scan asks small questions, checks problems early and groups small places
 
-Decided 2026-12-27. The First look was built, measured and removed the same day.
+Decided 2026-12-27. The First look was built, measured and removed the same day, and early leads replaced it.
 
-A Runner Scan maps the whole Repo, then gives each hunter up to 15 Coverage units, then checks every problem. In one measured Scan of about 15 minutes, no Agent reported any step for 533 seconds of the hunt, and the first Finding could not show before minute 14. We decided to give a hunter whole places with all their attack classes and their code already in the prompt, and to check each problem as soon as it is found. Terms: `apps/elise-engine-api/GLOSSARY.md` (Coverage unit, Independent check, Live finding).
+A Runner Scan maps the whole Repo, then gives each hunter up to 15 Coverage units, then checks every problem. In one measured Scan of about 15 minutes, no Agent reported any step for 533 seconds of the hunt, and the first Finding could not show before minute 14. The time of a Scan is mostly the text its Agents write one after the other, so we decided to write less, and to write it at the same time:
 
-We also built a First look: the Runner picked the riskiest places and asked about them while `recon` still mapped the Repo. The benchmark showed it costs much, saves no hunter work and delays the hunt. A 14-unit app took 278 s and $2.88 with it, against 258 s and $1.15 without this work. The owner removed it. What stays: places that are small go to one hunter together, so a Scan asks fewer questions.
+- **Early leads.** A short Agent run reads the code beside `recon` and names likely problems: a file, a line, a class and one sentence each. Each goes straight to its Independent check. Nobody sees a lead before that check confirms it.
+- **Short hunter answers.** A hunter gets whole places with their code already in the prompt, and answers with a short entry for each Coverage unit and a short pointer for each new problem. The checker writes the only full record.
+- **Repair, not redo.** The Runner keeps the good units of a hunter's answer and asks again only for the refused ones. Before, one wrong quote threw away 14 units.
+- **Compare while the critic reads.** Candidates in the same files are compared beside the coverage critic, and the check Phase uses that answer when nothing changed.
+
+Terms: `apps/elise-engine-api/GLOSSARY.md` (Coverage unit, Early lead, Independent check, Live finding).
 
 This changes how ADR 0006 groups units and how ADR 0028 orders the Phases. It doesn't change what must be covered or checked.
+
+## Measured
+
+One Scan each of the same 14-unit app, same model. One Scan is a sample, not an average.
+
+| Build | First Finding after the code is ready | Whole Scan | Cost |
+| --- | --- | --- | --- |
+| Before this work | 199 s | 258 s | $1.15 |
+| First look | 108 s | 278 s | $2.88 |
+| Small places together, no First look | 108 s | 492 s | $2.02 |
+| Early leads, short answers, repair | 41 s | 197 s | $1.50 |
+
+The last Scan was incomplete: a checker rejected a candidate but gave an empty record twice, so the candidate counted as not checked. The Runner now completes such a rejection from its facts. That fix and the comparison beside the critic came after the Scan, so no Scan has measured them yet.
 
 ## Considered options
 
 - **Finish the whole Scan 100 times faster:** rejected. A Scan of that length writes about 149,000 tokens, so it would need over 100 Agents at once or far less checking.
 - **Show problems before the Independent check:** rejected. It is faster, but people would see false alarms, and ADR 0013 lets only checked Findings leave the Runner early.
 - **Return the old Report for the same commit:** rejected again, as in ADR 0040. A missed problem would stay missed.
-- **A First look at the riskiest places while `recon` runs:** built, measured and removed (see above).
-- **One hunter for each place, however small:** replaced. Many small places meant many hunters that each read little, so a hunter now gets whole places up to 15 units.
+- **A First look at the riskiest places while `recon` runs:** built, measured and removed. The Runner picked places and asked full hunter questions about them. It cost much, saved no hunter work and delayed the hunt.
+- **One hunter for each place, however small:** replaced. Many small places meant many hunters that each read little.
 - **One question for each Coverage unit:** rejected. Several units share the same code, so it would be read, and paid for, more than once.
 
 ## Consequences
 
-- `hunt` and `check` can overlap in time, and a hunter's early checks run while other hunters still work. A Phase says what an Agent run does, no longer when it runs.
+- `recon`, `hunt` and `check` can overlap in time. A Phase says what an Agent run does, no longer when it runs. The run that names leads counts as `check`.
+- Leads do not replace the hunt. A hunter sees the problems already found, so it does not describe them again, and still judges every unit.
+- When no hunted Coverage unit covers the file of a confirmed lead, the Runner adds a unit for that file, owned by the run that read it.
+- Early checks spend only the 30% of the Budget cap that the hunt leaves for `check`. While they run, `recon` may use at most 40% of the cap.
 - A Finding shown early can be folded into another at the end, when close problems are merged.
-- A hunter gets whole places in one group while the group has at most 15 units and its code still fits the hunter's prompt. A place is split only when it alone has more than 15 units. A group whose code would not fit the prompt becomes one group for each place again.
-- A diff Scan and a Fix check keep their own way of working.
+- A hunter gets whole places in one group while the group has at most 10 units and its code still fits the hunter's prompt. A place is split only when it alone has more than 10 units. A group whose code would not fit the prompt becomes one group for each place again.
+- A diff Scan and a Fix check keep their own way of working: no leads, and up to 15 units for each hunter.

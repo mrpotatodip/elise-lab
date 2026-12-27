@@ -282,6 +282,8 @@ fn chef_claude(record: &Path, args: &[String]) {
     }
 }
 
+const LEAD_READER: &str = "You are the first reader";
+
 fn claude(record: &Path, args: &[String]) {
     if args.iter().any(|arg| arg == "mcp__chef") {
         return chef_claude(record, args);
@@ -319,6 +321,12 @@ fn claude(record: &Path, args: &[String]) {
         std::io::stdin().read_to_string(&mut given).unwrap();
     }
     let prompt = if one_answer { given.as_str() } else { args.last().map_or("", String::as_str) };
+    if one_answer && prompt.contains(LEAD_READER) && !fs::read_to_string(record.join("agent-script.json")).unwrap().contains(LEAD_READER) {
+        println!(
+            r#"{{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0,"num_turns":1,"duration_ms":10,"usage":{{}},"structured_output":{{"leads":[]}}}}"#
+        );
+        return;
+    }
     let options = &args[..args.iter().position(|arg| arg == "--").unwrap_or(args.len())];
     let connectors = std::env::var("ENABLE_CLAUDEAI_MCP_SERVERS").unwrap_or_default();
     let short_cache = std::env::var("FORCE_PROMPT_CACHING_5M").unwrap_or_default();

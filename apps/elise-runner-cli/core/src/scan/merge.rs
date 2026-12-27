@@ -1,9 +1,11 @@
 use super::answer::{distinct, places_of, Refusals};
+use super::candidates::candidates;
 use super::kept_answers::keep_answer;
+use super::leads::is_lead;
 use super::open_checks::{problems_in, OpenProblems};
 use super::phases::Halt;
 use super::runner_phase::{listed, short, Ids, RunnerPhase};
-use super::runs::{AgentRuns, Ask, GaveUp, Turn};
+use super::runs::{AgentRuns, Ask, GaveUp, Reply, Turn};
 use super::skill_text::{consolidation_rule, read_file, RUNNER_RULES};
 use super::spend::Spent;
 use serde::{Deserialize, Serialize};
@@ -79,6 +81,9 @@ fn files_of(records: &[Value]) -> BTreeSet<String> {
 }
 
 fn path_of(record: &Value) -> Option<String> {
+    if is_lead(record) {
+        return None;
+    }
     let steps = record["trace"].as_array().filter(|steps| !steps.is_empty())?;
     let places: Vec<Value> = steps.iter().map(|step| json!([step["file"], step["line"]])).collect();
     Some(json!([record["proposed_verdict"], places]).to_string())
@@ -337,6 +342,53 @@ fn keep_within_the_file(decisions: &mut [Value]) {
     }
 }
 
+fn decided_problems(work: &Path) -> BTreeSet<String> {
+    let decided = problems_in(work, "decided-problems.json");
+    decided.iter().filter_map(|problem| problem["fingerprint"].as_str()).map(str::to_string).collect()
+}
+
+fn job_of(close: &[Vec<String>], candidates: &Candidates) -> Value {
+    let asked_about: Vec<Value> = close.iter().flatten().map(|print| json!([print, candidates.get(print)])).collect();
+    json!({ "kind": "merge", "candidates": asked_about })
+}
+
+pub(super) struct Question {
+    close: Vec<Vec<String>>,
+    pub(super) job: Value,
+    pub(super) prompt: String,
+}
+
+impl Question {
+    pub(super) fn now(skills: &Path, work: &Path, open: &OpenProblems, ledger: &[Value]) -> Option<Question> {
+        let decided = decided_problems(work);
+        let known = Known { open, decided: &decided };
+        let (mut candidates, mut ledger) = (candidates(work, ledger), ledger.to_vec());
+        merge_same_identity(known, &mut candidates, &mut ledger, &mut Vec::new());
+        merge_same_paths(known, &mut candidates, &mut ledger, &mut Vec::new());
+        let close = connected(&candidates);
+        if close.is_empty() {
+            return None;
+        }
+        let prompt = prompt(&skills.join("security-audit"), &close, &candidates).ok()?;
+        Some(Question { job: job_of(&close, &candidates), prompt, close })
+    }
+
+    pub(super) fn ask(&self, key: &str) -> Ask {
+        Ask { key: key.to_string(), job: self.job.clone(), prompt: self.prompt.clone(), schema: MERGE_ANSWER, files: true }
+    }
+
+    pub(super) fn is_answered_by(&self, reply: &Reply) -> Result<(), String> {
+        if reply.is_saved() && reply.answer[NO_ANSWER] == true {
+            return Ok(());
+        }
+        read_answer(&reply.answer, &self.close, Refusals::new(reply.may_keep_part())).map(|_| ())
+    }
+
+    pub(super) fn keep_no_answer(&self, work: &Path, key: &str) -> Result<(), String> {
+        keep_answer(work, key, &self.job, &json!({ "groups": [], NO_ANSWER: true }), false)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn merge_close(
     phase: &RunnerPhase<'_>,
@@ -348,8 +400,7 @@ pub(super) async fn merge_close(
     ledger: &mut [Value],
     decisions: &mut Vec<Value>,
 ) -> Result<(), Halt> {
-    let decided = problems_in(phase.work, "decided-problems.json");
-    let decided: BTreeSet<String> = decided.iter().filter_map(|problem| problem["fingerprint"].as_str()).map(str::to_string).collect();
+    let decided = decided_problems(phase.work);
     let known = Known { open, decided: &decided };
     merge_same_identity(known, candidates, ledger, decisions);
     merge_same_paths(known, candidates, ledger, decisions);
@@ -358,8 +409,7 @@ pub(super) async fn merge_close(
         keep_within_the_file(decisions);
         return Ok(());
     }
-    let asked_about: Vec<Value> = close.iter().flatten().map(|print| json!([print, candidates.get(print)])).collect();
-    let job = json!({ "kind": "merge", "candidates": asked_about });
+    let job = job_of(&close, candidates);
     let key = runs.kept_key(&job).unwrap_or_else(|| ids.take("merge"));
     let prompt = prompt(&phase.tools.skills.join("security-audit"), &close, candidates)?;
     runs.ask(Ask { key: key.clone(), job: job.clone(), prompt, schema: MERGE_ANSWER, files: true });

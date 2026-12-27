@@ -1,11 +1,12 @@
 use super::answer::{check_ledger, Refusals, Refused};
-use super::candidates::keep_candidates;
+use super::candidates::{found_so_far, keep_candidates};
 use super::checks::{add_more_blocks_to_packs, ledger_values, write_hunter_assignments, CheckFailure, HUNTER_ASSIGNMENTS_FILE};
 use super::critic::{deferral, Critic, CriticSkill, Review, CRITIC_ANSWER};
 use super::early_check::EarlyChecks;
 use super::files::{agent_text, LIVE_FINDINGS_FILE};
-use super::hunt_answer::{more_code_asked, read_hunt_answer};
+use super::hunt_answer::{more_code_asked, read_hunt_answer, Try};
 use super::hunter_prompt::{pack_fits_prompt, Hunt, HunterSkill, Hunting, HUNT_ANSWER, HUNT_FROM_PROMPT_ANSWER};
+use super::leads::is_lead;
 use super::phases::{leave_hunt_packs, Halt};
 use super::runner_phase::{
     listed, metadata_of, note_gaps, note_refused, short, write_metadata, write_out, Ids, RunnerPhase, MONEY, NOT_CHECKED, NO_INDEPENDENCE,
@@ -23,17 +24,15 @@ pub(super) const HUNTER_MINUTES: u64 = 15;
 pub(super) const SHARE_KEPT_FOR_CHECK: f64 = 0.3;
 const LEDGER: &str = "coverage-ledger.json";
 
-pub(super) async fn hunt_phase(phase: RunnerPhase<'_>, spent: &mut Spent) -> Result<(), Halt> {
+pub(super) async fn hunt_phase(phase: RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyChecks<'_>) -> Result<(), Halt> {
     let shown = phase.begin(HUNT);
     let live_file = phase.work.join("out").join(LIVE_FINDINGS_FILE);
     let pushing = live::follow(&live_file);
-    let mut early = EarlyChecks::new(&phase, spent);
-    let ran = hunt(&phase, spent, &mut early).await;
+    let ran = hunt(&phase, spent, early).await;
     if let Some(pushing) = pushing {
         pushing.finish().await;
     }
     phase.end(shown, spent).await;
-    spent.absorb(early.into_spent());
     ran
 }
 
@@ -43,6 +42,7 @@ async fn hunt(phase: &RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyCheck
     let mut runs = phase.runs(HUNT, money(phase.cap * (1.0 - SHARE_KEPT_FOR_CHECK)), HUNTER_MINUTES);
     let mut ids = Ids::unused_in(&ledger_values(phase.work));
     ids.reserve(runs.kept_keys());
+    early.read_saved_leads(phase).await?;
     let mut why_open = HashMap::new();
     let mut earlier_passes = 0;
     loop {
@@ -76,6 +76,7 @@ async fn critic_pass(
     let key = runs.kept_key(&asked).unwrap_or_else(|| ids.take("critic"));
     let prompt = Critic { skill, job: phase.job, work, wave, ledger: &ledger, uncovered }.prompt();
     runs.ask(Ask { key: key.clone(), job: asked, prompt, schema: CRITIC_ANSWER, files: true });
+    early.compare_close(phase, &ledger);
     let review = Review { skill, job: phase.job, repo: &work.join("repo"), wave, deferral };
     while let Some(turn) = early.next_turn(phase, runs, spent).await? {
         match turn {
@@ -173,7 +174,7 @@ pub(super) async fn hunt_wave(
             .collect();
         let from_prompt = phase.job.diff_base.is_none() && pack_fits_prompt(work, at + 1);
         let hunting = if from_prompt { Hunting::FromPrompt } else { Hunting::WithFiles { reason: None } };
-        hunters.ask(runs, ids, Place { units, group: at + 1, from_prompt }, hunting);
+        hunters.ask(runs, ids, Place { units, group: at + 1, from_prompt, refused: None }, hunting);
     }
 
     while let Some(turn) = early.next_turn(phase, runs, spent).await? {
@@ -192,8 +193,9 @@ pub(super) async fn hunt_wave(
                     continue;
                 }
                 let units = &place.named();
-                let refusals = Refusals::new(reply.may_keep_part());
-                let hunted = match read_hunt_answer(&work.join("repo"), reply.key(), units, &ledger, &reply.answer, refusals) {
+                let this = if place.refused.is_some() || reply.may_keep_part() { Try::Last } else { Try::First };
+                let before = found_so_far(work);
+                let mut hunted = match read_hunt_answer(&work.join("repo"), reply.key(), units, &ledger, &reply.answer, &before, this) {
                     Ok(hunted) => hunted,
                     Err(why) => {
                         runs.refuse(reply, why);
@@ -206,12 +208,17 @@ pub(super) async fn hunt_wave(
                 }
                 runs.keep(&reply)?;
                 wave.uncovered.extend(hunted.uncovered);
+                let known = |record: &Value| before.iter().any(|print| record["fingerprint"] == print.as_str());
+                hunted.candidates.retain(|record| !is_lead(record) || !known(record));
                 let found = hunted.candidates.clone();
                 keep_candidates(work, hunted.candidates).map_err(Halt::Failed)?;
                 ledger = hunted.ledger;
                 write_out(work, LEDGER, &Value::Array(ledger.clone()))?;
-                early.start(phase, ids, &found, &ledger);
+                early.start(phase, &found, &ledger);
                 note_refused(work, hunted.refused)?;
+                if !hunted.again.is_empty() {
+                    hunters.ask_again(runs, ids, place, hunted.again);
+                }
             }
             Turn::GaveUp { key, why } => {
                 let Some(place) = hunters.asked.get(&key) else { continue };
@@ -239,6 +246,7 @@ struct Place {
     units: Vec<(String, Value)>,
     group: usize,
     from_prompt: bool,
+    refused: Option<String>,
 }
 
 impl Place {
@@ -256,9 +264,20 @@ struct Hunters<'a> {
 }
 
 impl Hunters<'_> {
+    fn ask_again(&mut self, runs: &mut AgentRuns<'_>, ids: &mut Ids, place: Place, again: Vec<(String, String)>) {
+        let whys: Vec<&str> = again.iter().map(|(_, why)| why.as_str()).collect();
+        let refused = Some(short(&whys.join(". ")));
+        let units = place.units.into_iter().filter(|(short, _)| again.iter().any(|(id, _)| id == short)).collect();
+        let hunting = if place.from_prompt { Hunting::FromPrompt } else { Hunting::WithFiles { reason: None } };
+        self.ask(runs, ids, Place { units, refused, ..place }, hunting);
+    }
+
     fn ask(&mut self, runs: &mut AgentRuns<'_>, ids: &mut Ids, place: Place, hunting: Hunting) {
         let hunted: Vec<Value> = place.units.iter().map(|(_, unit)| json!([unit["coverage_id"], unit["wave"]])).collect();
         let mut job = json!({ "kind": "hunter", "units": hunted });
+        if place.refused.is_some() {
+            job["again"] = json!(true);
+        }
         match &hunting {
             Hunting::FromPrompt => job["from_prompt"] = json!(true),
             Hunting::WithFiles { reason: Some(_) } => job["more_code"] = json!(true),
@@ -274,6 +293,7 @@ impl Hunters<'_> {
             units: &place.units,
             why_open: self.why_open,
             hunting: &hunting,
+            refused: place.refused.as_deref(),
         }
         .prompt();
         let (schema, files) = if place.from_prompt { (HUNT_FROM_PROMPT_ANSWER, false) } else { (HUNT_ANSWER, true) };

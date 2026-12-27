@@ -128,7 +128,7 @@ fn recon_and_each_hunter_are_read_only_runs_and_the_runner_builds_the_ledger_fro
     let typed = elise_runner_core::ledger::read_ledger(result["files"]["coverage-ledger.json"].as_str().unwrap());
     assert_eq!(typed.map(|units| units.len()), Ok(2), "the Runner reads the ledger it wrote, hardening notes and all");
     let spent: Vec<&str> = result["usage"].as_array().unwrap().iter().map(|phase| phase["phase"].as_str().unwrap()).collect();
-    assert_eq!(spent, ["recon", "hunt"]);
+    assert_eq!(spent, ["recon", "hunt", "check"], "the run that names leads is part of the check");
 }
 
 #[test]
@@ -148,7 +148,6 @@ fn a_hunter_is_given_the_skills_rules_its_areas_their_code_and_the_earlier_probl
         "Your agent ID is hunter-1",
         "READ THE CODE AT DEPTH",
         "## Candidate gate",
-        "## Structured hunter result",
         "Verify that a caller cannot do something outside its authority",
         "An API with uploads.",
         "src/api.ts#POST /users",
@@ -300,12 +299,12 @@ fn one_failed_group_defers_its_areas_and_keeps_the_other_groups_results() {
 }
 
 #[test]
-fn the_recon_run_may_spend_all_that_is_left_as_no_other_run_comes_with_it() {
+fn the_recon_run_may_spend_forty_percent_of_the_cap_as_leads_are_read_beside_it() {
     let mut scan = staged(&[two_areas(0.0), hunter(&[], covered(&["u1", "u2"]))]);
 
     scan.run();
 
-    assert_eq!(scan.stubs.agent_runs()[0].value_of("--max-budget-usd"), Some("12"));
+    assert_eq!(scan.stubs.agent_runs()[0].value_of("--max-budget-usd"), Some("4.8"));
 }
 
 #[test]
@@ -358,14 +357,14 @@ fn a_stuck_hunter_is_stopped_tried_once_more_and_its_areas_deferred() {
 fn the_hunt_keeps_its_own_time_limit_and_what_was_hunted_in_time() {
     let mut stuck = hunter(&[], Value::Null);
     stuck["wait"] = json!(true);
-    let mut scan = staged(&[many_areas(100), hunter(&[&lists("u1")], covered_range(1, 9)), stuck]);
+    let mut scan = staged(&[many_areas(100), hunter(&[&lists("u1")], covered_range(1, 10)), stuck]);
     scan.runner.env.push(("ELISE_PHASE_MINUTE_MS", "1000".to_string()));
 
     let result = scan.run();
 
     assert_eq!(result["state"], "succeeded", "{result}");
     assert!(result["files"]["REPORT.md"].as_str().unwrap().starts_with("PARTIAL: a phase ran out of time;"), "{result}");
-    assert_eq!(statuses(&result).iter().filter(|status| *status == "covered").count(), 9, "{result}");
+    assert_eq!(statuses(&result).iter().filter(|status| *status == "covered").count(), 10, "{result}");
 }
 
 #[test]
@@ -400,6 +399,42 @@ fn a_candidate_at_a_line_the_file_does_not_have_is_a_bad_answer() {
     assert_eq!(result["state"], "succeeded", "{result}");
     assert_eq!(scan.hunters().len(), 2);
     assert_eq!(statuses(&result), ["covered", "covered"]);
+}
+
+#[test]
+fn only_the_bad_unit_is_asked_for_again_and_the_good_one_is_kept() {
+    let mut bad = hunted_unit("u2", "src/upload.ts", &[]);
+    bad["checks"][0]["reviewed_paths"] = json!(["src/gone.ts"]);
+    let first = json!({ "units": [hunted_unit("u1", "src/api.ts", &[]), bad], "candidates": [] });
+    let mut scan = staged(&[two_areas(0.0), hunter(&["was refused", "src/gone.ts"], covered(&["u2"])), hunter(&[], first)]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    let hunters = scan.hunters();
+    assert_eq!(hunters.len(), 2);
+    assert!(!hunters[1].prompt.contains(&lists("u1")) && hunters[1].prompt.contains(&lists("u2")), "{}", hunters[1].prompt);
+    assert_eq!(statuses(&result), ["covered", "covered"]);
+    let mut owners: Vec<String> = ledger(&result).iter().map(|unit| unit["agent_id"].as_str().unwrap().to_string()).collect();
+    owners.sort();
+    assert_eq!(owners, ["hunter-1", "hunter-2"], "the good unit keeps its first hunter");
+}
+
+#[test]
+fn a_short_candidate_with_a_quote_of_another_file_is_checked_and_costs_no_second_hunter() {
+    let found = json!({ "fingerprint": "fp-1", "class": "injection", "file": "src/upload.ts", "line": 1, "function": "save", "quote": "words of another file", "why": "Any type is stored" });
+    let units = json!([
+        { "coverage_id": "u1", "disposition": "covered", "reviewed_paths": ["src/api.ts"], "invariant": "only admins", "result": "read" },
+        { "coverage_id": "u2", "disposition": "candidate", "reviewed_paths": ["src/upload.ts"], "invariant": "only images", "result": "read", "candidate_fingerprints": ["fp-1"] }
+    ]);
+    let checker = json!({ "when": ["Candidate fingerprint: fp-1\n"], "text": "no" });
+    let mut scan = staged(&[two_areas(0.0), hunter(&[], json!({ "units": units, "candidates": [found] })), checker]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.hunters().len(), 1);
+    assert!(scan.stubs.agent_runs().iter().any(|run| run.prompt.contains("Candidate fingerprint: fp-1\n")), "it gets its check");
 }
 
 #[test]

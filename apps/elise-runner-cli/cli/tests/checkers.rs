@@ -398,6 +398,23 @@ fn candidates_the_merge_run_is_not_sure_of_are_both_kept() {
 }
 
 #[test]
+fn a_rejection_with_an_empty_record_on_both_tries_is_completed_from_its_facts_and_the_candidate() {
+    let mut answer = facts_answer(rejected("fp-1"));
+    answer["record"] = json!({ "verdict": "rejected", "fingerprint": "fp-1", "trace": null, "evidence": null, "status_note": "no path" });
+    let rules = [json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": answer })];
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &rules);
+
+    let result = scan.run("standard");
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.checker_runs().len(), 2, "the first empty record is asked for again");
+    assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected")]));
+    let record = json_file(&result, "findings.json")[0].clone();
+    assert!(record["reason"].as_str().unwrap().contains("no place where an untrusted value enters"), "{record}");
+    assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
+}
+
+#[test]
 fn a_merge_run_that_fails_twice_keeps_every_candidate() {
     let mut scan = two_candidates(&[checked("fp-1", confirmed("fp-1", 1)), checked("fp-2", rejected("fp-2"))]);
     scan.merge = json!({"when": [MERGE], "text": "no"});
@@ -551,7 +568,7 @@ fn each_candidate_gets_its_own_read_only_run_and_no_run_manages_the_check() {
     assert_eq!(live.len(), 1, "only the finding that stands is sent early: {live:?}");
     assert_eq!(live[0]["fingerprint"], "fp-1");
     let check_spend = result["usage"].as_array().unwrap().iter().find(|phase| phase["phase"] == "check").unwrap();
-    assert_eq!(check_spend["agentRuns"].as_array().unwrap().len(), 3, "one merge run and two checkers: {check_spend}");
+    assert_eq!(check_spend["agentRuns"].as_array().unwrap().len(), 4, "one run for leads, one merge run and two checkers: {check_spend}");
     assert!(result["files"]["REPORT.md"].as_str().unwrap().contains("read from the code only. It was not run."));
     assert!(result["files"]["hunt-candidates.json"].is_null(), "unchecked candidates are not sent");
 }

@@ -122,7 +122,7 @@ fn a_small_ledger_is_one_group_holding_every_planned_unit_once() {
 }
 
 #[test]
-fn a_full_scan_gives_a_hunter_whole_places_up_to_fifteen_units_and_never_part_of_one() {
+fn a_full_scan_gives_a_hunter_whole_places_up_to_ten_units_and_never_part_of_one() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     runner.stub_tools(&["claude", "real-node"]);
@@ -141,7 +141,7 @@ fn a_full_scan_gives_a_hunter_whole_places_up_to_fifteen_units_and_never_part_of
     assert_eq!(ledger.len(), 250);
     let groups = assignments_of(result);
     let sizes: Vec<usize> = groups.iter().map(|group| ids_of(group).len()).collect();
-    assert_eq!(sizes, [[15].repeat(16), vec![10]].concat(), "three places of five units to a hunter");
+    assert_eq!(sizes, [10].repeat(25), "two places of five units to a hunter");
     let surface_of = |id: &str| ledger.iter().find(|unit| unit["coverage_id"] == id).unwrap()["surface"].as_str().unwrap().to_string();
     let mut places_seen = std::collections::BTreeSet::new();
     for group in &groups {
@@ -160,7 +160,7 @@ fn a_full_scan_gives_a_hunter_whole_places_up_to_fifteen_units_and_never_part_of
 }
 
 #[test]
-fn a_place_of_more_than_fifteen_units_is_split_evenly_and_stays_one_place() {
+fn a_place_of_more_than_ten_units_is_split_evenly_and_stays_one_place() {
     let engine = Engine::start();
     let mut runner = paired(&engine);
     runner.stub_tools(&["claude", "real-node"]);

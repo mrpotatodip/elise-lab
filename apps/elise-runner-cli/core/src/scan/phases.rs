@@ -2,6 +2,7 @@ use super::agent::{Access, Agent, AgentOutcome, AgentRun, Trace};
 use super::check::check_phase;
 use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
+use super::early_check::EarlyChecks;
 use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
 use super::hunt::hunt_phase;
 use super::job::Job;
@@ -191,6 +192,7 @@ async fn run_each_phase(
     let mut done: Vec<String> = resume.map(|resume| resume.done.clone()).unwrap_or_default();
     let mut restarting = resume.is_some();
     let hub = Hub::new();
+    let mut early: Option<EarlyChecks<'_>> = None;
     if !restarting && !job.new_flow {
         leave_repo_index(job, work, stop).await;
     }
@@ -205,11 +207,15 @@ async fn run_each_phase(
             let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event, hub: &hub };
             let before = spent.used();
             let span = tracing::info_span!("phase", phase, cost_usd = tracing::field::Empty, ok = tracing::field::Empty);
+            if early.is_none() && phase != VALIDATED_AFTER && phase != "report" {
+                let minutes = PHASES[0].1 + PHASES[1].1;
+                early = Some(EarlyChecks::new(&RunnerPhase { minutes, ..step }, spent).await);
+            }
             let ran = async {
-                let ran = match phase {
-                    "recon" => recon_phase(step, spent).await,
-                    "hunt" => hunt_phase(step, spent).await,
-                    VALIDATED_AFTER => check_phase(step, spent).await,
+                let ran = match (phase, early.as_mut()) {
+                    ("recon", Some(early)) => recon_phase(step, spent, early).await,
+                    ("hunt", Some(early)) => hunt_phase(step, spent, early).await,
+                    (VALIDATED_AFTER, _) => check_phase(step, spent).await,
                     _ => report_in_code(job, work, phase, money(cap - spent.used()), on_event).await.map_err(Halt::from),
                 };
                 let span = tracing::Span::current();
@@ -219,6 +225,9 @@ async fn run_each_phase(
             }
             .instrument(span)
             .await;
+            if phase != "recon" || ran.is_err() {
+                spent.absorb(early.take().map(EarlyChecks::into_spent).unwrap_or_default());
+            }
             hub.settle();
             ran?;
             done.push(phase.to_string());

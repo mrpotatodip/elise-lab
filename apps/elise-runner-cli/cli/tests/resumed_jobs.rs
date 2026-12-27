@@ -12,6 +12,8 @@ const RECON: &str = "You are the reconnaissance run";
 const HUNTER: &str = "You are one hunter";
 const CHECKER: &str = "You are one checker";
 const LOOK_AGAIN: &str = "You look again at one open problem";
+#[cfg(unix)]
+const LEAD_READER: &str = "You are the first reader";
 
 struct Scan {
     engine: Engine,
@@ -85,8 +87,8 @@ impl Scan {
         started
     }
 
-    fn started_but_critics(&self) -> Vec<String> {
-        self.started().into_iter().filter(|run| run != "critic").collect()
+    fn started_checks(&self) -> Vec<String> {
+        self.started().into_iter().filter(|run| run.starts_with("check ")).collect()
     }
 
     fn answer_file(&self, key: &str) -> PathBuf {
@@ -187,7 +189,7 @@ fn a_resume_runs_only_the_checker_that_gave_no_answer_and_counts_what_was_spent(
     let result = scan.run(&[rejected("fp-2"), clean_critic()]);
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started_but_critics(), ["check fp-2", "merge"], "the early check stopped the Scan before the merge");
+    assert_eq!(scan.started_checks(), ["check fp-2"]);
     let check = scan.new_runs().into_iter().find(|run| run.prompt.starts_with(CHECKER)).unwrap();
     assert_eq!(
         check.value_of("--max-budget-usd"),
@@ -214,7 +216,7 @@ fn a_login_claude_refuses_ends_the_scan_at_once_and_resume_keeps_the_finished_wo
     let result = scan.run(&[rejected("fp-2"), clean_critic()]);
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started_but_critics(), ["check fp-2", "merge"]);
+    assert_eq!(scan.started_checks(), ["check fp-2"]);
 }
 
 #[test]
@@ -284,7 +286,7 @@ fn three_outages_in_a_row_end_the_scan_and_resume_keeps_the_finished_work() {
     let result = scan.run(&[rejected("fp-2"), clean_critic()]);
 
     assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.started_but_critics(), ["check fp-2", "merge"]);
+    assert_eq!(scan.started_checks(), ["check fp-2"]);
 }
 
 #[test]
@@ -306,7 +308,7 @@ fn a_damaged_or_untrue_saved_answer_is_asked_for_again() {
         let result = scan.run(&[rejected("fp-1"), rejected("fp-2"), clean_critic()]);
 
         assert_eq!(result["state"], "succeeded", "{damage}: {result}");
-        assert_eq!(scan.started_but_critics(), ["check fp-1", "check fp-2", "merge"], "{damage}");
+        assert_eq!(scan.started_checks(), ["check fp-1", "check fp-2"], "{damage}");
         assert!(scan.new_runs().iter().all(|run| !run.prompt.contains("was refused")), "{damage}: it still has its retry");
         assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected"), ("fp-2", "rejected")]), "{damage}");
     }
@@ -375,6 +377,23 @@ fn a_scan_killed_while_hunting_and_killed_again_runs_each_hunter_once_it_answere
     owners.sort_unstable();
     owners.dedup();
     assert_eq!(owners, ["hunter-1", "hunter-2"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_scan_killed_during_recon_keeps_its_leads_and_their_checks() {
+    let lead = json!({ "fingerprint": "fp-1", "class": "injection", "file": "src/upload.ts", "line": 1, "quote": "line1 = 1", "why": "Any type is stored" });
+    let leads = json!({ "when": [LEAD_READER], "answer": { "leads": [lead] } });
+    let units = [hunted_unit("u1", "src/api.ts", &[]), hunted_unit("u2", "src/upload.ts", &[])];
+    let hunter = json!({ "when": [HUNTER], "answer": { "units": units, "candidates": [] } });
+    let mut scan = paired("standard");
+    scan.killed_while_waiting(&[leads.clone(), rejected("fp-1"), waits(recon(0.0))], &["lead-1", "checker-1"]);
+
+    let result = scan.run(&[leads, rejected("fp-1"), recon(0.0), hunter, clean_critic()]);
+
+    assert_eq!(result["state"], "succeeded", "{result}");
+    assert_eq!(scan.started(), ["critic", "hunter-1", "recon"]);
+    assert_eq!(json_file(&result, "findings.json")[0]["fingerprint"], "fp-1");
 }
 
 #[test]

@@ -60,7 +60,7 @@ fn the_report_is_written_with_no_agent_run_and_no_money_left() {
     assert!(file(&result, "FINDINGS-DETAIL.md").contains("No confirmed finding of medium severity or higher"));
     assert!(file(&result, "NEEDS-VALIDATION.md").contains("Nothing needs validation"));
     let spent: Vec<&str> = result["usage"].as_array().unwrap().iter().map(|phase| phase["phase"].as_str().unwrap()).collect();
-    assert_eq!(spent, ["recon", "hunt"]);
+    assert_eq!(spent, ["recon", "hunt", "check"], "the run that names leads is part of the check");
 }
 
 #[test]

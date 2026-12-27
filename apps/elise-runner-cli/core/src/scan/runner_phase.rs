@@ -19,6 +19,7 @@ pub(super) const NO_INDEPENDENCE: &str = "verification_unavailable";
 const TEXT_MAX: usize = 1500;
 const METADATA: &str = "run-metadata.json";
 
+#[derive(Clone, Copy)]
 pub(super) struct RunnerPhase<'a> {
     pub(super) tools: &'a Tools,
     pub(super) agent: &'a dyn Agent,

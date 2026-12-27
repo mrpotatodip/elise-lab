@@ -30,6 +30,7 @@ mod hunter_prompt;
 mod identity;
 mod job;
 mod kept_answers;
+mod leads;
 mod markdown;
 mod merge;
 mod model;

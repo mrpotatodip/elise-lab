@@ -180,6 +180,10 @@ _Avoid_: Task, item, entry
 A Coverage unit where an agent found a possible problem that is not yet verified. It is not a Finding until the check Phase decides it.
 _Avoid_: Candidate finding, draft finding
 
+**Early lead**:
+A place in the code that a short Agent run names as a likely problem while `recon` still maps the Repo: a file, a line, a class and one sentence. It goes straight to its Independent check, and nobody sees it unless that check confirms it. When no hunted Coverage unit covers its file, the Runner adds one for it.
+_Avoid_: Lead (alone, that is a Finding that needs validation), First look, candidate
+
 **Owner**:
 The agent a Coverage unit is assigned to; for a hunted unit, the hunter. A verifier does not take a unit over: it adds a check and the Owner stays. A prior record carried into a new Scan is the one case where its verifier becomes the Owner.
 _Avoid_: Assignee, author
