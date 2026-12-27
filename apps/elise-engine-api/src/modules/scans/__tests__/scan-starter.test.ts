@@ -57,7 +57,44 @@ const newUser = async (slug: string, firstName: string, lastName: string) => {
   return { id, partyId: party.partyId };
 };
 
-type As = { userId?: string; bearer?: string };
+const HINT_HEADER = "x-elise-start-hint";
+const HINT = { cliVersion: "0.29.0", terminal: false, json: true, agent: "claude-code" };
+
+const failedScan = async () => {
+  const repoId = await seedRepo(test, tenantId, `https://github.com/octocat/resume-${(counter += 1)}`);
+  const first = `starter-first-${counter}`;
+  await test.raw.insert(scans).values(
+    scanValues(tenantId, repoId, first, NOW.toISOString(), {
+      status: "failed",
+      skill: "full",
+      profile: "standard",
+      maxBudgetUsd: "7.00",
+      ref: "main",
+      error: "the agent crashed",
+      startChannel: "pull_request",
+    }),
+  );
+  await test.raw.insert(scanRunnerJobs).values({
+    scanId: first,
+    tenantId,
+    runnerId: adaRunnerId,
+    state: "failed",
+    repoUrl: REPO,
+    ref: "main",
+    prompt: "p",
+    optionsJson: JSON.stringify({
+      skill: "full",
+      model: "claude-sonnet-5-5",
+      effort: "high",
+      profile: "standard",
+      maxBudgetUsd: 7,
+    }),
+    priorsJson: "",
+  });
+  return first;
+};
+
+type As = { userId?: string; bearer?: string; headers?: Record<string, string> };
 
 const startScan = async (as: As) => {
   const res = await callAs(app, tenantId, "/scans", {
@@ -155,41 +192,48 @@ describe("what a new Scan keeps about its start", () => {
   });
 
   it("carries the member who resumes, not the first starter, and copies nothing from a pull request Scan", async () => {
-    const repoId = await seedRepo(test, tenantId, `https://github.com/octocat/resume-${(counter += 1)}`);
-    const first = `starter-first-${counter}`;
-    await test.raw.insert(scans).values(
-      scanValues(tenantId, repoId, first, NOW.toISOString(), {
-        status: "failed",
-        skill: "full",
-        profile: "standard",
-        maxBudgetUsd: "7.00",
-        ref: "main",
-        error: "the agent crashed",
-        startChannel: "pull_request",
-      }),
-    );
-    await test.raw.insert(scanRunnerJobs).values({
-      scanId: first,
-      tenantId,
-      runnerId: adaRunnerId,
-      state: "failed",
-      repoUrl: REPO,
-      ref: "main",
-      prompt: "p",
-      optionsJson: JSON.stringify({
-        skill: "full",
-        model: "claude-sonnet-5-5",
-        effort: "high",
-        profile: "standard",
-        maxBudgetUsd: 7,
-      }),
-      priorsJson: "",
-    });
+    const first = await failedScan();
 
     const res = await callAs(app, tenantId, `/scans/${first}/resume`, { method: "POST", userId: adaId });
     const resumed = QueuedSchema.parse(await res.json()).data.scanId;
 
     expect(await rowOf(resumed)).toMatchObject({ startedBy: adaParty, startChannel: "dashboard" });
+  });
+
+  it("keeps the hint of a CLI start and of a CLI resume", async () => {
+    const started = await startScan({ bearer: "elc_ada", headers: { [HINT_HEADER]: JSON.stringify(HINT) } });
+    await test.raw.update(scans).set({ status: "failed", finishedAt: NOW }).where(liveScanStateSql());
+    const resumeRes = await callAs(app, tenantId, `/scans/${await failedScan()}/resume`, {
+      method: "POST",
+      bearer: "elc_ada",
+      headers: { [HINT_HEADER]: JSON.stringify(HINT) },
+    });
+
+    expect((await rowOf(started)).startHint).toEqual(HINT);
+    expect((await rowOf(QueuedSchema.parse(await resumeRes.json()).data.scanId)).startHint).toEqual(HINT);
+  });
+
+  it("ignores a hint from the dashboard and from the shared API token", async () => {
+    const headers = { [HINT_HEADER]: JSON.stringify(HINT) };
+    const dashboard = await startScan({ userId: adaId, headers });
+    await test.raw.update(scans).set({ status: "failed", finishedAt: NOW }).where(liveScanStateSql());
+    const shared = await startScan({ headers });
+
+    expect((await rowOf(dashboard)).startHint).toBeNull();
+    expect((await rowOf(shared)).startHint).toBeNull();
+  });
+
+  it.each([
+    { name: "not JSON", header: "claude-code" },
+    { name: "too long", header: JSON.stringify({ ...HINT, agent: "a".repeat(400) }) },
+    { name: "carrying another field", header: JSON.stringify({ ...HINT, email: "ada@example.com" }) },
+    { name: "missing a field", header: JSON.stringify({ cliVersion: "0.29.0", terminal: true }) },
+    { name: "of the wrong type", header: JSON.stringify({ ...HINT, terminal: "yes" }) },
+    { name: "with an agent name that is not a plain name", header: JSON.stringify({ ...HINT, agent: "Claude Code!" }) },
+  ])("starts the Scan and stores no hint when the hint is $name", async ({ header }) => {
+    const scanId = await startScan({ bearer: "elc_ada", headers: { [HINT_HEADER]: header } });
+
+    expect(await rowOf(scanId)).toMatchObject({ startChannel: "cli", startHint: null });
   });
 
   it("leaves the four columns as they were when the result of the Scan is written", async () => {

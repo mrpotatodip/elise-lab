@@ -11,6 +11,7 @@ use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan;
 use elise_runner_core::scan_ref::{self, ScanRow};
 use elise_runner_core::scan_start::{self, Partial};
+use elise_runner_core::start_hint;
 use serde_json::{json, Value};
 
 const LIST_LIMIT: usize = 100;
@@ -410,7 +411,7 @@ pub async fn resume(store: &Store, text: &str, json: bool) -> Exit {
             return commands::fail(json, Exit::Error, "not_resumable", &why, "elise scan");
         }
     }
-    let queued = match cli_scans::resume(&client, &row.scan_id).await {
+    let queued = match cli_scans::resume(&client, &row.scan_id, &start_hint::here(env!("CARGO_PKG_VERSION"), json)).await {
         Ok(queued) => queued,
         Err(why) => return access::denied(json, why),
     };

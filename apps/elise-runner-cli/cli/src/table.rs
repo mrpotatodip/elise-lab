@@ -52,6 +52,8 @@ pub const EXIT_CODES: &[(i32, &str, &str)] = &[
 
 pub const GROUPS: &[&str] = &["Connect this computer", "Run Scans", "Repos", "Results", "Check", "Help"];
 
+const START_HINT_VARIABLE: &str = "Read only for whether it is set, never its value: a Coding agent sets it, and the start hint names that agent. The hint sent to Elise with a start or a resume holds the CLI version, whether a terminal is attached, whether --json is used and the agent name (`unknown` when no known variable is set), for counting only.";
+
 const NO_FLAGS: &[Flag] = &[];
 
 const JSON_FLAG: Flag = Flag {
@@ -300,6 +302,8 @@ pub const COMMANDS: &[Spec] = &[
         env: &[
             ("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it."),
             ("ELISE_RUNNER_TOKEN", "With --run, the Runner's token, read only."),
+            ("CLAUDECODE", START_HINT_VARIABLE),
+            ("GEMINI_CLI", START_HINT_VARIABLE),
         ],
         examples: &[
             "elise scan",
@@ -466,7 +470,11 @@ pub const COMMANDS: &[Spec] = &[
         flags: ONLY_JSON,
         words: Words::Plain,
         needs: "CLI access with scope start, from `elise login`, or ELISE_TOKEN. Without it, the work folder the Scan kept on this computer.",
-        env: &[("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it.")],
+        env: &[
+            ("ELISE_TOKEN", "CLI access for CI and containers, read only: login and unpair do not manage it."),
+            ("CLAUDECODE", START_HINT_VARIABLE),
+            ("GEMINI_CLI", START_HINT_VARIABLE),
+        ],
         examples: &["elise resume latest", "elise resume 0abc1234 --json", "elise resume \"$SCAN_ID\" --json   # CI"],
         exits: &[0, 1, 2, 3, 4, 5],
         json: "schemaVersion, ok, exitCode, scanId (the Scan that was resumed), resumable (this computer's work folder can be resumed), phases (the Phases that folder holds), started (true when a resume was queued), newScanId, status (queued). Without CLI access only scanId, resumable and phases, and the failure code not_resumable (exit 1) when no folder can be resumed. Failure codes: not_resumable, bad_scan_id, scan_not_found, ambiguous_scan (with matches: [{id, repo, status}]), needs_scope (exit 2: the CLI access holds scope read), revoked, offline, not_found, refused, unreadable, usage",

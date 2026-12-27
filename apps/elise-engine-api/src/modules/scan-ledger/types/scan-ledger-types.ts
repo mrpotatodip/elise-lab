@@ -1,4 +1,5 @@
 import type { Effect } from "effect";
+import type { ScanStartHint } from "@repo/db-elise";
 import type { ScanArtifact, ScanKindValue, ScanStartChannelValue, ScanUsage } from "@repo/contracts/elise";
 import type { Conflict, DbError, ExternalError, NotFound } from "#/lib/effect-query";
 import type { ScanParams, ScanState, ScanStatus } from "#/schemas";
@@ -18,7 +19,12 @@ export type ScanPatch = {
   resumesScanId?: null;
 };
 
-export type ScanStart = { channel: ScanStartChannelValue; userId?: string; cliAccessId?: string };
+export type ScanStart = {
+  channel: ScanStartChannelValue;
+  userId?: string;
+  cliAccessId?: string;
+  hint?: ScanStartHint;
+};
 
 export type RepoRecord = { id: string; canonical: string; url: string };
 

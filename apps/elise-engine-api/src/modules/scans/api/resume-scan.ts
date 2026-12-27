@@ -5,7 +5,7 @@ import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
 import { submitResumeSvc } from "#/modules/scans/handlers";
 import { resumeScanDoc } from "#/modules/scans/openapi";
-import { scanStartOf } from "#/modules/scans/utils";
+import { scanStartOf, START_HINT_HEADER } from "#/modules/scans/utils";
 import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 
 const app = new Hono<AppEnv>();
@@ -26,7 +26,7 @@ app.post(
         accountId,
         scanId,
         c.get("userId"),
-        scanStartOf(c.get("userId"), c.get("cliCaller")?.id),
+        scanStartOf(c.get("userId"), c.get("cliCaller")?.id, c.req.header(START_HINT_HEADER)),
       ),
     );
     return c.json({ data, error: null }, 201);

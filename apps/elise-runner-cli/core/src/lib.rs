@@ -29,6 +29,7 @@ mod routes;
 pub mod scan;
 pub mod scan_ref;
 pub mod scan_start;
+pub mod start_hint;
 pub mod store;
 pub mod telemetry;
 mod trace;

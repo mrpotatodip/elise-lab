@@ -113,6 +113,15 @@ impl<'a> EngineClient<'a> {
         self.send(Method::POST, path, Some(body)).await
     }
 
+    pub async fn post_with_start_hint<T: DeserializeOwned>(&self, path: &str, body: &Value, hint: &str) -> Result<T, Denied> {
+        let method = &Method::POST;
+        self.across(|id| async move {
+            let response = self.once_raw(method, path, Some(body), Some(&id), Some(hint)).await?;
+            response.json::<Envelope<T>>().await.map(|envelope| envelope.data).map_err(|_| Denied::Unreadable)
+        })
+        .await
+    }
+
     pub async fn put<T: DeserializeOwned>(&self, path: &str, body: &Value) -> Result<T, Denied> {
         self.send(Method::PUT, path, Some(body)).await
     }
@@ -157,7 +166,7 @@ impl<'a> EngineClient<'a> {
         let path = with_query(path, query);
         let path = path.as_str();
         self.across(|id| async move {
-            let response = self.once_raw(&Method::GET, path, None, Some(&id)).await?;
+            let response = self.once_raw(&Method::GET, path, None, Some(&id), None).await?;
             response.bytes().await.map(|bytes| bytes.to_vec()).map_err(|_| Denied::Offline)
         })
         .await
@@ -200,7 +209,7 @@ impl<'a> EngineClient<'a> {
         body: Option<&Value>,
         account: Option<&str>,
     ) -> Result<T, Denied> {
-        let response = self.once_raw(method, path, body, account).await?;
+        let response = self.once_raw(method, path, body, account, None).await?;
         response.json::<Envelope<T>>().await.map(|envelope| envelope.data).map_err(|_| Denied::Unreadable)
     }
 
@@ -210,10 +219,14 @@ impl<'a> EngineClient<'a> {
         path: &str,
         body: Option<&Value>,
         account: Option<&str>,
+        start_hint: Option<&str>,
     ) -> Result<reqwest::Response, Denied> {
         let mut request = self.http.request(method.clone(), format!("{}{path}", engine_url())).bearer_auth(&self.held.token);
         if let Some(account) = account {
             request = request.header("x-account-id", account);
+        }
+        if let Some(hint) = start_hint {
+            request = request.header(crate::start_hint::HEADER, hint);
         }
         if let Some(body) = body {
             request = request.json(body);
