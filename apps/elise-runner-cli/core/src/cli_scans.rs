@@ -43,9 +43,17 @@ pub struct Summary {
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct RunnerRef {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub owner_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct StartedBy {
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -74,6 +82,10 @@ pub struct ScanDetail {
     pub verify_only: bool,
     #[serde(default)]
     pub kind: Option<String>,
+    #[serde(default)]
+    pub start_channel: Option<String>,
+    #[serde(default)]
+    pub started_by: Option<StartedBy>,
     pub resumes_scan_id: Option<String>,
     pub resumed_by_scan_id: Option<String>,
     pub usage: Option<Spend>,

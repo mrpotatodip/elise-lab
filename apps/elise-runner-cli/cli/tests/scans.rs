@@ -74,6 +74,7 @@ fn scans_lists_the_newest_first_and_one_repo_when_asked() {
         json!({
             "id": NEWEST, "repo": "acme/widgets", "repoId": WIDGETS, "branch": "main", "status": "succeeded",
             "profile": "standard", "createdAt": "2026-11-20T10:00:00.000Z", "finishedAt": null,
+            "startedBy": null, "startChannel": null,
         })
     );
 }
@@ -106,6 +107,78 @@ fn scans_names_a_diff_scan_and_leaves_other_rows_as_they_were() {
     assert!(table.stdout.contains("KIND") && table.stdout.contains("diff Scan"), "{}", table.stdout);
 }
 
+fn started(id: &str, channel: Value, by: Value) -> Value {
+    let mut scan = scan_json(id, WIDGETS, "acme/widgets", "succeeded");
+    scan["startChannel"] = channel;
+    scan["startedBy"] = by;
+    scan
+}
+
+#[test]
+fn scans_adds_a_started_by_column_only_when_a_listed_scan_has_a_value() {
+    let (engine, runner) = seeded("read");
+    engine.add_scan(started("0ffffffff-ana", json!("dashboard"), json!({ "name": "Ana" })));
+    engine.add_scan(started("0fffffffg-pr", json!("pull_request"), Value::Null));
+    engine.add_scan(started("0fffffffh-noname", json!("cli"), json!({ "name": null })));
+    engine.add_scan(started("0fffffffi-new", json!("teleport"), json!({ "name": "Bo" })));
+
+    let table = runner.run(&["scans"], "");
+    let listed = json_of(&runner.run(&["scans", "--json"], ""));
+
+    assert!(table.stdout.lines().next().unwrap().contains("STARTED BY"), "{}", table.stdout);
+    let row = |id: &str| table.stdout.lines().find(|line| line.starts_with(id)).unwrap().to_string();
+    assert!(row("0ffffffff-ana").ends_with("Ana"), "{}", table.stdout);
+    assert!(row("0fffffffg-pr").ends_with("a pull request"), "{}", table.stdout);
+    assert!(row("0fffffffh-noname").ends_with("a team member"), "{}", table.stdout);
+    assert!(row("0fffffffi-new").ends_with("Bo, from teleport"), "{}", table.stdout);
+    assert!(row(NEWEST).ends_with('-'), "{}", table.stdout);
+    let found = listed["scans"].as_array().unwrap().iter().find(|scan| scan["id"] == "0fffffffi-new").unwrap();
+    assert_eq!((&found["startChannel"], &found["startedBy"]), (&json!("teleport"), &json!({ "name": "Bo" })));
+}
+
+#[test]
+fn scans_picks_the_start_fields_with_fields() {
+    let (engine, runner) = seeded("read");
+    engine.add_scan(started("0ffffffff-ana", json!("cli"), json!({ "name": "Ana" })));
+
+    let listed = json_of(&runner.run(&["scans", "--json", "--fields", "id,startedBy,startChannel"], ""));
+
+    let found = listed["scans"].as_array().unwrap().iter().find(|scan| scan["id"] == "0ffffffff-ana").unwrap();
+    assert_eq!(*found, json!({ "id": "0ffffffff-ana", "startedBy": { "name": "Ana" }, "startChannel": "cli" }));
+}
+
+#[test]
+fn scan_show_says_who_started_the_scan_and_how() {
+    let (engine, runner) = seeded("read");
+    engine.add_scan(started("1aaaaaaaa-dash", json!("dashboard"), json!({ "name": "Ana" })));
+    engine.add_scan(started("1bbbbbbbb-cli", json!("cli"), json!({ "name": null })));
+    let mut push = started("1cccccccc-push", json!("pull_request"), Value::Null);
+    push["runner"] = json!({ "id": "c1111111-1111-4111-8111-111111111111", "name": "build-box", "ownerName": "Cy" });
+    engine.add_scan(push);
+    let mut lone = started("1dddddddd-push", json!("pull_request"), Value::Null);
+    lone["runner"] = json!({ "id": "c1111111-1111-4111-8111-111111111111", "name": "build-box" });
+    engine.add_scan(lone);
+    engine.add_scan(started("1eeeeeeee-new", json!("teleport"), json!({ "name": "Bo" })));
+
+    let line = |id: &str| {
+        let out = runner.run(&["scan", "show", id], "");
+        out.stdout.lines().find(|line| line.starts_with("Started by:")).unwrap_or("none").to_string()
+    };
+
+    assert_eq!(line("1aaaaaaaa-dash"), "Started by: Ana, from the dashboard");
+    assert_eq!(line("1bbbbbbbb-cli"), "Started by: a team member, from the CLI");
+    assert_eq!(line("1cccccccc-push"), "Started by: a pull request, on Cy's Runner");
+    assert_eq!(line("1dddddddd-push"), "Started by: a pull request, on a team member's Runner");
+    assert_eq!(line("1eeeeeeee-new"), "Started by: Bo, from teleport");
+    assert_eq!(line(DONE), "none");
+    let shown = json_of(&runner.run(&["scan", "show", "1cccccccc-push", "--json"], ""));
+    let scan = &shown["scan"];
+    assert_eq!(
+        (&scan["startChannel"], &scan["startedBy"], &scan["runner"]["ownerName"]),
+        (&json!("pull_request"), &Value::Null, &json!("Cy"))
+    );
+}
+
 #[test]
 fn scans_with_a_repo_that_matches_nothing_exits_1_and_without_a_value_exits_2() {
     let (_engine, runner) = seeded("read");
@@ -132,7 +205,8 @@ fn scan_show_gives_status_run_details_cost_and_counts_by_prefix_or_latest() {
             "profile": "standard", "profileMet": null, "model": "claude-sonnet-5-5", "effort": "high", "budgetUsd": 12.0,
             "createdAt": "2026-11-20T10:00:00.000Z", "updatedAt": "2026-11-20T10:05:00.000Z",
             "finishedAt": "2026-11-20T10:05:00.000Z", "error": null, "failureCode": null,
-            "runner": { "id": "c1111111-1111-4111-8111-111111111111", "name": "build-box" },
+            "runner": { "id": "c1111111-1111-4111-8111-111111111111", "name": "build-box", "ownerName": null },
+            "startedBy": null, "startChannel": null,
             "resumes": null, "resumedBy": null, "partial": false, "partialReason": null, "workFolder": null,
         })
     );
@@ -468,6 +542,8 @@ fn scans_json_without_the_new_flags_is_unchanged() {
                     "profile": "standard",
                     "createdAt": "2026-11-20T10:00:00.000Z",
                     "finishedAt": null,
+                    "startedBy": null,
+                    "startChannel": null,
                 },
                 {
                     "id": DONE,
@@ -478,6 +554,8 @@ fn scans_json_without_the_new_flags_is_unchanged() {
                     "profile": "standard",
                     "createdAt": "2026-11-20T10:00:00.000Z",
                     "finishedAt": "2026-11-20T10:05:00.000Z",
+                    "startedBy": null,
+                    "startChannel": null,
                 },
             ],
         })

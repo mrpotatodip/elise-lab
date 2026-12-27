@@ -25,6 +25,10 @@ pub struct ScanRow {
     pub finished_at: Option<String>,
     #[serde(default)]
     pub kind: Option<String>,
+    #[serde(default)]
+    pub start_channel: Option<String>,
+    #[serde(default)]
+    pub started_by: Option<crate::cli_scans::StartedBy>,
 }
 
 impl ScanRow {
@@ -34,6 +38,7 @@ impl ScanRow {
 }
 
 #[derive(Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum FoundScan {
     One(ScanRow),
     Many(Vec<ScanRow>),
@@ -127,6 +132,8 @@ mod tests {
             created_at: "2026-01-01T00:00:00Z".into(),
             finished_at: None,
             kind: None,
+            start_channel: None,
+            started_by: None,
         }
     }
 

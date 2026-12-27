@@ -6,7 +6,7 @@ use crate::results::verify_only_line;
 use crate::shape::{self, Names, Shape};
 use crate::store::Store;
 use crate::Exit;
-use elise_runner_core::cli_scans::{self, ScanDetail, Spend, Summary, TraceEntry};
+use elise_runner_core::cli_scans::{self, ScanDetail, Spend, StartedBy, Summary, TraceEntry};
 use elise_runner_core::engine_client::{Denied, EngineClient, Scope};
 use elise_runner_core::scan;
 use elise_runner_core::scan_ref::{self, ScanRow};
@@ -39,6 +39,8 @@ fn scan_row_json(scan: &ScanRow) -> Value {
         "profile": scan.profile,
         "createdAt": scan.created_at,
         "finishedAt": scan.finished_at,
+        "startedBy": scan.started_by.as_ref().map(|by| json!({ "name": by.name })),
+        "startChannel": scan.start_channel,
     });
     if scan.is_diff() {
         shown["kind"] = json!("diff");
@@ -46,8 +48,37 @@ fn scan_row_json(scan: &ScanRow) -> Value {
     shown
 }
 
+const NO_NAME: &str = "a team member";
+
+fn starter_name(by: Option<&StartedBy>) -> &str {
+    by.and_then(|by| by.name.as_deref()).unwrap_or(NO_NAME)
+}
+
+fn starter_in_list(channel: Option<&str>, by: Option<&StartedBy>) -> String {
+    match channel {
+        None => "-".to_string(),
+        Some("pull_request") => "a pull request".to_string(),
+        Some("dashboard" | "cli") => starter_name(by).to_string(),
+        Some(other) => format!("{}, from {other}", starter_name(by)),
+    }
+}
+
+fn starter_in_detail(scan: &ScanDetail) -> Option<String> {
+    let channel = scan.start_channel.as_deref()?;
+    let by = scan.started_by.as_ref();
+    Some(match channel {
+        "pull_request" => {
+            let owner = scan.runner.as_ref().and_then(|runner| runner.owner_name.as_deref()).unwrap_or(NO_NAME);
+            format!("a pull request, on {owner}'s Runner")
+        }
+        "dashboard" => format!("{}, from the dashboard", starter_name(by)),
+        "cli" => format!("{}, from the CLI", starter_name(by)),
+        other => format!("{}, from {other}", starter_name(by)),
+    })
+}
+
 pub const SCAN_NAMES: Names = Names {
-    all: &["id", "repo", "repoId", "branch", "status", "profile", "createdAt", "finishedAt", "kind"],
+    all: &["id", "repo", "repoId", "branch", "status", "profile", "createdAt", "finishedAt", "startedBy", "startChannel", "kind"],
     short: &["id", "repo", "branch", "status", "createdAt"],
 };
 
@@ -78,6 +109,10 @@ pub async fn scans(store: &Store, repo: Option<&str>, shape: &Shape, json: bool)
     }
     let any_diff = listed.iter().any(ScanRow::is_diff);
     let mut head = vec!["SCAN", "REPO", "BRANCH", "PROFILE", "STATUS", "STARTED"];
+    let any_starter = listed.iter().any(|scan| scan.start_channel.is_some());
+    if any_starter {
+        head.push("STARTED BY");
+    }
     if any_diff {
         head.push("KIND");
     }
@@ -91,6 +126,9 @@ pub async fn scans(store: &Store, repo: Option<&str>, shape: &Shape, json: bool)
             scan.status.clone(),
             day(&scan.created_at).to_string(),
         ];
+        if any_starter {
+            row.push(starter_in_list(scan.start_channel.as_deref(), scan.started_by.as_ref()));
+        }
         if any_diff {
             row.push(if scan.is_diff() { "diff Scan" } else { "-" }.to_string());
         }
@@ -154,7 +192,9 @@ fn detail_json(scan: &ScanDetail) -> Value {
         "finishedAt": scan.finished_at,
         "error": scan.error,
         "failureCode": scan.failure_code,
-        "runner": scan.runner.as_ref().map(|runner| json!({ "id": runner.id, "name": runner.name })),
+        "runner": scan.runner.as_ref().map(|runner| json!({ "id": runner.id, "name": runner.name, "ownerName": runner.owner_name })),
+        "startedBy": scan.started_by.as_ref().map(|by| json!({ "name": by.name })),
+        "startChannel": scan.start_channel,
         "resumes": scan.resumes_scan_id,
         "resumedBy": scan.resumed_by_scan_id,
     });
@@ -184,6 +224,9 @@ fn print_detail(scan: &ScanDetail) {
     }
     if let Some(step) = &scan.step {
         println!("Step: {step}");
+    }
+    if let Some(starter) = starter_in_detail(scan) {
+        println!("Started by: {starter}");
     }
     println!("Started: {}", scan.created_at);
     if let Some(finished) = &scan.finished_at {
