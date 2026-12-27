@@ -1,12 +1,13 @@
 use super::agent::Agent;
 use super::control::{Event, OnEvent, Stop};
-use super::files::agent_text;
+use super::files::{agent_text, LIVE_FINDINGS_FILE};
+use super::hub::Hub;
 use super::job::Job;
 use super::phases::ScanPlace;
-use super::runs::{AgentRuns, Hub, Limits};
+use super::runs::{AgentRuns, Limits};
 use super::spend::{money, Spent};
 use super::tools::Tools;
-use crate::trace;
+use crate::{live, trace};
 use serde_json::{Map, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
@@ -35,6 +36,7 @@ pub(super) struct RunnerPhase<'a> {
 
 pub(super) struct Shown {
     name: &'static str,
+    pushing: Option<live::Follow>,
     traced: Option<trace::Follow>,
 }
 
@@ -51,10 +53,14 @@ impl<'a> RunnerPhase<'a> {
     pub(super) fn begin(&self, name: &'static str) -> Shown {
         (self.on_event)(Event::PhaseStarted { phase: name.to_string() });
         let traced = trace::follow(Some(name), None);
-        Shown { name, traced }
+        let pushing = live::follow(&self.work.join("out").join(LIVE_FINDINGS_FILE));
+        Shown { name, pushing, traced }
     }
 
     pub(super) async fn end(&self, shown: Shown, spent: &Spent) {
+        if let Some(pushing) = shown.pushing {
+            pushing.finish().await;
+        }
         if let Some(traced) = shown.traced {
             traced.finish().await;
         }
@@ -137,6 +143,15 @@ pub(super) fn note_refused(work: &Path, items: Vec<String>) -> Result<(), String
     refused.extend(items.iter().map(|item| Value::from(short(item))));
     metadata.insert("refused_items".to_string(), refused.into());
     note_gaps(&mut metadata, &BTreeSet::from([NOT_CHECKED]), false);
+    write_metadata(work, metadata)
+}
+
+pub(super) fn note_leads_left_out(work: &Path, whys: &[String]) -> Result<(), String> {
+    if whys.is_empty() {
+        return Ok(());
+    }
+    let mut metadata = metadata_of(work);
+    metadata.insert("leads_left_out".to_string(), whys.iter().map(|why| Value::from(short(why))).collect());
     write_metadata(work, metadata)
 }
 

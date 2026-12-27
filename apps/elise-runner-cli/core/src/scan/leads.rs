@@ -1,32 +1,32 @@
 use super::answer::{clean_places, from_the_root, in_repo};
-use super::candidates::usable;
+use super::candidates::{is_kept_in, usable};
 use super::files::agent_text;
 use super::identity::{identity_of, squashed, CLASSES, QUOTE_MAX};
 use super::job::Job;
 use super::runner_phase::short;
 use super::skill_text::{fenced_after, part, read_file, RUNNER_RULES};
-use crate::code_marks::{find_marks, holds_test_or_built_code};
-use crate::repo_files::{list_files, RepoFile};
 use crate::repo_index::in_scope;
-use crate::routes::list_routes;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-pub(super) const LEADS_ANSWER: &str = r#"{"type":"object","properties":{"leads":{"type":"array","maxItems":12,"items":{"type":"object","properties":{"fingerprint":{"type":"string"},"class":{"type":"string"},"file":{"type":"string"},"line":{"type":"integer"},"function":{"type":"string"},"quote":{"type":"string"},"why":{"type":"string"}},"required":["fingerprint","class","file","line","quote","why"],"additionalProperties":false}}},"required":["leads"],"additionalProperties":false}"#;
+macro_rules! pointer_schema {
+    () => {
+        r#"{"type":"object","properties":{"fingerprint":{"type":"string"},"class":{"type":"string"},"file":{"type":"string"},"line":{"type":"integer"},"function":{"type":"string"},"quote":{"type":"string"},"why":{"type":"string"}},"required":["fingerprint","class","file","line","quote","why"],"additionalProperties":false}"#
+    };
+}
+pub(super) use pointer_schema;
 
-const PART_BYTES: usize = 120_000;
-const MOST_PARTS: usize = 4;
-const FILE_BYTES: u64 = 100_000;
-const LINE_CHARS: usize = 2000;
-const NOT_READ: [&str; 5] = ["package-lock.json", "pnpm-lock.yaml", "npm-shrinkwrap.json", "composer.lock", "go.sum"];
-const NOT_READ_ENDINGS: [&str; 7] = [".md", ".mdx", ".lock", ".svg", ".csv", ".snap", ".map"];
+pub(super) const LEADS_ANSWER: &str = concat!(
+    r#"{"type":"object","properties":{"leads":{"type":"array","maxItems":12,"items":"#,
+    pointer_schema!(),
+    r#"}},"required":["leads"],"additionalProperties":false}"#
+);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Lead {
+struct Pointer {
     fingerprint: String,
     class: String,
     file: String,
@@ -38,8 +38,8 @@ struct Lead {
     why: String,
 }
 
-pub(super) fn is_lead(record: &Value) -> bool {
-    record["lead"] == true
+pub(super) fn is_pointer(record: &Value) -> bool {
+    record["pointer"] == true
 }
 
 fn line_of(lines: &[&str], said: u64, quote: &str) -> Option<u64> {
@@ -49,34 +49,34 @@ fn line_of(lines: &[&str], said: u64, quote: &str) -> Option<u64> {
 }
 
 pub(super) fn record_of(repo: &Path, given: &Value) -> Result<Value, String> {
-    let lead = serde_json::from_value::<Lead>(given.clone()).map_err(|why| format!("a candidate has a wrong shape: {why}"))?;
-    let print = lead.fingerprint;
+    let pointer = serde_json::from_value::<Pointer>(given.clone()).map_err(|why| format!("a candidate has a wrong shape: {why}"))?;
+    let print = pointer.fingerprint;
     if !usable(&print) {
         return Err("every candidate needs a fingerprint of letters, digits and ._:/@+- only".to_string());
     }
-    let why = short(&lead.why);
+    let why = short(&pointer.why);
     if why.is_empty() {
         return Err(format!("candidate {print} needs a why"));
     }
-    let mut place = json!({ "trace": [{ "file": from_the_root(&lead.file) }] });
+    let mut place = json!({ "trace": [{ "file": from_the_root(&pointer.file) }] });
     clean_places(repo, &mut place);
     let file = place["trace"][0]["file"].as_str().unwrap_or_default().to_string();
     let text = in_repo(repo, &file).filter(|found| found.is_file()).and_then(|found| fs::read_to_string(found).ok());
     let text = text.ok_or_else(|| format!("candidate {print}: {file} is not a readable file of the repository"))?;
     let lines: Vec<&str> = text.lines().collect();
-    let given_quote = squashed(lead.quote.as_deref().unwrap_or_default());
-    let line = line_of(&lines, lead.line, &given_quote).unwrap_or(lead.line);
+    let given_quote = squashed(pointer.quote.as_deref().unwrap_or_default());
+    let line = line_of(&lines, pointer.line, &given_quote).unwrap_or(pointer.line);
     let at_line = usize::try_from(line).ok().and_then(|line| line.checked_sub(1)).and_then(|at| lines.get(at));
     let at_line = at_line.ok_or_else(|| format!("candidate {print}: {file} has {} lines, so it has no line {line}", lines.len()))?;
     let quoted = !given_quote.is_empty() && given_quote.chars().count() <= QUOTE_MAX && squashed(&text).contains(&given_quote);
     let quote = if quoted { given_quote } else { squashed(at_line).chars().take(QUOTE_MAX).collect::<String>().trim_end().to_string() };
-    let function = lead.function.map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
+    let function = pointer.function.map(|name| name.trim().to_string()).filter(|name| !name.is_empty());
     if function.is_none() && !quote.chars().any(char::is_alphanumeric) {
         return Err(format!("candidate {print}: {file}:{line} holds no code. Name the line of the faulty code"));
     }
     let scope = function.clone().unwrap_or_else(|| file.clone());
     let mut record = json!({
-        "lead": true, "fingerprint": print, "class": lead.class, "quote": quote, "title": why, "claimed_root_cause": why,
+        "pointer": true, "fingerprint": print, "class": pointer.class, "quote": quote, "title": why, "claimed_root_cause": why,
         "proposed_verdict": "confirmed",
         "trace": [{ "kind": "sink", "label": "Place of the problem", "file": file, "line": line, "scope": scope, "description": why }],
     });
@@ -88,66 +88,34 @@ pub(super) fn record_of(repo: &Path, given: &Value) -> Result<Value, String> {
     Ok(record)
 }
 
-pub(super) fn read_leads(repo: &Path, answer: &Value) -> Result<Vec<Value>, String> {
+#[derive(Default)]
+pub(super) struct Leads {
+    pub(super) found: Vec<Value>,
+    pub(super) refused: Vec<String>,
+}
+
+pub(super) fn read_leads(repo: &Path, scope: &[String], reader: &str, answer: &Value) -> Result<Leads, String> {
     let list = answer["leads"].as_array().ok_or("leads must be a list, empty when there is none")?;
-    let mut found: Vec<Value> = Vec::new();
+    let mut leads = Leads::default();
     for given in list {
-        match record_of(repo, given) {
-            Ok(record) if !found.iter().any(|known| known["fingerprint"] == record["fingerprint"]) => found.push(record),
-            Ok(_) => {}
-            Err(why) => tracing::debug!(why, "a lead was left out"),
-        }
-    }
-    Ok(found)
-}
-
-fn is_read(file: &RepoFile) -> bool {
-    let name = file.path.rsplit('/').next().unwrap_or(&file.path);
-    file.lines.is_some_and(|lines| lines > 0)
-        && file.bytes <= FILE_BYTES
-        && !holds_test_or_built_code(&file.path)
-        && !file.path.split('/').any(|part| part == "vendor")
-        && !NOT_READ.contains(&name)
-        && !NOT_READ_ENDINGS.iter().any(|ending| name.ends_with(ending))
-}
-
-pub(super) fn numbered(text: &str) -> String {
-    text.lines().enumerate().map(|(at, line)| format!("{} {line}\n", at + 1)).collect()
-}
-
-pub(super) fn code_parts(repo: &Path, scope: &[String]) -> std::io::Result<Vec<String>> {
-    let files: Vec<RepoFile> =
-        list_files(repo)?.files.into_iter().filter(|file| is_read(file) && (scope.is_empty() || in_scope(&file.path, scope))).collect();
-    let marks = find_marks(repo, &files).marks;
-    let routed: BTreeSet<String> = list_routes(repo, scope)?.into_iter().map(|route| route.file).collect();
-    let marked = |file: &RepoFile| marks.iter().filter(|mark| mark.file == file.path).count();
-    let mut ranked: Vec<(usize, bool, &RepoFile)> = files.iter().map(|file| (marked(file), routed.contains(&file.path), file)).collect();
-    ranked.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)).then_with(|| a.2.path.cmp(&b.2.path)));
-    let mut texts: Vec<(&str, String)> = Vec::new();
-    let mut used = 0;
-    for (_, _, file) in ranked {
-        let Ok(text) = fs::read_to_string(repo.join(&file.path)) else { continue };
-        if text.lines().any(|line| line.chars().count() > LINE_CHARS) {
+        let mut record = match record_of(repo, given) {
+            Ok(record) => record,
+            Err(why) => {
+                leads.refused.push(why);
+                continue;
+            }
+        };
+        let file = record["trace"][0]["file"].as_str().unwrap_or_default();
+        if !scope.is_empty() && !in_scope(file, scope) {
+            leads.refused.push(format!("candidate {}: {file} is outside the folders of this audit", record["fingerprint"]));
             continue;
         }
-        let text = format!("## {}\n{}\n", file.path, numbered(&text));
-        if text.len() > PART_BYTES || used + text.len() > PART_BYTES * MOST_PARTS {
-            continue;
-        }
-        used += text.len();
-        texts.push((&file.path, text));
-    }
-    texts.sort_by(|a, b| a.0.cmp(b.0));
-    let mut parts: Vec<String> = Vec::new();
-    for (_, text) in texts {
-        let started = parts.len();
-        match parts.last_mut() {
-            Some(part) if part.len() + text.len() <= PART_BYTES => part.push_str(&text),
-            _ if started < MOST_PARTS => parts.push(text),
-            _ => {}
+        record["read_by"] = json!(reader);
+        if !is_kept_in(&leads.found, &record) {
+            leads.found.push(record);
         }
     }
-    Ok(parts)
+    Ok(leads)
 }
 
 pub(super) fn leads_prompt(skill: &Path, job: &Job, work: &Path, code: &str) -> Result<String, String> {
@@ -159,7 +127,7 @@ pub(super) fn leads_prompt(skill: &Path, job: &Job, work: &Path, code: &str) -> 
         part(fenced_after(&hunting, "#### Core validation rules"), "hunters' validation rules")?,
         format!(
             "Give one lead for each root cause, worst first, at most 12.\n{}\nInclude hard-coded credentials and secrets. Leave out style, missing headers and missing rate limits. Answer as soon as you have them.",
-            short_shape("lead")
+            pointer_shape("lead")
         ),
     ];
     if !job.scope_paths.is_empty() {
@@ -170,7 +138,7 @@ pub(super) fn leads_prompt(skill: &Path, job: &Job, work: &Path, code: &str) -> 
     Ok(parts.join("\n\n"))
 }
 
-pub(super) fn short_shape(what: &str) -> String {
+pub(super) fn pointer_shape(what: &str) -> String {
     format!(
         "A {what} is {{\"fingerprint\":\"...\",\"class\":\"...\",\"file\":\"<path from the repository's root>\",\"line\":<number>,\"function\":\"<the function that holds the line>\",\"quote\":\"<the exact code of that line>\",\"why\":\"<one sentence, at most 25 words: who can do what, and the missing or wrong control>\"}}. \"line\" is the line of the faulty code, and \"file\" is the file that line is in. Leave \"function\" out when the line is outside any function. Write a function's name the same way every time: outer.inner for a nested one. \"class\" is one of: {}. A {what} has no trace, evidence, severity or description: the agent that checks it writes the record.",
         CLASSES.join(", ")
@@ -187,7 +155,7 @@ pub(super) fn known_problems(work: &Path) -> Vec<String> {
     });
     let open = agent_text(&out.join("open-problems.json")).map(|open| {
         format!(
-            "Problems earlier audits of this branch found that are still open. When the code you judge still has one, return it with the same fingerprint.\n{}",
+            "Problems earlier audits of this branch found that are still open. When one lies in the code you judge and the code still has it, return it as a candidate with the same fingerprint.\n{}",
             open.trim()
         )
     });
@@ -250,22 +218,21 @@ mod tests {
     }
 
     #[test]
-    fn marked_files_are_read_first_and_the_parts_hold_a_limited_amount() {
-        let filler = "const x = 1; // padding padding padding\n".repeat(2300);
-        let mut files: Vec<(String, String)> = (0..8).map(|n| (format!("src/a{n}.js"), filler.clone())).collect();
-        files.push(("src/z.js".to_string(), format!("eval(input);\n{filler}")));
-        files.push(("src/z.test.js".to_string(), "eval(input);\n".to_string()));
-        files.push(("README.md".to_string(), "# hello\n".to_string()));
-        let listed: Vec<(&str, &str)> = files.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();
-        let repo = repo("parts", &listed);
+    fn leads_outside_the_folders_of_the_audit_are_refused_and_a_second_place_of_one_id_is_kept() {
+        let repo = repo("scope", &[("src/data.js", DATA), ("lib/data.js", DATA)]);
+        let scope = ["src".to_string()];
+        let answer = json!({ "leads": [lead(json!({})), lead(json!({})), lead(json!({"line": 4})), lead(json!({"file": "lib/data.js"}))] });
 
-        let parts = code_parts(&repo, &[]).unwrap();
+        let leads = read_leads(&repo, &scope, "lead-2", &answer).unwrap();
 
-        assert_eq!(parts.len(), MOST_PARTS);
-        assert!(parts.iter().all(|part| part.len() <= PART_BYTES));
-        let all = parts.concat();
-        assert!(all.contains("## src/z.js\n1 eval(input);"));
-        assert!(!all.contains("z.test.js") && !all.contains("README.md"));
-        let _ = fs::remove_dir_all(repo.parent().unwrap());
+        let places: Vec<(&str, u64)> = leads
+            .found
+            .iter()
+            .map(|lead| (lead["trace"][0]["file"].as_str().unwrap(), lead["trace"][0]["line"].as_u64().unwrap()))
+            .collect();
+        assert_eq!(places, [("src/data.js", 2), ("src/data.js", 4)]);
+        assert!(leads.found.iter().all(|lead| lead["read_by"] == "lead-2"));
+        assert_eq!(leads.refused.len(), 1, "{:?}", leads.refused);
+        assert!(leads.refused[0].contains("outside the folders"), "{:?}", leads.refused);
     }
 }

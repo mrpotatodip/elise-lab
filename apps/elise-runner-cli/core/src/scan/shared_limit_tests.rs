@@ -1,7 +1,8 @@
 use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, End, FailureKind, NotReady, Readiness, StoppedBy, Usage};
 use super::control::Stop;
+use super::hub::Hub;
 use super::phases::{Halt, ScanPlace};
-use super::runs::{AgentRuns, Ask, Hub, Limits, Turn};
+use super::runs::{AgentRuns, Ask, Limits, Turn};
 use super::spend::Spent;
 use super::tests::test_job;
 use super::tools::Tools;

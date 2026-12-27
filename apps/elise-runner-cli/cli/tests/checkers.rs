@@ -399,19 +399,41 @@ fn candidates_the_merge_run_is_not_sure_of_are_both_kept() {
 
 #[test]
 fn a_rejection_with_an_empty_record_on_both_tries_is_completed_from_its_facts_and_the_candidate() {
-    let mut answer = facts_answer(rejected("fp-1"));
-    answer["record"] = json!({ "verdict": "rejected", "fingerprint": "fp-1", "trace": null, "evidence": null, "status_note": "no path" });
-    let rules = [json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": answer })];
-    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &rules);
+    for empty in
+        [json!({ "verdict": "rejected", "fingerprint": "fp-1", "trace": null, "evidence": null, "status_note": "no path" }), json!({})]
+    {
+        let mut answer = facts_answer(rejected("fp-1"));
+        answer["record"] = empty.clone();
+        let rules = [json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": answer })];
+        let pointer = json!({ "fingerprint": "fp-1", "class": "injection", "file": "src/upload.ts", "line": 1, "quote": "line1 = 1", "why": "Any type is stored" });
+        let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([pointer]), &rules);
+
+        let result = scan.run("standard");
+
+        assert_eq!(result["state"], "succeeded", "{empty}: {result}");
+        assert_eq!(scan.checker_runs().len(), 2, "{empty}: the first empty record is asked for again");
+        assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected")]), "{empty}");
+        let record = json_file(&result, "findings.json")[0].clone();
+        assert!(record["reason"].as_str().unwrap().contains("no place where an untrusted value enters"), "{record}");
+        assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete", "{empty}");
+    }
+}
+
+#[test]
+fn a_good_rejection_on_the_second_try_keeps_its_own_words() {
+    let good = facts_answer(rejected("fp-1"));
+    let mut bad = good.clone();
+    bad["record"] = json!({});
+    let first = json!({ "when": ["Candidate fingerprint: fp-1\n"], "answer": bad });
+    let second = json!({ "when": ["Candidate fingerprint: fp-1\n", "was refused"], "answer": good });
+    let mut scan = staged(vec![hunted(UPLOAD, &["fp-1"])], json!([candidate("fp-1")]), &[second, first]);
 
     let result = scan.run("standard");
 
-    assert_eq!(result["state"], "succeeded", "{result}");
-    assert_eq!(scan.checker_runs().len(), 2, "the first empty record is asked for again");
-    assert_eq!(verdicts(&result), pairs(&[("fp-1", "rejected")]));
     let record = json_file(&result, "findings.json")[0].clone();
-    assert!(record["reason"].as_str().unwrap().contains("no place where an untrusted value enters"), "{record}");
-    assert_eq!(json_file(&result, "run-metadata.json")["run_status"], "complete");
+    for field in ["title", "description", "claimed_root_cause", "trace", "evidence", "reason"] {
+        assert_eq!(record[field], rejected("fp-1")[field], "{field}");
+    }
 }
 
 #[test]

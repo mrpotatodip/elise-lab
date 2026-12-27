@@ -76,6 +76,12 @@ pub struct Job {
     pub(super) new_flow: bool,
 }
 
+impl Job {
+    pub(super) fn is_diff_scan(&self) -> bool {
+        self.diff_base.is_some()
+    }
+}
+
 pub(super) fn runs_new_flow() -> bool {
     !(cfg!(debug_assertions) && std::env::var_os("ELISE_OLD_FLOW").is_some())
 }

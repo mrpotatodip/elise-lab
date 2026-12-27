@@ -74,7 +74,7 @@ pub fn marks_text(marks: &[Mark]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hunt_packs::write_hunt_packs;
+    use crate::hunt_packs::{write_hunt_packs, Groups};
     use crate::repo_files::list_files;
     use std::fs;
 
@@ -126,7 +126,7 @@ mod tests {
         fs::write(out.join("coverage-ledger.json"), r#"[{"coverage_id":"u1","starting_paths":["src/a.js"]}]"#).unwrap();
         fs::write(out.join("hunter-assignments.json"), r#"{"groups":[{"coverage_ids":["u1"]}]}"#).unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert!(pack.contains("never a Finding"), "{pack}");

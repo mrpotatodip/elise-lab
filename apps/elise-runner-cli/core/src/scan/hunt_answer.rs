@@ -16,7 +16,12 @@ pub(super) struct Hunted {
     pub(super) candidates: Vec<Value>,
     pub(super) uncovered: Vec<Value>,
     pub(super) refused: Vec<String>,
-    pub(super) again: Vec<(String, String)>,
+    pub(super) again: Vec<Bad>,
+}
+
+pub(super) struct Bad {
+    pub(super) id: String,
+    pub(super) why: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -36,8 +41,8 @@ struct Uncovered {
     reason: String,
 }
 
-fn candidate_of(repo: &Path, record: &mut Value) -> Result<(), String> {
-    if record.get("trace").is_none() {
+fn candidate_of(repo: &Path, writes_records: bool, record: &mut Value) -> Result<(), String> {
+    if !writes_records && record.get("trace").is_none() {
         *record = record_of(repo, record)?;
         return Ok(());
     }
@@ -59,24 +64,24 @@ fn candidate_of(repo: &Path, record: &mut Value) -> Result<(), String> {
 #[derive(Default)]
 struct Candidates {
     good: Vec<Value>,
-    lost: Vec<(String, String)>,
+    lost: Vec<Bad>,
     unnamed: Vec<String>,
 }
 
-fn candidates_of(repo: &Path, answer: &Value) -> Result<Candidates, String> {
+fn candidates_of(repo: &Path, writes_records: bool, answer: &Value) -> Result<Candidates, String> {
     let list = answer["candidates"].as_array().ok_or("candidates must be a list, empty when there is none")?;
     let mut found = Candidates::default();
     let mut bad = Vec::new();
     for record in list {
         let mut record = record.clone();
-        match candidate_of(repo, &mut record) {
+        match candidate_of(repo, writes_records, &mut record) {
             Ok(()) => found.good.push(record),
             Err(why) => bad.push((record["fingerprint"].as_str().map(str::to_string), why)),
         }
     }
     for (print, why) in bad {
         match print.filter(|print| !found.good.iter().any(|record| record["fingerprint"] == print.as_str())) {
-            Some(print) => found.lost.push((print, why)),
+            Some(id) => found.lost.push(Bad { id, why }),
             None => found.unnamed.push(why),
         }
     }
@@ -167,25 +172,22 @@ pub(super) fn more_code_asked(answer: &Value) -> Option<Result<String, String>> 
     }))
 }
 
-fn why_lost(entry: &Value, lost: &[(String, String)]) -> Option<String> {
-    listed(entry, "candidate_fingerprints").find_map(|print| lost.iter().find(|(gone, _)| gone == print)).map(|(_, why)| why.clone())
+fn why_lost(entry: &Value, lost: &[Bad]) -> Option<String> {
+    listed(entry, "candidate_fingerprints").find_map(|print| lost.iter().find(|bad| bad.id == print)).map(|bad| bad.why.clone())
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Try {
-    First,
-    Last,
+pub(super) struct Reading<'a> {
+    pub(super) repo: &'a Path,
+    pub(super) owner: &'a str,
+    pub(super) asked: &'a [(String, String)],
+    pub(super) found_before: &'a [Value],
+    pub(super) writes_records: bool,
+    pub(super) last_try: bool,
 }
 
-pub(super) fn read_hunt_answer(
-    repo: &Path,
-    owner: &str,
-    asked: &[(String, String)],
-    ledger: &[Value],
-    answer: &Value,
-    found_before: &[String],
-    this: Try,
-) -> Result<Hunted, String> {
+pub(super) fn read_hunt_answer(reading: &Reading<'_>, ledger: &[Value], answer: &Value) -> Result<Hunted, String> {
+    let Reading { repo, owner, asked, found_before, writes_records, last_try } = *reading;
+    let asks_again_by_unit = !last_try && !writes_records;
     let entries = answer["units"].as_array().ok_or("units must be a list")?;
     let ids: Vec<&str> = asked.iter().map(|(short, _)| short.as_str()).collect();
     let mut refusals = Refusals::new(true);
@@ -201,17 +203,17 @@ pub(super) fn read_hunt_answer(
             entry_of.insert(id, entry);
         }
     }
-    if this == Try::Last {
-        refusals.list.append(&mut stray);
+    if !asks_again_by_unit {
+        refusals.note(stray.drain(..));
     }
-    let Candidates { good, lost, unnamed } = candidates_of(repo, answer)?;
-    refusals.list.extend(unnamed);
+    let Candidates { good, lost, unnamed } = candidates_of(repo, writes_records, answer)?;
+    refusals.note(unnamed);
     let named = |print: &str| entry_of.values().any(|entry| listed(entry, "candidate_fingerprints").any(|held| held == print));
-    refusals.list.extend(lost.iter().filter(|(print, _)| this == Try::Last || !named(print)).map(|(_, why)| why.clone()));
+    refusals.note(lost.iter().filter(|bad| !asks_again_by_unit || !named(&bad.id)).map(|bad| bad.why.clone()));
     let uncovered = uncovered_of(answer, &mut refusals)?;
-    let own = good.iter().filter_map(|record| record["fingerprint"].as_str()).map(str::to_string);
-    let known: Vec<String> = own.chain(found_before.iter().cloned()).collect();
-    let gone: Vec<String> = lost.iter().map(|(print, _)| print.clone()).filter(|print| !known.contains(print)).collect();
+    let known: Vec<String> =
+        good.iter().chain(found_before).filter_map(|record| record["fingerprint"].as_str()).map(str::to_string).collect();
+    let gone: Vec<String> = lost.iter().map(|bad| bad.id.clone()).filter(|print| !known.contains(print)).collect();
     let mut ledger = ledger.to_vec();
     let mut again = Vec::new();
     let mut hardening = distinct(listed(answer, "hardening").map(short));
@@ -222,16 +224,16 @@ pub(super) fn read_hunt_answer(
         };
         let filled = match entry_of.get(short_id.as_str()) {
             None => Err(format!("units has no entry for {short_id}")),
-            Some(entry) => match why_lost(entry, &lost).filter(|_| this == Try::First) {
+            Some(entry) => match why_lost(entry, &lost).filter(|_| asks_again_by_unit) {
                 Some(why) => Err(format!("unit {short_id}: {why}")),
                 None => fill(repo, owner, entry, &gone, &known, unit).map_err(|why| format!("unit {short_id}: {why}")),
             },
         };
         match filled {
-            Err(why) if this == Try::First => again.push((short_id.clone(), why)),
+            Err(why) if asks_again_by_unit => again.push(Bad { id: short_id.clone(), why }),
             Err(why) => {
                 let reason = short(&format!("{NOT_CHECKED}: two tries gave no usable entry. The last: {why}"));
-                refusals.list.push(why);
+                refusals.note([why]);
                 defer_planned(std::slice::from_mut(unit), std::slice::from_ref(coverage_id), &reason);
             }
             Ok(()) if !hardening.is_empty() => {
@@ -241,18 +243,49 @@ pub(super) fn read_hunt_answer(
         }
     }
     if !again.is_empty() && again.len() == asked.len() {
-        let whys = stray.into_iter().chain(again.into_iter().map(|(_, why)| why));
+        let whys = stray.into_iter().chain(again.into_iter().map(|bad| bad.why));
         return Err(distinct(whys).join(". "));
     }
-    if let Some((_, why)) = again.first_mut().filter(|_| !stray.is_empty()) {
-        *why = format!("{}. {why}", stray.join(". "));
+    if let Some(bad) = again.first_mut().filter(|_| !stray.is_empty()) {
+        bad.why = format!("{}. {}", stray.join(". "), bad.why);
     }
-    Ok(Hunted { ledger, candidates: good, uncovered, refused: refusals.list, again })
+    let refused = refusals.into_list();
+    if writes_records && !last_try && !refused.is_empty() {
+        return Err(distinct(refused.into_iter()).join(". "));
+    }
+    Ok(Hunted { ledger, candidates: good, uncovered, refused, again })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_diff_scan_asks_for_the_whole_answer_again_and_a_full_scan_only_for_the_bad_unit() {
+        let repo = std::env::temp_dir().join(format!("elise-hunt-answer-{}", std::process::id()));
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(repo.join("a.ts"), "save(input);\n").unwrap();
+        let unit = |id: &str| json!({ "coverage_id": id, "status": "planned" });
+        let entry = |id: &str, file: &str| json!({ "coverage_id": id, "disposition": "covered", "checks": [{ "reviewed_paths": [file], "invariant": "i", "result": "r" }] });
+        let asked = [("u1".to_string(), "one".to_string()), ("u2".to_string(), "two".to_string())];
+        let answer = json!({ "units": [entry("u1", "a.ts"), entry("u2", "gone.ts")], "candidates": [] });
+        let short = json!({ "units": [entry("u1", "a.ts"), entry("u2", "a.ts")], "candidates": [
+            { "fingerprint": "fp-1", "class": "injection", "file": "a.ts", "line": 1, "quote": "save(input);", "why": "w" }
+        ] });
+        let read = |answer: &Value, writes_records: bool, last_try: bool| {
+            let reading = Reading { repo: &repo, owner: "hunter-1", asked: &asked, found_before: &[], writes_records, last_try };
+            read_hunt_answer(&reading, &[unit("one"), unit("two")], answer)
+        };
+
+        let full = read(&answer, false, false).unwrap();
+        let again: Vec<&str> = full.again.iter().map(|bad| bad.id.as_str()).collect();
+        assert_eq!(again, ["u2"]);
+        assert!(read(&answer, true, false).is_err_and(|why| why.contains("gone.ts")));
+        assert_eq!(read(&answer, true, true).unwrap().refused.len(), 1, "the good unit is kept on the last try");
+        assert_eq!(read(&short, false, false).unwrap().candidates.len(), 1);
+        assert!(read(&short, true, false).is_err_and(|why| why.contains("needs a trace") || why.contains("proposed_verdict")));
+        let _ = std::fs::remove_dir_all(&repo);
+    }
 
     #[test]
     fn a_request_for_more_code_is_read_and_every_wrong_shape_of_it_is_refused() {

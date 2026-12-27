@@ -1,4 +1,5 @@
 use super::files::agent_text;
+use super::merge::match_key;
 use super::runner_phase::write_out;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -10,6 +11,15 @@ fn kept(out: &Path) -> Vec<Value> {
     agent_text(&out.join(KEPT_FILE)).and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
 
+pub(super) fn kept_so_far(work: &Path) -> Vec<Value> {
+    kept(&work.join("out"))
+}
+
+pub(super) fn is_kept_in(kept: &[Value], record: &Value) -> bool {
+    let place = match_key(&record["identity"]);
+    kept.iter().any(|known| known["fingerprint"] == record["fingerprint"] && match_key(&known["identity"]) == place)
+}
+
 pub(super) fn keep_candidates(work: &Path, more: Vec<Value>) -> Result<(), String> {
     let mut all = kept(&work.join("out"));
     for record in more {
@@ -19,10 +29,6 @@ pub(super) fn keep_candidates(work: &Path, more: Vec<Value>) -> Result<(), Strin
     }
     crate::trace::report_found(all.len());
     write_out(work, KEPT_FILE, &Value::Array(all))
-}
-
-pub(super) fn found_so_far(work: &Path) -> Vec<String> {
-    kept(&work.join("out")).iter().filter_map(|record| record["fingerprint"].as_str()).map(str::to_string).collect()
 }
 
 pub(super) fn found_briefly(work: &Path) -> Vec<String> {

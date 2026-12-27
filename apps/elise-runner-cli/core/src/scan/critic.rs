@@ -199,7 +199,7 @@ impl Review<'_> {
             }
         }
         reviewed.ledger.sort_by(|a, b| a["coverage_id"].as_str().cmp(&b["coverage_id"].as_str()));
-        reviewed.refused = refusals.list;
+        reviewed.refused = refusals.into_list();
         Ok(reviewed)
     }
 

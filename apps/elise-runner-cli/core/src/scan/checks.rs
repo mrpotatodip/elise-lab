@@ -85,10 +85,10 @@ pub(super) async fn write_hunter_assignments(tools: &Tools, job: &Job, work: &Pa
         PathBuf::from("assign"),
         out.join("coverage-ledger.json"),
         out.join(HUNTER_ASSIGNMENTS_FILE),
-        PathBuf::from(if job.diff_base.is_none() { PLACES_GROUP_UNITS } else { HUNTER_GROUP_UNITS }.to_string()),
+        PathBuf::from(if job.is_diff_scan() { HUNTER_GROUP_UNITS } else { PLACES_GROUP_UNITS }.to_string()),
         PathBuf::from(AGENTS_AT_ONCE.to_string()),
     ];
-    if job.diff_base.is_none() {
+    if !job.is_diff_scan() {
         args.push(PathBuf::from("place"));
     }
     match skill_script_said(tools, work, stop, "build-coverage-ledger.cjs", &args, HUNTER_ASSIGNMENTS_FILE).await? {

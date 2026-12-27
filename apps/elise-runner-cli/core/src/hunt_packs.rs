@@ -15,15 +15,13 @@ const MAX_LINE_CHARS: usize = 2000;
 
 pub const PROMPT_PACK_MAX: usize = 300_000;
 
-pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String]) -> std::io::Result<()> {
-    write_packs(repo, out, scope_paths, false)
+#[derive(Clone, Copy, PartialEq)]
+pub enum Groups {
+    AsAssigned,
+    SplitWhenTooLong,
 }
 
-pub fn write_hunt_packs_splitting_unfit_groups(repo: &Path, out: &Path, scope_paths: &[String]) -> std::io::Result<()> {
-    write_packs(repo, out, scope_paths, true)
-}
-
-fn write_packs(repo: &Path, out: &Path, scope_paths: &[String], keep_places_fitting: bool) -> std::io::Result<()> {
+pub fn write_hunt_packs(repo: &Path, out: &Path, scope_paths: &[String], how: Groups) -> std::io::Result<()> {
     let folder = out.join(HUNT_PACKS_DIR);
     let _ = fs::remove_dir_all(&folder);
     let read = |name: &str| fs::read_to_string(out.join(name)).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
@@ -64,7 +62,7 @@ fn write_packs(repo: &Path, out: &Path, scope_paths: &[String], keep_places_fitt
                 None => places.push((surface, vec![id])),
             }
         }
-        if keep_places_fitting && places.len() > 1 && !pack_is_whole_text(&pack_of(&ids), PROMPT_PACK_MAX) {
+        if how == Groups::SplitWhenTooLong && places.len() > 1 && !pack_is_whole_text(&pack_of(&ids), PROMPT_PACK_MAX) {
             groups.extend(places.into_iter().map(|(_, in_place)| in_place));
             changed = true;
         } else {
@@ -162,7 +160,7 @@ mod tests {
         fs::write(repo.join("c.ts"), "c\n").unwrap();
         fs::write(repo.join("other.ts"), "no\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = |n: u32| fs::read_to_string(out.join(format!("hunt-packs/group-{n}.md"))).unwrap();
         assert_eq!(pack(1), "## b.ts\nb\n\n## src/a.ts\na\n\n## src/z.ts\nz\n\n");
@@ -178,7 +176,7 @@ mod tests {
         fs::write(repo.join("min.js"), "x".repeat(5000)).unwrap();
         fs::write(repo.join("ok.ts"), "ok\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert_eq!(pack, "## big.ts (path only)\n\n## bin.png (path only)\n\n## min.js (path only)\n\n## ok.ts\nok\n\n");
@@ -192,7 +190,7 @@ mod tests {
         fs::write(repo.join("b.ts"), "x\n".repeat(900)).unwrap();
         fs::write(repo.join("c.ts"), "x\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert!(pack.starts_with("## a.ts\n"));
@@ -205,7 +203,7 @@ mod tests {
         let (root, repo, out) = clone_with("no-text", r#"[{"coverage_id":"u1","starting_paths":["big.ts"]}]"#);
         fs::write(repo.join("big.ts"), "x\n".repeat(1801)).unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         let pack = fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap();
         assert_eq!(pack, format!("{NO_TEXT}\n\n## big.ts (path only)\n\n"));
@@ -217,7 +215,7 @@ mod tests {
         let (root, repo, out) = clone_with("bytes", r#"[{"coverage_id":"u1","starting_paths":["wide.ts"]}]"#);
         fs::write(repo.join("wide.ts"), format!("{}\n", "x".repeat(300)).repeat(1500)).unwrap();
 
-        write_hunt_packs(&repo, &out, &[]).unwrap();
+        write_hunt_packs(&repo, &out, &[], Groups::AsAssigned).unwrap();
 
         assert!(fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap().ends_with("## wide.ts (path only)\n\n"));
         let _ = fs::remove_dir_all(&root);
@@ -229,7 +227,7 @@ mod tests {
         fs::write(repo.join("src/a.ts"), "a\n").unwrap();
         fs::write(repo.join("b.ts"), "b\n").unwrap();
 
-        write_hunt_packs(&repo, &out, &["src".to_string()]).unwrap();
+        write_hunt_packs(&repo, &out, &["src".to_string()], Groups::AsAssigned).unwrap();
 
         assert_eq!(fs::read_to_string(out.join("hunt-packs/group-1.md")).unwrap(), "## src/a.ts\na\n\n");
         let _ = fs::remove_dir_all(&root);

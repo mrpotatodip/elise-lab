@@ -1,14 +1,13 @@
 use super::answer::{distinct, from_the_root, in_repo, Refusals, Refused};
 use super::checks::{check_after, CheckFailure};
 use super::early_check::EarlyChecks;
-use super::files::{read_trimmed, LIVE_FINDINGS_FILE};
+use super::files::read_trimmed;
 use super::phases::{leave_repo_index, phase_cap_halt, Halt};
 use super::recon_prompt::{recon_prompt, RECON_ANSWER};
 use super::route_map::RECON_LIST_FILE;
 use super::runner_phase::{note_refused, write_metadata, RunnerPhase};
 use super::runs::{Ask, GaveUp, Turn};
 use super::spend::{money, Spent};
-use crate::live;
 use crate::providers::label_of;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -21,11 +20,7 @@ const SHARE_BESIDE_EARLY_CHECKS: f64 = 0.4;
 
 pub(super) async fn recon_phase(phase: RunnerPhase<'_>, spent: &mut Spent, early: &mut EarlyChecks<'_>) -> Result<(), Halt> {
     let shown = phase.begin(RECON);
-    let pushing = live::follow(&phase.work.join("out").join(LIVE_FINDINGS_FILE));
     let ran = map_repo(&phase, spent, early).await;
-    if let Some(pushing) = pushing {
-        pushing.finish().await;
-    }
     phase.end(shown, spent).await;
     ran
 }
@@ -120,7 +115,7 @@ fn entries_of(repo: &Path, answer: &Value, refusals: &mut Refusals) -> Result<Ve
         }
     }
     if kept.is_empty() {
-        return Err(refusals.list.join(" "));
+        return Err(refusals.joined());
     }
     Ok(kept)
 }
@@ -154,5 +149,5 @@ async fn take(phase: &RunnerPhase<'_>, answer: &Value, mut refusals: Refusals) -
         CheckFailure::Content(why) => Refused::Answer(why),
         CheckFailure::Environment(why) => Refused::Environment(why),
     })?;
-    note_refused(work, refusals.list).map_err(Refused::Environment)
+    note_refused(work, refusals.into_list()).map_err(Refused::Environment)
 }

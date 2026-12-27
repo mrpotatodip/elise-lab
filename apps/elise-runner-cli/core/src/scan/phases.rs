@@ -4,6 +4,7 @@ use super::checks::{check_after, take_rejected, CheckFailure};
 use super::control::{Event, OnEvent, Stop};
 use super::early_check::EarlyChecks;
 use super::files::{append_to_log, collect, Report, LIVE_FINDINGS_FILE};
+use super::hub::Hub;
 use super::hunt::hunt_phase;
 use super::job::Job;
 use super::partial::partial_scan;
@@ -12,10 +13,9 @@ use super::report::write_report;
 use super::reruns::{hunt_again, repair, verify_again};
 use super::resume::{restart_prompt, restore_checkpoint, write_checkpoint, Resume};
 use super::runner_phase::RunnerPhase;
-use super::runs::Hub;
 use super::spend::{budget_for, money, phase_cap_message, settle_told, Spent};
 use super::tools::Tools;
-use crate::hunt_packs::{write_hunt_packs, write_hunt_packs_splitting_unfit_groups};
+use crate::hunt_packs::{write_hunt_packs, Groups};
 use crate::live;
 use crate::repo_index::write_repo_index;
 use crate::routes::write_route_list;
@@ -28,6 +28,7 @@ use tracing::Instrument;
 // The four Phases in order, each with the time slot the cloud gives it, in minutes: 90 in all. The
 // clone, the validators and the repair run are outside these 90 minutes.
 pub(super) const PHASES: [(&str, u64); 4] = [("recon", 10), ("hunt", 45), ("check", 25), ("report", 10)];
+const EARLY_CHECK_MINUTES: u64 = PHASES[0].1 + PHASES[1].1;
 // What a minute of a Phase's slot is. A test shortens it to outrun a Phase without waiting.
 pub(super) const MINUTE: Duration = Duration::from_secs(60);
 pub(super) fn phase_minute() -> Duration {
@@ -207,15 +208,19 @@ async fn run_each_phase(
             let step = RunnerPhase { tools, agent, job, work, minute, minutes, cap, stop, on_event, hub: &hub };
             let before = spent.used();
             let span = tracing::info_span!("phase", phase, cost_usd = tracing::field::Empty, ok = tracing::field::Empty);
-            if early.is_none() && phase != VALIDATED_AFTER && phase != "report" {
-                let minutes = PHASES[0].1 + PHASES[1].1;
-                early = Some(EarlyChecks::new(&RunnerPhase { minutes, ..step }, spent).await);
-            }
+            let spent_before = spent.before;
+            let new_early = || EarlyChecks::new(&RunnerPhase { minutes: EARLY_CHECK_MINUTES, ..step }, spent_before);
             let ran = async {
-                let ran = match (phase, early.as_mut()) {
-                    ("recon", Some(early)) => recon_phase(step, spent, early).await,
-                    ("hunt", Some(early)) => hunt_phase(step, spent, early).await,
-                    (VALIDATED_AFTER, _) => check_phase(step, spent).await,
+                let ran = match phase {
+                    "recon" => {
+                        let early = early.get_or_insert_with(new_early);
+                        recon_phase(step, spent, early).await
+                    }
+                    "hunt" => {
+                        let early = early.get_or_insert_with(new_early);
+                        hunt_phase(step, spent, early).await
+                    }
+                    VALIDATED_AFTER => check_phase(step, spent).await,
                     _ => report_in_code(job, work, phase, money(cap - spent.used()), on_event).await.map_err(Halt::from),
                 };
                 let span = tracing::Span::current();
@@ -298,15 +303,8 @@ pub(super) async fn leave_repo_index(job: &Job, work: &Path, stop: &Stop) {
 
 pub(super) async fn leave_hunt_packs(job: &Job, work: &Path, stop: &Stop) {
     let (repo, out, scope) = (work.join("repo"), work.join("out"), job.scope_paths.clone());
-    let by_place = job.diff_base.is_none();
-    walk_apart(stop, move || {
-        if by_place {
-            write_hunt_packs_splitting_unfit_groups(&repo, &out, &scope)
-        } else {
-            write_hunt_packs(&repo, &out, &scope)
-        }
-    })
-    .await;
+    let groups = if job.is_diff_scan() { Groups::AsAssigned } else { Groups::SplitWhenTooLong };
+    walk_apart(stop, move || write_hunt_packs(&repo, &out, &scope, groups)).await;
 }
 
 async fn walk_apart(stop: &Stop, walk: impl FnOnce() -> std::io::Result<()> + Send + 'static) {

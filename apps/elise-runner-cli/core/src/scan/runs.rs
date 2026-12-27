@@ -2,6 +2,7 @@ use super::agent::{Access, AgentOutcome, End, FailureKind, StoppedBy, Trace};
 use super::agent_runs::record_agent_run;
 use super::control::STOPPED;
 use super::files::tail;
+use super::hub::Hub;
 use super::kept_answers::{drop_answer, keep_answer, KeptAnswers};
 use super::phases::{Halt, Limit, ScanPlace};
 use super::runner_phase::{MONEY, NOT_CHECKED};
@@ -13,163 +14,12 @@ use std::fs;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use tokio::sync::Notify;
 use tokio::time::{sleep_until, Instant};
 
-const AT_ONCE: usize = 6;
 pub(super) const HELD_EXTENSION: &str = "held";
 const OUTAGES_IN_A_ROW: u32 = 3;
 const LEAST_USD: f64 = 0.5;
-
-struct Share {
-    owner: usize,
-    pool_usd: f64,
-    used_usd: f64,
-    apart: bool,
-    left: bool,
-}
-
-#[derive(Default)]
-struct HubState {
-    running: usize,
-    ending: Option<String>,
-    held_until: Option<Instant>,
-    shares: Vec<Share>,
-    queues: Vec<Queue>,
-    owners: usize,
-}
-
-struct Queue {
-    owner: usize,
-    first: usize,
-}
-
-pub(super) struct Hub {
-    at_once: usize,
-    state: Mutex<HubState>,
-    changed: Notify,
-}
-
-impl Hub {
-    pub(super) fn new() -> Hub {
-        Hub::with_limit(at_once_limit())
-    }
-
-    pub(super) fn with_limit(at_once: usize) -> Hub {
-        Hub { at_once, state: Mutex::new(HubState::default()), changed: Notify::new() }
-    }
-
-    fn state(&self) -> MutexGuard<'_, HubState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn join(&self) -> usize {
-        let mut state = self.state();
-        state.owners += 1;
-        state.owners
-    }
-
-    fn leave(&self, owner: usize, running: usize) {
-        let mut state = self.state();
-        state.running = state.running.saturating_sub(running);
-        state.queues.retain(|queue| queue.owner != owner);
-        for share in state.shares.iter_mut().filter(|share| share.owner == owner) {
-            share.left = true;
-        }
-        drop(state);
-        self.changed.notify_waiters();
-    }
-
-    fn forget(&self, owner: usize) {
-        self.state().shares.retain(|share| share.owner != owner);
-    }
-
-    fn queued(&self, owner: usize, waiting: usize, first: usize) {
-        let mut state = self.state();
-        state.queues.retain(|queue| queue.owner != owner);
-        if waiting > 0 {
-            state.queues.push(Queue { owner, first });
-        }
-    }
-
-    fn first_wanted_by_others(&self, owner: usize) -> usize {
-        let wanted: usize = self.state().queues.iter().filter(|queue| queue.owner != owner).map(|queue| queue.first).sum();
-        wanted.min(self.at_once.saturating_sub(1))
-    }
-
-    fn others_wait(&self, owner: usize) -> bool {
-        self.state().queues.iter().any(|queue| queue.owner != owner)
-    }
-
-    pub(super) fn settle(&self) {
-        self.state().shares.retain(|share| !share.left);
-    }
-
-    pub(super) fn spent_apart(&self) -> f64 {
-        self.state().shares.iter().filter(|share| share.apart).map(|share| share.used_usd).sum()
-    }
-
-    fn running(&self) -> usize {
-        self.state().running
-    }
-
-    fn room(&self) -> usize {
-        self.at_once.saturating_sub(self.running())
-    }
-
-    fn started(&self) {
-        self.state().running += 1;
-    }
-
-    fn finished(&self) {
-        let mut state = self.state();
-        state.running = state.running.saturating_sub(1);
-        drop(state);
-        self.changed.notify_waiters();
-    }
-
-    fn ending(&self) -> Option<String> {
-        self.state().ending.clone()
-    }
-
-    fn end_with(&self, why: impl FnOnce() -> String) {
-        self.state().ending.get_or_insert_with(why);
-        self.changed.notify_waiters();
-    }
-
-    fn held_until(&self) -> Option<Instant> {
-        self.state().held_until
-    }
-
-    fn hold_until(&self, until: Option<Instant>) {
-        self.state().held_until = until;
-    }
-
-    fn publish(&self, owner: usize, pool_usd: f64, used_usd: f64, apart: bool) {
-        let mut state = self.state();
-        match state.shares.iter_mut().find(|share| share.owner == owner) {
-            Some(share) => share.used_usd = used_usd,
-            None => state.shares.push(Share { owner, pool_usd, used_usd, apart, left: false }),
-        }
-    }
-
-    fn used_by_others(&self, owner: usize, pool_usd: f64) -> f64 {
-        let state = self.state();
-        let widest = state.shares.iter().map(|share| share.pool_usd).fold(pool_usd, f64::max);
-        let others: f64 = state.shares.iter().filter(|share| share.owner != owner).map(|share| share.used_usd).sum();
-        (others - (widest - pool_usd)).max(0.0)
-    }
-}
-
-fn at_once_limit() -> usize {
-    #[cfg(debug_assertions)]
-    if let Some(limit) = std::env::var("ELISE_AGENTS_AT_ONCE").ok().and_then(|text| text.parse().ok()).filter(|limit| *limit > 0) {
-        return limit;
-    }
-    AT_ONCE
-}
 
 pub(super) struct Ask {
     pub(super) key: String,
@@ -342,7 +192,7 @@ impl<'a> AgentRuns<'a> {
         self.apart = true;
     }
 
-    pub(super) fn is_counted_elsewhere(&self) {
+    pub(super) fn stops_counting_its_spend(&self) {
         self.hub.forget(self.owner);
     }
 
@@ -530,7 +380,7 @@ impl<'a> AgentRuns<'a> {
         Ok(())
     }
 
-    pub(super) fn publish(&self, spent: &Spent) {
+    fn publish(&self, spent: &Spent) {
         self.hub.publish(self.owner, self.limits.pool_usd, spent.used() - spent.before + self.reserved, self.apart);
     }
 

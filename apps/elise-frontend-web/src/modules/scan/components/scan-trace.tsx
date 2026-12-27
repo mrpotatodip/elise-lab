@@ -177,9 +177,8 @@ export function TraceView({ entries, candidateFindings, now, active, failed, qui
           </p>
           {candidateFindings !== null && (
             <p className="text-xs text-muted-foreground/70">
-              <span className="tabular-nums">{candidateFindings}</span> {TRACE_CANDIDATES_COPY.lead}{" "}
-              {candidateFindings === 1 ? TRACE_CANDIDATES_COPY.one : TRACE_CANDIDATES_COPY.many}{" "}
-              {TRACE_CANDIDATES_COPY.tail}
+              <span className="tabular-nums">{candidateFindings}</span>{" "}
+              {candidateFindings === 1 ? TRACE_CANDIDATES_COPY.one : TRACE_CANDIDATES_COPY.many}
             </p>
           )}
         </div>
