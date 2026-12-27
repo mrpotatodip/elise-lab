@@ -50,8 +50,11 @@ export const scanRowToStatus = (
   archive: ScanArchiveRef | null = null,
   optionsJson?: string,
   resumedByScanId: string | null = null,
+  starterName: string | null = null,
 ): ScanStatus =>
   ScanStatusSchema.parse({
+    startChannel: row.startChannel,
+    startedBy: row.startChannel === "dashboard" || row.startChannel === "cli" ? { name: starterName } : null,
     resumesScanId: row.resumesScanId,
     resumedByScanId,
     fixCheckOf: row.fixCheckOf,

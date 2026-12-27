@@ -248,7 +248,10 @@ describe("neonScanRepo", () => {
 
     const active = await Effect.runPromise(repo.activeSince(acme, Date.now()));
 
-    expect(active.find((scan) => scan.scanId === "act-on-runner")?.runner).toEqual({ id: runner.id, name: "desk" });
+    expect(active.find((scan) => scan.scanId === "act-on-runner")?.runner).toMatchObject({
+      id: runner.id,
+      name: "desk",
+    });
     expect(active.find((scan) => scan.scanId === "act-cloud")?.runner ?? null).toBeNull();
   });
 

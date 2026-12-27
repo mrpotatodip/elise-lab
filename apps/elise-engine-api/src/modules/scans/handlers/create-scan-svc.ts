@@ -21,7 +21,7 @@ import {
 } from "#/modules/runners/constants";
 import { SCAN_EFFORT, SCAN_PROFILE } from "#/constants";
 import { newScanId } from "#/modules/scan-store";
-import { repoPlacesOf, type ScanRepo } from "#/modules/scan-ledger";
+import { repoPlacesOf, type ScanRepo, type ScanStart } from "#/modules/scan-ledger";
 import { recordedModelOf } from "#/modules/scan-ledger/utils";
 import type { CreateScanBody, ScanQueued } from "#/modules/scans/schemas";
 import type {
@@ -99,6 +99,7 @@ export const queueScanSvc = (
   actorUserId?: string,
   resumesScanId?: string,
   diff?: DiffScanInput,
+  start?: ScanStart,
 ): Effect.Effect<QueuedScan, Invalid | RateLimited | Conflict | DbError | ExternalError> =>
   Effect.gen(function* () {
     const diffBase = diff === undefined ? undefined : (normalizeBranchName(diff.base) ?? undefined);
@@ -248,7 +249,7 @@ export const queueScanSvc = (
       kind: diff === undefined ? undefined : "diff",
       createdAt: new Date().toISOString(),
     };
-    yield* repo.create(params, record.id, Date.now());
+    yield* repo.create(params, record.id, Date.now(), start);
     const { fixedBranch } = provider;
     if (fixedBranch !== null || input.archive_id !== undefined) {
       if (!linkArchive || fixedBranch === null || input.archive_id === undefined)
@@ -360,6 +361,7 @@ export const submitScanSvc = (
   accountId: string,
   input: CreateScanBody,
   actorUserId?: string,
+  start?: ScanStart,
 ): Effect.Effect<ScanQueued, Invalid | RateLimited | Conflict | Forbidden | DbError | ExternalError> =>
   (input.runner_id === undefined && !deps.cloudScansOffered
     ? Effect.fail(new Invalid({ message: SCANS_NO_CLOUD_MESSAGE }))
@@ -377,6 +379,9 @@ export const submitScanSvc = (
               (runnerId) => deps.connectedRunnerSources(db, accountId, runnerId, actorUserId),
               (link) => deps.linkArchive(db, accountId, link),
               actorUserId,
+              undefined,
+              undefined,
+              start,
             ),
           ),
         ),

@@ -5,6 +5,7 @@ import { zValidator } from "#/lib/zod-validator";
 import type { AppEnv } from "#/types/variables";
 import { submitResumeSvc } from "#/modules/scans/handlers";
 import { resumeScanDoc } from "#/modules/scans/openapi";
+import { scanStartOf } from "#/modules/scans/utils";
 import { AccountHeaderSchema, ScanIdParamSchema } from "#/schemas";
 
 const app = new Hono<AppEnv>();
@@ -18,7 +19,15 @@ app.post(
     const { "x-account-id": accountId } = c.req.valid("header");
     const { scanId } = c.req.valid("param");
     const data = await runEffect(
-      submitResumeSvc(c.env, tenantEffectOf(c, accountId), c.get("deps"), accountId, scanId, c.get("userId")),
+      submitResumeSvc(
+        c.env,
+        tenantEffectOf(c, accountId),
+        c.get("deps"),
+        accountId,
+        scanId,
+        c.get("userId"),
+        scanStartOf(c.get("userId"), c.get("cliCaller")?.id),
+      ),
     );
     return c.json({ data, error: null }, 201);
   },

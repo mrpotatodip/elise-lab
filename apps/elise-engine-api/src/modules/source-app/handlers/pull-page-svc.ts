@@ -71,12 +71,13 @@ export const startSourcePullScanSvc = (
     if (!known.sameRepo) return yield* new Invalid({ message: SOURCE_PULL_FORK_REFUSED });
     yield* stopLiveScansSvc(run, key);
     yield* run.tenant((db) => dropHeadClaimsEffect(db, key, known));
-    const started = yield* beginPullScanSvc(run, key, check, {
-      scanRepo: key.repo,
-      headSha: known.headSha,
-      headRef: known.headRef,
-      baseRef: known.baseRef,
-    });
+    const started = yield* beginPullScanSvc(
+      run,
+      key,
+      check,
+      { scanRepo: key.repo, headSha: known.headSha, headRef: known.headRef, baseRef: known.baseRef },
+      userId,
+    );
     if (started === null) return yield* new Conflict({ message: "A Scan of this pull request is already starting" });
     if ("refused" in started) return yield* new Invalid({ message: started.refused });
     return { scanId: started.scanId };

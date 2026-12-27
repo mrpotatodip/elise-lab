@@ -2,6 +2,8 @@ import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { ScanUsage } from "@repo/contracts/elise";
 import {
+  authUser,
+  partyPersons,
   scanFiles,
   scanFindings,
   scanRepos,
@@ -21,7 +23,7 @@ import { findRunnerTokenHashEffect } from "#/modules/runners/queries";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import type { ScanParams, ScanStatus } from "#/schemas";
 import { CANNOT_READ, sealerEffect, unsealerEffect, type Unsealer } from "#/modules/sealed-data";
-import type { ScanPage, ScanPatch, ScanReads, ScanRepo } from "#/modules/scan-ledger/types";
+import type { ScanPage, ScanPatch, ScanReads, ScanRepo, ScanStart } from "#/modules/scan-ledger/types";
 import {
   displayRepoUrlOf,
   recordedModelOf,
@@ -50,15 +52,41 @@ const runnersOf = (db: AppDbType, ids: string[]) =>
           scanId: scanRunnerJobs.scanId,
           id: tenantRunners.id,
           name: tenantRunners.name,
+          ownerFirstName: partyPersons.firstName,
+          ownerLastName: partyPersons.lastName,
           optionsJson: scanRunnerJobs.optionsJson,
         })
         .from(scanRunnerJobs)
         .leftJoin(tenantRunners, eq(tenantRunners.id, scanRunnerJobs.runnerId))
+        .leftJoin(partyPersons, eq(partyPersons.partyId, tenantRunners.createdBy))
         .where(inArray(scanRunnerJobs.scanId, ids)),
     catch: toDbError,
   });
 
-type RunnerJob = { scanId: string; id: string | null; name: string | null; optionsJson: string };
+const startersOf = (db: AppDbType, rows: ScanRow[]): Effect.Effect<Map<string, string>, DbError> => {
+  const ids = [...new Set(rows.flatMap((row) => (row.startedBy === null ? [] : [row.startedBy])))];
+  return ids.length === 0
+    ? Effect.succeed(new Map())
+    : Effect.tryPromise({
+        try: () =>
+          db
+            .select({ id: partyPersons.partyId, firstName: partyPersons.firstName, lastName: partyPersons.lastName })
+            .from(partyPersons)
+            .where(inArray(partyPersons.partyId, ids)),
+        catch: toDbError,
+      }).pipe(
+        Effect.map((people) => new Map(people.map((p) => [p.id, `${p.firstName} ${p.lastName}`.trim()] as const))),
+      );
+};
+
+type RunnerJob = {
+  scanId: string;
+  id: string | null;
+  name: string | null;
+  ownerFirstName: string | null;
+  ownerLastName: string | null;
+  optionsJson: string;
+};
 
 const openStatusText = (
   unsealer: Unsealer,
@@ -76,7 +104,13 @@ const openStatusText = (
   }));
 
 const runnerOfJob = (job: RunnerJob | undefined) =>
-  job?.id != null && job.name !== null ? { id: job.id, name: job.name } : null;
+  job?.id != null && job.name !== null
+    ? {
+        id: job.id,
+        name: job.name,
+        ownerName: job.ownerFirstName === null ? null : `${job.ownerFirstName} ${job.ownerLastName}`.trim(),
+      }
+    : null;
 
 export const activeScansEffect = (
   db: AppDbType,
@@ -144,6 +178,7 @@ const withFiles = (db: AppDbType, found: ScanRow[], unsealer: Unsealer): Effect.
         });
         const { rows, jobs: runners } = yield* openStatusText(unsealer, found, yield* runnersOf(db, ids));
         const archives = yield* scanArchivesEffect(db, ids, unsealer);
+        const starters = yield* startersOf(db, found);
         const resumers = yield* Effect.tryPromise({
           try: () =>
             db
@@ -167,6 +202,7 @@ const withFiles = (db: AppDbType, found: ScanRow[], unsealer: Unsealer): Effect.
             archives.get(row.id) ?? null,
             job?.optionsJson,
             resumers.find((resumer) => resumer.resumes === row.id)?.id ?? null,
+            row.startedBy === null ? null : (starters.get(row.startedBy) ?? null),
           );
         });
       });
@@ -224,7 +260,22 @@ export const scanReads = (db: AppDbType, masterKey?: string): ScanReads => ({
     }).pipe(Effect.map((rows) => rows[0] ?? null)),
 });
 
-const createStatements = (db: AppDbType, params: ScanParams, repoId: string, nowMs: number) => {
+const startColumnsOf = (start: ScanStart | undefined) => ({
+  startChannel: start?.channel ?? null,
+  startedBy:
+    start?.userId === undefined
+      ? null
+      : sql<string | null>`(select ${authUser.partyId} from ${authUser} where ${authUser.id} = ${start.userId})`,
+  cliAccessId: start?.cliAccessId ?? null,
+});
+
+const createStatements = (
+  db: AppDbType,
+  params: ScanParams,
+  repoId: string,
+  nowMs: number,
+  start: ScanStart | undefined,
+) => {
   const stalled = db
     .select({ id: scans.id })
     .from(scans)
@@ -279,6 +330,7 @@ const createStatements = (db: AppDbType, params: ScanParams, repoId: string, now
       profile: params.options.profile,
       maxBudgetUsd: params.options.maxBudgetUsd.toFixed(2),
       keySource: params.keySource ?? "platform",
+      ...startColumnsOf(start),
       createdAt: new Date(params.createdAt),
     }),
   ] as const;
@@ -597,11 +649,11 @@ export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo =>
   ...scanWrites(db, masterKey),
   lockActiveScans: () => Effect.void,
   lockFreePlaces: () => Effect.void,
-  create: (params, repoId, nowMs) =>
-    Effect.tryPromise({ try: () => db.batch(createStatements(db, params, repoId, nowMs)), catch: createErrorOf }).pipe(
-      Effect.catchTag("Conflict", activeConflictOf(db, repoId)),
-      Effect.asVoid,
-    ),
+  create: (params, repoId, nowMs, start) =>
+    Effect.tryPromise({
+      try: () => db.batch(createStatements(db, params, repoId, nowMs, start)),
+      catch: createErrorOf,
+    }).pipe(Effect.catchTag("Conflict", activeConflictOf(db, repoId)), Effect.asVoid),
 });
 
 export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, masterKey?: string): ScanRepo => ({
@@ -612,7 +664,7 @@ export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, 
       catch: toDbError,
     }).pipe(Effect.asVoid),
   lockFreePlaces: (accountId) => lockFreePlacesEffect(db, accountId),
-  create: (params, repoId, nowMs) =>
+  create: (params, repoId, nowMs, start) =>
     Effect.tryPromise({
       try: () =>
         db.transaction(async (savepoint) => {
@@ -621,6 +673,7 @@ export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, 
             params,
             repoId,
             nowMs,
+            start,
           );
           await settleStalled;
           await cancelJobs;

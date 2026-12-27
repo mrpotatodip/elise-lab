@@ -8,6 +8,7 @@ import {
 import { Conflict, Forbidden, Invalid, RateLimited, type DbError, type ExternalError } from "#/lib/effect-query";
 import { log } from "#/lib/log";
 import { jobTakenSvc } from "#/modules/runners/handlers";
+import type { ScanStart } from "#/modules/scan-ledger";
 import { settleScanSvc } from "#/modules/scan-settlement";
 import {
   abandonScanSvc,
@@ -80,8 +81,11 @@ const startDiffScanSvc = (
   run: PullScanRun,
   check: RepoCheckRow,
   target: DiffTarget,
+  startedByUserId: string | undefined,
 ): Effect.Effect<Started, DbError | ExternalError> => {
   const { env, tenant, deps, accountId } = run;
+  const start: ScanStart =
+    startedByUserId === undefined ? { channel: "pull_request" } : { channel: "dashboard", userId: startedByUserId };
   return tenant((db) =>
     spendStartingTrialEffect(env, db, deps, accountId, check.runnerId).pipe(
       Effect.tap((spend) => requireFreeStarterEffect(env, db, spend, accountId, check.ownerUserId)),
@@ -104,6 +108,7 @@ const startDiffScanSvc = (
           check.ownerUserId,
           undefined,
           { base: target.baseRef },
+          start,
         ),
       ),
     ),
@@ -130,6 +135,7 @@ export const beginPullScanSvc = (
   key: PullKey,
   check: RepoCheckRow,
   target: DiffTarget,
+  startedByUserId?: string,
 ): Effect.Effect<Started | null, DbError | ExternalError> =>
   Effect.gen(function* () {
     const { tenant, gateway } = run;
@@ -140,7 +146,7 @@ export const beginPullScanSvc = (
     const release = tenant((db) => releasePullClaimEffect(db, claimId)).pipe(Effect.ignore);
 
     const started = yield* stopLiveScansSvc(run, key, claimId).pipe(
-      Effect.andThen(startDiffScanSvc(run, check, target)),
+      Effect.andThen(startDiffScanSvc(run, check, target, startedByUserId)),
       Effect.tapError(() => release),
     );
     const status = (state: "pending" | "failure", text: string) =>

@@ -14,6 +14,7 @@ import {
   RUNNER_JOB_PHASE_VALUES,
   SCAN_FAILURE_CODE_VALUES,
   SCAN_KIND_VALUES,
+  SCAN_START_CHANNEL_VALUES,
   SCAN_STATE_VALUES,
   SCAN_STEP_VALUES,
   SOURCE_PROVIDER_VALUES,
@@ -131,12 +132,21 @@ export const ScanSummarySchema = z.object({
 // -----
 // The Runner a scan ran on: its ID and the name the account gave
 // it. The name stays after the Runner is removed. Absent for a
-// scan that ran in EliseLAB's cloud.
+// scan that ran in EliseLAB's cloud. ownerName is the Runner
+// owner's name, null when the name is gone.
 // -----
 export const ScanRunnerSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  ownerName: z.string().nullish(),
 });
+
+// -----
+// Who started a Scan (the Starter): the person's name, null inside
+// when the name is gone. The email, the CLI access and the hint
+// never appear. A Scan with no Starter answers null for the whole.
+// -----
+export const ScanStarterSchema = z.object({ name: z.string().nullable() });
 
 export const CommitTotalsSchema = z.object({
   findings: z.number().int().min(0),
@@ -177,6 +187,8 @@ export const ScanStatusSchema = ScanOptionsSchema.extend({
   usage: ScanUsageSchema.nullish(),
   summary: ScanSummarySchema.nullish(),
   runner: ScanRunnerSchema.nullish(),
+  startedBy: ScanStarterSchema.nullish(),
+  startChannel: z.enum(SCAN_START_CHANNEL_VALUES).nullish(),
   archive: ScanArchiveRefSchema.nullish(),
   commitTotals: CommitTotalsSchema.optional(),
 });
@@ -199,6 +211,7 @@ export type ScanUsage = z.infer<typeof ScanUsageSchema>;
 export type ScanPhaseUsage = z.infer<typeof ScanPhaseUsageSchema>;
 export type ScanState = z.infer<typeof ScanStateSchema>;
 export type ScanRunner = z.infer<typeof ScanRunnerSchema>;
+export type ScanStarter = z.infer<typeof ScanStarterSchema>;
 export type CommitTotals = z.infer<typeof CommitTotalsSchema>;
 export type ScanStatus = z.infer<typeof ScanStatusSchema>;
 export type ScanList = z.infer<typeof ScanListSchema>;
