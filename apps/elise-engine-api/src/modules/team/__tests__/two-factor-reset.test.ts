@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  accessMasterRoles,
   accessAuditLog,
   authSession,
   authTwoFactor,
@@ -9,11 +10,13 @@ import {
   ensureTenantRoles,
   findTenantRole,
   parties,
+  partyMasterRoles,
   partyMasterTypes,
   partyPersons,
   partyRoles,
 } from "@repo/db-elise";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { TEAM_RESET_USED_ELSEWHERE } from "#/modules/team/constants";
 import { resetTwoFactorEffect } from "#/modules/team/queries";
 
 let test: TestDb;
@@ -138,5 +141,34 @@ describe("resetTwoFactorEffect", () => {
       _tag: "NotFound",
     });
     expect(await stateOf(stranger)).toEqual({ enabled: true, secrets: 1, sessions: 2 });
+  });
+
+  it("refuses a member whose Login also holds a Role in another Account or on the platform", async () => {
+    const shared = await addPerson("shared", tenantId, "workspace_member", true);
+    const otherRole = await findTenantRole(test.raw, otherTenantId, "tenant_admin");
+    if (!otherRole) throw new Error("tenant_admin role missing");
+    await test.raw
+      .insert(partyRoles)
+      .values({ partyId: shared.partyId, tenantId: otherTenantId, roleId: otherRole.id, roleScope: "tenant" });
+    const operator = await addPerson("operator", tenantId, "workspace_member", true);
+    const [platformMaster] = await test.raw
+      .select()
+      .from(accessMasterRoles)
+      .where(eq(accessMasterRoles.scope, "platform"));
+    const [platformRole] = await test.raw
+      .insert(partyMasterRoles)
+      .values({ tenantId: null, masterRoleId: platformMaster.id, scope: "platform" })
+      .returning();
+    await test.raw
+      .insert(partyRoles)
+      .values({ partyId: operator.partyId, tenantId: null, roleId: platformRole.id, roleScope: "platform" });
+
+    for (const person of [shared, operator]) {
+      expect(await fail(resetTwoFactorEffect(test.pool, tenantId, owner.userId, person.partyId))).toMatchObject({
+        _tag: "Forbidden",
+        message: TEAM_RESET_USED_ELSEWHERE,
+      });
+      expect(await stateOf(person)).toEqual({ enabled: true, secrets: 1, sessions: 2 });
+    }
   });
 });
