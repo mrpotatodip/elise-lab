@@ -38,10 +38,12 @@ const passwordAndCodePost = ({ password, code }: z.infer<typeof PasswordAndCodeS
   jsonPost(JSON.stringify({ password, code: codeInput(code).code }));
 
 const CODE_CODE = "INVALID_CODE";
+const LOCKED_CODE = "ACCOUNT_TEMPORARILY_LOCKED";
 
 const withPlainMessage = withRefusalMessage((refused) => {
   if (refused.code === WRONG_PASSWORD_CODE) return AUTH_COPY.twoFactor.wrongPassword;
   if (refused.code === CODE_CODE) return AUTH_COPY.twoFactor.wrong;
+  if (refused.code === LOCKED_CODE) return AUTH_COPY.twoFactor.lockedSignedIn;
   return undefined;
 });
 

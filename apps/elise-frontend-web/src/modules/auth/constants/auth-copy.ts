@@ -85,6 +85,7 @@ export const AUTH_COPY = {
     expired: "This sign-in took too long. Sign in again with your password.",
     other: "We could not check the code. Try again.",
     wrongPassword: "That password is not right. Check it and try again.",
+    lockedSignedIn: "Too many wrong codes. Wait 15 minutes, then try again.",
     locked: (lockLasts: string, until: string) =>
       `Too many wrong codes. Codes are locked for ${lockLasts}; try again after ${until} at the latest.`,
   },

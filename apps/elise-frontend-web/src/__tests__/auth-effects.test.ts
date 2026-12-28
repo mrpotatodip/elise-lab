@@ -198,6 +198,7 @@ describe("turning Two-factor on and off", () => {
   it.each([
     { code: "INVALID_PASSWORD", message: AUTH_COPY.twoFactor.wrongPassword },
     { code: "INVALID_CODE", message: AUTH_COPY.twoFactor.wrong },
+    { code: "ACCOUNT_TEMPORARILY_LOCKED", message: AUTH_COPY.twoFactor.lockedSignedIn },
     { code: "SOMETHING_ELSE", message: "engine said no" },
   ])("a $code refusal shows: $message and keeps its code and status", async ({ code, message }) => {
     const { layer } = fakeEngine({ "/auth/two-factor/enable": { status: 400, code } });
