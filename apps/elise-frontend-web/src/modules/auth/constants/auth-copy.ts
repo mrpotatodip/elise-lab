@@ -1,3 +1,5 @@
+import { TWO_FACTOR_LOCK_MINUTES } from "@repo/contracts/elise";
+
 // -----
 // The code the engine's sign-in answers with for a Login that is not verified.
 // -----
@@ -85,7 +87,7 @@ export const AUTH_COPY = {
     expired: "This sign-in took too long. Sign in again with your password.",
     other: "We could not check the code. Try again.",
     wrongPassword: "That password is not right. Check it and try again.",
-    lockedSignedIn: "Too many wrong codes. Wait 15 minutes, then try again.",
+    lockedSignedIn: `Too many wrong attempts. Wait ${TWO_FACTOR_LOCK_MINUTES} minutes, then try again.`,
     locked: (lockLasts: string, until: string) =>
       `Too many wrong codes. Codes are locked for ${lockLasts}; try again after ${until} at the latest.`,
   },
@@ -95,8 +97,6 @@ export const AUTH_COPY = {
     swap: "Sign out",
   },
 } as const;
-
-export const TWO_FACTOR_LOCK_MINUTES = 15;
 
 // -----
 // The hero above the form on sign-in and sign-up. Every string is the

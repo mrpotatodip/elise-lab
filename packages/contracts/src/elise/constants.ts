@@ -122,6 +122,9 @@ export const GROUP_MEMBER_LIMIT = 500;
 export const TEAM_PENDING_INVITE_LIMIT = 200;
 export const TEAM_INVITE_GROUP_LIMIT = 20;
 
+export const TWO_FACTOR_LOCK_MINUTES = 15;
+export const TWO_FACTOR_LOCKED_CODE = "ACCOUNT_TEMPORARILY_LOCKED";
+
 // -----
 // Projects: named sets of Repos in one Account
 // -----

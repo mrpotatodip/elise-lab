@@ -8,6 +8,7 @@ import {
   authUser,
   findTenantRole,
   partyMasterRoles,
+  partyPersons,
   partyRoles,
   platformMasterPlans,
   tenantGroupMembers,
@@ -610,6 +611,11 @@ export const resetTwoFactorEffect = (
       db.transaction(async (tx) => {
         const actorPartyId = await actorPartyOf(tx, actorUserId);
         if (!actorPartyId) return refuse(new Forbidden({ message: "Forbidden" }));
+        await tx
+          .select({ partyId: partyPersons.partyId })
+          .from(partyPersons)
+          .where(eq(partyPersons.partyId, memberPartyId))
+          .for("update");
         const memberRole = await roleKeyOf(tx, tenantId, memberPartyId);
         const [login] = await tx
           .select({ id: authUser.id, email: authUser.email, name: authUser.name })

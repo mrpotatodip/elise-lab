@@ -4,125 +4,38 @@ import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
-import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
 import { disableTwoFactor, regenerateBackupCodes } from "../api";
-import { isRefusedWithCode } from "#/lib/engine-failure";
-import { WRONG_PASSWORD_CODE } from "../constants";
 import { authKeys } from "../hooks";
+import type { PasswordAndCodeSchema } from "../schemas";
 import { canTurnOff } from "../utils";
+import { TwoFactorConfirmForm } from "./two-factor-confirm-form";
 import { BackupCodes, TwoFactorSetup } from "./two-factor-setup";
 
 type Panel = "none" | "setup" | "regenerate" | "disable";
 
-function PasswordField({
-  id,
-  value,
-  onChange,
-  error,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string | null;
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>Your password</Label>
-      <Input
-        id={id}
-        type="password"
-        autoComplete="current-password"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-status-danger">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function CodeField({
-  id,
-  value,
-  onChange,
-  error,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  error: string | null;
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>Code from your Authenticator app, or a Backup code</Label>
-      <Input
-        id={id}
-        autoComplete="one-time-code"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-status-danger">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-const fieldErrorsOf = (failed: Error | null) => {
-  const isPassword = failed !== null && isRefusedWithCode(failed, WRONG_PASSWORD_CODE);
-  const message = failed?.message ?? null;
-  return { password: isPassword ? message : null, code: isPassword ? null : message };
-};
-
 function RegenerateForm({ onCodes }: { onCodes: (codes: string[]) => void }) {
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [failed, setFailed] = useState<Error | null>(null);
-  const errors = fieldErrorsOf(failed);
   const regenerate = useMutation({
-    mutationFn: () => regenerateBackupCodes({ data: { password, code } }),
+    mutationFn: (input: typeof PasswordAndCodeSchema._output) => regenerateBackupCodes({ data: input }),
     onSuccess: onCodes,
-    onError: setFailed,
   });
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        setFailed(null);
-        if (password !== "" && code.trim() !== "") regenerate.mutate();
-      }}
-      className="grid max-w-sm gap-4"
+    <TwoFactorConfirmForm
+      idPrefix="regenerate"
+      submitLabel="Make new Backup codes"
+      isPending={regenerate.isPending}
+      failed={regenerate.error}
+      onConfirm={(input) => regenerate.mutate(input)}
     >
       <p className="text-sm leading-relaxed text-muted-foreground">
         New Backup codes replace the old ten: the old ones stop working.
       </p>
-      <PasswordField id="regenerate-password" value={password} onChange={setPassword} error={errors.password} />
-      <CodeField id="regenerate-code" value={code} onChange={setCode} error={errors.code} />
-      <Button type="submit" disabled={regenerate.isPending || password === "" || code.trim() === ""}>
-        {regenerate.isPending ? "Please wait…" : "Make new Backup codes"}
-      </Button>
-    </form>
+    </TwoFactorConfirmForm>
   );
 }
 
 function DisableForm({ onDone, onRequired }: { onDone: () => void; onRequired: () => void }) {
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [failed, setFailed] = useState<Error | null>(null);
-  const errors = fieldErrorsOf(failed);
   const disable = useMutation({
-    mutationFn: () => disableTwoFactor({ data: { password, code } }),
+    mutationFn: (input: typeof PasswordAndCodeSchema._output) => disableTwoFactor({ data: input }),
     onSuccess: ({ accountRequires }) => {
       if (accountRequires) {
         toast.error("This account requires Two-factor, so it cannot be turned off.");
@@ -132,24 +45,16 @@ function DisableForm({ onDone, onRequired }: { onDone: () => void; onRequired: (
       toast.success("Two-factor sign-in is off.");
       onDone();
     },
-    onError: setFailed,
   });
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        setFailed(null);
-        if (password !== "" && code.trim() !== "") disable.mutate();
-      }}
-      className="grid max-w-sm gap-4"
-    >
-      <PasswordField id="disable-password" value={password} onChange={setPassword} error={errors.password} />
-      <CodeField id="disable-code" value={code} onChange={setCode} error={errors.code} />
-      <Button type="submit" variant="destructive" disabled={disable.isPending || password === "" || code.trim() === ""}>
-        {disable.isPending ? "Please wait…" : "Turn off Two-factor"}
-      </Button>
-    </form>
+    <TwoFactorConfirmForm
+      idPrefix="disable"
+      submitLabel="Turn off Two-factor"
+      variant="destructive"
+      isPending={disable.isPending}
+      failed={disable.error}
+      onConfirm={(input) => disable.mutate(input)}
+    />
   );
 }
 

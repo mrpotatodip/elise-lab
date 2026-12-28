@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { accessAuditLog, ensureTenantRoles, findTenantRole } from "@repo/db-elise";
 import {
   authAccount,
@@ -13,6 +13,8 @@ import {
 import { hashPassword, makeSignature } from "better-auth/crypto";
 import { buildAuth } from "#/lib/auth";
 import type { QueuedEmail } from "#/modules/email";
+import { claimFailureWindow, countAttempt } from "#/modules/two-factor";
+import { MAX_SESSIONS_PER_LOGIN } from "#/constants";
 import { openTestDb, seedTenant, type TestDb } from "./test-db";
 
 let db: TestDb;
@@ -108,6 +110,15 @@ const enrol = async (email: string) => {
     returnHeaders: true,
   });
   return { secret, backupCodes: enabled.backupCodes, cookie: cookiesOf(verified.headers) || cookie };
+};
+
+const joinAs = async (tenant: { id: string; partyId: string }, roleKey: string) => {
+  await ensureTenantRoles(db.raw, tenant.id);
+  const role = await findTenantRole(db.raw, tenant.id, roleKey);
+  if (!role) throw new Error(`${roleKey} role missing`);
+  await db.raw
+    .insert(partyRoles)
+    .values({ partyId: tenant.partyId, tenantId: tenant.id, roleId: role.id, roleScope: "tenant" });
 };
 
 const bearerOf = (cookie: string) => `Bearer ${decodeURIComponent(/session_token=([^;]+)/.exec(cookie)?.[1] ?? "")}`;
@@ -319,15 +330,83 @@ describe("the lock for a signed-in Login", () => {
     expect(statuses.filter((status) => status === "TOO_MANY_REQUESTS")).toHaveLength(7);
   });
 
-  it("counts every sign-in failure when the first two overlap", async () => {
-    const email = await seedLogin("lock-overlap");
+  it("checks no more than 5 codes when many sign-ins send one together, and writes one Audit row", async () => {
+    const email = await seedLogin("lock-sign-in-burst");
     await enrol(email);
-    const challenges = [await challengeOf(email), await challengeOf(email)];
-    await Promise.allSettled(
-      challenges.map(({ cookie }) => auth().api.verifyTOTP({ body: { code: "000000" }, headers: { cookie } })),
+    const challenges: string[] = [];
+    for (let index = 0; index < 12; index += 1) challenges.push((await challengeOf(email)).cookie);
+    const [tenant] = await db.raw.select().from(tenants).where(eq(tenants.slug, "acct-lock-sign-in-burst"));
+    await joinAs(tenant, "workspace_member");
+    const answers = await Promise.allSettled(
+      challenges.map((cookie) => auth().api.verifyTOTP({ body: { code: "000000" }, headers: { cookie } })),
     );
+    const statuses = answers.map((answer) => (answer.status === "rejected" ? answer.reason.status : "passed"));
 
-    expect(await countOf("lock-overlap")).toBe(2);
+    expect(statuses.filter((status) => status === "UNAUTHORIZED")).toHaveLength(5);
+    expect(statuses.filter((status) => status === "TOO_MANY_REQUESTS")).toHaveLength(7);
+    const locks = await db.raw.select().from(accessAuditLog).where(eq(accessAuditLog.subjectId, tenant.partyId));
+    expect(locks.map((row) => row.action)).toEqual(["two_factor.locked"]);
+  });
+
+  it("accepts a right code on the fifth attempt, and starts the count again", async () => {
+    const email = await seedLogin("lock-fifth");
+    const { secret } = await enrol(email);
+    const { cookie } = await challengeOf(email);
+    for (let attempt = 0; attempt < 4; attempt += 1)
+      await expect(auth().api.verifyTOTP({ body: { code: "000000" }, headers: { cookie } })).rejects.toMatchObject({
+        status: "UNAUTHORIZED",
+      });
+
+    await auth().api.verifyTOTP({ body: { code: await codeNow(secret) }, headers: { cookie } });
+    expect(await countOf("lock-fifth")).toBe(0);
+  });
+
+  it.each([
+    { id: "lock-order-turns", steps: ["claim", "count", "claim", "count"] },
+    { id: "lock-order-overlap", steps: ["claim", "claim", "count", "count"] },
+  ])("counts both of two attempts in the order $steps", async ({ id, steps }) => {
+    await enrol(await seedLogin(id));
+    for (const step of steps) await (step === "claim" ? claimFailureWindow(db.pool, id) : countAttempt(db.pool, id));
+
+    expect(await countOf(id)).toBe(2);
+  });
+
+  it("counts a wrong password on a change, so a session cannot be used to guess it", async () => {
+    const { cookie, secret } = await enrol(await seedLogin("lock-password"));
+    for (let attempt = 0; attempt < 5; attempt += 1)
+      await expect(
+        auth().api.disableTwoFactor({
+          body: withCode({ password: "not-the-password", code: "000000" }),
+          headers: { cookie },
+        }),
+      ).rejects.toMatchObject({ status: "BAD_REQUEST" });
+
+    await expect(
+      auth().api.disableTwoFactor({
+        body: withCode({ password: PASSWORD, code: await codeNow(secret) }),
+        headers: { cookie },
+      }),
+    ).rejects.toMatchObject({ status: "TOO_MANY_REQUESTS" });
+  });
+
+  it("counts against the challenged Login when the bearer token is stale and the cookie is another Login's", async () => {
+    const other = await enrol(await seedLogin("lock-stale-cookie"));
+    const email = await seedLogin("lock-stale-target");
+    const old = await enrol(email);
+    await db.raw.delete(authSession).where(eq(authSession.userId, "lock-stale-target"));
+    const challenge = await challengeOf(email);
+    const headers = { cookie: `${other.cookie}; ${challenge.cookie}`, authorization: bearerOf(old.cookie) };
+    await expect(auth().api.verifyTOTP({ body: { code: "000000" }, headers })).rejects.toMatchObject({
+      status: "UNAUTHORIZED",
+    });
+
+    expect(await countOf("lock-stale-target")).toBe(1);
+    expect(await countOf("lock-stale-cookie")).toBe(0);
+    const windows = await db.raw
+      .select()
+      .from(authVerification)
+      .where(eq(authVerification.identifier, "two-factor-window:lock-stale-cookie"));
+    expect(windows).toEqual([]);
   });
 
   it("counts against the bearer token's Login when a request also carries another Login's cookie", async () => {
@@ -491,12 +570,50 @@ describe("other sessions", () => {
     ).resolves.toBeDefined();
   });
 
-  it("starts an abandoned setup again without a code", async () => {
-    const email = await seedLogin("restart");
-    const { cookie } = await signIn(email);
-    await auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers: { cookie } });
+  it.each([
+    { by: "cookie", id: "restart-cookie" },
+    { by: "bearer token", id: "restart-bearer" },
+  ])("starts an abandoned setup again without a code, by $by", async ({ by, id }) => {
+    const { cookie } = await signIn(await seedLogin(id));
+    const headers = new Headers(by === "cookie" ? { cookie } : { authorization: bearerOf(cookie) });
+    await auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers });
+    const again = await auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers });
+    await auth().api.verifyTOTP({ body: { code: await codeNow(secretOf(again.totpURI)) }, headers });
+
+    expect(await flagOf(id)).toBe(true);
+  });
+
+  it("keeps only the newest sessions when sign-ins complete with a code", async () => {
+    const email = await seedLogin("session-limit");
+    const { secret } = await enrol(email);
+    for (let index = 0; index <= MAX_SESSIONS_PER_LOGIN; index += 1) {
+      const { cookie } = await challengeOf(email);
+      await auth().api.verifyTOTP({ body: { code: await codeNow(secret) }, headers: { cookie } });
+    }
+
+    expect(await sessionsOf("session-limit")).toBe(MAX_SESSIONS_PER_LOGIN);
+  });
+
+  it.each([
+    { path: "enable", id: "keep-code-enable" },
+    { path: "regenerate", id: "keep-code-regenerate" },
+    { path: "disable", id: "keep-code-disable" },
+  ])("does not use up a Backup code when the password is wrong: $path", async ({ path, id }) => {
+    const { cookie, backupCodes } = await enrol(await seedLogin(id));
+    const change = {
+      body: withCode({ password: "not-the-password", code: backupCodes[0] }),
+      headers: { cookie },
+    };
+    const calls = {
+      enable: () => auth().api.enableTwoFactor(change),
+      regenerate: () => auth().api.generateBackupCodes(change),
+      disable: () => auth().api.disableTwoFactor(change),
+    };
+    const call = path === "enable" ? calls.enable : path === "regenerate" ? calls.regenerate : calls.disable;
+    await expect(call()).rejects.toMatchObject({ status: "BAD_REQUEST" });
+
     await expect(
-      auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers: { cookie } }),
+      auth().api.verifyBackupCode({ body: { code: backupCodes[0], disableSession: true }, headers: { cookie } }),
     ).resolves.toBeDefined();
   });
 
@@ -504,8 +621,7 @@ describe("other sessions", () => {
     const plain = await signIn(await seedLogin("mixed-plain"));
     const email = await seedLogin("mixed-enrolled");
     const { cookie, secret } = await enrol(email);
-    const token = decodeURIComponent(/session_token=([^;]+)/.exec(cookie)?.[1] ?? "");
-    const headers = { cookie: plain.cookie, authorization: `Bearer ${token}` };
+    const headers = { cookie: plain.cookie, authorization: bearerOf(cookie) };
 
     await expect(auth().api.getSession({ headers })).resolves.toMatchObject({ user: { id: "mixed-enrolled" } });
     await expect(auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers })).rejects.toMatchObject({
@@ -527,18 +643,12 @@ describe("other sessions", () => {
       .select({ id: tenants.id, partyId: tenants.partyId })
       .from(tenants)
       .where(eq(tenants.slug, "acct-mixed-admin"));
-    await ensureTenantRoles(db.raw, tenant.id);
-    const role = await findTenantRole(db.raw, tenant.id, "tenant_admin");
-    if (!role) throw new Error("tenant_admin role missing");
-    await db.raw
-      .insert(partyRoles)
-      .values({ partyId: tenant.partyId, tenantId: tenant.id, roleId: role.id, roleScope: "tenant" });
-    const token = decodeURIComponent(/session_token=([^;]+)/.exec(cookie)?.[1] ?? "");
+    await joinAs(tenant, "tenant_admin");
 
     await expect(
       auth().api.disableTwoFactor({
         body: withCode({ password: PASSWORD, code: await codeNow(secret) }),
-        headers: { cookie: plain.cookie, authorization: `Bearer ${token}` },
+        headers: { cookie: plain.cookie, authorization: bearerOf(cookie) },
       }),
     ).rejects.toMatchObject({ status: "FORBIDDEN" });
     expect(await flagOf("mixed-admin")).toBe(true);
@@ -737,6 +847,30 @@ describe("Security notices and the Audit trail", () => {
       "two_factor.enabled",
       "two_factor.replaced",
     ]);
+  });
+
+  it("still answers, tells the Login and writes the Audit row when the other sessions cannot be ended", async () => {
+    const email = await seedLogin("n-revoke-fails");
+    const tenant = await joinAccount("n-revoke-fails");
+    const { cookie, secret } = await enrol(email);
+    await signIn(email);
+    const other = await challengeOf(email);
+    await auth().api.verifyTOTP({ body: { code: await codeNow(secret) }, headers: { cookie: other.cookie } });
+    queued.length = 0;
+    await db.raw.execute(sql`create function refuse_session_delete() returns trigger language plpgsql as
+      $$ begin raise exception 'no delete'; end $$`);
+    await db.raw.execute(sql`create trigger refuse_session_delete before delete on auth_session
+      for each row execute function refuse_session_delete()`);
+    const replaced = await auth()
+      .api.enableTwoFactor({
+        body: withCode({ password: PASSWORD, code: await codeNow(secret) }),
+        headers: { cookie },
+      })
+      .finally(() => db.raw.execute(sql`drop function refuse_session_delete() cascade`));
+
+    expect(replaced.backupCodes).toHaveLength(10);
+    expect(noticesTo(email)).toEqual(["authenticator-replaced"]);
+    expect((await auditOf(tenant.partyId)).map(([action]) => action)).toContain("two_factor.replaced");
   });
 
   it("tells the Login when a Backup code is used, and not when an Authenticator code is", async () => {
