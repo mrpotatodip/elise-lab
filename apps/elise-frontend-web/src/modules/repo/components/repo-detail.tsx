@@ -1,6 +1,5 @@
 import { Suspense, useRef, useState } from "react";
-import { Link, useRouteContext } from "@tanstack/react-router";
-import { hasAccessPower } from "@repo/contracts/elise";
+import { Link } from "@tanstack/react-router";
 import {
   useMutation,
   useInfiniteQuery,
@@ -34,6 +33,7 @@ import {
   FindingTriageSelect,
   findingGroup,
   isLiveRisk,
+  useCanAcceptRisk,
   useFindingBulkDecisions,
   type SavedDecision,
 } from "#/modules/finding";
@@ -290,8 +290,7 @@ type RepoFindingsProps = {
 };
 
 function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, isApp }: RepoFindingsProps) {
-  const { user } = useRouteContext({ from: "/_app" });
-  const canAcceptRisk = hasAccessPower(user?.powers ?? [], "company:findings:accepted_risk:update");
+  const canAcceptRisk = useCanAcceptRisk();
   const blockers = useVerdictBlockers(repoId, commit);
   const queryClient = useQueryClient();
   const findingsOptions = repoFindingsQuery(repoId, { branch });

@@ -2,6 +2,7 @@ import { and, eq, gte, notExists, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import type { FreeScans } from "@repo/contracts/elise";
 import { finishedScanSql, platformFreeSettings, scans, tenantSubscriptions } from "@repo/db-elise/schema";
+import { lockAccountEffect } from "#/lib/account-lock";
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import { freeScansOf, freeWindowOf, isOnFree } from "#/modules/billing/utils";
@@ -17,22 +18,13 @@ export const readOnFree = (db: Pick<AppDbType, "select">, env: FreeSwitch, tenan
     .then(([subscription]) => isOnFree(env, subscription ?? null));
 };
 
-export const lockFreePlacesEffect = (
-  db: Pick<TenantDbType, "execute">,
-  tenantId: string,
-): Effect.Effect<void, DbError> =>
-  Effect.tryPromise({
-    try: () => db.execute(sql`select pg_advisory_xact_lock(hashtext(${`free-places:${tenantId}`}))`),
-    catch: toDbError,
-  }).pipe(Effect.asVoid);
-
 export const holdFreePlacesEffect = (
   db: Pick<AppDbType, "select"> & Pick<TenantDbType, "execute">,
   env: FreeSwitch,
   tenantId: string,
 ): Effect.Effect<boolean, DbError> =>
   Effect.tryPromise({ try: () => readOnFree(db, env, tenantId), catch: toDbError }).pipe(
-    Effect.tap((onFree) => (onFree ? lockFreePlacesEffect(db, tenantId) : Effect.void)),
+    Effect.tap((onFree) => (onFree ? lockAccountEffect(db, "free-places", tenantId) : Effect.void)),
   );
 
 const pauseHoldEffect = (db: AppDbType, tenantId: string) =>

@@ -20,12 +20,13 @@ import {
   scans,
   type TFindingTriage,
 } from "@repo/db-elise/schema";
+import { lockAccount } from "#/lib/account-lock";
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { notDiffScanSql } from "#/modules/scan-lifecycle";
 import { LIVE_RISK_MESSAGE, UNPROVEN_DISMISSAL_MESSAGE } from "#/modules/findings/constants";
-import type { EarlierOf } from "#/modules/findings/types";
+import type { DecisionMaker, EarlierOf } from "#/modules/findings/types";
 import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
 import { SCAN_RECORDS_PROFILE_SKILL } from "#/lib/profile-skill";
@@ -302,7 +303,7 @@ const duplicateRefusal = (
   Effect.tryPromise({
     try: async () => {
       if (target === fingerprint) return "A Finding cannot be a duplicate of itself";
-      await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`duplicate:${tenantId}:${repoId}`}))`);
+      await lockAccount(db, "duplicate", tenantId, repoId);
       const shared = await db
         .select({ branchId: scans.branchId })
         .from(scanFindings)
@@ -412,10 +413,9 @@ export const setTriageEffect = (
   tenantId: string,
   repoId: string,
   body: FindingTriageBody,
-  userId: string | undefined,
+  { userId, mayAcceptRisk }: DecisionMaker,
   now: Date,
   sealer: Sealer,
-  mayAcceptRisk = false,
 ): Effect.Effect<FindingTriage, Forbidden | Invalid | ExternalError | DbError> =>
   Effect.gen(function* () {
     const accepting = body.status === "accepted_risk";
@@ -474,6 +474,7 @@ export const setTriageEffect = (
           eq(scanFindingTriage.repoId, repoId),
           eq(scanFindingTriage.fingerprint, body.fingerprint),
         );
+        await lockAccount(db, "decision", tenantId, repoId, body.fingerprint);
         const [previous] = await db.select().from(scanFindingTriage).where(key).for("update");
         const [row] = await db
           .insert(scanFindingTriage)

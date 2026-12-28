@@ -47,11 +47,8 @@ describe("an Account ID written in capital letters", () => {
     expect(upper).toEqual(lower);
   });
 
-  it("stores and seals a zip under the lowercase ID, so both spellings read it", async () => {
-    const created = await callAs(app, accountId, "/repos", {
-      method: "POST",
-      body: { provider: "upload", repo: "Billing" },
-    });
+  const uploadInCapitals = async (repo: string) => {
+    const created = await callAs(app, accountId, "/repos", { method: "POST", body: { provider: "upload", repo } });
     const { id: appId } = IdSchema.parse(await created.json()).data;
     const { env, store } = fakeBindings();
     const saved = await app.fetch(
@@ -67,14 +64,24 @@ describe("an Account ID written in capital letters", () => {
       env,
       testExecutionContext,
     );
+    return { appId, status: saved.status, keys: [...store.keys()] };
+  };
+
+  it("stores a zip under the lowercase ID", async () => {
+    const { appId, status, keys } = await uploadInCapitals("Billing");
     const [row] = await test.raw.select().from(scanUploadArchives).where(eq(scanUploadArchives.repoId, appId));
+
+    expect(status).toBe(201);
+    expect([row.r2Key, ...keys].every((key) => key.startsWith(`accounts/${accountId}/`))).toBe(true);
+  });
+
+  it("seals a zip's name so that both spellings read it", async () => {
+    const { appId } = await uploadInCapitals("Payments");
     const labelsAs = async (as: string) =>
       ArchivesSchema.parse(await (await callAs(app, as, `/repos/${appId}/archives`)).json()).data.archives.map(
         (archive) => archive.label,
       );
 
-    expect(saved.status).toBe(201);
-    expect([row.r2Key, ...store.keys()].every((key) => key.startsWith(`accounts/${accountId}/`))).toBe(true);
     expect([await labelsAs(accountId), await labelsAs(accountId.toUpperCase())]).toEqual([["app.zip"], ["app.zip"]]);
   });
 });

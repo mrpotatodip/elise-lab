@@ -13,12 +13,13 @@ import {
   tenantRunners,
 } from "@repo/db-elise/schema";
 import { SCANS_RESUME_ALREADY_RESUMED_MESSAGE, SCAN_SERVABLE_FILES } from "#/constants";
+import { lockAccountEffect } from "#/lib/account-lock";
 import type { AppDbType, AppTxDbType, DbConnectType, TenantDbType } from "#/lib/db-connection";
 import { Conflict, NotFound, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { log } from "#/lib/log";
 import { scanArchivesEffect } from "#/modules/archives/queries";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
-import { freeUseEffect, lockFreePlacesEffect } from "#/modules/billing";
+import { freeUseEffect } from "#/modules/billing";
 import { findRunnerTokenHashEffect } from "#/modules/runners/queries";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import type { ScanParams, ScanStatus } from "#/schemas";
@@ -670,12 +671,8 @@ export const neonScanRepo = (db: DbConnectType, masterKey?: string): ScanRepo =>
 
 export const tenantScanRepo = (db: AppTxDbType & Pick<TenantDbType, "execute">, masterKey?: string): ScanRepo => ({
   ...scanWrites(db, masterKey),
-  lockActiveScans: (accountId) =>
-    Effect.tryPromise({
-      try: () => db.execute(sql`select pg_advisory_xact_lock(hashtext(${`active-scans:${accountId}`}))`),
-      catch: toDbError,
-    }).pipe(Effect.asVoid),
-  lockFreePlaces: (accountId) => lockFreePlacesEffect(db, accountId),
+  lockActiveScans: (accountId) => lockAccountEffect(db, "active-scans", accountId),
+  lockFreePlaces: (accountId) => lockAccountEffect(db, "free-places", accountId),
   create: (params, repoId, nowMs, start) =>
     Effect.tryPromise({
       try: () =>

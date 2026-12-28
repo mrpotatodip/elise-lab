@@ -10,27 +10,36 @@ import {
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
 import type { OpenPull, PullKey, PullRecheck } from "#/modules/source-app/types";
-import { knownColumns, knownOf } from "./known-pull-queries";
+import { isPull, knownPullColumns } from "./known-pull-columns";
 
-const checkedAtOf = { base: tenantSourcePulls.baseCheckedAt, status: tenantSourcePulls.statusCheckedAt };
+const hasScan = (db: AppDbType) =>
+  exists(
+    db
+      .select({ id: tenantSourcePullScans.id })
+      .from(tenantSourcePullScans)
+      .where(
+        and(
+          eq(tenantSourcePullScans.tenantId, tenantSourcePulls.tenantId),
+          eq(tenantSourcePullScans.installId, tenantSourcePulls.installId),
+          eq(tenantSourcePullScans.repo, tenantSourcePulls.repo),
+          eq(tenantSourcePullScans.prNumber, tenantSourcePulls.prNumber),
+          isNotNull(tenantSourcePullScans.scanId),
+        ),
+      ),
+  );
 
-const wantedBy = (db: AppDbType, recheck: PullRecheck) =>
-  recheck === "base"
-    ? and(eq(tenantSourcePulls.draft, false), eq(tenantSourcePulls.sameRepo, true))
-    : exists(
-        db
-          .select({ id: tenantSourcePullScans.id })
-          .from(tenantSourcePullScans)
-          .where(
-            and(
-              eq(tenantSourcePullScans.tenantId, tenantSourcePulls.tenantId),
-              eq(tenantSourcePullScans.installId, tenantSourcePulls.installId),
-              eq(tenantSourcePullScans.repo, tenantSourcePulls.repo),
-              eq(tenantSourcePullScans.prNumber, tenantSourcePulls.prNumber),
-              isNotNull(tenantSourcePullScans.scanId),
-            ),
-          ),
-      );
+const RECHECKS = {
+  base: {
+    checkedAt: tenantSourcePulls.baseCheckedAt,
+    wants: () => and(eq(tenantSourcePulls.draft, false), eq(tenantSourcePulls.sameRepo, true)),
+    checked: (now: Date) => ({ baseCheckedAt: now }),
+  },
+  status: {
+    checkedAt: tenantSourcePulls.statusCheckedAt,
+    wants: hasScan,
+    checked: (now: Date) => ({ statusCheckedAt: now }),
+  },
+};
 
 export const pullsInTurnEffect = (
   db: AppDbType,
@@ -39,10 +48,10 @@ export const pullsInTurnEffect = (
 ): Effect.Effect<OpenPull[], DbError> =>
   Effect.tryPromise({
     try: () => {
-      const checkedAt = checkedAtOf[recheck];
+      const { checkedAt, wants } = RECHECKS[recheck];
       const ranked = db
         .select({
-          ...knownColumns,
+          ...knownPullColumns,
           updatedAt: tenantSourcePulls.updatedAt,
           checkedAt: sql<Date | null>`${checkedAt}`.as("checked_at"),
           turn: sql<number>`row_number() over (partition by ${tenantSourcePulls.tenantId} order by ${checkedAt} asc nulls first, ${tenantSourcePulls.id})`.as(
@@ -72,7 +81,7 @@ export const pullsInTurnEffect = (
             eq(tenantSourceRepoChecks.enabled, true),
             isNull(tenantRunners.revokedAt),
             isNull(tenantSourceAppInstalls.uninstalledAt),
-            wantedBy(db, recheck),
+            wants(db),
           ),
         )
         .as("ranked");
@@ -92,10 +101,6 @@ export const markPullCheckedEffect = (
   now: Date,
 ): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
-    try: () =>
-      db
-        .update(tenantSourcePulls)
-        .set(recheck === "base" ? { baseCheckedAt: now } : { statusCheckedAt: now })
-        .where(knownOf(key)),
+    try: () => db.update(tenantSourcePulls).set(RECHECKS[recheck].checked(now)).where(isPull(key)),
     catch: toDbError,
   }).pipe(Effect.asVoid);

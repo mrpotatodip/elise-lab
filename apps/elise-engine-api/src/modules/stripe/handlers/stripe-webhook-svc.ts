@@ -70,7 +70,9 @@ export const handleStripeEventSvc = (
       return { handled: false };
     }
 
-    const hinted = [object.client_reference_id, subscription.accountId].find((id) => z.uuid().safeParse(id).success);
+    const hinted = [object.client_reference_id, subscription.accountId]
+      .map((id) => z.uuid().toLowerCase().safeParse(id).data)
+      .find((id) => id !== undefined);
     const hintedExists = hinted ? yield* tenantExistsEffect(db, hinted) : false;
     const tenantId = hinted && hintedExists ? hinted : yield* tenantOfStripeCustomerEffect(db, subscription.customerId);
     if (!tenantId) {

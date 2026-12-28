@@ -9,6 +9,7 @@ import {
   type RepoProject,
   type RepoRoleResult,
 } from "@repo/contracts/elise";
+import { lockAccount } from "#/lib/account-lock";
 import type { AppDbType, AppTxDbType } from "#/lib/db-connection";
 import { Conflict, DbError, Forbidden, NotFound, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
@@ -70,7 +71,7 @@ export const createProjectEffect = (
     try: () =>
       db.transaction(async (tx) => {
         const actorPartyId = await actorOf(tx, userId);
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`project-create:${tenantId}`}))`);
+        await lockAccount(tx, "project-create", tenantId);
         const [{ total }] = await tx
           .select({ total: sql<number>`count(*)::int` })
           .from(tenantProjects)

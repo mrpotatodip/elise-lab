@@ -27,6 +27,8 @@ export const SOURCE_PULL_COPY = {
   notOwner: "Only the owner of this check's Runner can start a Scan here.",
   checkOff: "The check is off for this repository, or its Runner was removed.",
   back: "Go to Elise",
+  forbiddenTitle: "Your role can't open this check",
+  forbiddenHint: "Ask an admin of the account to change your role.",
   missingTitle: "No check for this pull request",
   missingHint: "The pull request may be closed, or its repository has no check turned on.",
   missingAction: "Go to TanStack Source settings",

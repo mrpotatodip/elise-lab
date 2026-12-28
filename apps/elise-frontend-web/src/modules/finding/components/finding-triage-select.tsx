@@ -1,15 +1,15 @@
 import { useId, useRef, useState } from "react";
-import { useRouteContext } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button as AgentButton } from "@ui-sdk/react/button";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { FINDING_NEEDS_NOTE_CODE, hasAccessPower } from "@repo/contracts/elise";
+import { FINDING_NEEDS_NOTE_CODE } from "@repo/contracts/elise";
 import { isForbidden, isRefusedWithCode } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
 import { reportEvent } from "#/lib/reload-rules";
 import { checkAcceptedRisk, setFindingTriage } from "../api";
 import { FINDING_TRIAGE_OPTIONS } from "../constants";
+import { useCanAcceptRisk } from "../hooks";
 import type { Finding, FindingTriage, FindingTriageStatus } from "../schemas";
 import { asksWhatWasChecked, isLiveRisk } from "../utils";
 import { FindingDismissDialog } from "./finding-dismiss-dialog";
@@ -56,8 +56,7 @@ export function FindingTriageSelect({
   onSaved,
   possibleDuplicate,
 }: FindingTriageSelectProps) {
-  const { user } = useRouteContext({ from: "/_app" });
-  const canAcceptRisk = hasAccessPower(user?.powers ?? [], "company:findings:accepted_risk:update");
+  const canAcceptRisk = useCanAcceptRisk();
   const adminsOnly = !canAcceptRisk && isLiveRisk(finding.triage);
   const adminsOnlyId = useId();
   const queryClient = useQueryClient();

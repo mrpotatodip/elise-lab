@@ -28,7 +28,15 @@ const fp = (letter: string) => letter.repeat(64);
 const dismiss = (letter: string, note: string | null) => {
   const body: FindingTriageBody = { repo: REPO, fingerprint: fp(letter), status: "false_positive", note };
   return asTenantEffect(test, tenantId, (db) =>
-    setTriageEffect(db, tenantId, repoId, body, undefined, new Date("2026-12-17T00:00:00Z"), sealer),
+    setTriageEffect(
+      db,
+      tenantId,
+      repoId,
+      body,
+      { userId: undefined, mayAcceptRisk: false },
+      new Date("2026-12-17T00:00:00Z"),
+      sealer,
+    ),
   );
 };
 

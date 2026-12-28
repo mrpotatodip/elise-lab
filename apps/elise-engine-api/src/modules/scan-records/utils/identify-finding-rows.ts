@@ -73,7 +73,13 @@ const identify = async (
   let earlierFingerprint: string | undefined;
   for (const held of matches) {
     const answer = await judge(sealer, row, files, held);
-    if (answer === "same") return { ...(await asHeld(sealer, row, held)), earlierFingerprint };
+    if (answer === "same") {
+      const isLinked = held.some((finding) => finding.earlierFingerprint === earlierFingerprint);
+      return {
+        ...(await asHeld(sealer, row, held)),
+        earlierFingerprint: isLinked ? earlierFingerprint : undefined,
+      };
+    }
     if (answer === "changed") earlierFingerprint = held[0].fingerprint;
   }
   const ownHmac = await sealer.fingerprint(row.findingId);

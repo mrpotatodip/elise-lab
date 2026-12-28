@@ -54,6 +54,7 @@ const held = (
 ): HeldFinding => ({
   fingerprint: "held-fingerprint",
   fingerprintHmac: null,
+  earlierFingerprint: null,
   findingId: "earlier-id",
   file: "src/a.ts",
   evidenceFilesJson: JSON.stringify(["src/a.ts"]),
@@ -123,6 +124,20 @@ describe("an earlier decision on a Finding seen again", () => {
     const rows = await identifiedRowsOf(sealer, [row], [held("same", "false_positive", "code-1")]);
     expect(rows.map((found) => [found.fingerprint, found.earlierFingerprint])).toEqual([
       [await sealer.fingerprint("later-id"), "held-fingerprint"],
+    ]);
+  });
+
+  it.each([
+    ["adds no link to", null],
+    ["keeps the link of", "dismissed"],
+  ])("%s a Finding it joins by identity after it named a dismissed one", async (_name, earlierFingerprint) => {
+    const sealer = await testSealer(TENANT);
+    const row = await reported("dismissed", "same", "src/a.ts", "code-2");
+    const dismissed = { ...held(null, "false_positive", "code-1"), fingerprint: "dismissed" };
+    const joined = { ...held("same", null, "code-2"), earlierFingerprint };
+    const rows = await identifiedRowsOf(sealer, [row], [dismissed, joined]);
+    expect(rows.map((found) => [found.fingerprint, found.earlierFingerprint ?? null])).toEqual([
+      ["held-fingerprint", earlierFingerprint],
     ]);
   });
 

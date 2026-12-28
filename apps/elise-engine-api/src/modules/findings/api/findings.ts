@@ -3,16 +3,14 @@ import { Hono } from "hono";
 import { FindingTriageBodySchema, FindingsQuerySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { mayReadCrossCheck } from "#/lib/may-read-cross-check";
-import { assertPower } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
 import { attachCrossChecksSvc } from "#/modules/cross-check";
 import { listFindingsSvc, setFindingTriageSvc } from "#/modules/findings/handlers";
+import { decisionMakerOf } from "#/modules/findings/lib";
 import { listFindingsDoc, setFindingTriageDoc } from "#/modules/findings/openapi";
 import { syncFindingPullStatusesSvc } from "#/modules/source-app";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
-
-const ACCEPT_RISK_POWER = "company:findings:accepted_risk:update";
 
 const app = new Hono<AppEnv>();
 
@@ -53,13 +51,10 @@ app.put(
     const { "x-account-id": accountId } = c.req.valid("header");
     const body = c.req.valid("json");
     const deps = c.get("deps");
-    const accepting = body.status === "accepted_risk";
-    const userId = accepting ? await assertPower(c, ACCEPT_RISK_POWER) : c.get("userId");
-    const mayAcceptRisk =
-      accepting || (userId !== undefined && (await deps.userHasPower(c, userId, accountId, ACCEPT_RISK_POWER)));
+    const by = await decisionMakerOf(c, accountId, body.status);
     const data = await deps.withTenant(c, accountId, (db) =>
       runEffect(
-        setFindingTriageSvc(db, accountId, body, userId, c.env.DATA_MASTER_KEY, mayAcceptRisk).pipe(
+        setFindingTriageSvc(db, accountId, body, by, c.env.DATA_MASTER_KEY).pipe(
           Effect.tap(() => syncFindingPullStatusesSvc(c.env, deps, db, accountId, body.repo, body.fingerprint)),
         ),
       ),

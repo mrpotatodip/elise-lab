@@ -31,6 +31,7 @@ import {
   type TeamRoles,
   type TeamTwoFactorRequirement,
 } from "@repo/contracts/elise";
+import { lockAccount } from "#/lib/account-lock";
 import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db-connection";
 import { Conflict, DbError, Forbidden, Invalid, NotFound, RateLimited, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
@@ -252,9 +253,11 @@ export const setTwoFactorRequirementEffect = (
     catch: toDbError,
   });
 
-class Refused extends Data.TaggedError("Refused")<{ failure: Conflict | Forbidden | Invalid | NotFound }> {}
+type TeamRefusal = Conflict | Forbidden | Invalid | NotFound | RateLimited;
 
-const classify = (cause: unknown): Conflict | Forbidden | Invalid | NotFound | DbError => {
+class Refused extends Data.TaggedError("Refused")<{ failure: TeamRefusal }> {}
+
+const classify = (cause: unknown): TeamRefusal | DbError => {
   if (cause instanceof Refused) return cause.failure;
   if (pgErrorCode(cause) !== PG_UNIQUE_VIOLATION) return toDbError(cause);
   return pgErrorConstraint(cause) === TEAM_PENDING_EMAIL_CONSTRAINT
@@ -262,7 +265,12 @@ const classify = (cause: unknown): Conflict | Forbidden | Invalid | NotFound | D
     : new Conflict({ message: TEAM_EMAIL_TAKEN });
 };
 
-const refuse = (failure: Conflict | Forbidden | Invalid | NotFound): never => {
+const classifyChange = (cause: unknown): NotFound | Forbidden | DbError => {
+  const failure = classify(cause);
+  return failure._tag === "NotFound" || failure._tag === "Forbidden" ? failure : toDbError(cause);
+};
+
+const refuse = (failure: TeamRefusal): never => {
   throw new Refused({ failure });
 };
 
@@ -301,7 +309,7 @@ const inviteLimitOf = async (tx: Pick<AppDbType, "select">, invite: NewInvite) =
 export const createInviteEffect = (
   db: AppTxDbType,
   invite: NewInvite,
-): Effect.Effect<TeamInvite, Conflict | Invalid | DbError | Forbidden | NotFound | RateLimited> =>
+): Effect.Effect<TeamInvite, TeamRefusal | DbError> =>
   Effect.tryPromise({
     try: () =>
       db.transaction(async (tx) => {
@@ -331,9 +339,9 @@ export const createInviteEffect = (
           .limit(1);
         if (member) return refuse(new Conflict({ message: TEAM_ALREADY_MEMBER }));
 
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`team-invites:${invite.tenantId}`}))`);
+        await lockAccount(tx, "team-invites", invite.tenantId);
         const limited = await inviteLimitOf(tx, invite);
-        if (limited) throw limited;
+        if (limited) return refuse(limited);
 
         const replaced = await tx
           .update(tenantTeamInvites)
@@ -416,7 +424,7 @@ export const createInviteEffect = (
           emailStatusAt: null,
         };
       }),
-    catch: (cause) => (cause instanceof RateLimited ? cause : classify(cause)),
+    catch: classify,
   });
 
 export const inviteEmailContextEffect = (
@@ -485,10 +493,7 @@ export const revokeInviteEffect = (
         });
         return row;
       }),
-    catch: (cause) => {
-      const failure = classify(cause);
-      return failure._tag === "Conflict" || failure._tag === "Invalid" ? toDbError(cause) : failure;
-    },
+    catch: classifyChange,
   });
 
 export const previewInviteEffect = (
@@ -535,7 +540,7 @@ export const previewInviteEffect = (
 export const acceptInviteEffect = (
   db: PoolDbType,
   accept: AcceptInvite,
-): Effect.Effect<AcceptedTeamInvite, Conflict | Forbidden | Invalid | NotFound | DbError> =>
+): Effect.Effect<AcceptedTeamInvite, TeamRefusal | DbError> =>
   Effect.tryPromise({
     try: () =>
       db.transaction(async (tx) => {
@@ -694,8 +699,5 @@ export const resetTwoFactorEffect = (
         });
         return { partyId: memberPartyId, userId: login.id, email: login.email, name: login.name };
       }),
-    catch: (cause) => {
-      const failure = classify(cause);
-      return failure._tag === "Conflict" || failure._tag === "Invalid" ? toDbError(cause) : failure;
-    },
+    catch: classifyChange,
   });

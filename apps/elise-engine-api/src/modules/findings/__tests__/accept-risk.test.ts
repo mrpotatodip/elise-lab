@@ -46,10 +46,9 @@ const set = (input: FindingTriageBody, serviceTokenOrLogin: string | null = "adm
       tenantId,
       repoId,
       input,
-      serviceTokenOrLogin ?? undefined,
+      { userId: serviceTokenOrLogin ?? undefined, mayAcceptRisk: serviceTokenOrLogin === "admin" },
       now,
       sealer,
-      serviceTokenOrLogin === "admin",
     ),
   );
 

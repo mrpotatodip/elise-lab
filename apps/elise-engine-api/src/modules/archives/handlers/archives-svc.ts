@@ -12,6 +12,7 @@ import {
   type UploadArchiveList,
   type UploadArchiveRemoved,
 } from "@repo/contracts/elise";
+import { lockAccountEffect } from "#/lib/account-lock";
 import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { holdFreePlacesEffect, type FreeSwitch } from "#/modules/billing";
 import {
@@ -39,7 +40,6 @@ import {
   findUploadAppEffect,
   insertArchiveEffect,
   listArchivesEffect,
-  lockUploadsEffect,
   removeUploadAppEffect,
   renameUploadAppEffect,
 } from "#/modules/archives/queries";
@@ -82,7 +82,7 @@ export const uploadArchiveSvc = (
     yield* findUploadAppEffect(db, accountId, repoId);
     yield* zipRefusalOf(new Uint8Array(bytes));
     const onFree = yield* holdFreePlacesEffect(db, env, accountId);
-    yield* lockUploadsEffect(db, accountId);
+    yield* lockAccountEffect(db, "uploads", accountId);
     const usage = yield* archiveUsageEffect(db, accountId, repoId);
     if (onFree && usage.inAccount >= FREE_ZIPS_MAX)
       return yield* new Conflict({ message: FREE_ZIPS_FULL, code: FREE_LIMIT_CODES.zip });

@@ -25,9 +25,9 @@ export const recheckInTurnSvc = <E>(
         ).pipe(
           Effect.catchCause((cause) =>
             Effect.sync(() =>
-              log.warn("source app: a pull request was not rechecked", {
+              log[Cause.hasDies(cause) ? "error" : "warn"]("source app: a pull request was not rechecked", {
                 accountId: pull.tenantId,
-                error: Cause.squash(cause),
+                cause: Cause.pretty(cause),
               }),
             ),
           ),

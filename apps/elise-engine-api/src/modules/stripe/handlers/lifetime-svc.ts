@@ -58,7 +58,7 @@ export const syncLifetimePaymentSvc = (
     const { lifetimePlanId, customerId } = payment;
     if (!lifetimePlanId || payment.status !== "succeeded") return { handled: false };
 
-    const accountId = z.uuid().safeParse(payment.accountId).data;
+    const accountId = z.uuid().toLowerCase().safeParse(payment.accountId).data;
     const known =
       accountId !== undefined &&
       z.uuid().safeParse(lifetimePlanId).success &&

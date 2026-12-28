@@ -14,7 +14,7 @@ import {
   scanUploadArchives,
   type TScanUploadArchive,
 } from "@repo/db-elise/schema";
-import type { AppDbType, TenantDbType } from "#/lib/db-connection";
+import type { AppDbType } from "#/lib/db-connection";
 import { Conflict, Invalid, NotFound, toDbError, type DbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
@@ -65,12 +65,6 @@ export const findUploadAppEffect = (
       row ? Effect.succeed(row) : Effect.fail(new NotFound({ message: UPLOAD_APP_NOT_FOUND })),
     ),
   );
-
-export const lockUploadsEffect = (db: Pick<TenantDbType, "execute">, tenantId: string): Effect.Effect<void, DbError> =>
-  Effect.tryPromise({
-    try: () => db.execute(sql`select pg_advisory_xact_lock(hashtext(${`uploads:${tenantId}`}))`),
-    catch: toDbError,
-  }).pipe(Effect.asVoid);
 
 const lockRepoForChangeEffect = (db: AppDbType, tenantId: string, repoId: string) =>
   Effect.gen(function* () {

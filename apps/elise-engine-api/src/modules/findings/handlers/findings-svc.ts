@@ -12,6 +12,7 @@ import {
   verifyOnlyScanEffect,
 } from "#/modules/findings/queries";
 import { FINDINGS_VERIFY_ONLY_MESSAGE } from "#/modules/findings/constants";
+import type { DecisionMaker } from "#/modules/findings/types";
 
 export const listFindingsSvc = (
   db: AppDbType,
@@ -39,9 +40,8 @@ export const setFindingTriageSvc = (
   db: TenantDbType,
   accountId: string,
   body: FindingTriageBody,
-  userId: string | undefined,
+  by: DecisionMaker,
   masterKey: string | undefined,
-  mayAcceptRisk = false,
 ): Effect.Effect<FindingTriage, NotFound | Forbidden | Invalid | ExternalError | DbError> =>
   Effect.gen(function* () {
     const repoId =
@@ -49,5 +49,5 @@ export const setFindingTriageSvc = (
       (yield* diffFindingRepoIdEffect(db, accountId, body.repo, body.fingerprint));
     if (!repoId) return yield* new NotFound({ message: "Finding not found" });
     const sealer = yield* sealerEffect(db, masterKey, accountId);
-    return yield* setTriageEffect(db, accountId, repoId, body, userId, new Date(), sealer, mayAcceptRisk);
+    return yield* setTriageEffect(db, accountId, repoId, body, by, new Date(), sealer);
   });

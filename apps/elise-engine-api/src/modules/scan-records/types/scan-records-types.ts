@@ -24,7 +24,14 @@ export type ReportedFindingRow = NewFindingRow & { evidenceFiles?: readonly stri
 export type IdentifiedFindingRow = ReportedFindingRow & { identityKey?: string; codeText?: string };
 export type HeldFinding = Pick<
   typeof scanFindings.$inferSelect,
-  "fingerprint" | "fingerprintHmac" | "findingId" | "file" | "evidenceFilesJson" | "identityHmac" | "codeHmac"
+  | "fingerprint"
+  | "fingerprintHmac"
+  | "earlierFingerprint"
+  | "findingId"
+  | "file"
+  | "evidenceFilesJson"
+  | "identityHmac"
+  | "codeHmac"
 > & { decision: string | null };
 export type ScanBranch = { id: string | null; name: string | null; reason: string | null };
 export type ScanRecord = { scan: NewScanRow; findings: NewFindingRow[] };

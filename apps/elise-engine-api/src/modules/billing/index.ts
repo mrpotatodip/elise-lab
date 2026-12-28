@@ -5,7 +5,6 @@ export {
   freeScansEffect,
   freeUseEffect,
   holdFreePlacesEffect,
-  lockFreePlacesEffect,
   planOfEffect,
   readOnFree,
   startTrialEffect,

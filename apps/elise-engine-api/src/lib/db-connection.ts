@@ -19,6 +19,8 @@ export type AppDbType = Pick<
 
 export type AppTxDbType = AppDbType & Pick<PgDatabase<PgQueryResultHKT, typeof schema>, "transaction">;
 
+export type LockDbType = Pick<PgDatabase<PgQueryResultHKT, typeof schema>, "execute">;
+
 export const withTenant = async <T>(
   connectionString: string,
   waitUntil: (promise: Promise<unknown>) => void,

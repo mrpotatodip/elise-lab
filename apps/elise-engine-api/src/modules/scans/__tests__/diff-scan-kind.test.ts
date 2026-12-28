@@ -114,7 +114,7 @@ describe("a diff Scan", () => {
             status: "false_positive",
             note: null,
           },
-          undefined,
+          { userId: undefined, mayAcceptRisk: false },
           TEST_DATA_MASTER_KEY,
         ),
       ),

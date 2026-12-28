@@ -140,20 +140,37 @@ describe("how many invites an account can make in 24 hours", () => {
   beforeEach(clear);
   afterAll(clear);
 
-  it("stops at 5 for one address, says when to try again, and keeps the last link working", async () => {
+  const inviteAgain = (hour: number) =>
+    createInviteEffect(test.pool, invite({ email: "again@example.com", now: at(hour) }));
+  const sendFive = async () => {
     const sent = [0, 1, 2, 3, 4].map((hour) => invite({ email: "again@example.com", now: at(hour) }));
     for (const each of sent) await run(createInviteEffect(test.pool, each));
+    return sent;
+  };
 
-    const refused = await fail(createInviteEffect(test.pool, invite({ email: "again@example.com", now: at(5) })));
-
-    expect(refused).toMatchObject({ _tag: "RateLimited", message: expect.stringContaining("Try again in 19 hours.") });
-    expect(await run(previewInviteEffect(test.http, sent[4].tokenHash, at(5)))).toMatchObject({ accountName: "acme" });
-    expect(await run(createInviteEffect(test.pool, invite({ email: "other@example.com", now: at(5) })))).toMatchObject({
-      email: "other@example.com",
+  it("stops at 5 for one address and says when to try again", async () => {
+    await sendFive();
+    expect(await fail(inviteAgain(5))).toMatchObject({
+      _tag: "RateLimited",
+      message: expect.stringContaining("Try again in 19 hours."),
     });
-    expect(await run(createInviteEffect(test.pool, invite({ email: "again@example.com", now: at(24) })))).toMatchObject(
-      { email: "again@example.com" },
-    );
+  });
+
+  it("keeps the last link working when it refuses the next invite", async () => {
+    const sent = await sendFive();
+    await fail(inviteAgain(5));
+    expect(await run(previewInviteEffect(test.http, sent[4].tokenHash, at(5)))).toMatchObject({ accountName: "acme" });
+  });
+
+  it("still invites another address when one is at its limit", async () => {
+    await sendFive();
+    const other = createInviteEffect(test.pool, invite({ email: "other@example.com", now: at(5) }));
+    expect(await run(other)).toMatchObject({ email: "other@example.com" });
+  });
+
+  it("invites the address again once its first invite is 24 hours old", async () => {
+    await sendFive();
+    expect(await run(inviteAgain(24))).toMatchObject({ email: "again@example.com" });
   });
 
   it("sends no email for an invite it refuses", async () => {
