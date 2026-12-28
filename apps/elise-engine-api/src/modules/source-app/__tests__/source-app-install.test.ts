@@ -123,6 +123,30 @@ describe("POST /source-app/installs: the setup code ties an install to the admin
   });
 });
 
+describe("the Dashboard Power on the Source app routes (#1247)", () => {
+  const holding = (held: string) =>
+    tenantRouteApp(() => test, {
+      sessionUserId: async () => "login",
+      userHasPower: async (_c, _userId, _accountId, power) => power === held,
+      sourceApp: () => forge.gateway,
+    });
+  const watcher = holding("company:summary:read");
+  const member = holding("company:dashboard:read");
+
+  it.each([
+    ["GET", "/source-app/pulls/inst-9/acme/shop/1", undefined, 404],
+    ["POST", "/source-app/pulls/inst-9/acme/shop/1/scan", undefined, 404],
+    ["GET", "/source-app/installs", undefined, 200],
+    ["GET", "/source-app/installs/inst-9/included-repos", undefined, 404],
+    ["PUT", "/source-app/checks", { installId: "inst-9", repo: "acme/shop", runnerId: crypto.randomUUID() }, 404],
+  ])("%s %s refuses a Watcher and answers a member", async (method, path, body, answered) => {
+    const statusFor = async (using: typeof app) =>
+      (await callAs(using, accountId, path, { method, userId: "x", body })).status;
+
+    expect([await statusFor(watcher), await statusFor(member)]).toEqual([403, answered]);
+  });
+});
+
 describe("POST /source-app/webhook: the signature is the only credential", () => {
   it.each([
     ["a signature made with another secret", () => sign(JSON.stringify(uninstalled("inst-5")), "other-secret")],

@@ -1,9 +1,8 @@
 import { Hono } from "hono";
 import { SourceRepoCheckBodySchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
-import { userIdOf } from "#/lib/require-power";
+import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
-import { requireAccountMember } from "#/modules/runners/lib";
 import { setRepoCheckSvc } from "#/modules/source-app/handlers";
 import { setRepoCheckDoc } from "#/modules/source-app/openapi";
 import { AccountHeaderSchema } from "#/schemas";
@@ -14,7 +13,7 @@ const app = new Hono<AppEnv>();
 app.put(
   "/checks",
   setRepoCheckDoc,
-  requireAccountMember,
+  requirePower("company:dashboard:read"),
   zValidator("header", AccountHeaderSchema),
   zValidator("json", SourceRepoCheckBodySchema),
   async (c) => {

@@ -121,6 +121,12 @@ describe("CLI access on the routes a CLI may use", () => {
     expect((await call("/runners", { token })).status).toBe(200);
   });
 
+  it("takes its own Account ID in capital letters", async () => {
+    const token = await tokenFor("read");
+
+    expect((await call("/repos", { token, account: tenantId.toUpperCase() })).status).toBe(200);
+  });
+
   it("lets a start token reach the start routes", async () => {
     const token = await tokenFor("start");
 

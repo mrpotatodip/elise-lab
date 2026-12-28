@@ -32,6 +32,8 @@ import {
   FindingStatusBanner,
   FindingTriageSelect,
   findingGroup,
+  isLiveRisk,
+  useCanAcceptRisk,
   useFindingBulkDecisions,
   type SavedDecision,
 } from "#/modules/finding";
@@ -288,6 +290,7 @@ type RepoFindingsProps = {
 };
 
 function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, isApp }: RepoFindingsProps) {
+  const canAcceptRisk = useCanAcceptRisk();
   const blockers = useVerdictBlockers(repoId, commit);
   const queryClient = useQueryClient();
   const findingsOptions = repoFindingsQuery(repoId, { branch });
@@ -411,7 +414,8 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     onSaved: (fingerprint, triage) => decided([{ fingerprint, triage }]),
     hint: hintOf(finding.fingerprint),
     ticked: canTick && ticked.has(finding.fingerprint),
-    onTick: canTick ? (on) => tick(finding.fingerprint, on) : undefined,
+    onTick:
+      canTick && (canAcceptRisk || !isLiveRisk(finding.triage)) ? (on) => tick(finding.fingerprint, on) : undefined,
   });
   const rowsOf = (groups: typeof proven): RepoFindingRow[] =>
     groups.flatMap((group) => {

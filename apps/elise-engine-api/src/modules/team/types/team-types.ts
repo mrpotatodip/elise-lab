@@ -1,9 +1,9 @@
 import type { AppTxDbType } from "#/lib/db-connection";
-import type { Conflict, DbError, Forbidden, Invalid, NotFound } from "#/lib/effect-query";
+import type { Conflict, DbError, Forbidden, Invalid, NotFound, RateLimited } from "#/lib/effect-query";
 import type { FreeSwitch } from "#/modules/billing";
 import type { QueuedEmail, TeamInviteEmail } from "#/modules/email";
 
-export type TeamFailure = Conflict | Forbidden | Invalid | NotFound | DbError;
+export type TeamFailure = Conflict | Forbidden | Invalid | NotFound | RateLimited | DbError;
 
 // -----
 // Invites

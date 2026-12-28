@@ -72,7 +72,7 @@ const cliAccessUserId = async (c: Context<AppEnv>): Promise<string | undefined> 
   if (!access) return undefined;
   if (!needed) throw new ForbiddenError(CLI_ACCESS_ROUTE_REFUSED);
   if (!scopeCovers(access.scope, needed)) throw new ForbiddenError(CLI_ACCESS_REFUSED);
-  const accountId = c.req.header("x-account-id");
+  const accountId = c.req.header("x-account-id")?.toLowerCase();
   if (accountId !== undefined && accountId !== access.accountId) throw new ForbiddenError(CLI_ACCESS_OTHER_ACCOUNT);
   if (cliRouteOf(c.req.method, c.req.path)?.decides && !access.mayRecordDecisions) {
     throw new ForbiddenError(CLI_ACCESS_NO_DECISIONS, CLI_ACCESS_NO_DECISIONS_CODE);

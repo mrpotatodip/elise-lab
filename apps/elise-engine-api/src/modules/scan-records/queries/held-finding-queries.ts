@@ -55,6 +55,7 @@ export const heldFindingsEffect = (
             .select({
               fingerprint: scanFindings.fingerprint,
               fingerprintHmac: scanFindings.fingerprintHmac,
+              earlierFingerprint: scanFindings.earlierFingerprint,
               findingId: scanFindings.findingId,
               file: scanFindings.file,
               evidenceFilesJson: scanFindings.evidenceFilesJson,

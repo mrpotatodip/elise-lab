@@ -119,7 +119,7 @@ describe("a thread with decisions", () => {
           tenantId,
           repoId,
           { repo: REPO, fingerprint: fp("b"), status: "fixed" },
-          undefined,
+          { userId: undefined, mayAcceptRisk: false },
           at(0),
           sealer,
         ),

@@ -34,7 +34,9 @@ const body = (status: FindingTriageBody["status"], letter: string, duplicateOf?:
 });
 
 const set = (input: FindingTriageBody) =>
-  asTenantEffect(test, tenantId, (db) => setTriageEffect(db, tenantId, repoId, input, "admin", NOW, sealer));
+  asTenantEffect(test, tenantId, (db) =>
+    setTriageEffect(db, tenantId, repoId, input, { userId: "admin", mayAcceptRisk: false }, NOW, sealer),
+  );
 const refusal = async (input: FindingTriageBody) => {
   const error = await Effect.runPromise(Effect.flip(set(input)));
   return { tag: error._tag, message: "message" in error ? error.message : "" };

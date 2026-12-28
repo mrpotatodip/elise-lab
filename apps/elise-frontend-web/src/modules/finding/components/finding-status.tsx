@@ -87,7 +87,7 @@ export function FindingDecisionNote({ state, triage, fixedOn, earlierDecision }:
   return (
     <span className="grid gap-0.5 text-sm leading-relaxed text-muted-foreground">
       <span>{first}</span>
-      {second && <span className="whitespace-nowrap">{second}</span>}
+      {second && <span>{second}</span>}
       {key === "accepted_risk" && triage?.note && <span className="line-clamp-2">Reason: {triage.note}</span>}
       {key === "marked_fixed" && <span>Not confirmed by a scan yet</span>}
     </span>

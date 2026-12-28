@@ -26,17 +26,32 @@ export const sealFindingRowsSvc = (
         ),
       catch: toExternalError,
     });
-    const held = yield* heldFindingsEffect(
+    const ownPrints = yield* Effect.tryPromise({
+      try: () => Promise.all(rows.map((row) => sealer.fingerprint(row.findingId))),
+      catch: toExternalError,
+    });
+    const asked = new Set([...rows.flatMap((row) => [row.findingId, row.fingerprint]), ...ownPrints]);
+    let held = yield* heldFindingsEffect(
       db,
       tenantId,
       repoId,
-      rows.flatMap((row) => [row.findingId, row.fingerprint]),
+      [...asked],
       rows.flatMap((row) => (row.identityHmac ? [row.identityHmac] : [])),
     );
-    const identified = yield* Effect.tryPromise({
-      try: () => identifiedRowsOf(sealer, rows, held),
-      catch: toExternalError,
-    });
+    const identifyRows = () =>
+      Effect.tryPromise({ try: () => identifiedRowsOf(sealer, rows, held), catch: toExternalError });
+    let identified = yield* identifyRows();
+    for (;;) {
+      const known = new Set(held.map((finding) => finding.fingerprint));
+      const unasked = identified.flatMap(({ fingerprint }) =>
+        asked.has(fingerprint) || known.has(fingerprint) ? [] : [fingerprint],
+      );
+      const more = yield* heldFindingsEffect(db, tenantId, repoId, unasked);
+      if (more.length === 0) break;
+      for (const fingerprint of unasked) asked.add(fingerprint);
+      held = [...held, ...more];
+      identified = yield* identifyRows();
+    }
     const seen = yield* findFingerprintsSeenBeforeEffect(
       db,
       tenantId,

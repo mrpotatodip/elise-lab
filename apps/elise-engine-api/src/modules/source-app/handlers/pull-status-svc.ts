@@ -7,15 +7,16 @@ import { log } from "#/lib/log";
 import {
   SOURCE_PULL_SCANNED_OTHER_COMMIT_TEXT,
   SOURCE_PULL_STALLED_TEXT,
+  SOURCE_STATUS_RECHECK_LIMITS,
   SOURCE_STATUS_TEXT_MAX,
 } from "#/modules/source-app/constants";
 import {
   changedLinesFileEffect,
-  decidedFindingIdsEffect,
+  decidedFingerprintsEffect,
+  newestPullScanEffect,
   pullOfScanEffect,
   pullScanIdsOfFindingEffect,
   pullScansOfRunnerEffect,
-  pullScansToRecheckEffect,
   scannedFindingsEffect,
 } from "#/modules/source-app/queries";
 import { ChangedLinesSchema } from "#/modules/source-app/schemas";
@@ -23,11 +24,13 @@ import type {
   PullOfScan,
   PullStatusStores,
   PullStatusVerdict,
+  RecheckLimits,
   ScannedFinding,
   SourceAppGateway,
 } from "#/modules/source-app/types";
 import { introducedFindingsOf, pullStatusOf } from "#/modules/source-app/utils";
 import { writePullCardSvc } from "./pull-card-svc";
+import { recheckInTurnSvc } from "./recheck-in-turn-svc";
 
 const SCANNED_OTHER_COMMIT: PullStatusVerdict = { state: "failure", text: SOURCE_PULL_SCANNED_OTHER_COMMIT_TEXT };
 
@@ -71,9 +74,8 @@ const undecidedIntroducedOfScanSvc = (
   Effect.gen(function* () {
     const introduced = yield* introducedFindingsOfScanSvc(db, stores, accountId, scanId);
     if (introduced === null) return null;
-    const unsealer = yield* unsealerEffect(db, stores.masterKey, accountId);
-    const decided = yield* decidedFindingIdsEffect(db, unsealer, accountId, scanId);
-    return introduced.filter((finding) => !decided.has(finding.findingId));
+    const decided = yield* decidedFingerprintsEffect(db, accountId, scanId);
+    return introduced.filter((finding) => !decided.has(finding.fingerprint));
   });
 
 const judgePullSvc = (
@@ -198,12 +200,11 @@ export const recheckPullStatusesSvc = (
   db: AppDbType,
   gatewayOf: () => SourceAppGateway,
   stores: PullStatusStores,
+  limits: RecheckLimits = SOURCE_STATUS_RECHECK_LIMITS,
 ): Effect.Effect<void, DbError> =>
-  Effect.gen(function* () {
-    const pulls = yield* pullScansToRecheckEffect(db);
-    yield* Effect.forEach(
-      pulls,
-      ({ tenantId, scanId }) => syncPullStatusLoggedSvc(db, gatewayOf, stores, tenantId, scanId),
-      { discard: true },
-    );
-  });
+  recheckInTurnSvc(db, "status", limits, (known) =>
+    Effect.gen(function* () {
+      const newest = yield* newestPullScanEffect(db, known);
+      if (newest !== null) yield* syncPullStatusLoggedSvc(db, gatewayOf, stores, known.tenantId, newest.scanId);
+    }),
+  );

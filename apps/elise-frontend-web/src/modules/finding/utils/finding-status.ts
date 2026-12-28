@@ -18,6 +18,9 @@ export const asksWhatWasChecked = (status: Finding["status"], decision: FindingT
 export const isResolvedByPerson = (triage: FindingTriage | null) =>
   triage !== null && RESOLVED_BY_PERSON.has(triage.status);
 
+export const isLiveRisk = (triage: Pick<FindingTriage, "status" | "acceptedUntil"> | null, now = new Date()) =>
+  triage?.status === "accepted_risk" && triage.acceptedUntil !== null && new Date(triage.acceptedUntil) > now;
+
 // -----
 // A finding has two truths: what the scans found (its state) and what a
 // person decided. One word for the reader comes from both: a scan that proved

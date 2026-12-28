@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Effect } from "effect";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   authUser,
   ensureTenantRoles,
@@ -21,6 +21,7 @@ import {
   previewInviteEffect,
   revokeInviteEffect,
 } from "#/modules/team/queries";
+import { createInviteSvc } from "#/modules/team/handlers";
 import type { NewInvite } from "#/modules/team/types";
 
 let test: TestDb;
@@ -128,6 +129,95 @@ describe("createInviteEffect", () => {
 
     expect(await fail(accept(first.tokenHash))).toMatchObject({ _tag: "Forbidden" });
     expect(await run(accept(second.tokenHash))).toEqual({ tenantId });
+  });
+});
+
+describe("how many invites an account can make in 24 hours", () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const at = (hours: number) => new Date(NOW.getTime() + hours * HOUR_MS);
+
+  const clear = () => test.raw.delete(tenantTeamInvites);
+  beforeEach(clear);
+  afterAll(clear);
+
+  const inviteAgain = (hour: number) =>
+    createInviteEffect(test.pool, invite({ email: "again@example.com", now: at(hour) }));
+  const sendFive = async () => {
+    const sent = [0, 1, 2, 3, 4].map((hour) => invite({ email: "again@example.com", now: at(hour) }));
+    for (const each of sent) await run(createInviteEffect(test.pool, each));
+    return sent;
+  };
+
+  it("stops at 5 for one address and says when to try again", async () => {
+    await sendFive();
+    expect(await fail(inviteAgain(5))).toMatchObject({
+      _tag: "RateLimited",
+      message: expect.stringContaining("Try again in 19 hours."),
+    });
+  });
+
+  it("keeps the last link working when it refuses the next invite", async () => {
+    const sent = await sendFive();
+    await fail(inviteAgain(5));
+    expect(await run(previewInviteEffect(test.http, sent[4].tokenHash, at(5)))).toMatchObject({ accountName: "acme" });
+  });
+
+  it("still invites another address when one is at its limit", async () => {
+    await sendFive();
+    const other = createInviteEffect(test.pool, invite({ email: "other@example.com", now: at(5) }));
+    expect(await run(other)).toMatchObject({ email: "other@example.com" });
+  });
+
+  it("invites the address again once its first invite is 24 hours old", async () => {
+    await sendFive();
+    expect(await run(inviteAgain(24))).toMatchObject({ email: "again@example.com" });
+  });
+
+  it("sends no email for an invite it refuses", async () => {
+    const mailed: string[] = [];
+    const send = () =>
+      Effect.runPromiseExit(
+        createInviteSvc(
+          { FREE_PLAN: "false" },
+          (query) => query(test.pool),
+          tenantId,
+          adminUserId,
+          { email: "mailed@example.com", role: "workspace_member" },
+          {
+            dashboardUrl: "https://elise.test",
+            enqueue: async (mail) => {
+              mailed.push(mail.to);
+            },
+          },
+        ),
+      );
+
+    for (let count = 0; count < 6; count += 1) await send();
+
+    expect(mailed).toHaveLength(5);
+  });
+
+  it("stops at 50 for the account, whatever the address, revoked ones too", async () => {
+    const role = await findTenantRole(test.raw, tenantId, "workspace_member");
+    await test.raw.insert(tenantTeamInvites).values(
+      Array.from({ length: 50 }, (_, index) => ({
+        tenantId,
+        email: `person-${index}@example.com`,
+        roleId: role?.id ?? "",
+        tokenHash: crypto.randomUUID(),
+        invitedBy: adminPartyId,
+        createdAt: at(0),
+        revokedAt: at(0),
+        expiresAt: LATER,
+      })),
+    );
+
+    const refused = await fail(createInviteEffect(test.pool, invite({ now: new Date(at(24).getTime() - 90_000) })));
+
+    expect(refused).toMatchObject({ _tag: "RateLimited", message: expect.stringContaining("Try again in 2 minutes.") });
+    expect(await run(createInviteEffect(test.pool, invite({ now: at(24) })))).toMatchObject({
+      email: "new@example.com",
+    });
   });
 });
 

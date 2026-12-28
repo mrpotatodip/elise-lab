@@ -1,6 +1,12 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { orNotFound } from "#/lib/or-not-found";
-import { SourcePullLinkSchema, SourcePullNotFound, SourcePullPage, sourcePullQuery } from "#/modules/source-app";
+import {
+  SourcePullError,
+  SourcePullLinkSchema,
+  SourcePullNotFound,
+  SourcePullPage,
+  sourcePullQuery,
+} from "#/modules/source-app";
 
 export const Route = createFileRoute("/source-app/pull")({
   head: () => ({ meta: [{ title: "Pull request check · Elise" }] }),
@@ -16,6 +22,7 @@ export const Route = createFileRoute("/source-app/pull")({
   },
   loaderDeps: ({ search }) => search,
   loader: ({ context }) => context.queryClient.query(sourcePullQuery(context.pull)).catch(orNotFound),
+  errorComponent: SourcePullError,
   notFoundComponent: SourcePullNotFound,
   component: PullPage,
 });

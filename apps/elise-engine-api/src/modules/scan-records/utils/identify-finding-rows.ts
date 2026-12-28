@@ -35,8 +35,21 @@ const isElsewhere = async (sealer: Sealer, reported: readonly string[], held: re
   return !reported.some((file) => heldFiles.includes(file));
 };
 
-const changedCode = (reported: string | null | undefined, held: string | null) =>
-  !!reported && !!held && reported !== held;
+const changedCode = (reported: string | null | undefined, held: readonly HeldFinding[]) => {
+  const codes = held.flatMap((finding) => finding.codeHmac ?? []);
+  return !!reported && codes.length > 0 && !codes.includes(reported);
+};
+
+const judge = async (
+  sealer: Sealer,
+  row: ReportedFindingRow,
+  files: readonly string[],
+  held: readonly HeldFinding[],
+) => {
+  if (!held.some((finding) => finding.decision !== null)) return "same";
+  if (await isElsewhere(sealer, files, held)) return "elsewhere";
+  return changedCode(row.codeHmac, held) ? "changed" : "same";
+};
 
 const asHeld = async (sealer: Sealer, row: NewFindingRow, held: readonly HeldFinding[]) => {
   const id = await firstReadableId(sealer, held);
@@ -45,27 +58,41 @@ const asHeld = async (sealer: Sealer, row: NewFindingRow, held: readonly HeldFin
   return { ...row, findingId: id ?? row.findingId, fingerprint: held[0].fingerprint, fingerprintHmac };
 };
 
-const asReported = async (sealer: Sealer, row: NewFindingRow, isLegacy: boolean) => {
-  const hmac = await sealer.fingerprint(row.findingId);
-  return { ...row, fingerprint: isLegacy ? row.fingerprint : hmac, fingerprintHmac: hmac };
-};
-
 const identify = async (
   sealer: Sealer,
   { evidenceFiles, ...reportedRow }: ReportedFindingRow,
   heldBy: ReadonlyMap<string, HeldFinding[]>,
   heldByIdentity: ReadonlyMap<string, HeldFinding[]>,
 ) => {
-  const byIdentity = reportedRow.identityHmac ? heldByIdentity.get(reportedRow.identityHmac) : undefined;
-  const held = heldBy.get(reportedRow.findingId) ?? byIdentity;
-  const decided = held?.find((finding) => finding.decision !== null);
-  const reported = evidenceFiles ?? (reportedRow.file ? [reportedRow.file] : []);
-  const row = { ...reportedRow, evidenceFilesJson: JSON.stringify(reported) };
-  if (held && decided && changedCode(reportedRow.codeHmac, decided.codeHmac)) {
-    return { ...(await asReported(sealer, row, false)), earlierFingerprint: decided.fingerprint };
+  const files = evidenceFiles ?? (reportedRow.file ? [reportedRow.file] : []);
+  const row = { ...reportedRow, evidenceFilesJson: JSON.stringify(files) };
+  const named = heldBy.get(row.findingId);
+  const sameIdentity = row.identityHmac ? (heldByIdentity.get(row.identityHmac) ?? []) : [];
+  const identityPrints = new Set(sameIdentity.map((finding) => finding.fingerprint));
+  const matches = [named, ...[...identityPrints].map((print) => heldBy.get(print))].filter((held) => !!held);
+  let earlierFingerprint: string | undefined;
+  for (const held of matches) {
+    const answer = await judge(sealer, row, files, held);
+    if (answer === "same") {
+      const isLinked = held.some((finding) => finding.earlierFingerprint === earlierFingerprint);
+      return {
+        ...(await asHeld(sealer, row, held)),
+        earlierFingerprint: isLinked ? earlierFingerprint : undefined,
+      };
+    }
+    if (answer === "changed") earlierFingerprint = held[0].fingerprint;
   }
-  if (held && !(decided && (await isElsewhere(sealer, reported, held)))) return asHeld(sealer, row, held);
-  return asReported(sealer, row, heldBy.has(row.fingerprint));
+  const ownHmac = await sealer.fingerprint(row.findingId);
+  let fingerprint = heldBy.has(row.fingerprint) ? row.fingerprint : ownHmac;
+  let fingerprintHmac = ownHmac;
+  for (let held = heldBy.get(fingerprint); held; held = heldBy.get(fingerprint)) {
+    const answer = await judge(sealer, row, files, held);
+    if (answer === "same") break;
+    if (answer === "changed") earlierFingerprint = fingerprint;
+    fingerprint = await sealer.fingerprint(fingerprint);
+    fingerprintHmac = fingerprint;
+  }
+  return { ...row, fingerprint, fingerprintHmac, earlierFingerprint };
 };
 
 const weaknessOf = (row: NewFindingRow) =>

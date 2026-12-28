@@ -4,15 +4,8 @@ import type { ScanStateValue } from "@repo/contracts/elise";
 import { scans, tenantSourcePullScans, tenantSourcePulls } from "@repo/db-elise/schema";
 import type { AppDbType } from "#/lib/db-connection";
 import { toDbError, type DbError } from "#/lib/effect-query";
-import type { KnownPull, OpenPull, PullKey } from "#/modules/source-app/types";
-
-const knownOf = (key: PullKey) =>
-  and(
-    eq(tenantSourcePulls.tenantId, key.tenantId),
-    eq(tenantSourcePulls.installId, key.installId),
-    eq(tenantSourcePulls.repo, key.repo),
-    eq(tenantSourcePulls.prNumber, key.prNumber),
-  );
+import type { KnownPull, PullKey } from "#/modules/source-app/types";
+import { isPull, knownPullColumns } from "./known-pull-columns";
 
 export const upsertKnownPullEffect = (db: AppDbType, pull: KnownPull): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
@@ -43,49 +36,19 @@ export const upsertKnownPullEffect = (db: AppDbType, pull: KnownPull): Effect.Ef
 
 export const closeKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
-    try: () => db.update(tenantSourcePulls).set({ closed: true, updatedAt: new Date() }).where(knownOf(key)),
+    try: () => db.update(tenantSourcePulls).set({ closed: true, updatedAt: new Date() }).where(isPull(key)),
     catch: toDbError,
   }).pipe(Effect.asVoid);
 
-const knownColumns = {
-  tenantId: tenantSourcePulls.tenantId,
-  installId: tenantSourcePulls.installId,
-  repo: tenantSourcePulls.repo,
-  prNumber: tenantSourcePulls.prNumber,
-  headSha: tenantSourcePulls.headSha,
-  headRef: tenantSourcePulls.headRef,
-  baseRef: tenantSourcePulls.baseRef,
-  headRepo: tenantSourcePulls.headRepo,
-  sameRepo: tenantSourcePulls.sameRepo,
-  draft: tenantSourcePulls.draft,
-  closed: tenantSourcePulls.closed,
-};
-
 export const findKnownPullEffect = (db: AppDbType, key: PullKey): Effect.Effect<KnownPull | null, DbError> =>
   Effect.tryPromise({
-    try: () => db.select(knownColumns).from(tenantSourcePulls).where(knownOf(key)),
+    try: () => db.select(knownPullColumns).from(tenantSourcePulls).where(isPull(key)),
     catch: toDbError,
   }).pipe(Effect.map(([row]) => row ?? null));
 
-export const openKnownPullsEffect = (db: AppDbType): Effect.Effect<OpenPull[], DbError> =>
-  Effect.tryPromise({
-    try: () =>
-      db
-        .select({ ...knownColumns, updatedAt: tenantSourcePulls.updatedAt })
-        .from(tenantSourcePulls)
-        .where(
-          and(
-            eq(tenantSourcePulls.closed, false),
-            eq(tenantSourcePulls.draft, false),
-            eq(tenantSourcePulls.sameRepo, true),
-          ),
-        ),
-    catch: toDbError,
-  });
-
 export const setKnownBaseEffect = (db: AppDbType, key: PullKey, baseRef: string): Effect.Effect<void, DbError> =>
   Effect.tryPromise({
-    try: () => db.update(tenantSourcePulls).set({ baseRef, updatedAt: new Date() }).where(knownOf(key)),
+    try: () => db.update(tenantSourcePulls).set({ baseRef, updatedAt: new Date() }).where(isPull(key)),
     catch: toDbError,
   }).pipe(Effect.asVoid);
 

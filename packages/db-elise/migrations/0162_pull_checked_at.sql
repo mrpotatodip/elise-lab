@@ -1,0 +1,2 @@
+ALTER TABLE "tenant_source_pulls" ADD COLUMN "base_checked_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "tenant_source_pulls" ADD COLUMN "status_checked_at" timestamp with time zone;

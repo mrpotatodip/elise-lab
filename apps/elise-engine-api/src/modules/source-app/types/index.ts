@@ -25,6 +25,10 @@ export type KnownPull = PullKey & {
 
 export type OpenPull = KnownPull & { updatedAt: Date };
 
+export type PullRecheck = "base" | "status";
+
+export type RecheckLimits = { pulls: number; startWithinMs: number };
+
 export type PullOfScan = PullKey & {
   headSha: string;
   commitSha: string | null;
@@ -49,7 +53,7 @@ export type RepoCheckRow = {
 export type PathPoint = { file: string; line: number };
 
 export type ScannedFinding = {
-  findingId: string;
+  fingerprint: string;
   status: FindingStatusValue;
   severity: FindingSeverityValue | null;
   estimatedSeverity: FindingSeverityValue | null;

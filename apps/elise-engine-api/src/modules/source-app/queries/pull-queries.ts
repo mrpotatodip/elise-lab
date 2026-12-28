@@ -167,7 +167,7 @@ export const scannedFindingsEffect = (
       try: () =>
         db
           .select({
-            findingId: scanFindings.findingId,
+            fingerprint: scanFindings.fingerprint,
             status: scanFindings.status,
             severity: scanFindings.severity,
             estimatedSeverity: scanFindings.estimatedSeverity,
@@ -185,7 +185,6 @@ export const scannedFindingsEffect = (
         Promise.all(
           rows.map(async ({ attackPathJson, ...row }) => ({
             ...row,
-            findingId: await unsealer.text(row.findingId),
             title: await unsealer.text(row.title),
             file: await unsealer.textOrNull(row.file),
             path: ((await openAttackPath(unsealer, attackPathJson)) ?? []).map(({ file, line }) => ({ file, line })),
@@ -211,45 +210,37 @@ export const changedLinesFileEffect = (
     catch: toDbError,
   }).pipe(Effect.map((rows) => rows[0] ?? null));
 
-export const decidedFindingIdsEffect = (
+export const decidedFingerprintsEffect = (
   db: AppDbType,
-  unsealer: Unsealer,
   tenantId: string,
   scanId: string,
-): Effect.Effect<Set<string>, DbError | ExternalError> =>
-  Effect.gen(function* () {
-    const rows = yield* Effect.tryPromise({
-      try: () =>
-        db
-          .select({ findingId: scanFindings.findingId })
-          .from(scanFindings)
-          .innerJoin(scans, and(eq(scans.id, scanFindings.scanId), eq(scans.tenantId, scanFindings.tenantId)))
-          .innerJoin(
-            scanFindingTriage,
-            and(
-              eq(scanFindingTriage.tenantId, scans.tenantId),
-              eq(scanFindingTriage.repoId, scans.repoId),
-              eq(scanFindingTriage.fingerprint, scanFindings.fingerprint),
-            ),
-          )
-          .where(
-            and(
-              eq(scanFindings.tenantId, tenantId),
-              eq(scanFindings.scanId, scanId),
-              or(
-                eq(scanFindingTriage.status, "false_positive"),
-                and(eq(scanFindingTriage.status, "accepted_risk"), gt(scanFindingTriage.acceptedUntil, new Date())),
-              ),
+): Effect.Effect<Set<string>, DbError> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ fingerprint: scanFindings.fingerprint })
+        .from(scanFindings)
+        .innerJoin(scans, and(eq(scans.id, scanFindings.scanId), eq(scans.tenantId, scanFindings.tenantId)))
+        .innerJoin(
+          scanFindingTriage,
+          and(
+            eq(scanFindingTriage.tenantId, scans.tenantId),
+            eq(scanFindingTriage.repoId, scans.repoId),
+            eq(scanFindingTriage.fingerprint, scanFindings.fingerprint),
+          ),
+        )
+        .where(
+          and(
+            eq(scanFindings.tenantId, tenantId),
+            eq(scanFindings.scanId, scanId),
+            or(
+              eq(scanFindingTriage.status, "false_positive"),
+              and(eq(scanFindingTriage.status, "accepted_risk"), gt(scanFindingTriage.acceptedUntil, new Date())),
             ),
           ),
-      catch: toDbError,
-    });
-    const ids = yield* Effect.tryPromise({
-      try: () => Promise.all(rows.map(({ findingId }) => unsealer.text(findingId))),
-      catch: toExternalError,
-    });
-    return new Set(ids);
-  });
+        ),
+    catch: toDbError,
+  }).pipe(Effect.map((rows) => new Set(rows.map((row) => row.fingerprint))));
 
 const pullScanIdsOf = (db: AppDbType, where: ReturnType<typeof and>) =>
   Effect.tryPromise({
@@ -289,7 +280,11 @@ export const pullScanIdsOfFindingEffect = (
     ),
   ).pipe(Effect.map((rows) => rows.map((row) => row.scanId)));
 
-const openPullScansOf = (db: AppDbType, where?: ReturnType<typeof and>) =>
+export const pullScansOfRunnerEffect = (
+  db: AppDbType,
+  tenantId: string,
+  runnerId: string,
+): Effect.Effect<{ tenantId: string; scanId: string }[], DbError> =>
   Effect.tryPromise({
     try: () =>
       db
@@ -304,31 +299,20 @@ const openPullScansOf = (db: AppDbType, where?: ReturnType<typeof and>) =>
             eq(tenantSourcePulls.prNumber, tenantSourcePullScans.prNumber),
           ),
         )
-        .where(and(isNotNull(tenantSourcePullScans.scanId), where)),
+        .where(
+          and(
+            isNotNull(tenantSourcePullScans.scanId),
+            eq(tenantSourcePullScans.tenantId, tenantId),
+            inArray(
+              tenantSourcePullScans.repo,
+              db
+                .select({ repo: tenantSourceRepoChecks.repo })
+                .from(tenantSourceRepoChecks)
+                .where(
+                  and(eq(tenantSourceRepoChecks.tenantId, tenantId), eq(tenantSourceRepoChecks.runnerId, runnerId)),
+                ),
+            ),
+          ),
+        ),
     catch: toDbError,
-  }).pipe(
-    Effect.map((rows) => rows.flatMap(({ tenantId, scanId }) => (scanId === null ? [] : [{ tenantId, scanId }]))),
-  );
-
-export const pullScansToRecheckEffect = (
-  db: AppDbType,
-): Effect.Effect<{ tenantId: string; scanId: string }[], DbError> => openPullScansOf(db);
-
-export const pullScansOfRunnerEffect = (
-  db: AppDbType,
-  tenantId: string,
-  runnerId: string,
-): Effect.Effect<{ tenantId: string; scanId: string }[], DbError> =>
-  openPullScansOf(
-    db,
-    and(
-      eq(tenantSourcePullScans.tenantId, tenantId),
-      inArray(
-        tenantSourcePullScans.repo,
-        db
-          .select({ repo: tenantSourceRepoChecks.repo })
-          .from(tenantSourceRepoChecks)
-          .where(and(eq(tenantSourceRepoChecks.tenantId, tenantId), eq(tenantSourceRepoChecks.runnerId, runnerId))),
-      ),
-    ),
-  );
+  }).pipe(Effect.map((rows) => rows.flatMap((row) => (row.scanId === null ? [] : [{ tenantId, scanId: row.scanId }]))));

@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { Effect } from "effect";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sha256Hex } from "@repo/db-elise";
 import { testSealer } from "#/__tests__/sealed-test-helpers";
+import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
+import { openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { sealFindingRowsSvc } from "#/modules/scan-records/handlers";
 import type { HeldFinding, ReportedFindingRow } from "#/modules/scan-records/types";
 import { fullFindingRowOf, identifiedRowsOf } from "#/modules/scan-records/utils";
+import type { Sealer } from "#/modules/sealed-data";
 import { ConfirmedFindingRecordSchema } from "@repo/contracts/elise";
 
 type SentIdentity = { class: string; file: string; function?: string; quote?: string };
@@ -49,6 +54,7 @@ const held = (
 ): HeldFinding => ({
   fingerprint: "held-fingerprint",
   fingerprintHmac: null,
+  earlierFingerprint: null,
   findingId: "earlier-id",
   file: "src/a.ts",
   evidenceFilesJson: JSON.stringify(["src/a.ts"]),
@@ -121,6 +127,20 @@ describe("an earlier decision on a Finding seen again", () => {
     ]);
   });
 
+  it.each([
+    ["adds no link to", null],
+    ["keeps the link of", "dismissed"],
+  ])("%s a Finding it joins by identity after it named a dismissed one", async (_name, earlierFingerprint) => {
+    const sealer = await testSealer(TENANT);
+    const row = await reported("dismissed", "same", "src/a.ts", "code-2");
+    const dismissed = { ...held(null, "false_positive", "code-1"), fingerprint: "dismissed" };
+    const joined = { ...held("same", null, "code-2"), earlierFingerprint };
+    const rows = await identifiedRowsOf(sealer, [row], [dismissed, joined]);
+    expect(rows.map((found) => [found.fingerprint, found.earlierFingerprint ?? null])).toEqual([
+      ["held-fingerprint", earlierFingerprint],
+    ]);
+  });
+
   it("still joins an undecided Finding whose quoted code differs", async () => {
     const sealer = await testSealer(TENANT);
     const row = await reported("later-id", "same", "src/a.ts", "code-2");
@@ -140,5 +160,62 @@ describe("the quoted code of a record from a Runner", () => {
   it("is the quote with its spaces squashed, also inside a function", async () => {
     const row = await rowOf({ class: "injection", file: "src/a.ts", function: "save", quote: "db.query(  x )" });
     expect(row.codeText).toEqual("db.query( x )");
+  });
+});
+
+describe("an ID used again for a different problem", () => {
+  let test: TestDb;
+  let tenantId: string;
+  let repoId: string;
+  let sealer: Sealer;
+  let count = 0;
+
+  beforeAll(async () => {
+    test = await openTestDb();
+    tenantId = (await seedTenant(test, "acme")).tenantId;
+    repoId = await seedRepo(test, tenantId, "https://github.com/octocat/reused");
+    sealer = await testSealer(tenantId);
+  });
+
+  afterAll(async () => {
+    await test.close();
+  });
+
+  const scan = async (findingId: string, file: string, code: string) => {
+    count += 1;
+    const scanId = `reused-${count}`;
+    const when = new Date(Date.UTC(2026, 0, 1, 0, count)).toISOString();
+    await test.raw
+      .insert(scans)
+      .values(scanValues(tenantId, repoId, scanId, when, { status: "succeeded", skill: "full" }));
+    const row = { ...(await reported(findingId, null, file)), tenantId, scanId, codeText: code };
+    const rows = await Effect.runPromise(sealFindingRowsSvc(test.http, sealer, tenantId, repoId, scanId, [row]));
+    const [saved] = await test.raw.insert(scanFindings).values(rows).returning();
+    return { fingerprint: saved.fingerprint, earlier: saved.earlierFingerprint, origin: saved.origin };
+  };
+  const dismiss = (fingerprint: string) =>
+    test.raw.insert(scanFindingTriage).values({ tenantId, repoId, fingerprint, status: "false_positive" });
+
+  it("is a new Finding in another file, and stays that one Finding in later Scans", async () => {
+    const first = await scan("reused-elsewhere", "src/a.ts", "code-1");
+    await dismiss(first.fingerprint);
+    const other = await scan("reused-elsewhere", "src/b.ts", "code-2");
+    expect(other).toEqual({ fingerprint: expect.any(String), earlier: null, origin: "new" });
+    expect(other.fingerprint).not.toBe(first.fingerprint);
+    expect(await scan("reused-elsewhere", "src/b.ts", "code-2")).toEqual({ ...other, origin: "carried" });
+    expect((await scan("reused-elsewhere", "src/a.ts", "code-1")).fingerprint).toBe(first.fingerprint);
+
+    await dismiss(other.fingerprint);
+    const third = await scan("reused-elsewhere", "src/c.ts", "code-3");
+    expect([first.fingerprint, other.fingerprint]).not.toContain(third.fingerprint);
+  });
+
+  it("is a new Finding linked to the earlier one when the code in the same file changed", async () => {
+    const first = await scan("reused-code", "src/a.ts", "code-1");
+    await dismiss(first.fingerprint);
+    const changed = await scan("reused-code", "src/a.ts", "code-2");
+    expect(changed.fingerprint).not.toBe(first.fingerprint);
+    expect(changed.earlier).toBe(first.fingerprint);
+    expect(await scan("reused-code", "src/a.ts", "code-2")).toEqual({ ...changed, origin: "carried" });
   });
 });

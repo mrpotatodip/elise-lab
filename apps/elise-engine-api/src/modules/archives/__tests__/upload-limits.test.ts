@@ -1,13 +1,16 @@
+import { eq } from "drizzle-orm";
 import { scanUploadArchives } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { lockWatcher } from "#/__tests__/account-locks";
 import { fakeBindings, TEST_TOKEN, testExecutionContext } from "#/__tests__/fake-bindings";
 import { openTestDb, seedTenant, type TestDb } from "#/__tests__/test-db";
 import { tenantRouteApp } from "#/__tests__/tenant-route-harness";
 import { zipOf } from "#/__tests__/zip-fixture";
 
 let test: TestDb;
-const app = tenantRouteApp(() => test);
+const watcher = lockWatcher(() => test);
+const app = tenantRouteApp(() => test, { withTenant: watcher.withTenant });
 let accountId = "";
 
 beforeAll(async () => {
@@ -126,5 +129,24 @@ describe("the upload limits", () => {
     const refused = await refusalOf(await upload(appId, zipOf([{ name: "a.ts", text: "x" }]), { as: tenantId }));
 
     expect(refused).toEqual({ status: 409, message: expect.stringContaining("500 MB") });
+    const rows = await test.raw.select().from(scanUploadArchives).where(eq(scanUploadArchives.repoId, appId));
+    expect(rows).toEqual([]);
+  });
+
+  it("makes uploads of one Account take turns, and lets two Accounts upload at once", async () => {
+    const { tenantId } = await seedTenant(test, "neighbour");
+    const [first, second] = [await newApp("First"), await newApp("Second")];
+    const theirs = await newApp("Theirs", tenantId);
+    watcher.held.length = 0;
+    const zip = zipOf([{ name: "a.ts", text: "x" }]);
+    await upload(first, zip);
+    await upload(second, zip);
+    await upload(theirs, zip, { as: tenantId });
+    const [mine, mineAgain, neighbour] = watcher.held;
+
+    expect(mine).toHaveLength(1);
+    expect(mineAgain).toEqual(mine);
+    expect(neighbour).toHaveLength(1);
+    expect(neighbour).not.toEqual(mine);
   });
 });

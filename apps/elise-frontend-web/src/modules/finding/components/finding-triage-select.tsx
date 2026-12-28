@@ -1,17 +1,17 @@
-import { useRef, useState } from "react";
-import { useRouteContext } from "@tanstack/react-router";
+import { useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button as AgentButton } from "@ui-sdk/react/button";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { FINDING_NEEDS_NOTE_CODE, hasAccessPower } from "@repo/contracts/elise";
+import { FINDING_NEEDS_NOTE_CODE } from "@repo/contracts/elise";
 import { isForbidden, isRefusedWithCode } from "#/lib/engine-failure";
 import { writeProblem } from "#/lib/engine-timeout";
 import { reportEvent } from "#/lib/reload-rules";
 import { checkAcceptedRisk, setFindingTriage } from "../api";
 import { FINDING_TRIAGE_OPTIONS } from "../constants";
+import { useCanAcceptRisk } from "../hooks";
 import type { Finding, FindingTriage, FindingTriageStatus } from "../schemas";
-import { asksWhatWasChecked } from "../utils";
+import { asksWhatWasChecked, isLiveRisk } from "../utils";
 import { FindingDismissDialog } from "./finding-dismiss-dialog";
 import { FindingDuplicateDialog, type DuplicateCandidate } from "./finding-duplicate-dialog";
 import { FindingRiskDialog, type RiskInput } from "./finding-risk-dialog";
@@ -19,7 +19,7 @@ import { FindingWeakReasonDialog } from "./finding-weak-reason-dialog";
 
 type FindingTriageSelectProps = {
   finding: Pick<Finding, "repo" | "fingerprint" | "title" | "status"> & {
-    triage: { status: FindingTriageStatus; note: string | null; duplicateOf?: string | null } | null;
+    triage: (Pick<FindingTriage, "status" | "note" | "acceptedUntil"> & { duplicateOf?: string | null }) | null;
   };
   repoId: string;
   options?: readonly FindingTriageStatus[];
@@ -56,8 +56,9 @@ export function FindingTriageSelect({
   onSaved,
   possibleDuplicate,
 }: FindingTriageSelectProps) {
-  const { user } = useRouteContext({ from: "/_app" });
-  const canAcceptRisk = hasAccessPower(user?.powers ?? [], "company:findings:accepted_risk:update");
+  const canAcceptRisk = useCanAcceptRisk();
+  const adminsOnly = !canAcceptRisk && isLiveRisk(finding.triage);
+  const adminsOnlyId = useId();
   const queryClient = useQueryClient();
   const trigger = useRef<HTMLButtonElement>(null);
   const riskNote = useRef<HTMLTextAreaElement>(null);
@@ -98,7 +99,9 @@ export function FindingTriageSelect({
     onError: (error) => {
       if (isRefusedWithCode(error, FINDING_NEEDS_NOTE_CODE)) setDismissing(true);
       toast.error(
-        isForbidden(error) ? "Only admins can accept a risk." : writeProblem("We couldn't save that decision.", error),
+        isForbidden(error)
+          ? "Only an admin can accept a risk, or change one before it ends."
+          : writeProblem("We couldn't save that decision.", error),
       );
     },
   });
@@ -124,6 +127,7 @@ export function FindingTriageSelect({
       <Select
         value={finding.triage?.status ?? "open"}
         items={triageOptions.map((option) => ({ value: option.value, label: option.label }))}
+        disabled={adminsOnly}
         readOnly={save.isPending}
         onValueChange={(next) => {
           const picked = FINDING_TRIAGE_OPTIONS.find((option) => option.value === next);
@@ -139,7 +143,12 @@ export function FindingTriageSelect({
           else save.mutate({ status: picked.value, note: picked.value === "open" ? null : undefined });
         }}
       >
-        <SelectTrigger ref={trigger} aria-label="Your decision" className="h-8 w-40">
+        <SelectTrigger
+          ref={trigger}
+          aria-label="Your decision"
+          aria-describedby={adminsOnly ? adminsOnlyId : undefined}
+          className="h-8 w-40"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -159,6 +168,11 @@ export function FindingTriageSelect({
           ))}
         </SelectContent>
       </Select>
+      {adminsOnly && (
+        <p id={adminsOnlyId} className="text-sm text-muted-foreground">
+          Only an admin can change this before it ends.
+        </p>
+      )}
       {possibleDuplicate && (
         <p className="grid w-56 max-w-full text-sm text-muted-foreground">
           <span className="truncate" title={`Possible duplicate of ${possibleDuplicate.title}`}>
