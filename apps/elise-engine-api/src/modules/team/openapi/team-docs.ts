@@ -15,6 +15,7 @@ import { z } from "zod";
 import {
   EXAMPLE_ACCOUNT_ID,
   EXAMPLE_BASE_URL,
+  ErrorEnvelopeSchema,
   SERVICE_SECURITY,
   bash,
   envelope,
@@ -77,6 +78,7 @@ export const createTeamInviteDoc = describeRoute({
       "The Worker checks the Role (not `tenant_admin`) and that every Group belongs to the account.",
       "An account on Free holds 1 person, so the answer is 409 with `FREE_MEMBER_LIMIT`.",
       "If the email already holds a Role in the account, the answer is 409.",
+      "An account makes at most 50 invites in 24 hours, and at most 5 for one address. An invite that replaces an earlier one counts. Past a limit the answer is 429 with `INVITE_LIMIT` and the time to wait, no email is sent, and the earlier invite still works.",
       "If a pending invite for the same email exists, the Worker revokes it, so only the newest link works.",
       "The Worker saves the invite for 7 days, keeping only the hash of the token, and writes an audit row.",
       "The Worker puts the email on the invite queue. A queue failure is logged and never fails the request.",
@@ -96,6 +98,7 @@ export const createTeamInviteDoc = describeRoute({
   }),
   responses: {
     201: jsonResponse("The invite and its one-time token.", envelope(CreatedTeamInviteSchema)),
+    429: jsonResponse("The account or the address reached its limit of invites in 24 hours.", ErrorEnvelopeSchema),
     ...errorResponses(400, 401, 403, 409),
   },
 });

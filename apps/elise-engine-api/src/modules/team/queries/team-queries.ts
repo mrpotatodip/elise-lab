@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 import {
   accessMasterRoles,
@@ -31,7 +31,7 @@ import {
   type TeamTwoFactorRequirement,
 } from "@repo/contracts/elise";
 import type { AppDbType, AppTxDbType, DbConnectType, PoolDbType } from "#/lib/db-connection";
-import { Conflict, DbError, Forbidden, Invalid, NotFound, toDbError } from "#/lib/effect-query";
+import { Conflict, DbError, Forbidden, Invalid, NotFound, RateLimited, toDbError } from "#/lib/effect-query";
 import { PG_UNIQUE_VIOLATION, pgErrorCode, pgErrorConstraint } from "#/lib/pg-error";
 import { TRIAL_MAX_MEMBERS } from "#/lib/trial-plan";
 import { waitingOwnerTransferEffect } from "./owner-transfer-queries";
@@ -56,6 +56,12 @@ import {
   TEAM_PENDING_EMAIL_CONSTRAINT,
   TEAM_ROLE_UNKNOWN,
   TEAM_TOO_MANY_INVITES,
+  TEAM_INVITE_LIMIT_CODE,
+  TEAM_INVITE_WINDOW_MS,
+  TEAM_INVITES_PER_ACCOUNT,
+  TEAM_INVITES_PER_ADDRESS,
+  teamAccountLimitMessage,
+  teamAddressLimitMessage,
   teamPlanFullMessage,
   teamTrialFullMessage,
 } from "#/modules/team/constants";
@@ -258,10 +264,42 @@ const refuse = (failure: Conflict | Forbidden | Invalid | NotFound): never => {
   throw new Refused({ failure });
 };
 
+const waitForInviteOf = async (
+  tx: Pick<AppDbType, "select">,
+  { tenantId, now }: NewInvite,
+  limit: number,
+  email?: string,
+) => {
+  const [oldestCounted] = await tx
+    .select({ createdAt: tenantTeamInvites.createdAt })
+    .from(tenantTeamInvites)
+    .where(
+      and(
+        eq(tenantTeamInvites.tenantId, tenantId),
+        email === undefined ? undefined : eq(tenantTeamInvites.email, email),
+        gt(tenantTeamInvites.createdAt, new Date(now.getTime() - TEAM_INVITE_WINDOW_MS)),
+      ),
+    )
+    .orderBy(desc(tenantTeamInvites.createdAt))
+    .offset(limit - 1)
+    .limit(1);
+  return oldestCounted ? oldestCounted.createdAt.getTime() + TEAM_INVITE_WINDOW_MS - now.getTime() : 0;
+};
+
+const inviteLimitOf = async (tx: Pick<AppDbType, "select">, invite: NewInvite) => {
+  const forAccount = await waitForInviteOf(tx, invite, TEAM_INVITES_PER_ACCOUNT);
+  const forAddress = await waitForInviteOf(tx, invite, TEAM_INVITES_PER_ADDRESS, invite.email);
+  if (forAccount === 0 && forAddress === 0) return null;
+  return new RateLimited({
+    code: TEAM_INVITE_LIMIT_CODE,
+    message: forAccount >= forAddress ? teamAccountLimitMessage(forAccount) : teamAddressLimitMessage(forAddress),
+  });
+};
+
 export const createInviteEffect = (
   db: AppTxDbType,
   invite: NewInvite,
-): Effect.Effect<TeamInvite, Conflict | Invalid | DbError | Forbidden | NotFound> =>
+): Effect.Effect<TeamInvite, Conflict | Invalid | DbError | Forbidden | NotFound | RateLimited> =>
   Effect.tryPromise({
     try: () =>
       db.transaction(async (tx) => {
@@ -290,6 +328,10 @@ export const createInviteEffect = (
           .where(and(eq(partyRoles.tenantId, invite.tenantId), eq(sql`lower(${authUser.email})`, invite.email)))
           .limit(1);
         if (member) return refuse(new Conflict({ message: TEAM_ALREADY_MEMBER }));
+
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`team-invites:${invite.tenantId}`}))`);
+        const limited = await inviteLimitOf(tx, invite);
+        if (limited) throw limited;
 
         const replaced = await tx
           .update(tenantTeamInvites)
@@ -343,6 +385,7 @@ export const createInviteEffect = (
             roleId: role.id,
             tokenHash: invite.tokenHash,
             invitedBy: actorPartyId,
+            createdAt: invite.now,
             expiresAt: invite.expiresAt,
           })
           .returning();
@@ -371,7 +414,7 @@ export const createInviteEffect = (
           emailStatusAt: null,
         };
       }),
-    catch: classify,
+    catch: (cause) => (cause instanceof RateLimited ? cause : classify(cause)),
   });
 
 export const inviteEmailContextEffect = (

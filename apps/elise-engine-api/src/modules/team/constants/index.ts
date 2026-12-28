@@ -18,6 +18,20 @@ export const teamTrialFullMessage = (maxMembers: number) =>
 export const TEAM_FREE_INVITE = `Free holds ${peopleOf(FREE_MEMBERS_MAX)}, so you can't invite anyone.`;
 export const TEAM_FREE_JOIN = `This account is on Free, which holds ${peopleOf(FREE_MEMBERS_MAX)}. Ask the account owner to upgrade, then open this invite again.`;
 export const TEAM_INVITE_RACE = "Another invite for this email was just made. Try again.";
+const HOUR_MS = 60 * 60 * 1000;
+export const TEAM_INVITE_WINDOW_MS = 24 * HOUR_MS;
+export const TEAM_INVITES_PER_ADDRESS = 5;
+export const TEAM_INVITES_PER_ACCOUNT = 50;
+export const TEAM_INVITE_LIMIT_CODE = "INVITE_LIMIT";
+const waitOf = (waitMs: number) => {
+  const minutes = Math.max(1, Math.ceil(waitMs / 60_000));
+  const [count, unit] = minutes < 60 ? [minutes, "minute"] : [Math.ceil(waitMs / HOUR_MS), "hour"];
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+};
+export const teamAddressLimitMessage = (waitMs: number) =>
+  `This address got ${TEAM_INVITES_PER_ADDRESS} invites in the last 24 hours. Try again in ${waitOf(waitMs)}.`;
+export const teamAccountLimitMessage = (waitMs: number) =>
+  `This account sent ${TEAM_INVITES_PER_ACCOUNT} invites in the last 24 hours. Try again in ${waitOf(waitMs)}.`;
 export const TEAM_INVITE_NOT_FOUND = "Invite not found";
 export const TEAM_EMAIL_TAKEN = "A login with this email already exists";
 export const TEAM_MEMBER_NOT_FOUND = "Member not found";
