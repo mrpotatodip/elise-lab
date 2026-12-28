@@ -41,6 +41,7 @@ export const setFindingTriageSvc = (
   body: FindingTriageBody,
   userId: string | undefined,
   masterKey: string | undefined,
+  mayAcceptRisk = false,
 ): Effect.Effect<FindingTriage, NotFound | Forbidden | Invalid | ExternalError | DbError> =>
   Effect.gen(function* () {
     const repoId =
@@ -48,5 +49,5 @@ export const setFindingTriageSvc = (
       (yield* diffFindingRepoIdEffect(db, accountId, body.repo, body.fingerprint));
     if (!repoId) return yield* new NotFound({ message: "Finding not found" });
     const sealer = yield* sealerEffect(db, masterKey, accountId);
-    return yield* setTriageEffect(db, accountId, repoId, body, userId, new Date(), sealer);
+    return yield* setTriageEffect(db, accountId, repoId, body, userId, new Date(), sealer, mayAcceptRisk);
   });

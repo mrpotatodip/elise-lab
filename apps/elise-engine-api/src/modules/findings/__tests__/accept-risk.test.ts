@@ -14,6 +14,7 @@ import {
   type TestDb,
 } from "#/__tests__/test-db";
 import { testSealer } from "#/__tests__/sealed-test-helpers";
+import { LIVE_RISK_MESSAGE } from "#/modules/findings/constants";
 import { listFindingsEffect, setTriageEffect } from "#/modules/findings/queries";
 import type { Sealer } from "#/modules/sealed-data";
 
@@ -38,9 +39,18 @@ const body = (letter: string, overrides: Partial<FindingTriageBody> = {}): Findi
   ...overrides,
 });
 
-const set = (input: FindingTriageBody, serviceTokenOrLogin: string | null = "admin") =>
+const set = (input: FindingTriageBody, serviceTokenOrLogin: string | null = "admin", now = NOW) =>
   asTenantEffect(test, tenantId, (db) =>
-    setTriageEffect(db, tenantId, repoId, input, serviceTokenOrLogin ?? undefined, NOW, sealer),
+    setTriageEffect(
+      db,
+      tenantId,
+      repoId,
+      input,
+      serviceTokenOrLogin ?? undefined,
+      now,
+      sealer,
+      serviceTokenOrLogin === "admin",
+    ),
   );
 
 const auditOf = async (letter: string) => {
@@ -120,6 +130,36 @@ describe("an accepted risk", () => {
   it("is refused with no reason", async () => {
     expect((await Effect.runPromise(Effect.flip(set(body("b", { note: "  " })))))._tag).toBe("Invalid");
     expect(await auditOf("b")).toEqual([]);
+  });
+});
+
+describe("a live accepted risk", () => {
+  const reopen = (letter: string) => body(letter, { status: "open", note: null, acceptDays: undefined });
+  const rowOf = (letter: string) =>
+    test.raw
+      .select()
+      .from(scanFindingTriage)
+      .where(eq(scanFindingTriage.fingerprint, fp(letter)));
+  const end = new Date(NOW.getTime() + 30 * DAY_MS);
+
+  it.each([
+    ["a member", "member"],
+    ["the service token", null],
+  ])("stays as it is when %s tries to change it", async (_name, caller) => {
+    await Effect.runPromise(set(body("d")));
+    const before = await rowOf("d");
+    const audit = await auditOf("d");
+    const refused = await Effect.runPromise(Effect.flip(set(reopen("d"), caller, new Date(end.getTime() - 1))));
+
+    expect(refused).toMatchObject({ _tag: "Forbidden", message: LIVE_RISK_MESSAGE });
+    expect(await rowOf("d")).toEqual(before);
+    expect(await auditOf("d")).toEqual(audit);
+  });
+
+  it("can be changed by a member from its end time on", async () => {
+    await Effect.runPromise(set(body("e")));
+
+    expect(await Effect.runPromise(set(reopen("e"), "member", end))).toMatchObject({ status: "open" });
   });
 });
 

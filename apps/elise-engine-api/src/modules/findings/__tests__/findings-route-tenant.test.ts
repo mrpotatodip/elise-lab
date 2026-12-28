@@ -1,7 +1,9 @@
-import { scanFindings, scans } from "@repo/db-elise/schema";
+import { eq } from "drizzle-orm";
+import { scanFindings, scanFindingTriage, scans } from "@repo/db-elise/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { branchIdOf, openTestDb, scanValues, seedRepo, seedTenant, type TestDb } from "#/__tests__/test-db";
+import { giveDataKey } from "#/__tests__/sealed-test-helpers";
 import { callAs, tenantRouteApp } from "#/__tests__/tenant-route-harness";
 
 let test: TestDb;
@@ -58,6 +60,36 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await test.close();
+});
+
+describe("PUT /findings/triage on a live accepted risk", () => {
+  it("is refused for a member and saved for an admin", async () => {
+    await giveDataKey(test, tenantId);
+    const [finding] = await test.raw.select({ repoId: scans.repoId }).from(scans).where(eq(scans.id, "mine"));
+    await test.raw.insert(scanFindingTriage).values({
+      tenantId,
+      repoId: finding.repoId,
+      fingerprint: fp("a"),
+      status: "accepted_risk",
+      note: "behind the VPN",
+      acceptedUntil: new Date(Date.now() + 86_400_000),
+    });
+    const body = { repo: "https://github.com/octocat/Hello-World", fingerprint: fp("a"), status: "open" };
+    const reopenAs = async (admin: boolean) =>
+      (
+        await callAs(
+          tenantRouteApp(() => test, {
+            userHasPower: async (_c, _userId, _accountId, power) =>
+              admin || power !== "company:findings:accepted_risk:update",
+          }),
+          tenantId,
+          "/findings/triage",
+          { method: "PUT", userId: "person", body },
+        )
+      ).status;
+
+    expect([await reopenAs(false), await reopenAs(true)]).toEqual([403, 200]);
+  });
 });
 
 describe("GET /findings as one account", () => {

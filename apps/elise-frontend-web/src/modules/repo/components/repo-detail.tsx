@@ -1,5 +1,6 @@
 import { Suspense, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
+import { hasAccessPower } from "@repo/contracts/elise";
 import {
   useMutation,
   useInfiniteQuery,
@@ -32,6 +33,7 @@ import {
   FindingStatusBanner,
   FindingTriageSelect,
   findingGroup,
+  isLiveRisk,
   useFindingBulkDecisions,
   type SavedDecision,
 } from "#/modules/finding";
@@ -288,6 +290,8 @@ type RepoFindingsProps = {
 };
 
 function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, isApp }: RepoFindingsProps) {
+  const { user } = useRouteContext({ from: "/_app" });
+  const canAcceptRisk = hasAccessPower(user?.powers ?? [], "company:findings:accepted_risk:update");
   const blockers = useVerdictBlockers(repoId, commit);
   const queryClient = useQueryClient();
   const findingsOptions = repoFindingsQuery(repoId, { branch });
@@ -411,7 +415,8 @@ function RepoFindings({ repoId, branch, commit, history, fullScanId, repoLabel, 
     onSaved: (fingerprint, triage) => decided([{ fingerprint, triage }]),
     hint: hintOf(finding.fingerprint),
     ticked: canTick && ticked.has(finding.fingerprint),
-    onTick: canTick ? (on) => tick(finding.fingerprint, on) : undefined,
+    onTick:
+      canTick && (canAcceptRisk || !isLiveRisk(finding.triage)) ? (on) => tick(finding.fingerprint, on) : undefined,
   });
   const rowsOf = (groups: typeof proven): RepoFindingRow[] =>
     groups.flatMap((group) => {

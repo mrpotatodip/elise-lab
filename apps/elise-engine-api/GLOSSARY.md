@@ -307,7 +307,7 @@ How much one succeeded Scan adds to the Verdict of its commit: 1 for a Scan that
 _Avoid_: Points, score
 
 **Accepted risk**:
-A Finding that a signed-in `tenant_admin` or `workspace_admin` chose to ship with. It has a reason, a name in the Audit trail and an end date of at most 90 days. The Verdict lists it until the end date, and after that it blocks again.
+A Finding that a signed-in `tenant_admin` or `workspace_admin` chose to ship with. It has a reason, a name in the Audit trail and an end date of at most 90 days. The Verdict lists it until the end date, and after that it blocks again. Until the end date only an admin can change it.
 _Avoid_: Waiver, exception
 
 **Finding**:

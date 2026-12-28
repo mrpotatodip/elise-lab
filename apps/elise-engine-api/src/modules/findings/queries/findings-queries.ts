@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   FINDING_NEEDS_NOTE_CODE,
@@ -24,7 +24,7 @@ import type { AppDbType, TenantDbType } from "#/lib/db-connection";
 import { Forbidden, Invalid, toDbError, toExternalError, type DbError, type ExternalError } from "#/lib/effect-query";
 import { actorPartyOf, insertAuditEntry } from "#/modules/audit-trail";
 import { notDiffScanSql } from "#/modules/scan-lifecycle";
-import { UNPROVEN_DISMISSAL_MESSAGE } from "#/modules/findings/constants";
+import { LIVE_RISK_MESSAGE, UNPROVEN_DISMISSAL_MESSAGE } from "#/modules/findings/constants";
 import type { EarlierOf } from "#/modules/findings/types";
 import { branchFindingFactsEffect, branchHasScanEffect, defaultBranchIdsEffect } from "#/modules/repos/queries";
 import { sameRepoNamed } from "#/modules/scan-ledger";
@@ -415,6 +415,7 @@ export const setTriageEffect = (
   userId: string | undefined,
   now: Date,
   sealer: Sealer,
+  mayAcceptRisk = false,
 ): Effect.Effect<FindingTriage, Forbidden | Invalid | ExternalError | DbError> =>
   Effect.gen(function* () {
     const accepting = body.status === "accepted_risk";
@@ -461,14 +462,19 @@ export const setTriageEffect = (
     const acceptedUntil =
       accepting && body.acceptDays !== undefined ? new Date(now.getTime() + body.acceptDays * DAY_MS) : null;
     const sealedNote = yield* Effect.tryPromise({ try: () => sealer.textOrNull(note), catch: toExternalError });
-    return yield* Effect.tryPromise({
+    const noLiveRisk = or(
+      ne(scanFindingTriage.status, "accepted_risk"),
+      isNull(scanFindingTriage.acceptedUntil),
+      lte(scanFindingTriage.acceptedUntil, now),
+    );
+    const saved = yield* Effect.tryPromise({
       try: async () => {
         const key = and(
           eq(scanFindingTriage.tenantId, tenantId),
           eq(scanFindingTriage.repoId, repoId),
           eq(scanFindingTriage.fingerprint, body.fingerprint),
         );
-        const [previous] = await db.select().from(scanFindingTriage).where(key);
+        const [previous] = await db.select().from(scanFindingTriage).where(key).for("update");
         const [row] = await db
           .insert(scanFindingTriage)
           .values({
@@ -491,8 +497,10 @@ export const setTriageEffect = (
               setByPartyId: actorPartyId,
               updatedAt: now,
             },
+            setWhere: mayAcceptRisk ? undefined : noLiveRisk,
           })
           .returning();
+        if (!row) return null;
         await insertAuditEntry(db, {
           actorPartyId,
           action: accepting ? "finding.risk.accepted" : "finding.triage.set",
@@ -522,4 +530,5 @@ export const setTriageEffect = (
       },
       catch: toDbError,
     });
+    return saved ?? (yield* new Forbidden({ message: LIVE_RISK_MESSAGE }));
   });

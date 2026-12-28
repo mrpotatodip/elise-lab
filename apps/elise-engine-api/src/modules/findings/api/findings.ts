@@ -12,6 +12,8 @@ import { syncFindingPullStatusesSvc } from "#/modules/source-app";
 import { AccountHeaderSchema } from "#/schemas";
 import type { AppEnv } from "#/types/variables";
 
+const ACCEPT_RISK_POWER = "company:findings:accepted_risk:update";
+
 const app = new Hono<AppEnv>();
 
 app.get(
@@ -50,12 +52,14 @@ app.put(
   async (c) => {
     const { "x-account-id": accountId } = c.req.valid("header");
     const body = c.req.valid("json");
-    const userId =
-      body.status === "accepted_risk" ? await assertPower(c, "company:findings:accepted_risk:update") : c.get("userId");
     const deps = c.get("deps");
+    const accepting = body.status === "accepted_risk";
+    const userId = accepting ? await assertPower(c, ACCEPT_RISK_POWER) : c.get("userId");
+    const mayAcceptRisk =
+      accepting || (userId !== undefined && (await deps.userHasPower(c, userId, accountId, ACCEPT_RISK_POWER)));
     const data = await deps.withTenant(c, accountId, (db) =>
       runEffect(
-        setFindingTriageSvc(db, accountId, body, userId, c.env.DATA_MASTER_KEY).pipe(
+        setFindingTriageSvc(db, accountId, body, userId, c.env.DATA_MASTER_KEY, mayAcceptRisk).pipe(
           Effect.tap(() => syncFindingPullStatusesSvc(c.env, deps, db, accountId, body.repo, body.fingerprint)),
         ),
       ),
