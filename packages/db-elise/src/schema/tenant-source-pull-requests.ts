@@ -92,7 +92,9 @@ export const tenantSourcePullScans = pgTable(
 // of its own. head_repo is empty when the payload did not say; same_repo is
 // true only when it said the head is in the base repository. Kept and marked
 // closed when the pull request closes, so a late or repeated delivery starts
-// nothing; only reopened clears the mark.
+// nothing; only reopened clears the mark. base_checked_at and
+// status_checked_at say when a cron last took the pull request: each run
+// takes a limited number, the longest unchecked first.
 // -----
 export const tenantSourcePulls = pgTable(
   "tenant_source_pulls",
@@ -111,6 +113,8 @@ export const tenantSourcePulls = pgTable(
     sameRepo: boolean("same_repo").notNull(),
     draft: boolean("draft").notNull().default(false),
     closed: boolean("closed").notNull().default(false),
+    baseCheckedAt: timestamp("base_checked_at", { withTimezone: true }),
+    statusCheckedAt: timestamp("status_checked_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => ({

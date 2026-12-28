@@ -1,10 +1,15 @@
 import { Effect } from "effect";
+import type { AppDbType } from "#/lib/db-connection";
 import type { DbError } from "#/lib/effect-query";
-import { log } from "#/lib/log";
-import { SOURCE_PULL_PENDING_TEXT, SOURCE_PULL_UNSTARTED_RETRY_MS } from "#/modules/source-app/constants";
+import {
+  SOURCE_BASE_RECHECK_LIMITS,
+  SOURCE_PULL_PENDING_TEXT,
+  SOURCE_PULL_UNSTARTED_RETRY_MS,
+} from "#/modules/source-app/constants";
 import { dropHeadClaimsEffect, findRepoCheckEffect, setKnownBaseEffect } from "#/modules/source-app/queries";
-import type { OpenPull, PullScanRun } from "#/modules/source-app/types";
+import type { OpenPull, PullScanRun, RecheckLimits } from "#/modules/source-app/types";
 import { beginPullScanSvc, stopLiveScansSvc } from "./pull-request-svc";
+import { recheckInTurnSvc } from "./recheck-in-turn-svc";
 
 const recheckPullSvc = (run: PullScanRun, known: OpenPull) =>
   Effect.gen(function* () {
@@ -37,23 +42,8 @@ const recheckPullSvc = (run: PullScanRun, known: OpenPull) =>
   });
 
 export const recheckPullBasesSvc = (
-  pulls: readonly OpenPull[],
+  owner: AppDbType,
   runOf: (accountId: string) => PullScanRun,
-): Effect.Effect<void> =>
-  Effect.forEach(
-    pulls,
-    (known) =>
-      recheckPullSvc(runOf(known.tenantId), known).pipe(
-        Effect.catchTags({
-          DbError: (error: DbError) =>
-            Effect.sync(() =>
-              log.warn("source app: the base of a pull request was not checked", { accountId: known.tenantId, error }),
-            ),
-          ExternalError: (error) =>
-            Effect.sync(() =>
-              log.warn("source app: the base of a pull request was not checked", { accountId: known.tenantId, error }),
-            ),
-        }),
-      ),
-    { discard: true },
-  );
+  limits: RecheckLimits = SOURCE_BASE_RECHECK_LIMITS,
+): Effect.Effect<void, DbError> =>
+  recheckInTurnSvc(owner, "base", limits, (known) => recheckPullSvc(runOf(known.tenantId), known));

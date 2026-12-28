@@ -25,6 +25,10 @@ export type KnownPull = PullKey & {
 
 export type OpenPull = KnownPull & { updatedAt: Date };
 
+export type PullRecheck = "base" | "status";
+
+export type RecheckLimits = { pulls: number; startWithinMs: number };
+
 export type PullOfScan = PullKey & {
   headSha: string;
   commitSha: string | null;

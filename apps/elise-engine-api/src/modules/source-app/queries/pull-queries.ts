@@ -280,7 +280,11 @@ export const pullScanIdsOfFindingEffect = (
     ),
   ).pipe(Effect.map((rows) => rows.map((row) => row.scanId)));
 
-const openPullScansOf = (db: AppDbType, where?: ReturnType<typeof and>) =>
+export const pullScansOfRunnerEffect = (
+  db: AppDbType,
+  tenantId: string,
+  runnerId: string,
+): Effect.Effect<{ tenantId: string; scanId: string }[], DbError> =>
   Effect.tryPromise({
     try: () =>
       db
@@ -295,31 +299,20 @@ const openPullScansOf = (db: AppDbType, where?: ReturnType<typeof and>) =>
             eq(tenantSourcePulls.prNumber, tenantSourcePullScans.prNumber),
           ),
         )
-        .where(and(isNotNull(tenantSourcePullScans.scanId), where)),
+        .where(
+          and(
+            isNotNull(tenantSourcePullScans.scanId),
+            eq(tenantSourcePullScans.tenantId, tenantId),
+            inArray(
+              tenantSourcePullScans.repo,
+              db
+                .select({ repo: tenantSourceRepoChecks.repo })
+                .from(tenantSourceRepoChecks)
+                .where(
+                  and(eq(tenantSourceRepoChecks.tenantId, tenantId), eq(tenantSourceRepoChecks.runnerId, runnerId)),
+                ),
+            ),
+          ),
+        ),
     catch: toDbError,
-  }).pipe(
-    Effect.map((rows) => rows.flatMap(({ tenantId, scanId }) => (scanId === null ? [] : [{ tenantId, scanId }]))),
-  );
-
-export const pullScansToRecheckEffect = (
-  db: AppDbType,
-): Effect.Effect<{ tenantId: string; scanId: string }[], DbError> => openPullScansOf(db);
-
-export const pullScansOfRunnerEffect = (
-  db: AppDbType,
-  tenantId: string,
-  runnerId: string,
-): Effect.Effect<{ tenantId: string; scanId: string }[], DbError> =>
-  openPullScansOf(
-    db,
-    and(
-      eq(tenantSourcePullScans.tenantId, tenantId),
-      inArray(
-        tenantSourcePullScans.repo,
-        db
-          .select({ repo: tenantSourceRepoChecks.repo })
-          .from(tenantSourceRepoChecks)
-          .where(and(eq(tenantSourceRepoChecks.tenantId, tenantId), eq(tenantSourceRepoChecks.runnerId, runnerId))),
-      ),
-    ),
-  );
+  }).pipe(Effect.map((rows) => rows.flatMap((row) => (row.scanId === null ? [] : [{ tenantId, scanId: row.scanId }]))));

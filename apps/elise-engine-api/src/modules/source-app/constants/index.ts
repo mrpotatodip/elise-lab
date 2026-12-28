@@ -62,3 +62,6 @@ export const SOURCE_BELOW_BLOCKING_SEVERITIES: readonly (string | null)[] = ["lo
 export const SOURCE_APP_SETUP_CODE_INVALID =
   "The setup code is not valid, or it was already used. Install the app again.";
 export const SOURCE_PULL_BASE_CHECK_CRON = "*/5 * * * *";
+export const SOURCE_RECHECK_AT_ONCE = 4;
+export const SOURCE_BASE_RECHECK_LIMITS = { pulls: 100, startWithinMs: 3 * 60 * 1000 } as const;
+export const SOURCE_STATUS_RECHECK_LIMITS = { pulls: 300, startWithinMs: 10 * 60 * 1000 } as const;

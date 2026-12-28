@@ -30,7 +30,6 @@ import { effectInCallback } from "#/lib/effect-query";
 import { claimPairingEffect, createRunnerEffect } from "#/modules/runners/queries";
 import { tenantScanRepo } from "#/modules/scan-ledger";
 import { recheckPullBasesSvc, recheckPullStatusesSvc, syncPullStatusSvc } from "#/modules/source-app/handlers";
-import { openKnownPullsEffect } from "#/modules/source-app/queries";
 
 const WEBHOOK_SECRET = "source-webhook-secret";
 const REPO = "acme/widgets";
@@ -875,7 +874,7 @@ const tickBases = async () => {
     connectedRunnerSources: realAppDeps.connectedRunnerSources,
   });
   await Effect.runPromise(
-    recheckPullBasesSvc(await Effect.runPromise(openKnownPullsEffect(test.http)), (tenantId) => ({
+    recheckPullBasesSvc(test.http, (tenantId) => ({
       env: bindings.env,
       deps: cronDeps,
       gateway: forge.gateway,

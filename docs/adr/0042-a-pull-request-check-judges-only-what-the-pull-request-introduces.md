@@ -29,6 +29,7 @@ Built in spec #1150 for TanStack Source. A person who wanted a pull request chec
 
 - A change near an old problem can block until a person records a decision.
 - A step the Agent leaves out of an attack path means that Finding does not block. A Finding with no location never blocks.
-- Source sends no webhook when the base moves, so a cron reads the base every five minutes and a pass can stand that long.
+- Source sends no webhook when the base moves, so a cron reads the base every five minutes and a pass can stand that long, or longer while more pull requests are open than one run takes.
+- Each recheck does a limited amount of work (#1250). The five-minute base recheck takes 100 pull requests and starts none after 3 minutes, so it is over before the next run. The daily status recheck takes 300 and starts none after 10 minutes. A Worker's cron run ends after 15 minutes and 10,000 outgoing requests. A run takes the longest unchecked first and gives every Account its first pull request before any Account its second. It skips a closed pull request, a check that is off, a removed Runner and a removed install.
 - Source cancels a webhook after 10 seconds, so the engine answers within 8 and finishes the work afterwards.
 - "Untrusted only", which scans only authors without write access, is not built (#1160): we found no way to read write access from the app.

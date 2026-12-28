@@ -1,7 +1,6 @@
 import { withPool, withTenant } from "#/lib/db-connection";
 import { effectInCallback, runEffect } from "#/lib/effect-query";
 import { recheckPullBasesSvc } from "#/modules/source-app/handlers";
-import { openKnownPullsEffect } from "#/modules/source-app/queries";
 import type { AppDeps, Bindings } from "#/types/variables";
 
 export const recheckPullBases = async (
@@ -11,10 +10,9 @@ export const recheckPullBases = async (
 ): Promise<void> => {
   if (!env.SOURCE_APP_SECRET) return;
   const gateway = deps.sourceApp(env);
-  await withPool(env.DATABASE_URL, waitUntil, async (owner) => {
-    const pulls = await runEffect(openKnownPullsEffect(owner));
-    await runEffect(
-      recheckPullBasesSvc(pulls, (accountId) => ({
+  await withPool(env.DATABASE_URL, waitUntil, (owner) =>
+    runEffect(
+      recheckPullBasesSvc(owner, (accountId) => ({
         env,
         deps,
         gateway,
@@ -27,6 +25,6 @@ export const recheckPullBases = async (
             run,
           ),
       })),
-    );
-  });
+    ),
+  );
 };
