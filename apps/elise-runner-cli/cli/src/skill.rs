@@ -65,7 +65,7 @@ pub fn snippet(job_file: &Path) -> String {
         "\
 ## Elise CLI
 
-To scan, report or fix with Elise, first read {} and follow it.
+To scan, report, fix or file issues with Elise, first read {} and follow it.
 For other work with the `elise` command, run `elise commands` for the list, then `elise commands <name> --json` for one command (`elise commands --json` prints all, which is long).
 Add `--json` and `--no-input` to a command and read the exit code. Ask the person before you start a Scan or change anything, and add `--yes` only after their yes.
 Never print a token. Run `elise skill install` to refresh the installed files.",

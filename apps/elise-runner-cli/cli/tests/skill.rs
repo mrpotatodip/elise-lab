@@ -264,6 +264,27 @@ fn help_agents_and_the_installed_skill_teach_the_cheap_reading_order() {
 }
 
 #[test]
+fn the_job_file_checks_that_the_repo_is_private_and_asks_before_it_files_an_issue() {
+    let runner = runner();
+    let dir = target(&runner);
+    install(&runner, &dir);
+    let job = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
+    let (_, section) = job.split_once("## File Findings as issues").expect("a section on issues");
+    let at = |step: &str| section.find(step).unwrap_or_else(|| panic!("`{step}` missing in:\n{section}"));
+
+    let files_an_issue = at("gh issue create");
+
+    for guard in [
+        "`gh repo view <owner/name> --json isPrivate`",
+        "`src repo view <owner/name> --json isPrivate`",
+        "file nothing",
+        "ASK \"file these?\"",
+    ] {
+        assert!(at(guard) < files_an_issue, "`{guard}` comes too late in:\n{section}");
+    }
+}
+
+#[test]
 fn every_rule_of_the_job_file_is_a_bullet_on_its_own_line() {
     let runner = runner();
     let dir = target(&runner);

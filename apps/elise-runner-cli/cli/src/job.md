@@ -1,6 +1,6 @@
 ---
 name: elise
-description: Scan a repo or an app for security problems with the Elise CLI (`elise`), report the Findings, fix them and have Elise check the fixes. Use when the person says to scan, audit, check or fix this repo, folder or zip with Elise.
+description: Scan a repo or an app for security problems with the Elise CLI (`elise`), report the Findings, fix them, have Elise check the fixes, and file Findings as GitHub or TanStack Source issues. Use when the person says to scan, audit, check or fix this repo, folder or zip with Elise, or to make issues or tickets from Elise Findings.
 ---
 
 # Scan, report, fix, check the fixes
@@ -63,6 +63,18 @@ First see where the code lives, with `git remote -v`. A remote on GitHub or GitL
 6. Can't tell: say Elise could not tell, give its reason and treat the problem as open. Never report it as fix seen.
 7. Say the fix check did not look for new problems, including any the fix brought in. To look for them, run an ordinary Scan (steps 3 and 4, without `--fix-check`): ASK whether to.
 8. Remind the person to record `fixed` in the dashboard after the merge.
+
+## File Findings as issues
+Only when the person asks for issues or tickets. It needs step 1 but no new Scan, and scope `read` is enough. It works for a repo on GitHub (`gh`) or TanStack Source (`src`); for any other, say so and stop.
+
+1. Get the Findings: `elise findings --scan <id> --json` for one Scan, else `elise findings --repo . --open --json`. Leave out any with `status` `rejected` or no `fingerprint`. The person picks which; with no pick, propose them all.
+2. Take `<owner/name>` from the Finding's `repo` and name it in every command below. Without it the tool may choose another remote.
+3. Check that the repo is private: `gh repo view <owner/name> --json isPrivate` or `src repo view <owner/name> --json isPrivate`. Go on only when the answer is `true`. When it is `false`, or the command fails, file nothing: say that an issue there could publish an unfixed problem, and stop.
+4. Look for an issue that is already there, open or closed, by the full fingerprint: `gh issue list -R <owner/name> --state all --search "<fingerprint>" --json number,title,url`, or the same with `src`. Found: give its link and skip that Finding. The search fails: stop.
+5. Write each body to a file outside the project: severity, status, file and line, impact, evidence, fix, and as the last line `Elise finding: <fingerprint>`. Say "needs validation" when that is the status. Put quoted code in a code block. Replace any real password, key or token with `REDACTED`.
+6. Show the repo, each title and what you skipped. Say that everyone who can read the repo will see the issues. ASK "file these?".
+7. After a yes, file one issue for each Finding: `gh issue create -R <owner/name> --title '<title>' --body-file <file>`, or the same with `src`. Write the title yourself, with no quote marks, backticks or `$` in it. If one fails, stop and say which were filed. Give the links.
+8. Say that Elise does not follow the issue: closing it leaves the Finding open until the person records a decision in the dashboard.
 
 ## Upload app
 Steps 1, 3 and 5 are the same. The parts below take the place of steps 2, 4, 6 and 7. An Upload app has no commit, branch or push.
