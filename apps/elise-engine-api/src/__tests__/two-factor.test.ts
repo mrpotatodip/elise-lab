@@ -316,7 +316,10 @@ describe("other sessions", () => {
     await auth().api.verifyBackupCode({ body: { code: backupCodes[0] }, headers: { cookie: challenge.cookie } });
     expect(await sessionsOf("revoke-regen")).toBe(2);
 
-    const fresh = await auth().api.generateBackupCodes({ body: { password: PASSWORD }, headers: { cookie } });
+    const fresh = await auth().api.generateBackupCodes({
+      body: withCode({ password: PASSWORD, code: backupCodes[2] }),
+      headers: { cookie },
+    });
 
     expect(fresh.backupCodes).toHaveLength(10);
     expect(await sessionsOf("revoke-regen")).toBe(1);
@@ -328,10 +331,109 @@ describe("other sessions", () => {
 
   it("refuses to regenerate Backup codes without the password", async () => {
     const email = await seedLogin("regen-pw");
-    const { cookie } = await enrol(email);
+    const { cookie, secret } = await enrol(email);
     await expect(
-      auth().api.generateBackupCodes({ body: { password: "not-the-password" }, headers: { cookie } }),
+      auth().api.generateBackupCodes({
+        body: withCode({ password: "not-the-password", code: await codeNow(secret) }),
+        headers: { cookie },
+      }),
     ).rejects.toMatchObject({ status: "BAD_REQUEST" });
+  });
+
+  it.each([
+    { what: "no code", id: "replace-none", code: undefined, status: "BAD_REQUEST" },
+    { what: "a wrong code", id: "replace-wrong", code: "000000", status: "UNAUTHORIZED" },
+  ])("keeps the Authenticator and the Backup codes when a change comes with $what", async ({ id, code, status }) => {
+    const email = await seedLogin(id);
+    const { cookie, secret, backupCodes } = await enrol(email);
+    const change = { body: withCode({ password: PASSWORD, code }), headers: { cookie } };
+
+    await expect(auth().api.enableTwoFactor(change)).rejects.toMatchObject({ status });
+    await expect(auth().api.generateBackupCodes(change)).rejects.toMatchObject({ status });
+
+    const byCode = await challengeOf(email);
+    await expect(
+      auth().api.verifyTOTP({ body: { code: await codeNow(secret) }, headers: { cookie: byCode.cookie } }),
+    ).resolves.toBeDefined();
+    const byBackup = await challengeOf(email);
+    await expect(
+      auth().api.verifyBackupCode({ body: { code: backupCodes[0] }, headers: { cookie: byBackup.cookie } }),
+    ).resolves.toBeDefined();
+  });
+
+  it("replaces the Authenticator with a valid code, and ends the other sessions", async () => {
+    const email = await seedLogin("replace");
+    const { cookie, secret } = await enrol(email);
+    const other = await challengeOf(email);
+    await auth().api.verifyTOTP({ body: { code: await codeNow(secret) }, headers: { cookie: other.cookie } });
+    expect(await sessionsOf("replace")).toBe(2);
+
+    const replaced = await auth().api.enableTwoFactor({
+      body: withCode({ password: PASSWORD, code: await codeNow(secret) }),
+      headers: { cookie },
+    });
+
+    expect(await sessionsOf("replace")).toBe(1);
+    const next = await challengeOf(email);
+    await expect(
+      auth().api.verifyTOTP({
+        body: { code: await codeNow(secretOf(replaced.totpURI)) },
+        headers: { cookie: next.cookie },
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("starts an abandoned setup again without a code", async () => {
+    const email = await seedLogin("restart");
+    const { cookie } = await signIn(email);
+    await auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers: { cookie } });
+    await expect(
+      auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers: { cookie } }),
+    ).resolves.toBeDefined();
+  });
+
+  it("applies the code rule to the bearer token's Login when a request also carries another Login's cookie", async () => {
+    const plain = await signIn(await seedLogin("mixed-plain"));
+    const email = await seedLogin("mixed-enrolled");
+    const { cookie, secret } = await enrol(email);
+    const token = decodeURIComponent(/session_token=([^;]+)/.exec(cookie)?.[1] ?? "");
+    const headers = { cookie: plain.cookie, authorization: `Bearer ${token}` };
+
+    await expect(auth().api.getSession({ headers })).resolves.toMatchObject({ user: { id: "mixed-enrolled" } });
+    await expect(auth().api.enableTwoFactor({ body: { password: PASSWORD }, headers })).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+    });
+    await expect(auth().api.generateBackupCodes({ body: { password: PASSWORD }, headers })).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+    });
+    const next = await challengeOf(email);
+    await expect(
+      auth().api.verifyTOTP({ body: { code: await codeNow(secret) }, headers: { cookie: next.cookie } }),
+    ).resolves.toBeDefined();
+  });
+
+  it("refuses a bearer token of an admin whose request also carries another Login's cookie", async () => {
+    const plain = await signIn(await seedLogin("mixed-other"));
+    const { cookie, secret } = await enrol(await seedLogin("mixed-admin"));
+    const [tenant] = await db.raw
+      .select({ id: tenants.id, partyId: tenants.partyId })
+      .from(tenants)
+      .where(eq(tenants.slug, "acct-mixed-admin"));
+    await ensureTenantRoles(db.raw, tenant.id);
+    const role = await findTenantRole(db.raw, tenant.id, "tenant_admin");
+    if (!role) throw new Error("tenant_admin role missing");
+    await db.raw
+      .insert(partyRoles)
+      .values({ partyId: tenant.partyId, tenantId: tenant.id, roleId: role.id, roleScope: "tenant" });
+    const token = decodeURIComponent(/session_token=([^;]+)/.exec(cookie)?.[1] ?? "");
+
+    await expect(
+      auth().api.disableTwoFactor({
+        body: withCode({ password: PASSWORD, code: await codeNow(secret) }),
+        headers: { cookie: plain.cookie, authorization: `Bearer ${token}` },
+      }),
+    ).rejects.toMatchObject({ status: "FORBIDDEN" });
+    expect(await flagOf("mixed-admin")).toBe(true);
   });
 
   it("ends the other sessions when Two-factor is turned off, which needs the password and a code", async () => {
@@ -502,11 +604,31 @@ describe("Security notices and the Audit trail", () => {
 
   it("tells the Login when Backup codes are regenerated", async () => {
     const email = await seedLogin("n-regen");
-    const { cookie } = await enrol(email);
+    const { cookie, secret } = await enrol(email);
     queued.length = 0;
-    await auth().api.generateBackupCodes({ body: { password: PASSWORD }, headers: { cookie } });
+    await auth().api.generateBackupCodes({
+      body: withCode({ password: PASSWORD, code: await codeNow(secret) }),
+      headers: { cookie },
+    });
 
     expect(noticesTo(email)).toEqual(["backup-codes-regenerated"]);
+  });
+
+  it("tells the Login and writes one Audit row when the Authenticator is replaced", async () => {
+    const email = await seedLogin("n-replace");
+    const tenant = await joinAccount("n-replace");
+    const { cookie, secret } = await enrol(email);
+    queued.length = 0;
+    await auth().api.enableTwoFactor({
+      body: withCode({ password: PASSWORD, code: await codeNow(secret) }),
+      headers: { cookie },
+    });
+
+    expect(noticesTo(email)).toEqual(["authenticator-replaced"]);
+    expect((await auditOf(tenant.partyId)).map(([action]) => action)).toEqual([
+      "two_factor.enabled",
+      "two_factor.replaced",
+    ]);
   });
 
   it("tells the Login when a Backup code is used, and not when an Authenticator code is", async () => {
@@ -524,10 +646,13 @@ describe("Security notices and the Audit trail", () => {
 
   it("sends no notice for a refused attempt", async () => {
     const email = await seedLogin("n-refused");
-    const { cookie } = await enrol(email);
+    const { cookie, secret } = await enrol(email);
     queued.length = 0;
     await expect(
-      auth().api.generateBackupCodes({ body: { password: "not-the-password" }, headers: { cookie } }),
+      auth().api.generateBackupCodes({
+        body: withCode({ password: "not-the-password", code: await codeNow(secret) }),
+        headers: { cookie },
+      }),
     ).rejects.toBeDefined();
 
     expect(noticesTo(email)).toEqual([]);

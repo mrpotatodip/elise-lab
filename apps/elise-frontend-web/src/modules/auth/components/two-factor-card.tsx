@@ -47,29 +47,69 @@ function PasswordField({
   );
 }
 
+function CodeField({
+  id,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  error: string | null;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>Code from your Authenticator app, or a Backup code</Label>
+      <Input
+        id={id}
+        autoComplete="one-time-code"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-xs text-status-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const fieldErrorsOf = (failed: Error | null) => {
+  const isPassword = failed !== null && isRefusedWithCode(failed, WRONG_PASSWORD_CODE);
+  const message = failed?.message ?? null;
+  return { password: isPassword ? message : null, code: isPassword ? null : message };
+};
+
 function RegenerateForm({ onCodes }: { onCodes: (codes: string[]) => void }) {
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [failed, setFailed] = useState<Error | null>(null);
+  const errors = fieldErrorsOf(failed);
   const regenerate = useMutation({
-    mutationFn: () => regenerateBackupCodes({ data: { password } }),
+    mutationFn: () => regenerateBackupCodes({ data: { password, code } }),
     onSuccess: onCodes,
-    onError: (error: Error) => setMessage(error.message),
+    onError: setFailed,
   });
   return (
     <form
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        setMessage(null);
-        if (password !== "") regenerate.mutate();
+        setFailed(null);
+        if (password !== "" && code.trim() !== "") regenerate.mutate();
       }}
       className="grid max-w-sm gap-4"
     >
       <p className="text-sm leading-relaxed text-muted-foreground">
         New Backup codes replace the old ten: the old ones stop working.
       </p>
-      <PasswordField id="regenerate-password" value={password} onChange={setPassword} error={message} />
-      <Button type="submit" disabled={regenerate.isPending || password === ""}>
+      <PasswordField id="regenerate-password" value={password} onChange={setPassword} error={errors.password} />
+      <CodeField id="regenerate-code" value={code} onChange={setCode} error={errors.code} />
+      <Button type="submit" disabled={regenerate.isPending || password === "" || code.trim() === ""}>
         {regenerate.isPending ? "Please wait…" : "Make new Backup codes"}
       </Button>
     </form>
@@ -80,7 +120,7 @@ function DisableForm({ onDone, onRequired }: { onDone: () => void; onRequired: (
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [failed, setFailed] = useState<Error | null>(null);
-  const message = failed?.message ?? null;
+  const errors = fieldErrorsOf(failed);
   const disable = useMutation({
     mutationFn: () => disableTwoFactor({ data: { password, code } }),
     onSuccess: ({ accountRequires }) => {
@@ -94,7 +134,6 @@ function DisableForm({ onDone, onRequired }: { onDone: () => void; onRequired: (
     },
     onError: setFailed,
   });
-  const wrongPassword = failed !== null && isRefusedWithCode(failed, WRONG_PASSWORD_CODE);
   return (
     <form
       noValidate
@@ -105,28 +144,8 @@ function DisableForm({ onDone, onRequired }: { onDone: () => void; onRequired: (
       }}
       className="grid max-w-sm gap-4"
     >
-      <PasswordField
-        id="disable-password"
-        value={password}
-        onChange={setPassword}
-        error={wrongPassword ? message : null}
-      />
-      <div className="grid gap-2">
-        <Label htmlFor="disable-code">Code from your Authenticator app, or a Backup code</Label>
-        <Input
-          id="disable-code"
-          autoComplete="one-time-code"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          aria-invalid={message && !wrongPassword ? true : undefined}
-          aria-describedby={message && !wrongPassword ? "disable-code-error" : undefined}
-        />
-        {message && !wrongPassword ? (
-          <p id="disable-code-error" role="alert" className="text-xs text-status-danger">
-            {message}
-          </p>
-        ) : null}
-      </div>
+      <PasswordField id="disable-password" value={password} onChange={setPassword} error={errors.password} />
+      <CodeField id="disable-code" value={code} onChange={setCode} error={errors.code} />
       <Button type="submit" variant="destructive" disabled={disable.isPending || password === "" || code.trim() === ""}>
         {disable.isPending ? "Please wait…" : "Turn off Two-factor"}
       </Button>

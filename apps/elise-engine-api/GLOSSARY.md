@@ -546,7 +546,7 @@ The app on a person's phone or computer (a TOTP app) that holds a Login's Two-fa
 _Avoid_: token, OTP app
 
 **Backup code**:
-One of ten single-use codes shown once when a Login enrols in Two-factor, each good in place of an Authenticator code. A Login can regenerate them with its password, which voids the old ten.
+One of ten single-use codes shown once when a Login enrols in Two-factor, each good in place of an Authenticator code. A Login can regenerate them with its password and a current code (an Authenticator code or a Backup code), which voids the old ten. Replacing the Authenticator of a Login that has Two-factor asks for the same.
 _Avoid_: recovery code, reset code
 
 **Two-factor requirement**:

@@ -15,6 +15,7 @@ export type AuditAction =
   | "team.two_factor.reset"
   | "team.two_factor_requirement.set"
   | "two_factor.enabled"
+  | "two_factor.replaced"
   | "two_factor.disabled"
   | "two_factor.locked"
   | "group.created"
