@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { SourceInstallParamSchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
+import { requirePower } from "#/lib/require-power";
 import { tenantEffectOf } from "#/lib/tenant-effect";
 import { zValidator } from "#/lib/zod-validator";
-import { requireAccountMember } from "#/modules/runners/lib";
 import { listInstallReposSvc } from "#/modules/source-app/handlers";
 import { listInstallReposDoc } from "#/modules/source-app/openapi";
 import { AccountHeaderSchema } from "#/schemas";
@@ -14,7 +14,7 @@ const app = new Hono<AppEnv>();
 app.get(
   "/installs/:installId/included-repos",
   listInstallReposDoc,
-  requireAccountMember,
+  requirePower("company:dashboard:read"),
   zValidator("header", AccountHeaderSchema),
   zValidator("param", SourceInstallParamSchema),
   async (c) => {

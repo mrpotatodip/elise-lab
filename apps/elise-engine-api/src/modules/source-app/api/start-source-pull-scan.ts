@@ -3,9 +3,8 @@ import { SourcePullParamSchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
 import { runnerMailboxesOf } from "#/lib/runner-of";
 import { tenantEffectOf } from "#/lib/tenant-effect";
-import { userIdOf } from "#/lib/require-power";
+import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
-import { requireAccountMember } from "#/modules/runners/lib";
 import { startSourcePullScanSvc } from "#/modules/source-app/handlers";
 import { startSourcePullScanDoc } from "#/modules/source-app/openapi";
 import { AccountHeaderSchema } from "#/schemas";
@@ -16,7 +15,7 @@ const app = new Hono<AppEnv>();
 app.post(
   "/pulls/:installId/:owner/:name/:prNumber/scan",
   startSourcePullScanDoc,
-  requireAccountMember,
+  requirePower("company:dashboard:read"),
   zValidator("header", AccountHeaderSchema),
   zValidator("param", SourcePullParamSchema),
   async (c) => {

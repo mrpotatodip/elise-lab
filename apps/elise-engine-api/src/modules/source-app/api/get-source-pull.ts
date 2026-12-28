@@ -1,9 +1,8 @@
 import { Hono } from "hono";
 import { SourcePullParamSchema } from "@repo/contracts/elise";
 import { runEffect } from "#/lib/effect-query";
-import { userIdOf } from "#/lib/require-power";
+import { requirePower, userIdOf } from "#/lib/require-power";
 import { zValidator } from "#/lib/zod-validator";
-import { requireAccountMember } from "#/modules/runners/lib";
 import { getSourcePullSvc, storesOf } from "#/modules/source-app/handlers";
 import { getSourcePullDoc } from "#/modules/source-app/openapi";
 import { AccountHeaderSchema } from "#/schemas";
@@ -14,7 +13,7 @@ const app = new Hono<AppEnv>();
 app.get(
   "/pulls/:installId/:owner/:name/:prNumber",
   getSourcePullDoc,
-  requireAccountMember,
+  requirePower("company:dashboard:read"),
   zValidator("header", AccountHeaderSchema),
   zValidator("param", SourcePullParamSchema),
   async (c) => {
