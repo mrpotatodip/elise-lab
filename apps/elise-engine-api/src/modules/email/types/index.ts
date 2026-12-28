@@ -64,7 +64,12 @@ export type RunnerNoticeEmail = {
 export type RunnerNames = { runnerName: string; actorName: string; accountName: string };
 
 export type TwoFactorNoticeEmail = {
-  kind: "two-factor-enabled" | "two-factor-disabled" | "backup-codes-regenerated" | "backup-code-used";
+  kind:
+    | "two-factor-enabled"
+    | "two-factor-disabled"
+    | "authenticator-replaced"
+    | "backup-codes-regenerated"
+    | "backup-code-used";
   to: string;
   at: string;
   link: string;

@@ -253,6 +253,7 @@ export const resetTeamMemberTwoFactorDoc = describeRoute({
     steps: [
       "The Worker checks the session and that the login's Role in the account holds `company:team:two_factor:reset`.",
       "The Worker refuses a reset of your own Two-factor, and a reset of an admin by a `workspace_admin`, with 403.",
+      "The Worker refuses a member whose login also holds a Role outside the account, with 403: the operator resets that login.",
       "The Worker deletes the member's Authenticator secret and Backup codes, turns Two-factor off, signs the member out everywhere and writes an audit row.",
       "A party that holds no Role in the account gets 404.",
     ],

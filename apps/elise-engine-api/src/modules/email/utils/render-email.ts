@@ -39,6 +39,7 @@ export const renderEmail = (mail: QueuedEmail, names: RunnerNames = UNKNOWN_NAME
       return renderRunnerRemoved(mail, names);
     case "two-factor-enabled":
     case "two-factor-disabled":
+    case "authenticator-replaced":
     case "backup-codes-regenerated":
     case "backup-code-used":
       return renderTwoFactorNotice(mail);

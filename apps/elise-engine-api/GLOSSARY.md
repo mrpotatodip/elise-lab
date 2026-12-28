@@ -546,7 +546,7 @@ The app on a person's phone or computer (a TOTP app) that holds a Login's Two-fa
 _Avoid_: token, OTP app
 
 **Backup code**:
-One of ten single-use codes shown once when a Login enrols in Two-factor, each good in place of an Authenticator code. A Login can regenerate them with its password, which voids the old ten.
+One of ten single-use codes shown once when a Login enrols in Two-factor, each good in place of an Authenticator code. A Login can regenerate them with its password and a current code (an Authenticator code or a Backup code), which voids the old ten. Replacing the Authenticator of a Login that has Two-factor asks for the same.
 _Avoid_: recovery code, reset code
 
 **Two-factor requirement**:
@@ -554,7 +554,7 @@ An Account setting a `tenant_admin` turns on so that every Login in the Account 
 _Avoid_: enforce MFA, mandatory 2FA
 
 **2FA reset**:
-An admin clearing another member's Two-factor because the Login lost both its Authenticator and its Backup codes. A `tenant_admin` can reset any other member, a `workspace_admin` only a non-admin, and nobody their own. It writes an Audit trail entry, sends a Security notice and signs the Login out everywhere.
+An admin clearing another member's Two-factor because the Login lost both its Authenticator and its Backup codes. A `tenant_admin` can reset any other member, a `workspace_admin` only a non-admin, and nobody their own. A Login that also holds a Role outside the Account is reset only by the operator. It writes an Audit trail entry, sends a Security notice and signs the Login out everywhere.
 _Avoid_: unlock, disable (for an admin's action)
 
 **Checked, not found**:

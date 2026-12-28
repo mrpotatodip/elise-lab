@@ -26,7 +26,7 @@ A migration that changes a key or adds a NOT NULL column that the new code write
 
 ## A sole `tenant_admin` is locked out of Two-factor
 
-Another admin does a 2FA reset from the Team list: ask for that first. Only when the Account has no other admin who can reset the Login, the operator does the same by hand, after confirming by another channel that the person asking is the owner.
+Another admin does a 2FA reset from the Team list: ask for that first. The operator does the same by hand in two cases only: the Account has no other admin who can reset the Login, or the Login also holds a Role outside that Account (another Account or the platform), which an admin's reset refuses. First confirm by another channel that the person asking is the Login's owner. An admin asking for them is not enough: the reset ends the Login's Two-factor and Sessions in every Account.
 
 1. Find the Login: `pnpm -s --filter @repo/db-elise db:query "select id, email, two_factor_enabled from auth_user where email = '<email>'" --table`.
 2. Clear it (live database: ask first; try `--dry` before, which should print `1 row(s)`). `db:exec` takes one statement, so the two deletes ride along with the update: `pnpm --filter @repo/db-elise db:exec "with factor as (delete from auth_two_factor where user_id = '<id>'), sessions as (delete from auth_session where user_id = '<id>') update auth_user set two_factor_enabled = false where id = '<id>'"`.

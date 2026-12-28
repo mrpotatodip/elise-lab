@@ -37,6 +37,8 @@ export const TEAM_EMAIL_TAKEN = "A login with this email already exists";
 export const TEAM_MEMBER_NOT_FOUND = "Member not found";
 export const TEAM_RESET_SELF = "Ask another admin to reset your Two-factor";
 export const TEAM_RESET_ADMIN_FORBIDDEN = "Only an owner can reset another admin's Two-factor";
+export const TEAM_RESET_USED_ELSEWHERE =
+  "This person's login is also used outside this account, so only Elise support can reset its Two-factor";
 export const TEAM_TRANSFER_SELF = "You already own this account";
 export const TEAM_TRANSFER_NOT_FOUND = "No ownership transfer is waiting for you";
 export const TEAM_TRANSFER_NONE_WAITING = "No ownership transfer is waiting";

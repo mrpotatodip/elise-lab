@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { Data, Effect } from "effect";
 import {
   accessMasterRoles,
@@ -8,6 +8,7 @@ import {
   authUser,
   findTenantRole,
   partyMasterRoles,
+  partyPersons,
   partyRoles,
   platformMasterPlans,
   tenantGroupMembers,
@@ -52,6 +53,7 @@ import {
   TEAM_MEMBER_NOT_FOUND,
   TEAM_RESET_ADMIN_FORBIDDEN,
   TEAM_RESET_SELF,
+  TEAM_RESET_USED_ELSEWHERE,
   TEAM_WORKSPACE_ADMIN_ROLE_KEY,
   TEAM_PENDING_EMAIL_CONSTRAINT,
   TEAM_ROLE_UNKNOWN,
@@ -652,17 +654,34 @@ export const resetTwoFactorEffect = (
       db.transaction(async (tx) => {
         const actorPartyId = await actorPartyOf(tx, actorUserId);
         if (!actorPartyId) return refuse(new Forbidden({ message: "Forbidden" }));
+        await tx
+          .select({ partyId: partyPersons.partyId })
+          .from(partyPersons)
+          .where(eq(partyPersons.partyId, memberPartyId))
+          .for("update");
         const memberRole = await roleKeyOf(tx, tenantId, memberPartyId);
         const [login] = await tx
           .select({ id: authUser.id, email: authUser.email, name: authUser.name })
           .from(authUser)
-          .where(eq(authUser.partyId, memberPartyId));
+          .where(eq(authUser.partyId, memberPartyId))
+          .for("update");
         if (!memberRole || !login) return refuse(new NotFound({ message: TEAM_MEMBER_NOT_FOUND }));
         if (memberPartyId === actorPartyId) return refuse(new Forbidden({ message: TEAM_RESET_SELF }));
         const actorRole = await roleKeyOf(tx, tenantId, actorPartyId);
         const memberIsAdmin = memberRole === TENANT_ADMIN_ROLE_KEY || memberRole === TEAM_WORKSPACE_ADMIN_ROLE_KEY;
         if (actorRole !== TENANT_ADMIN_ROLE_KEY && memberIsAdmin)
           return refuse(new Forbidden({ message: TEAM_RESET_ADMIN_FORBIDDEN }));
+        const [elsewhere] = await tx
+          .select({ id: partyRoles.id })
+          .from(partyRoles)
+          .where(
+            and(
+              eq(partyRoles.partyId, memberPartyId),
+              or(isNull(partyRoles.tenantId), ne(partyRoles.tenantId, tenantId)),
+            ),
+          )
+          .limit(1);
+        if (elsewhere) return refuse(new Forbidden({ message: TEAM_RESET_USED_ELSEWHERE }));
         await tx.delete(authTwoFactor).where(eq(authTwoFactor.userId, login.id));
         await tx.update(authUser).set({ twoFactorEnabled: false }).where(eq(authUser.id, login.id));
         await tx.delete(authSession).where(eq(authSession.userId, login.id));

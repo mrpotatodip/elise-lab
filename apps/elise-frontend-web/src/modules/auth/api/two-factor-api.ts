@@ -4,7 +4,7 @@ import { z } from "zod";
 import { runEngine } from "#/lib/run-engine";
 import { clearChallenge, readChallenge } from "../server/challenge";
 import { saveSessionToken, withSession } from "../server/session";
-import { CodeSchema, DisableSchema, EnableResponseSchema, PasswordSchema } from "../schemas";
+import { CodeSchema, EnableResponseSchema, PasswordAndCodeSchema, PasswordSchema } from "../schemas";
 import {
   confirmTwoFactorEffect,
   disableTwoFactorEffect,
@@ -48,7 +48,7 @@ export const confirmTwoFactor = createServerFn({ method: "POST" })
   });
 
 export const disableTwoFactor = createServerFn({ method: "POST" })
-  .validator(DisableSchema)
+  .validator(PasswordAndCodeSchema)
   .handler(async ({ data }): Promise<{ accountRequires: boolean }> => {
     const result = await runEngine(withSession(({ token }) => disableTwoFactorEffect(token, data)));
     if (result.accountRequires) return { accountRequires: true };
@@ -57,7 +57,7 @@ export const disableTwoFactor = createServerFn({ method: "POST" })
   });
 
 export const regenerateBackupCodes = createServerFn({ method: "POST" })
-  .validator(PasswordSchema)
+  .validator(PasswordAndCodeSchema)
   .handler(async ({ data }): Promise<string[]> => {
     const result = await runEngine(withSession(({ token }) => regenerateBackupCodesEffect(token, data)));
     keepRenewedToken(result.renewedToken);
