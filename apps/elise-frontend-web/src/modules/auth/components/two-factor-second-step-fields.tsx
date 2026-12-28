@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { TWO_FACTOR_LOCK_MINUTES } from "@repo/contracts/elise";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { verifySecondStep } from "../api";
-import { AUTH_COPY, TWO_FACTOR_LOCK_MINUTES } from "../constants";
+import { AUTH_COPY } from "../constants";
 import { useAuthDone } from "../hooks";
 import type { SecondStepFailure } from "../utils";
 

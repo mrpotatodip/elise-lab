@@ -1,10 +1,11 @@
 import type { Context } from "hono";
-import { and, eq, gt, isNull, lte, ne, or } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware, getSessionFromCtx, APIError, isAPIError } from "better-auth/api";
 import { bearer, twoFactor } from "better-auth/plugins";
 import { z } from "zod";
+import { TWO_FACTOR_LOCKED_CODE } from "@repo/contracts/elise";
 import { sha256Hex } from "@repo/db-elise";
 import { authAccount, authSession, authTwoFactor, authUser, authVerification } from "@repo/db-elise/schema";
 import { MAX_SESSIONS_PER_LOGIN } from "#/constants";
@@ -16,7 +17,14 @@ import type { QueuedEmail, TwoFactorNoticeEmail } from "#/modules/email";
 import {
   accountRequiresTwoFactorEffect,
   auditTwoFactorChange,
+  claimFailureWindow,
+  clearFailures,
+  countAttempt,
   loginIsTwoFactorAdminEffect,
+  TWO_FACTOR_CODE_REQUIRED,
+  TWO_FACTOR_CODE_WRONG,
+  TWO_FACTOR_LOCKED,
+  TWO_FACTOR_NOT_ON,
 } from "#/modules/two-factor";
 import type { AppEnv } from "#/types/variables";
 
@@ -40,41 +48,49 @@ export const AUTH_DISABLED_PATHS = [
   "/two-factor/get-totp-uri",
 ];
 
-export const TWO_FACTOR_MAX_FAILURES = 5;
-export const TWO_FACTOR_LOCK_SECONDS = 15 * 60;
 const TWO_FACTOR_ISSUER = "EliseLAB";
 
-type CodeProof = { holds: (headers: Headers | undefined, code: string) => Promise<boolean> };
+type SignedInLogin = {
+  user: { id: string; twoFactorEnabled?: boolean | null };
+  session: { token: string };
+};
+type BetterAuthCalls = {
+  isValidCode: (headers: Headers | undefined, code: string) => Promise<boolean>;
+  loginOf: (headers: Headers | undefined) => Promise<SignedInLogin | null>;
+};
 
 const TWO_FACTOR_COOKIE_NAME = "two_factor";
+const TRUST_DEVICE_COOKIE_NAME = "trust_device";
 const PROOF_HEADER = "x-two-factor-proof";
 const SIX_DIGITS = /^\d{6}$/;
-const windowIdentifier = (userId: string) => `two-factor-window:${userId}`;
-const LOCK_FRESH_SECONDS = 10;
 const CODE_PATHS = new Set(["/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
 type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
 const settle = (work: Promise<unknown>, what: string) =>
   work.catch(() => log.error("two-factor step failed", { what }));
 
-const sessionBeforeBearer = async (ctx: AuthHookContext) => {
-  const direct = await getSessionFromCtx(ctx);
-  if (direct) return direct;
-  const header = ctx.headers?.get("authorization")?.replace(/^Bearer\s+/i, "");
-  const token = header ? decodeURIComponent(header).split(".")[0] : undefined;
-  return token ? await ctx.context.internalAdapter.findSession(token) : null;
-};
-
 const challengedUserId = async (ctx: AuthHookContext) => {
-  const session = await getSessionFromCtx(ctx);
-  if (session) return session.user.id;
   const cookie = ctx.context.createAuthCookie(TWO_FACTOR_COOKIE_NAME);
   const key = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
   if (!key) return undefined;
   return (await ctx.context.internalAdapter.findVerificationValue(key))?.value;
 };
 
-const REVOKING_PATHS = new Set(["/two-factor/disable", "/two-factor/generate-backup-codes", "/two-factor/verify-totp"]);
+const forgetTrustedDevice = async (ctx: AuthHookContext) => {
+  const cookie = ctx.context.createAuthCookie(TRUST_DEVICE_COOKIE_NAME);
+  const value = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+  const identifier = value ? value.split("!")[1] : undefined;
+  if (identifier) await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier);
+};
+
+const lockedError = () =>
+  new APIError("TOO_MANY_REQUESTS", {
+    message: TWO_FACTOR_LOCKED,
+    code: TWO_FACTOR_LOCKED_CODE,
+  });
+
+const REPLACING_PATHS = new Set(["/two-factor/enable", "/two-factor/generate-backup-codes"]);
+const REVOKING_PATHS = new Set([...REPLACING_PATHS, "/two-factor/disable", "/two-factor/verify-totp"]);
 
 export type AuthConfig = {
   db: PoolDbType;
@@ -107,46 +123,35 @@ const RESET_TOKEN_SECONDS = 3600;
 export const VERIFY_TOKEN_SECONDS = 24 * 3600;
 
 export const buildAuth = (config: AuthConfig) => {
-  const proof: CodeProof = { holds: async () => false };
+  const betterAuthCalls: BetterAuthCalls = { isValidCode: async () => false, loginOf: async () => null };
   const enrolling = new Set<string>();
+  const beganLock = new Set<string>();
   const proofToken = crypto.randomUUID();
 
-  const expireStaleWindow = async (userId: string) => {
-    const identifier = windowIdentifier(userId);
-    const [live] = await config.db
-      .select({ id: authVerification.id })
-      .from(authVerification)
-      .where(and(eq(authVerification.identifier, identifier), gt(authVerification.expiresAt, new Date())));
-    if (live) return;
-    await config.db.delete(authVerification).where(eq(authVerification.identifier, identifier));
-    await config.db
-      .update(authTwoFactor)
-      .set({ failedVerificationCount: 0 })
-      .where(
-        and(
-          eq(authTwoFactor.userId, userId),
-          or(isNull(authTwoFactor.lockedUntil), lte(authTwoFactor.lockedUntil, new Date())),
-        ),
-      );
+  const claimAttempt = async (userId: string) => {
+    await settle(claimFailureWindow(config.db, userId), "window claim");
+    const attempt = await countAttempt(config.db, userId);
+    if (!attempt.allowed) throw lockedError();
+    if (attempt.beganLock) beganLock.add(userId);
   };
 
-  const openWindow = async (userId: string) => {
-    const identifier = windowIdentifier(userId);
-    const [live] = await config.db
-      .select({ id: authVerification.id })
-      .from(authVerification)
-      .where(and(eq(authVerification.identifier, identifier), gt(authVerification.expiresAt, new Date())));
-    if (live) return;
-    await config.db.insert(authVerification).values({
-      id: crypto.randomUUID(),
-      identifier,
-      value: "failures",
-      expiresAt: new Date(Date.now() + TWO_FACTOR_LOCK_SECONDS * 1000),
+  const auditNewLock = async (userId: string) => {
+    if (beganLock.delete(userId))
+      await settle(auditTwoFactorChange(config.db, userId, "two_factor.locked"), "lock audit");
+  };
+
+  const requirePasswordAndCode = async (ctx: AuthHookContext, userId: string) => {
+    const body = z.object({ code: z.string().min(1) }).safeParse(ctx.body);
+    if (!body.success)
+      throw new APIError("BAD_REQUEST", { message: TWO_FACTOR_CODE_REQUIRED, code: "TWO_FACTOR_CODE_REQUIRED" });
+    await claimAttempt(userId);
+    await ctx.context.password.checkPassword(userId, ctx).catch(async (error: Error) => {
+      await auditNewLock(userId);
+      throw error;
     });
+    if (!(await betterAuthCalls.isValidCode(ctx.headers, body.data.code)))
+      throw new APIError("UNAUTHORIZED", { message: TWO_FACTOR_CODE_WRONG, code: "INVALID_CODE" });
   };
-
-  const closeWindow = (userId: string) =>
-    config.db.delete(authVerification).where(eq(authVerification.identifier, windowIdentifier(userId)));
 
   const revokeOthers = async (userId: string, keepToken: string | undefined) => {
     const others = keepToken
@@ -160,16 +165,6 @@ export const buildAuth = (config: AuthConfig) => {
       config.enqueueEmail({ kind, to, at: new Date().toISOString(), link: `${config.dashboardUrl}/settings/security` }),
       `${kind} notice`,
     );
-
-  const lockJustBegan = async (userId: string) => {
-    const [row] = await config.db
-      .select({ lockedUntil: authTwoFactor.lockedUntil })
-      .from(authTwoFactor)
-      .where(eq(authTwoFactor.userId, userId));
-    return row?.lockedUntil
-      ? row.lockedUntil.getTime() - Date.now() > (TWO_FACTOR_LOCK_SECONDS - LOCK_FRESH_SECONDS) * 1000
-      : false;
-  };
 
   const auth = betterAuth({
     database: drizzleAdapter(config.db, {
@@ -234,31 +229,39 @@ export const buildAuth = (config: AuthConfig) => {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (REPLACING_PATHS.has(ctx.path)) {
+          const session = await betterAuthCalls.loginOf(ctx.headers);
+          if (session?.user.twoFactorEnabled) await requirePasswordAndCode(ctx, session.user.id);
+          return;
+        }
         if (ctx.path === "/two-factor/disable") {
-          const session = await sessionBeforeBearer(ctx);
+          const session = await betterAuthCalls.loginOf(ctx.headers);
+          if (!session) throw new APIError("UNAUTHORIZED");
           if (
-            session &&
-            ((await runEffect(accountRequiresTwoFactorEffect(config.db, session.user.id))) ||
-              (await runEffect(loginIsTwoFactorAdminEffect(config.db, session.user.id))))
+            (await runEffect(accountRequiresTwoFactorEffect(config.db, session.user.id))) ||
+            (await runEffect(loginIsTwoFactorAdminEffect(config.db, session.user.id)))
           ) {
             throw new APIError("FORBIDDEN", {
               message: "Your account requires Two-factor",
               code: "TWO_FACTOR_REQUIRED",
             });
           }
-          const body = z.object({ code: z.string().min(1) }).safeParse(ctx.body);
-          if (!body.success)
-            throw new APIError("BAD_REQUEST", { message: "A code is required", code: "TWO_FACTOR_CODE_REQUIRED" });
-          if (!(await proof.holds(ctx.headers, body.data.code)))
-            throw new APIError("UNAUTHORIZED", { message: "Invalid code", code: "INVALID_CODE" });
+          if (!session.user.twoFactorEnabled)
+            throw new APIError("BAD_REQUEST", { message: TWO_FACTOR_NOT_ON, code: "TWO_FACTOR_NOT_ENABLED" });
+          await requirePasswordAndCode(ctx, session.user.id);
           return;
         }
         if (CODE_PATHS.has(ctx.path)) {
-          const session = await sessionBeforeBearer(ctx);
-          if (ctx.path === "/two-factor/verify-totp" && session && !session.user.twoFactorEnabled)
-            enrolling.add(session.session.token);
-          const userId = session?.user.id ?? (await challengedUserId(ctx));
-          if (userId) await settle(expireStaleWindow(userId), "window reset");
+          const session = await betterAuthCalls.loginOf(ctx.headers);
+          const isEnrolling = session !== null && !session.user.twoFactorEnabled;
+          if (ctx.path === "/two-factor/verify-totp" && isEnrolling) enrolling.add(session.session.token);
+          const skipsCount = isEnrolling || ctx.headers?.get(PROOF_HEADER) === proofToken;
+          const userId = skipsCount ? undefined : (session?.user.id ?? (await challengedUserId(ctx)));
+          if (userId) await claimAttempt(userId);
+          return { context: { body: { ...ctx.body, trustDevice: false } } };
+        }
+        if (ctx.path === "/sign-in/email") {
+          await forgetTrustedDevice(ctx);
           return;
         }
         if (ctx.path !== "/verify-email") return;
@@ -279,17 +282,12 @@ export const buildAuth = (config: AuthConfig) => {
         const wasEnrolling =
           ctx.path === "/two-factor/verify-totp" && session ? enrolling.delete(session.session.token) : false;
         if (returned instanceof Error) {
-          if (!CODE_PATHS.has(ctx.path) || (returned instanceof APIError && returned.status === "TOO_MANY_REQUESTS"))
-            return;
-          const userId = session?.user.id ?? (await challengedUserId(ctx));
-          if (userId) await settle(openWindow(userId), "window open");
-          if (userId && (await lockJustBegan(userId)))
-            await settle(auditTwoFactorChange(config.db, userId, "two_factor.locked"), "lock audit");
+          for (const userId of beganLock) await auditNewLock(userId);
           return;
         }
         if (CODE_PATHS.has(ctx.path)) {
           const user = ctx.context.newSession?.user ?? session?.user;
-          if (user) await settle(closeWindow(user.id), "window close");
+          if (user) await settle(clearFailures(config.db, user.id), "failures clear");
         }
         if (ctx.path === "/two-factor/verify-backup-code") {
           const user = ctx.context.newSession?.user ?? session?.user;
@@ -300,9 +298,16 @@ export const buildAuth = (config: AuthConfig) => {
         if (ctx.path === "/two-factor/verify-totp" && !wasEnrolling) return;
         const current = ctx.context.newSession ?? (await getSessionFromCtx(ctx));
         if (!current) return;
-        await revokeOthers(current.user.id, current.session.token);
+        const isFirstSetup = ctx.path === "/two-factor/enable" && !current.user.twoFactorEnabled;
+        if (isFirstSetup) return;
+        await settle(revokeOthers(current.user.id, current.session.token), "other sessions");
         if (ctx.path === "/two-factor/generate-backup-codes") {
           await notify(current.user.email, "backup-codes-regenerated");
+          return;
+        }
+        if (ctx.path === "/two-factor/enable") {
+          await settle(auditTwoFactorChange(config.db, current.user.id, "two_factor.replaced"), "audit");
+          await notify(current.user.email, "authenticator-replaced");
           return;
         }
         const enabled = ctx.path === "/two-factor/verify-totp";
@@ -322,11 +327,7 @@ export const buildAuth = (config: AuthConfig) => {
       bearer(),
       twoFactor({
         issuer: TWO_FACTOR_ISSUER,
-        accountLockout: {
-          enabled: true,
-          maxFailedAttempts: TWO_FACTOR_MAX_FAILURES,
-          durationSeconds: TWO_FACTOR_LOCK_SECONDS,
-        },
+        accountLockout: { enabled: false },
       }),
     ],
     databaseHooks: {
@@ -357,7 +358,10 @@ export const buildAuth = (config: AuthConfig) => {
     },
   });
 
-  proof.holds = async (headers, code) => {
+  betterAuthCalls.loginOf = async (headers) =>
+    headers ? await auth.api.getSession({ headers, query: { disableRefresh: true } }) : null;
+
+  betterAuthCalls.isValidCode = async (headers, code) => {
     const marked = new Headers(headers);
     marked.set(PROOF_HEADER, proofToken);
     const attempt = SIX_DIGITS.test(code)

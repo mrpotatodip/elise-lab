@@ -100,7 +100,7 @@ export const noticeNamesEffect = (
 export const auditTwoFactorChange = async (
   db: AppDbType,
   userId: string,
-  action: "two_factor.enabled" | "two_factor.disabled" | "two_factor.locked",
+  action: "two_factor.enabled" | "two_factor.replaced" | "two_factor.disabled" | "two_factor.locked",
 ): Promise<void> => {
   const [login] = await db.select({ partyId: authUser.partyId }).from(authUser).where(eq(authUser.id, userId));
   const partyId = login?.partyId;

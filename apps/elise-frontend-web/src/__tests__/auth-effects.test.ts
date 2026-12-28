@@ -11,6 +11,7 @@ import {
 import {
   confirmTwoFactorEffect,
   disableTwoFactorEffect,
+  regenerateBackupCodesEffect,
   startTwoFactorEffect,
   verifySecondStepEffect,
 } from "#/modules/auth/server/two-factor";
@@ -197,6 +198,7 @@ describe("turning Two-factor on and off", () => {
   it.each([
     { code: "INVALID_PASSWORD", message: AUTH_COPY.twoFactor.wrongPassword },
     { code: "INVALID_CODE", message: AUTH_COPY.twoFactor.wrong },
+    { code: "ACCOUNT_TEMPORARILY_LOCKED", message: AUTH_COPY.twoFactor.lockedSignedIn },
     { code: "SOMETHING_ELSE", message: "engine said no" },
   ])("a $code refusal shows: $message and keeps its code and status", async ({ code, message }) => {
     const { layer } = fakeEngine({ "/auth/two-factor/enable": { status: 400, code } });
@@ -205,6 +207,13 @@ describe("turning Two-factor on and off", () => {
       code,
       status: 400,
     });
+  });
+
+  it("new Backup codes are asked for with the password and the tidied code", async () => {
+    const path = "/auth/two-factor/generate-backup-codes";
+    const { layer, asked } = fakeEngine({ [path]: { body: { backupCodes: ["a"] } } });
+    await runEngine(regenerateBackupCodesEffect("tok", { password: "pw", code: "123 456" }), layer);
+    expect(asked).toMatchObject([{ path, init: { body: JSON.stringify({ password: "pw", code: "123456" }) } }]);
   });
 
   it("an Account that requires Two-factor says so instead of failing", async () => {

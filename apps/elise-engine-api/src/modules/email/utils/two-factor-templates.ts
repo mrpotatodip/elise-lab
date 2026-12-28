@@ -16,6 +16,10 @@ const OWN_WORDING = {
     heading: "Two-factor was turned off",
     line: "Two-factor was turned off for your EliseLAB login. Other sessions were signed out.",
   },
+  "authenticator-replaced": {
+    heading: "Your Authenticator was replaced",
+    line: "A new Authenticator and new Backup codes were set up for your EliseLAB login. The old ones no longer work, and other sessions were signed out.",
+  },
   "backup-codes-regenerated": {
     heading: "Backup codes were regenerated",
     line: "Your Backup codes were regenerated. The old ten no longer work, and other sessions were signed out.",
