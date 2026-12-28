@@ -14,7 +14,7 @@ const file = (path: string, change: Partial<ChangedLines["files"][number]> = {})
 });
 
 const finding = (id: string, steps: [string, number][]): ScannedFinding => ({
-  findingId: id,
+  fingerprint: id,
   status: "confirmed",
   severity: "high",
   estimatedSeverity: null,
@@ -25,7 +25,7 @@ const finding = (id: string, steps: [string, number][]): ScannedFinding => ({
 });
 
 const idsOf = (diff: ChangedLines, found: ScannedFinding[]) =>
-  introducedFindingsOf(diff, found).map((one) => one.findingId);
+  introducedFindingsOf(diff, found).map((one) => one.fingerprint);
 
 describe("which findings a pull request introduced", () => {
   const route = finding("route", [

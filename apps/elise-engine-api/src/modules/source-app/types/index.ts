@@ -49,7 +49,7 @@ export type RepoCheckRow = {
 export type PathPoint = { file: string; line: number };
 
 export type ScannedFinding = {
-  findingId: string;
+  fingerprint: string;
   status: FindingStatusValue;
   severity: FindingSeverityValue | null;
   estimatedSeverity: FindingSeverityValue | null;

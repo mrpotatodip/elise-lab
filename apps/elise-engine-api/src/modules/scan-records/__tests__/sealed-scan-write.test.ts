@@ -388,6 +388,7 @@ describe("a Repo that already holds a Finding by its old fingerprint", () => {
       severity: "high",
       title: "An old plain Finding",
       class: "injection",
+      file: "src/orders.ts",
     });
     await test.raw
       .insert(scanFindingTriage)

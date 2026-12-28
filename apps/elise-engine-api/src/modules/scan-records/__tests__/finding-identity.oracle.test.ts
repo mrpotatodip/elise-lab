@@ -82,7 +82,6 @@ const normalized = (problem: Problem): Problem => {
     ...problem.held.filter(({ scan }) => scan === "later"),
   ];
   const decision = held.length === 0 ? "none" : problem.decision;
-  const dismissed = isDismissal(decision);
   const reachable = held.length > 0 || problem.abroad;
   return {
     form: problem.form,
@@ -94,14 +93,7 @@ const normalized = (problem: Problem): Problem => {
     })),
     reports: problem.reports.map((report) => ({
       ...report,
-      by:
-        dismissed || !reachable
-          ? reachable
-            ? "fingerprint"
-            : "id"
-          : report.by === "fingerprint" && !reachable
-            ? "id"
-            : report.by,
+      by: reachable ? report.by : "id",
     })),
   };
 };
@@ -176,6 +168,9 @@ const savedBy = (found: Problem, index: number, one: Report) => {
   const stored = found.held.some(({ storedHmac }) => storedHmac) ? hmac(idOf(index)) : null;
   const seen = found.held.some(({ scan }) => scan !== "failed" && scan !== "later");
   const dismissed = isDismissal(found.decision);
+  if (one.by === "id" && dismissed && !keepsDecision(found, one)) {
+    return { fingerprint: hmac(heldFingerprint), id: idOf(index), hmac: hmac(heldFingerprint), seen: false };
+  }
   if (one.by === "id") {
     const fingerprint = found.form === "old" && found.held.length > 0 ? sha(idOf(index)) : hmac(idOf(index));
     return { fingerprint, id: idOf(index), hmac: hmac(idOf(index)), seen };
@@ -472,6 +467,16 @@ const fixedHistories = [
       }),
     ),
   },
+  ...(["old", "sealed"] as const).flatMap((form) => [
+    {
+      name: `a dismissed id used again in another file, ${form} form`,
+      history: only(problem({ form, decision: "false_positive", reports: [report({ by: "id", files: ["b.ts"] })] })),
+    },
+    {
+      name: `a dismissed id found again in the same file, ${form} form`,
+      history: only(problem({ form, decision: "accepted_risk", reports: [report({ by: "id" })] })),
+    },
+  ]),
   { name: "undecided in another file", history: only(problem({ reports: [report({ files: ["b.ts"] })] })) },
   {
     name: "confirmed beats a more severe unconfirmed record",
@@ -528,11 +533,11 @@ oracleProperty<History, Expected[]>({
   id: "finding-identity",
   law: {
     statement:
-      "A Finding a Scan reports under a fingerprint the Repo holds keeps that fingerprint and takes the first readable finding ID the Repo had for it, unless a decision of false positive, accepted risk or duplicate was made on it and the Finding shares no file with the Repo's records of it: then it is saved as new, under the Account's keyed hash of what was reported. A Finding shares a file when any file of its evidence, in any order, is any evidence file of any held record; a Finding with no file and held records with no file count as the same file. A Finding reported by its own ID is saved under the Repo's held fingerprint, old or keyed, so old and sealed fingerprints mean one Finding. Two records of one problem are saved once: the confirmed one first, then the more severe, and a tie may keep either. A saved Finding is seen again, `carried`, when an earlier succeeded Scan of the same Repo, on any Branch, holds its fingerprint; otherwise it is new. Another Repo's rows and decisions change nothing.",
+      "A Finding a Scan reports under a fingerprint the Repo holds keeps that fingerprint and takes the first readable finding ID the Repo had for it, unless a decision of false positive, accepted risk or duplicate was made on it and the Finding shares no file with the Repo's records of it: then it is saved as new, under a fingerprint of its own, the Account's keyed hash of the held fingerprint. The same holds when it is reported by its own ID. A Finding shares a file when any file of its evidence, in any order, is any evidence file of any held record; a Finding with no file and held records with no file count as the same file. A Finding reported by its own ID is saved under the Repo's held fingerprint, old or keyed, so old and sealed fingerprints mean one Finding. Two records of one problem are saved once: the confirmed one first, then the more severe, and a tie may keep either. A saved Finding is seen again, `carried`, when an earlier succeeded Scan of the same Repo, on any Branch, holds its fingerprint; otherwise it is new. Another Repo's rows and decisions change nothing.",
     authority:
-      "docs/adr/0018-sealed-account-data.md: Fingerprints, While the backfill runs; issue #676 (a finding found again keeps its fingerprint); issue #699 (seen again)",
+      "docs/adr/0018-sealed-account-data.md: Fingerprints, While the backfill runs; issue #676 (a finding found again keeps its fingerprint); issue #699 (seen again); issue #1245 (a dismissal never hides a different problem)",
     limits:
-      "A held row's finding ID is plain, sealed by the Account or sealed by another Account. A report and a held record list up to two files each; a record kept before every file was stored holds its first file only. No accepted risk has ended, and a dismissed problem is never reported by its own ID: the sources are silent on those. One Account. The severity list is written out here on purpose: an oracle states its model on its own.",
+      "A held row's finding ID is plain, sealed by the Account or sealed by another Account. A report and a held record list up to two files each; a record kept before every file was stored holds its first file only. No accepted risk has ended: the sources are silent on that. One Account. The severity list is written out here on purpose: an oracle states its model on its own.",
   },
   owns: [
     "src/modules/scan-records/utils/identify-finding-rows.ts#identifiedRowsOf",

@@ -11,7 +11,7 @@ import {
 } from "#/modules/source-app/constants";
 import {
   changedLinesFileEffect,
-  decidedFindingIdsEffect,
+  decidedFingerprintsEffect,
   pullOfScanEffect,
   pullScanIdsOfFindingEffect,
   pullScansOfRunnerEffect,
@@ -71,9 +71,8 @@ const undecidedIntroducedOfScanSvc = (
   Effect.gen(function* () {
     const introduced = yield* introducedFindingsOfScanSvc(db, stores, accountId, scanId);
     if (introduced === null) return null;
-    const unsealer = yield* unsealerEffect(db, stores.masterKey, accountId);
-    const decided = yield* decidedFindingIdsEffect(db, unsealer, accountId, scanId);
-    return introduced.filter((finding) => !decided.has(finding.findingId));
+    const decided = yield* decidedFingerprintsEffect(db, accountId, scanId);
+    return introduced.filter((finding) => !decided.has(finding.fingerprint));
   });
 
 const judgePullSvc = (
