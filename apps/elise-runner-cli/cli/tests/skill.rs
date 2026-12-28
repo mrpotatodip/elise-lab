@@ -245,9 +245,9 @@ fn skill_without_install_or_with_a_missing_dir_value_exits_2() {
 const READING_ORDER: [&str; 4] =
     ["findings --summary --json", "findings --json --fields short --limit", "elise finding <fingerprint>", "scans --limit"];
 
-fn in_order(text: &str, steps: usize) {
+fn in_order(text: &str, steps: &[&str]) {
     let mut from = 0;
-    for step in &READING_ORDER[..steps] {
+    for step in steps {
         let at = text[from..].find(step).unwrap_or_else(|| panic!("`{step}` missing or out of order in:\n{text}"));
         from += at + step.len();
     }
@@ -256,32 +256,31 @@ fn in_order(text: &str, steps: usize) {
 #[test]
 fn help_agents_and_the_installed_skill_teach_the_cheap_reading_order() {
     let runner = runner();
-    in_order(&runner.run(&["help", "agents"], "").stdout, 4);
+    in_order(&runner.run(&["help", "agents"], "").stdout, &READING_ORDER);
     let dir = target(&runner);
     install(&runner, &dir);
-    in_order(&std::fs::read_to_string(dir.join("SKILL.md")).unwrap(), 4);
-    in_order(&std::fs::read_to_string(dir.join("commands.md")).unwrap(), 4);
+    in_order(&std::fs::read_to_string(dir.join("SKILL.md")).unwrap(), &READING_ORDER);
+    in_order(&std::fs::read_to_string(dir.join("commands.md")).unwrap(), &READING_ORDER);
 }
 
 #[test]
-fn the_job_file_checks_that_the_repo_is_private_and_asks_before_it_files_an_issue() {
+fn the_job_file_passes_every_guard_before_it_files_an_issue() {
     let runner = runner();
     let dir = target(&runner);
     install(&runner, &dir);
     let job = std::fs::read_to_string(dir.join("SKILL.md")).unwrap();
     let (_, section) = job.split_once("## File Findings as issues").expect("a section on issues");
-    let at = |step: &str| section.find(step).unwrap_or_else(|| panic!("`{step}` missing in:\n{section}"));
 
-    let files_an_issue = at("gh issue create");
-
-    for guard in [
+    let steps = [
+        "already decided (a `triage.status` other than `open`)",
         "`gh repo view <owner/name> --json isPrivate`",
         "`src repo view <owner/name> --json isPrivate`",
         "file nothing",
+        "gh issue list -R <owner/name> --state all --search \"<fingerprint>\"",
         "ASK \"file these?\"",
-    ] {
-        assert!(at(guard) < files_an_issue, "`{guard}` comes too late in:\n{section}");
-    }
+        "gh issue create",
+    ];
+    in_order(section, &steps);
 }
 
 #[test]

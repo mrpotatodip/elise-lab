@@ -3,7 +3,7 @@ name: elise
 description: Scan a repo or an app for security problems with the Elise CLI (`elise`), report the Findings, fix them, have Elise check the fixes, and file Findings as GitHub or TanStack Source issues. Use when the person says to scan, audit, check or fix this repo, folder or zip with Elise, or to make issues or tickets from Elise Findings.
 ---
 
-# Scan, report, fix, check the fixes
+# Scan, report, fix, check the fixes, file issues
 
 Words: a Scan is one security audit of a repo. A Finding is one problem it reports. A Runner is the computer that does the Scan. An Upload app is code that is not on a git host: Elise gets it as a zip, and each later zip of the same code goes under the same app.
 
@@ -65,13 +65,13 @@ First see where the code lives, with `git remote -v`. A remote on GitHub or GitL
 8. Remind the person to record `fixed` in the dashboard after the merge.
 
 ## File Findings as issues
-Only when the person asks for issues or tickets. It needs step 1 but no new Scan, and scope `read` is enough. It works for a repo on GitHub (`gh`) or TanStack Source (`src`); for any other, say so and stop.
+Only when the person asks for issues or tickets. It needs no new Scan. First do "1. Check the setup" at the top of this file, with one difference: here a `cliAccess.scope` of `read` is enough, so do not stop for it.
 
-1. Get the Findings: `elise findings --scan <id> --json` for one Scan, else `elise findings --repo . --open --json`. Leave out any with `status` `rejected` or no `fingerprint`. The person picks which; with no pick, propose them all.
-2. Take `<owner/name>` from the Finding's `repo` and name it in every command below. Without it the tool may choose another remote.
+1. List the open Findings: `elise findings --repo . --open --json --fields fingerprint,severity,title,file,line,status,triage,repo`. When the person names a Scan, put `elise findings --scan <id>` in front of the same `--json` and fields instead. Leave out any with `status` `rejected`, with no `fingerprint`, or already decided (a `triage.status` other than `open`). The person picks which; with no pick, propose them all.
+2. The Finding's `repo` is an address. `https://github.com/acme/app` is on GitHub: use `gh`, and `<owner/name>` is `acme/app`. `https://source.tanstack.com/@acme/app` is on TanStack Source: use `src`, and `<owner/name>` is `@acme/app`. Anything else: say Elise files issues only for those two, and stop. Name `<owner/name>` in every command below. Without it the tool may choose another remote.
 3. Check that the repo is private: `gh repo view <owner/name> --json isPrivate` or `src repo view <owner/name> --json isPrivate`. Go on only when the answer is `true`. When it is `false`, or the command fails, file nothing: say that an issue there could publish an unfixed problem, and stop.
 4. Look for an issue that is already there, open or closed, by the full fingerprint: `gh issue list -R <owner/name> --state all --search "<fingerprint>" --json number,title,url`, or the same with `src`. Found: give its link and skip that Finding. The search fails: stop.
-5. Write each body to a file outside the project: severity, status, file and line, impact, evidence, fix, and as the last line `Elise finding: <fingerprint>`. Say "needs validation" when that is the status. Put quoted code in a code block. Replace any real password, key or token with `REDACTED`.
+5. Read each Finding you will file: `elise finding <fingerprint> --repo . --json`. When it answers `not_found`, the Finding is on another branch: read it from `elise findings --scan <id> --json`. Write each body to a file outside the project: severity, status, file and line, impact, evidence, fix, and as the last line `Elise finding: <fingerprint>`. Say "needs validation" when that is the status. Put quoted code in a code block. Replace any real password, key or token with `REDACTED`.
 6. Show the repo, each title and what you skipped. Say that everyone who can read the repo will see the issues. ASK "file these?".
 7. After a yes, file one issue for each Finding: `gh issue create -R <owner/name> --title '<title>' --body-file <file>`, or the same with `src`. Write the title yourself, with no quote marks, backticks or `$` in it. If one fails, stop and say which were filed. Give the links.
 8. Say that Elise does not follow the issue: closing it leaves the Finding open until the person records a decision in the dashboard.
