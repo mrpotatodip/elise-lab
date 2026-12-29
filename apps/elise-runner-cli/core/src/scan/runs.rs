@@ -1,4 +1,4 @@
-use super::agent::{Access, AgentOutcome, End, FailureKind, StoppedBy, Trace};
+use super::agent::{agent_note, Access, AgentOutcome, End, FailureKind, StoppedBy, Trace};
 use super::agent_runs::record_agent_run;
 use super::control::STOPPED;
 use super::files::tail;
@@ -389,7 +389,7 @@ impl<'a> AgentRuns<'a> {
         Halt::Limit {
             limit: Limit::Time { minutes },
             phase: self.limits.phase.to_string(),
-            message: super::spend::timed_out_message(&format!("The {} phase", self.limits.phase), minutes),
+            message: super::spend::timed_out_message(&format!("The {} phase", self.limits.phase), minutes, self.place.agent),
         }
     }
 
@@ -487,7 +487,11 @@ impl<'a> AgentRuns<'a> {
             }
             End::TimedOut { .. } => {
                 waiting.outages = 0;
-                let why = format!("the run was stopped after {} minutes without an answer", self.limits.run_minutes);
+                let why = format!(
+                    "the run was stopped after {} minutes without an answer{}",
+                    self.limits.run_minutes,
+                    agent_note(self.place.agent)
+                );
                 self.refuse_waiting(waiting, why);
                 Ok(None)
             }
@@ -508,7 +512,8 @@ impl<'a> AgentRuns<'a> {
             End::NoAnswer => {
                 self.answered(spent);
                 waiting.outages = 0;
-                self.refuse_waiting(waiting, "the run ended without an answer in the asked shape".to_string());
+                let why = format!("the run ended without an answer in the asked shape{}", agent_note(self.place.agent));
+                self.refuse_waiting(waiting, why);
                 Ok(None)
             }
             End::Done => {
@@ -521,7 +526,8 @@ impl<'a> AgentRuns<'a> {
                 match outcome.answer {
                     Some(answer) => Ok(Some(Turn::Answered(Reply { answer, waiting }))),
                     None => {
-                        self.refuse_waiting(waiting, "the answer was not one JSON object".to_string());
+                        let why = format!("the answer was not one JSON object{}", agent_note(self.place.agent));
+                        self.refuse_waiting(waiting, why);
                         Ok(None)
                     }
                 }

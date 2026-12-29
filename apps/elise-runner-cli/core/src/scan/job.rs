@@ -1,6 +1,6 @@
 use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
-use super::claude_code::ClaudeCode;
+use super::chosen_agent::{agent_of, can_run, running_on};
 use super::control::{EndedJob, Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
 use super::model;
@@ -266,8 +266,11 @@ async fn run_traced_job(
     let unwanted = std::sync::Mutex::new(None);
     let ended = {
         let running = async {
-            match private.and_then(|()| model::check_high(&job.model)).and_then(|()| tools()) {
-                Ok(tools) => execute(token, &tools, &ClaudeCode::new(&tools), &job, settings, &places, on_event, &job_stop).await,
+            match private.and_then(|()| tools()).and_then(|tools| can_run(&job.model, &tools).map(|()| tools)) {
+                Ok(tools) => {
+                    let agent = agent_of(&tools, &job.model);
+                    execute(token, &tools, agent.as_ref(), &job, settings, &places, on_event, &job_stop).await
+                }
                 Err(error) => Err(error),
             }
         };
@@ -301,7 +304,8 @@ async fn run_traced_job(
             Unwanted::Removed => JobEnd::Removed,
         };
     }
-    let ended = ended.map_err(|error| blame_the_stop_for_any_failure_after_it(stop, error));
+    let running_on = running_on(&job.model);
+    let ended = ended.map_err(|error| blame_the_stop_for_any_failure_after_it(stop, error, running_on.as_deref()));
     let report = ended.unwrap_or_else(|error| failed_report(&work, error));
     let ok = report.state == "succeeded";
     tracing::Span::current().record("state", report.state);
@@ -325,9 +329,12 @@ async fn run_traced_job(
     JobEnd::Ended
 }
 
-fn blame_the_stop_for_any_failure_after_it(stop: &Stop, error: String) -> String {
+fn blame_the_stop_for_any_failure_after_it(stop: &Stop, error: String, running_on: Option<&str>) -> String {
     if stop.is_stopped() {
-        STOPPED.to_string()
+        match running_on {
+            Some(on) => format!("{STOPPED} The agent was {on}."),
+            None => STOPPED.to_string(),
+        }
     } else {
         error
     }

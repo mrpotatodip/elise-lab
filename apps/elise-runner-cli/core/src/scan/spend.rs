@@ -1,12 +1,11 @@
-use super::agent::{AgentOutcome, End, Usage};
+use super::agent::{agent_note, Agent, AgentOutcome, End, Usage};
 use super::agent_runs::record_agent_run;
 use super::control::{Event, OnEvent, STOPPED};
 use super::files::tail;
 use super::job::Job;
-use super::phases::{capitalized, run_label, Halt, Limit};
+use super::phases::{capitalized, run_label, Halt, Limit, ScanPlace};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
 
 // Ceiling on what one scan may spend, whatever the server asks for. It is the same ceiling
 // the server holds a Runner scan's spend limit to (RUNNER_MAX_BUDGET_USD in the engine).
@@ -15,7 +14,7 @@ pub(super) const BUDGET_CAP_USD: f64 = 50.0;
 // What a run of the agent leaves in the pool and whether the Scan may go on: the cost its result
 // reports is spent even when the run failed, a run the limit stopped or that reported no usable
 // cost ends the Scan. `phase` is a Phase or `repair`.
-fn settle(outcome: AgentOutcome, spent: &mut Spent, phase: &str, cap: f64) -> Result<(), Halt> {
+fn settle(outcome: AgentOutcome, spent: &mut Spent, phase: &str, cap: f64, agent: &dyn Agent) -> Result<(), Halt> {
     if let Some(usage) = &outcome.usage {
         spent.add(usage);
     }
@@ -25,7 +24,7 @@ fn settle(outcome: AgentOutcome, spent: &mut Spent, phase: &str, cap: f64) -> Re
         End::Stopped => return Err(STOPPED.to_string().into()),
         End::Failed { said, .. } => return Err(format!("{name} failed: {said}").into()),
         End::BudgetSpent => return Err(limited(Limit::Budget { cap }, phase_cap_message(phase, cap))),
-        End::TimedOut { minutes } => return Err(limited(Limit::Time { minutes }, timed_out_message(&name, minutes))),
+        End::TimedOut { minutes } => return Err(limited(Limit::Time { minutes }, timed_out_message(&name, minutes, agent))),
         End::Done | End::NoAnswer => {}
     }
     let Some(usage) = &outcome.usage else {
@@ -39,13 +38,13 @@ fn settle(outcome: AgentOutcome, spent: &mut Spent, phase: &str, cap: f64) -> Re
     Ok(())
 }
 
-pub(super) fn timed_out_message(who: &str, minutes: u64) -> String {
-    format!("{who} ran longer than {minutes} minutes, so this runner stopped it.")
+pub(super) fn timed_out_message(who: &str, minutes: u64, agent: &dyn Agent) -> String {
+    format!("{who} ran longer than {minutes} minutes{}, so this runner stopped it.", agent_note(agent))
 }
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn settle_told(
-    work: &Path,
+    place: &ScanPlace<'_>,
     (outcome, findings): (AgentOutcome, Vec<serde_json::Value>),
     spent: &mut Spent,
     phase: &str,
@@ -53,7 +52,7 @@ pub(super) fn settle_told(
     cap: f64,
     on_event: OnEvent<'_>,
 ) -> Result<(), Halt> {
-    record_agent_run(work, counts_in, &outcome);
+    record_agent_run(place.work, counts_in, &outcome);
     let cost_usd = outcome.usage.as_ref().and_then(|usage| usage.cost_usd);
     for record in &findings {
         if let Some(fingerprint) = record["fingerprint"].as_str() {
@@ -64,7 +63,7 @@ pub(super) fn settle_told(
             });
         }
     }
-    let settled = settle(outcome, spent, phase, cap);
+    let settled = settle(outcome, spent, phase, cap, place.agent);
     on_event(Event::PhaseEnded { phase: phase.to_string(), cost_usd, pool_left_usd: money(cap - spent.used()) });
     settled
 }

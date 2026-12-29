@@ -493,11 +493,13 @@ async fn ran(job: &CrossCheckJob, tools: FindTools<'_>, stop: &Stop) -> Result<D
     if !job.job_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The job id is not one this runner will use.".to_string());
     }
+    super::chosen_agent::refuse_opencode_for("A cross-check", &job.model)?;
     let places = Places::of_this_computer();
     places.make_private()?;
     let work = places.new_folder(&job.job_id);
     let _lock = FolderLock::hold(&work);
     let tools = tools()?;
+    super::chosen_agent::needs_claude(&tools)?;
     let home = dirs::home_dir().ok_or("This runner could not find your home folder, so it does not know where your Repos are.")?;
     let dirs = default_dirs(&home);
     let checkouts =

@@ -1667,7 +1667,7 @@ impl Runner {
             install_stub(&bin, "git");
         }
         for tool in tools {
-            assert!(["claude", "node", "real-node"].contains(tool), "no stub for {tool}");
+            assert!(["claude", "opencode", "node", "real-node"].contains(tool), "no stub for {tool}");
             if *tool == "real-node" {
                 install_real_node(&bin);
             } else {
@@ -1745,6 +1745,11 @@ pub fn run_a_cross_check(args: &[&str], answer: serde_json::Value) -> Output {
 
 #[cfg(unix)]
 pub fn run_a_cross_check_answered(args: &[&str], answer: serde_json::Value, reply: Option<(u16, &str)>) -> Output {
+    run_a_cross_check_on_model(args, answer, reply, "m")
+}
+
+#[cfg(unix)]
+pub fn run_a_cross_check_on_model(args: &[&str], answer: serde_json::Value, reply: Option<(u16, &str)>, model: &str) -> Output {
     let engine = Engine::start();
     engine.state.lock().unwrap().cross_check_result_answer = reply.map(|(status, body)| (status, body.to_string()));
     let mut runner = Runner::new(&engine);
@@ -1766,7 +1771,7 @@ pub fn run_a_cross_check_answered(args: &[&str], answer: serde_json::Value, repl
             { "repoId": "web", "repo": "https://github.com/acme/web", "role": "frontend", "findings": findings },
             { "repoId": "api", "repo": "https://github.com/acme/api", "role": "api", "findings": [] }
         ],
-        "model": "m", "effort": "e", "maxBudgetUsd": 3.0
+        "model": model, "effort": "e", "maxBudgetUsd": 3.0
     }));
     runner.run(args, "")
 }
@@ -1850,6 +1855,21 @@ impl Stubs {
         use std::io::Write;
         let mut files = std::fs::OpenOptions::new().create(true).append(true).open(self.record.join("repo-files.jsonl")).unwrap();
         writeln!(files, "{}", serde_json::json!({ "path": path, "text": text })).unwrap();
+    }
+
+    pub fn repo_symlink(&self, path: &str, to: &str) {
+        use std::io::Write;
+        let mut files = std::fs::OpenOptions::new().create(true).append(true).open(self.record.join("repo-files.jsonl")).unwrap();
+        writeln!(files, "{}", serde_json::json!({ "path": path, "linkTo": to })).unwrap();
+    }
+
+    pub fn opencode_runs(&self) -> Vec<serde_json::Value> {
+        let text = std::fs::read_to_string(self.record.join("opencode-runs.jsonl")).unwrap_or_default();
+        text.lines().map(|line| serde_json::from_str(line).expect("a recorded run is JSON")).collect()
+    }
+
+    pub fn opencode_says(&self, file: &str, text: &str) {
+        std::fs::write(self.record.join(format!("opencode-{file}")), text).unwrap();
     }
 
     pub fn script_diff(&self, text: &str) {

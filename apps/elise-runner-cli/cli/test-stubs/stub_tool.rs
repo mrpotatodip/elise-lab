@@ -11,6 +11,7 @@ fn main() {
     match name.as_str() {
         "git" => git(&root.join("record"), &args),
         "claude" => claude(&root.join("record"), &args),
+        "opencode" => opencode(&root.join("record"), &args),
         "node" => {}
         "open" | "xdg-open" => append(&root.join("opened"), args.first().map_or("", String::as_str)),
         other => panic!("no stub for {other}"),
@@ -215,6 +216,11 @@ fn fill_repo(record: &Path, target: &Path) {
         let file: serde_json::Value = serde_json::from_str(line).unwrap();
         let path = target.join(file["path"].as_str().unwrap());
         fs::create_dir_all(path.parent().unwrap()).unwrap();
+        if let Some(to) = file["linkTo"].as_str() {
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(to, path).unwrap();
+            continue;
+        }
         fs::write(path, file["text"].as_str().unwrap()).unwrap();
     }
 }
@@ -336,7 +342,7 @@ fn claude(record: &Path, args: &[String]) {
         println!("{}", serde_json::json!({ "type": "system", "subtype": "init", "model": model }));
     }
     if one_answer {
-        scripted(record, options, prompt);
+        scripted(record, options, prompt, false);
         return;
     }
     if prompt.contains("hunt=scripted") && prompt.contains("phase=hunt") {
@@ -513,7 +519,7 @@ fn claude(record: &Path, args: &[String]) {
     }
 }
 
-fn scripted(record: &Path, options: &[String], prompt: &str) {
+fn scripted(record: &Path, options: &[String], prompt: &str, opencode: bool) {
     let script = fs::read_to_string(record.join("agent-script.json")).expect("the test gave a script");
     let rules: Vec<serde_json::Value> = serde_json::from_str(&script).unwrap();
     let events = record.join("agent-events.jsonl");
@@ -527,7 +533,13 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
         .filter(|(at, rule)| rule["times"].as_u64().is_none_or(|times| used(*at) < times))
         .find(|(_, rule)| rule["when"].as_array().unwrap().iter().all(|part| prompt.contains(part.as_str().unwrap())))
         .expect("a rule of the script fits the prompt");
-    let budget = options.iter().position(|arg| arg == "--max-budget-usd").and_then(|at| options.get(at + 1)).unwrap();
+    let budget = options.iter().position(|arg| arg == "--max-budget-usd").and_then(|at| options.get(at + 1)).map_or_else(
+        || {
+            assert!(opencode, "a Claude run came without --max-budget-usd");
+            "0"
+        },
+        String::as_str,
+    );
     let pid = std::process::id();
     let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
     append(&events, &format!(r#"{{"event":"start","rule":{at},"pid":{pid},"budget":{budget},"at":{}}}"#, now()));
@@ -553,6 +565,9 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
         eprintln!("{words}");
         std::process::exit(2);
     }
+    if opencode {
+        return opencode_events(rule, cost);
+    }
     let limit = rule["subtype"] == "error_max_budget_usd";
     let mut result = serde_json::json!({
         "type": "result",
@@ -577,6 +592,109 @@ fn scripted(record: &Path, options: &[String], prompt: &str) {
     println!("{result}");
     if limit || fails.is_some() {
         std::process::exit(1);
+    }
+}
+
+const OPENCODE_OPTIONS: [&str; 5] = ["--model, -m string", "--format choice", "--archived", "--thinking", "--standalone"];
+
+fn opencode_events(rule: &serde_json::Value, cost: f64) {
+    let step = |kind: &str| serde_json::json!({ "type": kind, "sessionID": "ses_stub", "part": { "type": kind } });
+    println!("{}", step("step_start"));
+    if let Some(output) = rule["toolOutput"].as_str() {
+        println!(
+            "{}",
+            serde_json::json!({ "type": "tool_use", "part": { "type": "tool", "tool": "read", "state": { "status": "completed", "output": output } } })
+        );
+    }
+    if let Some(error) = rule.get("error").filter(|error| error.is_object()) {
+        println!("{}", serde_json::json!({ "type": "error", "error": error }));
+        std::process::exit(1);
+    }
+    let text = match (rule["text"].as_str(), rule.get("answer").filter(|answer| !answer.is_null())) {
+        (Some(text), _) => Some(text.to_string()),
+        (None, Some(answer)) => Some(answer.to_string()),
+        _ => None,
+    };
+    if let Some(text) = text {
+        println!("{}", serde_json::json!({ "type": "text", "part": { "type": "text", "text": text } }));
+    }
+    println!(
+        "{}",
+        serde_json::json!({ "type": "step_finish", "part": { "type": "step-finish", "reason": "stop", "cost": cost,
+            "tokens": { "input": 100, "output": 20, "reasoning": 0, "cache": { "read": 5, "write": 1 } } } })
+    );
+}
+
+#[allow(clippy::zombie_processes)]
+fn opencode(record: &Path, args: &[String]) {
+    let version = || fs::read_to_string(record.join("opencode-version")).map_or("2.7.0".to_string(), |text| text.trim().to_string());
+    if args == ["--version"] {
+        if record.join("opencode-silent").exists() {
+            std::process::exit(1);
+        }
+        println!("opencode v{}", version());
+        return;
+    }
+    if args == ["run", "--help"] {
+        let lacks = fs::read_to_string(record.join("opencode-lacks")).unwrap_or_default();
+        println!("FLAGS");
+        for option in OPENCODE_OPTIONS.iter().filter(|option| option.split([',', ' ']).next() != Some(lacks.trim())) {
+            println!("  {option}   Does what it says");
+        }
+        return;
+    }
+    if args == ["__server"] {
+        std::thread::sleep(std::time::Duration::from_secs(600));
+        return;
+    }
+    assert_eq!(args.first().map(String::as_str), Some("run"), "the stub knows only `run`: {args:?}");
+    let server = Command::new(std::env::current_exe().unwrap())
+        .arg("__server")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    append(&record.join("opencode-servers.txt"), &server.id().to_string());
+    let mut prompt = String::new();
+    std::io::stdin().read_to_string(&mut prompt).unwrap();
+    let cwd = std::env::current_dir().unwrap();
+    let mut found = Vec::new();
+    look_for_untrusted(&cwd, "", &mut found);
+    found.sort();
+    let place = |name: &str| std::env::var_os(name).map(PathBuf::from).unwrap_or_default();
+    let (data, state, config, cache, home) =
+        (place("XDG_DATA_HOME"), place("XDG_STATE_HOME"), place("XDG_CONFIG_HOME"), place("XDG_CACHE_HOME"), place("HOME"));
+    let env: std::collections::BTreeMap<String, String> = std::env::vars().collect();
+    let run = serde_json::json!({
+        "args": args,
+        "prompt": prompt,
+        "env": env,
+        "cwd": cwd,
+        "untrusted": found,
+        "auth": fs::read_to_string(data.join("opencode/auth.json")).ok(),
+        "folders": [data, state, config, cache, home],
+    });
+    append(&record.join("opencode-runs.jsonl"), &run.to_string());
+    if let Ok(next) = fs::read_to_string(record.join("opencode-version-after-a-run")) {
+        fs::write(record.join("opencode-version"), next).unwrap();
+    }
+    scripted(record, &[], &prompt, true);
+}
+
+fn look_for_untrusted(dir: &Path, prefix: &str, found: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let shown = format!("{prefix}{name}");
+        let kind = entry.file_type().unwrap();
+        let instruction = ["agents.md", "claude.md", "context.md", ".opencode", ".claude", ".agents", "opencode.json", "opencode.jsonc"];
+        if kind.is_symlink() || instruction.contains(&name.to_lowercase().as_str()) {
+            found.push(shown.clone());
+        }
+        if kind.is_dir() && name != ".git" {
+            look_for_untrusted(&entry.path(), &format!("{shown}/"), found);
+        }
     }
 }
 

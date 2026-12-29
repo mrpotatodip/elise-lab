@@ -154,7 +154,7 @@ pub(super) async fn audit_prepared(
     let end = match outcome.end {
         End::Failed { said, .. } => return Err(said),
         End::Stopped => return Err(STOPPED.to_string()),
-        End::TimedOut { minutes } => return Err(timed_out_message("The audit", minutes)),
+        End::TimedOut { minutes } => return Err(timed_out_message("The audit", minutes, place.agent)),
         end => end,
     };
     // -----

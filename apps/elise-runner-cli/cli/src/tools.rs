@@ -34,12 +34,7 @@ impl Skill {
         } else {
             Tools::locate(self.root.clone())
         };
-        if tools.claude.is_none() {
-            return Err("This Runner could not find `claude` (Claude Code) on this computer. Install Claude Code and sign in as the user the Runner runs as, then start the Scan again.".to_string());
-        }
-        if tools.node.is_none() {
-            return Err("This Runner could not find `node` (Node.js) on this computer. A full audit is checked with Node.js: install it from https://nodejs.org, then start the Scan again.".to_string());
-        }
+        elise_runner_core::scan::programs_needed(&tools)?;
         Ok(tools)
     }
 }

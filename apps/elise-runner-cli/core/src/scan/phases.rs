@@ -258,7 +258,7 @@ async fn run_each_phase(
         on_event(Event::PhaseStarted { phase: phase.to_string() });
         let limit = minute * (minutes as u32);
         let run = phase_run(place, access_of(phase), &prompt, left, phase, limit).await?;
-        settle_told(work, run, spent, phase, phase, cap, on_event)?;
+        settle_told(&place, run, spent, phase, phase, cap, on_event)?;
         match check_after(tools, job, work, phase, stop, false).await {
             Ok(()) => {}
             Err(CheckFailure::Content(error)) => repair(place, spent, minute, phase, &error, on_event).await?,

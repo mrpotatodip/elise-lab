@@ -44,6 +44,8 @@ mod login;
 mod manage;
 #[path = "../one_setting.rs"]
 mod one_setting;
+#[path = "../opencode.rs"]
+mod opencode;
 #[path = "../outages.rs"]
 mod outages;
 #[path = "../pairing.rs"]

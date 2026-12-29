@@ -15,7 +15,7 @@ pub(super) fn strip_untrusted(dir: &Path, instruction_files: &[&str]) -> std::io
         let name = entry.file_name();
         if kind.is_symlink() {
             fs::remove_file(&path)?;
-        } else if instruction_files.iter().any(|n| name == *n) {
+        } else if instruction_files.iter().any(|n| name.to_string_lossy().eq_ignore_ascii_case(n)) {
             if kind.is_dir() {
                 fs::remove_dir_all(&path)?;
             } else {
