@@ -46,7 +46,7 @@ pub(super) async fn repair(
     let run = phase_run(place, repair_access, &repair_prompt(error), left, REPAIR, limit)
         .await
         .map_err(|why| format!("{failed} The repair run did not start: {why}"))?;
-    settle_told(work, run, spent, REPAIR, phase, cap, on_event)
+    settle_told(&place, run, spent, REPAIR, phase, cap, on_event)
         .map_err(|halt| format!("{failed} The repair run did not fix it: {}", halt.message()))?;
     check_after(tools, job, work, phase, stop, true).await.map_err(|again| {
         format!("The {phase} phase left files that did not pass the check, and a repair run did not fix them. {}", again.message())
@@ -93,7 +93,7 @@ pub(super) async fn verify_again(
         on_event(Event::PhaseStarted { phase: REVERIFY.to_string() });
         let access = access_of(VALIDATED_AFTER);
         let run = phase_run(place, access, &again, left, REVERIFY, minute * (minutes as u32)).await?;
-        settle_told(work, run, spent, REVERIFY, VALIDATED_AFTER, cap, on_event)?;
+        settle_told(&place, run, spent, REVERIFY, VALIDATED_AFTER, cap, on_event)?;
         match check_after(tools, job, work, VALIDATED_AFTER, stop, false).await {
             Ok(()) => {}
             Err(CheckFailure::Content(error)) => repair(place, spent, minute, VALIDATED_AFTER, &error, on_event).await?,
@@ -162,7 +162,7 @@ pub(super) async fn hunt_again(
         let again = format!("{prompt} {}", rehunt_note(&rejected));
         on_event(Event::PhaseStarted { phase: REHUNT.to_string() });
         let run = phase_run(place, access_of("hunt"), &again, left, REHUNT, minute * (minutes as u32)).await?;
-        settle_told(work, run, spent, REHUNT, "hunt", cap, on_event)?;
+        settle_told(&place, run, spent, REHUNT, "hunt", cap, on_event)?;
         match check_after(tools, job, work, "hunt", stop, false).await {
             Ok(()) => {}
             Err(CheckFailure::Content(error)) => repair(place, spent, minute, "hunt", &error, on_event).await?,

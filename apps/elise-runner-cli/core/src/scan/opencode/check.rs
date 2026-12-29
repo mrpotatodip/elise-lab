@@ -1,7 +1,10 @@
 use super::super::agent::NotReady;
 use super::super::control::{Stop, STOPPED};
 use super::super::tools::start_when_free;
-use super::run::{opencode_command, Private};
+use super::folders::Private;
+use super::managed::{self, Managed};
+use super::run::opencode_command;
+use super::tree::{in_own_group, Tree};
 use super::OpenCode;
 use std::process::Stdio;
 use std::time::Duration;
@@ -13,7 +16,22 @@ const NEEDED_OPTIONS: [&str; 4] = ["--standalone", "--archived", "--format", "--
 const ASK_TIMEOUT: Duration = Duration::from_secs(30);
 const INSTALL: &str = "Install a version this Runner has tested, then start the Scan again. The Runner never updates opencode.";
 
+fn no_managed_policy() -> Result<(), String> {
+    match managed::found() {
+        Managed::Absent => Ok(()),
+        Managed::Present(place) => Err(format!(
+            "opencode on this computer has a policy set outside the Runner ({}). Such a policy can change what opencode is allowed to do, so this Runner does not run it. Nothing was run. Ask whoever manages this computer, or use a computer without it.",
+            place.display()
+        )),
+        Managed::Unclear(place, error) => Err(format!(
+            "This Runner could not tell whether opencode has a policy set for this computer ({}: {error}), so it does not run it. Nothing was run.",
+            place.display()
+        )),
+    }
+}
+
 pub(super) async fn ready(agent: &OpenCode, stop: &Stop) -> Result<(), NotReady> {
+    no_managed_policy().map_err(NotReady)?;
     let found = version(agent, stop).await.map_err(NotReady)?;
     if !is_tested(&found) {
         return Err(NotReady(format!(
@@ -37,6 +55,7 @@ pub(super) async fn unchanged(agent: &OpenCode, stop: &Stop) -> Result<(), Strin
     let Some(checked) = agent.checked_version() else {
         return Err("opencode was not checked before this run, so nothing was run.".to_string());
     };
+    no_managed_policy()?;
     let now = version(agent, stop).await?;
     if now == checked {
         return Ok(());
@@ -76,10 +95,12 @@ async fn ask(agent: &OpenCode, args: &[&str], stop: &Stop) -> Result<Option<Stri
     if stop.is_stopped() {
         return Err(NotReady(STOPPED.to_string()));
     }
-    let private = Private::create(&std::env::temp_dir(), "check").map_err(NotReady)?;
-    let mut command = opencode_command(agent.program().map_err(NotReady)?, &private, &private.cache, "");
+    let private = Private::create("check").map_err(NotReady)?;
+    let mut command = opencode_command(agent.program().map_err(NotReady)?, &private, "");
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    in_own_group(&mut command);
     let child = start_when_free(|| command.spawn()).await.map_err(|e| NotReady(format!("Could not start opencode: {e}")))?;
+    let _tree = Tree::of(&child);
     let answered = tokio::select! {
         answered = timeout(ASK_TIMEOUT, child.wait_with_output()) => answered,
         _ = stop.stopped() => return Err(NotReady(STOPPED.to_string())),

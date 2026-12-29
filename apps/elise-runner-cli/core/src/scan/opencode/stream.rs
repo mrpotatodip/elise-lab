@@ -44,16 +44,43 @@ pub(super) fn said_of(error: &Value) -> String {
 pub(super) fn failure_of(error: &Value) -> FailureKind {
     let status = error["status"].as_u64();
     match (error["type"].as_str().unwrap_or_default(), status) {
+        ("provider.no-route", _) => FailureKind::UnfitModel,
         ("provider.auth", _) | (_, Some(401 | 403)) => FailureKind::SignedOut,
         ("provider.quota", _) => FailureKind::LimitReached { resets_at: None },
         ("provider.rate-limit", None | Some(429)) => FailureKind::LimitReached { resets_at: None },
         ("provider.rate-limit" | "provider.internal", _) | (_, Some(408 | 500..=599)) => FailureKind::Overloaded,
-        ("provider.no-route", _) => FailureKind::UnfitModel,
         _ => FailureKind::Other,
     }
 }
 
-pub(super) fn answer_of(events: &[Value]) -> Option<Value> {
+pub(super) fn fits(answer: &Value, schema: &str) -> bool {
+    let Ok(schema) = serde_json::from_str::<Value>(schema) else { return true };
+    let Some(object) = answer.as_object() else { return false };
+    let required = schema["required"].as_array().into_iter().flatten().filter_map(Value::as_str);
+    let properties = schema["properties"].as_object().into_iter().flatten();
+    required.into_iter().all(|name| object.contains_key(name))
+        && properties.into_iter().all(|(name, property)| object.get(name).is_none_or(|value| is_of_type(value, &property["type"])))
+}
+
+fn is_of_type(value: &Value, kinds: &Value) -> bool {
+    let is_one = |kind: &str| match kind {
+        "object" => value.is_object(),
+        "array" => value.is_array(),
+        "string" => value.is_string(),
+        "boolean" => value.is_boolean(),
+        "integer" => value.is_i64() || value.is_u64(),
+        "number" => value.is_number(),
+        "null" => value.is_null(),
+        _ => true,
+    };
+    match kinds {
+        Value::String(kind) => is_one(kind),
+        Value::Array(kinds) => kinds.iter().filter_map(Value::as_str).any(is_one),
+        _ => true,
+    }
+}
+
+pub(super) fn answer_of(events: &[Value], schema: &str) -> Option<Value> {
     let texts: Vec<&str> =
         events.iter().filter(|event| event["type"] == "text").filter_map(|event| event["part"]["text"].as_str()).collect();
     let mut after_tools = String::new();
@@ -64,7 +91,7 @@ pub(super) fn answer_of(events: &[Value]) -> Option<Value> {
             _ => {}
         }
     }
-    std::iter::once(after_tools.as_str()).chain(texts.into_iter().rev()).find_map(last_object_in)
+    std::iter::once(after_tools.as_str()).chain(texts.into_iter().rev()).filter_map(last_object_in).find(|answer| fits(answer, schema))
 }
 
 fn last_object_in(text: &str) -> Option<Value> {

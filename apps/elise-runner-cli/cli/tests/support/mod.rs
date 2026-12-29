@@ -1745,6 +1745,16 @@ pub fn run_a_cross_check(args: &[&str], answer: serde_json::Value) -> Output {
 
 #[cfg(unix)]
 pub fn run_a_cross_check_answered(args: &[&str], answer: serde_json::Value, reply: Option<(u16, &str)>) -> Output {
+    run_a_cross_check_with_env(args, answer, reply, &[])
+}
+
+#[cfg(unix)]
+pub fn run_a_cross_check_with_env(
+    args: &[&str],
+    answer: serde_json::Value,
+    reply: Option<(u16, &str)>,
+    env: &[(&'static str, &str)],
+) -> Output {
     let engine = Engine::start();
     engine.state.lock().unwrap().cross_check_result_answer = reply.map(|(status, body)| (status, body.to_string()));
     let mut runner = Runner::new(&engine);
@@ -1759,6 +1769,7 @@ pub fn run_a_cross_check_answered(args: &[&str], answer: serde_json::Value, repl
         std::fs::write(git.join("config"), format!("[remote \"origin\"]\n\turl = https://github.com/acme/{name}\n")).unwrap();
     }
     runner.env.push(("HOME", home.display().to_string()));
+    runner.env.extend(env.iter().map(|(name, value)| (*name, value.to_string())));
     let findings = ["fp-1", "fp-2", "fp-3"].map(|print| serde_json::json!({ "fingerprint": print }));
     engine.queue_cross_check(serde_json::json!({
         "jobId": "cc_1", "projectId": "33333333-3333-4333-8333-333333333333", "projectName": "Shop",

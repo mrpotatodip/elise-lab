@@ -493,6 +493,7 @@ async fn ran(job: &CrossCheckJob, tools: FindTools<'_>, stop: &Stop) -> Result<D
     if !job.job_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("The job id is not one this runner will use.".to_string());
     }
+    super::chosen_agent::refuse_opencode_for("A cross-check")?;
     let places = Places::of_this_computer();
     places.make_private()?;
     let work = places.new_folder(&job.job_id);

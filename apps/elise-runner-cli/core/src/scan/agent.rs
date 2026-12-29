@@ -17,6 +17,14 @@ pub(super) trait Agent: Send + Sync {
     fn instruction_files(&self) -> &'static [&'static str];
     fn usage_line(&self, total: &Usage) -> String;
     fn stop_message(&self, phase: &str, why: StoppedBy<'_>, said: &str) -> String;
+
+    fn running_on(&self) -> Option<String> {
+        None
+    }
+}
+
+pub(super) fn agent_note(agent: &dyn Agent) -> String {
+    agent.running_on().map(|on| format!(" ({on})")).unwrap_or_default()
 }
 
 #[derive(Clone, Copy)]

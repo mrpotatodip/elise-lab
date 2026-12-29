@@ -64,7 +64,7 @@ mod tools;
 mod untrusted;
 mod verify;
 
-pub use chosen_agent::opencode_is_chosen;
+pub use chosen_agent::programs_needed;
 pub use claude_code::claude_code_ready;
 pub(crate) use claude_code::{claude_command, lacking_options};
 pub use control::{EndedJob, Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};

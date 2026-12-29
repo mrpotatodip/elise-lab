@@ -1,22 +1,29 @@
 mod check;
+mod folders;
 mod limits;
 mod login;
+mod managed;
+mod model_name;
 mod run;
 mod stream;
 #[cfg(test)]
 mod tests;
+mod tree;
 
 use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, End, FailureKind, NotReady, Readiness, StoppedBy, Usage};
 use super::claude_code::usage_line_of;
 use super::control::Stop;
 use super::model;
-use super::tools::Tools;
+use model_name::ModelName;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
 const UNUSABLE_BEFORE_STOPPING: u32 = 2;
-const CACHE_FOLDER: &str = "opencode-cache";
+
+pub(super) fn running_on(model: &str) -> String {
+    format!("opencode on {}", ModelName::parse(model).provider())
+}
 
 pub(super) struct OpenCode {
     program: Option<PathBuf>,
@@ -28,7 +35,7 @@ pub(super) struct OpenCode {
 }
 
 impl OpenCode {
-    pub(super) fn new(_tools: &Tools, chosen_model: Option<String>) -> OpenCode {
+    pub(super) fn new(chosen_model: Option<String>) -> OpenCode {
         OpenCode {
             program: located(),
             model: Mutex::new(chosen_model.clone().unwrap_or_default()),
@@ -61,12 +68,6 @@ impl OpenCode {
         self.checked.lock().expect("the version is not poisoned").clone()
     }
 
-    fn cache_in(&self, work: &Path) -> Result<PathBuf, String> {
-        let cache = work.parent().unwrap_or(work).join(CACHE_FOLDER);
-        std::fs::create_dir_all(&cache).map_err(|e| format!("Could not make opencode's cache folder: {e}"))?;
-        Ok(cache)
-    }
-
     fn judge(&self, mut outcome: AgentOutcome, model: &str) -> AgentOutcome {
         match &outcome.end {
             End::Done => {
@@ -78,7 +79,7 @@ impl OpenCode {
             {
                 let said = format!(
                     "opencode with the model \"{model}\" at {} gave no usable answer in its first {UNUSABLE_BEFORE_STOPPING} runs, so the Scan stopped early: this model cannot do the work. Pick another model.",
-                    limits::provider_of(model)
+                    ModelName::parse(model).provider()
                 );
                 outcome.end = End::Failed { kind: FailureKind::UnfitModel, said };
             }
@@ -113,7 +114,7 @@ impl Agent for OpenCode {
 
     fn prepare(&self, work: &Path, _skill_dir: &str, _read_only_runs: bool) -> Result<(), String> {
         if let Some(model) = &self.chosen_model {
-            model::keep(work, model.split('#').next().unwrap_or(model));
+            model::keep(work, ModelName::parse(model).without_effort());
         }
         Ok(())
     }
@@ -122,13 +123,17 @@ impl Agent for OpenCode {
         limits::INSTRUCTION_FILES
     }
 
+    fn running_on(&self) -> Option<String> {
+        Some(running_on(&self.named_model()))
+    }
+
     fn usage_line(&self, total: &Usage) -> String {
         usage_line_of(total)
     }
 
     fn stop_message(&self, phase: &str, why: StoppedBy<'_>, said: &str) -> String {
         let model = self.named_model();
-        let provider = limits::provider_of(&model);
+        let provider = ModelName::parse(&model).provider();
         match why {
             StoppedBy::SignedOut => format!("opencode could not use your {provider} login during the {phase} phase, so no more runs were started. {said}. Sign in to {provider} again in opencode. Resume this Scan after that: finished work is kept."),
             StoppedBy::LimitReached { .. } => format!("{provider} refused opencode's requests because a limit was reached during the {phase} phase, so no more runs were started. {said}. Resume this Scan after the limit resets: finished work is kept."),

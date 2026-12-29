@@ -20,6 +20,9 @@ uuid = { version = "1", features = ["v4", "v7"] }
 # Uploaded zips: stored and deflated entries only, which is what zip tools write by default.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [lints]
 workspace = true
 

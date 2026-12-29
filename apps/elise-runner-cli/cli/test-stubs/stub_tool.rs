@@ -533,7 +533,13 @@ fn scripted(record: &Path, options: &[String], prompt: &str, opencode: bool) {
         .filter(|(at, rule)| rule["times"].as_u64().is_none_or(|times| used(*at) < times))
         .find(|(_, rule)| rule["when"].as_array().unwrap().iter().all(|part| prompt.contains(part.as_str().unwrap())))
         .expect("a rule of the script fits the prompt");
-    let budget = options.iter().position(|arg| arg == "--max-budget-usd").and_then(|at| options.get(at + 1)).map_or("0", String::as_str);
+    let budget = options.iter().position(|arg| arg == "--max-budget-usd").and_then(|at| options.get(at + 1)).map_or_else(
+        || {
+            assert!(opencode, "a Claude run came without --max-budget-usd");
+            "0"
+        },
+        String::as_str,
+    );
     let pid = std::process::id();
     let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
     append(&events, &format!(r#"{{"event":"start","rule":{at},"pid":{pid},"budget":{budget},"at":{}}}"#, now()));
@@ -619,6 +625,7 @@ fn opencode_events(rule: &serde_json::Value, cost: f64) {
     );
 }
 
+#[allow(clippy::zombie_processes)]
 fn opencode(record: &Path, args: &[String]) {
     let version = || fs::read_to_string(record.join("opencode-version")).map_or("2.7.0".to_string(), |text| text.trim().to_string());
     if args == ["--version"] {
@@ -636,8 +643,21 @@ fn opencode(record: &Path, args: &[String]) {
         }
         return;
     }
+    if args == ["__server"] {
+        std::thread::sleep(std::time::Duration::from_secs(600));
+        return;
+    }
     assert_eq!(args.first().map(String::as_str), Some("run"), "the stub knows only `run`: {args:?}");
-    let prompt = args.last().cloned().unwrap_or_default();
+    let server = Command::new(std::env::current_exe().unwrap())
+        .arg("__server")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    append(&record.join("opencode-servers.txt"), &server.id().to_string());
+    let mut prompt = String::new();
+    std::io::stdin().read_to_string(&mut prompt).unwrap();
     let cwd = std::env::current_dir().unwrap();
     let mut found = Vec::new();
     look_for_untrusted(&cwd, "", &mut found);
@@ -646,17 +666,14 @@ fn opencode(record: &Path, args: &[String]) {
     let (data, state, config, cache, home) =
         (place("XDG_DATA_HOME"), place("XDG_STATE_HOME"), place("XDG_CONFIG_HOME"), place("XDG_CACHE_HOME"), place("HOME"));
     let env: std::collections::BTreeMap<String, String> = std::env::vars().collect();
-    let mut rest = String::new();
-    let stdin_closed = std::io::stdin().read_to_string(&mut rest).is_ok_and(|read| read == 0);
     let run = serde_json::json!({
-        "args": &args[..args.len() - 1],
+        "args": args,
         "prompt": prompt,
         "env": env,
         "cwd": cwd,
         "untrusted": found,
         "auth": fs::read_to_string(data.join("opencode/auth.json")).ok(),
         "folders": [data, state, config, cache, home],
-        "stdinClosed": stdin_closed,
     });
     append(&record.join("opencode-runs.jsonl"), &run.to_string());
     if let Ok(next) = fs::read_to_string(record.join("opencode-version-after-a-run")) {
@@ -671,8 +688,8 @@ fn look_for_untrusted(dir: &Path, prefix: &str, found: &mut Vec<String>) {
         let name = entry.file_name().to_string_lossy().into_owned();
         let shown = format!("{prefix}{name}");
         let kind = entry.file_type().unwrap();
-        let instruction = ["AGENTS.md", "CLAUDE.md", "CONTEXT.md", ".opencode", ".claude", ".agents", "opencode.json", "opencode.jsonc"];
-        if kind.is_symlink() || instruction.contains(&name.as_str()) {
+        let instruction = ["agents.md", "claude.md", "context.md", ".opencode", ".claude", ".agents", "opencode.json", "opencode.jsonc"];
+        if kind.is_symlink() || instruction.contains(&name.to_lowercase().as_str()) {
             found.push(shown.clone());
         }
         if kind.is_dir() && name != ".git" {

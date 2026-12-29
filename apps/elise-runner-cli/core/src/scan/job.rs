@@ -1,6 +1,6 @@
 use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
-use super::chosen_agent::{agent_of, opencode_is_chosen};
+use super::chosen_agent::{agent_of, opencode_is_chosen, running_on};
 use super::control::{EndedJob, Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
 use super::model;
@@ -302,7 +302,8 @@ async fn run_traced_job(
             Unwanted::Removed => JobEnd::Removed,
         };
     }
-    let ended = ended.map_err(|error| blame_the_stop_for_any_failure_after_it(stop, error));
+    let running_on = running_on(&job.model);
+    let ended = ended.map_err(|error| blame_the_stop_for_any_failure_after_it(stop, error, running_on.as_deref()));
     let report = ended.unwrap_or_else(|error| failed_report(&work, error));
     let ok = report.state == "succeeded";
     tracing::Span::current().record("state", report.state);
@@ -326,9 +327,12 @@ async fn run_traced_job(
     JobEnd::Ended
 }
 
-fn blame_the_stop_for_any_failure_after_it(stop: &Stop, error: String) -> String {
+fn blame_the_stop_for_any_failure_after_it(stop: &Stop, error: String, running_on: Option<&str>) -> String {
     if stop.is_stopped() {
-        STOPPED.to_string()
+        match running_on {
+            Some(on) => format!("{STOPPED} The agent was {on}."),
+            None => STOPPED.to_string(),
+        }
     } else {
         error
     }

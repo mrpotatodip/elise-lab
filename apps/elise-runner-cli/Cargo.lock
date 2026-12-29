@@ -566,6 +566,7 @@ dependencies = [
  "dirs",
  "futures-util",
  "keyring",
+ "libc",
  "reqwest",
  "serde",
  "serde_json",

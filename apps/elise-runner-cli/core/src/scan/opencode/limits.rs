@@ -30,18 +30,6 @@ pub(super) fn config_content(files: bool) -> String {
     json!({ "update": "disable", "share": "disabled", "snapshots": false, "permissions": permissions }).to_string()
 }
 
-pub(super) fn args(model: &str, prompt: &str) -> Vec<String> {
-    ["run", "--standalone", "--archived", "--format", "json", "-m", model, prompt].map(String::from).to_vec()
-}
-
-pub(super) fn with_effort(model: &str, effort: &str) -> String {
-    if model.contains('#') {
-        model.to_string()
-    } else {
-        format!("{model}#{effort}")
-    }
-}
-
-pub(super) fn provider_of(model: &str) -> &str {
-    model.split('/').next().filter(|_| model.contains('/')).unwrap_or("its provider")
+pub(super) fn args(model: &str) -> Vec<String> {
+    ["run", "--standalone", "--archived", "--format", "json", "-m", model].map(String::from).to_vec()
 }
