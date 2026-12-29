@@ -49,7 +49,7 @@ pub fn saved_candidates(set: &Path) -> Result<Vec<String>, String> {
 }
 
 pub async fn replay(replay: &Replay<'_>, tools: &Tools) -> Replayed {
-    if let Err(why) = super::chosen_agent::refuse_opencode_for("A replay") {
+    if let Err(why) = super::chosen_agent::refuse_opencode_for("A replay", replay.model) {
         return Replayed { rounds: Vec::new(), spent_usd: 0.0, stopped: Some(why) };
     }
     replay_with(tools, &ClaudeCode::new(tools), replay, &Stop::never()).await

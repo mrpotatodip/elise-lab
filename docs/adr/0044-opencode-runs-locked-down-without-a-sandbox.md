@@ -44,6 +44,6 @@ The permissions are the one layer. Claude Code's are the same kind of layer, and
 
 ## Consequences
 
-- opencode is not offered to people yet. A debug build can choose it, and no release build can.
-- The model list, `high` effort names, prices and the data terms rule come with #1268, and with them the cost and the Budget cap. Until then a run reports the cost opencode states and no cap is passed to it.
+- opencode is offered as a beta since Runner 0.29.0 (owner, 2026-12-30): a model named `opencode:provider/model` runs the Scan on opencode. The name is kept with the prefix, so a resumed Scan runs on opencode again. The gate is not finished: one model company was tried, no full Scan had finished on a real model, and Windows was not tested.
+- The model list, `high` effort names, prices and the data terms rule come with #1268, and with them the cost and the Budget cap. Until then any model opencode offers can be named, free models included, which may train on the code. A run reports the cost opencode states and no cap is passed to it.
 - A model that gives no usable answer in the first runs stops the Scan early with a message that names opencode, the provider and the model. An answer that is a JSON object without the fields asked for counts as unusable.

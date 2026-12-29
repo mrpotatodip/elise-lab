@@ -213,7 +213,7 @@ pub const COMMANDS: &[Spec] = &[
                 value: Some("model"),
                 default: "the model in your Claude Code settings, else Claude Code's default",
                 cost: "The model changes how much of your Claude plan the Scan uses.", acts: false,
-                about: "The model that reads the code: a name Claude Code knows, such as opus or sonnet, or a model ID.",
+                about: "The model that reads the code: a name Claude Code knows, such as opus or sonnet, or a model ID. Beta: `opencode:provider/model` runs the Scan on opencode 2.7 instead, with a name `opencode models` lists and your opencode login. On opencode the cap is checked only between agent runs, and a free model may train on your code.",
             },
             Flag {
                 name: "--folder",

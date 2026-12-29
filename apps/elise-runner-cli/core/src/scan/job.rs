@@ -1,6 +1,6 @@
 use super::agent_runs::agent_runs_by_phase;
 use super::audit::execute;
-use super::chosen_agent::{agent_of, opencode_is_chosen, running_on};
+use super::chosen_agent::{agent_of, can_run, running_on};
 use super::control::{EndedJob, Event, OnEvent, OnScanEvent, Stop, Stopper, STOPPED};
 use super::files::{read_agent_log, tail, Report};
 use super::model;
@@ -266,9 +266,11 @@ async fn run_traced_job(
     let unwanted = std::sync::Mutex::new(None);
     let ended = {
         let running = async {
-            let model_is_fit = |model: &str| if opencode_is_chosen() { Ok(()) } else { model::check_high(model) };
-            match private.and_then(|()| model_is_fit(&job.model)).and_then(|()| tools()) {
-                Ok(tools) => execute(token, &tools, agent_of(&tools).as_ref(), &job, settings, &places, on_event, &job_stop).await,
+            match private.and_then(|()| tools()).and_then(|tools| can_run(&job.model, &tools).map(|()| tools)) {
+                Ok(tools) => {
+                    let agent = agent_of(&tools, &job.model);
+                    execute(token, &tools, agent.as_ref(), &job, settings, &places, on_event, &job_stop).await
+                }
                 Err(error) => Err(error),
             }
         };

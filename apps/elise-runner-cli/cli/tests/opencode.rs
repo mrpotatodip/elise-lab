@@ -6,6 +6,7 @@ use support::{clean_critic, hunted_unit, job_with_profile, recon_entry, recon_ru
 
 const PHASES: [&str; 4] = ["phase=recon", "phase=hunt", "phase=check", "phase=report"];
 const HUNTER: &str = "You are one hunter";
+const NAMED: &str = "opencode:stubcloud/stub-model";
 const MODEL: &str = "stubcloud/stub-model#high";
 const TOOL_OUTPUT: &str = "SECRET-LINE-FROM-A-FILE";
 
@@ -43,14 +44,13 @@ fn staged(rules: &[Value]) -> Scan {
         "othercloud": { "type": "api", "key": "KEY-FOR-ANOTHER-PROVIDER" },
     });
     std::fs::write(people_data.join("opencode/auth.json"), logins.to_string()).unwrap();
-    runner.env.push(("ELISE_AGENT", "opencode".to_string()));
-    runner.env.push(("ELISE_OPENCODE_MODEL", MODEL.to_string()));
     runner.env.push(("XDG_DATA_HOME", people_data.display().to_string()));
     runner.env.push(("OPENAI_API_KEY", "KEY-IN-THE-ENVIRONMENT".to_string()));
     stubs.repo_file("src/api.ts", "export const users = 1;\n");
     let first_readers = json!({ "when": ["You are the first reader"], "answer": { "leads": [] } });
     stubs.script_agents(&[rules, &[first_readers, clean_critic()]].concat());
-    let job = serde_json::from_str(&job_with_profile("scan_o", "standard", PHASES)).unwrap();
+    let mut job: Value = serde_json::from_str(&job_with_profile("scan_o", "standard", PHASES)).unwrap();
+    job["model"] = json!(NAMED);
     Scan { engine, runner, stubs, job, people_data }
 }
 
@@ -85,7 +85,7 @@ fn a_whole_scan_runs_on_opencode_with_the_proven_arguments_environment_and_permi
         ] {
             assert_eq!(env[name], value, "{name}");
         }
-        for name in ["OPENAI_API_KEY", "ELISE_RUNNER_TOKEN", "ELISE_AGENT", "ELISE_OPENCODE_MODEL"] {
+        for name in ["OPENAI_API_KEY", "ELISE_RUNNER_TOKEN"] {
             assert!(!env.contains_key(name), "{name} reached opencode");
         }
         let folders: Vec<PathBuf> =
@@ -377,6 +377,15 @@ fn a_scan_whose_first_answers_are_of_the_wrong_shape_stops_early_and_says_so() {
 }
 
 #[test]
+fn a_scan_keeps_the_opencode_name_of_its_model_so_a_resume_runs_on_opencode_again() {
+    let mut scan = staged(&[areas(), hunter(covered())]);
+
+    let result = scan.run();
+
+    assert_eq!(result["model"], NAMED, "{result}");
+}
+
+#[test]
 fn a_prompt_goes_to_opencode_on_its_standard_input_and_never_as_an_argument() {
     let mut scan = staged(&[areas(), hunter(covered())]);
 
@@ -396,9 +405,9 @@ fn a_prompt_goes_to_opencode_on_its_standard_input_and_never_as_an_argument() {
 fn a_cross_check_asked_to_run_on_opencode_is_refused_instead_of_running_on_claude_code() {
     let answer = json!({ "verdicts": [{ "repoId": "web", "fingerprint": "fp-1", "verdict": "unverified" }] });
 
-    let output = support::run_a_cross_check_with_env(&["run", "--once"], answer, None, &[("ELISE_AGENT", "opencode")]);
+    let output = support::run_a_cross_check_on_model(&["run", "--once"], answer, None, NAMED);
 
     let said = format!("{}{}", output.stdout, output.stderr);
-    assert!(said.contains("told to use opencode") && said.contains("Nothing was run"), "{said}");
+    assert!(said.contains("asked to use opencode") && said.contains("Nothing was run"), "{said}");
     assert!(!said.contains("Cross-check succeeded"), "{said}");
 }

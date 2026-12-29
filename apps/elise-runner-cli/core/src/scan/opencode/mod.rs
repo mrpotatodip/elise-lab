@@ -11,6 +11,7 @@ mod tests;
 mod tree;
 
 use super::agent::{Agent, AgentOutcome, AgentRun, BoxFuture, End, FailureKind, NotReady, Readiness, StoppedBy, Usage};
+use super::chosen_agent::kept_name_of;
 use super::claude_code::usage_line_of;
 use super::control::Stop;
 use super::model;
@@ -89,6 +90,10 @@ impl OpenCode {
     }
 }
 
+pub(super) fn is_installed() -> bool {
+    located().is_some()
+}
+
 #[cfg(unix)]
 fn located() -> Option<PathBuf> {
     let home = dirs::home_dir();
@@ -114,7 +119,7 @@ impl Agent for OpenCode {
 
     fn prepare(&self, work: &Path, _skill_dir: &str, _read_only_runs: bool) -> Result<(), String> {
         if let Some(model) = &self.chosen_model {
-            model::keep(work, ModelName::parse(model).without_effort());
+            model::keep(work, &kept_name_of(ModelName::parse(model).without_effort()));
         }
         Ok(())
     }
