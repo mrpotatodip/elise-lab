@@ -21,8 +21,14 @@ pub(super) fn can_run(model: &str, tools: &Tools) -> Result<(), String> {
         Some(_) => Err(format!(
             "Name an opencode model as `{OPENCODE_PREFIX}provider/model`, with a name `opencode models` lists. Nothing was run."
         )),
-        None if tools.claude.is_none() => Err(NO_CLAUDE.to_string()),
-        None => model::check_high(model),
+        None => needs_claude(tools).and_then(|()| model::check_high(model)),
+    }
+}
+
+pub(super) fn needs_claude(tools: &Tools) -> Result<(), String> {
+    match tools.claude {
+        Some(_) => Ok(()),
+        None => Err(NO_CLAUDE.to_string()),
     }
 }
 

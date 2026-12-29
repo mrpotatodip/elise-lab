@@ -499,6 +499,7 @@ async fn ran(job: &CrossCheckJob, tools: FindTools<'_>, stop: &Stop) -> Result<D
     let work = places.new_folder(&job.job_id);
     let _lock = FolderLock::hold(&work);
     let tools = tools()?;
+    super::chosen_agent::needs_claude(&tools)?;
     let home = dirs::home_dir().ok_or("This runner could not find your home folder, so it does not know where your Repos are.")?;
     let dirs = default_dirs(&home);
     let checkouts =

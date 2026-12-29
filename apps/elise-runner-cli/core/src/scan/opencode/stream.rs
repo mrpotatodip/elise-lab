@@ -58,7 +58,7 @@ const TOO_LONG_TO_WAIT_OUT_MS: u64 = 10 * 60 * 1000;
 fn is_a_limit(error: &Value) -> bool {
     matches!(error["type"].as_str(), Some("provider.quota" | "provider.free-limit"))
         || error["message"].as_str().is_some_and(|words| words.to_lowercase().contains("usage limit reached"))
-        || error["retryAfterMs"].as_u64().is_some_and(|wait| wait >= TOO_LONG_TO_WAIT_OUT_MS)
+        || (error["type"] == "provider.rate-limit" && error["retryAfterMs"].as_u64().is_some_and(|wait| wait >= TOO_LONG_TO_WAIT_OUT_MS))
 }
 
 fn resets_at(error: &Value) -> Option<String> {

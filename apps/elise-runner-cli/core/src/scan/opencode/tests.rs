@@ -74,6 +74,7 @@ fn each_failure_of_opencode_is_told_apart_and_its_message_names_opencode_and_the
         (json!({ "type": "provider.rate-limit", "message": "Weekly usage limit reached", "status": 429 }), limit),
         (error("provider.rate-limit", json!(429)), FailureKind::Overloaded),
         (error("provider.rate-limit", json!(529)), FailureKind::Overloaded),
+        (json!({ "type": "provider.internal", "message": "nope", "status": 503, "retryAfterMs": 3_600_000 }), FailureKind::Overloaded),
         (error("provider.internal", json!(500)), FailureKind::Overloaded),
         (error("provider.no-route", json!(404)), FailureKind::UnfitModel),
         (error("provider.no-route", json!(502)), FailureKind::UnfitModel),
