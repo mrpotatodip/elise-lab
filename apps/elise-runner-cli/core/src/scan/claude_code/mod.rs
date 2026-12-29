@@ -1,6 +1,7 @@
 mod check;
 pub(crate) use check::lacking_options;
 pub(crate) use run::claude_command;
+pub(super) use stream::usage_line as usage_line_of;
 mod failure;
 mod limits;
 mod run;

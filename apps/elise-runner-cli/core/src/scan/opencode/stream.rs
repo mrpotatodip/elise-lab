@@ -1,0 +1,102 @@
+use super::super::agent::{FailureKind, Usage};
+use crate::trace::Label;
+use serde_json::Value;
+
+const SAID_MAX: usize = 400;
+
+pub(super) fn events_of(log: &str) -> Vec<Value> {
+    log.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()).filter(|event| event["type"].is_string()).collect()
+}
+
+pub(super) fn the_model_answered(events: &[Value]) -> bool {
+    events.iter().any(|event| matches!(event["type"].as_str(), Some("text" | "step_finish")))
+}
+
+pub(super) fn usage_of(events: &[Value]) -> Option<Usage> {
+    let steps: Vec<&Value> = events.iter().filter(|event| event["type"] == "step_finish").collect();
+    if steps.is_empty() {
+        return None;
+    }
+    let mut total = Usage { turns: Some(steps.len() as u64), ..Usage::default() };
+    let mut cost = 0.0;
+    for step in steps {
+        let part = &step["part"];
+        cost += part["cost"].as_f64().filter(|cost| cost.is_finite() && *cost >= 0.0).unwrap_or(0.0);
+        let tokens = &part["tokens"];
+        total.input_tokens += tokens["input"].as_u64().unwrap_or(0);
+        total.output_tokens += tokens["output"].as_u64().unwrap_or(0) + tokens["reasoning"].as_u64().unwrap_or(0);
+        total.cache_read_tokens += tokens["cache"]["read"].as_u64().unwrap_or(0);
+        total.cache_write_tokens += tokens["cache"]["write"].as_u64().unwrap_or(0);
+    }
+    total.cost_usd = Some(cost);
+    Some(total)
+}
+
+pub(super) fn error_of(events: &[Value]) -> Option<&Value> {
+    events.iter().rev().find(|event| event["type"] == "error").map(|event| &event["error"])
+}
+
+pub(super) fn said_of(error: &Value) -> String {
+    let words = error["message"].as_str().map(str::trim).filter(|words| !words.is_empty()).or(error["type"].as_str()).unwrap_or("an error");
+    words.chars().take(SAID_MAX).collect()
+}
+
+pub(super) fn failure_of(error: &Value) -> FailureKind {
+    let status = error["status"].as_u64();
+    match (error["type"].as_str().unwrap_or_default(), status) {
+        ("provider.auth", _) | (_, Some(401 | 403)) => FailureKind::SignedOut,
+        ("provider.quota", _) => FailureKind::LimitReached { resets_at: None },
+        ("provider.rate-limit", None | Some(429)) => FailureKind::LimitReached { resets_at: None },
+        ("provider.rate-limit" | "provider.internal", _) | (_, Some(408 | 500..=599)) => FailureKind::Overloaded,
+        ("provider.no-route", _) => FailureKind::UnfitModel,
+        _ => FailureKind::Other,
+    }
+}
+
+pub(super) fn answer_of(events: &[Value]) -> Option<Value> {
+    let texts: Vec<&str> =
+        events.iter().filter(|event| event["type"] == "text").filter_map(|event| event["part"]["text"].as_str()).collect();
+    let mut after_tools = String::new();
+    for event in events {
+        match event["type"].as_str() {
+            Some("tool_use") => after_tools.clear(),
+            Some("text") => after_tools.push_str(event["part"]["text"].as_str().unwrap_or_default()),
+            _ => {}
+        }
+    }
+    std::iter::once(after_tools.as_str()).chain(texts.into_iter().rev()).find_map(last_object_in)
+}
+
+fn last_object_in(text: &str) -> Option<Value> {
+    let mut found: Option<(usize, Value)> = None;
+    let mut at = 0;
+    while let Some(start) = text[at..].find('{').map(|offset| at + offset) {
+        let mut values = serde_json::Deserializer::from_str(&text[start..]).into_iter::<Value>();
+        match values.next() {
+            Some(Ok(value)) if value.is_object() => {
+                let size = values.byte_offset();
+                at = start + size;
+                if found.as_ref().is_none_or(|(biggest, _)| size >= *biggest) {
+                    found = Some((size, value));
+                }
+            }
+            _ => at = start + 1,
+        }
+    }
+    found.map(|(_, value)| value)
+}
+
+pub(in super::super) fn classify(line: &str) -> Vec<Label> {
+    let Ok(event) = serde_json::from_str::<Value>(line) else {
+        return Vec::new();
+    };
+    match event["type"].as_str() {
+        Some("text" | "reasoning") => vec![Label::Reasoning],
+        Some("tool_use") => vec![match event["part"]["tool"].as_str().unwrap_or_default().to_ascii_lowercase().as_str() {
+            "read" | "glob" | "list" => Label::ReadingFiles,
+            "grep" => Label::Searching,
+            _ => Label::CallingTool,
+        }],
+        _ => Vec::new(),
+    }
+}

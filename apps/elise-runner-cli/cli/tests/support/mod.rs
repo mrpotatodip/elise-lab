@@ -1667,7 +1667,7 @@ impl Runner {
             install_stub(&bin, "git");
         }
         for tool in tools {
-            assert!(["claude", "node", "real-node"].contains(tool), "no stub for {tool}");
+            assert!(["claude", "opencode", "node", "real-node"].contains(tool), "no stub for {tool}");
             if *tool == "real-node" {
                 install_real_node(&bin);
             } else {
@@ -1850,6 +1850,21 @@ impl Stubs {
         use std::io::Write;
         let mut files = std::fs::OpenOptions::new().create(true).append(true).open(self.record.join("repo-files.jsonl")).unwrap();
         writeln!(files, "{}", serde_json::json!({ "path": path, "text": text })).unwrap();
+    }
+
+    pub fn repo_symlink(&self, path: &str, to: &str) {
+        use std::io::Write;
+        let mut files = std::fs::OpenOptions::new().create(true).append(true).open(self.record.join("repo-files.jsonl")).unwrap();
+        writeln!(files, "{}", serde_json::json!({ "path": path, "linkTo": to })).unwrap();
+    }
+
+    pub fn opencode_runs(&self) -> Vec<serde_json::Value> {
+        let text = std::fs::read_to_string(self.record.join("opencode-runs.jsonl")).unwrap_or_default();
+        text.lines().map(|line| serde_json::from_str(line).expect("a recorded run is JSON")).collect()
+    }
+
+    pub fn opencode_says(&self, file: &str, text: &str) {
+        std::fs::write(self.record.join(format!("opencode-{file}")), text).unwrap();
     }
 
     pub fn script_diff(&self, text: &str) {

@@ -34,7 +34,7 @@ impl Skill {
         } else {
             Tools::locate(self.root.clone())
         };
-        if tools.claude.is_none() {
+        if tools.claude.is_none() && !elise_runner_core::scan::opencode_is_chosen() {
             return Err("This Runner could not find `claude` (Claude Code) on this computer. Install Claude Code and sign in as the user the Runner runs as, then start the Scan again.".to_string());
         }
         if tools.node.is_none() {
