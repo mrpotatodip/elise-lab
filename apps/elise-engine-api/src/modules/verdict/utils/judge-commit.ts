@@ -9,7 +9,7 @@ import {
 import { SCAN_RECORDS_PRIOR_LIMIT } from "#/modules/scan-records";
 import { VERDICT_LIMITS } from "#/modules/verdict/constants";
 import type { JudgedFinding, JudgedScan, JudgeInput } from "#/modules/verdict/types";
-import { scanWasRead, scanWeight } from "./scan-weight";
+import { isUnproven, scanWasRead, scanWeight } from "./scan-weight";
 
 type Reason = Verdict["reasons"][number];
 
@@ -66,9 +66,12 @@ const trustReasons = (read: JudgedScan[], counted: number, window: JudgedScan[])
   if (read.length === 0) return [{ code: "not_scanned", message: "No succeeded scan of this commit that counts" }];
   const reasons: Reason[] = [];
   if (counted < VERDICT_MIN_SCANS) {
+    const next = read.some(isUnproven)
+      ? "a Scan on opencode does not count in the Verdict yet, so run one on Claude Code"
+      : "run another";
     reasons.push({
       code: "too_few_scans",
-      message: `Scans of this commit weigh ${counted} of ${VERDICT_MIN_SCANS}; run another`,
+      message: `Scans of this commit weigh ${counted} of ${VERDICT_MIN_SCANS}; ${next}`,
     });
   }
   if (window.some((scan) => (scan.priorsUnchecked ?? 0) > 0)) {

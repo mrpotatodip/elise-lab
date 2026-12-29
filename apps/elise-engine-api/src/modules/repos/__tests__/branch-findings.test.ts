@@ -57,6 +57,7 @@ type Saved = {
   report?: string;
   commit?: string;
   checks?: string;
+  model?: string;
 };
 
 const ownId = (name: string) => `a${accounts}-${name}`;
@@ -74,7 +75,7 @@ const recordScan = async (name: string, saved: Saved = {}) => {
     ref: read.ref ?? undefined,
     options: {
       skill: "full",
-      model: "claude-haiku-5-5",
+      model: saved.model ?? "claude-haiku-5-5",
       effort: "low",
       profile: saved.profile ?? "standard",
       maxBudgetUsd: 1,
@@ -326,6 +327,7 @@ describe("a Branch's findings are the merge of its Scans", () => {
   it.each([
     ["a Partial Scan", { report: "PARTIAL: money ran out; 3 units were not covered." }, null],
     ["a Scan that met no profile", {}, "none"],
+    ["a Scan on opencode", { model: "opencode:deepseek/deepseek-v4" }, null],
   ] as const)("leaves the earlier Scan as the latest when %s follows it", async (_kind, saved, profileMet) => {
     await recordScan("s1", { findings: [confirmed("a", "problem a"), confirmed("b", "problem b")] });
     await recordScan("s2", { ...saved, findings: [confirmed("a", "problem a")] });

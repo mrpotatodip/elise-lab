@@ -9,6 +9,7 @@ export type JudgedScan = {
   profileMet: ProfileMetValue | null;
   priorsGiven: number | null;
   priorsUnchecked: number | null;
+  model: string;
 };
 
 export type JudgedFinding = {

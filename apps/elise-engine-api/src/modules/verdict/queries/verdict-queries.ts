@@ -31,6 +31,7 @@ export const commitEvidenceEffect = (
           profileMet: scans.profileMet,
           priorsGiven: scans.priorsGiven,
           priorsUnchecked: scans.priorsUnchecked,
+          model: scans.model,
         })
         .from(scans)
         .where(

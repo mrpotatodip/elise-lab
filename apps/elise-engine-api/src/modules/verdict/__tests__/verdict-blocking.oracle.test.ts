@@ -422,6 +422,7 @@ oracleProperty<History, Answer>({
     const judgedScans: JudgedScan[] = scans.map((scan, index) => ({
       id: `s${index}`,
       createdAt: createdAt(index),
+      model: "claude-sonnet-5-5",
       ...scan,
     }));
     const findings = problems.flatMap((problem, index) =>

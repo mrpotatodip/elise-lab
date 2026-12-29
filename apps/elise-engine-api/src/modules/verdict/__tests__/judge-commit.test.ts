@@ -15,6 +15,7 @@ const scan = (id: string, day: number, overrides: Partial<JudgedScan> = {}): Jud
   profileMet: null,
   priorsGiven: 0,
   priorsUnchecked: 0,
+  model: "claude-sonnet-5-5",
   ...overrides,
 });
 
@@ -149,6 +150,29 @@ describe("judgeCommit: the limits", () => {
 
     expect(verdict.verdict).toBe("cannot_tell");
     expect(codes(verdict)).toEqual(["unchecked_priors", "over_limit"]);
+  });
+});
+
+describe("judgeCommit: a Scan on a model that is not proven", () => {
+  const unproven = scan("s2", 2, { model: "opencode:deepseek/deepseek-v4" });
+
+  it("never passes a commit on its own, and does not say to run it again", () => {
+    const verdict = judge({ scans: [unproven] });
+
+    expect(verdict).toMatchObject({ verdict: "cannot_tell", scans: { counted: 0, ids: ["s2"] } });
+    expect(verdict.reasons).toEqual([
+      {
+        code: "too_few_scans",
+        message:
+          "Scans of this commit weigh 0 of 1; a Scan on opencode does not count in the Verdict yet, so run one on Claude Code",
+      },
+    ]);
+  });
+
+  it("keeps its findings open beside a Scan that counts", () => {
+    const verdict = judge({ scans: [scan("s1", 1), unproven], findings: [finding("s2", "a", "critical")] });
+
+    expect(verdict).toMatchObject({ verdict: "fail", reasons: [{ code: "over_limit" }], scans: { counted: 1 } });
   });
 });
 
