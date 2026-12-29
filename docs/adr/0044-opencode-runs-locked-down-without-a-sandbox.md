@@ -25,7 +25,7 @@ The private folders are outside the work folder and the clone, and the clone has
 ## The gate (ticket #1265), on opencode 2.7.0
 
 - The arguments, environment and permissions above work end to end with a stand-in model; the run prints one JSON event per line (`step_start`, `tool_use`, `text`, `step_finish` with cost and tokens, `retry`, `error`). Events carry no model or provider name.
-- An error event names its kind: `provider.auth`, `provider.rate-limit`, `provider.internal`, `provider.invalid-request`, `provider.quota` or `provider.no-route`. An unknown model or effort name is `provider.no-route`. Rate-limit and overload answers are retried by opencode eleven times before the error shows.
+- An error event names its kind: `provider.auth`, `provider.rate-limit`, `provider.internal`, `provider.invalid-request`, `provider.quota`, `provider.free-limit` or `provider.no-route`. An unknown model or effort name is `provider.no-route`. Rate-limit and overload answers are retried by opencode eleven times before the error shows. As with Claude Code, a usage limit stops the Scan at once and a brief rate limit is waited out.
 - Project settings can be switched off, but an instruction file in a nested folder is still attached when the model reads that folder. This is why the clone is cleaned at any depth.
 - `--standalone` starts a private server on the local machine, so the Runner makes sure no process of a run outlives it.
 - Without a login of its own, opencode serves free models of its own provider anonymously.

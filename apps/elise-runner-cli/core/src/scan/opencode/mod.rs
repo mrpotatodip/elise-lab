@@ -136,7 +136,10 @@ impl Agent for OpenCode {
         let provider = ModelName::parse(&model).provider();
         match why {
             StoppedBy::SignedOut => format!("opencode could not use your {provider} login during the {phase} phase, so no more runs were started. {said}. Sign in to {provider} again in opencode. Resume this Scan after that: finished work is kept."),
-            StoppedBy::LimitReached { .. } => format!("{provider} refused opencode's requests because a limit was reached during the {phase} phase, so no more runs were started. {said}. Resume this Scan after the limit resets: finished work is kept."),
+            StoppedBy::LimitReached { resets_at } => {
+                let reset = resets_at.map(|when| format!(" The limit resets at {when} (UTC).")).unwrap_or_default();
+                format!("Usage limit reached at {provider} during the {phase} phase, so no more opencode runs were started. {said}.{reset} Resume this Scan after the limit resets: finished work is kept.")
+            }
             StoppedBy::Overloaded { times } => format!("{provider} was overloaded or could not be reached {times} times in a row through opencode during the {phase} phase, so the Scan stopped. The last: {said}. Resume this Scan to continue: finished work is kept."),
             StoppedBy::KeptCrashing => format!("opencode kept crashing during the {phase} phase, in more than one job with no answer between, so the Scan stopped. The last: {said}. Resume this Scan to continue: finished work is kept."),
         }

@@ -317,6 +317,26 @@ fn a_stopped_runner_ends_the_scan_in_words_that_name_opencode_and_the_provider()
 }
 
 #[test]
+fn a_usage_limit_stops_the_scan_and_says_when_it_resets() {
+    let message = "Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.";
+    let refused =
+        json!({ "when": [], "error": { "type": "provider.free-limit", "message": message, "status": 429, "retryAfterMs": 3_885_000 } });
+    let mut scan = staged(&[refused]);
+
+    let result = scan.run();
+
+    assert_eq!(result["state"], "failed", "{result}");
+    let error = result["error"].as_str().unwrap();
+    assert!(error.starts_with("Usage limit reached at stubcloud"), "{error}");
+    assert!(error.contains("The limit resets at ") && !error.contains(".."), "{error}");
+    let asked: Vec<String> =
+        scan.stubs.opencode_runs().iter().map(|run| run["prompt"].as_str().unwrap().chars().take(60).collect()).collect();
+    assert_eq!(asked.iter().collect::<std::collections::HashSet<_>>().len(), asked.len(), "a refused run is not tried again: {asked:?}");
+    assert!(asked.len() <= 2, "only runs already started meet the limit: {asked:?}");
+    servers_are_gone(&scan);
+}
+
+#[test]
 fn a_provider_that_stays_overloaded_ends_the_scan_in_words_that_name_opencode_and_the_provider() {
     let busy = json!({ "when": [], "error": { "type": "provider.internal", "message": "upstream is busy", "status": 529 } });
     let mut scan = staged(&[busy]);

@@ -49,7 +49,7 @@ const FAILURE_CAUSES = {
     advice: "Start a new scan and name Claude Haiku 5.5 as the model, or scan a smaller repository.",
   },
   plan_usage_limit: {
-    title: "Your Claude plan is out of usage.",
+    title: "Your model provider's usage limit is reached.",
     advice: "The details show when it resets. Start the scan again after that.",
   },
   ref_not_found: {

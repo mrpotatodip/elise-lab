@@ -1,6 +1,7 @@
 use super::super::agent::{FailureKind, Usage};
-use crate::trace::Label;
+use crate::trace::{iso_of, Label};
 use serde_json::Value;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SAID_MAX: usize = 400;
 
@@ -38,7 +39,7 @@ pub(super) fn error_of(events: &[Value]) -> Option<&Value> {
 
 pub(super) fn said_of(error: &Value) -> String {
     let words = error["message"].as_str().map(str::trim).filter(|words| !words.is_empty()).or(error["type"].as_str()).unwrap_or("an error");
-    words.chars().take(SAID_MAX).collect()
+    words.chars().take(SAID_MAX).collect::<String>().trim_end_matches('.').to_string()
 }
 
 pub(super) fn failure_of(error: &Value) -> FailureKind {
@@ -46,11 +47,24 @@ pub(super) fn failure_of(error: &Value) -> FailureKind {
     match (error["type"].as_str().unwrap_or_default(), status) {
         ("provider.no-route", _) => FailureKind::UnfitModel,
         ("provider.auth", _) | (_, Some(401 | 403)) => FailureKind::SignedOut,
-        ("provider.quota", _) => FailureKind::LimitReached { resets_at: None },
-        ("provider.rate-limit", None | Some(429)) => FailureKind::LimitReached { resets_at: None },
-        ("provider.rate-limit" | "provider.internal", _) | (_, Some(408 | 500..=599)) => FailureKind::Overloaded,
+        _ if is_a_limit(error) => FailureKind::LimitReached { resets_at: resets_at(error) },
+        ("provider.rate-limit" | "provider.internal", _) | (_, Some(408 | 429 | 500..=599)) => FailureKind::Overloaded,
         _ => FailureKind::Other,
     }
+}
+
+const TOO_LONG_TO_WAIT_OUT_MS: u64 = 10 * 60 * 1000;
+
+fn is_a_limit(error: &Value) -> bool {
+    matches!(error["type"].as_str(), Some("provider.quota" | "provider.free-limit"))
+        || error["message"].as_str().is_some_and(|words| words.to_lowercase().contains("usage limit reached"))
+        || error["retryAfterMs"].as_u64().is_some_and(|wait| wait >= TOO_LONG_TO_WAIT_OUT_MS)
+}
+
+fn resets_at(error: &Value) -> Option<String> {
+    let wait = Duration::from_millis(error["retryAfterMs"].as_u64()?);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+    now.checked_add(wait).map(iso_of)
 }
 
 pub(super) fn fits(answer: &Value, schema: &str) -> bool {

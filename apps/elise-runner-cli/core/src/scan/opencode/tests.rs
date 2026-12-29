@@ -70,7 +70,9 @@ fn each_failure_of_opencode_is_told_apart_and_its_message_names_opencode_and_the
     let cases = [
         (error("provider.auth", json!(401)), FailureKind::SignedOut),
         (error("provider.quota", json!(402)), limit.clone()),
-        (error("provider.rate-limit", json!(429)), limit),
+        (error("provider.free-limit", json!(429)), limit.clone()),
+        (json!({ "type": "provider.rate-limit", "message": "Weekly usage limit reached", "status": 429 }), limit),
+        (error("provider.rate-limit", json!(429)), FailureKind::Overloaded),
         (error("provider.rate-limit", json!(529)), FailureKind::Overloaded),
         (error("provider.internal", json!(500)), FailureKind::Overloaded),
         (error("provider.no-route", json!(404)), FailureKind::UnfitModel),
@@ -84,7 +86,7 @@ fn each_failure_of_opencode_is_told_apart_and_its_message_names_opencode_and_the
     agent.model_for("");
     let stops = [
         (StoppedBy::SignedOut, "could not use your deepco login"),
-        (StoppedBy::LimitReached { resets_at: None }, "deepco refused opencode's requests"),
+        (StoppedBy::LimitReached { resets_at: None }, "Usage limit reached at deepco"),
         (StoppedBy::Overloaded { times: 3 }, "deepco was overloaded"),
     ];
     for (why, words) in stops {
